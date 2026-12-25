@@ -1,4 +1,4 @@
-import { offeredJobTypes, type CatalogueVersion } from '@credalent/jobs';
+import { FALLBACK_JOB_TYPE, offeredJobTypes, type CatalogueVersion } from '@credalent/jobs';
 import { z } from 'zod';
 
 // Creating a workspace after sign-in (AIV-P1-001). Pure: no React, no I/O (ADR-003). Name, email and password come
@@ -7,12 +7,17 @@ import { z } from 'zod';
 /** The two catch-alls after the job types (labels `signup.focus.<key>`); the catalogue reserves both keys. */
 export const CATCH_ALL_FOCUS = ['several', 'other'] as const;
 
+/** A workspace's focus never offers the fallback job type: "Something else" says that. */
+export const isFocusJobType = ({ key }: { key: string }) => key !== FALLBACK_JOB_TYPE;
+
 /**
  * The hiring focus choices: the job types the published catalogue offers (their stored label), then the two catch-alls.
  * The key is what the workspace stores.
  */
 export const hiringFocusKeys = (catalogue: CatalogueVersion): string[] => [
-  ...offeredJobTypes(catalogue).map((t) => t.key),
+  ...offeredJobTypes(catalogue)
+    .filter(isFocusJobType)
+    .map((t) => t.key),
   ...CATCH_ALL_FOCUS,
 ];
 

@@ -1,0 +1,3591 @@
+{
+  "id": "cd71ac67-e3fe-4f73-bf14-ca34184636ad",
+  "prevId": "acb616ca-27dd-43fd-8303-6f64e552e35d",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "jobs.catalogue_competency": {
+      "name": "catalogue_competency",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meaning": {
+          "name": "meaning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_1": {
+          "name": "level_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_2": {
+          "name": "level_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_3": {
+          "name": "level_3",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_4": {
+          "name": "level_4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_5": {
+          "name": "level_5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicators": {
+          "name": "indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "negative_indicators": {
+          "name": "negative_indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_competency_version_catalogue_version_version_fk": {
+          "name": "catalogue_competency_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_competency",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_competency_pkey": {
+          "name": "catalogue_competency_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_competency_key_check": {
+          "name": "catalogue_competency_key_check",
+          "value": "\"jobs\".\"catalogue_competency\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"catalogue_competency\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_competency_text_check": {
+          "name": "catalogue_competency_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_competency\".\"name\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"meaning\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"evidence\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"level_1\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"level_2\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"level_3\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"level_4\") <> '' and btrim(\"jobs\".\"catalogue_competency\".\"level_5\") <> ''"
+        },
+        "catalogue_competency_state_check": {
+          "name": "catalogue_competency_state_check",
+          "value": "\"jobs\".\"catalogue_competency\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_eval_run": {
+      "name": "catalogue_eval_run",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "content_hash": {
+          "name": "content_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "keys": {
+          "name": "keys",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "requested_at": {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "finished_at": {
+          "name": "finished_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tokens": {
+          "name": "tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "catalogue_eval_run_one_running_idx": {
+          "name": "catalogue_eval_run_one_running_idx",
+          "columns": [
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"catalogue_eval_run\".\"status\" = 'running'",
+          "concurrently": false
+        },
+        "catalogue_eval_run_latest_idx": {
+          "name": "catalogue_eval_run_latest_idx",
+          "columns": [
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "catalogue_eval_run_version_catalogue_version_version_fk": {
+          "name": "catalogue_eval_run_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_eval_run",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_eval_run_status_check": {
+          "name": "catalogue_eval_run_status_check",
+          "value": "\"jobs\".\"catalogue_eval_run\".\"status\" in ('running', 'passed', 'failed', 'error')"
+        },
+        "catalogue_eval_run_hash_check": {
+          "name": "catalogue_eval_run_hash_check",
+          "value": "\"jobs\".\"catalogue_eval_run\".\"content_hash\" ~ '^[0-9a-f]{64}$'"
+        },
+        "catalogue_eval_run_actor_check": {
+          "name": "catalogue_eval_run_actor_check",
+          "value": "(\"jobs\".\"catalogue_eval_run\".\"requested_by\" = 'system:seed' or \"jobs\".\"catalogue_eval_run\".\"requested_by\" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+        },
+        "catalogue_eval_run_tokens_check": {
+          "name": "catalogue_eval_run_tokens_check",
+          "value": "\"jobs\".\"catalogue_eval_run\".\"tokens\" >= 0"
+        },
+        "catalogue_eval_run_finished_check": {
+          "name": "catalogue_eval_run_finished_check",
+          "value": "(\"jobs\".\"catalogue_eval_run\".\"status\" = 'running') = (\"jobs\".\"catalogue_eval_run\".\"finished_at\" is null) and (\"jobs\".\"catalogue_eval_run\".\"status\" in ('passed', 'failed')) = (\"jobs\".\"catalogue_eval_run\".\"result\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_family": {
+      "name": "catalogue_family",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_family_version_catalogue_version_version_fk": {
+          "name": "catalogue_family_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_family",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_family_pkey": {
+          "name": "catalogue_family_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_family_key_check": {
+          "name": "catalogue_family_key_check",
+          "value": "\"jobs\".\"catalogue_family\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"catalogue_family\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_family_label_check": {
+          "name": "catalogue_family_label_check",
+          "value": "coalesce(jsonb_typeof(\"jobs\".\"catalogue_family\".\"label\"->'en') = 'string' and btrim(\"jobs\".\"catalogue_family\".\"label\"->>'en') <> '', false)"
+        },
+        "catalogue_family_state_check": {
+          "name": "catalogue_family_state_check",
+          "value": "\"jobs\".\"catalogue_family\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_job_type": {
+      "name": "catalogue_job_type",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "starter_competencies": {
+          "name": "starter_competencies",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code_anchors": {
+          "name": "code_anchors",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        },
+        "family": {
+          "name": "family",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_job_type_version_catalogue_version_version_fk": {
+          "name": "catalogue_job_type_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_job_type",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_job_type_family_fk": {
+          "name": "catalogue_job_type_family_fk",
+          "tableFrom": "catalogue_job_type",
+          "columnsFrom": [
+            "version",
+            "family"
+          ],
+          "tableTo": "catalogue_family",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_job_type_pkey": {
+          "name": "catalogue_job_type_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_job_type_key_check": {
+          "name": "catalogue_job_type_key_check",
+          "value": "\"jobs\".\"catalogue_job_type\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"catalogue_job_type\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_job_type_label_check": {
+          "name": "catalogue_job_type_label_check",
+          "value": "coalesce(jsonb_typeof(\"jobs\".\"catalogue_job_type\".\"label\"->'en') = 'string' and btrim(\"jobs\".\"catalogue_job_type\".\"label\"->>'en') <> '', false) and coalesce(jsonb_typeof(\"jobs\".\"catalogue_job_type\".\"evidence\"->'en') = 'string' and btrim(\"jobs\".\"catalogue_job_type\".\"evidence\"->>'en') <> '', false)"
+        },
+        "catalogue_job_type_starters_check": {
+          "name": "catalogue_job_type_starters_check",
+          "value": "cardinality(\"jobs\".\"catalogue_job_type\".\"starter_competencies\") between 1 and 10"
+        },
+        "catalogue_job_type_state_check": {
+          "name": "catalogue_job_type_state_check",
+          "value": "\"jobs\".\"catalogue_job_type\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_job_type_competency": {
+      "name": "catalogue_job_type_competency",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_type_key": {
+          "name": "job_type_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency_key": {
+          "name": "competency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weight_percent": {
+          "name": "weight_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_needed": {
+          "name": "level_needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_job_type_competency_version_catalogue_version_version_fk": {
+          "name": "catalogue_job_type_competency_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_job_type_competency",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_job_type_competency_job_type_fk": {
+          "name": "catalogue_job_type_competency_job_type_fk",
+          "tableFrom": "catalogue_job_type_competency",
+          "columnsFrom": [
+            "version",
+            "job_type_key"
+          ],
+          "tableTo": "catalogue_job_type",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_job_type_competency_competency_fk": {
+          "name": "catalogue_job_type_competency_competency_fk",
+          "tableFrom": "catalogue_job_type_competency",
+          "columnsFrom": [
+            "version",
+            "competency_key"
+          ],
+          "tableTo": "catalogue_competency",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_job_type_competency_pkey": {
+          "name": "catalogue_job_type_competency_pkey",
+          "columns": [
+            "version",
+            "job_type_key",
+            "competency_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_job_type_competency_weight_check": {
+          "name": "catalogue_job_type_competency_weight_check",
+          "value": "\"jobs\".\"catalogue_job_type_competency\".\"weight_percent\" between 1 and 100"
+        },
+        "catalogue_job_type_competency_level_check": {
+          "name": "catalogue_job_type_competency_level_check",
+          "value": "\"jobs\".\"catalogue_job_type_competency\".\"level_needed\" between 1 and 5"
+        },
+        "catalogue_job_type_competency_type_check": {
+          "name": "catalogue_job_type_competency_type_check",
+          "value": "\"jobs\".\"catalogue_job_type_competency\".\"type\" in ('mandatory', 'desirable')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_pack": {
+      "name": "catalogue_pack",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_pack_version_catalogue_version_version_fk": {
+          "name": "catalogue_pack_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_pack",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_pack_pkey": {
+          "name": "catalogue_pack_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_pack_key_check": {
+          "name": "catalogue_pack_key_check",
+          "value": "\"jobs\".\"catalogue_pack\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"catalogue_pack\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_pack_label_check": {
+          "name": "catalogue_pack_label_check",
+          "value": "coalesce(jsonb_typeof(\"jobs\".\"catalogue_pack\".\"label\"->'en') = 'string' and btrim(\"jobs\".\"catalogue_pack\".\"label\"->>'en') <> '', false)"
+        },
+        "catalogue_pack_state_check": {
+          "name": "catalogue_pack_state_check",
+          "value": "\"jobs\".\"catalogue_pack\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_pack_competency": {
+      "name": "catalogue_pack_competency",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_key": {
+          "name": "pack_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meaning": {
+          "name": "meaning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_1": {
+          "name": "level_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_2": {
+          "name": "level_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_3": {
+          "name": "level_3",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_4": {
+          "name": "level_4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_5": {
+          "name": "level_5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicators": {
+          "name": "indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "negative_indicators": {
+          "name": "negative_indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "applies_to": {
+          "name": "applies_to",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_needed": {
+          "name": "level_needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        },
+        "core": {
+          "name": "core",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_pack_competency_version_catalogue_version_version_fk": {
+          "name": "catalogue_pack_competency_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_pack_competency",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_pack_competency_pack_fk": {
+          "name": "catalogue_pack_competency_pack_fk",
+          "tableFrom": "catalogue_pack_competency",
+          "columnsFrom": [
+            "version",
+            "pack_key"
+          ],
+          "tableTo": "catalogue_pack",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_pack_competency_pkey": {
+          "name": "catalogue_pack_competency_pkey",
+          "columns": [
+            "version",
+            "pack_key",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_pack_competency_text_check": {
+          "name": "catalogue_pack_competency_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_pack_competency\".\"name\") <> '' and btrim(\"jobs\".\"catalogue_pack_competency\".\"meaning\") <> '' and btrim(\"jobs\".\"catalogue_pack_competency\".\"evidence\") <> ''"
+        },
+        "catalogue_pack_competency_level_check": {
+          "name": "catalogue_pack_competency_level_check",
+          "value": "\"jobs\".\"catalogue_pack_competency\".\"level_needed\" in (2, 3)"
+        },
+        "catalogue_pack_competency_type_check": {
+          "name": "catalogue_pack_competency_type_check",
+          "value": "\"jobs\".\"catalogue_pack_competency\".\"type\" = 'desirable'"
+        },
+        "catalogue_pack_competency_state_check": {
+          "name": "catalogue_pack_competency_state_check",
+          "value": "\"jobs\".\"catalogue_pack_competency\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        },
+        "catalogue_pack_competency_core_check": {
+          "name": "catalogue_pack_competency_core_check",
+          "value": "\"jobs\".\"catalogue_pack_competency\".\"core\" <@ \"jobs\".\"catalogue_pack_competency\".\"applies_to\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_region": {
+      "name": "catalogue_region",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_region_version_catalogue_version_version_fk": {
+          "name": "catalogue_region_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_region",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_region_pkey": {
+          "name": "catalogue_region_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_region_key_check": {
+          "name": "catalogue_region_key_check",
+          "value": "\"jobs\".\"catalogue_region\".\"key\" ~ '^[a-z][a-z0-9_]{1,47}$' and \"jobs\".\"catalogue_region\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_region_label_check": {
+          "name": "catalogue_region_label_check",
+          "value": "coalesce(jsonb_typeof(\"jobs\".\"catalogue_region\".\"label\"->'en') = 'string' and btrim(\"jobs\".\"catalogue_region\".\"label\"->>'en') <> '', false)"
+        },
+        "catalogue_region_state_check": {
+          "name": "catalogue_region_state_check",
+          "value": "\"jobs\".\"catalogue_region\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_regional_hint": {
+      "name": "catalogue_regional_hint",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_key": {
+          "name": "pack_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "meaning": {
+          "name": "meaning",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_1": {
+          "name": "level_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_2": {
+          "name": "level_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_3": {
+          "name": "level_3",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_4": {
+          "name": "level_4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_5": {
+          "name": "level_5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "indicators": {
+          "name": "indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "negative_indicators": {
+          "name": "negative_indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "applies_to": {
+          "name": "applies_to",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_needed": {
+          "name": "level_needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_regional_hint_version_catalogue_version_version_fk": {
+          "name": "catalogue_regional_hint_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_regional_hint",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_regional_hint_pack_fk": {
+          "name": "catalogue_regional_hint_pack_fk",
+          "tableFrom": "catalogue_regional_hint",
+          "columnsFrom": [
+            "version",
+            "pack_key"
+          ],
+          "tableTo": "catalogue_pack",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_regional_hint_region_fk": {
+          "name": "catalogue_regional_hint_region_fk",
+          "tableFrom": "catalogue_regional_hint",
+          "columnsFrom": [
+            "version",
+            "region"
+          ],
+          "tableTo": "catalogue_region",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_regional_hint_pkey": {
+          "name": "catalogue_regional_hint_pkey",
+          "columns": [
+            "version",
+            "pack_key",
+            "region",
+            "position"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_regional_hint_text_check": {
+          "name": "catalogue_regional_hint_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_regional_hint\".\"name\") <> '' and btrim(\"jobs\".\"catalogue_regional_hint\".\"meaning\") <> '' and btrim(\"jobs\".\"catalogue_regional_hint\".\"evidence\") <> ''"
+        },
+        "catalogue_regional_hint_level_check": {
+          "name": "catalogue_regional_hint_level_check",
+          "value": "\"jobs\".\"catalogue_regional_hint\".\"level_needed\" in (2, 3)"
+        },
+        "catalogue_regional_hint_type_check": {
+          "name": "catalogue_regional_hint_type_check",
+          "value": "\"jobs\".\"catalogue_regional_hint\".\"type\" = 'desirable'"
+        },
+        "catalogue_regional_hint_state_check": {
+          "name": "catalogue_regional_hint_state_check",
+          "value": "\"jobs\".\"catalogue_regional_hint\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_skill": {
+      "name": "catalogue_skill",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_1": {
+          "name": "level_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_2": {
+          "name": "level_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_3": {
+          "name": "level_3",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_4": {
+          "name": "level_4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_5": {
+          "name": "level_5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'published'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_skill_version_catalogue_version_version_fk": {
+          "name": "catalogue_skill_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_skill",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_skill_pkey": {
+          "name": "catalogue_skill_pkey",
+          "columns": [
+            "version",
+            "key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_skill_key_check": {
+          "name": "catalogue_skill_key_check",
+          "value": "\"jobs\".\"catalogue_skill\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"catalogue_skill\".\"key\" not in ('none', 'several', 'other')"
+        },
+        "catalogue_skill_text_check": {
+          "name": "catalogue_skill_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_skill\".\"name\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"description\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"level_1\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"level_2\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"level_3\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"level_4\") <> '' and btrim(\"jobs\".\"catalogue_skill\".\"level_5\") <> ''"
+        },
+        "catalogue_skill_category_check": {
+          "name": "catalogue_skill_category_check",
+          "value": "\"jobs\".\"catalogue_skill\".\"category\" in ('technical', 'tool', 'framework', 'method', 'domain', 'behavioural', 'leadership')"
+        },
+        "catalogue_skill_state_check": {
+          "name": "catalogue_skill_state_check",
+          "value": "\"jobs\".\"catalogue_skill\".\"state\" in ('draft', 'published', 'deprecated', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_skill_alias": {
+      "name": "catalogue_skill_alias",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_key": {
+          "name": "skill_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalised": {
+          "name": "normalised",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "context": {
+          "name": "context",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "catalogue_skill_alias_lookup_idx": {
+          "name": "catalogue_skill_alias_lookup_idx",
+          "columns": [
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "normalised",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "catalogue_skill_alias_version_catalogue_version_version_fk": {
+          "name": "catalogue_skill_alias_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_skill_alias",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_skill_alias_skill_fk": {
+          "name": "catalogue_skill_alias_skill_fk",
+          "tableFrom": "catalogue_skill_alias",
+          "columnsFrom": [
+            "version",
+            "skill_key"
+          ],
+          "tableTo": "catalogue_skill",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_skill_alias_context_fk": {
+          "name": "catalogue_skill_alias_context_fk",
+          "tableFrom": "catalogue_skill_alias",
+          "columnsFrom": [
+            "version",
+            "context"
+          ],
+          "tableTo": "catalogue_family",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_skill_alias_pkey": {
+          "name": "catalogue_skill_alias_pkey",
+          "columns": [
+            "version",
+            "skill_key",
+            "normalised"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_skill_alias_text_check": {
+          "name": "catalogue_skill_alias_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_skill_alias\".\"alias\") <> '' and btrim(\"jobs\".\"catalogue_skill_alias\".\"normalised\") <> ''"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_skill_link": {
+      "name": "catalogue_skill_link",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_key": {
+          "name": "skill_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_key": {
+          "name": "pack_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "competency_key": {
+          "name": "competency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competency": {
+          "name": "competency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "importance": {
+          "name": "importance",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "catalogue_skill_link_version_catalogue_version_version_fk": {
+          "name": "catalogue_skill_link_version_catalogue_version_version_fk",
+          "tableFrom": "catalogue_skill_link",
+          "columnsFrom": [
+            "version"
+          ],
+          "tableTo": "catalogue_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "catalogue_skill_link_skill_fk": {
+          "name": "catalogue_skill_link_skill_fk",
+          "tableFrom": "catalogue_skill_link",
+          "columnsFrom": [
+            "version",
+            "skill_key"
+          ],
+          "tableTo": "catalogue_skill",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "version",
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "catalogue_skill_link_pkey": {
+          "name": "catalogue_skill_link_pkey",
+          "columns": [
+            "version",
+            "skill_key",
+            "pack_key",
+            "competency_key"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_skill_link_text_check": {
+          "name": "catalogue_skill_link_text_check",
+          "value": "btrim(\"jobs\".\"catalogue_skill_link\".\"competency\") <> '' and btrim(\"jobs\".\"catalogue_skill_link\".\"competency_key\") <> ''"
+        },
+        "catalogue_skill_link_importance_check": {
+          "name": "catalogue_skill_link_importance_check",
+          "value": "\"jobs\".\"catalogue_skill_link\".\"importance\" between 1 and 5"
+        },
+        "catalogue_skill_link_role_check": {
+          "name": "catalogue_skill_link_role_check",
+          "value": "\"jobs\".\"catalogue_skill_link\".\"role\" in ('fundamental', 'supporting')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.catalogue_version": {
+      "name": "catalogue_version",
+      "schema": "jobs",
+      "columns": {
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "published_by": {
+          "name": "published_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "revised_by": {
+          "name": "revised_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revised_at": {
+          "name": "revised_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "catalogue_version_one_draft_idx": {
+          "name": "catalogue_version_one_draft_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"catalogue_version\".\"status\" = 'draft'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "catalogue_version_version_check": {
+          "name": "catalogue_version_version_check",
+          "value": "\"jobs\".\"catalogue_version\".\"version\" >= 1"
+        },
+        "catalogue_version_status_check": {
+          "name": "catalogue_version_status_check",
+          "value": "\"jobs\".\"catalogue_version\".\"status\" in ('draft', 'published')"
+        },
+        "catalogue_version_published_check": {
+          "name": "catalogue_version_published_check",
+          "value": "(\"jobs\".\"catalogue_version\".\"status\" = 'published') = (\"jobs\".\"catalogue_version\".\"published_by\" is not null and \"jobs\".\"catalogue_version\".\"published_at\" is not null and \"jobs\".\"catalogue_version\".\"reason\" is not null)"
+        },
+        "catalogue_version_reason_check": {
+          "name": "catalogue_version_reason_check",
+          "value": "char_length(btrim(\"jobs\".\"catalogue_version\".\"reason\")) >= 10"
+        },
+        "catalogue_version_actor_check": {
+          "name": "catalogue_version_actor_check",
+          "value": "(\"jobs\".\"catalogue_version\".\"created_by\" = 'system:seed' or \"jobs\".\"catalogue_version\".\"created_by\" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') and (\"jobs\".\"catalogue_version\".\"published_by\" is null or (\"jobs\".\"catalogue_version\".\"published_by\" = 'system:seed' or \"jobs\".\"catalogue_version\".\"published_by\" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'))"
+        },
+        "catalogue_version_revised_by_check": {
+          "name": "catalogue_version_revised_by_check",
+          "value": "\"jobs\".\"catalogue_version\".\"revised_by\" is null or (\"jobs\".\"catalogue_version\".\"revised_by\" = 'system:seed' or \"jobs\".\"catalogue_version\".\"revised_by\" ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.competency": {
+      "name": "competency",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rubric_version_id": {
+          "name": "rubric_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "evidence_expected": {
+          "name": "evidence_expected",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "candidate_evidence": {
+          "name": "candidate_evidence",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "weight_percent": {
+          "name": "weight_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_needed": {
+          "name": "level_needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin": {
+          "name": "origin",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_key": {
+          "name": "pack_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pack_version": {
+          "name": "pack_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "competency_rubric_version_fk": {
+          "name": "competency_rubric_version_fk",
+          "tableFrom": "competency",
+          "columnsFrom": [
+            "workspace_id",
+            "rubric_version_id"
+          ],
+          "tableTo": "rubric_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "competency_version_position_key": {
+          "name": "competency_version_position_key",
+          "columns": [
+            "workspace_id",
+            "rubric_version_id",
+            "position"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "competency_tenant_isolation": {
+          "name": "competency_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"competency\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"competency\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "competency_job_scope": {
+          "name": "competency_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "exists (select 1 from \"jobs\".\"rubric_version\" where \"jobs\".\"rubric_version\".\"id\" = \"jobs\".\"competency\".\"rubric_version_id\")",
+          "withCheck": "exists (select 1 from \"jobs\".\"rubric_version\" where \"jobs\".\"rubric_version\".\"id\" = \"jobs\".\"competency\".\"rubric_version_id\")"
+        }
+      },
+      "checkConstraints": {
+        "competency_weight_check": {
+          "name": "competency_weight_check",
+          "value": "\"jobs\".\"competency\".\"weight_percent\" between 1 and 100"
+        },
+        "competency_level_check": {
+          "name": "competency_level_check",
+          "value": "\"jobs\".\"competency\".\"level_needed\" between 1 and 5"
+        },
+        "competency_type_check": {
+          "name": "competency_type_check",
+          "value": "\"jobs\".\"competency\".\"type\" in ('mandatory', 'desirable')"
+        },
+        "competency_origin_check": {
+          "name": "competency_origin_check",
+          "value": "\"jobs\".\"competency\".\"origin\" in ('from_description', 'suggested_by_aivera', 'added_by_recruiter', 'domain_pack')"
+        },
+        "competency_domain_pack_check": {
+          "name": "competency_domain_pack_check",
+          "value": "(\"jobs\".\"competency\".\"origin\" = 'domain_pack') = (\"jobs\".\"competency\".\"pack_key\" is not null and \"jobs\".\"competency\".\"pack_version\" is not null)"
+        },
+        "competency_pack_format_check": {
+          "name": "competency_pack_format_check",
+          "value": "\"jobs\".\"competency\".\"pack_key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"competency\".\"pack_key\" not in ('none', 'several', 'other') and \"jobs\".\"competency\".\"pack_version\" >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.inbox": {
+      "name": "inbox",
+      "schema": "jobs",
+      "columns": {
+        "consumer": {
+          "name": "consumer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "handled_at": {
+          "name": "handled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "inbox_consumer_message_id_pk": {
+          "name": "inbox_consumer_message_id_pk",
+          "columns": [
+            "consumer",
+            "message_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "inbox_tenant_isolation": {
+          "name": "inbox_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"inbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "jobs.job": {
+      "name": "job",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_type": {
+          "name": "job_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "team": {
+          "name": "team",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hiring_owner_user_id": {
+          "name": "hiring_owner_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stage": {
+          "name": "stage",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage_before_close": {
+          "name": "stage_before_close",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "public_descriptor": {
+          "name": "public_descriptor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published_at": {
+          "name": "published_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contract": {
+          "name": "contract",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_pattern": {
+          "name": "work_pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_min_minor": {
+          "name": "pay_min_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_max_minor": {
+          "name": "pay_max_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_currency": {
+          "name": "pay_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "synthetic": {
+          "name": "synthetic",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stage_changed_at": {
+          "name": "stage_changed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_deadline_on": {
+          "name": "next_deadline_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "next_deadline_kind": {
+          "name": "next_deadline_kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applications_open_on": {
+          "name": "applications_open_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applications_close_on": {
+          "name": "applications_close_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "create_request_id": {
+          "name": "create_request_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seniority_track": {
+          "name": "seniority_track",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seniority_level": {
+          "name": "seniority_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_revision": {
+          "name": "library_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "public_slug": {
+          "name": "public_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hidden_from_candidates": {
+          "name": "hidden_from_candidates",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "code_reading": {
+          "name": "code_reading",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "facts": {
+          "name": "facts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "job_create_request_idx": {
+          "name": "job_create_request_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "create_request_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "job_workspace_created_idx": {
+          "name": "job_workspace_created_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "job_workspace_id_key": {
+          "name": "job_workspace_id_key",
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "job_public_slug_key": {
+          "name": "job_public_slug_key",
+          "columns": [
+            "public_slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "job_tenant_isolation": {
+          "name": "job_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"job\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"job\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "job_scope": {
+          "name": "job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(nullif(current_setting('app.job_scope', true), '') = 'all' or \"jobs\".\"job\".\"id\" = any(nullif(current_setting('app.job_ids', true), '')::uuid[]) or \"jobs\".\"job\".\"client_id\" = any(nullif(current_setting('app.client_ids', true), '')::uuid[]))",
+          "withCheck": "(nullif(current_setting('app.job_scope', true), '') = 'all' or \"jobs\".\"job\".\"id\" = any(nullif(current_setting('app.job_ids', true), '')::uuid[]) or \"jobs\".\"job\".\"client_id\" = any(nullif(current_setting('app.client_ids', true), '')::uuid[]))"
+        }
+      },
+      "checkConstraints": {
+        "job_title_check": {
+          "name": "job_title_check",
+          "value": "btrim(\"jobs\".\"job\".\"title\") <> ''"
+        },
+        "job_type_key_check": {
+          "name": "job_type_key_check",
+          "value": "\"jobs\".\"job\".\"job_type\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"job\".\"job_type\" not in ('none', 'several', 'other')"
+        },
+        "job_seniority_check": {
+          "name": "job_seniority_check",
+          "value": "coalesce((\"jobs\".\"job\".\"seniority_track\" is null and \"jobs\".\"job\".\"seniority_level\" is null) or (\"jobs\".\"job\".\"seniority_track\" = 'individual' and \"jobs\".\"job\".\"seniority_level\" in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (\"jobs\".\"job\".\"seniority_track\" = 'management' and \"jobs\".\"job\".\"seniority_level\" in ('lead', 'manager', 'senior_manager', 'director')), false)"
+        },
+        "job_stage_check": {
+          "name": "job_stage_check",
+          "value": "\"jobs\".\"job\".\"stage\" in ('defining_rubric', 'collecting_evidence', 'round_1', 'decision', 'closed')"
+        },
+        "job_stage_before_close_check": {
+          "name": "job_stage_before_close_check",
+          "value": "\"jobs\".\"job\".\"stage_before_close\" is null or (\"jobs\".\"job\".\"stage\" = 'closed' and \"jobs\".\"job\".\"stage_before_close\" in ('defining_rubric', 'collecting_evidence', 'round_1', 'decision'))"
+        },
+        "job_contract_check": {
+          "name": "job_contract_check",
+          "value": "\"jobs\".\"job\".\"contract\" in ('permanent', 'fixed_term', 'freelance')"
+        },
+        "job_work_pattern_check": {
+          "name": "job_work_pattern_check",
+          "value": "\"jobs\".\"job\".\"work_pattern\" in ('on_site', 'hybrid', 'remote')"
+        },
+        "job_pay_band_check": {
+          "name": "job_pay_band_check",
+          "value": "(\"jobs\".\"job\".\"pay_min_minor\" is null and \"jobs\".\"job\".\"pay_max_minor\" is null and \"jobs\".\"job\".\"pay_currency\" is null) or (0 <= \"jobs\".\"job\".\"pay_min_minor\" and \"jobs\".\"job\".\"pay_min_minor\" <= \"jobs\".\"job\".\"pay_max_minor\" and \"jobs\".\"job\".\"pay_currency\" ~ '^[A-Z]{3}$')"
+        },
+        "job_publication_check": {
+          "name": "job_publication_check",
+          "value": "not \"jobs\".\"job\".\"published\" or (coalesce(btrim(\"jobs\".\"job\".\"public_descriptor\"), '') <> '' and char_length(\"jobs\".\"job\".\"public_descriptor\") <= 80 and \"jobs\".\"job\".\"published_at\" is not null)"
+        },
+        "job_next_deadline_check": {
+          "name": "job_next_deadline_check",
+          "value": "(\"jobs\".\"job\".\"next_deadline_on\" is null and \"jobs\".\"job\".\"next_deadline_kind\" is null) or (\"jobs\".\"job\".\"next_deadline_on\" is not null and \"jobs\".\"job\".\"next_deadline_kind\" is not null and \"jobs\".\"job\".\"next_deadline_kind\" in ('shortlist', 'decision'))"
+        },
+        "job_application_days_check": {
+          "name": "job_application_days_check",
+          "value": "\"jobs\".\"job\".\"applications_close_on\" is null or \"jobs\".\"job\".\"applications_open_on\" is null or \"jobs\".\"job\".\"applications_open_on\" <= \"jobs\".\"job\".\"applications_close_on\""
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.job_source_file": {
+      "name": "job_source_file",
+      "schema": "jobs",
+      "columns": {
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "job_source_file_job_fk": {
+          "name": "job_source_file_job_fk",
+          "tableFrom": "job_source_file",
+          "columnsFrom": [
+            "workspace_id",
+            "job_id"
+          ],
+          "tableTo": "job",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "job_source_file_pkey": {
+          "name": "job_source_file_pkey",
+          "columns": [
+            "workspace_id",
+            "job_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "job_source_file_file_key": {
+          "name": "job_source_file_file_key",
+          "columns": [
+            "workspace_id",
+            "file_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "job_source_file_tenant_isolation": {
+          "name": "job_source_file_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"job_source_file\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"job_source_file\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "job_source_file_job_scope": {
+          "name": "job_source_file_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "exists (select 1 from \"jobs\".\"job\" where \"jobs\".\"job\".\"id\" = \"jobs\".\"job_source_file\".\"job_id\")",
+          "withCheck": "exists (select 1 from \"jobs\".\"job\" where \"jobs\".\"job\".\"id\" = \"jobs\".\"job_source_file\".\"job_id\")"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "jobs.library_definition": {
+      "name": "library_definition",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pack_key": {
+          "name": "pack_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_1": {
+          "name": "level_1",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_2": {
+          "name": "level_2",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_3": {
+          "name": "level_3",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_4": {
+          "name": "level_4",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "level_5": {
+          "name": "level_5",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "indicators": {
+          "name": "indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "negative_indicators": {
+          "name": "negative_indicators",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aliases": {
+          "name": "aliases",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "library_definition_workspace_idx": {
+          "name": "library_definition_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "library_definition_ref_key": {
+          "name": "library_definition_ref_key",
+          "columns": [
+            "workspace_id",
+            "kind",
+            "pack_key",
+            "key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "library_definition_tenant_isolation": {
+          "name": "library_definition_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"library_definition\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"library_definition\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "library_definition_kind_check": {
+          "name": "library_definition_kind_check",
+          "value": "\"jobs\".\"library_definition\".\"kind\" in ('competency', 'skill')"
+        },
+        "library_definition_mode_check": {
+          "name": "library_definition_mode_check",
+          "value": "\"jobs\".\"library_definition\".\"mode\" in ('extends', 'overrides', 'new')"
+        },
+        "library_definition_text_check": {
+          "name": "library_definition_text_check",
+          "value": "btrim(\"jobs\".\"library_definition\".\"key\") <> '' and btrim(\"jobs\".\"library_definition\".\"name\") <> ''"
+        },
+        "library_definition_new_check": {
+          "name": "library_definition_new_check",
+          "value": "\"jobs\".\"library_definition\".\"mode\" <> 'new' or (\"jobs\".\"library_definition\".\"key\" ~ '^[a-z][a-z0-9_]{2,47}$' and \"jobs\".\"library_definition\".\"key\" not in ('none', 'several', 'other') and \"jobs\".\"library_definition\".\"pack_key\" = '' and btrim(\"jobs\".\"library_definition\".\"description\") <> '' and \"jobs\".\"library_definition\".\"level_1\" is not null and \"jobs\".\"library_definition\".\"level_2\" is not null and \"jobs\".\"library_definition\".\"level_3\" is not null and \"jobs\".\"library_definition\".\"level_4\" is not null and \"jobs\".\"library_definition\".\"level_5\" is not null)"
+        },
+        "library_definition_category_check": {
+          "name": "library_definition_category_check",
+          "value": "(\"jobs\".\"library_definition\".\"kind\" = 'skill' and \"jobs\".\"library_definition\".\"mode\" = 'new') = (\"jobs\".\"library_definition\".\"category\" is not null)"
+        },
+        "library_definition_lists_check": {
+          "name": "library_definition_lists_check",
+          "value": "(\"jobs\".\"library_definition\".\"kind\" = 'skill' and \"jobs\".\"library_definition\".\"indicators\" is null and \"jobs\".\"library_definition\".\"negative_indicators\" is null) or (\"jobs\".\"library_definition\".\"kind\" = 'competency' and \"jobs\".\"library_definition\".\"aliases\" is null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.outbox": {
+      "name": "outbox",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correlation_id": {
+          "name": "correlation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dedupe_key": {
+          "name": "dedupe_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "next_attempt_at": {
+          "name": "next_attempt_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "outbox_unsent_idx": {
+          "name": "outbox_unsent_idx",
+          "columns": [
+            {
+              "expression": "next_attempt_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"outbox\".\"sent_at\" is null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "outbox_workspace_dedupe_key": {
+          "name": "outbox_workspace_dedupe_key",
+          "columns": [
+            "workspace_id",
+            "dedupe_key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "outbox_relay_read": {
+          "name": "outbox_relay_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "aivera_relay"
+          ],
+          "using": "true"
+        },
+        "outbox_relay_mark": {
+          "name": "outbox_relay_mark",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "aivera_relay"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "outbox_tenant_isolation": {
+          "name": "outbox_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"outbox\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "jobs.public_job": {
+      "name": "public_job",
+      "schema": "jobs",
+      "columns": {
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_type": {
+          "name": "job_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "descriptor": {
+          "name": "descriptor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "location": {
+          "name": "location",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_min_minor": {
+          "name": "pay_min_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_max_minor": {
+          "name": "pay_max_minor",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pay_currency": {
+          "name": "pay_currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contract": {
+          "name": "contract",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "work_pattern": {
+          "name": "work_pattern",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "posted_at": {
+          "name": "posted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "open": {
+          "name": "open",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "paused": {
+          "name": "paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "listed": {
+          "name": "listed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "applications_open_on": {
+          "name": "applications_open_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applications_close_on": {
+          "name": "applications_close_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moderation": {
+          "name": "moderation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "public_job_open_posted_idx": {
+          "name": "public_job_open_posted_idx",
+          "columns": [
+            {
+              "expression": "open",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "posted_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "public_job_job_fk": {
+          "name": "public_job_job_fk",
+          "tableFrom": "public_job",
+          "columnsFrom": [
+            "workspace_id",
+            "job_id"
+          ],
+          "tableTo": "job",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "public_job_slug_key": {
+          "name": "public_job_slug_key",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "public_job_tenant_isolation": {
+          "name": "public_job_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"public_job\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"public_job\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "public_job_public_read": {
+          "name": "public_job_public_read",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "public"
+          ],
+          "using": "current_user = 'aivera_public'"
+        }
+      },
+      "checkConstraints": {
+        "public_job_moderation_check": {
+          "name": "public_job_moderation_check",
+          "value": "\"jobs\".\"public_job\".\"moderation\" in ('no_problem', 'fix_asked', 'removed')"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.role_template": {
+      "name": "role_template",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seniority_track": {
+          "name": "seniority_track",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "seniority_level": {
+          "name": "seniority_level",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skills": {
+          "name": "skills",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "role_template_name_key": {
+          "name": "role_template_name_key",
+          "columns": [
+            "workspace_id",
+            "name"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "role_template_tenant_isolation": {
+          "name": "role_template_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"role_template\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"role_template\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "role_template_name_check": {
+          "name": "role_template_name_check",
+          "value": "btrim(\"jobs\".\"role_template\".\"name\") <> ''"
+        },
+        "role_template_seniority_check": {
+          "name": "role_template_seniority_check",
+          "value": "coalesce((\"jobs\".\"role_template\".\"seniority_track\" is null and \"jobs\".\"role_template\".\"seniority_level\" is null) or (\"jobs\".\"role_template\".\"seniority_track\" = 'individual' and \"jobs\".\"role_template\".\"seniority_level\" in ('entry', 'junior', 'mid', 'senior', 'staff', 'principal')) or (\"jobs\".\"role_template\".\"seniority_track\" = 'management' and \"jobs\".\"role_template\".\"seniority_level\" in ('lead', 'manager', 'senior_manager', 'director')), false)"
+        },
+        "role_template_lists_check": {
+          "name": "role_template_lists_check",
+          "value": "jsonb_typeof(\"jobs\".\"role_template\".\"competencies\") = 'array' and jsonb_typeof(\"jobs\".\"role_template\".\"skills\") = 'array'"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.rubric_skill": {
+      "name": "rubric_skill",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rubric_version_id": {
+          "name": "rubric_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "skill_key": {
+          "name": "skill_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "competencies": {
+          "name": "competencies",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level_needed": {
+          "name": "level_needed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weight_percent": {
+          "name": "weight_percent",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rubric_skill_rubric_version_fk": {
+          "name": "rubric_skill_rubric_version_fk",
+          "tableFrom": "rubric_skill",
+          "columnsFrom": [
+            "workspace_id",
+            "rubric_version_id"
+          ],
+          "tableTo": "rubric_version",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rubric_skill_version_position_key": {
+          "name": "rubric_skill_version_position_key",
+          "columns": [
+            "workspace_id",
+            "rubric_version_id",
+            "position"
+          ],
+          "nullsNotDistinct": false
+        },
+        "rubric_skill_version_skill_key": {
+          "name": "rubric_skill_version_skill_key",
+          "columns": [
+            "workspace_id",
+            "rubric_version_id",
+            "skill_key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "rubric_skill_tenant_isolation": {
+          "name": "rubric_skill_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"rubric_skill\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"rubric_skill\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "rubric_skill_job_scope": {
+          "name": "rubric_skill_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "exists (select 1 from \"jobs\".\"rubric_version\" where \"jobs\".\"rubric_version\".\"id\" = \"jobs\".\"rubric_skill\".\"rubric_version_id\")",
+          "withCheck": "exists (select 1 from \"jobs\".\"rubric_version\" where \"jobs\".\"rubric_version\".\"id\" = \"jobs\".\"rubric_skill\".\"rubric_version_id\")"
+        }
+      },
+      "checkConstraints": {
+        "rubric_skill_source_check": {
+          "name": "rubric_skill_source_check",
+          "value": "\"jobs\".\"rubric_skill\".\"source\" in ('platform', 'workspace')"
+        },
+        "rubric_skill_level_check": {
+          "name": "rubric_skill_level_check",
+          "value": "\"jobs\".\"rubric_skill\".\"level_needed\" between 1 and 5"
+        },
+        "rubric_skill_type_check": {
+          "name": "rubric_skill_type_check",
+          "value": "\"jobs\".\"rubric_skill\".\"type\" in ('mandatory', 'desirable')"
+        },
+        "rubric_skill_weight_check": {
+          "name": "rubric_skill_weight_check",
+          "value": "\"jobs\".\"rubric_skill\".\"weight_percent\" between 1 and 100"
+        },
+        "rubric_skill_competencies_check": {
+          "name": "rubric_skill_competencies_check",
+          "value": "cardinality(\"jobs\".\"rubric_skill\".\"competencies\") >= 1"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.rubric_version": {
+      "name": "rubric_version",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "job_id": {
+          "name": "job_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "success_statement": {
+          "name": "success_statement",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "change_note": {
+          "name": "change_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_by": {
+          "name": "submitted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "return_note": {
+          "name": "return_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "submitted_at": {
+          "name": "submitted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "catalogue_version": {
+          "name": "catalogue_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "library_revision": {
+          "name": "library_revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "rubric_version_one_approved_idx": {
+          "name": "rubric_version_one_approved_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"rubric_version\".\"status\" = 'approved'",
+          "concurrently": false
+        },
+        "rubric_version_one_open_idx": {
+          "name": "rubric_version_one_open_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "job_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"rubric_version\".\"status\" in ('draft', 'awaiting_approval', 'returned')",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "rubric_version_job_fk": {
+          "name": "rubric_version_job_fk",
+          "tableFrom": "rubric_version",
+          "columnsFrom": [
+            "workspace_id",
+            "job_id"
+          ],
+          "tableTo": "job",
+          "schemaTo": "jobs",
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "rubric_version_workspace_id_key": {
+          "name": "rubric_version_workspace_id_key",
+          "columns": [
+            "workspace_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        },
+        "rubric_version_job_version_key": {
+          "name": "rubric_version_job_version_key",
+          "columns": [
+            "workspace_id",
+            "job_id",
+            "version"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "rubric_version_tenant_isolation": {
+          "name": "rubric_version_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"rubric_version\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"rubric_version\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "rubric_version_job_scope": {
+          "name": "rubric_version_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "exists (select 1 from \"jobs\".\"job\" where \"jobs\".\"job\".\"id\" = \"jobs\".\"rubric_version\".\"job_id\")",
+          "withCheck": "exists (select 1 from \"jobs\".\"job\" where \"jobs\".\"job\".\"id\" = \"jobs\".\"rubric_version\".\"job_id\")"
+        }
+      },
+      "checkConstraints": {
+        "rubric_version_version_check": {
+          "name": "rubric_version_version_check",
+          "value": "\"jobs\".\"rubric_version\".\"version\" >= 1"
+        },
+        "rubric_version_status_check": {
+          "name": "rubric_version_status_check",
+          "value": "\"jobs\".\"rubric_version\".\"status\" in ('draft', 'awaiting_approval', 'approved', 'superseded', 'returned')"
+        },
+        "rubric_version_approval_check": {
+          "name": "rubric_version_approval_check",
+          "value": "(\"jobs\".\"rubric_version\".\"status\" in ('approved', 'superseded')) = (\"jobs\".\"rubric_version\".\"approved_by\" is not null and \"jobs\".\"rubric_version\".\"approved_at\" is not null)"
+        },
+        "rubric_version_return_note_check": {
+          "name": "rubric_version_return_note_check",
+          "value": "char_length(\"jobs\".\"rubric_version\".\"return_note\") between 1 and 1000"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "jobs.skill_proposal": {
+      "name": "skill_proposal",
+      "schema": "jobs",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalised_name": {
+          "name": "normalised_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_guess": {
+          "name": "category_guess",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "excerpt": {
+          "name": "excerpt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nearest": {
+          "name": "nearest",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "proposed_at": {
+          "name": "proposed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_reason": {
+          "name": "decided_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_skill": {
+          "name": "decided_skill",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "skill_proposal_pending_name_idx": {
+          "name": "skill_proposal_pending_name_idx",
+          "columns": [
+            {
+              "expression": "normalised_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"jobs\".\"skill_proposal\".\"status\" = 'pending'",
+          "concurrently": false
+        },
+        "skill_proposal_status_idx": {
+          "name": "skill_proposal_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "proposed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "skill_proposal_text_check": {
+          "name": "skill_proposal_text_check",
+          "value": "btrim(\"jobs\".\"skill_proposal\".\"name\") <> '' and btrim(\"jobs\".\"skill_proposal\".\"normalised_name\") <> '' and char_length(\"jobs\".\"skill_proposal\".\"excerpt\") <= 400 and char_length(\"jobs\".\"skill_proposal\".\"name\") <= 120"
+        },
+        "skill_proposal_source_check": {
+          "name": "skill_proposal_source_check",
+          "value": "\"jobs\".\"skill_proposal\".\"source\" = 'job_description'"
+        },
+        "skill_proposal_status_check": {
+          "name": "skill_proposal_status_check",
+          "value": "\"jobs\".\"skill_proposal\".\"status\" in ('pending', 'approved', 'merged', 'rejected')"
+        },
+        "skill_proposal_decided_check": {
+          "name": "skill_proposal_decided_check",
+          "value": "(\"jobs\".\"skill_proposal\".\"status\" = 'pending') = (\"jobs\".\"skill_proposal\".\"decided_by\" is null and \"jobs\".\"skill_proposal\".\"decided_at\" is null and \"jobs\".\"skill_proposal\".\"decided_reason\" is null) and (\"jobs\".\"skill_proposal\".\"status\" in ('approved', 'merged')) = (\"jobs\".\"skill_proposal\".\"decided_skill\" is not null)"
+        },
+        "skill_proposal_reason_check": {
+          "name": "skill_proposal_reason_check",
+          "value": "\"jobs\".\"skill_proposal\".\"decided_reason\" is null or char_length(btrim(\"jobs\".\"skill_proposal\".\"decided_reason\")) >= 10"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "jobs.workspace_library": {
+      "name": "workspace_library",
+      "schema": "jobs",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ask_by_default": {
+          "name": "ask_by_default",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "never_ask": {
+          "name": "never_ask",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "workspace_library_tenant_isolation": {
+          "name": "workspace_library_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"jobs\".\"workspace_library\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"jobs\".\"workspace_library\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "workspace_library_revision_check": {
+          "name": "workspace_library_revision_check",
+          "value": "\"jobs\".\"workspace_library\".\"revision\" >= 1"
+        },
+        "workspace_library_ask_check": {
+          "name": "workspace_library_ask_check",
+          "value": "\"jobs\".\"workspace_library\".\"ask_by_default\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification']"
+        },
+        "workspace_library_never_check": {
+          "name": "workspace_library_never_check",
+          "value": "\"jobs\".\"workspace_library\".\"never_ask\" @> array['proprietary_code', 'confidential_material'] and \"jobs\".\"workspace_library\".\"never_ask\" <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification', 'proprietary_code', 'confidential_material'] and not (\"jobs\".\"workspace_library\".\"ask_by_default\" && \"jobs\".\"workspace_library\".\"never_ask\")"
+        }
+      },
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "jobs": "jobs"
+  },
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

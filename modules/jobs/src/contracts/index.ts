@@ -78,6 +78,7 @@ export {
   isArchived,
   isOffered,
   isRegionalHint,
+  FALLBACK_JOB_TYPE,
   jobTypeLabel,
   nameKey,
   jobTypeChoices,

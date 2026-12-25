@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-25T12:45:25.822Z",
+    "at": "2026-12-25T13:11:02.809Z",
     "repeats": 1,
     "tasks": [
       {
@@ -857,7 +857,7 @@
         "task": "jobs.draftCompetencies",
         "promptVersion": "jobs.draftCompetencies@16",
         "deployment": "gpt-main",
-        "cases": 40,
+        "cases": 41,
         "pairCases": 0,
         "passed": true,
         "gates": [
@@ -876,7 +876,7 @@
           {
             "gate": "fieldMatch",
             "group": false,
-            "value": 0.9919354838709677,
+            "value": 0.9920634920634921,
             "threshold": 0.9
           },
           {
