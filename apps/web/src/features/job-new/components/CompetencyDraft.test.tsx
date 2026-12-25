@@ -131,6 +131,15 @@ describe('Scenario: A job template starts the draft (AIV-P1-559)', () => {
     expect(onTemplate).toHaveBeenCalledWith(templates[0]?.value, 'Applied AI engineer, Senior');
   });
 
+  it('Scenario: Drafting fails cleanly: says skills could not be found, only when they could not (AIV-P1-688)', () => {
+    const message = 'Skills could not be found. Add them by hand or try again.';
+    const { unmount } = show(drafted({ skillsUnavailable: true }));
+    expect(screen.getByText(message)).toBeTruthy();
+    unmount();
+    show(drafted({}));
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
   it('says what was filled in, what was left out, and that a person approves', () => {
     show({ status: 'copied', from: 'Applied AI engineer, Senior', template: true, skipped: 1 });
     expect(

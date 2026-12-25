@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
 import type { CatalogueSaveResult, Refusal } from '../domain/catalogueEditor.ts';
 import { EVAL_POLL_MS, type CatalogueEvalViewModel, type EvalView } from '../domain/catalogueEval.ts';
@@ -14,7 +15,7 @@ export function useCatalogueEvalController(
   view: EvalView,
 ): CatalogueEvalViewModel {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [error, setError] = useState<Refusal | null>(null);
   const running = view.status === 'running';
 
@@ -25,16 +26,16 @@ export function useCatalogueEvalController(
     pending,
     error,
     onRun: async () => {
-      setPending(true);
-      setError(null);
-      const result = await runCatalogueEvalAction({ version: draft.version, revision: draft.revision }).catch(
-        (): CatalogueSaveResult => ({ ok: false, error: 'failed' }),
-      );
-      setPending(false);
-      if (!result.ok) setError(result);
-      // A success already carries the new page (the action revalidates it); a refusal because a run is in progress
-      // reloads, so the page shows that run.
-      if (!result.ok && result.error === 'eval_running') router.refresh();
+      await run(async () => {
+        setError(null);
+        const result = await runCatalogueEvalAction({ version: draft.version, revision: draft.revision }).catch(
+          (): CatalogueSaveResult => ({ ok: false, error: 'failed' }),
+        );
+        if (!result.ok) setError(result);
+        // A success already carries the new page (the action revalidates it); a refusal because a run is in progress
+        // reloads, so the page shows that run.
+        if (!result.ok && result.error === 'eval_running') router.refresh();
+      });
     },
   };
 }

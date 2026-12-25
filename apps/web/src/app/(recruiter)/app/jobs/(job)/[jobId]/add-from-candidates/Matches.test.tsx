@@ -214,6 +214,20 @@ describe('Add from your candidates', () => {
       expect.objectContaining({ jobId: 'j1', personIds: ['p1', 'p2'], rightToProcessConfirmed: true }),
     );
     expect(await screen.findByText('2 people added to the job.')).toBeTruthy();
+    // AIV-P1-734: the save revalidated the page; no second read.
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped the refresh after "already added" -> this test failed
+  it('reads the page again when the answer is "already added", which revalidates nothing', async () => {
+    const addToJob = vi.fn(async () => ({ ok: false as const, error: 'alreadyAdded' as const }));
+    show(data(), services({ addToJob }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add to job: Hala Saleh' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(await within(dialog).findByRole('checkbox'));
+    refresh.mockClear();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add to job' }));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
   });
 
   it('Cancel adds nobody; a failed save says nothing changed and offers "Try again"', async () => {

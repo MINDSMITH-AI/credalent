@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { copyWhenReady } from '@/features/decision-pack';
 import {
   FIELDS,
@@ -13,6 +13,8 @@ import {
   type When,
 } from '../domain/message.ts';
 import * as actions from '../services/message.ts';
+import { useMessagePreview } from './useMessagePreview.ts';
+import { useSendAllMessages } from './useSendAllMessages.ts';
 
 /** The people each kind goes to on this page; a kind with nobody is not offered. */
 const peopleFor = (page: MessagePage, kind: Kind): Recipient[] =>
@@ -24,8 +26,6 @@ const peopleFor = (page: MessagePage, kind: Kind): Recipient[] =>
  * per person where sending is off. Nothing is queued but by "Send" in the confirm card (AGENTS.md 1.5).
  */
 const SERVICES = { ...actions, copyWhenReady };
-
-type Preview = MessageView['preview'];
 
 export function useMessageController(
   page: MessagePage,
@@ -41,14 +41,10 @@ export function useMessageController(
   const reachable = people.filter((p) => p.reachable);
   const [previewAs, setPreviewAs] = useState<string | null>(null);
   const shown = people.find((p) => p.applicationId === previewAs) ?? people[0] ?? null;
-  /** The newest preview answer, for the request it answered. */
-  const [answer, setAnswer] = useState<{ key: string; preview: Preview } | null>(null);
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(false);
   const [when, setWhen] = useState<When>('now');
   const [error, setError] = useState<MessageError | null>(null);
-  const [allOpen, setAllOpen] = useState(false);
-  const [allError, setAllError] = useState<MessageError | null>(null);
   const [copied, setCopied] = useState<{ name: string | null; ok: boolean } | null>(null);
   const opening = useRef<HTMLTextAreaElement>(null);
 
@@ -71,24 +67,9 @@ export function useMessageController(
     shown && written && !subjectError
       ? JSON.stringify({ ...input(people.map((p) => p.applicationId)), applicationId: shown.applicationId })
       : null;
-  const preview: Preview = !ask ? { status: 'empty' } : answer?.key === ask ? answer.preview : { status: 'loading' };
-  useEffect(() => {
-    if (!ask) return;
-    const timer = setTimeout(() => {
-      services.previewMessage(JSON.parse(ask)).then(
-        (r) => setAnswer({ key: ask, preview: r.status === 'ready' ? r : { status: 'failed' } }),
-        () => setAnswer({ key: ask, preview: { status: 'failed' } }),
-      );
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [ask, services]);
+  const preview = useMessagePreview(ask, services);
 
-  // "Send all N": each decision group's reachable people not yet emailed, with that group's own draft.
-  const allGroups = (['advance', 'not_advanced'] as const).flatMap((k) => {
-    const to = (page.decisions?.[k] ?? []).filter((p) => p.reachable && !p.delivery);
-    return to.length ? [{ kind: k, people: to, ...drafts[k] }] : [];
-  });
-  const allCount = allGroups.reduce((n, g) => n + g.people.length, 0);
+  const all = useSendAllMessages(page, drafts, when, sent, () => setSent(true), services);
 
   const edit = (change: Partial<{ subject: string; text: string }>) => {
     setError(null);
@@ -154,54 +135,7 @@ export function useMessageController(
       setSent(true);
       setOpen(false);
     },
-    all: {
-      groups: allGroups,
-      count: allCount,
-      // Not again once something was sent from this page: the people just emailed would only be skipped.
-      canSend:
-        page.outbound &&
-        !sent &&
-        !!page.decisions &&
-        allCount > 0 &&
-        allGroups.every(
-          (g) =>
-            g.subject.trim() !== '' &&
-            g.text.trim() !== '' &&
-            !subjectProblem(
-              g.subject,
-              g.people.map((p) => p.name),
-            ),
-        ),
-      open: allOpen,
-      error: allError,
-      onOpenChange(next: boolean) {
-        setAllOpen(next);
-        setAllError(null);
-      },
-      /** The card's Confirm: marks the request as coming from the confirm card (`confirmed`); the server re-checks everything. */
-      async onSend() {
-        if (!page.decisions) return;
-        const result = await services.sendAllMessages({
-          confirmed: true,
-          jobId: page.jobId,
-          packId: page.decisions.packId,
-          sendId: page.sendId,
-          when,
-          messages: allGroups.map((g) => ({
-            kind: g.kind,
-            applicationIds: g.people.map((p) => p.applicationId),
-            subject: g.subject,
-            text: g.text,
-          })),
-        });
-        if (result.status === 'error') {
-          setAllError(result.error);
-          throw new Error(result.error);
-        }
-        setSent(true);
-        setAllOpen(false);
-      },
-    },
+    all,
     copied,
     /** "Copy email" for one person, where sending is off: their subject, a blank line, then the email's text. */
     async onCopy(person: Recipient) {

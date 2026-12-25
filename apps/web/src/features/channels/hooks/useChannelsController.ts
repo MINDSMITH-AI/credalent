@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import {
   MAX_ADD,
   REVIEW_PAGE_SIZE,
@@ -21,7 +22,7 @@ export function useChannelsController(
 ): ChannelsController {
   const [turnOnOpen, setTurnOnOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [turnOffOpen, setTurnOffOpen] = useState(false);
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -56,17 +57,17 @@ export function useChannelsController(
     failed,
     async onTurnOn() {
       // The confirmation is the recruiter's own tick (owner, 23 Dec 2026).
-      if (pending || !confirmed) return;
-      setPending(true);
-      setFailed(false);
-      try {
-        // A lock is the plan changing under an open page: the channel was not turned on.
-        if (await services.turnOnApiChannel({ jobId, rightToProcessConfirmed: true })) setFailed(true);
-        else setTurnOnOpen(false);
-      } catch {
-        setFailed(true);
-      }
-      setPending(false);
+      if (!confirmed) return;
+      await run(async () => {
+        setFailed(false);
+        try {
+          // A lock is the plan changing under an open page: the channel was not turned on.
+          if (await services.turnOnApiChannel({ jobId, rightToProcessConfirmed: true })) setFailed(true);
+          else setTurnOnOpen(false);
+        } catch {
+          setFailed(true);
+        }
+      });
     },
     turnOffOpen,
     onTurnOffOpenChange: setTurnOffOpen,

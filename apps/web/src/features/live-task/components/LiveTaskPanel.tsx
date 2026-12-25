@@ -119,6 +119,8 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             errorMessage={t(`errors.${model.error ?? 'failed'}`)}
             // A title, and 5 to 20 minutes: the server refuses anything else.
             confirmDisabled={
+              // One action at a time (AIV-P1-733): a confirm pressed while another runs would be ignored and read as failed.
+              model.busy ||
               !previewSchema.safeParse({
                 title: preview.title,
                 aiPolicy: preview.aiPolicy,

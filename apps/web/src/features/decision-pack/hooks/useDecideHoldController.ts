@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { decisionReasonSchema, type FinalDecision, type HoldView, type PackPage } from '../domain/pack.ts';
 import * as actions from '../services/decideHold.ts';
@@ -11,7 +10,6 @@ export function useDecideHoldController(
   { packId }: Pick<PackPage, 'packId'>,
   services: Pick<typeof actions, 'decideHold'> = actions,
 ): HoldView {
-  const router = useRouter();
   const [choosing, setChoosing] = useState<string | null>(null);
   const [choice, setChoice] = useState<FinalDecision | null>(null);
   const [reason, setReason] = useState('');
@@ -47,7 +45,8 @@ export function useDecideHoldController(
         throw new Error(result.error);
       }
       setChoosing(null);
-      router.refresh();
+      // No router.refresh(): the action's revalidatePath returns the new page, and a refresh beside it would read it twice
+      // (AIV-P1-171, AIV-P1-734).
       return true;
     },
   };

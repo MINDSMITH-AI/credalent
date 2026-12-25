@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { ConfirmResult, JoinModel, JoinView } from '../domain/joinInterview.ts';
 import { confirmGuidelines } from '../services/confirmGuidelines.ts';
 
@@ -6,20 +7,16 @@ import { confirmGuidelines } from '../services/confirmGuidelines.ts';
 export function useJoinController(token: string, initial: JoinView): JoinModel {
   const [page, setPage] = useState(initial);
   const [result, setResult] = useState<ConfirmResult | null>(null);
-  const [pending, setPending] = useState(false);
-  // A ref, not state: two presses in one tick both see the state from before.
-  const busy = useRef(false);
+  const [pending, run] = usePending();
   async function read() {
-    if (busy.current || page.read) return;
-    busy.current = true;
-    setPending(true);
-    const outcome = await confirmGuidelines({ token, version: page.wording }).catch(
-      () => ({ status: 'failed' }) as const,
-    );
-    if (outcome.status === 'read') setPage(outcome.page);
-    setResult(outcome);
-    setPending(false);
-    busy.current = false;
+    if (page.read) return;
+    await run(async () => {
+      const outcome = await confirmGuidelines({ token, version: page.wording }).catch(
+        () => ({ status: 'failed' }) as const,
+      );
+      if (outcome.status === 'read') setPage(outcome.page);
+      setResult(outcome);
+    });
   }
   return { page, onRead: () => void read(), pending, result };
 }

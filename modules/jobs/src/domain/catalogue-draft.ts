@@ -158,6 +158,20 @@ export type DraftPackInput = z.infer<typeof draftPackSchema>;
  * Add a competency to a pack (`position` null) or edit one. Evidence may arrive empty so the fairness check can name it;
  * type is always desirable and not part of the input (ADR-013 point 11).
  */
+/** Links one skill may hold: a competency editor refuses the link that would pass it, so the skill stays saveable. */
+export const MAX_SKILL_LINKS = 30;
+
+/** The skills linked to a competency as its editor saves them: importance 1 to 5, Core or Supporting (AIV-P1-683). */
+const linkedSkills = z
+  .array(
+    z.strictObject({
+      skill: key,
+      importance: z.int().min(IMPORTANCE_LEVELS[0]).max(IMPORTANCE_LEVELS[4]),
+      role: z.enum(LINK_ROLES),
+    }),
+  )
+  .max(50);
+
 export const draftCompetencySchema = z.strictObject({
   ...base,
   ...added,
@@ -175,6 +189,8 @@ export const draftCompetencySchema = z.strictObject({
   appliesTo: z.array(key).min(1).max(50),
   core: z.array(key).max(50),
   levelNeeded: z.union([z.literal(2), z.literal(3)]),
+  // The kit competency editor sends its links and they replace the stored ones (AIV-P1-686); left out, a save keeps them.
+  skills: linkedSkills.optional(),
 });
 export type DraftCompetencyInput = z.infer<typeof draftCompetencySchema>;
 
@@ -263,7 +279,7 @@ export const draftSkillSchema = z
           role: z.enum(LINK_ROLES),
         }),
       )
-      .max(30),
+      .max(MAX_SKILL_LINKS),
     proposalId: z.uuid().optional(),
   })
   // Approving a proposal publishes the skill (nothing proposed is offered before) and needs the operator's reason.
@@ -286,15 +302,7 @@ export const draftPlatformCompetencySchema = z.strictObject({
   levels: z.strictObject({ 1: filled(500), 2: filled(500), 3: filled(500), 4: filled(500), 5: filled(500) }),
   indicators: z.array(filled(200)).max(10).default([]),
   negativeIndicators: z.array(filled(200)).max(10).default([]),
-  skills: z
-    .array(
-      z.strictObject({
-        skill: key,
-        importance: z.int().min(IMPORTANCE_LEVELS[0]).max(IMPORTANCE_LEVELS[4]),
-        role: z.enum(LINK_ROLES),
-      }),
-    )
-    .max(50),
+  skills: linkedSkills,
 });
 export type DraftPlatformCompetencyInput = z.infer<typeof draftPlatformCompetencySchema>;
 
@@ -404,6 +412,7 @@ export const CATALOGUE_ERROR_CODES = [
   'alias_taken',
   'link_twice',
   'link_target',
+  'link_limit',
   'core_not_applied',
   'core_limit',
   'evidence_required',

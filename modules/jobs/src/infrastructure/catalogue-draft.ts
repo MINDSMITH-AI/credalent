@@ -255,7 +255,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
       return row !== undefined;
     },
 
-    async putCompetency(version, { packKey, position, levels, ...fields }) {
+    async putCompetency(version, { packKey, position, levels, skills, previousName, ...fields }) {
       const values = {
         ...fields,
         level1: levels[1],
@@ -264,11 +264,41 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         level4: levels[4],
         level5: levels[5],
       };
+      // Skill links name a kit competency by its pack and name, so a rename carries them along (AIV-P1-686).
+      const name = fields.name;
+      const links = (of: string) =>
+        and(
+          eq(catalogueSkillLink.version, version),
+          eq(catalogueSkillLink.packKey, packKey),
+          eq(catalogueSkillLink.competencyKey, nameKey(of)),
+        );
+      const relink = async () => {
+        if (previousName !== null && previousName !== name)
+          await tx
+            .update(catalogueSkillLink)
+            .set({ competency: name, competencyKey: nameKey(name) })
+            .where(links(previousName));
+        if (!skills) return;
+        await tx.delete(catalogueSkillLink).where(links(name));
+        if (skills.length)
+          await tx.insert(catalogueSkillLink).values(
+            skills.map((l) => ({
+              version,
+              skillKey: l.skill,
+              packKey,
+              competencyKey: nameKey(name),
+              competency: name,
+              importance: l.importance,
+              role: l.role,
+            })),
+          );
+      };
       if (position !== null) {
         await tx
           .update(cataloguePackCompetency)
           .set(values)
           .where(competency(version, packKey, position));
+        await relink();
         return position;
       }
       const [row] = await tx
@@ -283,6 +313,7 @@ export function draftStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>)
         })
         .returning({ position: cataloguePackCompetency.position });
       if (!row) throw new Error('competency not inserted');
+      await relink();
       return row.position;
     },
 

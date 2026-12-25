@@ -1,5 +1,7 @@
 # Local development
 
+This page is the local environment only. Dev, test and the pilot on Azure: [environments](environments.md), with their settings in [`infra/env/`](../../infra/env/dev.env.example); releasing: [release](release.md).
+
 ## First run
 
 ```sh

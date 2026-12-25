@@ -197,6 +197,7 @@ const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemCo
   await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
+const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
@@ -883,13 +884,10 @@ const remindScorecards = systemConsumer(
   }),
 );
 
+const relayPass = createRelayLoop(relayOnce, () => now().getTime());
 log.info('worker started');
 while (!stop.signal.aborted) {
-  try {
-    await relayOnce();
-  } catch (error) {
-    log.error({ err: error, ...dbFields(error) }, 'outbox relay pass failed');
-  }
+  const wait = await relayPass();
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {
     purgedAt = now().getTime();
@@ -915,8 +913,8 @@ while (!stop.signal.aborted) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard reminder sweep failed');
     }
   }
-  // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014.
-  await sleep(1000, undefined, { signal: stop.signal }).catch(() => undefined);
+  // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).
+  await sleep(wait, undefined, { signal: stop.signal }).catch(() => undefined);
 }
 
 // Shutdown: stop receiving, let messages in flight complete (or abandon those waiting out a back-off), then close.
