@@ -51,7 +51,8 @@ export function createOutboxBus(open: () => Bus, unhealthyAfter: number) {
         lastCode = code;
         const old = current;
         current = undefined;
-        if (old) await closeAll(old);
+        // Not awaited: the SDK's close waits without a limit on a broken link's lock, which stopped the relay loop for good.
+        if (old) void closeAll(old);
         throw error;
       }
     },
