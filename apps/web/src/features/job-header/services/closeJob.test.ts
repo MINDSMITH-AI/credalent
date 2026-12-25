@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { JobError } from '@credalent/jobs';
 import { closeJob } from './closeJob.ts';
 
 // AIV-P1-478: closing a job closes its open evidence requests and revokes its live client links, in the one
@@ -27,7 +28,7 @@ const jobs = {
     calls.push('job closed');
   }),
   getJob: async () => ({ id: 'j', clientId: null }),
-  reopenJob: vi.fn(async () => void calls.push('job reopened')),
+  reopenJob: vi.fn(async (..._args: unknown[]) => void calls.push('job reopened')),
 };
 // The plan has every feature here; the guards have their own tests (server/features.test.ts).
 vi.mock('@/server/features', () => ({
@@ -62,5 +63,23 @@ describe('Scenario: Closing tells me and closes requests and client links', () =
     expect(calls).toEqual(['job reopened']);
     expect(evidence.listOpenRequests).not.toHaveBeenCalled();
     expect(decisions.listPacks).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['2027-01-31', '2027-01-31'],
+    ['', null],
+  ])('reopening with the close day %o passes %o to the jobs module (AIV-P1-725)', async (applicationsCloseOn, day) => {
+    await closeJob({ jobId: JOB, reopen: true, reason: 'One more place.', applicationsCloseOn });
+    expect(jobs.reopenJob).toHaveBeenCalledWith({}, JOB, 'One more place.', day);
+  });
+
+  it.each([
+    ['application_close_past', 'dayPast'],
+    ['application_days_order', 'daysOrder'],
+  ] as const)('a close day refused with %s comes back as %s for the field', async (code, error) => {
+    jobs.reopenJob.mockRejectedValueOnce(new JobError(code));
+    expect(
+      await closeJob({ jobId: JOB, reopen: true, reason: 'One more place.', applicationsCloseOn: '2026-12-01' }),
+    ).toEqual({ ok: false, error });
   });
 });

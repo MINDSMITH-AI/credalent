@@ -588,26 +588,31 @@ export interface EvidenceContract {
    * `CvParseRequested.v1` is written for the same source (opaque ids), never a new source. Admins and recruiters.
    * Audited (`evidence.retried`). Throws `EvidenceError('cv_not_found')` for no such CV in the workspace, and
    * `EvidenceError('not_retryable')` unless the parse is `failed` (so a second retry while it is pending writes nothing).
+   * `jobId` is the job it is asked from: `EvidenceError('not_found')` for one the candidate never applied to,
+   * `JobClosedError` for a closed one (AIV-P1-725).
    */
-  retryCvParse(ctx: WorkspaceContext, sourceId: string): Promise<void>;
+  retryCvParse(ctx: WorkspaceContext, sourceId: string, jobId: string): Promise<void>;
   /**
    * "Re-read CV and links" (AIV-P1-703): the candidate's newest parsed CV goes back to pending and
    * `CvParseRequested.v1` is written for the same source; the worker reads the file again and queues its repository,
    * profile and work links once each (a held person's are kept), without new claims or a new score. Admins and
    * recruiters, on the candidate's job. Audited (`cv.reread`). `EvidenceError('not_found')` for a job they never applied to,
-   * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (so a second request while it runs writes nothing).
+   * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (so a second request while it runs writes nothing);
+   * `JobClosedError` for a closed job (AIV-P1-725).
    */
   rereadCv(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
   /**
    * Assesses a candidate's evidence for the job again after its mapping failed for good (AIV-P1-165): queues
    * `EvidenceMappingRequested.v1` for that candidate and job only. Admins and recruiters. Audited (`evidence.retried`).
-   * Throws `EvidenceError('not_retryable')` when no failure is recorded (so a second retry writes nothing).
+   * Throws `EvidenceError('not_retryable')` when no failure is recorded (so a second retry writes nothing), and
+   * `JobClosedError` for a closed job (AIV-P1-725).
    */
   retryMapping(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
   /**
    * Assesses a candidate's evidence for the job again on a person's request, scored or not: queues
    * `EvidenceMappingRequested.v1` for that candidate and job only (a recorded failure ends too). Admins and recruiters,
-   * on the candidate's job; `EvidenceError('not_found')` for a job they never applied to. Audited
+   * on the candidate's job; `EvidenceError('not_found')` for a job they never applied to, `JobClosedError` for a closed
+   * one (AIV-P1-725). Audited
    * (`evidence.retried`). Nothing is rejected, advanced or contacted.
    */
   reassess(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;

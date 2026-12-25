@@ -13,7 +13,7 @@ describe('useCloseJobController', () => {
     [{ ok: false, error: 'failed' } as const, false],
   ])('a refused reopen (%o) marks the card at the limit: %s', async (answer, atLimit) => {
     const closeJob = vi.fn(async () => answer);
-    const hook = renderHook(() => useCloseJobController(JOB, true, 'One more place.', { closeJob }));
+    const hook = renderHook(() => useCloseJobController(JOB, true, 'One more place.', '', { closeJob }));
     await act(async () => {
       await expect(hook.result.current.onConfirm()).rejects.toThrow();
     });

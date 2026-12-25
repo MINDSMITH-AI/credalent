@@ -266,8 +266,8 @@ export function cvParseUseCases(
       // them for it (AGENTS.md 1.3). retryMapping needs no such check: a failure is only recorded for an application.
       if (!job) throw new EvidenceError('not_found');
       await authorize(ctx, 'candidate.create', job);
-      // A closed job takes no first pass (AIV-P1-478): it adds a score nobody asked for. A re-assess of a scored row stays.
-      if (reason === 'first-pass') assertJobOpen(job);
+      // SAFETY: a closed job's scores are final until it is reopened (AIV-P1-725): no first pass, no re-assess.
+      assertJobOpen(job);
     }
     const queued: { candidateId: string; jobId: string; failed: boolean }[] = [];
     const store = mappingStoreFor(ctx.tx);
@@ -315,15 +315,20 @@ export function cvParseUseCases(
     /**
      * A person asks for a CV that could not be read to be read again (AIV-P1-134): only a `failed` parse, or one pending
      * past PARSE_GIVE_UP_MS (shown as failed), set back to pending, with `CvParseRequested.v1` for the same source; never
-     * a new source. Audited as the last statement.
+     * a new source. `jobId` is the job it is asked from: one the candidate applied to, and not closed (AIV-P1-725).
+     * Audited as the last statement.
      */
-    async retryCvParse(ctx: WorkspaceContext, sourceId: string): Promise<void> {
+    async retryCvParse(ctx: WorkspaceContext, sourceId: string, jobId: string): Promise<void> {
       await authorize(ctx, 'candidate.create');
       const store = cvStoreFor(ctx.tx);
+      const found = await store.find(ctx.workspaceId, sourceId);
+      if (!found) throw new EvidenceError('cv_not_found');
+      const job = await candidateJob(ctx, found.parse.candidateId, jobId);
+      if (!job) throw new EvidenceError('not_found');
+      assertJobOpen(job);
       const at = now();
       const retried = await store.retry(ctx.workspaceId, sourceId, at, new Date(at.getTime() - PARSE_GIVE_UP_MS));
-      if (!retried)
-        throw new EvidenceError((await store.find(ctx.workspaceId, sourceId)) ? 'not_retryable' : 'cv_not_found');
+      if (!retried) throw new EvidenceError('not_retryable');
       await ports.publishParseRequested(
         ctx.tx,
         { id: sourceId, workspaceId: ctx.workspaceId, candidateId: retried.candidateId, createdAt: at },
@@ -348,6 +353,7 @@ export function cvParseUseCases(
       const job = await candidateJob(ctx, candidateId, jobId);
       if (!job) throw new EvidenceError('not_found');
       await authorize(ctx, 'candidate.create', job);
+      assertJobOpen(job);
       const store = cvStoreFor(ctx.tx);
       const [cv] = await store.newestPerCandidate(ctx.workspaceId, [candidateId]);
       if (!cv) throw new EvidenceError('cv_not_found');
@@ -374,7 +380,9 @@ export function cvParseUseCases(
      * text again, so it stays, and nothing is queued or audited.
      */
     async retryMapping(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
-      await authorize(ctx, 'candidate.create', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const job = await candidateJob(ctx, candidateId, jobId);
+      await authorize(ctx, 'candidate.create', job ?? undefined);
+      assertJobOpen(job);
       if (!(await mappingStoreFor(ctx.tx).clearFailure(ctx.workspaceId, candidateId, jobId, RETRYABLE)))
         throw new EvidenceError('not_retryable');
       await publishMappingRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId }, now());

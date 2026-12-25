@@ -6,7 +6,7 @@ type Field = 'applicationsOpenOn' | 'applicationsCloseOn';
 
 /**
  * "Applications open" and "Applications close" (AIV-P3-017): two optional days, in "Edit job details" and the publish
- * preview. '' is no limit. Deviation: no artboard draws them; they follow the dialog's own "Next deadline" date fields.
+ * preview; without `openOn`, "Applications close" alone, in "Reopen job" (AIV-P1-725). '' is no limit. Deviation: no artboard draws them; they follow the dialog's own "Next deadline" date fields.
  */
 export function ApplicationDaysFields({
   openOn,
@@ -15,7 +15,7 @@ export function ApplicationDaysFields({
   invalid = false,
   errorId,
 }: {
-  openOn: string;
+  openOn?: string;
   closeOn: string;
   onChange: (field: Field, value: string) => void;
   /** The close day was refused (before the open day, or past when publishing); the message is shown by the form. */
@@ -32,16 +32,18 @@ export function ApplicationDaysFields({
         {t('help')}
       </p>
       <div className="flex flex-wrap gap-3">
-        <div className="flex min-w-40 flex-1 flex-col gap-1.5">
-          <Label htmlFor={`${id}-open`}>{t('openLabel')}</Label>
-          <Input
-            id={`${id}-open`}
-            type="date"
-            aria-describedby={`${id}-help`}
-            value={openOn}
-            onChange={(event) => onChange('applicationsOpenOn', event.target.value)}
-          />
-        </div>
+        {openOn !== undefined && (
+          <div className="flex min-w-40 flex-1 flex-col gap-1.5">
+            <Label htmlFor={`${id}-open`}>{t('openLabel')}</Label>
+            <Input
+              id={`${id}-open`}
+              type="date"
+              aria-describedby={`${id}-help`}
+              value={openOn}
+              onChange={(event) => onChange('applicationsOpenOn', event.target.value)}
+            />
+          </div>
+        )}
         <div className="flex min-w-40 flex-1 flex-col gap-1.5">
           <Label htmlFor={`${id}-close`}>{t('closeLabel')}</Label>
           <Input

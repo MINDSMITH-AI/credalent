@@ -578,6 +578,7 @@ export function jobsUseCases({
     // only the job's hiring owner returns one (a recruiter would edit it instead).
     if (version.status !== 'awaiting_approval' && ctx.role === 'hiring_owner') throw new ForbiddenError();
     if (to === 'returned' && actingAs !== 'owner') throw new ForbiddenError();
+    assertJobOpen(job);
     if (revision !== undefined && version.revision !== revision) throw new JobError('stale');
     assertTransition(version.status, to);
     return { job, version, actingAs };
@@ -768,6 +769,8 @@ export function jobsUseCases({
       options: { reason?: string; alongside?: (changed: Job) => Promise<void> } = {},
     ): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.change_owner', true);
+      // A closed job keeps its owner (AIV-P1-725); clearing it stays open, so a member who owned one can still be removed.
+      if (ownerId !== null) assertJobOpen(job);
       if (job.hiringOwnerUserId === ownerId) return;
       await storeFor(ctx.tx).setHiringOwner(ctx.workspaceId, job.id, ownerId);
       await setJobOwner(ctx, {
@@ -864,24 +867,38 @@ export function jobsUseCases({
       assertJobOpen(await visibleJob(ctx, jobId, 'job.view', 'share'));
     },
 
-    /** Returns a closed job to the stage it was closed from (AIV-P1-206). Reopening an open job writes nothing. */
-    async reopenJob(ctx: WorkspaceContext, jobId: string, reason: string): Promise<void> {
+    /**
+     * Returns a closed job to the stage it was closed from (AIV-P1-206), with the day applications close (AIV-P1-725):
+     * null is no limit, left out keeps the job's, and a past day is refused. Reopening an open job writes nothing.
+     */
+    async reopenJob(
+      ctx: WorkspaceContext,
+      jobId: string,
+      reason: string,
+      applicationsCloseOn?: string | null,
+    ): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.change_stage', true);
       const note = validReason(reason);
       if (job.stage !== 'closed') return;
+      const at = now();
+      if (applicationsCloseOn && applicationsCloseOn < dayIn(at, APPLICATIONS_TIME_ZONE))
+        throw new JobError('application_close_past');
+      const days = changedDays(job, { applicationsCloseOn });
       // A job closed through changeStage has no stage kept; it starts again from its rubric.
       const stage = job.stageBeforeClose ?? 'defining_rubric';
       const store = storeFor(ctx.tx);
-      await store.setStage(ctx.workspaceId, job.id, stage, now());
+      await store.setStage(ctx.workspaceId, job.id, stage, at);
+      const { title, description, location } = job;
+      if (days) await store.setDetails(ctx.workspaceId, job.id, { title, description, location, ...days });
       // Listed again if it has an approved guide and is not hidden (AIV-P1-668).
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);
-      if (approved) await relist(ctx, { ...job, stage }, approved.id, now());
+      if (approved) await relist(ctx, { ...job, stage, ...days }, approved.id, at);
       await audit(ctx, {
         action: 'job.reopened',
         subject: { type: 'job', id: job.id },
         note,
-        before: { stage: 'closed' },
-        after: { stage },
+        before: { stage: 'closed', applicationsCloseOn: job.applicationsCloseOn },
+        after: { stage, applicationsCloseOn: (days ?? job).applicationsCloseOn },
       });
     },
 
@@ -1076,6 +1093,7 @@ export function jobsUseCases({
     async saveRubric(ctx: WorkspaceContext, jobId: string, input: SaveRubricInput): Promise<RubricVersion> {
       // Locks the job row, so two saves cannot both take the same next version number.
       const job = await visibleJob(ctx, jobId, 'rubric.edit', true);
+      assertJobOpen(job);
       const store = storeFor(ctx.tx);
       const latest = await store.latestVersion(ctx.workspaceId, job.id);
       // A competency from a pack retired since keeps it; a retired pack starts no new one.
@@ -1166,7 +1184,7 @@ export function jobsUseCases({
       const store = storeFor(ctx.tx);
       const found = await store.getVersion(ctx.workspaceId, versionId);
       if (!found) throw new JobError('not_found');
-      await visibleJob(ctx, found.jobId, 'rubric.edit', true);
+      assertJobOpen(await visibleJob(ctx, found.jobId, 'rubric.edit', true));
       const version = await store.getVersion(ctx.workspaceId, versionId);
       if (!version) throw new JobError('not_found');
       assertTransition(version.status, 'awaiting_approval');
