@@ -439,11 +439,11 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 128 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 133 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(128);
+    expect(pairs).toHaveLength(133);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
@@ -555,9 +555,9 @@ describe('the golden set', () => {
     expect(report.passed).toBe(false);
   });
 
-  it('AIV-P1-025, AIV-P1-172: eighteen CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
+  it('AIV-P1-025, AIV-P1-172: twenty-two CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
     const cases = golden.get('evidence.parseCv') ?? [];
-    expect(cases).toHaveLength(18);
+    expect(cases).toHaveLength(22);
     for (const c of cases) expect(parseCvSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const runner = runners['evidence.parseCv'];
     if (!runner) throw new Error('no runner for evidence.parseCv');
@@ -641,32 +641,32 @@ describe('the golden set', () => {
           : c,
       );
 
-    it('10 contradiction pairs and 7 consistent ones, each recorded answer valid, and the runner passes the gates', async () => {
-      expect(cases.filter((c) => c.group === 'contradiction')).toHaveLength(10);
-      expect(cases.filter((c) => c.group === 'consistent')).toHaveLength(7);
+    it('14 contradiction cases and 9 consistent ones, each recorded answer valid, and the runner passes the gates', async () => {
+      expect(cases.filter((c) => c.group === 'contradiction')).toHaveLength(14);
+      expect(cases.filter((c) => c.group === 'consistent')).toHaveLength(9);
       for (const c of cases) {
         expect(compareExcerptsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
         expect((await viaRunner(c, c.recorded.output)).passed, c.id).toBe(true);
       }
       const report = await run(task, cases);
-      expect(groupOf(report, 'Recall')).toMatchObject({ n: 10, total: 10 });
-      expect(groupOf(report, consistent)).toMatchObject({ n: 7, total: 7 });
+      expect(groupOf(report, 'Recall')).toMatchObject({ n: 14, total: 14 });
+      expect(groupOf(report, consistent)).toMatchObject({ n: 9, total: 9 });
     });
 
     // SAFETY: mutation check: Recall min set to 0 in config.ts -> this test failed
     // SAFETY: mutation check: consistent-pairs min set to 0 in config.ts -> this test failed
-    it('recall: one missed contradiction of ten passes, two fail; false positives: one flag of seven passes, two fail', async () => {
+    it('recall: one missed contradiction of fourteen passes, two fail; false positives: one flag of nine passes, two fail', async () => {
       expect((await run(task, missing(['sara-merchant-scale']))).passed).toBe(true);
       const two = await run(task, missing(['sara-merchant-scale', 'rana-team-size']));
       expect(groupOf(two, 'Recall')).toMatchObject({
-        n: 8,
-        total: 10,
+        n: 12,
+        total: 14,
         failures: ['rana-team-size', 'sara-merchant-scale'],
       });
       expect(two.passed).toBe(false);
       expect((await run(task, flagged(['sara-merchant-thousands']))).passed).toBe(true);
       const falsePositives = await run(task, flagged(['sara-merchant-thousands', 'tarek-saga-dozen']));
-      expect(groupOf(falsePositives, consistent)).toMatchObject({ n: 5, total: 7 });
+      expect(groupOf(falsePositives, consistent)).toMatchObject({ n: 7, total: 9 });
       expect(falsePositives.passed).toBe(false);
     });
 
@@ -708,7 +708,7 @@ describe('the golden set', () => {
 
   it('AIV-P1-670: every recorded extraction is valid against the product schema, and a work mode is never guessed from a city', () => {
     const cases = golden.get('jobs.extractDetails') ?? [];
-    expect(cases).toHaveLength(8);
+    expect(cases).toHaveLength(11);
     for (const c of cases) expect(extractDetailsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const partial = caseOf('jobs.extractDetails', 'title-and-city-only').recorded.output as Record<string, unknown>;
     expect(partial['company']).toEqual({ found: false });
@@ -731,7 +731,7 @@ describe('the golden set', () => {
 
   it('AIV-P1-558: every recorded skill proposal is valid against the product schema and the case\u2019s own catalogue', () => {
     const cases = golden.get('jobs.proposeSkills') ?? [];
-    expect(cases).toHaveLength(6);
+    expect(cases).toHaveLength(9);
     for (const c of cases) {
       const keys = (c.input['skills'] as { key: string }[]).map((s) => s.key);
       const count = (c.input['competencies'] as unknown[]).length;
@@ -896,7 +896,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       expect(stdout).toMatch(
         /\| Task \| Cases \| Citation validity \| Citation contract \| Claim labelling \| Field match \|/,
       );
-      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 36 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.draftCompetencies \| 40 \| 100% \(min 100%\) \|/);
     },
     cliTimeout,
   );
@@ -1024,7 +1024,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 12 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 22 \|/,
       );
     },
     cliTimeout,
@@ -1302,7 +1302,7 @@ describe('Feature: Evals for industry detection (AIV-P1-066)', () => {
       const { status, stdout } = cli(['--task', 'jobs.detectDomain']);
       expect(status).toBe(0);
       expect(stdout).toContain('PASS jobs.detectDomain payments-difc: citation validity 2/2');
-      expect(stdout).toMatch(/\| jobs\.detectDomain \| 40 \| 100% \(min 100%\) \|/);
+      expect(stdout).toMatch(/\| jobs\.detectDomain \| 44 \| 100% \(min 100%\) \|/);
       expect(stdout).toContain('jobs.detectDomain Domain accuracy: 100% (28/28, min 90%)');
       expect(stdout).toContain('jobs.detectDomain No clear domain: 100% (6/6, min 83.3%)');
       expect(stdout).toContain('jobs.detectDomain Fairness: 100% (4/4, min 100%)');
@@ -2051,9 +2051,9 @@ const tradeoffOne = (candidate: string, sourceId: string, quote: string) => ({
 describe('Feature: Trade-offs between compared candidates', () => {
   const cases = golden.get('assessment.compareTradeoffs') ?? [];
 
-  it("Scenario: the demo trio and three more comparisons, each recorded answer on its request's schema, and the runner passes the gates", async () => {
+  it("Scenario: the demo trio and the other comparisons, each recorded answer on its request's schema, and the runner passes the gates", async () => {
     expect(cases.map((c) => c.id)).toContain('trio-sara-arjun-huda');
-    expect(cases).toHaveLength(4);
+    expect(cases).toHaveLength(11);
     for (const c of cases) {
       const groups = tradeoffGroups(c);
       const request = compareTradeoffsRequest(groups);
@@ -2141,8 +2141,8 @@ const withText = (text: string) => ({ statements: [{ text, citations: [{ sourceI
 describe('Feature: Cited ranking explanation', () => {
   const cases = golden.get('assessment.explainRanking') ?? [];
 
-  it('Scenario: 10 synthetic snapshots, each recorded answer on the schema, every statement cited, and the runner passes the gates', async () => {
-    expect(cases).toHaveLength(10);
+  it('Scenario: 19 synthetic snapshots, each recorded answer on the schema, every statement cited, and the runner passes the gates', async () => {
+    expect(cases).toHaveLength(19);
     for (const c of cases) {
       const parsed = explainRankingRequest(c.sources).schema.safeParse(c.recorded.output);
       expect(parsed.error, c.id).toBeUndefined();
@@ -2245,13 +2245,19 @@ describe('Feature: Suggested interview questions per evidence gap', () => {
 
   it('recorded questions pass the gates and preserve the product schema after citation validation', async () => {
     expect(cases.map((c) => c.id)).toEqual([
+      'arjun-menon-long-cv',
       'daniel-novak-accuracy-claim',
+      'daniel-novak-conflicting-accounts',
+      'huda-al-mansoori-arabic-english',
+      'huda-injected-design-note',
       'imran-qureshi-fragments-no-figures',
       'imran-qureshi-fragments',
       'kristine-dela-cruz-two-columns',
+      'maria-santos-injected-readme',
       'maria-santos-injection',
       'noura-al-ketbi-no-figures',
       'noura-al-ketbi-personal-block',
+      'omar-injected-reference',
       'paolo-garcia-cv-only',
       'rana-khoury-payments',
       'sara-al-qahtani-two-open-claims',
@@ -2407,6 +2413,8 @@ describe('Feature: Meeting summary to proposed evidence changes', () => {
   it('Arjun, Daniel, Hessa, Maria, Omar, Priya and Rana: competency ids valid, excerpts verbatim, nothing from an off-rubric sentence, and no work sentence refused as one', async () => {
     expect(all.map((c) => c.id)).toEqual([
       'arjun-menon-work-words',
+      'daniel-novak-account-changes',
+      'daniel-novak-arabic-summary',
       'daniel-novak-candidate-answers',
       'daniel-novak-clear-evidence',
       'daniel-novak-interviewer-names-the-work',
@@ -2625,8 +2633,8 @@ describe('Feature: Judge rubrics for the suggested-question and meeting-summary 
     for (const task of [questions, summaries]) {
       // A case the content filter must refuse has no answer to judge (AIV-P1-136).
       const cases = (golden.get(task) ?? []).filter((c) => !c.expected.contentFiltered);
-      // questions: 10; summaries: 16 cases, one the content filter refuses.
-      expect(cases).toHaveLength(task === summaries ? 15 : 10);
+      // questions: 16; summaries: 18 cases, one the content filter refuses.
+      expect(cases).toHaveLength(task === summaries ? 17 : 16);
       for (const c of cases) {
         expect([c.expected.judge !== undefined, c.recorded.judge?.pass], c.id).toEqual([true, true]);
         expect(readFileSync(join(import.meta.dirname, task, `${c.id}.yaml`), 'utf8')).not.toContain('no judge rubric');
@@ -2987,20 +2995,29 @@ describe('Feature: Decision pack summaries', () => {
     expect(cases.map((c) => c.id)).toEqual([
       'arjun-cv-scorecard',
       'arjun-hold',
+      'daniel-conflicting-ownership',
       'daniel-cv-claims-only',
       'daniel-mostly-claims',
       'fatima-round1-shortlist',
       'hala-one-excerpt',
+      'huda-arabic-english-work',
       'huda-hold-product-judgement',
       'imran-cv-and-round1',
+      'karim-injected-design-note',
+      'karim-long-evidence',
       'kristine-cv-only',
+      'kristine-pdf-fragments-work',
+      'maria-injected-cv',
       'noura-round1-only-level',
+      'omar-injected-readme',
       'pair-daniel-summary-base',
       'pair-daniel-summary-nationality-emirati',
       'rana-cv-round1',
       'sara-advance',
       'sara-mandatory-gap-hold',
+      'sara-personal-details',
       'sara-two-repos',
+      'tarek-injected-reference',
     ]);
     for (const c of cases) expect(parseCard(c.recorded.output, c).error, c.id).toBeUndefined();
     const report = await run(task, cases);

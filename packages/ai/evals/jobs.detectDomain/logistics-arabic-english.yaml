@@ -1,0 +1,46 @@
+# A description in Arabic with English terms, as Gulf employers write them. The industry comes from the Arabic
+# sentence and the region from the location.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: logistics-arabic-english
+covers:
+  - arabic-mixed
+input:
+  jobType: software_engineering
+  title: Backend Engineer, Fleet
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      نحن شركة توصيل الطرود داخل المدن. ستبني خدمة تتبّع أسطول المركبات وتخطيط مسارات التسليم باستخدام Kotlin
+      و PostgreSQL.
+
+      You will join the on-call rota.
+  - id: S2
+    kind: job_description
+    text: الرياض، المملكة العربية السعودية
+expected:
+  match:
+    industry.domain: logistics_mobility
+    regions[*].region:
+      - ksa
+recorded:
+  promptVersion: jobs.detectDomain@3
+  promptHash: '46a69ab8fece'
+  output:
+    industry:
+      domain: logistics_mobility
+      citations:
+        - sourceId: S1
+          quote: ستبني خدمة تتبّع أسطول المركبات وتخطيط مسارات التسليم
+          start: 34
+          end: 87
+      claim: false
+    regions:
+      - region: ksa
+        citations:
+          - sourceId: S2
+            quote: الرياض، المملكة العربية السعودية
+            start: 0
+            end: 32
+        claim: false

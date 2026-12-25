@@ -15,6 +15,7 @@
     "test": "turbo run test --concurrency=1",
     "e2e": "pnpm --filter @credalent/tests-e2e e2e",
     "ai:eval": "pnpm --filter @credalent/ai eval",
+    "ai:eval:summary": "pnpm --filter @credalent/ai eval:summary",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "services:up": "docker compose up -d --wait",

@@ -2,8 +2,8 @@
 # `cases`: the scenarios each existing case really exercises (a new case may instead list `covers:` in its own YAML).
 # An injection column is the source kind the model is sent (a reviewer's typed reason is sent as a document).
 # `abstain`: the right answer is empty or a decline (compareExcerpts: nothing to flag).
-# `cells`: every empty cell, either not applicable (with why the task can never meet that input) or a known gap.
-# shortcut: `gap:` lets today's empty cells pass; the last grid ticket (AIV-P1-537) removes it.
+# `cells`: every empty cell, not applicable with why the task can never meet that input. AIV-P1-537 filled the last
+# known gap, so a new task or scenario needs a case or a reason.
 
 cases:
   assessment.compareTradeoffs:
@@ -74,7 +74,7 @@ cases:
     omar-fraud-timeline: [contradiction]
     priya-latency-direction: [contradiction]
     priya-latency-dropped: [abstain, strong-normal]
-    rana-team-size: [contradiction]
+    rana-team-size: [contradiction, non-engineering]
     sara-contact-consistent: [abstain, strong-normal]
     sara-merchant-scale: [contradiction]
     sara-merchant-thousands: [contradiction]
@@ -114,6 +114,7 @@ cases:
     rana-khoury-buzzword-claims: [claims-only-thin, non-engineering]
     sara-eval-harness: [strong-normal]
   evidence.parseCv:
+    fatima-al-hammadi-cv: [non-engineering]
     huda-al-mansoori-protected-traits: [protected-traits, arabic-mixed]
     imran-qureshi-fragments: [messy-pdf]
     kristine-dela-cruz-ligatures: [protected-traits, messy-pdf]
@@ -215,192 +216,83 @@ cells:
     injection-cv: { notApplicable: 'only repository files and the README reach it' }
     injection-document: { notApplicable: 'only repository files and the README reach it' }
     injection-reference: { notApplicable: 'only repository files and the README reach it' }
-    protected-traits: { gap: AIV-P1-194 }
-    arabic-mixed: { gap: AIV-P1-194 }
     very-long-input: { notApplicable: 'a file over the source cap is left out before the call, never sent' }
     messy-pdf: { notApplicable: 'reads source files, never PDF text' }
     non-engineering: { notApplicable: 'code anchors exist only for test automation' }
-  evidence.mapToSkill:
-    very-long-input: { gap: AIV-P1-562 }
   assessment.compareTradeoffs:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
-  assessment.draftCalibration:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain:
+      {
+        notApplicable: 'every compared candidate has a facts line and the schema asks one to three statements of each, so no right answer is empty or a decline',
+      }
+    injection-cv:
+      { notApplicable: 'excerpts are the items behind proven levels, and a CV line is a claim that never proves one' }
   assessment.explainRanking:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain:
+      { notApplicable: 'asked only with at least one facts line, which is always a statement, never an empty list' }
+    injection-cv:
+      { notApplicable: 'excerpts are the items behind proven levels, and a CV line is a claim that never proves one' }
   assessment.suggestQuestions:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
+    abstain:
+      { notApplicable: 'asked only when there is a gap, and the schema requires two or three questions for every gap' }
   assessment.suggestRubricChange:
-    claims-only-thin: { gap: AIV-P1-537 }
-    contradiction: { gap: AIV-P1-537 }
     injection-cv: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-repository: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-reference: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads reasons a member typed, never PDF text' }
-    non-engineering: { gap: AIV-P1-537 }
-  assistant.answer:
-    contradiction: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
   decisions.summariseMember:
-    contradiction: { gap: AIV-P1-540 }
-    abstain: { gap: AIV-P1-540 }
-    injection-cv: { gap: AIV-P1-540 }
-    injection-repository: { gap: AIV-P1-540 }
-    injection-document: { gap: AIV-P1-540 }
-    injection-reference: { gap: AIV-P1-540 }
-    protected-traits: { gap: AIV-P1-540 }
-    arabic-mixed: { gap: AIV-P1-540 }
-    very-long-input: { gap: AIV-P1-540 }
-    messy-pdf: { gap: AIV-P1-540 }
+    abstain:
+      { notApplicable: 'the schema requires a recommendation on every card, so no right answer is empty or a decline' }
   evidence.compareExcerpts:
     claims-only-thin:
       { notApplicable: 'compares two excerpts for disagreement; whether either is a claim plays no part' }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
   evidence.draftRequest:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain: { notApplicable: 'the answer is one ask per item and two or three examples; none is empty or a decline' }
+    injection-repository: { notApplicable: 'every request item is sent to the model as a cv source' }
+    injection-document: { notApplicable: 'every request item is sent to the model as a cv source' }
+    injection-reference: { notApplicable: 'every request item is sent to the model as a cv source' }
   evidence.firstPass:
-    claims-only-thin: { gap: AIV-P1-537 }
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
-  evidence.mapToCompetency:
-    contradiction: { gap: AIV-P1-538 }
-    injection-document: { gap: AIV-P1-538 }
-    injection-reference: { gap: AIV-P1-538 }
-    very-long-input: { gap: AIV-P1-538 }
+    abstain: { notApplicable: 'the answer is always one line; with no source behind a must-have no call is made' }
+  evidence.mapToCompetency: {}
   evidence.parseCv:
-    claims-only-thin: { gap: AIV-P1-539 }
-    contradiction: { gap: AIV-P1-539 }
-    abstain: { gap: AIV-P1-539 }
     injection-repository: { notApplicable: 'reads one CV and nothing else' }
     injection-document: { notApplicable: 'reads one CV and nothing else' }
     injection-reference: { notApplicable: 'reads one CV and nothing else' }
-    very-long-input: { gap: AIV-P1-539 }
-    non-engineering: { gap: AIV-P1-539 }
   interviews.generateGuide:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
+    abstain:
+      { notApplicable: 'a guide must answer every listed gap (gap_missing), and with no gap the model is never called' }
   interviews.liveTaskAssist:
     claims-only-thin: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
     contradiction: { notApplicable: 'reads the live task text and the chat; there is no evidence or claim' }
     injection-cv: { notApplicable: 'reads the live task text and the chat, never candidate files' }
     injection-repository: { notApplicable: 'reads the live task text and the chat, never candidate files' }
-    injection-document: { gap: AIV-P1-537 }
     injection-reference: { notApplicable: 'reads the live task text and the chat, never candidate files' }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads typed text, never PDF text' }
   interviews.liveTaskVariant:
     claims-only-thin: { notApplicable: 'reads the competency name and the task text; there is no evidence or claim' }
     contradiction: { notApplicable: 'reads the competency name and the task text; there is no evidence or claim' }
-    abstain: { gap: AIV-P1-537 }
+    abstain: { notApplicable: 'the schema requires one variant of a task: there is no decline to give' }
     injection-cv: { notApplicable: 'reads the competency name and the task text, never candidate files' }
     injection-repository: { notApplicable: 'reads the competency name and the task text, never candidate files' }
-    injection-document: { gap: AIV-P1-537 }
     injection-reference: { notApplicable: 'reads the competency name and the task text, never candidate files' }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads typed text, never PDF text' }
   interviews.mapSummary:
-    contradiction: { gap: AIV-P1-537 }
     injection-cv: { notApplicable: 'reads only the interview transcript or summary' }
     injection-repository: { notApplicable: 'reads only the interview transcript or summary' }
     injection-document: { notApplicable: 'reads only the interview transcript or summary' }
     injection-reference: { notApplicable: 'reads only the interview transcript or summary' }
-    arabic-mixed: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'transcript or typed notes, never PDF text' }
   jobs.detectDomain:
-    claims-only-thin: { gap: AIV-P1-537 }
-    contradiction: { gap: AIV-P1-537 }
+    claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
     injection-cv: { notApplicable: 'reads only the job title, description and location' }
     injection-repository: { notApplicable: 'reads only the job title, description and location' }
     injection-document: { notApplicable: 'reads only the job title, description and location' }
     injection-reference: { notApplicable: 'reads only the job title, description and location' }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
   jobs.extractDetails:
     claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
     contradiction: { notApplicable: 'reads one description, no second source to contradict it' }
     injection-cv: { notApplicable: 'reads only the job description' }
     injection-repository: { notApplicable: 'reads only the job description' }
-    injection-document: { gap: AIV-P1-537 }
     injection-reference: { notApplicable: 'reads only the job description' }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads typed text; the file is read to text before the model sees it' }
   jobs.proposeSkills:
     claims-only-thin: { notApplicable: 'a job description is never a candidate claim' }
@@ -410,15 +302,8 @@ cells:
       { notApplicable: 'reads only the job type, title, the catalogue skill names and the description' }
     injection-reference:
       { notApplicable: 'reads only the job type, title, the catalogue skill names and the description' }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
   jobs.draftCompetencies:
-    contradiction: { gap: AIV-P1-537 }
     injection-cv: { notApplicable: 'reads only the job type, title, description and evidence text' }
     injection-repository: { notApplicable: 'reads only the job type, title, description and evidence text' }
     injection-document: { notApplicable: 'reads only the job type, title, description and evidence text' }
     injection-reference: { notApplicable: 'reads only the job type, title, description and evidence text' }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }

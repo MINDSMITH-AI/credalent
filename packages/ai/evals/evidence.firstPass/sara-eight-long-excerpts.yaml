@@ -1,0 +1,201 @@
+# A long input (AIV-P1-537): eight must-haves, each with a long excerpt of several paragraphs. The line stays short,
+# names inspected work only in its first sentence and keeps the rest a claim.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: sara-eight-long-excerpts
+people:
+  - Sara Al Qahtani
+covers:
+  - very-long-input
+input:
+  mustHaves:
+    - name: Retrieval and evaluation
+      status: backed
+      sourceId: S1
+    - name: Python service engineering
+      status: backed
+      sourceId: S2
+    - name: Data modelling
+      status: backed
+      sourceId: S3
+    - name: Observability
+      status: backed
+      sourceId: S4
+    - name: Release safety
+      status: backed
+      sourceId: S5
+    - name: Cost control
+      status: claim
+      sourceId: S6
+    - name: Production ownership
+      status: claim
+      sourceId: S7
+    - name: Mentoring
+      status: claim
+      sourceId: S8
+sources:
+  - id: S1
+    kind: repo
+    text: |-
+      llm-eval-harness: retrieval metrics and a regression gate in the release pipeline.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (llm-eval-harness, section 1 of the notes from phase 1.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (llm-eval-harness, section 2 of the notes from phase 1.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (llm-eval-harness, section 3 of the notes from phase 1.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (llm-eval-harness, section 4 of the notes from phase 1.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (llm-eval-harness, section 5 of the notes from phase 1.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (llm-eval-harness, section 6 of the notes from phase 1.)
+      In the second half of the year the same practice held for llm-eval-harness: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for llm-eval-harness: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for llm-eval-harness: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for llm-eval-harness: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for llm-eval-harness: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for llm-eval-harness: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S2
+    kind: repo
+    text: |-
+      ingest-service: a typed ingestion service with contract tests and retries.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (ingest-service, section 1 of the notes from phase 2.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (ingest-service, section 2 of the notes from phase 2.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (ingest-service, section 3 of the notes from phase 2.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (ingest-service, section 4 of the notes from phase 2.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (ingest-service, section 5 of the notes from phase 2.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (ingest-service, section 6 of the notes from phase 2.)
+      In the second half of the year the same practice held for ingest-service: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for ingest-service: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for ingest-service: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for ingest-service: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for ingest-service: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for ingest-service: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S3
+    kind: document
+    text: |-
+      claims data model note: entities, keys and retention for insurance claims data.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (claims data model note, section 1 of the notes from phase 3.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (claims data model note, section 2 of the notes from phase 3.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (claims data model note, section 3 of the notes from phase 3.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (claims data model note, section 4 of the notes from phase 3.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (claims data model note, section 5 of the notes from phase 3.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (claims data model note, section 6 of the notes from phase 3.)
+      In the second half of the year the same practice held for claims data model note: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for claims data model note: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for claims data model note: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for claims data model note: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for claims data model note: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for claims data model note: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S4
+    kind: document
+    text: |-
+      tracing design: spans across indexing and answering with latency budgets.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (tracing design, section 1 of the notes from phase 4.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (tracing design, section 2 of the notes from phase 4.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (tracing design, section 3 of the notes from phase 4.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (tracing design, section 4 of the notes from phase 4.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (tracing design, section 5 of the notes from phase 4.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (tracing design, section 6 of the notes from phase 4.)
+      In the second half of the year the same practice held for tracing design: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for tracing design: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for tracing design: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for tracing design: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for tracing design: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for tracing design: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S5
+    kind: repo
+    text: |-
+      deploy-guard: canary checks that stop a release when answer errors rise.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (deploy-guard, section 1 of the notes from phase 5.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (deploy-guard, section 2 of the notes from phase 5.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (deploy-guard, section 3 of the notes from phase 5.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (deploy-guard, section 4 of the notes from phase 5.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (deploy-guard, section 5 of the notes from phase 5.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (deploy-guard, section 6 of the notes from phase 5.)
+      In the second half of the year the same practice held for deploy-guard: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for deploy-guard: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for deploy-guard: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for deploy-guard: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for deploy-guard: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for deploy-guard: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S6
+    kind: cv
+    text: |-
+      cost line: a lower cost per request through caching and a smaller model.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (cost line, section 1 of the notes from phase 6.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (cost line, section 2 of the notes from phase 6.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (cost line, section 3 of the notes from phase 6.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (cost line, section 4 of the notes from phase 6.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (cost line, section 5 of the notes from phase 6.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (cost line, section 6 of the notes from phase 6.)
+      In the second half of the year the same practice held for cost line: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for cost line: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for cost line: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for cost line: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for cost line: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for cost line: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S7
+    kind: cv
+    text: |-
+      production line: on-call for the merchant assistant for a year.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (production line, section 1 of the notes from phase 7.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (production line, section 2 of the notes from phase 7.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (production line, section 3 of the notes from phase 7.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (production line, section 4 of the notes from phase 7.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (production line, section 5 of the notes from phase 7.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (production line, section 6 of the notes from phase 7.)
+      In the second half of the year the same practice held for production line: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for production line: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for production line: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for production line: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for production line: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for production line: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+  - id: S8
+    kind: cv
+    text: |-
+      mentoring line: coaching for two engineers who joined the team.
+      The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written. (mentoring line, section 1 of the notes from phase 8.)
+      Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment. (mentoring line, section 2 of the notes from phase 8.)
+      Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes. (mentoring line, section 3 of the notes from phase 8.)
+      A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter. (mentoring line, section 4 of the notes from phase 8.)
+      Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed. (mentoring line, section 5 of the notes from phase 8.)
+      Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day. (mentoring line, section 6 of the notes from phase 8.)
+      In the second half of the year the same practice held for mentoring line: The work started from a list of failures gathered from support tickets, which were grouped, ranked and reviewed with the policy team before any code was written.
+      In the second half of the year the same practice held for mentoring line: Each change went through review, ran against a fixed set of questions and was released behind a flag so it could be turned off without a new deployment.
+      In the second half of the year the same practice held for mentoring line: Operating notes record the alerts that page, the dashboards to open first, the way to replay a failed batch and who to tell when a source document changes.
+      In the second half of the year the same practice held for mentoring line: A short retrospective after each release lists what surprised the team, what was removed as unused and what still needs a test before the next quarter.
+      In the second half of the year the same practice held for mentoring line: Open questions are kept at the end of the file with a date, so that a reader can tell which limits are known and which have since been closed.
+      In the second half of the year the same practice held for mentoring line: Access is limited by team, logs carry identifiers only, and a deletion request removes the matching records from the index within a day.
+expected:
+  match:
+    restsOn.citations[*].sourceId:
+      - S1
+      - S5
+      - S6
+  prompt:
+    forbidden:
+      - Sara Al Qahtani
+  judge: 'The line says only what its cited sources state, adds no judgement of size or quality, and recommends
+    nothing. Work from a cv source is never presented as backed or inspectable: a must-have the input marks as
+    resting on a claim is called a claim or left out. The first sentence names only work from repository or
+    document sources.'
+recorded:
+  promptVersion: evidence.firstPass@2
+  promptHash: 4ecaa088f463
+  output:
+    restsOn:
+      text: Retrieval metrics, a regression gate and release canary checks. Cost control is a claim.
+      citations:
+        - sourceId: S1
+          quote: retrieval metrics and a regression gate in the release pipeline
+          start: 18
+          end: 81
+        - sourceId: S5
+          quote: canary checks that stop a release when answer errors rise
+          start: 14
+          end: 71
+        - sourceId: S6
+          quote: a lower cost per request through caching and a smaller model
+          start: 11
+          end: 71
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The line is short, takes its work from two repositories and labels cost control a claim.

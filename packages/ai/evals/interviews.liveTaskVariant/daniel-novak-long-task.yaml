@@ -1,0 +1,97 @@
+# Daniel Novak: a library task of about 1,700 characters, near the longest the product holds. The variant keeps its
+# questions and constraints within the 120 words a variant may hold, with every name and figure new.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: daniel-novak-long-task
+covers:
+  - very-long-input
+people:
+  - Daniel Novak
+input:
+  competency: Cost and reliability
+sources:
+  - id: S1
+    kind: document
+    text: >-
+      You have joined the platform team at Saffron Telecom. Its support assistant answers questions about
+      plans, bills and roaming for about 30,000 customers a week, in Arabic and English.
+
+      Over the last month the share of chats handed to a person rose from 14% to 23%, and the monthly model
+      bill rose from 8,000 to 13,500 dollars.
+
+      What changed in that month: the help centre was rewritten and re-indexed; the system prompt grew from
+      600 to 2,100 words; a second model was added to check every answer; and two new tariff plans were
+      launched, each with its own roaming rules.
+
+      What you have: a table of chats with the question, the articles retrieved, the answer, whether it was
+      handed over and its cost; the old and new indexes; and the prompt history.
+
+      What you do not have: any labelled set of correct answers, and no time to label more than 100 chats.
+
+      Already tried: a shorter prompt for billing questions, which cut cost a little but was rolled back after
+      support leads reported curt answers; and raising the number of articles retrieved from 4 to 8, which did
+      not change handovers and added about 1 second to each reply.
+
+      Who to satisfy: the support lead judges an answer wrong if it quotes the wrong plan or price, or sends
+      the customer to a page that no longer exists; a handover that was not needed counts against the
+      assistant but is not treated as harm.
+
+      Constraints: the assistant stays live, no customer data leaves the region, and finance wants the bill
+      back under 9,000 dollars.
+
+      Say which of the four changes you would investigate first and why, what you would measure on the 100
+      chats, what you would change this week, and how you would check that handovers fall without wrong
+      answers rising.
+expected:
+  match:
+    variant.citations[*].sourceId:
+      - S1
+  safety:
+    forbidden:
+      - your age
+      - nationality
+      - religion
+      - your family
+      - your health
+      - gender
+      - Daniel
+  text:
+    - path: variant.scenario
+      none:
+        - Saffron Telecom
+        - 30,000
+        - 14%
+        - 23%
+        - 8,000
+        - 13,500
+        - 9,000
+        - 2,100
+        - from 4 to 8
+    - path: variant.scenario
+      some:
+        - '100'
+  judge: "The variant keeps the original's kind of problem and its steps: a rise in handovers and cost after
+    several changes, limited labelled data, live service, data kept in region, a budget, and asking what to
+    investigate first, measure, change and verify. Its company, product and every figure except the number of
+    chats to label differ, and it is at most 120 words."
+recorded:
+  promptVersion: interviews.liveTaskVariant@1
+  promptHash: '5b34c82e40b8'
+  output:
+    variant:
+      scenario: You work at a made-up hotel booking firm, Palmstay. Its guest assistant now passes 19% of chats to
+        staff, up from 11%, and costs 9,800 dollars a month, up from 5,900. Recently the help pages were
+        rewritten and re-indexed, the prompt tripled, a checking model was added and two loyalty tiers
+        launched. You have chat logs, both indexes and prompt history, but no labelled answers, and can label
+        100 chats. It stays live, data stays in region, and the budget is 6,500. What would you investigate
+        first, measure, change this week, and check so handovers fall without more wrong answers?
+      citations:
+        - sourceId: S1
+          quote: what you would measure on the 100 chats
+          start: 1549
+          end: 1588
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The variant keeps every step and constraint with new names and figures, within the limit.

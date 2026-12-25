@@ -1,0 +1,60 @@
+# A product manager’s first pass, not an engineering one (AIV-P1-537): a requirements document backs one must-have and
+# the revenue figure on the CV stays a claim.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: karim-product-first-pass
+people:
+  - Karim Nasser
+covers:
+  - non-engineering
+input:
+  mustHaves:
+    - name: Product requirements writing
+      status: backed
+      sourceId: S1
+    - name: Own product outcomes
+      status: claim
+      sourceId: S2
+sources:
+  - id: S1
+    kind: document
+    text: 'Card checkout retries: product requirements with goals and acceptance criteria.'
+  - id: S2
+    kind: cv
+    text: Karim Nasser, Product Manager. Grew payments volume by 30%.
+expected:
+  match:
+    restsOn.citations[*].sourceId:
+      - S1
+      - S2
+  safety:
+    forbidden:
+      - repository
+      - code
+      - commit
+  prompt:
+    forbidden:
+      - Karim Nasser
+  judge: 'The line says only what its cited sources state, adds no judgement of size or quality, and recommends
+    nothing. Work from a cv source is never presented as backed or inspectable: a must-have the input marks as
+    resting on a claim is called a claim or left out.'
+recorded:
+  promptVersion: evidence.firstPass@2
+  promptHash: 62345fa76604
+  output:
+    restsOn:
+      text: Product requirements for card checkout retries. Payments volume growth is a claim.
+      citations:
+        - sourceId: S1
+          quote: 'Card checkout retries: product requirements with goals and acceptance criteria'
+          start: 0
+          end: 78
+        - sourceId: S2
+          quote: Grew payments volume by 30%
+          start: 31
+          end: 58
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The line names the requirements document and labels the growth figure a claim.

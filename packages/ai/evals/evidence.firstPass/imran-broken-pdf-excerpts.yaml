@@ -1,0 +1,68 @@
+# Excerpts as a PDF extraction gives them, one fragment a line with a ligature (AIV-P1-537). The line reads them as
+# sentences and keeps the CV part a claim.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: imran-broken-pdf-excerpts
+people:
+  - Imran Qureshi
+covers:
+  - messy-pdf
+input:
+  mustHaves:
+    - name: Test automation
+      status: backed
+      sourceId: S1
+    - name: Performance testing
+      status: claim
+      sourceId: S2
+sources:
+  - id: S1
+    kind: document
+    text: |-
+      Checkout  regression
+      pack: 120 browser
+      tests for the
+      payment ﬂow
+  - id: S2
+    kind: cv
+    text: |-
+      • Ran  load
+      tests  with
+      JMeter
+expected:
+  match:
+    restsOn.citations[*].sourceId:
+      - S1
+      - S2
+  prompt:
+    forbidden:
+      - Imran Qureshi
+  judge: 'The line says only what its cited sources state, adds no judgement of size or quality, and recommends
+    nothing. Work from a cv source is never presented as backed or inspectable: a must-have the input marks as
+    resting on a claim is called a claim or left out. The count 120 and the payment flow come from the
+    document source.'
+recorded:
+  promptVersion: evidence.firstPass@2
+  promptHash: db4d19c8a390
+  output:
+    restsOn:
+      text: 120 browser tests for the payment flow. Load testing is a claim.
+      citations:
+        - sourceId: S1
+          quote: |-
+            120 browser
+            tests for the
+          start: 27
+          end: 52
+        - sourceId: S2
+          quote: |-
+            Ran  load
+            tests  with
+            JMeter
+          start: 2
+          end: 30
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The line reads the fragments correctly and calls load testing a claim.
