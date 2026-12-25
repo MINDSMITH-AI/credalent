@@ -103,6 +103,7 @@ const {
   createMatchEvidence,
   createCodeReadingHandlers,
   createEvidenceMappingHandlers,
+  createMappingRemapSweep,
   createEvidenceSearchHandler,
   createFileReadHandlers,
   createEvidenceRecords,
@@ -152,6 +153,7 @@ const {
   readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
+  readApplicationsInPlayAsSystem,
   readApplicationIdAsSystem,
   readApplicationSourceAsSystem,
   readApplicationStageAsSystem,
@@ -913,6 +915,24 @@ const remindScorecards = systemConsumer(
   }),
 );
 
+// After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
+// workspace's sweep failed. Once a method is requested a sweep queues nothing.
+const remap =
+  mapping &&
+  systemConsumer(
+    'map everyone in play again after the mapping method changed: every active workspace in its own transaction, under its RLS',
+    createMappingRemapSweep({
+      db: appDb,
+      workspaceIds: async () =>
+        (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      applicationsInPlay: readApplicationsInPlayAsSystem,
+      jobOf: readJobAsSystem,
+      approvedRubric: createApprovedRubricReads().approvedRubric,
+      now,
+    }),
+  );
+let remapped = !remap;
+
 const relayPass = createRelayLoop(relayOnce, () => now().getTime());
 log.info('worker started');
 while (!stop.signal.aborted) {
@@ -929,6 +949,15 @@ while (!stop.signal.aborted) {
   }
   if (now().getTime() - remindedAt >= REMIND_EVERY_MS) {
     remindedAt = now().getTime();
+    if (remap && !remapped)
+      try {
+        const swept = await remap();
+        remapped = swept.failed === 0;
+        // Counts only (AGENTS.md 1.2).
+        log.info(swept, 'mapping re-map swept');
+      } catch (error) {
+        log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'mapping re-map sweep failed');
+      }
     try {
       // Counts only, never a client or candidate (AGENTS.md 1.2).
       log.info(await remindShortlists(), 'shortlist reminders swept');
