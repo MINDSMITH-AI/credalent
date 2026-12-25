@@ -3,11 +3,12 @@
 # line is its source, S2).
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# Recorded from a live answer of an earlier prompt, unedited until AIV-P1-191.
 # Live, suggestQuestions@5, 5 runs: every hard gate, field match and judge 5 of 5. Before the judge rubric's last
 # sentence, the judge failed the mobile questions citing S2 on 1 of 7 runs (5 counted plus 2 recording).
 # AIV-P1-158: suggestQuestions@6, 8 live runs: every gate 8 of 8.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: imran-qureshi-fragments
 people: [Imran Qureshi]
 input:

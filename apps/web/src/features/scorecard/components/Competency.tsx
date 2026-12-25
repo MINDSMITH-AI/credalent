@@ -93,18 +93,7 @@ export function Competency({
                     )}
                     {question.text && <span className="text-card">{question.text}</span>}
                     {suggested?.code && <CodeCitations code={suggested.code} />}
-                    {suggested && (
-                      <Accordion title={t('scorecard.answerGuide')}>
-                        <span className="text-meta text-text-2">
-                          <strong className="font-bold text-text">{t('suggestedQuestions.strong')}</strong>{' '}
-                          {suggested.strongAnswer}
-                        </span>
-                        <span className="text-meta text-text-2">
-                          <strong className="font-bold text-text">{t('suggestedQuestions.weak')}</strong>{' '}
-                          {suggested.weakAnswer}
-                        </span>
-                      </Accordion>
-                    )}
+                    {suggested && <AnswerGuide question={suggested} />}
                     <SegmentedControl
                       // The legend is the visible label of the interviewer's own questions, and read only for the rest.
                       legend={question.text ? t('scorecard.question', { number: i + 1 }) : t('scorecard.ownQuestions')}
@@ -133,6 +122,23 @@ export function Competency({
                 );
               })}
             </ol>
+            {!!competency.codeQuestions?.length && (
+              <div className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
+                <span id={`code-questions-${id}`} className="text-meta font-bold text-text-2">
+                  {t('scorecard.codeQuestions')}
+                </span>
+                <ul aria-labelledby={`code-questions-${id}`} className="flex flex-col gap-3">
+                  {competency.codeQuestions.map((question, i) => (
+                    // The model may repeat a question, and questions are never reordered.
+                    <li key={`${i}:${question.text}`} className="flex flex-col gap-1">
+                      <span className="text-card">{question.text}</span>
+                      {question.code && <CodeCitations code={question.code} />}
+                      <AnswerGuide question={question} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
           {/* A ready guide's live task (AIV-P2-003); the Live task panel above reveals it to the candidate (AIV-P2-055). */}
           {view.guide?.status === 'ready' &&
@@ -203,5 +209,19 @@ export function Competency({
         </div>
       </section>
     </Card>
+  );
+}
+
+function AnswerGuide({ question }: { question: ScorecardCompetency['questions'][number] }) {
+  const t = useTranslations();
+  return (
+    <Accordion title={t('scorecard.answerGuide')}>
+      <span className="text-meta text-text-2">
+        <strong className="font-bold text-text">{t('suggestedQuestions.strong')}</strong> {question.strongAnswer}
+      </span>
+      <span className="text-meta text-text-2">
+        <strong className="font-bold text-text">{t('suggestedQuestions.weak')}</strong> {question.weakAnswer}
+      </span>
+    </Accordion>
   );
 }

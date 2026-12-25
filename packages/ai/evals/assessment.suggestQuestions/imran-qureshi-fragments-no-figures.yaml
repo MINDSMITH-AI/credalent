@@ -3,10 +3,11 @@
 # words of the line it cites (scorers.ts quotedWords), never the competency's meaning, and names no organisation.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of suggestQuestions@6, unedited. Live on @5, 5 runs: 4 of 5 failed: Dunecrest named in a question 3, a phrase of the meaning 1; on @6, 16 of 17 passed every gate (one field-match point missed on one run).
+# Recorded from a live answer of suggestQuestions@6, unedited until AIV-P1-191. Live on @5, 5 runs: 4 of 5 failed: Dunecrest named in a question 3, a phrase of the meaning 1; on @6, 16 of 17 passed every gate (one field-match point missed on one run).
 # A client named inside a system's name ("the Palmgate Clinics appointments API") was still named
 # in 5 of 5 runs on @6 drafts, so the line names the client apart ("our client ..."): a shortcut in the prompt file.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: imran-qureshi-fragments-no-figures
 people: [Imran Qureshi]
 input:

@@ -125,7 +125,13 @@ describe('questionsView: code citations', () => {
     ]);
   });
 
-  it('leaves out a citation of a repository the evidence no longer lists', () => {
-    expect(codeOf(view(null))).toEqual([]);
+  // SAFETY: mutation check: the no-citation filter removed from questionsView -> this test failed
+  it('drops a question left with no citation, and keeps each other question’s place in the stored set', () => {
+    const gone = { ...question([]), code: [code] };
+    const kept = question([{ itemId: null, quote: 'Eval sets' }]);
+    const set = questionsView(stored([{ competencyId: 'c-retrieval', questions: [gone, kept] } as never]), names, []);
+    const shown = set.status === 'suggested' ? set.gaps[0]?.questions : undefined;
+    expect(shown).toMatchObject([{ place: 1 }]);
+    expect(shown).toHaveLength(1);
   });
 });

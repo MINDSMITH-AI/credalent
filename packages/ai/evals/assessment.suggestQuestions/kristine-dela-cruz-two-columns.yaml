@@ -2,7 +2,7 @@
 # the gaps are the three her mapping case links from CV lines.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# Recorded from a live answer of an earlier prompt, unedited until AIV-P1-191.
 # Live, suggestQuestions@5, 10 runs (two batches of 5): 8 of 10 passed every gate; 2 refused whole (InvalidCitation: a
 # quote joined around an interleaved line). With an API-testing gap the set was refused on every run: given the CV
 # line, 16 of 16 (a quote joined around the interleaved "EDUCATION" line, InvalidCitation 14, SchemaMismatch 2); given
@@ -13,7 +13,8 @@
 # question on about a third of runs.
 # The API-testing gap is still refused whole when only its rubric line is its source (a question cites the CV's
 # Postman line, citation_not_gap: 4 of 6 passed on one @6 draft, 0 of 13 on two others), so it is not added yet (#656).
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: kristine-dela-cruz-two-columns
 people: [Kristine Dela Cruz]
 input:

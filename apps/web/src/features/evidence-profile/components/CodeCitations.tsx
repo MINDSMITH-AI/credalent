@@ -18,7 +18,11 @@ export function CodeCitations({ code }: { code: readonly CodeCitationView[] }) {
         rel="noopener noreferrer"
         className="inline-flex min-h-11 items-center font-mono text-meta wrap-anywhere underline underline-offset-2 hover:text-text"
       >
-        {t('codeReading.lines', { file: c.file, start: String(c.startLine), end: String(c.endLine) })}
+        {t(c.startLine === c.endLine ? 'codeReading.line' : 'codeReading.lines', {
+          file: c.file,
+          start: String(c.startLine),
+          end: String(c.endLine),
+        })}
         <span className="sr-only"> {t('codeReading.newTab')}</span>
       </a>
       <ProvenanceTag provenance="submitted" label={t('evidence.provenance.submitted')} />

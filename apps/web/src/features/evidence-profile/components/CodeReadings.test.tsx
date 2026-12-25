@@ -92,3 +92,11 @@ it('AIV-P1-194: a level 5 reading of Medium strength says it counts as 4; no oth
   await show([{ ...read, level: 5, standing: { strength: 'supporting', provenance: 'submitted' } } as ReadingView]);
   expect(screen.queryByText(capped)).toBeNull();
 });
+
+it('a single cited line reads "line 44", never "lines 44–44"', async () => {
+  const [finding] = read.state === 'read' ? read.findings : [];
+  if (!finding) throw new Error('fixture');
+  await show([{ ...read, findings: [{ ...finding, startLine: 44, endLine: 44 }] } as ReadingView]);
+  expect(screen.getByRole('link', { name: /checkout\.spec\.ts, line 44/ })).toBeTruthy();
+  expect(document.body.textContent).not.toContain('lines 44');
+});

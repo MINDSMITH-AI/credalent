@@ -1,8 +1,9 @@
 # Daniel Novak (AIV-P1-113): "Retrieval and evaluation" rests on his CV line; "LLM systems in production" is checked
 # work and is not listed, so no question is for it. Each question cites the CV line it tests, never the notes (S2):
 # the limit of that line and what would change it.
-# The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# The recorded answer was the dev deployment's live answer on @8 (`pnpm ai:eval --task ... --live`).
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: daniel-novak-accuracy-claim
 people: [Daniel Novak]
 input:

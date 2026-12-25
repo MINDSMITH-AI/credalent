@@ -149,7 +149,7 @@ function daniel() {
             text: 'How was the 71% measured?',
             strongAnswer: 'Names the set.',
             weakAnswer: 'No detail.',
-            citations: [],
+            citations: [{ itemId: 'e-cv', quote: 'from 71% to 88%' }],
           },
         ],
       },
@@ -267,6 +267,59 @@ describe('loadScorecard', () => {
     });
     // "Cost and reliability" is not in the guide: no description and no live task.
     expect(data.competencies[1]).toMatchObject({ description: null, liveTask: null, questions: [] });
+  });
+
+  // AIV-P1-191: scheduling an interview writes a guide, and the interviewer still reads the code questions.
+  it('beside a ready guide, gives the suggested questions that cite the candidate’s code, apart from its own', async () => {
+    daniel();
+    const stored = await fake.questions();
+    const why = {
+      text: 'Why does the recall test sleep first?',
+      strongAnswer: 'Names what it waits for.',
+      weakAnswer: 'Cannot say.',
+      citations: [],
+      code: [{ sourceId: 's-e-doc', path: 'tests/test_recall.py', commitSha: 'a1b2c3d', startLine: 41, endLine: 41 }],
+    };
+    fake.questions.mockResolvedValue({
+      ...stored,
+      gaps: [{ competencyId: 'c-retrieval', questions: [...stored.gaps[0].questions, why] }],
+    });
+    fake.evidence.mockResolvedValue([
+      item('e-cv', 'raised answer accuracy from 71% to 88%', 'claim', 'supporting', 'CV'),
+      {
+        ...item('e-doc', 'rolled back the index change', 'submitted', 'medium', 'assistant'),
+        sourceId: 's-e-doc',
+        source: {
+          id: 's-e-doc',
+          kind: 'repository',
+          label: 'assistant',
+          url: 'https://github.com/daniel-demo/assistant',
+        },
+      },
+    ]);
+    const guided = {
+      ...why,
+      text: 'Which grading rules did you use?',
+      citations: [{ itemId: 'e-cv', quote: 'from 71% to 88%' }],
+      code: [],
+    };
+    fake.guide.mockResolvedValue({
+      status: 'ready',
+      createdAt: new Date('2026-11-15T08:00:00.000Z'),
+      gaps: [{ competencyId: 'c-retrieval', description: 'This part.', questions: [guided], liveTask: null }],
+    });
+    const data = await loadScorecard(ID);
+    if (!data || data === 'notFound') throw new Error('no scorecard');
+    const [retrieval] = data.competencies;
+    expect(retrieval?.questions.map((q) => q.text)).toEqual(['Which grading rules did you use?']);
+    expect(retrieval?.codeQuestions?.map((q) => [q.text, q.code?.[0]?.href])).toEqual([
+      [
+        'Why does the recall test sleep first?',
+        'https://github.com/daniel-demo/assistant/blob/a1b2c3d/tests/test_recall.py#L41-L41',
+      ],
+    ]);
+    // Never in the draft: no mark is taken on them.
+    expect(data.draft.competencies[0]?.questions).toEqual([{ text: 'Which grading rules did you use?', mark: null }]);
   });
 
   it('with no result on the interview’s rubric version: no evidence or questions are read, and no score is shown', async () => {

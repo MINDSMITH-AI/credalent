@@ -1,12 +1,13 @@
 # Rana Khoury (AIV-P1-113), domain grounding: the job's rubric uses the domain pack "Payments and fintech", so every
 # question is about card authorisation, declines or conversion in a payments setting.
-# The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
+# The recorded answer was the dev deployment's live answer on @8 (`pnpm ai:eval --task ... --live`).
 # AIV-P1-137: evals.judge@6 does not tell a generic question from a payments one when it cites the payments line: it
 # passed a held-out generic question in 10 of 10 runs, under the meaning rubric and under one asking for the
 # question's own words. So the payments point is checked in code (each question names the payments work or the line's
 # figures, `every`); the judge keeps the meaning, and a generic question that happens to name a payments word is
 # left to the judge.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: rana-khoury-payments
 people: [Rana Khoury]
 input:

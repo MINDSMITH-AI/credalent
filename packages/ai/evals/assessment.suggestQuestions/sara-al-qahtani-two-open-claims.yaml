@@ -1,7 +1,8 @@
 # Sara Al Qahtani (AIV-P1-113): two open claims, the 40% cost cut and the Gulf Arabic evaluation set. The cost gap also
 # has submitted work, so a question may cite either of its two sources; no question cites another gap's source.
-# The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# The recorded answer was the dev deployment's live answer on @8 (`pnpm ai:eval --task ... --live`).
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: sara-al-qahtani-two-open-claims
 people: [Sara Al Qahtani]
 input:

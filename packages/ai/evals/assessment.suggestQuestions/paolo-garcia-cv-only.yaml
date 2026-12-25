@@ -1,7 +1,8 @@
 # Paolo Garcia (AIV-P1-113): CV only, so every competency is a gap; the four heaviest are listed. "Data pipelines" has
 # no evidence item at all: its rubric line is its source (S4), so its questions still cite what the model was given.
-# The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# The recorded answer was the dev deployment's live answer on @8 (`pnpm ai:eval --task ... --live`).
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: paolo-garcia-cv-only
 people: [Paolo Garcia]
 input:

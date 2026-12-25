@@ -28,6 +28,8 @@ export type QuestionView = {
   weakAnswer: string;
   citations: QuestionCitationView[];
   code?: CodeCitationView[];
+  /** Its place in the stored set, only when an earlier question was left out: feedback names a question by it. */
+  place?: number;
 };
 
 export type QuestionsView =
@@ -72,28 +74,33 @@ export function questionsView(
         {
           competencyId,
           name,
-          questions: questions.map(({ citations, code = [], ...question }) => ({
-            ...question,
-            ...(code.length > 0 && {
-              code: code.flatMap(({ sourceId, path, commitSha, startLine, endLine }, i): CodeCitationView[] => {
-                const url = repositories.get(sourceId)?.replace(/(\.git)?\/?$/, '');
-                if (!url) return [];
-                const file = path.split('/').at(-1) ?? path;
-                const href = linesLink(url, commitSha, path, startLine, endLine);
-                return [{ key: `code:${i}`, file, startLine, endLine, href }];
+          // SAFETY: a question with no citation left is not shown (AGENTS.md 1.6).
+          questions: questions
+            .map(({ citations, code = [], ...question }, place) => ({
+              place,
+              ...question,
+              ...(code.length > 0 && {
+                code: code.flatMap(({ sourceId, path, commitSha, startLine, endLine }, i): CodeCitationView[] => {
+                  const url = repositories.get(sourceId)?.replace(/(\.git)?\/?$/, '');
+                  if (!url) return [];
+                  const file = path.split('/').at(-1) ?? path;
+                  const href = linesLink(url, commitSha, path, startLine, endLine);
+                  return [{ key: `code:${i}`, file, startLine, endLine, href }];
+                }),
               }),
-            }),
-            citations: citations.flatMap(({ itemId, quote }, i): QuestionCitationView[] => {
-              if (itemId === null) return [{ key: `rubric:${i}`, quote, label: null, highlighted: false }];
-              const item = items.get(itemId);
-              if (!item) return [];
-              // SAFETY: the highlighter marks inspected work only; a claim's words stay plain, whatever strength the
-              // claim is stored with (AGENTS.md 1.6), as on the evidence cards above.
-              const highlighted =
-                item.strength !== 'claim' && (item.provenance === 'corroborated' || item.provenance === 'submitted');
-              return [{ key: `${itemId}:${i}`, quote, label: citation(item.source, item.excerptSpan), highlighted }];
-            }),
-          })),
+              citations: citations.flatMap(({ itemId, quote }, i): QuestionCitationView[] => {
+                if (itemId === null) return [{ key: `rubric:${i}`, quote, label: null, highlighted: false }];
+                const item = items.get(itemId);
+                if (!item) return [];
+                // SAFETY: the highlighter marks inspected work only; a claim's words stay plain, whatever strength the
+                // claim is stored with (AGENTS.md 1.6), as on the evidence cards above.
+                const highlighted =
+                  item.strength !== 'claim' && (item.provenance === 'corroborated' || item.provenance === 'submitted');
+                return [{ key: `${itemId}:${i}`, quote, label: citation(item.source, item.excerptSpan), highlighted }];
+              }),
+            }))
+            .filter((q) => q.citations.length + (q.code?.length ?? 0) > 0)
+            .map(({ place, ...q }, i) => (place === i ? q : { ...q, place })),
         },
       ];
     }),

@@ -8,6 +8,7 @@ const fake = vi.hoisted(() => ({
   latest: vi.fn(),
   questions: vi.fn(),
   guide: vi.fn(),
+  evidence: vi.fn(async () => []),
   cancel: vi.fn(),
   outbound: true,
 }));
@@ -19,7 +20,7 @@ vi.mock('@credalent/intake/composition', () => ({ applicationStages: vi.fn(), fi
 vi.mock('./assessment', () => ({
   getAssessment: () => ({ getLatestAssessment: fake.latest, getSuggestedQuestions: fake.questions }),
 }));
-vi.mock('./evidence', () => ({ getEvidence: vi.fn() }));
+vi.mock('./evidence', () => ({ getEvidence: () => ({ listEvidenceForCandidate: fake.evidence }) }));
 vi.mock('./jobs', () => ({ getApprovedRubricReads: () => ({ approvedRubric: vi.fn() }), getJobs: vi.fn() }));
 vi.mock('./workspace', () => ({ getWorkspaces: vi.fn() }));
 vi.mock('./notifications', () => ({
@@ -32,7 +33,12 @@ const RETRIEVAL = '0190d4a2-0000-7000-9000-000000000040';
 const ctx = { workspaceId: 'w1', userId: 'u1', role: 'interviewer', tx: {} } as unknown as WorkspaceContext;
 const stored = {
   status: 'suggested',
-  gaps: [{ competencyId: RETRIEVAL, questions: [{ text: 'How was the 71% measured?' }] }],
+  gaps: [
+    {
+      competencyId: RETRIEVAL,
+      questions: [{ text: 'How was the 71% measured?', citations: [{ itemId: null, quote: 'Eval sets' }] }],
+    },
+  ],
 };
 
 describe('suggestedQuestions and cancelReminder, ports of the scorecard submit', () => {
@@ -66,12 +72,28 @@ describe('suggestedQuestions and cancelReminder, ports of the scorecard submit',
     fake.guide.mockResolvedValueOnce({
       status: 'ready',
       createdAt: new Date(),
-      gaps: [{ competencyId: RETRIEVAL, questions: [{ text: 'Which grading rules did you use?' }] }],
+      gaps: [
+        {
+          competencyId: RETRIEVAL,
+          questions: [{ text: 'Which grading rules did you use?', citations: [{ itemId: null, quote: 'Eval sets' }] }],
+        },
+      ],
     });
     expect(await suggestedQuestions(ctx, 'p1', 'j1', 'v2', 'i1')).toEqual(
       new Map([[RETRIEVAL, ['Which grading rules did you use?']]]),
     );
     expect(fake.guide).toHaveBeenLastCalledWith(ctx, 'i1');
+  });
+
+  // AIV-P1-191: the page drops a question left with no citation, so the submit judges no mark on it.
+  it('gives no question the page would not show: one whose cited lines are no longer listed', async () => {
+    fake.latest.mockResolvedValue({ rubricVersionId: 'v2' });
+    const code = [{ sourceId: 'gone', path: 'a.ts', commitSha: 'a1b2c3d', startLine: 1, endLine: 1 }];
+    fake.questions.mockResolvedValueOnce({
+      ...stored,
+      gaps: [{ competencyId: RETRIEVAL, questions: [{ text: 'Why sleep?', citations: [], code }] }],
+    });
+    expect(await suggestedQuestions(ctx, 'p1', 'j1', 'v2', 'i1')).toEqual(new Map([[RETRIEVAL, []]]));
   });
 
   // SAFETY: mutation check: cancelReminder did nothing in server/interviews.ts -> this test failed

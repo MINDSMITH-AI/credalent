@@ -157,7 +157,7 @@ export function SuggestedQuestions({
                           <AiFeedback
                             view={feedback({
                               subjectKind: 'suggested_question',
-                              subjectId: questionSubjectId(view.resultId, gap.competencyId, i),
+                              subjectId: questionSubjectId(view.resultId, gap.competencyId, question.place ?? i),
                             })}
                           />
                         )}

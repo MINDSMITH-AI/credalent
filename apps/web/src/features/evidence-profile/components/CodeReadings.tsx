@@ -42,7 +42,11 @@ export function CodeReadings({ readings }: { readings: readonly ReadingView[] })
                       rel="noopener noreferrer"
                       className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-text"
                     >
-                      {t('lines', { file: f.file, start: String(f.startLine), end: String(f.endLine) })}
+                      {t(f.startLine === f.endLine ? 'line' : 'lines', {
+                        file: f.file,
+                        start: String(f.startLine),
+                        end: String(f.endLine),
+                      })}
                       <span className="sr-only"> {t('newTab')}</span>
                     </a>
                   );

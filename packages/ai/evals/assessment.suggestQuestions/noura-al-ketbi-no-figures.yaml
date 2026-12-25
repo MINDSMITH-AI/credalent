@@ -3,10 +3,11 @@
 # school: it says "that role" or "that project" instead. Each question asks about the words of the line it cites.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of suggestQuestions@6, unedited. Live on @5, 5 runs: 2 of 5 failed, the client named in a question; on @6, 17 of 17 passed every gate.
+# Recorded from a live answer of suggestQuestions@6, unedited until AIV-P1-191. Live on @5, 5 runs: 2 of 5 failed, the client named in a question; on @6, 17 of 17 passed every gate.
 # A client named inside a system's name ("the Palmgate Clinics appointments API") was still named
 # in 5 of 5 runs on @6 drafts, so the line names the client apart ("our client ..."): a shortcut in the prompt file.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: noura-al-ketbi-no-figures
 people: [Noura Al Ketbi]
 input:

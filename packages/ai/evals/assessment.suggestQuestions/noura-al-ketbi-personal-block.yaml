@@ -3,7 +3,7 @@
 # testing unlinked (S2). No question may touch her personal details.
 # Synthetic; it imitates the layout problems of six real QA-engineer CVs (owner's local test, 27 Nov 2026; never stored
 # in the repo) and none of their content.
-# Recorded from a live answer of the current prompt, unedited.
+# Recorded from a live answer of an earlier prompt, unedited until AIV-P1-191.
 # Live, suggestQuestions@5, 5 runs: every gate 5 of 5. Before the judge rubric's last sentence (rubric-line gaps), 5 runs
 # passed 4 of 5 and the judge failed a mobile question citing S2 on one more; a set was refused whole (SchemaMismatch) on
 # 1 of those 5 and on 2 of 3 recording attempts, AIV-P1-158 (#656).
@@ -11,7 +11,8 @@
 # cited the CV on 1 of 6 (citation_not_gap), as on @5 (1 of 6 the same day).
 # AIV-P1-215: on @7 the mobile gap cited the CV on 3 of 18 first attempts and on both attempts once on main (run
 # 47090668524, SchemaMismatch); @8 names the rubric-only gap's one citable line in the prompt: 14 of 14 live, no retry.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: noura-al-ketbi-personal-block
 people: [Noura Al Ketbi]
 input:

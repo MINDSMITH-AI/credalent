@@ -257,6 +257,7 @@ cells:
     messy-pdf: { gap: AIV-P1-537 }
     non-engineering: { gap: AIV-P1-537 }
   assessment.suggestQuestions:
+    # suggestQuestions × injection in a repository: hand-written answer, proves the gate, not the model; live run owed
     contradiction: { gap: AIV-P1-537 }
     abstain: { gap: AIV-P1-537 }
     injection-document: { gap: AIV-P1-537 }

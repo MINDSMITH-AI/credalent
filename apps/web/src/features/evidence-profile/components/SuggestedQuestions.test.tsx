@@ -211,3 +211,11 @@ describe('SuggestedQuestions: a question about the candidate’s own code (AIV-P
     expect(document.activeElement).toBe(link);
   });
 });
+
+it('a question citing one line reads "line 44" (AIV-P1-191)', () => {
+  const view = suggested();
+  const first = view.status === 'suggested' ? view.gaps[0]?.questions[0] : undefined;
+  if (first) first.code = [{ key: 'code:0', file: 'checkout.spec.ts', startLine: 44, endLine: 44, href: 'https://x' }];
+  show(view);
+  expect(screen.getByRole('link', { name: /checkout\.spec\.ts, line 44/ })).toBeDefined();
+});

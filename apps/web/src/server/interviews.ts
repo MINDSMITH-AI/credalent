@@ -12,6 +12,7 @@ import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
 import type { Tx } from '@credalent/db';
 import { aiOrUnavailable } from './ai';
@@ -63,13 +64,19 @@ export const getInterviews = (): InterviewsContract =>
       // A submitted scorecard (AIV-P2-006) is judged on the questions its page shows, read as the page reads them.
       suggestedQuestions: async (ctx, candidateId, jobId, rubricVersionId, interviewId) => {
         const latest = await getAssessment().getLatestAssessment(ctx, candidateId, jobId);
-        const shown = shownQuestions(
-          latest?.rubricVersionId === rubricVersionId,
-          questionSet(
-            await getInterviews().getGuide(ctx, interviewId),
-            await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId),
-          ),
+        const set = questionSet(
+          await getInterviews().getGuide(ctx, interviewId),
+          await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId),
         );
+        const view =
+          set?.status === 'suggested'
+            ? questionsView(
+                set,
+                new Map(set.gaps.map((g) => [g.competencyId, ''])),
+                await getEvidence().listEvidenceForCandidate(ctx, candidateId, jobId),
+              )
+            : null;
+        const shown = shownQuestions(latest?.rubricVersionId === rubricVersionId, view);
         return new Map([...shown].map(([id, questions]) => [id, questions.map((q) => q.text)]));
       },
       // "Make a variant for this candidate" (AIV-P2-056), lazy as every AI caller: an unconfigured app says it could not.

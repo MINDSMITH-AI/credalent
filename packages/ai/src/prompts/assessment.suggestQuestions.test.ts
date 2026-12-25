@@ -42,6 +42,7 @@ describe('the code citation check', () => {
   });
 
   // SAFETY: mutation check: the `endLine <= lines` bound removed from codeCitationProblem -> this test failed
+  // SAFETY: mutation check: the path check removed from codeExcerptProblem -> the tests/login.spec.ts row failed
   it.each([
     [{ ...cited, path: 'tests/login.spec.ts' }, 'citation_file'],
     [{ ...cited, sourceId: 'S9' }, 'citation_file'],
@@ -49,8 +50,25 @@ describe('the code citation check', () => {
     [{ ...cited, startLine: 40, endLine: 42 }, 'citation_range'],
     [{ ...cited, startLine: 43, endLine: 45 }, 'citation_range'],
     [{ ...cited, startLine: 44, endLine: 42 }, 'citation_range'],
+    [{ ...cited, startLine: 0, endLine: 42 }, 'too_small'],
   ])('refuses %o as %s', (citation, rule) => {
     expect(rulesOf(answer([citation]))).toContain(rule);
+  });
+
+  // SAFETY: mutation check: the schema looked the excerpt up in every gap, not its own -> this test failed
+  it("refuses another gap's excerpt: a question cites its own gap's code only", () => {
+    const two = suggestQuestionsSchema([
+      { id: 'C1', citable: ['S1'] },
+      { id: 'C2', citable: ['S3'], code: new Map([['S2', spec.range]]) },
+    ]);
+    const output = {
+      gaps: [answer([cited]).gaps[0], { ...answer([cited]).gaps[0], competencyId: 'C2' }],
+    };
+    const issues = two.safeParse(output).error?.issues.map((i) => [i.path[1], i.message]);
+    expect(issues).toEqual([
+      [0, 'citation_file'],
+      [0, 'citation_file'],
+    ]);
   });
 
   it('refuses a question citing nothing, and code on a gap that has none', () => {

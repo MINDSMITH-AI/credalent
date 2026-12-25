@@ -106,7 +106,7 @@ function Questions({ questions }: { questions: PackQuestions }) {
                 {[
                   ...q.sources.map((label) => label ?? tAll('suggestedQuestions.rubric')),
                   ...(q.code ?? []).map((c) =>
-                    tAll('codeReading.lines', {
+                    tAll(c.startLine === c.endLine ? 'codeReading.line' : 'codeReading.lines', {
                       file: c.file,
                       start: String(c.startLine),
                       end: String(c.endLine),

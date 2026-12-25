@@ -1,7 +1,8 @@
 # The gate's failing case for AIV-P1-158: imran-qureshi-fragments-no-figures with one question that asks about the
 # competency in general, holding no word of the Pact line it cites. Everything else is the golden case's recorded
 # answer; only quotedWords fails it. eval.test.ts checks its input, sources and expectations are the golden case's.
-# AIV-P1-191: answer carried to @9 by hand (code: [] added to each question, stamps rewritten), not asked again.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: imran-restates-meaning
 people: [Imran Qureshi]
 input:

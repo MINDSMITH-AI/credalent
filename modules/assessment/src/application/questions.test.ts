@@ -717,6 +717,8 @@ describe('Scenario: A question cites the exact lines of the candidate’s own co
     { competencyId: 'c-arabic', text: 'x' },
   ];
 
+  // SAFETY: mutation check: the line-count drop removed from questions.ts (an excerpt that lost a line was sent) -> this
+  // test failed
   it('sends the excerpt with its lines and anchors, and stores the path, commit and range only', async () => {
     const { useCases, state, rows } = setup(citing(SHOWN, 42, 42), { readings, changes });
     const result = await useCases.suggestInterviewQuestions(run, 'daniel', JOB);
