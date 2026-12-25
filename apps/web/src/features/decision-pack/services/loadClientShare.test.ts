@@ -47,6 +47,13 @@ vi.mock('@/server/decisions', () => ({
   getDecisions: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => ({ getBranding }), inActiveWorkspace: vi.fn() }));
+vi.mock('@credalent/workspaces/composition', () => ({
+  // AIV-P1-449: read in the same scoped transaction as the colour.
+  timeZoneAsSystem: async (tx: { scope: string }, workspaceId: string) => {
+    if (tx.scope !== workspaceId) throw new Error('read outside the transaction’s workspace');
+    return workspaceId === W1 ? 'Europe/London' : 'Asia/Dubai';
+  },
+}));
 vi.mock('@/server/db', () => ({ getDb: () => ({}) }));
 vi.mock('@/server/auth', () => ({ getIdentity: vi.fn() }));
 vi.mock('@/server/jobs', () => ({ getJobs: vi.fn() }));
@@ -79,6 +86,7 @@ describe('loadClientShare: the brand colour (AIV-P1-551)', () => {
     expect(getBranding).toHaveBeenCalledExactlyOnceWith({ tx: { scope: workspaceId }, workspaceId });
     expect(loaded).toMatchObject({
       status: 'open',
+      timeZone: workspaceId === W1 ? 'Europe/London' : 'Asia/Dubai',
       brand: { color, onColor: expect.stringMatching(/^#[0-9A-F]{6}$/) },
     });
   });

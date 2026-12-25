@@ -16,7 +16,12 @@ import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credale
 import { credalentSender, EmailNotDeliveredV1 } from '@credalent/notifications';
 import { createNotifications } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { canSeeJobAsSystem, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import {
+  canSeeJobAsSystem,
+  createWorkspaces,
+  workspaceActiveAsSystem,
+  timeZoneAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -65,6 +70,7 @@ const picksOn = (db: Db) =>
     findApplication,
     canInterview: canSeeJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
+    timeZone: timeZoneAsSystem,
     audit: createAudit(db),
     now: clock,
   });
@@ -406,6 +412,10 @@ it("the email with the times was not delivered: its offer says so; another offer
   expect(await picks.openPick(token)).not.toBeNull();
 });
 
+/** An admin of w1 sets its zone (AIV-P1-449). */
+const zone = (timeZone: 'Europe/London' | 'Asia/Dubai') =>
+  as(AYESHA, w1, (ctx) => workspaces.setTimeZone(ctx, { timeZone, reason: 'The team moved' }));
+
 describe('Scenario: Opening the link changes nothing', () => {
   it('shows the job, the round and the times, names nobody, and writes nothing however often it is opened', async () => {
     const token = await offer(await newInterview('Huda Al Mansoori'));
@@ -416,9 +426,18 @@ describe('Scenario: Opening the link changes nothing', () => {
       jobTitle: 'Senior AI Engineer',
       round: 1,
       roundName: null,
+      timeZone: 'Asia/Dubai',
       times: [TUE, WED, THU].map((t) => ({ at: t, gone: false })),
     });
     expect(await writes()).toEqual(before);
+  });
+
+  // AIV-P1-449
+  it('carries the zone of the link’s own workspace, which the page shows the times in', async () => {
+    const token = await offer(await newInterview('Daniel Novak'));
+    await zone('Europe/London');
+    expect((await picks.openPick(token))?.timeZone).toBe('Europe/London');
+    await zone('Asia/Dubai');
   });
 });
 
@@ -438,7 +457,7 @@ describe('Scenario: A time that is gone, and one that was never offered', () => 
       { at: WED, gone: true },
       { at: THU, gone: false },
     ];
-    const page = { jobTitle: 'Senior AI Engineer', round: 1, roundName: null, times };
+    const page = { jobTitle: 'Senior AI Engineer', round: 1, roundName: null, timeZone: 'Asia/Dubai', times };
     expect(await picks.openPick(token)).toEqual(page);
     const before = await writes();
     expect(await picks.pickTime(token, WED)).toEqual({ status: 'taken', page });

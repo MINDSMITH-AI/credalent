@@ -92,7 +92,7 @@ const render = (template: Parameters<typeof renderEmail>[0], d: Parameters<typeo
 
 describe('renderText for the interview invitation', () => {
   it('is the plain text of the email, with the page link and the delete-data link, and writes nothing', async () => {
-    const copied = await renderText(render, 'interview-invitation', data, sender);
+    const copied = await renderText(render, 'interview-invitation', data, sender, 'Asia/Dubai');
     expect(copied).toBe((await renderEmail('interview-invitation', data, ctx)).text);
     expect(copied).toContain('Open your interview page:\nhttps://credalent.example/i/c3ludGhldGljLWxpbmstdG9rZW4');
     expect(copied).toContain('Ask us to delete your data: https://credalent.example/l/delete/c2lnbmVkLXRva2Vu');
@@ -100,9 +100,11 @@ describe('renderText for the interview invitation', () => {
 
   it('refuses data the email would refuse, before rendering', async () => {
     await expect(
-      renderText(render, 'interview-invitation', { ...data, interviewUrl: 'not a link' }, sender),
+      renderText(render, 'interview-invitation', { ...data, interviewUrl: 'not a link' }, sender, 'Asia/Dubai'),
     ).rejects.toMatchObject({ code: 'invalid_data' });
-    await expect(renderText(render, 'interview-invitation', data, { ...sender, email: 'nope' })).rejects.toMatchObject({
+    await expect(
+      renderText(render, 'interview-invitation', data, { ...sender, email: 'nope' }, 'Asia/Dubai'),
+    ).rejects.toMatchObject({
       code: 'invalid_address',
     });
   });
