@@ -23,7 +23,10 @@ const scheduled = async (
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
+  workspaceSteps: () => 'steps',
 }));
+const createTeamsMeeting = vi.hoisted(() => vi.fn());
+vi.mock('@/server/teams', () => ({ getTeams: () => ({ createTeamsMeeting }) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const interviewerEmail = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('./interviewerEmail.ts', () => ({ queueInterviewerEmail: interviewerEmail }));
@@ -138,6 +141,56 @@ describe('the schedule action: meeting link (AIV-P1-197)', () => {
       ok: false,
       error: 'linkRefused',
     });
+    expect(interviews.scheduleInterview).not.toHaveBeenCalled();
+  });
+});
+
+/** What the action gave the module to store. */
+const stored = () => interviews.scheduleInterview.mock.calls[0]?.[1];
+
+describe('Create a Teams meeting (AIV-P1-198)', () => {
+  const JOIN = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
+
+  it('asks Microsoft before the scheduling transaction and saves the join link with the time', async () => {
+    const order: string[] = [];
+    createTeamsMeeting.mockImplementationOnce(async () => {
+      order.push('meeting');
+      return { joinUrl: JOIN };
+    });
+    interviews.scheduleInterview.mockImplementationOnce(async (...args: Parameters<typeof scheduled>) => {
+      order.push('schedule');
+      return scheduled(...args);
+    });
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: true });
+    expect(order).toEqual(['meeting', 'schedule']);
+    expect(createTeamsMeeting).toHaveBeenCalledWith(
+      'steps',
+      expect.objectContaining({ interviewId: INTERVIEW, interviewerUserId: LINA, keepClashes: [] }),
+    );
+    expect(stored()).toMatchObject({ meetingUrl: JOIN });
+    expect(stored()).not.toHaveProperty('createMeeting');
+  });
+
+  it.each(['not_created', 'reconnect'])('%s: scheduled all the same without a link, and says so', async (problem) => {
+    createTeamsMeeting.mockResolvedValueOnce({ problem });
+    interviews.scheduleInterview.mockImplementationOnce(scheduled);
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: true, teams: problem });
+    expect(stored()).not.toHaveProperty('meetingUrl');
+  });
+
+  it('a pasted link, or an unticked box, asks for no meeting', async () => {
+    interviews.scheduleInterview.mockImplementation(scheduled);
+    await scheduleInterview(input({ createMeeting: true, meetingUrl: 'https://us02web.zoom.us/j/81000000000' }));
+    await scheduleInterview(input());
+    interviews.scheduleInterview.mockReset();
+    expect(createTeamsMeeting).not.toHaveBeenCalled();
+  });
+
+  it('a refusal met before the meeting is the refusal scheduling gives, and nothing is saved', async () => {
+    createTeamsMeeting.mockRejectedValueOnce(new InterviewError('interviewer_not_on_job'));
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: false, error: 'notOnJob' });
+    createTeamsMeeting.mockRejectedValueOnce(new ForbiddenError());
+    await expect(scheduleInterview(input({ createMeeting: true }))).rejects.toThrow('403');
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
   });
 });

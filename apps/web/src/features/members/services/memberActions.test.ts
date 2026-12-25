@@ -93,6 +93,9 @@ const oauth = {
 };
 const audit = { record: vi.fn(async (_ctx: unknown, _entry: unknown) => void calls.push('audit')) };
 vi.mock('@/server/oauth', () => ({ getOAuth: () => oauth }));
+vi.mock('@/server/teams', () => ({
+  getTeams: () => ({ endTeamsConnection: async (_ctx: unknown, userId: string) => void calls.push(`teams ${userId}`) }),
+}));
 vi.mock('@/server/operator', () => ({ getAudit: () => audit }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 const logged: unknown[] = [];
@@ -124,12 +127,18 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
       'revoke grants',
       'audit',
       'audit',
+      `teams ${HEAD}`,
       `remove ${HEAD}`,
     ]);
   });
 });
 
 describe('Scenario: Removing a member cuts their connections', () => {
+  it('ends their Microsoft Teams connection in the removal transaction, before the removal (AIV-P1-198)', async () => {
+    await remove(HEAD);
+    expect(calls.slice(-2)).toEqual([`teams ${HEAD}`, `remove ${HEAD}`]);
+  });
+
   // SAFETY: mutation check: dropped the revokeGrantsOf loop from removeMember -> this test failed
   it('revokes every grant of his in the removal transaction, each audited with the reason membership_ended', async () => {
     expect(await remove(HEAD)).toEqual({ error: null, done: 1, link: null });

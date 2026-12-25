@@ -12,6 +12,7 @@ import {
   type InterviewerOption,
   type ScheduleError,
   type ScheduleView,
+  type TeamsProblem,
 } from '../domain/schedule.ts';
 import { rescheduleInterview, scheduleInterview } from '../services/scheduleInterview.ts';
 import { invitationDraft, useInvitationStep, type InvitationServices } from './useInvitationStep.ts';
@@ -35,6 +36,7 @@ export function useScheduleController(
   canInvite = false,
   onSaved?: CalendarView['onSaved'],
   canCopy = false,
+  createsTeams = false,
 ): ScheduleView {
   const timeZone = useTimeZone();
   const [row, setRow] = useState<InterviewRow | null>(null);
@@ -43,6 +45,8 @@ export function useScheduleController(
   const [interviewerUserId, setInterviewer] = useState('');
   const [panel, setPanel] = useState<string[]>([]);
   const [meetingUrl, setMeetingUrl] = useState('');
+  const [create, setCreate] = useState(true);
+  const [teamsProblem, setTeamsProblem] = useState<TeamsProblem | null>(null);
   const [error, setError] = useState<ScheduleError | null>(null);
   const [notOnJob, setNotOnJob] = useState<string | null>(null);
   const [clashes, setClashes] = useState<Clash[]>([]);
@@ -79,10 +83,15 @@ export function useScheduleController(
     setInterviewer(opened.interviewerUserId);
     setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
     setMeetingUrl('');
+    setCreate(true);
+    setTeamsProblem(null);
     refuse(null);
     setDone(null);
     invite.reset();
   };
+  // Only a video round being given its time, by a member whose Teams is connected; a pasted link takes its place.
+  const createMeeting =
+    createsTeams && row?.roundFormat === 'video_call' && !row.scheduledAt && !meetingUrl.trim() ? create : null;
   // One message at a time (AIV-P1-313): a refusal takes the place of the clash warning, and a warning of a refusal.
   const refuse = (reason: ScheduleError | null, warned: Clash[] = []) => {
     setError(reason);
@@ -142,6 +151,9 @@ export function useScheduleController(
     ),
     meetingUrl,
     onMeetingUrlChange: edited(setMeetingUrl),
+    createMeeting,
+    onCreateMeetingChange: edited(setCreate),
+    teamsProblem,
     error,
     notOnJob,
     clashes,
@@ -168,8 +180,10 @@ export function useScheduleController(
                 panel: others.filter((id) => !guests.has(id)),
                 pendingGuests: others.filter((id) => guests.has(id)),
                 ...(link && { meetingUrl: link }),
+                ...(createMeeting && { createMeeting }),
               });
           if (result.ok) {
+            setTeamsProblem(result.teams ?? null);
             onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
             // The action's revalidatePath brings the new time; no second refresh here.
             // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.

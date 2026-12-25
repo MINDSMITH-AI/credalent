@@ -14,6 +14,7 @@ import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
 import { getAudit } from '@/server/operator';
+import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import { inviteQuery } from '../domain/accept.ts';
 import {
@@ -98,6 +99,8 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
       note: 'membership_ended',
       after: { grantId },
     });
+  // Their own Microsoft Teams connection to this workspace goes too (AIV-P1-198).
+  await getTeams().endTeamsConnection(ctx, userId);
   await getWorkspaces().removeMember(ctx, userId);
 }
 
