@@ -953,8 +953,15 @@ while (!stop.signal.aborted) {
       try {
         const swept = await remap();
         remapped = swept.failed === 0;
-        // Counts only (AGENTS.md 1.2).
-        log.info(swept, 'mapping re-map swept');
+        // Counts only (AGENTS.md 1.2), under names the log allowlist keeps.
+        log.info(
+          {
+            'credalent.evidence.remap_workspaces': swept.workspaces,
+            'credalent.evidence.remap_requested': swept.requested,
+            'credalent.evidence.remap_failed': swept.failed,
+          },
+          'mapping re-map swept',
+        );
       } catch (error) {
         log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'mapping re-map sweep failed');
       }
