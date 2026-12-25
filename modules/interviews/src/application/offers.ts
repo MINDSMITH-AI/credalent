@@ -276,6 +276,8 @@ export type PickPorts = Omit<SlotPorts<Scope>, 'storeFor'> & {
   /** False while the workspace takes no new work (suspended). */
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJob(scope: Scope, jobId: string): Promise<{ title: string; stage: string; resource: JobResource } | null>;
+  /** The workspace's time zone (AIV-P1-449): the page shows the offered times in it. */
+  timeZone(tx: Tx, workspaceId: string): Promise<string>;
   /** The application's stage, or null for one a duplicate merge emptied. */
   applicationStage(scope: Scope, applicationId: string): Promise<string | null>;
   publishInterviewScheduled(tx: Tx, interview: Interview): Promise<void>;
@@ -284,7 +286,14 @@ export type PickPorts = Omit<SlotPorts<Scope>, 'storeFor'> & {
 };
 
 /** What the link shows: the job, the round and the times. No person, the candidate and the interviewer included. */
-export type PickPage = { jobTitle: string; round: number; roundName: string | null; times: OfferedTime[] };
+export type PickPage = {
+  jobTitle: string;
+  round: number;
+  roundName: string | null;
+  /** The workspace's time zone, which the times are shown in. */
+  timeZone: string;
+  times: OfferedTime[];
+};
 
 /** `taken`: the time is gone (or was never offered), and nothing was written; the page as it stands now. */
 export type PickOutcome = { status: 'booked'; at: Date } | { status: 'taken'; page: PickPage };
@@ -333,7 +342,8 @@ export function pickUseCases(p: PickPorts) {
     const times: OfferedTime[] = [];
     for (const at of offer.times)
       times.push({ at, gone: await slotGone(ctx, job, interview, { scheduledAt: at, interviewerUserId }) });
-    return { jobTitle, round: interview.round, roundName: interview.roundName, times };
+    const timeZone = await p.timeZone(ctx.tx, ctx.workspaceId);
+    return { jobTitle, round: interview.round, roundName: interview.roundName, timeZone, times };
   }
 
   /**

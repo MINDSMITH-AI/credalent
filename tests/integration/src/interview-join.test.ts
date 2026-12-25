@@ -18,7 +18,7 @@ import { createInterviewJoin, createInterviews } from '@credalent/interviews/com
 import type { JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, workspaceActiveAsSystem, timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -147,6 +147,7 @@ beforeAll(async () => {
     db: app,
     readJob: readJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
+    timeZone: timeZoneAsSystem,
     audit,
     now: clock,
   });
@@ -272,6 +273,7 @@ describe('Scenario: The candidate opens the call from his page without signing i
       round: 1,
       roundName: null,
       scheduledAt: AT,
+      timeZone: 'Asia/Dubai',
       guidelinesVersion: null,
       meetingTool: 'teams',
       meetingUrl: null,

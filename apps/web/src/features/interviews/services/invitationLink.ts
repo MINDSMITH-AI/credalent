@@ -32,6 +32,7 @@ export async function createInvitationLink(
   const { token, replaced } = await getInterviews().issueCandidateLink(ctx, interviewId);
   const url = `${copy.origin}${joinPath(token)}`;
   const text = await copy.renderText(
+    ctx,
     'interview-invitation',
     invitationData(
       { interview, at, job, interviewer, row },

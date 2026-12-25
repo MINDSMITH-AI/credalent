@@ -12,6 +12,7 @@ import {
   type LogoLinks,
   type TeamInbox,
 } from '@credalent/notifications/composition';
+import { timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { log } from '@credalent/observability';
 import { DEFAULT_ACCENT, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from './auth';
@@ -94,6 +95,7 @@ function build(): { notifications: NotificationsContract & TeamInbox; origin: st
     origin,
     synthetic,
     branding: emailBranding,
+    timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
     // "Cancel" on a scheduled email (AIV-P2-075): the job as the member may see it, the policy and the audit log.
     cancel: {
       job: async (ctx, jobId) => {

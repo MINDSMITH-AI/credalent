@@ -19,6 +19,7 @@ const view: JoinView = {
   round: 1,
   roundName: null,
   scheduledAt: '2026-12-08T10:00:00.000Z',
+  timeZone: 'Asia/Dubai',
   wording: 'interview-guidelines@1',
   read: false,
   meetingTool: 'teams',

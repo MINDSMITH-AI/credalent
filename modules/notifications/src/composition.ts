@@ -243,6 +243,7 @@ const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, 
  * transaction, through the workspaces contract (AIV-P2-078); without it every email draws the sender's workspace name,
  * the ink accent and the initials. `deleteLinkKeys` is DELETE_LINK_KEYS (AIV-P1-408), signing the delete-data links;
  * without it, a version-0 key derived from the column key (`fallbackDeleteLinkKeys`, never in the pilot or production).
+ * `timeZone` reads the workspace's zone the same way (AIV-P1-449); without it times are in the default, Gulf time.
  */
 export function createNotifications(config: {
   encryptionKey: string;
@@ -250,6 +251,7 @@ export function createNotifications(config: {
   origin: string;
   synthetic: boolean;
   branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
+  timeZone?: QueuePorts['timeZone'];
   /** What "Cancel" on a scheduled email needs (AIV-P2-075): the job as the member may see it, the policy and the audit. */
   cancel?: {
     job(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
@@ -274,11 +276,12 @@ export function createNotifications(config: {
     );
   };
   // Loaded on first use: React Email templates are JSX, which the worker (plain node) never needs.
-  const render: QueuePorts['render'] = async (template, data, sender, brand) => {
+  const timeZone: QueuePorts['timeZone'] = config.timeZone ?? (async () => defaultTimeZone);
+  const render: QueuePorts['render'] = async (template, data, sender, brand, zone) => {
     const { renderEmail } = await import('./infrastructure/templates/render.ts');
     return renderEmail(template, data, {
       locale: defaultLocale,
-      timeZone: defaultTimeZone,
+      timeZone: zone,
       origin: config.origin,
       synthetic: config.synthetic,
       sender,
@@ -288,6 +291,7 @@ export function createNotifications(config: {
   const queuePorts: QueuePorts = {
     render,
     branding,
+    timeZone,
     seal: (value) => sealer.seal(value),
     hash: (email) => sealer.hash(email),
     insert,
@@ -296,11 +300,11 @@ export function createNotifications(config: {
     now,
   };
   return {
-    renderText: (template, data, sender) => renderText(render, template, data, sender),
+    renderText: async (ctx, template, data, sender) => renderText(render, template, data, sender, await timeZone(ctx)),
     previewEmail: async (ctx, template, data, sender) => {
       // As `queueEmail` brands it: the caller's own workspace, in its transaction; Credalent's own emails read none.
       const brand = CREDALENT_OWN.has(template) ? undefined : await branding(ctx);
-      const { subject, html, text } = await renderOnly(render, template, data, sender, brand);
+      const { subject, html, text } = await renderOnly(render, template, data, sender, brand, await timeZone(ctx));
       return { subject, html, text };
     },
     deleteUrl: (workspaceId, candidateId) => `${config.origin}/l/delete/${deleteLinks.token(workspaceId, candidateId)}`,
