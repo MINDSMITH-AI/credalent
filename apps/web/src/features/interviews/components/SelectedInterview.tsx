@@ -163,7 +163,11 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
   if (!row || entry.status === 'cancelled') return null;
   // Scored before its time: nothing is left to change, move or invite to (AIV-P1-487).
   const booked = entry.status === 'scheduled' && !entry.early;
-  const live = entry.look === 'next' || row.status === 'in_progress' || isRunning(entry, now);
+  // A colleague's started interview does not hide your own due reminder once the time is over.
+  const live =
+    entry.look === 'next' ||
+    isRunning(entry, now) ||
+    (entry.status === 'in_progress' && row.status !== 'scorecard_due');
   const call =
     entry.status === 'completed'
       ? undefined

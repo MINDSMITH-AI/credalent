@@ -132,18 +132,20 @@ describe('SelectedInterview details', () => {
 
 // AIV-P1-314 Scenario: My own scorecard in a shared round
 describe('A round with several interviewers', () => {
-  it('opens your scorecard and offers your reminder, also when only a colleague’s scorecard is started', () => {
-    const start = '2026-12-08T10:00:00.000Z';
-    const now = new Date('2026-12-08T11:00:00.000Z');
-    const part = (id: string, interviewer: string | null, status: InterviewRow['status']) => ({
-      ...row(undefined),
-      id,
-      applicationId: 'a1',
-      interviewer,
-      status,
-      scheduledAt: start,
-    });
-    const rows = [part('i-rami', 'Rami Panel', 'in_progress'), part('i-mine', null, 'scorecard_due')];
+  const start = '2026-12-08T10:00:00.000Z';
+  const call = { meetingUrl: 'https://teams.microsoft.com/l/meetup-join/synthetic', meetingTool: 'teams' as const };
+  const part = (id: string, interviewer: string | null, status: InterviewRow['status']) => ({
+    ...row(undefined),
+    ...call,
+    id,
+    applicationId: 'a1',
+    interviewer,
+    status,
+    scheduledAt: start,
+  });
+  /** Rami Panel's interview is started; mine is as given. */
+  const chosen = (mine: InterviewRow['status'], now: Date) => {
+    const rows = [part('i-rami', 'Rami Panel', 'in_progress'), part('i-mine', null, mine)];
     const [selected] = toCalendarEntries(rows, 'Asia/Dubai', now).entries;
     const onRemind = vi.fn();
     render(
@@ -161,8 +163,19 @@ describe('A round with several interviewers', () => {
         </TimeOfferActions>
       </IntlProvider>,
     );
+    return onRemind;
+  };
+
+  it('opens your scorecard and offers your reminder, also when only a colleague’s scorecard is started', () => {
+    const onRemind = chosen('scorecard_due', new Date('2026-12-08T11:00:00.000Z'));
     expect(screen.getByRole('link', { name: 'Fill in scorecard' }).getAttribute('href')).toBe('/app/interviews/i-mine');
     screen.getByRole('button', { name: 'Remind me at 17:00' }).click();
     expect(onRemind).toHaveBeenCalledExactlyOnceWith('i-mine');
+  });
+
+  it('keeps "Join" in front when a colleague started before the booked time', () => {
+    chosen('scheduled', new Date('2026-12-08T09:50:00.000Z'));
+    expect(screen.getByRole('link', { name: /^Join on Teams/ }).closest('details')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe('/app/interviews/i-mine');
   });
 });

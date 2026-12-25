@@ -119,35 +119,35 @@ describe('InterviewCalendar', () => {
   });
 
   // AIV-P1-314 Scenario: Three interviews at one time
-  it('beside "+1" an entry shows the name with its state’s icon and word, and its time only to a screen reader', () => {
+  it.each([
+    ['i-maria', 'Maria Santos', 'beside "+1": its time is for a screen reader only', false, true],
+    ['i-maria', 'Maria Santos', 'dragged from there: the time it would be dropped at shows', true, false],
+    ['i-daniel', 'Daniel Novak', 'alone at its time: the time shows', false, false],
+  ])('%s shows %s with the state’s icon and word; %s', (id, name, _, isMirror, hidden) => {
     const [arjun] = view.entries;
-    const at = (id: string, candidate: string, start: string) => ({ ...arjun, id, start, rows: [{ candidate }] });
+    const at = (entryId: string, candidate: string, start: string, end: string) => ({
+      ...arjun,
+      id: entryId,
+      start,
+      end,
+      rows: [{ candidate }],
+    });
     const entries = [
-      at('i-maria', 'Maria Santos', '2026-11-18T06:00:00.000Z'),
-      at('i-karim', 'Karim Nasser', '2026-11-18T06:00:00.000Z'),
-      at('i-tarek', 'Tarek Mansour', '2026-11-18T06:00:00.000Z'),
-      at('i-daniel', 'Daniel Novak', '2026-11-18T10:00:00.000Z'),
-    ] as unknown as CalendarView['entries'];
-    for (const [name, isMirror, hidden] of [
-      ['Maria Santos', false, true],
-      // Dragged: the time it would be dropped at shows.
-      ['Maria Santos', true, false],
-      ['Daniel Novak', false, false],
-    ] as const) {
-      show(null, undefined, { ...view, entries } as CalendarView);
-      const event = given().events.find((e) => entries.some((x) => x.id === e.id && x.rows[0]?.candidate === name));
-      cleanup();
-      render(
-        <IntlProvider {...intl}>
-          {given().eventContent({ event: { ...event, start: new Date(event?.start ?? '') }, isMirror })}
-        </IntlProvider>,
-      );
-      expect(screen.getByText(/\d\d:00/).classList.contains('sr-only')).toBe(hidden);
-      expect(screen.getByText(name).closest('.sr-only')).toBeNull();
-      const state = screen.getByText('Later').parentElement;
-      expect(state?.querySelector('svg')).toBeTruthy();
-      cleanup();
-    }
+      at('i-maria', 'Maria Santos', '2026-11-18T06:00:00.000Z', '2026-11-18T06:45:00.000Z'),
+      at('i-karim', 'Karim Nasser', '2026-11-18T06:00:00.000Z', '2026-11-18T06:45:00.000Z'),
+      at('i-tarek', 'Tarek Mansour', '2026-11-18T06:00:00.000Z', '2026-11-18T06:45:00.000Z'),
+      at('i-daniel', 'Daniel Novak', '2026-11-18T10:00:00.000Z', '2026-11-18T10:45:00.000Z'),
+    ];
+    show(null, undefined, { ...view, entries } as unknown as CalendarView);
+    const event = given().events.find((e) => e.id === id);
+    render(
+      <IntlProvider {...intl}>
+        {given().eventContent({ event: { ...event, start: new Date(event?.start ?? '') }, isMirror })}
+      </IntlProvider>,
+    );
+    expect(screen.getByText(/\d\d:00/).classList.contains('sr-only')).toBe(hidden);
+    expect(screen.getByText(name).closest('.sr-only')).toBeNull();
+    expect(screen.getByText('Later').parentElement?.querySelector('svg')).toBeTruthy();
   });
 
   it('a member who cannot schedule can drag and drop nothing', () => {

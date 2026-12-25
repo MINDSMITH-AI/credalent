@@ -59,7 +59,7 @@ function EntryFace({ entry, now, isNew, isSelected, crowded, at, isMirror }: Fac
   return (
     <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">
-        {/* Beside "+1" the hour at the side says the time, and the room goes to the name; while dragged it still shows. */}
+        {/* Beside "+1" the entry's place says the time, and the room goes to the name; while dragged it still shows. */}
         <b className={crowded && !isMirror ? 'sr-only' : 'tabular-nums'}>
           {c('at', { at: at ?? new Date(entry.start), zone })}
         </b>{' '}

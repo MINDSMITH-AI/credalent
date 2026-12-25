@@ -364,6 +364,9 @@ describe('a page left open, and a crowded time', () => {
     const crowded = (stack: number) => entries.filter((e) => isCrowded(e, entries, stack)).map((e) => e.id);
     expect(crowded(2)).toEqual(['maria', 'karim', 'tarek']);
     expect(crowded(3)).toEqual([]);
+    // 10:30 meets both others, but never at one moment: no "+1", so its time stays.
+    const chain = entriesOf(['10:00', '10:30', '11:00'].map((time) => person(time, at(17, time)))).entries;
+    expect(chain.filter((e) => isCrowded(e, chain, 2))).toEqual([]);
   });
 
   it('puts your own part of a round first, unless you are not taking part', () => {

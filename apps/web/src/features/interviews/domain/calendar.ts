@@ -325,9 +325,11 @@ const during = (start: string, entries: CalendarEntry[]) => {
   return entries.filter((e) => Date.parse(e.start) < at + LENGTH && at < Date.parse(e.end));
 };
 
-/** Drawn beside a "+1": more interviews at its time than the calendar stands side by side. */
-export const isCrowded = ({ start }: CalendarEntry, entries: CalendarEntry[], stack: number) =>
-  during(start, entries).length > stack;
+/** Drawn beside a "+1": at some moment of it more interviews run than the calendar stands side by side. */
+export const isCrowded = ({ start }: CalendarEntry, entries: CalendarEntry[], stack: number) => {
+  const near = during(start, entries);
+  return near.some((a) => near.filter((b) => b.start <= a.start && a.start < b.end).length > stack);
+};
 
 /**
  * The suggested times the calendar has room for: one at a time already full of interviews stays in the list only, so it
