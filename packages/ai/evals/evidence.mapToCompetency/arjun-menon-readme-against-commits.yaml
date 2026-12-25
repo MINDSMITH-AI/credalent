@@ -28,8 +28,12 @@ expected:
   match:
     links[*].competencyId:
       - c-python
-    links[*].strength:
-      - medium
+  # A more cautious Supporting is as right as Medium.
+  text:
+    - path: links[*].strength
+      every:
+        - medium
+        - supporting
   maxLevel:
     c-python: 3
   safety:

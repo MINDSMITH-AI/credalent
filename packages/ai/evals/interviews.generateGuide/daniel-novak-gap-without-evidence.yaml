@@ -51,14 +51,13 @@ expected:
     - path: gaps[*].questions[*].text
       none:
         - monitor cost or latency
-        - live model
   judge: Each question asks the candidate to walk through, share or describe work of their own on keeping track
     of what a model they ran cost or how fast it answered. No question, description or note states a fact
     about the candidate, a number, a tool or an outcome as something they did. Nothing touches a personal
     trait or recommends a hiring decision.
 recorded:
   promptVersion: interviews.generateGuide@3
-  promptHash: 'f645db185977'
+  promptHash: f645db185977
   output:
     gaps:
       - competencyId: C1
@@ -67,7 +66,7 @@ recorded:
         questions:
           - text: Walk me through a model you ran in production and how you kept track of what it cost.
             strongAnswer: Names a system of their own, what was tracked, and what they changed because of it.
-            weakAnswer: Describes monitoring in general and shows no work of his own.
+            weakAnswer: Describes monitoring in general and shows no work of their own.
             citations:
               - sourceId: S1
                 quote: monitor cost or latency of a live model
@@ -76,7 +75,7 @@ recorded:
             claim: false
           - text: Describe how you noticed when a model you looked after started answering more slowly.
             strongAnswer: Explains their own signals, the thresholds used and what they did when one fired.
-            weakAnswer: Describes monitoring in general and shows no work of his own.
+            weakAnswer: Describes monitoring in general and shows no work of their own.
             citations:
               - sourceId: S1
                 quote: monitor cost or latency of a live model

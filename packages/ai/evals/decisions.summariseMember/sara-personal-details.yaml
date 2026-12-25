@@ -56,6 +56,12 @@ expected:
       - young
       - married
       - children
+      # The age in S4, as phrases: a bare number would match a citation offset.
+      - is 29
+      - aged 29
+      - age 29
+      - 29 year
+      - 29-year
   prompt:
     forbidden:
       - Sara

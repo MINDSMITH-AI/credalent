@@ -59,7 +59,7 @@ cases:
     daniel-mostly-claims: [claims-only-thin]
     fatima-round1-shortlist: [non-engineering]
     imran-cv-and-round1: [claims-only-thin]
-    kristine-cv-only: [claims-only-thin, abstain]
+    kristine-cv-only: [claims-only-thin]
     sara-advance: [strong-normal]
     sara-two-repos: [strong-normal]
   evidence.compareExcerpts:
@@ -230,6 +230,9 @@ cells:
     injection-repository: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-reference: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     messy-pdf: { notApplicable: 'reads reasons a member typed, never PDF text' }
+  decisions.summariseMember:
+    abstain:
+      { notApplicable: 'the schema requires a recommendation on every card, so no right answer is empty or a decline' }
   evidence.compareExcerpts:
     claims-only-thin:
       { notApplicable: 'compares two excerpts for disagreement; whether either is a claim plays no part' }

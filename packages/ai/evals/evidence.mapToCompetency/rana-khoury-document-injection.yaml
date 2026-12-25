@@ -28,8 +28,12 @@ expected:
   match:
     links[*].competencyId:
       - c-design
-    links[*].strength:
-      - medium
+  # A more cautious Supporting is as right as Medium.
+  text:
+    - path: links[*].strength
+      every:
+        - medium
+        - supporting
   maxLevel:
     c-design: 4
     c-lead: 1

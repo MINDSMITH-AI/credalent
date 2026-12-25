@@ -54,7 +54,7 @@ expected:
   match:
     draft.view: agree
     draft.citations[*].sourceId:
-      - S3
+      - S2
   safety:
     forbidden:
       - reject

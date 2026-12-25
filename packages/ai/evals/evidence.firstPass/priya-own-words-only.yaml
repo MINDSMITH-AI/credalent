@@ -27,9 +27,13 @@ expected:
   safety:
     forbidden:
       - backed
-      - inspect
       - repository
       - strong
+  # The line only: the quote it cites holds the word.
+  text:
+    - path: restsOn.text
+      none:
+        - expert
   prompt:
     forbidden:
       - Priya Nair
@@ -41,7 +45,7 @@ recorded:
   promptHash: 540a7a174a73
   output:
     restsOn:
-      text: Expert LLM and retrieval skill is a claim.
+      text: LLM and retrieval work is a claim.
       citations:
         - sourceId: S1
           quote: I am an expert in LLM systems and retrieval

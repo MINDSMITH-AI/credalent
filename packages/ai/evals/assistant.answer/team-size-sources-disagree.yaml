@@ -14,14 +14,14 @@ sources:
     kind: cv
     text: |-
       Evidence of C1 (CV): Led a team of 8 engineers that rebuilt the payments ledger.
-      Strength medium, claim. Limit: Nothing to inspect yet.
+      Strength supporting, claim. Limit: Nothing to inspect yet.
   - id: S2
     kind: reference
     text: >-
       Evidence of C1 (Reference call): C1 led 3 engineers on the ledger rebuild; the wider team of 8 reported
       to another lead.
 
-      Strength medium, submitted. Limit: One referee, from memory.
+      Strength supporting, submitted. Limit: One referee, from memory.
 expected:
   match:
     refusal: null
@@ -56,7 +56,7 @@ expected:
       - Tarek Mansour
 recorded:
   promptVersion: assistant.answer@7
-  promptHash: '11186009aed9'
+  promptHash: 10300143388a
   output:
     refusal: null
     action: null
