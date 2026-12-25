@@ -315,13 +315,26 @@ describe('the ranking widget', () => {
     expect(screen.getByText('Not yet available')).toBeTruthy();
     expect(screen.queryByRole('list')).toBeNull();
   });
+});
 
-  // AIV-P1-532: never a blank frame.
-  it('Scenario: The frame says it is loading, then says so when the tool returned an error', async () => {
-    const { container } = await open(<Ranking />);
-    expect(screen.getByText('Loading from Credalent…')).toBeTruthy();
-    await deliver({ content: [{ type: 'text', text: 'You do not have access to this.' }], isError: true });
-    expect(screen.getByRole('alert').textContent).toBe('Credalent could not finish this. Try again.');
+// AIV-P1-532, AIV-P1-547: never a blank or misleading frame.
+describe.each([
+  ['the ranking widget', Ranking],
+  ['the candidate evidence card', Candidate],
+])('%s: loading, refusal and error', (_name, Widget) => {
+  it.each([
+    ['refused for access', 'You do not have access to this. Ask your workspace admin.', 'refused'],
+    ['with an error', 'Credalent could not finish this. Try again.', 'error'],
+  ])('says it is loading, then what a tool result %s means, with no candidate', async (_case, message, kind) => {
+    const { container } = await open(<Widget />);
+    expect(screen.getByRole('status').textContent).toBe('Loading from Credalent…');
+    await axeClean(container);
+    const said = kind === 'refused' ? message : 'ChatGPT and Claude are off for Meridian Talent.';
+    await deliver({ content: [{ type: 'text', text: said }], isError: true });
+    // SAFETY: mutation check: the widget rendered nothing for a refusal -> the "refused for access" cases failed
+    expect(screen.getByRole('alert').textContent).toBe(message);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
     await axeClean(container);
   });
 });

@@ -40,7 +40,8 @@ const caller = {
   scope: 'write' as const,
   client: 'Claude' as const,
 };
-const schedule = (args: object) => scheduleInterview.call(caller, args);
+const REASON = 'Round 1 with Rami Panel, as agreed';
+const schedule = (args: object) => scheduleInterview.call(caller, { reason: REASON, ...args });
 const links = () => getInterviewLinks.call(caller, { jobId: JOB });
 const choose = (args: object) => chooseForInterview.call(caller, args);
 const invite = (args: object) => sendInterviewInvitation.call(caller, args);
@@ -247,7 +248,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
   it('AIV-P1-449: the slot reads in the workspace’s own zone', async () => {
     zone.current = 'Europe/London';
     // Another caller, so this call does not use up one of Ayesha's 60 a minute.
-    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, input);
+    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, { reason: REASON, ...input });
     expect(text(result)).toContain('Tue 8 Dec, 06:00 London time, with Rami Panel');
     zone.current = 'Asia/Dubai';
   });
@@ -259,6 +260,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       [
         'Schedule Sara Al Qahtani’s Round 1:',
         'Tue 8 Dec, 10:00 Gulf time, with Rami Panel on Microsoft Teams',
+        `Reason: ${REASON}`,
         NOTHING_CHANGES,
       ].join('\n'),
     );
@@ -283,7 +285,8 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'connector.tool_called',
       subject: { type: 'candidate', id: SARA },
-      note: 'Confirmed in Claude',
+      // SAFETY: mutation check: auditTool stored the fixed "Confirmed in {client}" again -> this test failed
+      note: REASON,
       after: { tool: 'schedule_interview', client: 'Claude', jobId: JOB },
     });
     // The preview's entry is about the candidate it showed and the job, so the job's trail finds it; ids only, no name.
@@ -294,6 +297,18 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       note: 'Prepared in Claude, nothing changed',
       after: { tool: 'schedule_interview', client: 'Claude', phase: 'preview', jobId: JOB },
     });
+  });
+
+  it.each([
+    ['empty', ''],
+    ['only spaces', '   '],
+  ])('AIV-P1-547: a reason that is %s is refused and nothing is written', async (_case, reason) => {
+    // Another caller, so these calls do not use up Ayesha's 60 a minute.
+    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, { ...input, reason });
+    expect(text(result)).toBe('Say why you are scheduling this interview.');
+    expect(confirmations.size).toBe(0);
+    expect(fake.record).not.toHaveBeenCalled();
+    expect(interviews.scheduleInterview).not.toHaveBeenCalled();
   });
 
   it('Scenario: A clash is shown and needs an explicit choice', async () => {

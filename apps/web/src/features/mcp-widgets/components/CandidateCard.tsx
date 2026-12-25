@@ -56,7 +56,7 @@ export function CandidateCard({
   onOpen,
 }: CandidateCardProps) {
   const t = useTranslations();
-  if (!view) return <HostState status={status === 'error' ? 'error' : 'loading'} />;
+  if (!view) return <HostState status={status === 'ready' ? 'loading' : status} />;
   const open = (url: string) => (event: { preventDefault: () => void }) => {
     event.preventDefault();
     onOpen(url);

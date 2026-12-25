@@ -9,7 +9,7 @@ import { linkCleanCvs } from '@/features/add-applicants/domain/linkCleanCvs';
 import { getCvLinkFetcher, getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
-import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool } from '@/server/mcp';
+import { mcpOrigin as origin, McpRefusal, mcpTool, mcpWriteTool, typedReason } from '@/server/mcp';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -70,13 +70,15 @@ export const getCvUploadLink = mcpTool(
 export const addCvsFromChat = mcpWriteTool(
   'file.upload',
   {
-    preview: async (ctx, { jobId, files }) => {
+    preview: async (ctx, { jobId, files, reason }) => {
       const job = await storedJob(ctx, jobId);
+      const why = typedReason(reason, 'mcp.chatCvs.reasonRequired');
       if (!files.some((f) => cvKind(f))) throw new McpRefusal('mcp.chatCvs.none');
-      return chatCvsPreview(await getTranslations(defaultLocale, defaultTimeZone), job.title, files);
+      return chatCvsPreview(await getTranslations(defaultLocale, defaultTimeZone), job.title, files, why);
     },
-    apply: async (ctx, { jobId, files }, client) => {
+    apply: async (ctx, { jobId, files, reason }, client) => {
       const job = await storedJob(ctx, jobId);
+      const why = typedReason(reason, 'mcp.chatCvs.reasonRequired');
       const fetchCv = getCvLinkFetcher();
       if (!fetchCv) throw new McpRefusal('mcp.chatCvs.noStorage');
       // In parallel, each within the guard's 10 s; a refused, unreadable or unstorable file is null and the others go on.
@@ -105,7 +107,7 @@ export const addCvsFromChat = mcpWriteTool(
         {
           action: 'connector.tool_called',
           subject: { type: 'job', id: job.id },
-          note: (await getTranslations(defaultLocale, defaultTimeZone))('mcp.confirm.auditReason', { client }),
+          note: why,
           after: { count: fileIds.length, tool: 'add_cvs_from_chat', client },
         },
       );
@@ -115,7 +117,8 @@ export const addCvsFromChat = mcpWriteTool(
       // batch keeps its own `intake.batch_confirmed` entry. Check the confirmation was used first if it ever happens.
       const { userId, workspaceId } = ctx;
       if (fileIds.length > 0) after(() => linkWhenScanned(userId, workspaceId, job.id, fileIds));
-      return chatCvsAdded(await getTranslations(defaultLocale, defaultTimeZone), job.title, files, fileIds.length);
+      const t = await getTranslations(defaultLocale, defaultTimeZone);
+      return chatCvsAdded(t, job.title, files, why, fileIds.length);
     },
   },
   {
@@ -126,6 +129,7 @@ export const addCvsFromChat = mcpWriteTool(
     meta: CHAT_CVS_META,
     confirms: chatCvsConfirms,
     resource: jobResource,
+    previewAudit: async (_ctx, { jobId }) => ({ subject: { type: 'job', id: jobId }, after: { jobId } }),
   },
 );
 

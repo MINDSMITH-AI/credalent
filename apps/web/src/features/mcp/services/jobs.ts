@@ -7,7 +7,7 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { after } from 'next/server';
 import { getAssessment } from '@/server/assessment';
 import { getCatalogue, getCompetencyDrafting, getJobs } from '@/server/jobs';
-import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool } from '@/server/mcp';
+import { mcpOrigin as origin, McpRefusal, mcpTool, mcpWriteTool, noAudit } from '@/server/mcp';
 import type { z } from 'zod';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -26,7 +26,7 @@ import {
 } from '../domain/tools';
 
 // MCP tools (AIV-P1-229, AIV-P1-230): every export here is one tool, declared with `mcpTool` or `mcpWriteTool`
-// (entry-point architecture test). No candidate data, so no `connector.tool_called` entry (ADR-021 point 4).
+// (entry-point architecture test). No candidate data, so each declares `noAudit` (ADR-021 point 5).
 
 /** The jobs the member may see, as the Jobs list shows them; hiring owners and interviewers get their granted jobs. */
 export const listJobs = mcpTool(
@@ -54,8 +54,7 @@ export const listJobs = mcpTool(
     input: listJobsInput,
     output: listJobsOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
-    // The job list: titles, stages and counts, no candidate data.
-    audit: null,
+    audit: noAudit('The job list: titles, stages and counts, no candidate data.'),
   },
 );
 
@@ -74,8 +73,7 @@ export const getJob = mcpTool(
     input: getJobInput,
     output: getJobOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
-    // The job's own fields and its scoring guide, no candidate data.
-    audit: null,
+    audit: noAudit("The job's own fields and its scoring guide, no candidate data."),
     // The stored job and its client, read in the member's scope: an ungranted job reads as none and is refused.
     resource: async (ctx, { jobId }) => {
       const job = await getJobs().getJob(ctx, jobId);
@@ -98,8 +96,7 @@ export const listJobTypes = mcpTool(
     input: listJobTypesInput,
     output: listJobTypesOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
-    // Job types: no candidate data.
-    audit: null,
+    audit: noAudit('Job types: no candidate data.'),
   },
 );
 
@@ -146,6 +143,7 @@ export const createJobDraft = mcpWriteTool(
     input: createJobDraftInput,
     output: createJobDraftOutput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    previewAudit: noAudit('The preview returns only what the recruiter typed; the confirm is audited job.created.'),
   },
 );
 

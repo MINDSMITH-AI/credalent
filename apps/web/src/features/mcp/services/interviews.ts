@@ -10,7 +10,7 @@ import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool } from '@/server/mcp';
+import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, typedReason } from '@/server/mcp';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import {
@@ -127,16 +127,18 @@ async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
   return { subject: { type: 'candidate', id: interview.candidateId }, after: { jobId: interview.jobId } };
 }
 
-/** Records that the assistant made a change whose own contract call names no connector, as its last statement. */
-const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) => {
-  const t = await getTranslations(defaultLocale, defaultTimeZone);
+/**
+ * Records that the assistant made a change whose own contract call names no connector, with the recruiter's reason as
+ * the note, as its last statement.
+ */
+const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string, reason: string) => {
   const { subject, after } = await interviewSubject(ctx, interviewId);
   return getAudit().record(
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
     {
       action: 'connector.tool_called',
       subject,
-      note: t('mcp.confirm.auditReason', { client }),
+      note: reason,
       after: { tool, client, ...after },
     },
   );
@@ -195,6 +197,7 @@ type ScheduleArgs = z.output<typeof scheduleInterviewInput>;
 /** The schedule as its preview shows it, every check run and nothing written. */
 async function shownSchedule(ctx: WorkspaceContext, input: ScheduleArgs) {
   const t = await translations();
+  const reason = typedReason(input.reason, 'mcp.interviews.reasonRequired');
   // The link is never echoed: a refusal names the rule only (AIV-P1-197).
   if (input.meetingUrl !== undefined && !meetingUrlSchema.safeParse(input.meetingUrl).success)
     throw new McpRefusal('mcp.interviews.meetingLink');
@@ -209,7 +212,7 @@ async function shownSchedule(ctx: WorkspaceContext, input: ScheduleArgs) {
     meetingTool: input.meetingUrl ? meetingToolText(t, meetingToolOf(input.meetingUrl)) : null,
     clash: slot.clash,
   };
-  return { t, slot, shown };
+  return { t, slot, shown, reason };
 }
 
 /**
@@ -222,11 +225,11 @@ export const scheduleInterview = mcpWriteTool(
   'interview.schedule',
   {
     preview: async (ctx, input) => {
-      const { t, shown } = await shownSchedule(ctx, input);
-      return scheduleInterviewResult(t, shown);
+      const { t, shown, reason } = await shownSchedule(ctx, input);
+      return scheduleInterviewResult(t, shown, reason);
     },
     apply: async (ctx, input, client) => {
-      const { t, slot, shown } = await shownSchedule(ctx, input);
+      const { t, slot, shown, reason } = await shownSchedule(ctx, input);
       const result = await refusing(() =>
         getInterviews().scheduleInterview(ctx, {
           interviewId: input.interviewId,
@@ -237,8 +240,8 @@ export const scheduleInterview = mcpWriteTool(
         }),
       );
       if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashAt);
-      await auditTool(ctx, input.interviewId, 'schedule_interview', client);
-      return scheduleInterviewResult(t, shown, interviewLink(origin(), input.interviewId));
+      await auditTool(ctx, input.interviewId, 'schedule_interview', client, reason);
+      return scheduleInterviewResult(t, shown, reason, interviewLink(origin(), input.interviewId));
     },
   },
   {

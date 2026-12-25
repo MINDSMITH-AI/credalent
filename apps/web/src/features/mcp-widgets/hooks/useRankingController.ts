@@ -1,6 +1,7 @@
+import { useTranslations } from '@credalent/i18n/react';
 import { useEffect, useRef, useState } from 'react';
 import { firstPage, withNextPage, type RankingView } from '../domain/ranking.ts';
-import type { HostStatus } from '../domain/hostMessage.ts';
+import { failureOf, type HostStatus } from '../domain/hostMessage.ts';
 import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
 
 /**
@@ -16,17 +17,18 @@ export function useRankingController() {
   // The first row of the page "Show more" added: focus moves there, so a keyboard user carries on down the list.
   const [focusRank, setFocusRank] = useState<number | null>(null);
   const host = useRef<Host | null>(null);
+  const refusal = useTranslations()('access.forbidden');
 
   useEffect(() => {
     host.current ??= connectToHost({
       onToolResult: (result) => {
         const first = result.isError ? null : firstPage(result.structuredContent);
         setView(first);
-        setStatus(first ? 'ready' : 'error');
+        setStatus(first ? 'ready' : failureOf(result, refusal));
       },
       onTheme: setTheme,
     });
-  }, []);
+  }, [refusal]);
   useEffect(() => {
     document.documentElement.dataset['theme'] = theme;
   }, [theme]);

@@ -1,5 +1,5 @@
 import 'server-only';
-import type { Subject, Values } from '@credalent/audit';
+import { auditReasonSchema, type Subject, type Values } from '@credalent/audit';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { JobClosedError } from '@credalent/jobs';
 import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
@@ -54,19 +54,27 @@ type ToolConfig = {
   _meta?: Record<string, unknown>;
 };
 
+/** A named choice to write no `connector.tool_called` entry (AIV-P1-547): the reason is in the code, never a bare null. */
+export type NoAudit = { readonly noAudit: string };
+export const noAudit = (reason: string): NoAudit => ({ noAudit: reason });
+
 // A class with a private member, so the endpoint takes only tools built by `mcpTool` or `mcpSessionTool`, never a
 // hand-made object.
 class Tool {
   readonly name: ToolName;
   readonly config: Omit<ToolConfig, 'description'>;
+  /** Why the tool writes no entry of its own (a write tool: none for its preview); null when it is audited. */
+  readonly noAudit: string | null;
   readonly #call: (caller: Caller, args: unknown) => Promise<CallToolResult>;
   constructor(
     name: ToolName,
     config: Omit<ToolConfig, 'description'>,
     call: (caller: Caller, args: unknown) => Promise<CallToolResult>,
+    audit: object,
   ) {
     this.name = name;
     this.config = config;
+    this.noAudit = 'noAudit' in audit ? (audit as NoAudit).noAudit : null;
     this.#call = call;
   }
   call(caller: Caller, args: unknown): Promise<CallToolResult> {
@@ -154,6 +162,16 @@ export class McpRefusal extends Error {
     this.key = key;
     this.values = values;
   }
+}
+
+/**
+ * A write's reason as the recruiter typed it, trimmed (AIV-P1-547): refused with `required` when blank, and when it holds
+ * a contact detail, as every audited reason is (`auditReasonSchema`, AGENTS.md 1.2).
+ */
+export function typedReason(typed: string, required: McpRefusal['key']): string {
+  const parsed = auditReasonSchema.safeParse(typed);
+  if (parsed.success) return parsed.data;
+  throw new McpRefusal(typed.trim() ? 'mcp.reasonContact' : required);
 }
 
 /**
@@ -253,11 +271,10 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
     /**
      * What a result with candidate data is about: opaque ids and counts only, never a name or a score (AGENTS.md 1.2).
-     * Required, so a new tool cannot ship unaudited by leaving it out: `null` says the tool returns no candidate data and
-     * mints no credential (a job's own fields, a count), and a write tool's changes are audited by `mcpWriteTool` and by
-     * the write itself.
+     * Required, so a new tool cannot ship unaudited by leaving it out: `noAudit(why)` for one that returns no candidate
+     * data and mints no credential (a job's own fields, a count).
      */
-    audit: ((input: z.output<I>, result: z.output<O>) => { subject: Subject; after?: Values }) | null;
+    audit: ((input: z.output<I>, result: z.output<O>) => { subject: Subject; after?: Values }) | NoAudit;
   },
 ): Tool {
   const { name, input, output, annotations, meta, resource, audit } = options;
@@ -295,7 +312,7 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
         const lock = await featureLock(ctx, 'api.connector');
         if (lock) throw new FeatureLocked(lock);
         const result = output.parse(await handler(ctx, parsed, client));
-        if (audit) {
+        if (typeof audit === 'function') {
           const { subject, after } = audit(parsed, result);
           // SAFETY: see "The call is audited, last" in mcp.test.ts: a failed entry fails the call, which returns nothing.
           await getAudit().record(
@@ -307,7 +324,12 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
       });
     },
   );
-  return new Tool(name, { inputSchema: input, outputSchema: output, annotations, ...(meta && { _meta: meta }) }, call);
+  return new Tool(
+    name,
+    { inputSchema: input, outputSchema: output, annotations, ...(meta && { _meta: meta }) },
+    call,
+    audit,
+  );
 }
 
 /**
@@ -346,10 +368,11 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
     /**
      * What the preview's audit entry is about, opaque ids only: the candidate and, in `after`, the job, so the job's trail
-     * finds it and "who saw which candidate, from which assistant" can be answered. Without it, the job when the input
-     * names one, else the workspace.
+     * finds it and "who saw which candidate, from which assistant" can be answered. `noAudit(why)` only for a preview
+     * that returns nothing but what the person typed (AIV-P1-547).
      */
-    previewAudit?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<{ subject: Subject; after?: Values }>;
+    previewAudit:
+      ((ctx: WorkspaceContext, input: z.output<I>) => Promise<{ subject: Subject; after?: Values }>) | NoAudit;
   },
 ): Tool {
   const {
@@ -360,7 +383,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
     ...rest
   } = options;
   const input = options.input.extend({ confirmationId: zod.uuid().optional() });
-  return mcpTool(
+  const write = mcpTool(
     action,
     async (ctx, args, client) => {
       // The generic `extend` loses the field's type; the schema above makes it an optional uuid.
@@ -371,23 +394,20 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
         const t = await getTranslations(defaultLocale, defaultTimeZone);
         const prepared = await getWorkspaces().prepareConfirmation(ctx, options.name, await confirms(parsed, ctx));
         // A preview returns the candidate's name to the chat, so it is audited too (ADR-021 point 5): the tool, the
-        // client and the job when the input names one, as the last statement before commit. A failed entry fails the call.
-        // SAFETY: see "A preview is audited, last" in createJobDraft.test.ts.
-        const jobId = (parsed as { jobId?: unknown }).jobId;
-        const about = previewAudit
-          ? await previewAudit(ctx, parsed)
-          : typeof jobId === 'string'
-            ? { subject: { type: 'job', id: jobId }, after: { jobId } }
-            : { subject: { type: 'workspace', id: ctx.workspaceId } };
-        await getAudit().record(
-          { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
-          {
-            action: 'connector.tool_called',
-            subject: about.subject,
-            note: t('mcp.confirm.auditPreview', { client }),
-            after: { tool: options.name, client, phase: 'preview', ...about.after },
-          },
-        );
+        // client and what it is about, as the last statement before commit. A failed entry fails the call.
+        // SAFETY: see "A preview is audited, last" in uploads.test.ts.
+        if (typeof previewAudit === 'function') {
+          const about = await previewAudit(ctx, parsed);
+          await getAudit().record(
+            { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+            {
+              action: 'connector.tool_called',
+              subject: about.subject,
+              note: t('mcp.confirm.auditPreview', { client }),
+              after: { tool: options.name, client, phase: 'preview', ...about.after },
+            },
+          );
+        }
         return { ...shown, summary: `${shown.summary}\n${t(confirmLine)}`, confirmationId: prepared };
       }
       // SAFETY: see "A confirmation that does not match changes nothing" in features/mcp/services/createJobDraft.test.ts.
@@ -396,7 +416,19 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       return steps.apply(ctx, parsed, client);
     },
     // The stored job is read from the tool's own fields; `confirmationId` plays no part in it.
-    { ...rest, input, audit: null, ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }) },
+    {
+      ...rest,
+      input,
+      audit: noAudit('The preview is audited above and the confirm by its own change.'),
+      ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }),
+    },
+  );
+  // The tool's own audit choice is the preview's.
+  return new Tool(
+    write.name,
+    write.config,
+    (caller, args) => write.call(caller, args),
+    typeof previewAudit === 'function' ? {} : previewAudit,
   );
 }
 
@@ -415,11 +447,12 @@ export function mcpSessionTool<I extends z.ZodObject, O extends z.ZodObject>(
     input: I;
     output: O;
     annotations: ToolAnnotations;
+    audit: NoAudit;
   },
 ): Tool {
-  const { name, input, output, annotations } = options;
+  const { name, input, output, annotations, audit } = options;
   const call = toolCall(name, input, async (caller, parsed) => output.parse(await handler(caller, parsed)));
-  return new Tool(name, { inputSchema: input, outputSchema: output, annotations }, call);
+  return new Tool(name, { inputSchema: input, outputSchema: output, annotations }, call, audit);
 }
 
 /** The MCP Apps resource type (SEP-1865): an HTML document a host renders in a sandboxed frame. */

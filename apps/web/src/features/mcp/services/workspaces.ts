@@ -1,7 +1,7 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError } from '@credalent/workspaces';
-import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool } from '@/server/mcp';
+import { FirstRunStop, mcpOrigin, McpRefusal, mcpSessionTool, noAudit } from '@/server/mcp';
 import { getOAuth } from '@/server/oauth';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -33,6 +33,7 @@ export const listWorkspaces = mcpSessionTool(
     input: listWorkspacesInput,
     output: listWorkspacesOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
+    audit: noAudit("The member's own memberships."),
   },
 );
 
@@ -67,5 +68,6 @@ export const switchWorkspace = mcpSessionTool(
     output: switchWorkspaceOutput,
     // Read-only as the ticket has it: it moves only the member's own pointer to a workspace, no workspace record.
     annotations: { readOnlyHint: true, openWorldHint: false },
+    audit: noAudit('No candidate data; the switch itself is audited by the workspaces module.'),
   },
 );
