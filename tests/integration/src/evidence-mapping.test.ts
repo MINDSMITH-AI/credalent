@@ -1925,6 +1925,7 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
   // SAFETY: mutation check: sent every source to the model whatever its fingerprint (unchanged = empty) -> this test failed
   // SAFETY: mutation check: stored a new run when the digest matched the newest run's -> this test failed (8 runs)
   // SAFETY: mutation check: fingerprinted with a fixed prompt version in mapEvidence -> this test failed
+  // SAFETY: mutation check: left the request shape out of the fingerprint -> this test failed (links given when every source went in one request would be reused, AIV-P1-549)
   it('Scenario: Eight re-assesses with no new evidence change nothing', async () => {
     approved = { [JOB]: V1 };
     const kristine = await newCandidate('Kristine Dela Cruz', 'kristine.dela.cruz.reuse@example.com');
@@ -1965,7 +1966,7 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
     const sources = run?.['sources'] as { fingerprint: string }[];
     // Over exactly what the model saw (a CV is labelled by its kind), the rubric version and the mapping prompt version.
     expect(sources.map((s) => s.fingerprint)).toEqual([
-      sha256(JSON.stringify([V1, MAP_TO_COMPETENCY_VERSION, `cv\n${cvLine}`])),
+      sha256(JSON.stringify([V1, MAP_TO_COMPETENCY_VERSION, 'one source a request', `cv\n${cvLine}`])),
     ]);
     expect(JSON.stringify(sources)).not.toContain('flaky');
     // Row-level security alone: another workspace reads none of her runs' fingerprints.

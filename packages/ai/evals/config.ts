@@ -449,11 +449,18 @@ export const runners: Record<string, Runner> = {
       workspaceId,
       identifiers: identifiersOf(golden),
     }),
-  // One call per source, as the evidence module sends them (AIV-P1-549), one at a time like every eval call.
+  // One request per source, as the evidence module sends them (AIV-P1-549). All are sent before any is waited on, so
+  // promptOf hashes every one; the first failure is then the case's, as when they go one at a time.
   'evidence.mapToCompetency': async (ai, golden, workspaceId) => {
-    const answers = [];
-    for (const request of mapToCompetencyRequests(rubricInput.parse(golden.input).competencies, golden.sources))
-      answers.push(await ai.generateStructured({ ...request, workspaceId, identifiers: identifiersOf(golden) }));
+    const settled = await Promise.allSettled(
+      mapToCompetencyRequests(rubricInput.parse(golden.input).competencies, golden.sources).map((request) =>
+        ai.generateStructured({ ...request, workspaceId, identifiers: identifiersOf(golden) }),
+      ),
+    );
+    const answers = settled.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
     return { links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) };
   },
   // AIV-P1-078: the pair's two excerpts as sources; a flag citing anything but a requested pair fails the case.
@@ -621,7 +628,7 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 30_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
   'evidence.mapToSkill': 15000,
-  'evidence.mapToCompetency': 75_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two cases with a guide), plus about 15,000 for the eight pair cases (AIV-P1-535, estimate)
+  'evidence.mapToCompetency': 110_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
   'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,

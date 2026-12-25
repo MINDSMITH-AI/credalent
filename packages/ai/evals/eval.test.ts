@@ -470,6 +470,17 @@ describe('the golden set', () => {
     }
   });
 
+  // SAFETY: mutation check: promptOf hashed only the first request -> this test failed (the edited CV kept the stamp)
+  it('AIV-P1-549: an edit to any source of a mapping case makes its recording stale, not only the first', async () => {
+    const c = caseOf('evidence.mapToCompetency', 'pair-daniel-edit-hobby');
+    expect(c.sources.map((source) => source.kind)).toEqual(['repo', 'cv']);
+    expect((await promptOf('evidence.mapToCompetency', c))?.hash).toBe(c.recorded.promptHash);
+    const [repository, cv] = c.sources as [(typeof c.sources)[number], (typeof c.sources)[number]];
+    const edited = { ...c, sources: [repository, { ...cv, text: `${cv.text}\nHe also sings.` }] };
+    const report = await run('evidence.mapToCompetency', [edited]);
+    expect(report.cases[0]?.error).toMatch(/^recorded with prompt hash .*: re-record$/);
+  });
+
   it('AIV-P1-027: an excerpt not in the source fails citation validity and the contract (failing fixture)', async () => {
     const invented = failingMapping('invented-excerpt');
     const report = await run('evidence.mapToCompetency', [invented]);

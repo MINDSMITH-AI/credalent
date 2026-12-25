@@ -118,7 +118,7 @@ export class BudgetExceeded extends Error {
   }
 }
 
-/** Characters one source may hold, and all the sources of one call together (AIV-P2-062): a bound on what is sent. */
+/** Characters one source may hold, and all the sources of one call together (AIV-P2-062): a bound on what is sent; for the mapping, which sends a source a request, of one run (AIV-P1-549). */
 export const MAX_SOURCE_CHARS = 60_000;
 export const MAX_CALL_SOURCE_CHARS = 240_000;
 

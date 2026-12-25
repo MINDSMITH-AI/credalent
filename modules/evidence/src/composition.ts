@@ -1247,6 +1247,8 @@ export function createEvidenceMappingHandlers(config: {
       // failure stops the run there as the single call did: nothing more is spent, and an outage costs the breaker one
       // source's attempts, not every source's.
       // shortcut: a first check takes one call's time per source, send them together if that wait hurts recruiters.
+      // shortcut: each request suggests its checks without seeing the other sources, so one may ask for what another
+      // source already shows (rankChanges keeps the first per competency), settle them in code if recruiters see it.
       const answers = [];
       for (const request of mapToCompetencyRequests(competencies, sources))
         answers.push(

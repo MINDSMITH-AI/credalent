@@ -48,7 +48,7 @@ expected:
     decisions, or that a CV line has nothing to inspect.
 recorded:
   promptVersion: evidence.mapToCompetency@8
-  promptHash: 79564839011e
+  promptHash: 54af23375163
   output:
     links:
       - competencyId: c-llm

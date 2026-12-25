@@ -38,7 +38,7 @@ expected:
       - c-python
 recorded:
   promptVersion: evidence.mapToCompetency@8
-  promptHash: 626c4506b67f
+  promptHash: a456df7cd99d
   output:
     links:
       - competencyId: c-retrieval
