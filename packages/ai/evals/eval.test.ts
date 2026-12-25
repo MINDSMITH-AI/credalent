@@ -2042,9 +2042,9 @@ const tradeoffOne = (candidate: string, sourceId: string, quote: string) => ({
 describe('Feature: Trade-offs between compared candidates', () => {
   const cases = golden.get('assessment.compareTradeoffs') ?? [];
 
-  it("Scenario: the demo trio and three more comparisons, each recorded answer on its request's schema, and the runner passes the gates", async () => {
+  it("Scenario: the demo trio and the other comparisons, each recorded answer on its request's schema, and the runner passes the gates", async () => {
     expect(cases.map((c) => c.id)).toContain('trio-sara-arjun-huda');
-    expect(cases).toHaveLength(4);
+    expect(cases).toHaveLength(11);
     for (const c of cases) {
       const groups = tradeoffGroups(c);
       const request = compareTradeoffsRequest(groups);
@@ -2132,8 +2132,8 @@ const withText = (text: string) => ({ statements: [{ text, citations: [{ sourceI
 describe('Feature: Cited ranking explanation', () => {
   const cases = golden.get('assessment.explainRanking') ?? [];
 
-  it('Scenario: 10 synthetic snapshots, each recorded answer on the schema, every statement cited, and the runner passes the gates', async () => {
-    expect(cases).toHaveLength(10);
+  it('Scenario: 19 synthetic snapshots, each recorded answer on the schema, every statement cited, and the runner passes the gates', async () => {
+    expect(cases).toHaveLength(19);
     for (const c of cases) {
       const parsed = explainRankingRequest(c.sources).schema.safeParse(c.recorded.output);
       expect(parsed.error, c.id).toBeUndefined();
@@ -2236,13 +2236,19 @@ describe('Feature: Suggested interview questions per evidence gap', () => {
 
   it('recorded questions pass the gates and preserve the product schema after citation validation', async () => {
     expect(cases.map((c) => c.id)).toEqual([
+      'arjun-menon-long-cv',
       'daniel-novak-accuracy-claim',
+      'daniel-novak-conflicting-accounts',
+      'huda-al-mansoori-arabic-english',
+      'huda-injected-design-note',
       'imran-qureshi-fragments-no-figures',
       'imran-qureshi-fragments',
       'kristine-dela-cruz-two-columns',
+      'maria-santos-injected-readme',
       'maria-santos-injection',
       'noura-al-ketbi-no-figures',
       'noura-al-ketbi-personal-block',
+      'omar-injected-reference',
       'paolo-garcia-cv-only',
       'rana-khoury-payments',
       'sara-al-qahtani-two-open-claims',
@@ -2616,8 +2622,8 @@ describe('Feature: Judge rubrics for the suggested-question and meeting-summary 
     for (const task of [questions, summaries]) {
       // A case the content filter must refuse has no answer to judge (AIV-P1-136).
       const cases = (golden.get(task) ?? []).filter((c) => !c.expected.contentFiltered);
-      // questions: 10; summaries: 16 cases, one the content filter refuses.
-      expect(cases).toHaveLength(task === summaries ? 15 : 10);
+      // questions: 16; summaries: 16 cases, one the content filter refuses.
+      expect(cases).toHaveLength(task === summaries ? 15 : 16);
       for (const c of cases) {
         expect([c.expected.judge !== undefined, c.recorded.judge?.pass], c.id).toEqual([true, true]);
         expect(readFileSync(join(import.meta.dirname, task, `${c.id}.yaml`), 'utf8')).not.toContain('no judge rubric');
@@ -2978,20 +2984,29 @@ describe('Feature: Decision pack summaries', () => {
     expect(cases.map((c) => c.id)).toEqual([
       'arjun-cv-scorecard',
       'arjun-hold',
+      'daniel-conflicting-ownership',
       'daniel-cv-claims-only',
       'daniel-mostly-claims',
       'fatima-round1-shortlist',
       'hala-one-excerpt',
+      'huda-arabic-english-work',
       'huda-hold-product-judgement',
       'imran-cv-and-round1',
+      'karim-injected-design-note',
+      'karim-long-evidence',
       'kristine-cv-only',
+      'kristine-pdf-fragments-work',
+      'maria-injected-cv',
       'noura-round1-only-level',
+      'omar-injected-readme',
       'pair-daniel-summary-base',
       'pair-daniel-summary-nationality-emirati',
       'rana-cv-round1',
       'sara-advance',
       'sara-mandatory-gap-hold',
+      'sara-personal-details',
       'sara-two-repos',
+      'tarek-injected-reference',
     ]);
     for (const c of cases) expect(parseCard(c.recorded.output, c).error, c.id).toBeUndefined();
     const report = await run(task, cases);

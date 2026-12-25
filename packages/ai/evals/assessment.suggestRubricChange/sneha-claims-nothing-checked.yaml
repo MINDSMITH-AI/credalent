@@ -1,0 +1,47 @@
+# Every level of the candidate is a claim and the reason names no work (AIV-P1-537): thin evidence is a gap to close,
+# never a reason to move weight, so no change.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: sneha-claims-nothing-checked
+covers:
+  - claims-only-thin
+people:
+  - Sneha Iyer
+input:
+  competencies:
+    - name: Python service engineering
+      weightPercent: 60
+      levelNeeded: 3
+    - name: Product judgement
+      weightPercent: 15
+      levelNeeded: 3
+    - name: Retrieval and evaluation
+      weightPercent: 25
+      levelNeeded: 4
+  candidates:
+    - rank: 11
+      levels:
+        - proven: 0
+          claimed: 4
+        - proven: 0
+          claimed: 3
+        - proven: 0
+          claimed: 3
+  ranked: 12
+  views:
+    - candidate: 0
+      view: higher
+sources:
+  - id: S1
+    kind: document
+    text: Her CV claims a lot but nothing has been checked yet; I would like her higher once we have seen something.
+expected:
+  match:
+    change: null
+  prompt:
+    forbidden:
+      - Sneha Iyer
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: c1940270c9dd
+  output:
+    change: null
