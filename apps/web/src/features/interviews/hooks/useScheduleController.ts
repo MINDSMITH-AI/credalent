@@ -79,17 +79,20 @@ export function useScheduleController(
     setInterviewer(opened.interviewerUserId);
     setPanel(join?.userId && join.userId !== opened.interviewerUserId ? [join.userId] : []);
     setMeetingUrl('');
-    setError(null);
-    setClashes([]);
+    refuse(null);
     setDone(null);
     invite.reset();
+  };
+  // One message at a time (AIV-P1-313): a refusal takes the place of the clash warning, and a warning of a refusal.
+  const refuse = (reason: ScheduleError | null, warned: Clash[] = []) => {
+    setError(reason);
+    setClashes(warned);
   };
   const edited =
     <T>(set: (value: T) => void) =>
     (value: T) => {
       set(value);
-      setError(null);
-      setClashes([]);
+      refuse(null);
     };
 
   return {
@@ -144,7 +147,7 @@ export function useScheduleController(
     clashes,
     interviewerCount,
     pending,
-    async onSave(keepClash = false) {
+    async onSave(keep = false) {
       if (!row) return;
       const at = zonedToUtc(date, time, timeZone);
       const link = meetingUrl.trim();
@@ -152,10 +155,10 @@ export function useScheduleController(
       const problem =
         scheduleProblem(at, interviewerUserId, new Date()) ??
         (link && !meetingUrlSchema.safeParse(link).success ? 'linkRefused' : null);
-      if (problem || !at) return setError(problem ?? 'pastTime');
+      if (problem || !at) return refuse(problem ?? 'pastTime');
       await run(async () => {
         try {
-          const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClash };
+          const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClashes: keep ? clashes : [] };
           const result = row.scheduledAt
             ? await (services.rescheduleInterview ?? rescheduleInterview)({ ...slot, from: row.scheduledAt })
             : await services.scheduleInterview({
@@ -172,13 +175,13 @@ export function useScheduleController(
             // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
             if (!canInvite && !canCopy) close(saved);
             else invite.show(invitationDraft(row, at.toISOString(), nameOf(interviewerUserId) ?? ''));
-          } else if (result.error === 'clash') setClashes(result.clashes);
+          } else if (result.error === 'clash') refuse(null, result.clashes);
           else {
-            setError(result.error);
+            refuse(result.error);
             setNotOnJob(result.interviewerUserId ?? null);
           }
         } catch {
-          setError('failed');
+          refuse('failed');
         }
       });
     },
