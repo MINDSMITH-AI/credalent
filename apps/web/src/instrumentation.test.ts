@@ -80,6 +80,18 @@ describe('an uncaught request error (onRequestError)', () => {
     });
   });
 
+  // AIV-P1-454. SAFETY: mutation check: the stack split with no cut by the message -> this test failed (Acme Corp was in the line)
+  it('logs no part of a message whose line looks like a stack frame', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    const err = new Error('Worked\n  at Acme Corp (Dubai:2019:2021)');
+    err.stack = `Error: ${err.message}\n    at saveNotes (/app/src/notes.ts:10:5)`;
+
+    await onRequestError(err, {}, { routerKind: 'App Router', routePath: '/app', routeType: 'action' });
+
+    expect(JSON.stringify(logError.mock.calls[0])).not.toMatch(/Acme|Dubai/);
+    expect(logError.mock.calls[0]?.[0]).toMatchObject({ 'err.stack': '    at saveNotes (/app/src/notes.ts:10:5)' });
+  });
+
   // The production bundle minifies an error's class name, so the PostgreSQL code is what tells a refused role from a lost connection.
   it('logs the PostgreSQL error code of a failed query, and nothing else from the error', async () => {
     vi.stubEnv('NEXT_RUNTIME', 'nodejs');

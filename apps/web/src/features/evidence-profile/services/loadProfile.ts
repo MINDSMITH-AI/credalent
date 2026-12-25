@@ -267,6 +267,7 @@ export async function loadProfile(
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
           ...(removed ? { removed: true as const } : { glance: glanceStatus(row, onJob) }),
         };
+    const comparisons = await getEvidence().listComparisons(ctx, candidateId, job);
     return {
       ...base,
       fit,
@@ -304,7 +305,17 @@ export async function loadProfile(
       // Asked below, once this transaction has closed.
       explanation: null,
       // With no storage account no file can be opened, so no file link is drawn.
-      competencies: evidenceCards(results, names, evidence, seesFiles && getFiles() !== null, duplicates, references),
+      competencies: evidenceCards(
+        results,
+        names,
+        evidence,
+        seesFiles && getFiles() !== null,
+        duplicates,
+        references,
+        comparisons,
+      ),
+      // As `candidate.create` allows: admins and recruiters; evidence checks it again (AIV-P2-063).
+      ...(seesFiles && { canResolveContradictions: true as const }),
       ...(seesFiles && evidence.some((i) => isReferable(i, job)) && { referenceHref: referenceHref(candidateId, job) }),
       needs: needRows(results, names, evidence),
       notes: seesFiles ? await notesOf(ctx, evidence) : [],
