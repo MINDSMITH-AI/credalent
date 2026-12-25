@@ -311,8 +311,7 @@ async function shownChoice(ctx: WorkspaceContext, input: ChooseArgs) {
   );
   if (!applicant) throw new McpRefusal('mcp.notOnJob');
   const candidate = shownName(applicant.displayName, t('mcp.unnamed'));
-  const reason = input.reason.trim();
-  if (!reason) throw new McpRefusal('mcp.choose.reasonRequired');
+  const reason = typedReason(input.reason, 'mcp.choose.reasonRequired');
   if (!(await getJobs().listRubricVersions(ctx, input.jobId))?.some((v) => v.status === 'approved'))
     throw new McpRefusal('mcp.choose.rubric', { link: `${origin()}/app/jobs/${input.jobId}/rubric` });
   if (applicant.stage === 'interview') throw new McpRefusal('mcp.choose.already', { candidate });
@@ -374,6 +373,8 @@ export const chooseForInterview = mcpWriteTool(
                     scheduledAt: slot.scheduledAt,
                     interviewerUserId,
                     // The page showed this clash with "Schedule anyway?" (`confirms` binds it): the click is the answer.
+                    // shortcut: a clash committed in the milliseconds between that check and this read is kept unseen;
+                    // compare the two if one is ever reported.
                     keepClash: !!slot.clashAt,
                   }),
                 );
@@ -482,11 +483,17 @@ export const sendInterviewInvitation = mcpWriteTool(
     confirmedBy: 'person',
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
     resource: (ctx, { interviewId }) => interviewJob(ctx, interviewId),
-    // SAFETY: bound to the slot's time: an interview moved after the preview makes the confirm stale.
     previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
-    confirms: async (input, ctx) => ({
-      ...input,
-      scheduledAt: (await getInterviews().getInterview(ctx, input.interviewId))?.scheduledAt?.toISOString() ?? null,
-    }),
+    // SAFETY: bound to the slot, its interviewer and its meeting link (hashed, never stored): an interview changed after
+    // the preview makes the confirm stale.
+    confirms: async (input, ctx) => {
+      const interview = await getInterviews().getInterview(ctx, input.interviewId);
+      return {
+        ...input,
+        scheduledAt: interview?.scheduledAt?.toISOString() ?? null,
+        interviewerId: interview?.interviewerUserId ?? null,
+        meetingUrl: interview?.meetingUrl ?? null,
+      };
+    },
   },
 );

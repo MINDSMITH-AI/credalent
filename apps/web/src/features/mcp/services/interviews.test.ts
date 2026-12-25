@@ -211,6 +211,8 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 
 beforeEach(() => {
+  // A minute on, so the 60 calls a minute never run out across this file.
+  vi.setSystemTime(Date.now() + 60_000);
   vi.clearAllMocks();
   confirmations.clear();
   writes.length = 0;
@@ -582,6 +584,12 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
   it.each([
     ['an empty reason', { reason: '  ' }, () => {}, 'Say why you are choosing this candidate.'],
     [
+      'a contact detail in the reason',
+      { reason: 'Ask sara@example.com' },
+      () => {},
+      'Leave contact details out of the reason.',
+    ],
+    [
       'a job whose rubric is still a draft',
       {},
       () => jobs.listRubricVersions.mockResolvedValue([{ status: 'draft' }]),
@@ -689,6 +697,17 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     interviews.getInterview.mockResolvedValue(scheduled({ scheduledAt: new Date('2026-12-08T10:00:00Z') }));
     expect(await click(confirmationOf(preview))).toBe('stale');
     expect(text(await invite({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link -> both rows failed (sent)
+  it.each([
+    ['interviewer', { interviewerUserId: AYESHA }],
+    ['meeting link', { meetingUrl: `${TEAMS}-2` }],
+  ])('an interview whose %s changed after the preview sends nothing', async (_what, change) => {
+    const preview = await invite(input);
+    interviews.getInterview.mockResolvedValue(scheduled(change));
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 

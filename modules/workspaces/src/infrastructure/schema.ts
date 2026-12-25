@@ -290,8 +290,9 @@ export const branding = workspaces
 
 // A write tool's preview awaiting its confirm call (AIV-P1-230, ADR-021 point 3): the member, the tool and a hash of the
 // validated input. Used once, within 10 minutes; `used_at` is set in the change's transaction.
-// shortcut: used and expired rows are kept (a few bytes each, deleted with the workspace); prune them in a scheduled job
-// when a workspace holds more than a few thousand.
+// shortcut: used and expired rows are kept (deleted with the workspace); a used one's input keeps only the assistant's
+// name, but one never confirmed keeps the recruiter's typed reason until the person is erased. Prune expired rows in a
+// scheduled job when a retention rule needs it or a workspace holds more than a few thousand.
 export const connectorConfirmation = workspaces
   .table(
     'connector_confirmations',

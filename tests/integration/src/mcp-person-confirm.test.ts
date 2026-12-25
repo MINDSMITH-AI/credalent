@@ -526,6 +526,9 @@ describe('The stored input', () => {
       )[0]?.input;
     expect(await inputOf(id)).toEqual({ client: 'Claude', fields: { jobId, candidateId, reason } });
     expect(await inputOf(model)).toBeNull();
+    // Once confirmed, the typed reason stays in the audit note alone.
+    expect((await click(id)).status).toBe('done');
+    expect(await inputOf(id)).toEqual({ client: 'Claude', fields: {} });
     // The model's own kind has no page.
     expect(await open(model)).toBeNull();
     const [table] = await admin.execute(sql`select relrowsecurity as rls, relforcerowsecurity as forced
