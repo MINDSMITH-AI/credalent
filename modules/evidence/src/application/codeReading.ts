@@ -9,7 +9,9 @@ import {
   readCodeSources,
   SchemaMismatch,
   SourceTooLong,
+  redactSources,
   UncitedOutput,
+  type Identifiers,
   type CodeReadingAnswer,
   type ReadCodeInput,
 } from '@credalent/ai';
@@ -31,12 +33,19 @@ import type { EvidenceItem } from '../domain/evidence.ts';
 import type { Ports } from './evidence.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, testFileExcerpt } from '../domain/repository.ts';
 import { fitSources } from './mapping.ts';
-import { authorshipOf, type GitHubPort, type RepositoryReadStore } from './repositoryRead.ts';
+import {
+  authorshipOf,
+  GitHubAppUnavailable,
+  GitHubRateLimited,
+  type GitHubPort,
+  type RepositoryReadStore,
+} from './repositoryRead.ts';
 
 export type CodeReadingStore = {
   /** `lock` holds the rows until commit, so two runs for one candidate and job replace each other's link in turn. */
   list(workspaceId: string, candidateId: string, jobId: string, lock?: boolean): Promise<CodeReading[]>;
   save(reading: CodeReading): Promise<void>;
+  remove(reading: CodeReading): Promise<void>;
   /** The reading's evidence item with its one link. */
   insertItem(item: EvidenceItem, link: { jobId: string; competencyId: string; level: number }): Promise<void>;
   /** Takes a replaced reading's link away, so it counts nowhere; its item stays as history. */
@@ -55,6 +64,8 @@ export type CodeReadingPorts = {
   ): Promise<{ id: string; name: string; anchors: ReadCodeInput['competency']['anchors'] }[]>;
   /** The `evidence.readCode` call through `@credalent/ai`, which redacts, charges and checks every citation. */
   read(workspaceId: string, jobId: string, input: ReadCodeInput): Promise<CodeReadingAnswer>;
+  /** The candidate's name, emails and phones, cut from every stored excerpt (AGENTS.md 1.9). */
+  identifiers: Identifiers | undefined;
   /** Re-scores the candidate for the job once the links changed. */
   requestMapping(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<void>;
   promptVersion: string;
@@ -63,14 +74,13 @@ export type CodeReadingPorts = {
   now(): Date;
 };
 
-/** An answer no retry can fix, or a text the model refuses: "Code could not be read this time". */
+/** The model's answer, or the text it was sent, is at fault: "Code could not be read this time". */
 const unreadable = (error: unknown) =>
   error instanceof SchemaMismatch ||
   error instanceof InvalidCitation ||
   error instanceof UncitedOutput ||
   error instanceof ContentFiltered ||
-  error instanceof SourceTooLong ||
-  (error instanceof AiUnavailable && !error.transient);
+  error instanceof SourceTooLong;
 
 /**
  * The worker job `evidence.code-reading` (AIV-P1-194): reads the candidate's own files, chosen when the repository was
@@ -97,14 +107,23 @@ export async function readCandidateCode(
     for (const { read, source } of await reads.listForCandidates(workspaceId, [candidateId])) {
       const authorship = read.status === 'read' ? authorshipOf(read) : null;
       const cls = authorship && classifyAuthorship(authorship);
-      // Nothing of a repository with no commit matched to the candidate is theirs to judge (AIV-P1-459).
-      if (!cls || cls === 'unmatched' || !read.codeSelection) continue;
+      // SAFETY: nothing of a repository with no commit matched to the candidate is theirs to judge (AIV-P1-459), and a
+      // reading made before that was known stops counting.
+      if (cls === 'unmatched') {
+        for (const stale of earlier.filter((r) => r.sourceId === read.sourceId && r.itemId)) {
+          await store.unlink(workspaceId, stale.itemId ?? '');
+          await store.remove(stale);
+          await ports.requestMapping(tx, workspaceId, candidateId, jobId);
+        }
+        continue;
+      }
+      if (!cls || !read.codeSelection) continue;
       const { commitSha, competencies: chosen } = read.codeSelection;
       for (const competency of competencies) {
         const files = chosen.find((c) => c.competencyId === competency.id);
         if (!files) continue;
         const before = earlier.find((r) => r.sourceId === read.sourceId && r.competencyId === competency.id);
-        if (before && before.commitSha === commitSha && isSettled(before.status)) continue;
+        if (before && before.commitSha === commitSha && isSettled(before)) continue;
         const pending: CodeReading = {
           workspaceId,
           candidateId,
@@ -143,95 +162,17 @@ export async function readCandidateCode(
   });
   if (!todo.length) return { budgetSpent: false };
 
-  const results: { reading: CodeReading; synthetic: boolean; strength: EvidenceItem['strength']; name: string }[] = [];
-  let budgetSpent = false;
-  for (const { pending, competency, paths, url, languages, synthetic, strength } of todo) {
-    const done = (change: Partial<CodeReading>) =>
-      results.push({
-        reading: { ...pending, ...change, updatedAt: ports.now() },
-        synthetic,
-        strength,
-        name: competency.name,
-      });
-    // No eligible file of the candidate's own: a gap, no model call (AIV-P1-193).
-    if (!paths.length) {
-      done({ status: 'not_enough_code' });
-      continue;
-    }
-    if (budgetSpent) {
-      done({ status: 'budget' });
-      continue;
-    }
-    try {
-      const repo = parseRepositoryUrl(url);
-      const fetched: { id: string; path: string; text: string }[] = [];
-      let readme: string | undefined;
-      if (repo) {
-        for (const path of paths) {
-          const text = await ports.github.fileText(repo.owner, repo.name, path, pending.commitSha);
-          if (text !== null) fetched.push({ id: path, path, text });
-        }
-        const about = await ports.github.fileText(repo.owner, repo.name, 'README.md', pending.commitSha);
-        if (about) readme = readmeFirstSection(about);
-      }
-      // Never truncated: a file over the source cap is left out, so no citation points past what the model saw.
-      // shortcut: the line numbers add to a file's length, so a file just under the 64 KB selection cap can be left out.
-      const files = fitSources(fetched.map((f) => ({ ...f, text: f.text }))).sent.filter(
-        (f) => f.text.length + codeLines(f.text).length * 8 <= MAX_SOURCE_CHARS,
-      );
-      if (!files.length) {
-        done({ status: 'failed' });
-        continue;
-      }
-      const input = { competency, files, languages, readme };
-      const answer = await ports.read(workspaceId, jobId, input);
-      if (answer.level === null) {
-        done({ status: 'not_enough_code', filesRead: files.length, purpose: answer.purpose });
-        continue;
-      }
-      const { fileOf } = readCodeSources(input);
-      const findings = answer.findings.flatMap(({ anchorLevel, observation, sourceId, startLine, endLine }) => {
-        const file = fileOf(sourceId);
-        if (!file) return [];
-        const cited = codeLines(file.text)
-          .slice(startLine - 1, endLine)
-          .join('\n');
-        const excerpt = testFileExcerpt(cited, detectUnusualContent(cited)) ?? '';
-        return [{ anchorLevel, observation, path: file.path, startLine, endLine, excerpt } satisfies CodeFinding];
-      });
-      done({
-        status: 'read',
-        level: answer.level,
-        purpose: answer.purpose,
-        language: answer.language,
-        limit: answer.limit,
-        findings,
-        filesRead: files.length,
-      });
-    } catch (error) {
-      if (error instanceof BudgetExceeded) {
-        budgetSpent = true;
-        done({ status: 'budget' });
-      } else if (unreadable(error) || last) done({ status: 'failed' });
-      else throw error;
-    }
-  }
-
-  await steps.write(async (tx) => {
-    const store = ports.storeFor(tx);
-    const earlier = await store.list(workspaceId, candidateId, jobId, true);
-    let changed = false;
-    for (const { reading, synthetic, strength, name } of results) {
-      const before = earlier.find(
+  // Each answer is stored as it arrives, in its own transaction, so a later failure never pays for it twice.
+  const keep = (reading: CodeReading, synthetic: boolean, strength: EvidenceItem['strength'], name: string) =>
+    steps.read(async (tx) => {
+      const store = ports.storeFor(tx);
+      const before = (await store.list(workspaceId, candidateId, jobId, true)).find(
         (r) => r.sourceId === reading.sourceId && r.competencyId === reading.competencyId,
       )?.itemId;
-      // A budget stop keeps the earlier reading and its link: nothing was read to replace it with.
-      if (before && reading.status === 'budget') continue;
+      // Nothing was read to replace an earlier reading with: it stays shown, and counted.
+      if (before && (reading.status === 'budget' || reading.status === 'failed')) return;
       let itemId: string | null = null;
-      if (before) {
-        await store.unlink(workspaceId, before);
-        changed = true;
-      }
+      if (before) await store.unlink(workspaceId, before);
       if (reading.status === 'read' && reading.level !== null) {
         itemId = ports.newId();
         await store.insertItem(
@@ -250,12 +191,88 @@ export async function readCandidateCode(
           },
           { jobId, competencyId: reading.competencyId, level: linkLevel(reading.level, strength) },
         );
-        changed = true;
       }
       await store.save({ ...reading, itemId });
+      if (before || itemId) await ports.requestMapping(tx, workspaceId, candidateId, jobId);
+    });
+  let budgetSpent = false;
+  for (const { pending, competency, paths, url, languages, synthetic, strength } of todo) {
+    const done = (change: Partial<CodeReading>) =>
+      keep({ ...pending, ...change, updatedAt: ports.now() }, synthetic, strength, competency.name);
+    // No eligible file of the candidate's own: a gap, no model call (AIV-P1-193).
+    // Eligible files that were not fetched when the repository was read are no statement about the candidate.
+    if (!paths.length) {
+      await done({ status: pending.filesEligible ? 'failed' : 'not_enough_code' });
+      continue;
     }
-    if (changed) await ports.requestMapping(tx, workspaceId, candidateId, jobId);
-  });
+    if (budgetSpent) {
+      await done({ status: 'budget' });
+      continue;
+    }
+    try {
+      const repo = parseRepositoryUrl(url);
+      const fetched: { id: string; path: string; text: string }[] = [];
+      let readme: string | undefined;
+      if (repo) {
+        for (const path of paths) {
+          const text = await ports.github.fileText(repo.owner, repo.name, path, pending.commitSha);
+          if (text !== null) fetched.push({ id: path, path, text });
+        }
+        const about = await ports.github.fileText(repo.owner, repo.name, 'README.md', pending.commitSha);
+        if (about) readme = readmeFirstSection(about);
+      }
+      // Never truncated: a file over the source cap is left out, so no citation points past what the model saw.
+      // shortcut: the line numbers add to a file's length, so a file just under the 64 KB selection cap can be left out.
+      const files = fitSources(fetched).sent.filter(
+        (f) => f.text.length + codeLines(f.text).length * 8 <= MAX_SOURCE_CHARS,
+      );
+      if (!files.length) {
+        await done({ status: 'failed' });
+        continue;
+      }
+      const input = { competency, files, languages, readme };
+      const answer = await ports.read(workspaceId, jobId, input);
+      if (answer.level === null) {
+        await done({ status: 'not_enough_code', filesRead: files.length, purpose: answer.purpose });
+        continue;
+      }
+      const { fileOf } = readCodeSources(input);
+      const findings = answer.findings.flatMap(({ anchorLevel, observation, sourceId, startLine, endLine }) => {
+        const file = fileOf(sourceId);
+        if (!file) return [];
+        const cited = codeLines(file.text)
+          .slice(startLine - 1, endLine)
+          .join('\n');
+        const shown = testFileExcerpt(cited, detectUnusualContent(cited)) ?? '';
+        // SAFETY: a hiring owner or interviewer reads this excerpt: no name, email or phone in it (AGENTS.md 1.9).
+        const excerpt = ports.identifiers
+          ? (redactSources([{ id: 'excerpt', kind: 'repo', text: shown }], ports.identifiers, false).sources[0]?.text ??
+            '')
+          : '';
+        return [{ anchorLevel, observation, path: file.path, startLine, endLine, excerpt } satisfies CodeFinding];
+      });
+      await done({
+        status: 'read',
+        level: answer.level,
+        purpose: answer.purpose,
+        language: answer.language,
+        limit: answer.limit,
+        findings,
+        filesRead: files.length,
+      });
+    } catch (error) {
+      // A budget nearly spent caps the call, and an answer over the cap is the budget's fault, not the code's.
+      if (error instanceof BudgetExceeded || (error instanceof AiUnavailable && error.reason === 'over token cap')) {
+        budgetSpent = true;
+        await done({ status: 'budget' });
+      } else if (unreadable(error)) await done({ status: 'failed' });
+      // GitHub's errors are rescheduled by the handler, on the last delivery too.
+      else if (!last || error instanceof GitHubRateLimited || error instanceof GitHubAppUnavailable) throw error;
+      // The last delivery of an outage: said as failed, and asked again on the next request.
+      else await done({ status: 'failed' });
+    }
+  }
+
   return { budgetSpent };
 }
 

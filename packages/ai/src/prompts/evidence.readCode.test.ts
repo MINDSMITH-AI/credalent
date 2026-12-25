@@ -43,7 +43,7 @@ const rules = (value: unknown) => {
 describe('the code citation check (AIV-P1-194)', () => {
   it('accepts lines inside a file that was sent', () => {
     expect(rules(answer())).toEqual([]);
-    expect(rules(answer({ findings: [finding({ endLine: 120 }), finding()] }))).toEqual([]);
+    expect(rules(answer({ findings: [finding({ startLine: 101, endLine: 120 }), finding()] }))).toEqual([]);
   });
 
   // SAFETY: mutation check: the range test removed from codeCitationProblem -> "lines 400 to 420", "one line past the
@@ -54,6 +54,7 @@ describe('the code citation check (AIV-P1-194)', () => {
     ['lines 400 to 420 of a 120 line file', finding({ startLine: 400, endLine: 420 }), 'citation_range'],
     ['one line past the end', finding({ endLine: 121 }), 'citation_range'],
     ['a range that ends before it starts', finding({ startLine: 9, endLine: 4 }), 'citation_range'],
+    ['more lines than a person may be shown', finding({ startLine: 1, endLine: 21 }), 'citation_too_long'],
   ])('rejects %s', (_, bad, reason) => {
     expect(rules(answer({ findings: [finding(), bad] }))).toContain(reason);
   });

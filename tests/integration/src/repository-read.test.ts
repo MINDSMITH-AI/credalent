@@ -2024,7 +2024,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
   const HEAD = 'c0de194'.padEnd(40, '0');
   const SPEC = [
     "import { test } from '@playwright/test';",
-    "test('pays by card', async ({ page }) => {",
+    "test('pays by card', async ({ page }) => { // by hessa.al.mazrouei@example.com",
     '  await page.waitForTimeout(3000); // synthetic-code-marker',
     '});',
   ].join('\n');
@@ -2124,6 +2124,10 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
       excerpt: "import { test } from '@playwright/test';",
     });
 
+    // A hiring owner or interviewer reads the excerpt: the candidate's email is cut from it (AGENTS.md 1.9).
+    expect(saved?.findings[1]?.excerpt).toContain("test('pays by card'");
+    expect(saved?.findings[1]?.excerpt).not.toContain('@example.com');
+
     // The same commit is not read twice.
     const before = asked;
     await run(hessa.id, () => reading(1));
@@ -2210,5 +2214,20 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     // Read once the budget allows, the newer commit's answer replaces the link.
     await run(who.id, () => reading(1));
     expect((await links(who.id)).map((l) => l.level)).toEqual([1]);
+    // The replaced reading's item is history: nothing reads it back.
+    const items = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, who.id, qa.id));
+    expect(items.filter((i) => i.excerptSpan === 'AI reading of code').map((i) => i.excerpt)).toEqual([
+      expect.stringContaining('Level 1 of 5'),
+    ]);
+
+    // A repository no longer matched to her stops counting.
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`update evidence.repository_read set authored_commits = 0, generated_only_commits = 0, generated_checked = 0 where candidate_id = ${who.id}`,
+      ),
+    );
+    await run(who.id, () => reading(5));
+    expect(await links(who.id)).toEqual([]);
+    expect(await readings(who.id)).toEqual([]);
   });
 });

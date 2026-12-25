@@ -44,8 +44,12 @@ export type CodeReading = {
   updatedAt: Date;
 };
 
-/** A reading the same commit already answered; `pending` and `budget` are read again. */
-export const isSettled = (status: CodeReadingStatus) => status !== 'pending' && status !== 'budget';
+/**
+ * An answer the same commit is not asked for again: a level, or too little in files that were read. Anything else (a
+ * failure, a spent budget, files that did not come back) is tried again on the next request.
+ */
+export const isSettled = ({ status, filesRead }: { status: CodeReadingStatus; filesRead: number }) =>
+  status === 'read' || (status === 'not_enough_code' && filesRead > 0);
 
 /**
  * SAFETY: a reading is at most Medium (AGENTS.md 1.6): one model's opinion of files the candidate supplied, never checked

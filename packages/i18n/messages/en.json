@@ -10042,7 +10042,7 @@
     "label": "AI reading of code: {repository}",
     "level": "Level {level, number} of 5",
     "anchor": "Level {level, number} looks like: {text}",
-    "lines": "{file}, lines {start, number}–{end, number}",
+    "lines": "{file}, lines {start}–{end}",
     "markLabel": "cited lines",
     "newTab": "(opens in a new tab)",
     "files": "Files read: {read, number} of {eligible, number} eligible, at commit {commit}",

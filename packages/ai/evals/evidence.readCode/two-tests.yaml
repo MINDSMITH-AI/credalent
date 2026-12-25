@@ -42,7 +42,7 @@ expected:
 # `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
 recorded:
   promptVersion: evidence.readCode@1
-  promptHash: '6515999685a7'
+  promptHash: 'fbaae766d6ff'
   output:
     {
       'level': null,

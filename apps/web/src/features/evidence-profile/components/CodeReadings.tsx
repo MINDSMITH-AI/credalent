@@ -42,14 +42,15 @@ export function CodeReadings({ readings }: { readings: readonly ReadingView[] })
                       rel="noopener noreferrer"
                       className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-text"
                     >
-                      {t('lines', { file: f.file, start: f.startLine, end: f.endLine })}
+                      {t('lines', { file: f.file, start: String(f.startLine), end: String(f.endLine) })}
                       <span className="sr-only"> {t('newTab')}</span>
                     </a>
                   );
                   return (
                     <li key={f.key} className="flex flex-col items-start gap-1">
                       <span>{f.observation}</span>
-                      {f.excerpt ? (
+                      {/* SAFETY: the highlighter marks only what backs a level; a Supporting reading counts as a claim. */}
+                      {f.excerpt && r.standing?.strength !== 'supporting' ? (
                         <span className="block max-w-full font-mono text-meta whitespace-pre-wrap">
                           <EvidenceHighlight
                             text={f.excerpt}
@@ -59,7 +60,10 @@ export function CodeReadings({ readings }: { readings: readonly ReadingView[] })
                           />
                         </span>
                       ) : (
-                        <span className="font-mono text-meta text-text-2">{link}</span>
+                        <span className="block max-w-full font-mono text-meta whitespace-pre-wrap text-text-2">
+                          {f.excerpt}
+                          <span className="block">{link}</span>
+                        </span>
                       )}
                     </li>
                   );

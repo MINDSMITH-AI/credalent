@@ -1838,10 +1838,13 @@ export function createCodeReadingHandlers(config: {
       dedupeKey: `code-reading:${envelope.id}:${candidateId}:${jobId}`,
       occurredAt: now(),
     });
+  // shortcut: one run per candidate and job at a time is held in this process, as mapping's is (one worker replica).
+  const running = new Set<string>();
   const portsFor = (
     envelope: Envelope,
     { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
   ): CodeReadingPorts => ({
+    identifiers,
     storeFor: codeReadingStore,
     readStoreFor: repositoryReadStore,
     github,
@@ -1861,7 +1864,8 @@ export function createCodeReadingHandlers(config: {
       enqueue(tx, outbox, EvidenceMappingRequestedV1, {
         workspaceId,
         payload: { candidateId, jobId },
-        dedupeKey: `mapping:code-reading:${envelope.id}:${candidateId}:${jobId}`,
+        // One per stored reading: each changes a link.
+        dedupeKey: `mapping:code-reading:${envelope.id}:${candidateId}:${jobId}:${uuidv7()}`,
         occurredAt: now(),
       }),
     promptVersion: READ_CODE_VERSION,
@@ -1895,6 +1899,21 @@ export function createCodeReadingHandlers(config: {
       async run(steps, payload, envelope, delivery) {
         const { candidateId, jobId } = payload;
         const person = await steps.read((tx) => candidateOf(config.readPerson, tx, envelope.workspaceId, candidateId));
+        const key = `${envelope.workspaceId}:${candidateId}:${jobId}`;
+        // Behind a run in flight: asked again after it, when what it read is settled and costs nothing.
+        if (running.has(key)) {
+          await config.scheduler.schedule(
+            EVIDENCE_QUEUE,
+            newEnvelope(EvidenceCodeReadingRequestedV1, {
+              workspaceId: envelope.workspaceId,
+              payload,
+              occurredAt: now(),
+            }),
+            new Date(now().getTime() + MAPPING_BUSY_DELAY_MS),
+          );
+          return;
+        }
+        running.add(key);
         let result: { budgetSpent: boolean };
         try {
           result = await readCandidateCode(
@@ -1917,6 +1936,8 @@ export function createCodeReadingHandlers(config: {
             );
           if (!(error instanceof GitHubRateLimited)) throw error;
           return reschedule(config.scheduler, EvidenceCodeReadingRequestedV1, envelope, payload, error.resetAt, now);
+        } finally {
+          running.delete(key);
         }
         if (result.budgetSpent)
           await rescheduleForBudget(

@@ -165,9 +165,6 @@ function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): Sourc
   return [...found.values()];
 }
 
-// A code reading is drawn by its own block (AIV-P1-195), with its lines, files and limit: not as an item too.
-const notReading = (i: EvidenceItemView) => i.excerptSpan !== CODE_READING_SPAN;
-
 /**
  * One card per competency of the stored assessment, heaviest first (the rubric's order between equal weights). A card
  * shows only the items the assessment cites: those behind the proven level, then those that count toward the claimed
@@ -181,8 +178,14 @@ export function evidenceCards(
   /** The notes by the candidate's flagged source id; empty for a member who may not see them. */
   duplicates: ReadonlyMap<string, DuplicateNote[]> = new Map(),
   references: readonly ReferenceView[] = [],
+  /**
+   * The profile draws each code reading as its own block (AIV-P1-195), with its lines, files and limit: not as an item
+   * too. Every other caller has no block, so the reading stays a cited item there (AGENTS.md 1.6).
+   */
+  readingsApart = false,
 ): EvidenceCard[] {
   const byId = new Map(evidence.map((item) => [item.id, item]));
+  const asItem = (i: EvidenceItemView) => !readingsApart || i.excerptSpan !== CODE_READING_SPAN;
   // SAFETY: a finding never reads as a claim or under the claim limit (AIV-P1-473).
   // An interviewer's Not shown (`isInterviewFinding`) shows from the score history as "Interview finding · Not shown in
   // Round N", never as an item of the card.
@@ -222,8 +225,8 @@ export function evidenceCards(
         weightPercent: result.weightPercent,
         lead: lead ? { strength: lead.strength, provenance: shown(lead, verified, proven.length > 0) } : null,
         items: [
-          ...proven.filter(notReading).map((i) => view(i, true)),
-          ...claims.map((i) => {
+          ...proven.filter(asItem).map((i) => view(i, true)),
+          ...claims.filter(asItem).map((i) => {
             const elsewhere = countedFor.get(i.id);
             return { ...view(i, false), ...(elsewhere && { countedFor: elsewhere }) };
           }),
@@ -233,9 +236,7 @@ export function evidenceCards(
         // A claim's own limit ("A claim until…") never joins another source's: its tag says it is a claim (AIV-P1-472).
         limits: [
           ...new Set(
-            items
-              .filter((i) => notReading(i) && i.strength !== 'claim' && i.provenance !== 'claim')
-              .map((i) => i.limit),
+            items.filter((i) => asItem(i) && i.strength !== 'claim' && i.provenance !== 'claim').map((i) => i.limit),
           ),
         ],
         claims: claims.length > 0,

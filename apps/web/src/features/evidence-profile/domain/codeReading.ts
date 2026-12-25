@@ -62,8 +62,8 @@ export function codeReadingViews(
         level: r.level,
         anchor: anchors ? { level: at, text: anchors[at].join('; ') } : null,
         standing: item ? { strength: item.strength, provenance: item.provenance } : null,
-        findings: r.findings.map((f) => ({
-          key: `${r.sourceId}:${f.path}:${f.startLine}-${f.endLine}:${f.anchorLevel}`,
+        findings: r.findings.map((f, i) => ({
+          key: `${r.sourceId}:${i}`,
           observation: f.observation,
           file: f.path.split('/').at(-1) ?? f.path,
           startLine: f.startLine,

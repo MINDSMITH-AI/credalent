@@ -26,6 +26,7 @@ export {
 } from './citations.ts';
 export {
   CANDIDATE_PLACEHOLDER,
+  redactSources,
   CONTACT_EXTRACTION_TASKS,
   MissingIdentifiers,
   type Identifiers,

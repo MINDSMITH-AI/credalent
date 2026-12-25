@@ -29,6 +29,18 @@ export function codeReadingStore(tx: Tx): CodeReadingStore {
           set: reading,
         });
     },
+    async remove({ workspaceId, sourceId, jobId, competencyId }) {
+      await tx
+        .delete(codeReading)
+        .where(
+          and(
+            eq(codeReading.workspaceId, workspaceId),
+            eq(codeReading.sourceId, sourceId),
+            eq(codeReading.jobId, jobId),
+            eq(codeReading.competencyId, competencyId),
+          ),
+        );
+    },
     async insertItem(row, { jobId, competencyId, level }) {
       await tx.insert(item).values(row);
       await tx
