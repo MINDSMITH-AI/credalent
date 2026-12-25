@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { useEffect, useRef } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { summaryOf, type DraftRow, type KeptDraft, type SkillTag } from './domain/draft.ts';
+import { type DraftRow, type KeptDraft, type SkillTag } from './domain/draft.ts';
 import { useCompetencyDraftController } from './hooks/useCompetencyDraftController.ts';
 import { CompetencyDraft } from './components/CompetencyDraft.tsx';
 import { DescriptionMap } from './components/DescriptionMap.tsx';
@@ -74,22 +74,21 @@ function Review({ tags = [skill('r1', 'Prompting'), skill('r2', 'Evals'), skill(
     skills,
     rubric,
     ...draft
-  } = useCompetencyDraftController(CATALOGUE_V1);
+  } = useCompetencyDraftController(
+    CATALOGUE_V1,
+    tags.map((tag) => ({ key: tag.key ?? tag.name, name: tag.name, names: [tag.name] })),
+  );
   const once = useRef(false);
   useEffect(() => {
     if (once.current) return;
     once.current = true;
     restore(kept);
+    // A restored draft has no tags: they are added as the recruiter would.
+    for (const tag of tags) skills.onAdd(tag.rowId, tag.name);
   });
-  // The tags the draft answered with (the controller drops them on a restore).
-  const forRow = (id: string) => [...tags.filter((tag) => tag.rowId === id), ...skills.forRow(id)];
-  const summary = summaryOf(
-    draft.rows,
-    draft.rows.flatMap((r) => forRow(r.id)),
-  );
   return (
     <>
-      <DraftSummary summary={summary} openId={draft.openId} onSelect={draft.onSelect} />
+      <DraftSummary summary={draft.summary} openId={draft.openId} onSelect={draft.onSelect} />
       <DescriptionMap
         loading={false}
         text={description.text}
@@ -98,14 +97,14 @@ function Review({ tags = [skill('r1', 'Prompting'), skill('r2', 'Evals'), skill(
         names={Object.fromEntries(draft.rows.map((r) => [r.id, r.name]))}
         leftOut={result.status === 'drafted' ? result : null}
         selected={draft.openId}
-        gaps={summary.missing}
+        gaps={draft.summary.missing}
         onSelect={draft.onSelect}
       />
       <CompetencyDraft
         {...draft}
         description={description}
         result={result}
-        skills={{ ...skills, forRow }}
+        skills={skills}
         earlierJobs={[]}
         templates={[]}
         title="AI Engineer"
@@ -217,6 +216,15 @@ describe('Scenario: Selecting links the two columns', () => {
     // The ring is never the only sign.
     expect(screen.getByRole('link', { name: 'Go to competency 4, Cost, no skills yet' }).textContent).toBe('4');
     expect(container.querySelector('mark[data-selected]')?.className).toContain('underline');
+  });
+});
+
+describe('Scenario: A name here opens its competency', () => {
+  it('opens the row on a click on its name, as the hint says', async () => {
+    const { container } = show();
+    expect(screen.getByText('Pick a number in your description, or a name here, to see one.')).toBeTruthy();
+    await userEvent.click(container.querySelector('#competency-r4') as HTMLElement);
+    expect(openRows()).toEqual(['Cost']);
   });
 });
 

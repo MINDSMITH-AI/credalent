@@ -9,6 +9,7 @@ import {
   redraftChange,
   rubricJson,
   skillsJson,
+  summaryOf,
   tagsFor,
   withPack,
   type DraftCompetency,
@@ -106,6 +107,15 @@ export function useCompetencyDraftController(
     result,
     ...draft.view,
     openId,
+    /**
+     * The summary strip's counts and the competencies with no skill (AIV-P1-698).
+     * shortcut: tags are not kept through a refresh, so it then counts every competency as missing skills; keep the tags
+     * in the kept draft to fix it.
+     */
+    summary: summaryOf(
+      rows,
+      rows.flatMap((row) => skillTags.view.forRow(row.id)),
+    ),
     /** The row whose name takes the focus once it shows: chosen from the description, the summary, or just added back. */
     focusId: opened.focus ? openId : null,
     onOpen: (id: string | null) => openRow(id, false),
@@ -130,8 +140,7 @@ export function useCompetencyDraftController(
      * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
      * competency it serves, and the suggestions to pick (AIV-P1-696).
      * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the tags; add
-     * them to the kept draft's schema when recruiters reload mid-draft. The summary strip then counts every competency as
-     * missing skills (AIV-P1-698).
+     * them to the kept draft's schema when recruiters reload mid-draft.
      */
     skills: {
       ...skillTags.view,

@@ -10,7 +10,7 @@ import { DraftSummary } from '@/features/job-new/components/DraftSummary.tsx';
 import { NewJobForm } from '@/features/job-new/components/NewJobForm.tsx';
 import { useCompetencyDraftController } from '@/features/job-new/hooks/useCompetencyDraftController.ts';
 import { useNewJobController } from '@/features/job-new/hooks/useNewJobController.ts';
-import { summaryOf, type SkillOption } from '@/features/job-new/domain/draft.ts';
+import type { SkillOption } from '@/features/job-new/domain/draft.ts';
 import { useUnsavedJobController } from '@/features/job-new/hooks/useUnsavedJobController.ts';
 
 type Props = Pick<
@@ -74,10 +74,6 @@ function AddJob({
     onReset,
   });
   const t = useTranslations();
-  const summary = summaryOf(
-    draft.rows,
-    draft.rows.flatMap((row) => skills.forRow(row.id)),
-  );
   return (
     <PageLayout breadcrumb={breadcrumb} title={title} description={t('jobNew.pageDescription')}>
       <NewJobForm
@@ -129,12 +125,12 @@ function AddJob({
               names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
               leftOut={result.status === 'drafted' ? result : null}
               selected={draft.openId}
-              gaps={summary.missing}
+              gaps={draft.summary.missing}
               onSelect={draft.onSelect}
             />
           )
         }
-        summary={<DraftSummary summary={summary} openId={draft.openId} onSelect={draft.onSelect} />}
+        summary={<DraftSummary summary={draft.summary} openId={draft.openId} onSelect={draft.onSelect} />}
         draftSection={
           <>
             <CompetencyDraft

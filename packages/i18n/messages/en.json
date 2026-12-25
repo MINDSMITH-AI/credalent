@@ -1526,7 +1526,7 @@
       "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
     },
     "tookOut": "What Credalent took out",
-    "tookOutHint": "Pick a number in your description, or open a competency here.",
+    "tookOutHint": "Pick a number in your description, or a name here, to see one.",
     "tabs": {
       "label": "Filter competencies",
       "all": "All",

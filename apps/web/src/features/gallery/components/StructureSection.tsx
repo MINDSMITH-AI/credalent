@@ -105,6 +105,18 @@ export function StructureSection() {
         decreaseLabel={x.stepper.lower}
         increaseLabel={x.stepper.raise}
       />
+      {/* At its lower bound: minus is marked unavailable and stays focusable. */}
+      <Stepper
+        value={1}
+        min={1}
+        max={100}
+        step={5}
+        onValueChange={() => undefined}
+        valueText="1%"
+        label={x.stepper.atBound}
+        decreaseLabel={x.stepper.lower}
+        increaseLabel={x.stepper.raise}
+      />
       <Chain label={x.chainLabel} nodes={x.chain} verified />
       <Accordion
         title={x.expandTitle}

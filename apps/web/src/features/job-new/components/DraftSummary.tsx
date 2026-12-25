@@ -54,7 +54,7 @@ export function DraftSummary({ summary, openId, onSelect }: Props) {
                 aria-label={name}
                 aria-current={block.id === openId || undefined}
                 onClick={() => onSelect(block.id)}
-                className={`h-11 w-full cursor-pointer rounded-xs text-meta font-bold aria-current:inset-ring-3 aria-current:inset-ring-text ${
+                className={`h-11 w-full cursor-pointer rounded-xs text-meta font-bold not-focus-visible:aria-current:outline-3 not-focus-visible:aria-current:-outline-offset-3 not-focus-visible:aria-current:outline-text ${
                   block.desirable ? 'border-2 border-border-strong bg-surface text-text' : 'bg-action text-on-action'
                 }`}
               >

@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { chooseOption } from '@credalent/ui/testing';
+import axe from 'axe-core';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DraftResult, DraftRow } from '../domain/draft.ts';
@@ -38,6 +39,7 @@ const show = (result: DraftResult, over: Partial<ComponentProps<typeof Competenc
         openId={null}
         focusId={null}
         reading={false}
+        summary={{ missing: [] }}
         removedId={null}
         drafting={false}
         title="Product Owner"
@@ -224,6 +226,19 @@ describe('Scenario: A removed competency of a kit no longer chosen can be restor
   });
 });
 
+describe('Scenario: Every suggestion was added (AIV-P1-698)', () => {
+  it('does not read as if none had been found', async () => {
+    show(drafted({}), { rows: [row({ removed: false })] });
+    await userEvent.click(screen.getByRole('button', { name: /Nothing more to suggest/ }));
+    expect(screen.queryByText(/Missing from your description/)).toBeNull();
+    expect(screen.queryByText('Nothing obvious is missing from your description.')).toBeNull();
+    cleanup();
+    show(drafted({}));
+    await userEvent.click(screen.getByRole('button', { name: /Nothing more to suggest/ }));
+    expect(screen.getByText('Nothing obvious is missing from your description.')).toBeTruthy();
+  });
+});
+
 describe('Scenario: Regional knowledge is never mandatory (AIV-P2-137)', () => {
   it('the refused row says why at its type', () => {
     const named = row({ origin: 'added_by_recruiter', why: null, name: 'Aani instant payments' });
@@ -275,5 +290,17 @@ describe('Scenario: Loading state while the draft runs (AIV-P1-698)', () => {
     expect(container.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
     expect(screen.queryByRole('button', { name: /^Show details of / })).toBeNull();
     expect(container.querySelector('#competency-r1')).not.toBeNull();
+  });
+});
+
+// The end-to-end journey runs axe on the review state; the failure state is checked here.
+describe('Scenario: The failed draft is accessible (AIV-P1-698)', () => {
+  it('shows the alert and Add competency with no axe violation', async () => {
+    const { container } = show({ status: 'failed' });
+    expect(screen.getByRole('alert')).toBeTruthy();
+    const { violations } = await axe.run(container, {
+      rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+    });
+    expect(violations).toEqual([]);
   });
 });

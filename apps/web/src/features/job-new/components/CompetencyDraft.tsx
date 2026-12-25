@@ -49,7 +49,6 @@ import { CompetencyExcerpts, CompetencyItem, type RowHandlers } from './Competen
 import {
   RUBRIC_MAX,
   isSuggestion,
-  summaryOf,
   type Choice,
   type DraftCompetency,
   type DraftResult,
@@ -66,6 +65,8 @@ type CompetencyDraftProps = RowHandlers & {
   /** The open competency, and the one whose name takes the focus (AIV-P1-698). */
   openId: string | null;
   focusId: string | null;
+  /** The kept competencies with no skill yet (the controller's summary). */
+  summary: { missing: readonly string[] };
   /** A description is being read: the list shows its loading state. */
   reading: boolean;
   /** The row the recruiter last removed, announced until it is restored. */
@@ -185,10 +186,7 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
   const suggested = unticked.filter((row) => row.origin === 'suggested_by_aivera');
   const fromPack = unticked.filter((row) => row.pack);
   const kept = rows.filter((row) => !row.removed);
-  const { missing } = summaryOf(
-    rows,
-    kept.flatMap((row) => props.skills.forRow(row.id)),
-  );
+  const { missing } = props.summary;
   // The open, edited and just-removed rows stay, so a row never leaves from under the recruiter's focus.
   // Under "Missing skills" a row that gets its first skill opens, so it does not leave from under the focus.
   const keepShown = (change: (rowId: string, name: string) => void) => (rowId: string, name: string) => {
@@ -459,16 +457,21 @@ export function CompetencyDraft(props: CompetencyDraftProps) {
               }
             >
               <div className="flex flex-col gap-3 pt-2">
-                {drafted && (
+                {/* All added: neither line, so it never reads as if none had been found. */}
+                {drafted && suggested.length > 0 && (
                   <h3 className="text-body font-bold text-text">{t('suggestions', { count: suggested.length })}</h3>
                 )}
-                {drafted && suggested.length === 0 && <p className="text-body text-text-2">{t('noSuggestions')}</p>}
+                {drafted && !rows.some((row) => row.origin === 'suggested_by_aivera') && (
+                  <p className="text-body text-text-2">{t('noSuggestions')}</p>
+                )}
                 {suggestions(suggested, t('suggestionsCaption'))}
                 {industryLabel && (fromPack.length > 0 || props.more.length > 0) && (
                   <>
-                    <h3 className="text-body font-bold text-text">
-                      {t('packSuggestions', { key: industry, industry: industryLabel, count: fromPack.length })}
-                    </h3>
+                    {fromPack.length > 0 && (
+                      <h3 className="text-body font-bold text-text">
+                        {t('packSuggestions', { key: industry, industry: industryLabel, count: fromPack.length })}
+                      </h3>
+                    )}
                     {suggestions(fromPack, t('packCaption', { industry: industryLabel }))}
                     {props.more.length > 0 && (
                       <>

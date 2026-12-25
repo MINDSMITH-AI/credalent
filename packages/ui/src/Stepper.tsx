@@ -26,7 +26,7 @@ const sign = (plus: boolean) => (
 
 /**
  * A minus and plus pair around a number (AIV-P1-698). A button at its bound stays focusable (`disabled` would drop the
- * keyboard focus) and does nothing. 36 px inside a `data-dense` region with a fine pointer, else 44 px.
+ * keyboard focus): it is `aria-disabled` and does nothing. 36 px inside a `data-dense` region with a fine pointer, else 44 px.
  */
 export function Stepper({ value, min, max, step, onValueChange, ...names }: StepperProps) {
   // Announced only while the recruiter is on it: a rebalance changes every row's number at once.
@@ -41,6 +41,7 @@ export function Stepper({ value, min, max, step, onValueChange, ...names }: Step
         size="iconOnly"
         {...focus}
         aria-label={names.decreaseLabel}
+        aria-disabled={atMin || undefined}
         onClick={() => !atMin && onValueChange(Math.min(max, Math.max(min, value - step)))}
       >
         {sign(false)}
@@ -52,6 +53,7 @@ export function Stepper({ value, min, max, step, onValueChange, ...names }: Step
         size="iconOnly"
         {...focus}
         aria-label={names.increaseLabel}
+        aria-disabled={atMax || undefined}
         onClick={() => !atMax && onValueChange(Math.min(max, value + step))}
       >
         {sign(true)}

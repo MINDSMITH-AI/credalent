@@ -19,7 +19,7 @@ export type EvidenceHighlightProps = {
    * overlapping a citation is drawn plain. Struck-through text is not announced, so say what it means beside it.
    */
   struck?: readonly { start: number; end: number }[];
-  /** The `sourceId` whose cited spans carry a brand ring: the one open beside the text (AIV-P1-698). The highlight stays. */
+  /** The `sourceId` whose cited spans carry a brand outline, which forced colours keep: the one open beside the text (AIV-P1-698). The highlight stays. */
   selected?: string | null;
 };
 
@@ -92,7 +92,7 @@ export function EvidenceHighlight({
         key={c.start}
         data-source-id={c.sourceId}
         data-selected={c.sourceId === selected || undefined}
-        className="rounded-xs bg-hl px-0.75 py-px text-hl-text underline decoration-hl-text decoration-2 underline-offset-2 data-selected:ring-2 data-selected:ring-brand"
+        className="rounded-xs bg-hl px-0.75 py-px text-hl-text underline decoration-hl-text decoration-2 underline-offset-2 data-selected:outline-2 data-selected:outline-brand"
       >
         <span className="sr-only">{markLabel} </span>
         {text.slice(c.start, c.end)}

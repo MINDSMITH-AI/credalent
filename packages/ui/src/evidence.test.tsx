@@ -371,7 +371,9 @@ describe('Scenario: The open one of several highlights carries a ring, and stays
     const { container, rerender } = render(ringedHighlight('b'));
     const ringed = container.querySelectorAll('mark[data-selected]');
     expect([...ringed].map((m) => m.getAttribute('data-source-id'))).toEqual(['b']);
-    expect(ringed[0]?.className).toContain('data-selected:ring-brand');
+    expect(ringed[0]?.className).toContain('data-selected:outline-brand');
+    // A box-shadow ring vanishes under forced colours.
+    expect(ringed[0]?.className).not.toContain('ring-');
     expect(ringed[0]?.className).toContain('underline');
     rerender(ringedHighlight(null));
     expect(container.querySelector('mark[data-selected]')).toBeNull();

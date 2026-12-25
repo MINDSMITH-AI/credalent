@@ -56,6 +56,7 @@ describe('Stepper', () => {
     await userEvent.click(button);
     expect(onChange.mock.calls).toEqual([[bound]]);
     expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('minus brings a value typed past the maximum down to it, not past it', async () => {
