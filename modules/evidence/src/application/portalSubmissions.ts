@@ -1,3 +1,4 @@
+import { ASKS_FOR, type AsksFor } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { notesOf, submissionsOf } from '../domain/request.ts';
@@ -36,6 +37,16 @@ export type RequestAnswers = {
     link: string | null;
     answeredAt: Date | null;
     sourceIds: string[];
+    /** What was asked for by name (AIV-P1-561), and what a person recorded of what came back. */
+    asksFor?: AsksFor;
+    credential?: {
+      sourceId: string;
+      issuer: string;
+      name: string;
+      awardedOn: string | null;
+      verificationUrl: string | null;
+      confirmed: boolean;
+    };
   }[];
 };
 
@@ -132,21 +143,24 @@ export async function ingestAnswered(
   const base = { candidateId, label: PORTAL_SOURCE_LABEL, synthetic };
   let sources = 0;
   for (const submission of sent) {
+    // What the items asked to see (AIV-P1-561) decides the answer's kind, label and so its limit.
+    const asksFor = request.items.find((i) => i.asksFor && submission.competencyIds.includes(i.competencyId))?.asksFor;
+    const as = asksFor ? ASKS_FOR[asksFor] : { kind: 'portal_submission' as const, label: PORTAL_SOURCE_LABEL };
     const sourceId =
       submission.fileId !== null
         ? (
             await queueDocumentRead(ports, tx, workspaceId, {
               ...base,
+              ...as,
               fileId: submission.fileId,
-              kind: 'portal_submission',
             })
           ).sourceId
         : // The same guarded reader and limits as a CV link (AIV-P1-500); `portal` lets the profile list one it refused.
           // The CV link's own address makes no new source: one that could not be read is read again on the source it has.
           await queueLinkRead(ports, tx, workspaceId, {
             ...base,
+            ...as,
             url: submission.link,
-            kind: 'portal_submission',
             via: 'portal',
           }).then((r) => (r.queued ? r.sourceId : null));
     if (sourceId === null) continue;

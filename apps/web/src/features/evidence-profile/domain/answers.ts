@@ -1,5 +1,5 @@
 import type { CompetencyResult } from '@credalent/assessment';
-import type { EvidenceItemView, RequestAnswers } from '@credalent/evidence';
+import type { AsksFor, EvidenceItemView, RequestAnswers } from '@credalent/evidence';
 
 // "Answers to your request" (AIV-P1-276): every answer to the candidate's newest request for the job, cited or not, and
 // what became of it. Pure: the service reads, this shapes.
@@ -23,9 +23,24 @@ export type AnswerRow = {
   href: string | null;
   answeredAt: Date | null;
   status: AnswerStatus;
+  /** What was asked for by name (AIV-P1-561), and where it stands. */
+  asked?: {
+    for: AsksFor;
+    state: 'waiting' | 'received' | 'declined';
+    at: Date;
+    credential: RequestAnswers['rows'][number]['credential'] | null;
+    /** The received assessment or certificate a person may record details of; null for anyone else. */
+    recordSourceId: string | null;
+  };
 };
 
-export type AnswersView = { sentAt: Date; answered: boolean; rows: AnswerRow[] };
+export type AnswersView = {
+  sentAt: Date;
+  answered: boolean;
+  rows: AnswerRow[];
+  /** The candidate's claims a certificate may support. */
+  claims?: { id: string; text: string }[];
+};
 
 /** The rows in the scoring guide's order, then the link items'; a competency the approved guide does not name is left out. */
 export function answerRows(
@@ -65,8 +80,29 @@ export function answerRows(
         href: r.fileId ? `/api/files/${r.fileId}/link` : r.link,
         answeredAt: r.answeredAt,
         status,
+        ...(r.asksFor && {
+          asked: {
+            for: r.asksFor,
+            state: !r.answer
+              ? ('waiting' as const)
+              : r.answer === 'cannot_share'
+                ? ('declined' as const)
+                : ('received' as const),
+            at: r.answeredAt ?? answers.sentAt,
+            credential: r.credential ?? null,
+            // SAFETY: recording is for admins and recruiters, the members who may open the answer (`href`).
+            recordSourceId:
+              (r.fileId || r.link) && r.asksFor !== 'portfolio'
+                ? (made.find((i) => i.source.kind === 'assessment' || i.source.kind === 'certification')?.source.id ??
+                  null)
+                : null,
+          },
+        }),
       };
     });
   // From the request, not the rows: a scoring guide approved since may name none of the competencies she answered.
-  return { sentAt: answers.sentAt, answered: answers.answered, rows };
+  const claims = evidence
+    .filter((i) => i.provenance === 'claim')
+    .map((i) => ({ id: i.id, text: i.excerpt.slice(0, 120) }));
+  return { sentAt: answers.sentAt, answered: answers.answered, rows, ...(rows.some((r) => r.asked) && { claims }) };
 }

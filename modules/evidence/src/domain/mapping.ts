@@ -33,6 +33,11 @@ const KINDS: Record<Exclude<SourceKind, 'repository' | 'cv'>, { cap: Strength; o
   portal_submission: { cap: 'medium', ownAccount: true },
   reference_call: { cap: 'supporting', ownAccount: false },
   interview_note: { cap: 'supporting', ownAccount: false },
+  // AIV-P1-561: a provider's result or a take-home is at most Medium (who did it is not observed); a certificate alone
+  // is Low. Each is the candidate's own upload, so a claim until a second source, or the issuer, confirms it.
+  assessment: { cap: 'medium', ownAccount: true },
+  portfolio: { cap: 'medium', ownAccount: true },
+  certification: { cap: 'supporting', ownAccount: true },
 };
 
 // shortcut: assumes the web and worker hosts' clocks agree within 2 s, and that a request stamped inside its own
@@ -70,6 +75,10 @@ export type MapSource = {
   claimOnly: boolean;
   /** A link the candidate sent for an evidence request, not a file or a note: its claim says "Authorship unclear". */
   answerLink: boolean;
+  /** The limit its kind keeps whatever the model says (AIV-P1-561); absent for every other source. */
+  limit?: string;
+  /** A certificate a person confirmed on the issuer's verification page: no longer only the candidate's word. */
+  issuerConfirmed?: boolean;
   /** Spans of the text the model saw that are declaration-level skill signals only (a manifest, a README, tests/). */
   declarationSpans: { start: number; end: number }[];
   /** Spans of a repository's text that are a document the candidate wrote (a test plan, AIV-P1-186): Medium at most. */
@@ -308,15 +317,17 @@ export function guardLinks(input: {
             claim ? lowest(...caps, ...(overRated ? (['supporting'] as const) : [])) : lowest(link.strength, ceiling)
           ],
         ),
-        limit: claim
-          ? source.answerLink
-            ? ANSWER_LINK_LIMIT
-            : CLAIM_LIMIT
-          : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
-            ? source.hasLogin
-              ? AUTHORSHIP_LIMIT
-              : NO_LOGIN_LIMIT
-            : link.limit,
+        limit: source.limit
+          ? source.limit
+          : claim
+            ? source.answerLink
+              ? ANSWER_LINK_LIMIT
+              : CLAIM_LIMIT
+            : source.kind === 'repository' && source.authorship && citation.quote.startsWith('authored ')
+              ? source.hasLogin
+                ? AUTHORSHIP_LIMIT
+                : NO_LOGIN_LIMIT
+              : link.limit,
         ceiling,
       };
       kept.push(stored);
@@ -335,7 +346,7 @@ export function settleProvenance<
   L extends Pick<MappedLink, 'competencyId' | 'sourceId' | 'provenance' | 'strength' | 'limit' | 'level' | 'ceiling'>,
 >(
   links: readonly L[],
-  sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink'>[],
+  sources: readonly Pick<MapSource, 'id' | 'kind' | 'answerLink' | 'limit' | 'issuerConfirmed'>[],
   corroborated: ReadonlySet<L>,
 ): L[] {
   const byId = new Map(sources.map((s) => [s.id, s]));
@@ -347,12 +358,12 @@ export function settleProvenance<
     // competency never make it "Independently corroborated" (AGENTS.md 1.6, AIV-P1-115). A backstop: the mapping run
     // already keeps linked interview notes out.
     if (corroborated.has(l) && kind !== 'interview_note') return { ...l, provenance: 'corroborated' };
-    if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount) return l;
+    if (!kind || kind === 'repository' || kind === 'cv' || !KINDS[kind].ownAccount || source?.issuerConfirmed) return l;
     return {
       ...l,
       provenance: 'claim',
       strength: lowest(l.strength, 'supporting'),
-      limit: source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT,
+      limit: source?.limit ?? (source?.answerLink ? ANSWER_LINK_LIMIT : OWN_ACCOUNT_LIMIT),
     };
   };
   return links.map(settle).map((l) =>

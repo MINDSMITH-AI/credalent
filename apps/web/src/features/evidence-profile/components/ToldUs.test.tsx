@@ -24,6 +24,8 @@ const row = (over: Partial<ToldUsRow>): ToldUsRow => ({
   workText: null,
   aiUse: null,
   href: null,
+  review: null,
+  toReview: null,
   ...over,
 });
 const show = (view: ToldUsView | 'failed') =>

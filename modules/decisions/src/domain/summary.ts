@@ -67,6 +67,9 @@ const KIND: Record<EvidenceItemView['source']['kind'], SummarySource['kind']> = 
   reference_call: 'reference',
   portal_submission: 'document',
   interview_note: 'interview',
+  assessment: 'document',
+  portfolio: 'document',
+  certification: 'document',
 };
 
 // shortcut: at most 8 excerpts of work, the heaviest competencies' first, and the 3 latest interview notes go to the

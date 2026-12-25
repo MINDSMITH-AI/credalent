@@ -17,6 +17,18 @@ import type {
   RecordInterviewSummaryInput,
 } from '../application/evidence.ts';
 import type { StructuredReference, ReferenceView } from '../domain/reference.ts';
+export {
+  ASKS_FOR,
+  ASKS_FOR_KEYS,
+  credentialSchema,
+  ISSUER_CONFIRMED,
+  QUOTE_MAX,
+  REVIEW_RATINGS,
+  workReviewSchema,
+  type AsksFor,
+  type CredentialInput,
+  type ReviewRating,
+} from '../domain/credentials.ts';
 export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_LEVELS } from '../domain/reference.ts';
 export type { ReferenceClaim, StructuredReference, ReferenceView } from '../domain/reference.ts';
 import type { Comparison } from '../domain/corroboration.ts';
@@ -852,4 +864,25 @@ export interface EvidenceContract {
    * who may open raw files (AGENTS.md 1.9).
    */
   getQuestionAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<QuestionAnswers | null>;
+  /**
+   * A person's review of a work sample (AIV-P2-114): `{ rating, quote, note }` (`workReviewSchema`), the quote checked
+   * against the stored answer (`work_quote`). Stores one `portal_submission` item at most Medium, once. Anyone who may
+   * submit a scorecard on the job. Audited `work_sample.reviewed`, never the quote.
+   */
+  reviewWorkSample(
+    ctx: WorkspaceContext,
+    where: { candidateId: string; jobId: string; questionId: string },
+    input: unknown,
+  ): Promise<void>;
+  /** What one claim or ask on a draft is asked to be shown with (AIV-P1-561), null for any work. Admins, recruiters. */
+  saveRequestItemAsk(ctx: WorkspaceContext, requestId: string, competencyId: string, asksFor: unknown): Promise<void>;
+  /**
+   * What a person records of a received assessment or certificate (`credentialSchema`, AIV-P1-561); a certificate
+   * checked on the issuer's page reads "Confirmed by the issuer". Admins and recruiters. Audited, ids only.
+   */
+  recordCredential(
+    ctx: WorkspaceContext,
+    where: { candidateId: string; jobId: string; sourceId: string },
+    input: unknown,
+  ): Promise<void>;
 }

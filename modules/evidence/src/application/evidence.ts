@@ -3,6 +3,7 @@ import { defaultTimeZone } from '@credalent/i18n';
 import type { NewEntry } from '@credalent/audit';
 import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import {
+  type Strength,
   checkItem,
   checkItems,
   checkLink,
@@ -336,6 +337,50 @@ export function evidenceUseCases({
   }
 
   return {
+    /**
+     * A person's review of a work sample (AIV-P2-114) as a `portal_submission` source with one item. Only
+     * `reviewWorkSample` calls it, after its own checks; anyone who may submit a scorecard on the job.
+     */
+    async recordWorkSample(
+      ctx: WorkspaceContext,
+      input: {
+        candidateId: string;
+        jobId: string;
+        competencyId: string;
+        quote: string;
+        strength: Strength;
+        level: number;
+        limit: string;
+      },
+    ): Promise<RecordEvidenceResult> {
+      await authorize(ctx, 'scorecard.submit', (await candidateJob(ctx, input.candidateId, input.jobId)) ?? undefined);
+      const at = now();
+      return record(ctx, {
+        candidateId: input.candidateId,
+        source: {
+          kind: 'portal_submission',
+          label: 'Work sample, reviewed',
+          url: null,
+          blobFileId: null,
+          capturedAt: at,
+          checkedAt: at,
+          checkMethod: 'Reviewed by a person',
+        },
+        items: [
+          {
+            excerpt: input.quote,
+            excerptSpan: null,
+            // SAFETY: a person inspected it, so it is not a claim; it is never corroborated, and at most Medium.
+            provenance: 'submitted',
+            strength: input.strength,
+            limit: input.limit,
+            competencies: [{ jobId: input.jobId, competencyId: input.competencyId, level: input.level }],
+          },
+        ],
+        synthetic: await isSyntheticWorkspace(ctx),
+      });
+    },
+
     async recordEvidence(ctx: WorkspaceContext, input: RecordEvidenceInput): Promise<RecordEvidenceResult> {
       await authorize(ctx, 'candidate.create');
       return record(ctx, input);

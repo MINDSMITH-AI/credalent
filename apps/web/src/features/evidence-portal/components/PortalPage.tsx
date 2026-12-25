@@ -269,6 +269,8 @@ export function PortalPage({
             model.onSend();
           }}
         >
+          {/* AIV-P1-561: said before any file is chosen. */}
+          {!questionsOnly && <Note>{t('noProprietary')}</Note>}
           {page.items.map((item, i) => {
             const state = model.items[item.competencyId];
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;
@@ -433,6 +435,9 @@ function Item({
           {/* A candidate's own claim is quoted plainly with an amber chip, never highlighted (design system, AGENTS.md 1.6). */}
           <q>{claim}</q> <ProvenanceTag provenance="claim" label={t('portal.claimSource')} />
         </p>
+      )}
+      {item.asksFor && (
+        <p className="font-bold">{t('portal.asksFor', { what: t(`evidenceRequests.asksFor.${item.asksFor}`) })}</p>
       )}
       <p className="text-text-2">
         {t(

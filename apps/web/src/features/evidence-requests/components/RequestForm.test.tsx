@@ -133,6 +133,7 @@ const wording = (over: Partial<WordingView> = {}): WordingView => ({
   onChange: vi.fn(),
   onSave: vi.fn(),
   onCancel: vi.fn(),
+  onAskFor: vi.fn(),
   ...over,
 });
 

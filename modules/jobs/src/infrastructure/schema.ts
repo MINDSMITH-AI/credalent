@@ -911,11 +911,11 @@ export const workspaceLibrary = jobs
       // Must list exactly POLICY_KINDS (domain/library.ts); changing it needs a new migration.
       check(
         'workspace_library_ask_check',
-        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note']`,
+        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification']`,
       ),
       check(
         'workspace_library_never_check',
-        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
+        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
       ),
       tenantPolicy('workspace_library_tenant_isolation', t.workspaceId),
     ],

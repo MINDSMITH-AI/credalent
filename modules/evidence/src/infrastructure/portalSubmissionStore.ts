@@ -1,11 +1,13 @@
+import { ANSWER_KINDS } from '../domain/credentials.ts';
 import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, exists, inArray, isNotNull, isNull, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, notInArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
 import { referenceLinks } from '../domain/reference.ts';
 import {
+  credential,
   comparison,
   competencyLink,
   documentRead,
@@ -135,7 +137,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
                     and(
                       eq(linkRead.workspaceId, portalSubmission.workspaceId),
                       eq(linkRead.sourceId, portalSubmission.sourceId),
-                      ne(source.kind, 'portal_submission'),
+                      notInArray(source.kind, [...ANSWER_KINDS]),
                       eq(request.id, requestId),
                     ),
                   ),
@@ -165,7 +167,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
                 tx
                   .select({ id: source.id })
                   .from(source)
-                  .where(and(inWorkspace(source), ne(source.kind, 'portal_submission'))),
+                  .where(and(inWorkspace(source), notInArray(source.kind, [...ANSWER_KINDS]))),
               ),
             ),
           )
@@ -269,7 +271,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           and(
             eq(source.workspaceId, portalSubmission.workspaceId),
             eq(source.id, portalSubmission.sourceId),
-            eq(source.kind, 'portal_submission'),
+            inArray(source.kind, [...ANSWER_KINDS]),
           ),
         )
         .leftJoin(
@@ -364,6 +366,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .select({
           competencyId: requestItem.competencyId,
           kind: requestItem.kind,
+          asksFor: requestItem.asksFor,
           link: requestAnswer.link,
           fileId: requestAnswer.fileId,
           // Whether she wrote a note (AIV-P1-286); its words stay in the evidence, never in this read.
@@ -395,12 +398,45 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
         .select({ competencyId: portalSubmission.competencyId, sourceId: portalSubmission.sourceId })
         .from(portalSubmission)
         .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.requestId, sent.id)));
+      const recorded = made.length
+        ? await tx
+            .select()
+            .from(credential)
+            .where(
+              and(
+                eq(credential.workspaceId, workspaceId),
+                inArray(
+                  credential.sourceId,
+                  made.map((m) => m.sourceId),
+                ),
+              ),
+            )
+        : [];
+      const recordFor = (competencyId: string) => {
+        const c = recorded.find((r) => made.some((m) => m.competencyId === competencyId && m.sourceId === r.sourceId));
+        return (
+          c && {
+            sourceId: c.sourceId,
+            issuer: c.issuer,
+            name: c.name,
+            awardedOn: c.awardedOn,
+            verificationUrl: c.verificationUrl,
+            confirmed: c.confirmedAt !== null,
+          }
+        );
+      };
+      const withRecord = (competencyId: string) => {
+        const found = recordFor(competencyId);
+        return found ? { credential: found } : {};
+      };
       return {
         requestId: sent.id,
         sentAt: sent.sentAt,
         answered,
         rows: asked.map((a) => ({
           competencyId: a.competencyId,
+          ...(a.asksFor && { asksFor: a.asksFor }),
+          ...withRecord(a.competencyId),
           // A link item (AIV-P1-500) names no competency: its row is keyed by its source.
           ...(a.kind === 'link' && { linkItem: true as const }),
           // shortcut: one kind per row (cannot share, then file, link, note), though the page lets her give several; show

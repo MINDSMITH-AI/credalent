@@ -1,5 +1,6 @@
+import { ANSWER_KINDS } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { LinkReadStore } from '../application/linkRead.ts';
 import { linkRead, source } from './schema.ts';
 
@@ -65,7 +66,7 @@ export function linkReadStore(tx: Tx): LinkReadStore {
               tx
                 .select({ id: source.id })
                 .from(source)
-                .where(and(eq(source.workspaceId, workspaceId), ne(source.kind, 'portal_submission'))),
+                .where(and(eq(source.workspaceId, workspaceId), notInArray(source.kind, [...ANSWER_KINDS]))),
             ),
           ),
         )

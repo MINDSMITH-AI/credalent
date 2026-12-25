@@ -1,3 +1,4 @@
+import type { AsksFor } from '@credalent/evidence';
 import type { QuestionType, RequestQuestion } from '@credalent/evidence';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
@@ -112,6 +113,13 @@ export const saveWordingInput = z.object({
   wording: z.string().max(2000),
 });
 export type WordingError = 'wording' | 'alreadySent' | 'failed';
+/** "Ask to see" on one claim or ask (AIV-P1-561); '' is any work. */
+export const saveAskInput = z.object({
+  requestId: z.uuid(),
+  competencyId: z.uuid(),
+  asksFor: z.enum(['take_home', 'test_result', 'portfolio', 'certificate']).nullable(),
+});
+export type SaveAskOutcome = { ok: true } | { ok: false; error: WordingError };
 export type SaveWordingOutcome = { ok: true; wording: string } | { ok: false; error: WordingError };
 
 /** The one-question form's view model (React Hook Form). */
@@ -157,4 +165,6 @@ export type WordingView = {
   onChange: (text: string) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** Saves what the item is asked to be shown with, at once (AIV-P1-561). */
+  onAskFor: (key: string, asksFor: AsksFor | null) => void;
 };

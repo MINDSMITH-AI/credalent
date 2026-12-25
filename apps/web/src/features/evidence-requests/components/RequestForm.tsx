@@ -20,6 +20,7 @@ import {
   type QuestionEditorView,
   type WordingView,
 } from '../domain/questions.ts';
+import { ASKS_FOR_KEYS, type AsksFor } from '@credalent/evidence';
 import type { RequestItemView } from '../domain/request.ts';
 
 // AIV-P2-163: one person's evidence request as a form, inside the preview's PreviewConfirmCard. Deviations: no artboard
@@ -33,6 +34,7 @@ import type { RequestItemView } from '../domain/request.ts';
 /** One claim or ask, with its wording as the upload page will show it, and "Edit wording". */
 export function ItemWording({ n, item, wording }: { n: number; item: RequestItemView; wording: WordingView }) {
   const t = useTranslations('evidenceRequests.form.items');
+  const asks = useTranslations('evidenceRequests.asksFor');
   const id = useId();
   const text = item.kind === 'claim' && !item.worded ? t('quoted', { text: item.text }) : item.text;
   if (wording.editing !== item.key)
@@ -49,6 +51,23 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
           aria-label={t('editOf', { n })}
           onClick={() => wording.onEdit(item.key, item.text)}
         />
+        {/* AIV-P1-561: what the answer should be, saved at once. */}
+        <Field className="w-full" label={asks('label', { n })}>
+          {(control) => (
+            <Select
+              {...control}
+              value={item.asksFor ?? ''}
+              onChange={(event) => wording.onAskFor(item.key, (event.target.value || null) as AsksFor | null)}
+            >
+              <option value="">{asks('any')}</option>
+              {ASKS_FOR_KEYS.map((value) => (
+                <option key={value} value={value}>
+                  {asks(value)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
       </span>
     );
   return (

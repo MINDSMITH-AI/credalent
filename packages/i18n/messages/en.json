@@ -693,7 +693,10 @@
         "shipped_product": "Live product",
         "reference_call": "Reference call",
         "portal_submission": "Write-up",
-        "interview_note": "Interview note"
+        "interview_note": "Interview note",
+        "assessment": "Assessment",
+        "portfolio": "Portfolio",
+        "certification": "Certificate"
       },
       "dialog": {
         "title": "Resolve: also submitted by another applicant",
@@ -6677,7 +6680,14 @@
       "inspectWhat": "the answer for {competency}, opens in a new tab",
       "failed": "We could not load the answers to your request. Try again.",
       "retry": "Try again",
-      "loading": "Loading the answers to your request…"
+      "loading": "Loading the answers to your request…",
+      "asked": {
+        "waiting": "{what}: Waiting since {at, date, fullDate}",
+        "received": "{what}: Received {at, date, fullDate}",
+        "declined": "{what}: Declined {at, date, fullDate}"
+      },
+      "credential": "{name}, {issuer}",
+      "credentialConfirmed": "{name}, {issuer} · Confirmed by the issuer"
     },
     "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
@@ -6890,7 +6900,46 @@
       "failed": "We could not load what the candidate told us. Try again.",
       "retry": "Try again",
       "link": "A link",
-      "workSampleFor": "Work sample for {competency}"
+      "workSampleFor": "Work sample for {competency}",
+      "workSampleReviewed": "Work sample · Reviewed: {rating}"
+    },
+    "review": {
+      "open": "Review work sample",
+      "rating": "Rating",
+      "needed": "The job needs level {level} of 5.",
+      "anchor": "The job needs level {level} of 5: {text}",
+      "aiNeverLowers": "Using AI as the task allowed never lowers a rating.",
+      "quote": "Passage you rely on",
+      "quoteHint": "Copy the words from the candidate’s answer.",
+      "quoteError": "Quote words from the candidate’s answer.",
+      "note": "Your note (optional)",
+      "save": "Save review",
+      "saved": "Review saved.",
+      "errors": {
+        "rating": "Choose a rating.",
+        "reviewed": "This work sample was reviewed already.",
+        "failed": "That did not go through. Nothing was saved."
+      }
+    },
+    "credential": {
+      "open": "Record details",
+      "issuer": "Issuer",
+      "provider": "Provider",
+      "name": "Certificate name",
+      "measured": "What it measured",
+      "date": "Date",
+      "verificationUrl": "Issuer’s verification link",
+      "confirmed": "I checked the issuer’s page and it confirms this certificate",
+      "supports": "Claim it supports (optional)",
+      "supportsNone": "No particular claim",
+      "save": "Save details",
+      "saved": "Details saved.",
+      "errors": {
+        "link": "Give the issuer’s https verification link.",
+        "details": "Check the issuer, name, date and link.",
+        "confirmed": "The issuer already confirmed this certificate.",
+        "failed": "That did not go through. Nothing was saved."
+      }
     }
   },
   "aiFeedback": {
@@ -8161,7 +8210,7 @@
       "askTemplate": "To complete your assessment for {jobTitle}, could you share anything that shows the work behind {count, plural, one {this point} other {these points}}?",
       "numbered": "({n}) {text}",
       "quoted": "“{text}”",
-      "close": "A link or file is fine. Please remove anything confidential to your employer.",
+      "close": "A link or file is fine. Please do not send code or documents your employer owns or that are confidential.",
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
       "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
@@ -8337,6 +8386,14 @@
         "failed": "That did not go through. No link was made."
       },
       "replaces": "Sent it already? Choose “I sent it”. Going back and making a new link stops this one working."
+    },
+    "asksFor": {
+      "label": "What to ask for, item {n}",
+      "any": "Any work",
+      "take_home": "Take-home exercise",
+      "test_result": "Test result",
+      "portfolio": "Portfolio",
+      "certificate": "Certificate"
     }
   },
   "portal": {
@@ -8461,7 +8518,9 @@
       "missing": "Answer every question marked Required, then send.",
       "missingOne": "This question is required. Answer it to send.",
       "missingWork": "This task is required. Write an answer, add a file, or tick “I cannot do this”."
-    }
+    },
+    "noProprietary": "Please do not send code or documents your employer owns or that are confidential",
+    "asksFor": "We are asking for: {what}"
   },
   "assistant": {
     "open": "Ask Credalent",
@@ -9453,7 +9512,10 @@
         "portal_submission": "Candidate submission",
         "interview_note": "Interview note",
         "proprietary_code": "Proprietary code",
-        "confidential_material": "Confidential material"
+        "confidential_material": "Confidential material",
+        "assessment": "Assessment",
+        "portfolio": "Portfolio",
+        "certification": "Certificate"
       },
       "errors": {
         "failed": "Nothing was saved. Check your connection and try again.",

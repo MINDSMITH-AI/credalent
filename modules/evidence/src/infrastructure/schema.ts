@@ -5,6 +5,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   foreignKey,
   index,
@@ -27,6 +28,7 @@ import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts'
 import { COMPARISON_METHODS, COMPARISON_OUTCOMES } from '../domain/corroboration.ts';
 import { REFERENCE_ORIGINS, REFERENCE_LEVELS, type ReferenceClaim } from '../domain/reference.ts';
 import { REFERENCE_ROLES, PROVENANCES, SOURCE_KINDS, STRENGTHS } from '../domain/evidence.ts';
+import { ASKS_FOR_KEYS, REVIEW_RATINGS } from '../domain/credentials.ts';
 import { DUPLICATE_RESOLUTIONS } from '../domain/fingerprint.ts';
 import { GAP_KINDS, MAPPING_FAILURE_REASONS, type RunSource, type StoredChange } from '../domain/mapping.ts';
 import { PROFILE_EXPANSION_STATUSES, REPOSITORY_READ_STATUSES, REPOSITORY_VIAS } from '../domain/repository.ts';
@@ -80,7 +82,7 @@ export const source = evidence
       // Must list exactly SOURCE_KINDS (domain/evidence.ts); changing it needs a new migration.
       check(
         'source_kind_check',
-        sql`${t.kind} in ('cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note')`,
+        sql`${t.kind} in ('cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification')`,
       ),
       check('source_url_check', sql`${t.url} is null or ${t.url} like 'https://%'`),
       check('source_text_fingerprint_check', sql`${t.textFingerprint} ~ '^[0-9a-f]{16}$'`),
@@ -542,6 +544,8 @@ export const requestItem = evidence
       claim: text().notNull(),
       // A person's wording of a claim or ask on the draft (AIV-P2-163): the upload page shows it in place of `claim`.
       wording: text(),
+      // What a person asked this claim or ask to be shown with (AIV-P1-561): the answer's source kind follows it.
+      asksFor: text('asks_for', { enum: ASKS_FOR_KEYS }),
     },
     (t) => [
       primaryKey({ name: 'request_item_pkey', columns: [t.workspaceId, t.requestId, t.competencyId] }),
@@ -549,6 +553,11 @@ export const requestItem = evidence
       check(
         'request_item_wording_check',
         sql`${t.wording} is null or (${t.kind} <> 'link' and length(${t.wording}) between 1 and 500 and ${t.wording} = btrim(${t.wording}))`,
+      ),
+      // Must list exactly ASKS_FOR_KEYS (domain/credentials.ts); never on a link item.
+      check(
+        'request_item_asks_for_check',
+        sql`${t.asksFor} is null or (${t.kind} <> 'link' and ${t.asksFor} in ('take_home', 'test_result', 'portfolio', 'certificate'))`,
       ),
       // Must list exactly REQUEST_ITEM_KINDS (domain/request.ts); changing it needs a new migration.
       check('request_item_kind_check', sql`${t.kind} in ('claim', 'ask', 'link')`),
@@ -726,6 +735,8 @@ export const requestQuestionAnswer = evidence
       declined: boolean().notNull().default(false),
       aiUse: text('ai_use'),
       updatedAt: timestamp('updated_at', tz).notNull(),
+      reviewSourceId: uuid('review_source_id'),
+      reviewRating: text('review_rating', { enum: REVIEW_RATINGS }),
     },
     (t) => [
       primaryKey({ name: 'request_question_answer_pkey', columns: [t.workspaceId, t.requestId, t.questionId] }),
@@ -735,6 +746,11 @@ export const requestQuestionAnswer = evidence
         foreignColumns: [requestQuestion.workspaceId, requestQuestion.requestId, requestQuestion.id],
       }).onDelete('cascade'),
       // Mirrors questionAnswerSchema: ANSWER_MAX.work_sample, OPTIONS_MAX, the link's form, DISCLOSURE_MAX.
+      // A person's review of a work sample (AIV-P2-114): the source it made and the rating, both or neither.
+      check(
+        'request_question_answer_review_check',
+        sql`(${t.reviewSourceId} is null) = (${t.reviewRating} is null) and (${t.reviewRating} is null or ${t.reviewRating} in ('not_shown', 'partly_shown', 'clearly_shown', 'strongly_shown'))`,
+      ),
       check('request_question_answer_text_check', sql`${t.text} is null or length(${t.text}) between 1 and 20000`),
       check(
         'request_question_answer_number_check',
@@ -1235,6 +1251,52 @@ export const referenceDetail = evidence
         sql`jsonb_typeof(${t.claims}) = 'array' and jsonb_array_length(${t.claims}) between 1 and 100`,
       ),
       tenantPolicy('reference_detail_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// What a person recorded of a received assessment or certificate (AIV-P1-561): issuer or provider, what it names or
+// measured, its date, and for a certificate the issuer's verification link and who confirmed it there. `supports_item_id`
+// is the one claim the issuer's record supports. Candidate personal data; it goes with its source.
+export const credential = evidence
+  .table(
+    'credential',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      sourceId: uuid('source_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      issuer: text().notNull(),
+      name: text().notNull(),
+      awardedOn: date('awarded_on'),
+      verificationUrl: text('verification_url'),
+      confirmedBy: uuid('confirmed_by'),
+      confirmedAt: timestamp('confirmed_at', tz),
+      supportsItemId: uuid('supports_item_id'),
+      recordedAt: timestamp('recorded_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'credential_pkey', columns: [t.workspaceId, t.sourceId] }),
+      foreignKey({
+        name: 'credential_source_fk',
+        columns: [t.workspaceId, t.sourceId, t.candidateId],
+        foreignColumns: [source.workspaceId, source.id, source.candidateId],
+      })
+        .onDelete('cascade')
+        .onUpdate('cascade'),
+      check(
+        'credential_text_check',
+        sql`length(${t.issuer}) between 1 and 200 and length(${t.name}) between 1 and 200`,
+      ),
+      check(
+        'credential_url_check',
+        sql`${t.verificationUrl} is null or (length(${t.verificationUrl}) <= 2048 and ${t.verificationUrl} ~ '^https://')`,
+      ),
+      // SAFETY: confirmed only with the issuer's page it was checked on, by a named person (AGENTS.md 1.6).
+      check(
+        'credential_confirmed_check',
+        sql`(${t.confirmedAt} is null) = (${t.confirmedBy} is null) and (${t.confirmedAt} is null or ${t.verificationUrl} is not null)`,
+      ),
+      tenantPolicy('credential_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();
