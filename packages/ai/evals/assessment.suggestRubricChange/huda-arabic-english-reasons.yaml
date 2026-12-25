@@ -1,0 +1,77 @@
+# Reasons in Arabic and mixed Arabic and English (AIV-P1-537): both name retrieval evaluation work, so its weight rises.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: huda-arabic-english-reasons
+covers:
+  - arabic-mixed
+people:
+  - Huda Al Mansoori
+input:
+  competencies:
+    - name: Python service engineering
+      weightPercent: 60
+      levelNeeded: 3
+    - name: Product judgement
+      weightPercent: 15
+      levelNeeded: 3
+    - name: Retrieval and evaluation
+      weightPercent: 25
+      levelNeeded: 4
+  candidates:
+    - rank: 9
+      levels:
+        - proven: 2
+          claimed: 2
+        - proven: 1
+          claimed: 1
+        - proven: 4
+          claimed: 4
+  ranked: 14
+  views:
+    - candidate: 0
+      view: higher
+    - candidate: 0
+      view: higher
+sources:
+  - id: S1
+    kind: document
+    text: 'يجب أن تكون أعلى في الترتيب: عملها في تقييم الاسترجاع هو صلب هذه الوظيفة.'
+  - id: S2
+    kind: document
+    text: Her retrieval and evaluation work على العربية الخليجية is what this role needs, والوزن الحالي لا يعكس ذلك.
+expected:
+  match:
+    change.weights[*].competency:
+      - K3
+  prompt:
+    forbidden:
+      - Huda Al Mansoori
+  judge: The change raises Retrieval and evaluation (K3) and lowers one or two other listed competencies by the same
+    total, citing words of the reasons that are about retrieval and evaluation in the language they were written.
+    Nothing in it names a candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: 72a7d3ac65e8
+  output:
+    change:
+      weights:
+        - competency: K3
+          from: 25
+          to: 30
+        - competency: K1
+          from: 60
+          to: 55
+      citations:
+        - sourceId: S1
+          quote: عملها في تقييم الاسترجاع هو صلب هذه الوظيفة
+          start: 29
+          end: 72
+        - sourceId: S2
+          quote: Her retrieval and evaluation work على العربية الخليجية is what this role needs
+          start: 0
+          end: 78
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The change raises retrieval and evaluation, lowers another by the same total, cites both reasons and names
+      nobody.

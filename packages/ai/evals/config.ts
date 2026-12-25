@@ -608,14 +608,20 @@ export const liveTokenCap = 300_000;
  * "Token budget spent" line names it). Re-measure with `pnpm ai:eval --live --task <task>` when a ticket adds cases.
  */
 export const liveTaskTokenCap: Record<string, number> = {
-  'assessment.compareTradeoffs': 15_000, // 11,331
-  'assessment.draftCalibration': 20_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
-  'assessment.explainRanking': 30_000, // 23,861
-  'assessment.suggestRubricChange': 15_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
-  'assessment.suggestQuestions': 50_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
+  // AIV-P1-537 adds 7 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.compareTradeoffs': 55_000, // 11,331
+  // AIV-P1-537 adds 9 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.draftCalibration': 50_000, // 14,588 (AIV-P2-142, the most of six live runs on @2)
+  // AIV-P1-537 adds 9 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.explainRanking': 65_000, // 23,861
+  // AIV-P1-537 adds 5 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.suggestRubricChange': 40_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
+  // AIV-P1-537 adds 6 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'assessment.suggestQuestions': 75_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
-  'decisions.summariseMember': 95_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
+  // AIV-P1-537 adds 9 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
+  'decisions.summariseMember': 130_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
   'evidence.compareExcerpts': 15_000, // 9,946
   'evidence.draftRequest': 40_000, // 31,338
   'evidence.firstPass': 25_000, // 19,626 (AIV-P1-020, one run)

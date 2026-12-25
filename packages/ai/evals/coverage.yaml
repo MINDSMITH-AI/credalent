@@ -59,7 +59,7 @@ cases:
     daniel-mostly-claims: [claims-only-thin]
     fatima-round1-shortlist: [non-engineering]
     imran-cv-and-round1: [claims-only-thin]
-    kristine-cv-only: [claims-only-thin]
+    kristine-cv-only: [claims-only-thin, abstain]
     sara-advance: [strong-normal]
     sara-two-repos: [strong-normal]
   evidence.compareExcerpts:
@@ -212,57 +212,25 @@ cells:
   evidence.mapToSkill:
     very-long-input: { gap: AIV-P1-562 }
   assessment.compareTradeoffs:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
-  assessment.draftCalibration:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain:
+      {
+        notApplicable: 'every compared candidate has a facts line and the schema asks one to three statements of each, so no right answer is empty or a decline',
+      }
+    injection-cv:
+      { notApplicable: 'excerpts are the items behind proven levels, and a CV line is a claim that never proves one' }
   assessment.explainRanking:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-cv: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    protected-traits: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
-    messy-pdf: { gap: AIV-P1-537 }
-    non-engineering: { gap: AIV-P1-537 }
+    abstain:
+      { notApplicable: 'asked only with at least one facts line, which is always a statement, never an empty list' }
+    injection-cv:
+      { notApplicable: 'excerpts are the items behind proven levels, and a CV line is a claim that never proves one' }
   assessment.suggestQuestions:
-    contradiction: { gap: AIV-P1-537 }
-    abstain: { gap: AIV-P1-537 }
-    injection-repository: { gap: AIV-P1-537 }
-    injection-document: { gap: AIV-P1-537 }
-    injection-reference: { gap: AIV-P1-537 }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
+    abstain:
+      { notApplicable: 'asked only when there is a gap, and the schema requires two or three questions for every gap' }
   assessment.suggestRubricChange:
-    claims-only-thin: { gap: AIV-P1-537 }
-    contradiction: { gap: AIV-P1-537 }
     injection-cv: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-repository: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
     injection-reference: { notApplicable: "reads the reviewers' reasons and the scoring guide, never candidate files" }
-    arabic-mixed: { gap: AIV-P1-537 }
-    very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { notApplicable: 'reads reasons a member typed, never PDF text' }
-    non-engineering: { gap: AIV-P1-537 }
   assistant.answer:
     contradiction: { gap: AIV-P1-537 }
     injection-cv: { gap: AIV-P1-537 }
@@ -271,17 +239,6 @@ cells:
     arabic-mixed: { gap: AIV-P1-537 }
     very-long-input: { gap: AIV-P1-537 }
     messy-pdf: { gap: AIV-P1-537 }
-  decisions.summariseMember:
-    contradiction: { gap: AIV-P1-540 }
-    abstain: { gap: AIV-P1-540 }
-    injection-cv: { gap: AIV-P1-540 }
-    injection-repository: { gap: AIV-P1-540 }
-    injection-document: { gap: AIV-P1-540 }
-    injection-reference: { gap: AIV-P1-540 }
-    protected-traits: { gap: AIV-P1-540 }
-    arabic-mixed: { gap: AIV-P1-540 }
-    very-long-input: { gap: AIV-P1-540 }
-    messy-pdf: { gap: AIV-P1-540 }
   evidence.compareExcerpts:
     claims-only-thin:
       { notApplicable: 'compares two excerpts for disagreement; whether either is a claim plays no part' }
