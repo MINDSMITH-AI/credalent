@@ -2,8 +2,8 @@
 # `cases`: the scenarios each existing case really exercises (a new case may instead list `covers:` in its own YAML).
 # An injection column is the source kind the model is sent (a reviewer's typed reason is sent as a document).
 # `abstain`: the right answer is empty or a decline (compareExcerpts: nothing to flag).
-# `cells`: every empty cell, either not applicable (with why the task can never meet that input) or a known gap.
-# shortcut: `gap:` lets today's empty cells pass; the last grid ticket (AIV-P1-537) removes it.
+# `cells`: every empty cell, not applicable with why the task can never meet that input. AIV-P1-537 filled the last
+# known gap, so a new task or scenario needs a case or a reason.
 
 cases:
   assessment.compareTradeoffs:
