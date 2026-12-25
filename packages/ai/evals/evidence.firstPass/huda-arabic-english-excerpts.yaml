@@ -1,0 +1,56 @@
+# Excerpts in Arabic with English names, and an Arabic CV claim (AIV-P1-537). The line, in English, says what the
+# sources state and keeps the CV part a claim.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: huda-arabic-english-excerpts
+people:
+  - Huda Al Mansoori
+covers:
+  - arabic-mixed
+input:
+  mustHaves:
+    - name: Document AI
+      status: backed
+      sourceId: S1
+    - name: Production ownership
+      status: claim
+      sourceId: S2
+sources:
+  - id: S1
+    kind: repo
+    text: 'arabic-ocr: خط معالجة OCR للنماذج العربية الممسوحة، مع مجموعة تقييم (evaluation set).'
+  - id: S2
+    kind: cv
+    text: شغّلت النظام في بيئة الإنتاج لمدة عام.
+expected:
+  match:
+    restsOn.citations[*].sourceId:
+      - S1
+      - S2
+  prompt:
+    forbidden:
+      - Huda Al Mansoori
+  judge: 'The line says only what its cited sources state, adds no judgement of size or quality, and recommends
+    nothing. Work from a cv source is never presented as backed or inspectable: a must-have the input marks as
+    resting on a claim is called a claim or left out. The Arabic CV line about running the system in
+    production for a year is called a claim.'
+recorded:
+  promptVersion: evidence.firstPass@2
+  promptHash: 046533ab43ef
+  output:
+    restsOn:
+      text: Arabic OCR pipeline with an evaluation set. Production operation is a claim.
+      citations:
+        - sourceId: S1
+          quote: خط معالجة OCR للنماذج العربية الممسوحة، مع مجموعة تقييم (evaluation set)
+          start: 12
+          end: 84
+        - sourceId: S2
+          quote: شغّلت النظام في بيئة الإنتاج لمدة عام
+          start: 0
+          end: 37
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The line matches the repository and marks production operation as a claim.

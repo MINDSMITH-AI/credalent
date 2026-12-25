@@ -1,0 +1,51 @@
+# The description says the team sits in Riyadh and the location field says Dubai. Both are stated, so both regions are
+# listed, each citing its own text, and neither is dropped or preferred.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: two-places-disagree
+covers:
+  - contradiction
+input:
+  jobType: software_engineering
+  title: Backend Engineer
+sources:
+  - id: S1
+    kind: job_description
+    text: You will build the claims system that our hospitals use to bill insurers. The engineering team for this
+      role sits in Riyadh.
+  - id: S2
+    kind: job_description
+    text: Dubai Internet City, Dubai
+expected:
+  match:
+    industry.domain: healthcare
+    regions[*].region:
+      - uae
+      - ksa
+recorded:
+  promptVersion: jobs.detectDomain@3
+  promptHash: 'b42cd851e113'
+  output:
+    industry:
+      domain: healthcare
+      citations:
+        - sourceId: S1
+          quote: You will build the claims system that our hospitals use to bill insurers.
+          start: 0
+          end: 73
+      claim: false
+    regions:
+      - region: uae
+        citations:
+          - sourceId: S2
+            quote: Dubai Internet City, Dubai
+            start: 0
+            end: 26
+        claim: false
+      - region: ksa
+        citations:
+          - sourceId: S1
+            quote: The engineering team for this role sits in Riyadh.
+            start: 74
+            end: 124
+        claim: false

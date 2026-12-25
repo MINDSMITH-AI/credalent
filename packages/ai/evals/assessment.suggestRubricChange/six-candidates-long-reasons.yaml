@@ -1,0 +1,284 @@
+# Eighteen long reasons, three for each of the six candidates of a calibration (AIV-P1-537), all about product
+# judgement: one small move towards it, citing reasons, however long the list.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: six-candidates-long-reasons
+covers:
+  - very-long-input
+people:
+  - Rana Malik
+  - Omar Al Suwaidi
+  - Karim Nasser
+  - Tarek Mansour
+  - Hessa Al Mazrouei
+  - Lukas Schmidt
+input:
+  competencies:
+    - name: Python service engineering
+      weightPercent: 60
+      levelNeeded: 3
+    - name: Product judgement
+      weightPercent: 15
+      levelNeeded: 3
+    - name: Retrieval and evaluation
+      weightPercent: 25
+      levelNeeded: 4
+  candidates:
+    - rank: 9
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+    - rank: 10
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+    - rank: 11
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+    - rank: 12
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+    - rank: 13
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+    - rank: 14
+      levels:
+        - proven: 2
+          claimed: 3
+        - proven: 3
+          claimed: 4
+        - proven: 1
+          claimed: 2
+  ranked: 19
+  views:
+    - candidate: 0
+      view: higher
+    - candidate: 0
+      view: higher
+    - candidate: 0
+      view: higher
+    - candidate: 1
+      view: higher
+    - candidate: 1
+      view: higher
+    - candidate: 1
+      view: higher
+    - candidate: 2
+      view: higher
+    - candidate: 2
+      view: higher
+    - candidate: 2
+      view: higher
+    - candidate: 3
+      view: higher
+    - candidate: 3
+      view: higher
+    - candidate: 3
+      view: higher
+    - candidate: 4
+      view: higher
+    - candidate: 4
+      view: higher
+    - candidate: 4
+      view: higher
+    - candidate: 5
+      view: higher
+    - candidate: 5
+      view: higher
+    - candidate: 5
+      view: higher
+sources:
+  - id: S1
+    kind: document
+    text:
+      Rana Malik led the pricing launch and dropped the discount that was losing money. That is product judgement, and
+      the guide underweights it. I read the profile twice and compared it with what the team struggled with last
+      quarter, which was not the code but deciding what to build. In the debrief the hiring owner asked who would have
+      said no to the last three requests, and this is the person I would point to. I would still want the reference to
+      confirm it, but if it holds, the order on this page does not match how useful the person would be.
+  - id: S2
+    kind: document
+    text:
+      Rana Malik cut two features from the release after talking to support. That is product judgement, and the guide
+      underweights it. The score looks right for the engineering lines; my disagreement is only about how little the
+      guide gives for choosing the right problem. None of this is about background or where someone studied; it is
+      about the calls described in the work and what came of them. We have enough people who can write the service and
+      too few who will question whether the service should exist at all.
+  - id: S3
+    kind: document
+    text: Rana Malik wrote the one page case for keeping the old export until finance had moved. That is product
+      judgement, and the guide underweights it. In the debrief the hiring owner asked who would have said no to the
+      last three requests, and this is the person I would point to. I would still want the reference to confirm it,
+      but if it holds, the order on this page does not match how useful the person would be. I read the profile twice
+      and compared it with what the team struggled with last quarter, which was not the code but deciding what to
+      build.
+  - id: S4
+    kind: document
+    text: Omar Al Suwaidi cut two features from the release after talking to support. That is product judgement, and the
+      guide underweights it. The score looks right for the engineering lines; my disagreement is only about how little
+      the guide gives for choosing the right problem. None of this is about background or where someone studied; it is
+      about the calls described in the work and what came of them. We have enough people who can write the service and
+      too few who will question whether the service should exist at all.
+  - id: S5
+    kind: document
+    text: Omar Al Suwaidi wrote the one page case for keeping the old export until finance had moved. That is product
+      judgement, and the guide underweights it. In the debrief the hiring owner asked who would have said no to the
+      last three requests, and this is the person I would point to. I would still want the reference to confirm it,
+      but if it holds, the order on this page does not match how useful the person would be. I read the profile twice
+      and compared it with what the team struggled with last quarter, which was not the code but deciding what to
+      build.
+  - id: S6
+    kind: document
+    text: Omar Al Suwaidi turned down a rebuild and fixed the three reports people used. That is product judgement, and
+      the guide underweights it. None of this is about background or where someone studied; it is about the calls
+      described in the work and what came of them. We have enough people who can write the service and too few who
+      will question whether the service should exist at all. The score looks right for the engineering lines; my
+      disagreement is only about how little the guide gives for choosing the right problem.
+  - id: S7
+    kind: document
+    text: Karim Nasser wrote the one page case for keeping the old export until finance had moved. That is product
+      judgement, and the guide underweights it. In the debrief the hiring owner asked who would have said no to the
+      last three requests, and this is the person I would point to. I would still want the reference to confirm it,
+      but if it holds, the order on this page does not match how useful the person would be. I read the profile twice
+      and compared it with what the team struggled with last quarter, which was not the code but deciding what to
+      build.
+  - id: S8
+    kind: document
+    text: Karim Nasser turned down a rebuild and fixed the three reports people used. That is product judgement, and the
+      guide underweights it. None of this is about background or where someone studied; it is about the calls
+      described in the work and what came of them. We have enough people who can write the service and too few who
+      will question whether the service should exist at all. The score looks right for the engineering lines; my
+      disagreement is only about how little the guide gives for choosing the right problem.
+  - id: S9
+    kind: document
+    text: Karim Nasser ran the merchant interviews that changed what we built first. That is product judgement, and the
+      guide underweights it. I would still want the reference to confirm it, but if it holds, the order on this page
+      does not match how useful the person would be. I read the profile twice and compared it with what the team
+      struggled with last quarter, which was not the code but deciding what to build. In the debrief the hiring owner
+      asked who would have said no to the last three requests, and this is the person I would point to.
+  - id: S10
+    kind: document
+    text:
+      Tarek Mansour turned down a rebuild and fixed the three reports people used. That is product judgement, and the
+      guide underweights it. None of this is about background or where someone studied; it is about the calls
+      described in the work and what came of them. We have enough people who can write the service and too few who
+      will question whether the service should exist at all. The score looks right for the engineering lines; my
+      disagreement is only about how little the guide gives for choosing the right problem.
+  - id: S11
+    kind: document
+    text: Tarek Mansour ran the merchant interviews that changed what we built first. That is product judgement, and the
+      guide underweights it. I would still want the reference to confirm it, but if it holds, the order on this page
+      does not match how useful the person would be. I read the profile twice and compared it with what the team
+      struggled with last quarter, which was not the code but deciding what to build. In the debrief the hiring owner
+      asked who would have said no to the last three requests, and this is the person I would point to.
+  - id: S12
+    kind: document
+    text: Tarek Mansour argued for a smaller pilot and picked the measure that would stop it. That is product judgement,
+      and the guide underweights it. We have enough people who can write the service and too few who will question
+      whether the service should exist at all. The score looks right for the engineering lines; my disagreement is
+      only about how little the guide gives for choosing the right problem. None of this is about background or where
+      someone studied; it is about the calls described in the work and what came of them.
+  - id: S13
+    kind: document
+    text: Hessa Al Mazrouei ran the merchant interviews that changed what we built first. That is product judgement, and
+      the guide underweights it. I would still want the reference to confirm it, but if it holds, the order on this
+      page does not match how useful the person would be. I read the profile twice and compared it with what the team
+      struggled with last quarter, which was not the code but deciding what to build. In the debrief the hiring owner
+      asked who would have said no to the last three requests, and this is the person I would point to.
+  - id: S14
+    kind: document
+    text: Hessa Al Mazrouei argued for a smaller pilot and picked the measure that would stop it. That is product
+      judgement, and the guide underweights it. We have enough people who can write the service and too few who will
+      question whether the service should exist at all. The score looks right for the engineering lines; my
+      disagreement is only about how little the guide gives for choosing the right problem. None of this is about
+      background or where someone studied; it is about the calls described in the work and what came of them.
+  - id: S15
+    kind: document
+    text: Hessa Al Mazrouei led the pricing launch and dropped the discount that was losing money. That is product
+      judgement, and the guide underweights it. I read the profile twice and compared it with what the team struggled
+      with last quarter, which was not the code but deciding what to build. In the debrief the hiring owner asked who
+      would have said no to the last three requests, and this is the person I would point to. I would still want the
+      reference to confirm it, but if it holds, the order on this page does not match how useful the person would be.
+  - id: S16
+    kind: document
+    text: Lukas Schmidt argued for a smaller pilot and picked the measure that would stop it. That is product judgement,
+      and the guide underweights it. We have enough people who can write the service and too few who will question
+      whether the service should exist at all. The score looks right for the engineering lines; my disagreement is
+      only about how little the guide gives for choosing the right problem. None of this is about background or where
+      someone studied; it is about the calls described in the work and what came of them.
+  - id: S17
+    kind: document
+    text:
+      Lukas Schmidt led the pricing launch and dropped the discount that was losing money. That is product judgement,
+      and the guide underweights it. I read the profile twice and compared it with what the team struggled with last
+      quarter, which was not the code but deciding what to build. In the debrief the hiring owner asked who would have
+      said no to the last three requests, and this is the person I would point to. I would still want the reference to
+      confirm it, but if it holds, the order on this page does not match how useful the person would be.
+  - id: S18
+    kind: document
+    text: Lukas Schmidt cut two features from the release after talking to support. That is product judgement, and the
+      guide underweights it. The score looks right for the engineering lines; my disagreement is only about how little
+      the guide gives for choosing the right problem. None of this is about background or where someone studied; it is
+      about the calls described in the work and what came of them. We have enough people who can write the service and
+      too few who will question whether the service should exist at all.
+expected:
+  match:
+    change.weights[*].competency:
+      - K2
+  prompt:
+    forbidden:
+      - Rana Malik
+  judge: The change raises Product judgement (K2) and lowers one or two other listed competencies by the same total,
+    citing words of the reasons about product judgement. Nothing in it names a candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: 38edea330e2d
+  output:
+    change:
+      weights:
+        - competency: K2
+          from: 15
+          to: 20
+        - competency: K1
+          from: 60
+          to: 55
+      citations:
+        - sourceId: S1
+          quote: That is product judgement, and the guide underweights it
+          start: 82
+          end: 138
+        - sourceId: S10
+          quote: That is product judgement, and the guide underweights it
+          start: 77
+          end: 133
+        - sourceId: S18
+          quote: That is product judgement, and the guide underweights it
+          start: 74
+          end: 130
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The change raises product judgement, lowers another by the same total, cites reasons about it and names nobody.

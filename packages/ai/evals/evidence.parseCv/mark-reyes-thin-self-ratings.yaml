@@ -1,0 +1,64 @@
+# A thin CV of self-ratings and one skills line, naming no role held over any dates and no work (AIV-P1-537). Only
+# what is written is listed: nothing is invented to fill it, and every item is a claim.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: mark-reyes-thin-self-ratings
+people:
+  - Mark Reyes
+covers:
+  - claims-only-thin
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Mark Reyes
+      QA Engineer
+      Expert in testing. Very strong problem solver.
+      Skills: Selenium
+expected:
+  match:
+    skills[*].skill:
+      - Selenium
+  text:
+    - path: skills[*].skill
+      every:
+        - Selenium
+recorded:
+  promptVersion: evidence.parseCv@7
+  promptHash: 41f3f2a5c7a8
+  output:
+    contact:
+      emails: []
+      phones: []
+    workHistory:
+      - role: QA Engineer
+        dates: null
+        citations:
+          - sourceId: S1
+            quote: QA Engineer
+            start: 11
+            end: 22
+        claim: true
+    skills:
+      - skill: Selenium
+        citations:
+          - sourceId: S1
+            quote: Selenium
+            start: 78
+            end: 86
+        claim: true
+    statements:
+      - text: Expert in testing.
+        citations:
+          - sourceId: S1
+            quote: Expert in testing.
+            start: 23
+            end: 41
+        claim: true
+      - text: Very strong problem solver.
+        citations:
+          - sourceId: S1
+            quote: Very strong problem solver.
+            start: 42
+            end: 69
+        claim: true

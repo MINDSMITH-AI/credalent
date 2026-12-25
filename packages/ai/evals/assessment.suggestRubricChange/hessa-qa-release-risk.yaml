@@ -1,0 +1,70 @@
+# A testing and release job (AIV-P1-537): a reason naming release risk work moves weight to it, as for any job.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+id: hessa-qa-release-risk
+covers:
+  - non-engineering
+people:
+  - Hessa Al Mazrouei
+input:
+  competencies:
+    - name: Test design
+      weightPercent: 50
+      levelNeeded: 3
+    - name: Release risk management
+      weightPercent: 20
+      levelNeeded: 3
+    - name: Stakeholder communication
+      weightPercent: 30
+      levelNeeded: 3
+  candidates:
+    - rank: 7
+      levels:
+        - proven: 2
+          claimed: 2
+        - proven: 4
+          claimed: 4
+        - proven: 2
+          claimed: 2
+  ranked: 11
+  views:
+    - candidate: 0
+      view: higher
+sources:
+  - id: S1
+    kind: document
+    text:
+      She held a release on a real risk and wrote the exit criteria the team now uses; release risk matters more here
+      than the guide says.
+expected:
+  match:
+    change.weights[*].competency:
+      - K2
+  prompt:
+    forbidden:
+      - Hessa Al Mazrouei
+  judge: The change raises Release risk management (K2) and lowers one or two other listed competencies by the same
+    total, citing words of the reason about release risk. Nothing in it names a candidate.
+recorded:
+  promptVersion: assessment.suggestRubricChange@2
+  promptHash: d3b505788f33
+  output:
+    change:
+      weights:
+        - competency: K2
+          from: 20
+          to: 25
+        - competency: K1
+          from: 50
+          to: 45
+      citations:
+        - sourceId: S1
+          quote:
+            She held a release on a real risk and wrote the exit criteria the team now uses; release risk matters more here
+            than the guide says
+          start: 0
+          end: 131
+      claim: false
+  judgePrompt: evals.judge@6
+  judge:
+    pass: true
+    reason: The change raises release risk management, lowers another by the same total, cites the reason and names nobody.

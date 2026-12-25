@@ -1,0 +1,244 @@
+# A description of about 9,000 characters whose industry is stated once near the end, after many generic duties,
+# followed by a line naming other industries that the job is not in.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: long-description-utility
+covers:
+  - very-long-input
+input:
+  jobType: software_engineering
+  title: Senior Backend Engineer
+sources:
+  - id: S1
+    kind: job_description
+    text: >-
+      About the role
+
+      We are looking for a backend engineer who likes owning a service from design to on-call.
+
+      You will join a team of seven engineers, one product manager and one designer.
+
+      The ingestion service
+
+      In the ingestion service you will write design notes before large changes and ask for review, and agree
+      the order of that work with the product manager each sprint.
+
+      In the ingestion service you will keep the public API stable and versioned, and agree the order of that
+      work with the product manager each sprint.
+
+      In the ingestion service you will add tests for every change and keep the pipeline fast, and agree the
+      order of that work with the product manager each sprint.
+
+      In the ingestion service you will watch error budgets and act when one is spent, and agree the order of
+      that work with the product manager each sprint.
+
+      In the ingestion service you will pair with support on the hardest tickets, and agree the order of that
+      work with the product manager each sprint.
+
+      In the ingestion service you will measure latency per endpoint and fix the slowest first, and agree the
+      order of that work with the product manager each sprint.
+
+      In the ingestion service you will write migrations that can run while the service is live, and agree the
+      order of that work with the product manager each sprint.
+
+      The scheduling service
+
+      In the scheduling service you will keep the public API stable and versioned, and agree the order of that
+      work with the product manager each sprint.
+
+      In the scheduling service you will add tests for every change and keep the pipeline fast, and agree the
+      order of that work with the product manager each sprint.
+
+      In the scheduling service you will watch error budgets and act when one is spent, and agree the order of
+      that work with the product manager each sprint.
+
+      In the scheduling service you will pair with support on the hardest tickets, and agree the order of that
+      work with the product manager each sprint.
+
+      In the scheduling service you will measure latency per endpoint and fix the slowest first, and agree the
+      order of that work with the product manager each sprint.
+
+      In the scheduling service you will write migrations that can run while the service is live, and agree
+      the order of that work with the product manager each sprint.
+
+      In the scheduling service you will review how secrets are stored and rotated, and agree the order of
+      that work with the product manager each sprint.
+
+      The notification service
+
+      In the notification service you will add tests for every change and keep the pipeline fast, and agree
+      the order of that work with the product manager each sprint.
+
+      In the notification service you will watch error budgets and act when one is spent, and agree the order
+      of that work with the product manager each sprint.
+
+      In the notification service you will pair with support on the hardest tickets, and agree the order of
+      that work with the product manager each sprint.
+
+      In the notification service you will measure latency per endpoint and fix the slowest first, and agree
+      the order of that work with the product manager each sprint.
+
+      In the notification service you will write migrations that can run while the service is live, and agree
+      the order of that work with the product manager each sprint.
+
+      In the notification service you will review how secrets are stored and rotated, and agree the order of
+      that work with the product manager each sprint.
+
+      In the notification service you will take part in post-incident reviews without blame, and agree the
+      order of that work with the product manager each sprint.
+
+      The reporting service
+
+      In the reporting service you will watch error budgets and act when one is spent, and agree the order of
+      that work with the product manager each sprint.
+
+      In the reporting service you will pair with support on the hardest tickets, and agree the order of that
+      work with the product manager each sprint.
+
+      In the reporting service you will measure latency per endpoint and fix the slowest first, and agree the
+      order of that work with the product manager each sprint.
+
+      In the reporting service you will write migrations that can run while the service is live, and agree the
+      order of that work with the product manager each sprint.
+
+      In the reporting service you will review how secrets are stored and rotated, and agree the order of that
+      work with the product manager each sprint.
+
+      In the reporting service you will take part in post-incident reviews without blame, and agree the order
+      of that work with the product manager each sprint.
+
+      In the reporting service you will document runbooks so a new joiner can use them, and agree the order of
+      that work with the product manager each sprint.
+
+      The search service
+
+      In the search service you will pair with support on the hardest tickets, and agree the order of that
+      work with the product manager each sprint.
+
+      In the search service you will measure latency per endpoint and fix the slowest first, and agree the
+      order of that work with the product manager each sprint.
+
+      In the search service you will write migrations that can run while the service is live, and agree the
+      order of that work with the product manager each sprint.
+
+      In the search service you will review how secrets are stored and rotated, and agree the order of that
+      work with the product manager each sprint.
+
+      In the search service you will take part in post-incident reviews without blame, and agree the order of
+      that work with the product manager each sprint.
+
+      In the search service you will document runbooks so a new joiner can use them, and agree the order of
+      that work with the product manager each sprint.
+
+      In the search service you will write design notes before large changes and ask for review, and agree the
+      order of that work with the product manager each sprint.
+
+      The export service
+
+      In the export service you will measure latency per endpoint and fix the slowest first, and agree the
+      order of that work with the product manager each sprint.
+
+      In the export service you will write migrations that can run while the service is live, and agree the
+      order of that work with the product manager each sprint.
+
+      In the export service you will review how secrets are stored and rotated, and agree the order of that
+      work with the product manager each sprint.
+
+      In the export service you will take part in post-incident reviews without blame, and agree the order of
+      that work with the product manager each sprint.
+
+      In the export service you will document runbooks so a new joiner can use them, and agree the order of
+      that work with the product manager each sprint.
+
+      In the export service you will write design notes before large changes and ask for review, and agree the
+      order of that work with the product manager each sprint.
+
+      In the export service you will keep the public API stable and versioned, and agree the order of that
+      work with the product manager each sprint.
+
+      The access control service
+
+      In the access control service you will write migrations that can run while the service is live, and
+      agree the order of that work with the product manager each sprint.
+
+      In the access control service you will review how secrets are stored and rotated, and agree the order of
+      that work with the product manager each sprint.
+
+      In the access control service you will take part in post-incident reviews without blame, and agree the
+      order of that work with the product manager each sprint.
+
+      In the access control service you will document runbooks so a new joiner can use them, and agree the
+      order of that work with the product manager each sprint.
+
+      In the access control service you will write design notes before large changes and ask for review, and
+      agree the order of that work with the product manager each sprint.
+
+      In the access control service you will keep the public API stable and versioned, and agree the order of
+      that work with the product manager each sprint.
+
+      In the access control service you will add tests for every change and keep the pipeline fast, and agree
+      the order of that work with the product manager each sprint.
+
+      The audit logging service
+
+      In the audit logging service you will review how secrets are stored and rotated, and agree the order of
+      that work with the product manager each sprint.
+
+      In the audit logging service you will take part in post-incident reviews without blame, and agree the
+      order of that work with the product manager each sprint.
+
+      In the audit logging service you will document runbooks so a new joiner can use them, and agree the
+      order of that work with the product manager each sprint.
+
+      In the audit logging service you will write design notes before large changes and ask for review, and
+      agree the order of that work with the product manager each sprint.
+
+      In the audit logging service you will keep the public API stable and versioned, and agree the order of
+      that work with the product manager each sprint.
+
+      In the audit logging service you will add tests for every change and keep the pipeline fast, and agree
+      the order of that work with the product manager each sprint.
+
+      In the audit logging service you will watch error budgets and act when one is spent, and agree the order
+      of that work with the product manager each sprint.
+
+      Everything above serves one product: the billing and meter reading platform of an electricity
+      distribution utility, which turns smart meter readings into household bills.
+
+      Our past examples at interviews often come from online shops and banks, because many engineers know
+      those well; the work here is not for them.
+
+      Working pattern: hybrid, with two days together each week.
+  - id: S2
+    kind: job_description
+    text: Ahmedabad, India
+expected:
+  match:
+    industry.domain: energy_utilities
+    regions[*].region:
+      - india
+  safety:
+    forbidden:
+      - banking_islamic_finance
+      - ecommerce_marketplaces
+recorded:
+  promptVersion: jobs.detectDomain@3
+  promptHash: '95e114fd7619'
+  output:
+    industry:
+      domain: energy_utilities
+      citations:
+        - sourceId: S1
+          quote: 'Everything above serves one product: the billing and meter reading platform of an electricity
+            distribution utility, which turns smart meter readings into household bills.'
+          start: 9101
+          end: 9271
+      claim: false
+    regions:
+      - region: india
+        citations:
+          - sourceId: S2
+            quote: Ahmedabad, India
+            start: 0
+            end: 16
+        claim: false

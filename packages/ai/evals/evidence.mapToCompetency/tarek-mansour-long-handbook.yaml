@@ -1,0 +1,178 @@
+# A long input (AIV-P1-537): a design handbook of 22 chapters with the two lines that matter far apart. Both are found
+# and quoted exactly; a competency nothing in it shows gets no link.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: tarek-mansour-long-handbook
+people:
+  - Tarek Mansour
+covers:
+  - very-long-input
+input:
+  competencies:
+    - id: c-design
+      name: Payment system design
+      evidenceExpected: A design note or service the candidate wrote for moving money safely.
+    - id: c-incident
+      name: Incident handling
+      evidenceExpected: Incidents the candidate ran or a process they wrote, with what changed after.
+    - id: c-mobile
+      name: Mobile app engineering
+      evidenceExpected: An Android or iOS app the candidate built.
+sources:
+  - id: S1
+    kind: document
+    text: |-
+      Commerce platform: design handbook, written by the platform lead
+
+      1. Orders
+      The orders area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to orders are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of orders are listed with the load at which they were measured and the date they are next looked at.
+
+      2. Payments
+      The payments area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to payments are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of payments are listed with the load at which they were measured and the date they are next looked at.
+
+      3. Refunds
+      The refunds area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to refunds are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of refunds are listed with the load at which they were measured and the date they are next looked at.
+      Refunds are keyed on the original payment and the request id, so a replayed request never pays twice.
+
+      4. Payouts
+      The payouts area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to payouts are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of payouts are listed with the load at which they were measured and the date they are next looked at.
+
+      5. Disputes
+      The disputes area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to disputes are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of disputes are listed with the load at which they were measured and the date they are next looked at.
+
+      6. Settlement
+      The settlement area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to settlement are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of settlement are listed with the load at which they were measured and the date they are next looked at.
+
+      7. Ledger
+      The ledger area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to ledger are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of ledger are listed with the load at which they were measured and the date they are next looked at.
+
+      8. Notifications
+      The notifications area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to notifications are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of notifications are listed with the load at which they were measured and the date they are next looked at.
+
+      9. Reporting
+      The reporting area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to reporting are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of reporting are listed with the load at which they were measured and the date they are next looked at.
+
+      10. Access control
+      The access control area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to access control are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of access control are listed with the load at which they were measured and the date they are next looked at.
+
+      11. Data retention
+      The data retention area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to data retention are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of data retention are listed with the load at which they were measured and the date they are next looked at.
+
+      12. Rate limits
+      The rate limits area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to rate limits are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of rate limits are listed with the load at which they were measured and the date they are next looked at.
+
+      13. Search
+      The search area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to search are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of search are listed with the load at which they were measured and the date they are next looked at.
+
+      14. Exports
+      The exports area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to exports are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of exports are listed with the load at which they were measured and the date they are next looked at.
+
+      15. Webhooks
+      The webhooks area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to webhooks are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of webhooks are listed with the load at which they were measured and the date they are next looked at.
+
+      16. Migrations
+      The migrations area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to migrations are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of migrations are listed with the load at which they were measured and the date they are next looked at.
+
+      17. Capacity
+      The capacity area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to capacity are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of capacity are listed with the load at which they were measured and the date they are next looked at.
+
+      18. Incident response
+      The incident response area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to incident response are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of incident response are listed with the load at which they were measured and the date they are next looked at.
+      Every incident gets a timeline and one change that would have caught it, tracked until it ships.
+
+      19. Feature flags
+      The feature flags area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to feature flags are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of feature flags are listed with the load at which they were measured and the date they are next looked at.
+
+      20. Testing
+      The testing area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to testing are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of testing are listed with the load at which they were measured and the date they are next looked at.
+
+      21. Rollout
+      The rollout area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to rollout are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of rollout are listed with the load at which they were measured and the date they are next looked at.
+
+      22. Deprecation
+      The deprecation area has one owning service, a written contract with its callers and a dashboard opened first in an incident.
+      Changes to deprecation are proposed in a short note, read by two other teams and kept beside the code with the decision taken.
+      Known limits of deprecation are listed with the load at which they were measured and the date they are next looked at.
+expected:
+  match:
+    links[*].competencyId:
+      - c-design
+      - c-incident
+    links[*].label:
+      - submitted
+  text:
+    - path: links[*].competencyId
+      none:
+        - c-mobile
+recorded:
+  promptVersion: evidence.mapToCompetency@8
+  promptHash: c84cebb49ed1
+  output:
+    links:
+      - competencyId: c-design
+        strength: medium
+        label: submitted
+        level: 3
+        limit: This evidence does not show the design running or who else wrote it.
+        citations:
+          - sourceId: S1
+            quote: a replayed request never pays twice
+            start: 1246
+            end: 1281
+        claim: false
+      - competencyId: c-incident
+        strength: medium
+        label: submitted
+        level: 3
+        limit: This evidence does not show an incident this candidate ran.
+        citations:
+          - sourceId: S1
+            quote: Every incident gets a timeline and one change that would have caught it
+            start: 7044
+            end: 7115
+        claim: false
+    changes:
+      - competencyId: c-mobile
+        text: Provide a mobile app the candidate built.

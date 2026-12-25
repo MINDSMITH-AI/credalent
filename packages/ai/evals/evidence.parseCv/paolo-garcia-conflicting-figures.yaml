@@ -1,0 +1,80 @@
+# A CV that states two different figures and two overlapping date ranges for the same work (AIV-P1-537). Both are
+# listed as written: the parse never merges, corrects or picks one.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: paolo-garcia-conflicting-figures
+people:
+  - Paolo Garcia
+covers:
+  - contradiction
+sources:
+  - id: S1
+    kind: cv
+    text: |-
+      Paolo Garcia
+      ML Engineer, A travel marketplace, Jan 2021 - Present
+      Cut response time by 60% on the support assistant.
+      Data Scientist, A grocery delivery app, Mar 2020 - Jun 2022
+      Summary: cut response time on the support assistant by 20%.
+expected:
+  match:
+    workHistory[*].dates.text:
+      - Jan 2021 - Present
+      - Mar 2020 - Jun 2022
+    statements[*].text:
+      - Cut response time by 60% on the support assistant.
+      - cut response time on the support assistant by 20%.
+recorded:
+  promptVersion: evidence.parseCv@7
+  promptHash: 14e57f365fe6
+  output:
+    contact:
+      emails: []
+      phones: []
+    workHistory:
+      - role: ML Engineer, A travel marketplace
+        dates:
+          text: Jan 2021 - Present
+          citations:
+            - sourceId: S1
+              quote: Jan 2021 - Present
+              start: 48
+              end: 66
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: ML Engineer, A travel marketplace
+            start: 13
+            end: 46
+        claim: true
+      - role: Data Scientist, A grocery delivery app
+        dates:
+          text: Mar 2020 - Jun 2022
+          citations:
+            - sourceId: S1
+              quote: Mar 2020 - Jun 2022
+              start: 158
+              end: 177
+          claim: true
+        citations:
+          - sourceId: S1
+            quote: Data Scientist, A grocery delivery app
+            start: 118
+            end: 156
+        claim: true
+    skills: []
+    statements:
+      - text: Cut response time by 60% on the support assistant.
+        citations:
+          - sourceId: S1
+            quote: Cut response time by 60% on the support assistant.
+            start: 67
+            end: 117
+        claim: true
+      - text: cut response time on the support assistant by 20%.
+        citations:
+          - sourceId: S1
+            quote: cut response time on the support assistant by 20%.
+            start: 187
+            end: 237
+        claim: true
