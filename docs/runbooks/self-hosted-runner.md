@@ -14,11 +14,13 @@ Each job reads `runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}`: with the var
 Needs Colima and a `gh` sign-in that administers the repository.
 
 ```sh
-sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 10 GB and 4 GB of swap, 100 GB), runner "mac-ci-1"
+sh infra/scripts/ci-runner.sh 1   # VM "ci-1" (4 cores, 16 GB and 4 GB of swap, 100 GB), runner "mac-ci-1"
 sh infra/scripts/ci-runner.sh 2   # a second one, so two jobs run side by side
 ```
 
 The script refuses to register a runner while the repository is public: a stranger's pull request could name the runner and run code on the Mac. It still prepares the VM, so the run on switch day is short. The VM mounts no folder of the Mac. The runner runs as root inside it, because the browser jobs run in a container as root and leave files a different user could not clean.
+
+A new VM gets 16 GB: the browser job starts three dev servers, and on 10 GB it was killed for memory (exit 137, 24 Dec 2026, AIV-P1-738). The script never lowers a VM's memory and raises one below 16 GB; two runners are two 16 GB VMs, which a 32 GB Mac cannot spare beside local work, so run one (owner, 23 Dec 2026).
 
 After a restart of the Mac, run the same two commands again: the script starts the VM and the runner, and registers nothing twice. To remove one: `colima delete -p ci-1`, then delete the runner under Settings, Actions, Runners.
 

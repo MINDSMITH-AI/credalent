@@ -1,7 +1,7 @@
 // node --test infra/scripts (pr.yml): where each workflow job runs, and what a release must pass before test moves (AIV-P1-721).
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -67,4 +67,36 @@ test('the setup script registers no runner while the repository is public', () =
   assert.equal(run.status, 1);
   assert.match(run.stderr, /is public: runner not registered/);
   assert.ok(!readFileSync(log, 'utf8').includes('registration-token'));
+});
+
+/** The `colima start` line ci-runner.sh issues for a stopped VM: a new one, or one saved with `memory` GB. */
+function started(memory) {
+  const home = mkdtempSync(join(tmpdir(), 'ci-runner-home-'));
+  const log = join(home, 'colima.log');
+  if (memory) {
+    mkdirSync(join(home, '.colima', 'ci-1'), { recursive: true });
+    writeFileSync(join(home, '.colima', 'ci-1', 'colima.yaml'), `cpu: 4\nmemory: ${memory}\nmounts: []\n`);
+  }
+  // A stopped VM: `status` fails, everything else answers.
+  writeFileSync(join(home, 'colima'), `#!/bin/sh\necho "$*" >> ${log}\n[ "$1" = status ] && exit 1\nexit 0\n`);
+  writeFileSync(join(home, 'gh'), '#!/bin/sh\ncase "$*" in *isPrivate*) echo false ;; esac\n');
+  for (const stub of ['colima', 'gh']) chmodSync(join(home, stub), 0o755);
+  spawnSync('sh', [join(root, 'infra/scripts/ci-runner.sh'), '1'], {
+    encoding: 'utf8',
+    env: { ...process.env, HOME: home, PATH: `${home}:${process.env.PATH}` },
+  });
+  const line = readFileSync(log, 'utf8')
+    .split('\n')
+    .find((each) => each.startsWith('start'));
+  rmSync(home, { recursive: true });
+  return line;
+}
+
+// The browser job needs 16 GB: at 10 it was killed for memory (exit 137) on 24 Dec 2026 (AIV-P1-738).
+// mutation check: put the unconditional `--memory 10` start back in ci-runner.sh -> this test failed
+// SAFETY: mutation check: dropped --mount none from the start line -> this test failed (a saved mount would reach the runner)
+test('the setup script gives a VM at least 16 GB, never less than it has, and no folder of the Mac', () => {
+  assert.equal(started(), 'start -p ci-1 --cpus 4 --memory 16 --disk 100 --mount none --activate=false');
+  assert.equal(started(10), 'start -p ci-1 --memory 16 --mount none --activate=false');
+  for (const kept of [16, 20]) assert.equal(started(kept), 'start -p ci-1 --mount none --activate=false');
 });
