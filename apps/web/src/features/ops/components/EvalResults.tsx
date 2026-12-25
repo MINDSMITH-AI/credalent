@@ -205,7 +205,8 @@ const fails = (row: EvalRow, metric: Metric) => {
 };
 
 const gateColumn = (metric: Metric, header: string, full: string, anyFails: boolean): DataTableColumn<EvalRow> => ({
-  id: metric,
+  // Not the bare metric: the prompt safety gate is `prompt`, as the prompt version's column is.
+  id: `gate-${metric}`,
   header,
   headerTitle: full,
   width: anyFails ? '9rem' : '4.25rem',
@@ -241,7 +242,8 @@ const detailsColumn = (
   },
 });
 
-// Widths add to 61.75rem (988px), the console's content at a 1280px window; wider, the fixed table shares out the rest.
+// Widths add to 61.5rem (984px), the console's content at a 1280px window; wider, the fixed table shares out the rest.
+// With no live run its column is left out and said once above the table, and the task's name takes the room.
 // A column holding a failed gate is wider, for "92% of 100% min", and the table then scrolls inside its box.
 const FIXED =
   '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-1.5 [&_td:not([colspan])]:overflow-hidden ' +
@@ -269,7 +271,7 @@ export function EvalResults({ view, table }: { view: EvalView; table: EvalTableV
       (open, task) => t('detailsOf', { label: t(open ? 'hideDetails' : 'showDetails'), task }),
       table,
     ),
-    column('task', '8.5rem', taskCell),
+    column('task', live ? '10.25rem' : '16.25rem', taskCell),
     column('prompt', '3.5rem', promptCell),
     column('cases', '3rem', casesCell),
     column('result', '6rem', resultCell),
@@ -281,7 +283,7 @@ export function EvalResults({ view, table }: { view: EvalView; table: EvalTableV
         view.rows.some((row) => fails(row, metric)),
       ),
     ),
-    column('live', '8rem', liveCell),
+    ...(live ? [column('live', '6rem', liveCell)] : []),
   ];
 
   // Each wider check: its reading and the run it was observed in; null reads "Not yet available".
@@ -341,6 +343,12 @@ export function EvalResults({ view, table }: { view: EvalView; table: EvalTableV
               <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
                 {dated(t, 'recorded', recorded)}
                 {recorded && <ValueBasis basis="observed" label={tq('observed')} />}
+                {!live && (
+                  <>
+                    <span>{t('columns.live')}</span>
+                    <Missing />
+                  </>
+                )}
               </p>
             }
             renderDetails={(row) =>

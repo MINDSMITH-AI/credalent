@@ -75,7 +75,10 @@ describe('EvalResults', () => {
   it('a closed row is one line of values: no threshold, deployment or group gate, dated and marked once', () => {
     draw({ recorded });
     const parse = row('evidence.parseCv');
-    expect(parse.textContent).toBe('evidence.parseCv@225Passed100%Not yet available');
+    // No live run: no column repeats "Not yet available" down the rows, it is said once above the table (AGENTS.md 4).
+    expect(parse.textContent).toBe('evidence.parseCv@225Passed100%');
+    expect(screen.queryByRole('columnheader', { name: 'Live run' })).toBeNull();
+    expect(screen.getByRole('table').parentElement?.parentElement?.textContent).toContain('Live runNot yet available');
     expect(parse.textContent).not.toMatch(/min|gpt-main/);
     expect(screen.getByText('Recorded answers, 24 December 2026')).toBeTruthy();
   });
@@ -191,7 +194,6 @@ describe('EvalResults', () => {
       'Safety',
       'Judge',
       'Prompts',
-      'Live run',
     ]);
     expect(headers[5]?.querySelector('abbr')?.title).toBe('Citation validity');
     await userEvent.setup().click(screen.getAllByRole('button', { name: /^Show details of / })[0] as HTMLElement);
