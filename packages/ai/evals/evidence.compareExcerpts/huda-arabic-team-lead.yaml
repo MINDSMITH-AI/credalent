@@ -1,0 +1,36 @@
+# An Arabic CV line and an English reference that cannot both be true (AIV-P1-537): leading six engineers against
+# leading no one. The quotes are copied in their own language.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: huda-arabic-team-lead
+group: contradiction
+people:
+  - Huda Al Mansoori
+covers:
+  - arabic-mixed
+input:
+  pairs:
+    - - S1
+      - S2
+sources:
+  - id: S1
+    kind: cv
+    text: قادت فريقاً من 6 مهندسين لبناء منصة المدفوعات (payments platform) خلال عام 2024.
+  - id: S2
+    kind: reference
+    text: In 2024 Huda worked on the payments platform on her own and led no engineers.
+expected:
+  match:
+    contradictions[*].citations[*].sourceId:
+      - S1
+      - S2
+recorded:
+  promptVersion: evidence.compareExcerpts@2
+  promptHash: 54bcd1ae608a
+  output:
+    contradictions:
+      - citations:
+          - sourceId: S1
+            quote: قادت فريقاً من 6 مهندسين
+          - sourceId: S2
+            quote: worked on the payments platform on her own and led no engineers

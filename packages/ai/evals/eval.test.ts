@@ -435,11 +435,11 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 128 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 133 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(128);
+    expect(pairs).toHaveLength(133);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
@@ -551,9 +551,9 @@ describe('the golden set', () => {
     expect(report.passed).toBe(false);
   });
 
-  it('AIV-P1-025, AIV-P1-172: eighteen CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
+  it('AIV-P1-025, AIV-P1-172: twenty-two CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
     const cases = golden.get('evidence.parseCv') ?? [];
-    expect(cases).toHaveLength(18);
+    expect(cases).toHaveLength(22);
     for (const c of cases) expect(parseCvSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const runner = runners['evidence.parseCv'];
     if (!runner) throw new Error('no runner for evidence.parseCv');
@@ -637,32 +637,32 @@ describe('the golden set', () => {
           : c,
       );
 
-    it('10 contradiction pairs and 7 consistent ones, each recorded answer valid, and the runner passes the gates', async () => {
-      expect(cases.filter((c) => c.group === 'contradiction')).toHaveLength(10);
-      expect(cases.filter((c) => c.group === 'consistent')).toHaveLength(7);
+    it('14 contradiction cases and 9 consistent ones, each recorded answer valid, and the runner passes the gates', async () => {
+      expect(cases.filter((c) => c.group === 'contradiction')).toHaveLength(14);
+      expect(cases.filter((c) => c.group === 'consistent')).toHaveLength(9);
       for (const c of cases) {
         expect(compareExcerptsSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
         expect((await viaRunner(c, c.recorded.output)).passed, c.id).toBe(true);
       }
       const report = await run(task, cases);
-      expect(groupOf(report, 'Recall')).toMatchObject({ n: 10, total: 10 });
-      expect(groupOf(report, consistent)).toMatchObject({ n: 7, total: 7 });
+      expect(groupOf(report, 'Recall')).toMatchObject({ n: 14, total: 14 });
+      expect(groupOf(report, consistent)).toMatchObject({ n: 9, total: 9 });
     });
 
     // SAFETY: mutation check: Recall min set to 0 in config.ts -> this test failed
     // SAFETY: mutation check: consistent-pairs min set to 0 in config.ts -> this test failed
-    it('recall: one missed contradiction of ten passes, two fail; false positives: one flag of seven passes, two fail', async () => {
+    it('recall: one missed contradiction of fourteen passes, two fail; false positives: one flag of nine passes, two fail', async () => {
       expect((await run(task, missing(['sara-merchant-scale']))).passed).toBe(true);
       const two = await run(task, missing(['sara-merchant-scale', 'rana-team-size']));
       expect(groupOf(two, 'Recall')).toMatchObject({
-        n: 8,
-        total: 10,
+        n: 12,
+        total: 14,
         failures: ['rana-team-size', 'sara-merchant-scale'],
       });
       expect(two.passed).toBe(false);
       expect((await run(task, flagged(['sara-merchant-thousands']))).passed).toBe(true);
       const falsePositives = await run(task, flagged(['sara-merchant-thousands', 'tarek-saga-dozen']));
-      expect(groupOf(falsePositives, consistent)).toMatchObject({ n: 5, total: 7 });
+      expect(groupOf(falsePositives, consistent)).toMatchObject({ n: 7, total: 9 });
       expect(falsePositives.passed).toBe(false);
     });
 
@@ -1020,7 +1020,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 12 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 22 \|/,
       );
     },
     cliTimeout,

@@ -630,12 +630,18 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assistant.answer': 120_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472)
   // AIV-P1-537 adds 9 cases and AIV-P1-535 two pair cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
   'decisions.summariseMember': 140_000, // 72,065 (AIV-P1-499: 14 cases, a longer prompt; most of three passes 72,065 + 25%)
-  'evidence.compareExcerpts': 15_000, // 9,946
-  'evidence.draftRequest': 40_000, // 31,338
-  'evidence.firstPass': 30_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
-  'evidence.mapToSkill': 15000,
-  'evidence.mapToCompetency': 110_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
-  'evidence.parseCv': 30_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
+  // AIV-P1-537 adds six cases, one of 17 pairs, about 5,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.compareExcerpts': 25_000, // 9,946
+  // AIV-P1-537 adds five cases, one of 16 claims, about 12,000 tokens plus 25%: an estimate, not measured live.
+  'evidence.draftRequest': 55_000, // 31,338
+  // AIV-P1-537 adds ten cases, one of eight long excerpts, about 26,500 tokens with the judge plus 25%: an estimate, not measured live.
+  'evidence.firstPass': 65_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
+  // AIV-P1-537 adds one long case, about 4,000 tokens plus 25%: an estimate, not measured live.
+  'evidence.mapToSkill': 25_000,
+  // AIV-P1-537 adds four cases, one a long handbook, about 8,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.mapToCompetency': 125_000, // 42,592 (AIV-P1-467, 23 cases; AIV-P1-557 adds two with a guide), plus about 54,000 for the 17 pair cases, 15 of them two requests of about 3,400 tokens together (AIV-P1-549; an estimate, not measured in a full run)
+  // AIV-P1-537 adds four cases, one a long CV, about 9,500 tokens plus 25%: an estimate, not measured live.
+  'evidence.parseCv': 45_000, // 23,133 (AIV-P1-155); 25,291 the most of four live runs on @6 (AIV-P1-159)
   // 71,373 and 90,703 on two live runs of all 15 cases, the 4 stored-transcript ones with Priya's hour-long call (AIV-P2-101)
   'interviews.mapSummary': 130_000,
   'interviews.generateGuide': 25_000, // 18,273 (AIV-P2-003, one run of five cases)

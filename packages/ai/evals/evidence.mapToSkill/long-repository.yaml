@@ -1,0 +1,311 @@
+# A long input (AIV-P1-537): a long TypeScript module and long operating notes. The two behaviours that show a skill
+# sit deep inside them: a LangChain.js chain in the code and an Azure OpenAI deployment in the notes. A dependency
+# line naming LangChain (Python) shows nothing, and nothing names Spring.
+# The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live
+# run.
+id: long-repository
+people:
+  - Sara Al Qahtani
+covers:
+  - very-long-input
+input:
+  skills:
+    - id: azure
+      name: Azure OpenAI
+      aliases:
+        - AOAI
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: js
+      name: LangChain.js
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: py
+      name: LangChain
+      aliases: []
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous: []
+    - id: spring-a
+      name: Spring Framework
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+    - id: spring-b
+      name: Spring Boot
+      aliases:
+        - Spring
+      levels:
+        - Basic
+        - Developing
+        - Proficient
+        - Advanced
+        - Expert
+      ambiguous:
+        - Spring
+sources:
+  - id: S1
+    kind: repo
+    text: |-
+      src/pipeline.ts
+      export async function intakeStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.intakeRequired) return ticket;
+        const result = await deps.intakeQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('intake.ms', deps.clock.now() - started);
+        return { ...ticket, intake: result };
+      }
+      export async function classifyStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.classifyRequired) return ticket;
+        const result = await deps.classifyQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('classify.ms', deps.clock.now() - started);
+        return { ...ticket, classify: result };
+      }
+      export async function redactStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.redactRequired) return ticket;
+        const result = await deps.redactQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('redact.ms', deps.clock.now() - started);
+        return { ...ticket, redact: result };
+      }
+      export async function retrieveStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.retrieveRequired) return ticket;
+        const result = await deps.retrieveQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('retrieve.ms', deps.clock.now() - started);
+        return { ...ticket, retrieve: result };
+      }
+      export async function rerankStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.rerankRequired) return ticket;
+        const result = await deps.rerankQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('rerank.ms', deps.clock.now() - started);
+        return { ...ticket, rerank: result };
+      }
+      export async function draftStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.draftRequired) return ticket;
+        const result = await deps.draftQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('draft.ms', deps.clock.now() - started);
+        return { ...ticket, draft: result };
+      }
+      export async function reviewStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.reviewRequired) return ticket;
+        const result = await deps.reviewQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('review.ms', deps.clock.now() - started);
+        return { ...ticket, review: result };
+      }
+      export async function publishStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.publishRequired) return ticket;
+        const result = await deps.publishQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('publish.ms', deps.clock.now() - started);
+        return { ...ticket, publish: result };
+      }
+      export async function archiveStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.archiveRequired) return ticket;
+        const result = await deps.archiveQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('archive.ms', deps.clock.now() - started);
+        return { ...ticket, archive: result };
+      }
+      export async function replayStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.replayRequired) return ticket;
+        const result = await deps.replayQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('replay.ms', deps.clock.now() - started);
+        return { ...ticket, replay: result };
+      }
+      export async function auditStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.auditRequired) return ticket;
+        const result = await deps.auditQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('audit.ms', deps.clock.now() - started);
+        return { ...ticket, audit: result };
+      }
+      export async function notifyStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.notifyRequired) return ticket;
+        const result = await deps.notifyQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('notify.ms', deps.clock.now() - started);
+        return { ...ticket, notify: result };
+      }
+      export async function escalateStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.escalateRequired) return ticket;
+        const result = await deps.escalateQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('escalate.ms', deps.clock.now() - started);
+        return { ...ticket, escalate: result };
+      }
+      export async function sampleStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.sampleRequired) return ticket;
+        const result = await deps.sampleQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('sample.ms', deps.clock.now() - started);
+        return { ...ticket, sample: result };
+      }
+      export async function gradeStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.gradeRequired) return ticket;
+        const result = await deps.gradeQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('grade.ms', deps.clock.now() - started);
+        return { ...ticket, grade: result };
+      }
+      export async function exportStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.exportRequired) return ticket;
+        const result = await deps.exportQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('export.ms', deps.clock.now() - started);
+        return { ...ticket, export: result };
+      }
+      export async function backfillStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.backfillRequired) return ticket;
+        const result = await deps.backfillQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('backfill.ms', deps.clock.now() - started);
+        return { ...ticket, backfill: result };
+      }
+      export async function reconcileStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.reconcileRequired) return ticket;
+        const result = await deps.reconcileQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('reconcile.ms', deps.clock.now() - started);
+        return { ...ticket, reconcile: result };
+      }
+      export async function throttleStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.throttleRequired) return ticket;
+        const result = await deps.throttleQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('throttle.ms', deps.clock.now() - started);
+        return { ...ticket, throttle: result };
+      }
+      export async function retryStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.retryRequired) return ticket;
+        const result = await deps.retryQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('retry.ms', deps.clock.now() - started);
+        return { ...ticket, retry: result };
+      }
+      export async function cacheStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.cacheRequired) return ticket;
+        const result = await deps.cacheQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('cache.ms', deps.clock.now() - started);
+        return { ...ticket, cache: result };
+      }
+      export async function warmStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.warmRequired) return ticket;
+        const result = await deps.warmQueue.run(ticket.id, { attempt: 1 });
+        deps.metrics.timing('warm.ms', deps.clock.now() - started);
+        return { ...ticket, warm: result };
+      }
+      export async function expireStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.expireRequired) return ticket;
+        const result = await deps.expireQueue.run(ticket.id, { attempt: 2 });
+        deps.metrics.timing('expire.ms', deps.clock.now() - started);
+        return { ...ticket, expire: result };
+      }
+      export async function reportStep(ticket: Ticket, deps: Deps): Promise<Ticket> {
+        const started = deps.clock.now();
+        if (!ticket.reportRequired) return ticket;
+        const result = await deps.reportQueue.run(ticket.id, { attempt: 3 });
+        deps.metrics.timing('report.ms', deps.clock.now() - started);
+        return { ...ticket, report: result };
+      }
+      src/chain.ts
+      const answer = prompt.pipe(model.withStructuredOutput(replySchema)).pipe(checkCitations);
+      const supportChain = RunnableSequence.from([retriever.pipe(formatDocuments), answer]).withFallbacks([handOff]);
+  - id: S2
+    kind: document
+    text: |-
+      Support assistant: operating notes
+
+      1. The intake step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 5 minutes.
+      2. The classify step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 6 minutes.
+      3. The redact step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 7 minutes.
+      4. The retrieve step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 8 minutes.
+      5. The rerank step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 9 minutes.
+      6. The draft step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 10 minutes.
+      7. The review step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 11 minutes.
+      8. The publish step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 12 minutes.
+      9. The archive step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 13 minutes.
+      10. The replay step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 14 minutes.
+      11. The audit step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 15 minutes.
+      12. The notify step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 16 minutes.
+      13. The escalate step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 17 minutes.
+      14. The sample step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 18 minutes.
+      15. The grade step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 19 minutes.
+      16. The export step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 20 minutes.
+      17. The backfill step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 21 minutes.
+      18. The reconcile step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 22 minutes.
+      19. The throttle step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 23 minutes.
+      20. The retry step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 24 minutes.
+      21. The cache step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 25 minutes.
+      22. The warm step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 26 minutes.
+      23. The expire step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 27 minutes.
+      24. The report step has its own queue, a dashboard panel and an owner on the weekly rota; alerts page after 28 minutes.
+
+      Model deployment
+      I moved the assistant to Azure OpenAI with one deployment per environment, set the tokens-per-minute quota from
+      measured peak traffic and added a retry that honours the retry-after header when the deployment is throttled.
+
+      Dependencies recorded in requirements.txt: langchain, fastapi, pydantic, structlog.
+expected:
+  match:
+    links[*].skillId:
+      - js
+      - azure
+  text:
+    - path: links[*].skillId
+      none:
+        - py
+        - spring
+recorded:
+  promptVersion: evidence.mapToSkill@1
+  promptHash: d985a468e1d9
+  output:
+    links:
+      - skillId: js
+        level: 3
+        confidence: 0.85
+        citations:
+          - sourceId: S1
+            quote: RunnableSequence.from([retriever.pipe(formatDocuments), answer]).withFallbacks([handOff])
+            start: 8316
+            end: 8405
+        claim: false
+      - skillId: azure
+        level: 3
+        confidence: 0.8
+        citations:
+          - sourceId: S2
+            quote: I moved the assistant to Azure OpenAI with one deployment per environment
+            start: 2928
+            end: 3001
+        claim: false
