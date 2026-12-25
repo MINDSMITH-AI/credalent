@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { CatalogueSaveResult, Refusal } from '../domain/catalogueEditor.ts';
 import {
   keyFromLabel,
@@ -19,28 +20,27 @@ export function useFamiliesController(model: FamiliesModel): FamiliesView {
   const [move, setMove] = useState<MoveForm>({ jobTypeKey: '', family: '' });
   const [error, setError] = useState<Refusal | null>(null);
   const [moveError, setMoveError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const base = { version: model.version, revision: 0 };
 
   const send = async (
     save: () => Promise<CatalogueSaveResult>,
     onError: (refusal: Refusal | null) => void,
   ): Promise<void> => {
-    setPending(true);
-    onError(null);
-    try {
-      const result = await save();
-      if (!result.ok) {
-        onError(result);
-        return;
+    await run(async () => {
+      onError(null);
+      try {
+        const result = await save();
+        if (!result.ok) {
+          onError(result);
+          return;
+        }
+        setForm(null);
+        setMove({ jobTypeKey: '', family: '' });
+      } catch {
+        onError({ ok: false, error: 'failed' });
       }
-      setForm(null);
-      setMove({ jobTypeKey: '', family: '' });
-    } catch {
-      onError({ ok: false, error: 'failed' });
-    } finally {
-      setPending(false);
-    }
+    });
   };
 
   return {

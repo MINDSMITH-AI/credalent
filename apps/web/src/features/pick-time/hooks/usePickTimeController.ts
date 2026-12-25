@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { PickModel, PickResult, PickView } from '../domain/pickTime.ts';
 import * as actions from '../services/pickTime.ts';
 
@@ -12,23 +13,18 @@ export function usePickTimeController(
   const [chosen, setChosen] = useState('');
   const [result, setResult] = useState<PickResult | null>(null);
   const [missing, setMissing] = useState(false);
-  const [pending, setPending] = useState(false);
-  // A ref, not state: two presses in one tick both see the state from before.
-  const busy = useRef(false);
+  const [pending, run] = usePending();
   async function book() {
-    if (busy.current) return;
     setMissing(!chosen);
     if (!chosen) return;
-    busy.current = true;
-    setPending(true);
-    const outcome = await services.pickTime({ token, at: chosen }).catch(() => ({ status: 'failed' }) as const);
-    if (outcome.status === 'taken') {
-      setPage(outcome.page);
-      setChosen('');
-    }
-    setResult(outcome);
-    setPending(false);
-    busy.current = false;
+    await run(async () => {
+      const outcome = await services.pickTime({ token, at: chosen }).catch(() => ({ status: 'failed' }) as const);
+      if (outcome.status === 'taken') {
+        setPage(outcome.page);
+        setChosen('');
+      }
+      setResult(outcome);
+    });
   }
   return {
     page,

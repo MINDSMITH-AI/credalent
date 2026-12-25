@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { CatalogueSaveResult, DraftModel, Refusal } from '../domain/catalogueEditor.ts';
 import {
   decisionInput,
@@ -19,7 +20,7 @@ import { rejectSkillProposalAction } from '../services/skillReview.ts';
 export function useSkillReviewController(rows: ProposalRow[], draft: DraftModel): ReviewView {
   const [dialog, setDialog] = useState<ReviewDialog | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [page, setPage] = useState(0);
   const targets = mergeTargets(draft);
 
@@ -48,18 +49,17 @@ export function useSkillReviewController(rows: ProposalRow[], draft: DraftModel)
         const field = parsed.error.issues.some((i) => i.path[0] === 'skillKey') ? 'key' : 'reason';
         return setError({ ok: false, error: 'invalid', field });
       }
-      setPending(true);
-      setError(null);
-      try {
-        const result: CatalogueSaveResult =
-          dialog.kind === 'merge' ? await mergeSkillProposalAction(input) : await rejectSkillProposalAction(input);
-        if (result.ok) close();
-        else setError(result);
-      } catch {
-        setError({ ok: false, error: 'failed' });
-      } finally {
-        setPending(false);
-      }
+      await run(async () => {
+        setError(null);
+        try {
+          const result: CatalogueSaveResult =
+            dialog.kind === 'merge' ? await mergeSkillProposalAction(input) : await rejectSkillProposalAction(input);
+          if (result.ok) close();
+          else setError(result);
+        } catch {
+          setError({ ok: false, error: 'failed' });
+        }
+      });
     },
   };
 }

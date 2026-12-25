@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import type { DeleteAccountModel } from '../domain/deleteAccount.ts';
 import { deleteMyAccountAndData } from '../services/deleteAccount.ts';
 
@@ -6,7 +7,7 @@ import { deleteMyAccountAndData } from '../services/deleteAccount.ts';
 export function useDeleteAccountController(services = { deleteMyAccountAndData }): DeleteAccountModel {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState('');
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [error, setError] = useState<DeleteAccountModel['error']>(null);
   return {
     open,
@@ -21,12 +22,11 @@ export function useDeleteAccountController(services = { deleteMyAccountAndData }
     },
     onEmail: setEmail,
     async onSubmit() {
-      if (pending) return;
-      setPending(true);
-      setError(null);
-      // A redirect rejects nothing here: Next navigates and this component goes with the page.
-      setError(await services.deleteMyAccountAndData({ email }).catch(() => 'failed' as const));
-      setPending(false);
+      await run(async () => {
+        setError(null);
+        // A redirect rejects nothing here: Next navigates and this component goes with the page.
+        setError(await services.deleteMyAccountAndData({ email }).catch(() => 'failed' as const));
+      });
     },
   };
 }

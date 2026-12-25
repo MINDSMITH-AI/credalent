@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
 import {
   POLL_MS,
@@ -46,7 +47,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   const [saved, setSaved] = useState(false);
   const [optionsText, setOptionsText] = useState('');
   const [sentNote, setSentNote] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, run] = usePending();
   const [variant, setVariant] = useState<TaskVariant | null>(null);
   const [drafting, setDrafting] = useState(false);
   const open = tasks.some((task) => OPEN.includes(task.status));
@@ -63,9 +64,8 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
 
   /** Runs an action; its refusal's words are shown, and a throw reads as "That did not work". */
   async function act<T extends object>(action: () => Promise<T | { error: PanelError }>): Promise<T | null> {
-    setBusy(true);
-    const outcome = await action().catch((): { error: PanelError } => ({ error: 'failed' }));
-    setBusy(false);
+    const outcome = await run(() => action().catch((): { error: PanelError } => ({ error: 'failed' })));
+    if (!outcome) return null;
     if ('error' in outcome) {
       setError(outcome.error);
       return null;

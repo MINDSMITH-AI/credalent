@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { copyKey } from '../services/copyKey.ts';
 import {
   stateOfStatus,
@@ -22,7 +23,7 @@ export function useCatalogueEditorController(draft: DraftModel, onSaved?: () => 
   const router = useRouter();
   const [stateForm, setStateForm] = useState<StateForm | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const close = () => {
@@ -30,19 +31,18 @@ export function useCatalogueEditorController(draft: DraftModel, onSaved?: () => 
     setError(null);
   };
   const send = async (save: () => Promise<CatalogueSaveResult>) => {
-    setPending(true);
-    try {
-      const result = await save();
-      // A success already carries the new page: the action revalidates it.
-      if (result.ok) {
-        close();
-        onSaved?.();
-      } else setError(result);
-    } catch {
-      setError({ ok: false, error: 'failed' });
-    } finally {
-      setPending(false);
-    }
+    await run(async () => {
+      try {
+        const result = await save();
+        // A success already carries the new page: the action revalidates it.
+        if (result.ok) {
+          close();
+          onSaved?.();
+        } else setError(result);
+      } catch {
+        setError({ ok: false, error: 'failed' });
+      }
+    });
   };
   const { version, revision } = draft;
 

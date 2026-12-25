@@ -1,6 +1,7 @@
 import { useTimeZone } from '@credalent/i18n/react';
 import { meetingUrlSchema } from '@credalent/interviews';
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { copyText } from '@/features/members';
 import type { CalendarView, PickedTime } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
@@ -66,7 +67,7 @@ export function useScheduleController(
   const [error, setError] = useState<ScheduleError | null>(null);
   const [notOnJob, setNotOnJob] = useState<string | null>(null);
   const [clashes, setClashes] = useState<Clash[]>([]);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePending();
   const [done, setDone] = useState<ScheduleView['done']>(null);
   const [invitation, setInvitation] = useState<InvitationDraft | null>(null);
   const [invitationError, setInvitationError] = useState<InvitationError | null>(null);
@@ -192,38 +193,37 @@ export function useScheduleController(
         setError('linkRefused');
         return;
       }
-      setPending(true);
-      try {
-        const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClash };
-        const result = row.scheduledAt
-          ? await (services.rescheduleInterview ?? rescheduleInterview)({ ...slot, from: row.scheduledAt })
-          : await services.scheduleInterview({
-              ...slot,
-              interviewerUserId,
-              // A guest who has not accepted yet is added by their invitation, and joins the round when they accept.
-              panel: others.filter((id) => !guests.has(id)),
-              pendingGuests: others.filter((id) => guests.has(id)),
-              ...(link && { meetingUrl: link }),
-            });
-        if (result.ok) {
-          onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
-          // The action's revalidatePath brings the new time; no second refresh here.
-          // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
-          if (!canInvite && !canCopy) close(saved);
-          else
-            setInvitation(
-              draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
-            );
-        } else if (result.error === 'clash') setClashes(result.clashes);
-        else {
-          setError(result.error);
-          setNotOnJob(result.interviewerUserId ?? null);
+      await run(async () => {
+        try {
+          const slot = { interviewId: row.id, scheduledAt: at.toISOString(), keepClash };
+          const result = row.scheduledAt
+            ? await (services.rescheduleInterview ?? rescheduleInterview)({ ...slot, from: row.scheduledAt })
+            : await services.scheduleInterview({
+                ...slot,
+                interviewerUserId,
+                // A guest who has not accepted yet is added by their invitation, and joins the round when they accept.
+                panel: others.filter((id) => !guests.has(id)),
+                pendingGuests: others.filter((id) => guests.has(id)),
+                ...(link && { meetingUrl: link }),
+              });
+          if (result.ok) {
+            onSaved?.({ interviewId: row.id, scheduledAt: at.toISOString(), moved: row.scheduledAt !== null });
+            // The action's revalidatePath brings the new time; no second refresh here.
+            // Where email is off and no link can be copied either (no email key or public origin), nothing more is offered.
+            if (!canInvite && !canCopy) close(saved);
+            else
+              setInvitation(
+                draft(row, at.toISOString(), interviewers.find((o) => o.value === interviewerUserId)?.label ?? ''),
+              );
+          } else if (result.error === 'clash') setClashes(result.clashes);
+          else {
+            setError(result.error);
+            setNotOnJob(result.interviewerUserId ?? null);
+          }
+        } catch {
+          setError('failed');
         }
-      } catch {
-        setError('failed');
-      } finally {
-        setPending(false);
-      }
+      });
     },
     done,
     canInvite,
