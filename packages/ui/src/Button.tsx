@@ -6,7 +6,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 export type ButtonSize = 'compact' | 'standard' | 'touch' | 'large' | 'iconOnly' | 'wrap';
 
 // DESIGN.md (Credalent Blue): 44 everywhere, 52 large (website and sign-in pages). `compact` is 36 only inside a dense
-// table (`data-dense`, the DataTable's) with a fine pointer, so it cannot shrink a button anywhere else. One primary per view.
+// region (`data-dense`: the DataTable's, and the job review's competency row) with a fine pointer. One primary per view.
 const base =
   'inline-flex items-center justify-center gap-2 rounded-control border font-bold ' +
   'pointer-coarse:min-h-11 cursor-pointer transition-colors duration-motion ease-case motion-reduce:transition-none ' +

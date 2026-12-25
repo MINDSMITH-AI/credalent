@@ -116,18 +116,21 @@ function AddJob({
         leaving={unsaved.leaving}
         onStay={unsaved.onStay}
         onLeave={unsaved.onLeave}
+        // Only with something to draw: a copy, a template or a failed draft has no column of its own.
         descriptionMap={
-          <DescriptionMap
-            loading={draft.reading}
-            text={description.text}
-            citations={description.citations}
-            numbers={description.numbers}
-            names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
-            leftOut={result.status === 'drafted' ? result : null}
-            selected={draft.openId}
-            gaps={summary.missing}
-            onSelect={draft.onSelect}
-          />
+          (draft.reading || result.status === 'drafted') && (
+            <DescriptionMap
+              loading={draft.reading}
+              text={description.text}
+              citations={description.citations}
+              numbers={description.numbers}
+              names={Object.fromEntries(draft.rows.map((row) => [row.id, row.name]))}
+              leftOut={result.status === 'drafted' ? result : null}
+              selected={draft.openId}
+              gaps={summary.missing}
+              onSelect={draft.onSelect}
+            />
+          )
         }
         summary={<DraftSummary summary={summary} openId={draft.openId} onSelect={draft.onSelect} />}
         draftSection={

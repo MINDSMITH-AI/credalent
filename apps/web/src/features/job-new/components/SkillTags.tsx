@@ -9,7 +9,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Chip, IconButton, Input } from '@credalent/ui';
 import { Plus, TriangleAlert, X } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { SkillTag } from '../domain/draft.ts';
 
 const focusOnMount = (el: HTMLElement | null) => el?.focus();
@@ -34,8 +34,23 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
   const [unfolded, setUnfolded] = useState(false);
   const empty = kept.length === 0;
   const picks = useId();
+  const add = useRef<HTMLButtonElement>(null);
+  // The picked button leaves: the list stays open and the next suggestion, else "Add a skill", takes its focus.
+  const pick = (name: string, button: HTMLElement) => {
+    const item = button.closest('li');
+    const next = (item?.nextElementSibling ?? item?.previousElementSibling)?.querySelector('button');
+    (next ?? add.current)?.focus();
+    setUnfolded(true);
+    onPick(name);
+  };
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <div
+      className={
+        empty
+          ? 'flex flex-col items-start gap-1.5 rounded-control border border-warn-border bg-warn-bg p-3'
+          : 'flex flex-col items-start gap-1.5'
+      }
+    >
       {empty && (
         <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
@@ -81,7 +96,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
                 <Button
                   size="wrap"
                   aria-label={t('pick', { name: tag.name, competency })}
-                  onClick={() => onPick(tag.name)}
+                  onClick={(e) => pick(tag.name, e.currentTarget)}
                 >
                   <Plus aria-hidden="true" className="size-3.5 shrink-0" />
                   {tag.name}
@@ -93,7 +108,10 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
             <Button
               size="compact"
               aria-label={t('addAllTo', { count: offered.length, competency })}
-              onClick={() => offered.forEach((tag) => onPick(tag.name))}
+              onClick={() => {
+                add.current?.focus();
+                offered.forEach((tag) => onPick(tag.name));
+              }}
             >
               {t('addAll', { count: offered.length })}
             </Button>
@@ -133,7 +151,7 @@ export function SkillTags({ competency, tags, options, onAdd, onRemove, onPick }
           </Button>
         </form>
       ) : (
-        <Button size="compact" aria-label={t('addTo', { competency })} onClick={() => setAdding(true)}>
+        <Button ref={add} size="compact" aria-label={t('addTo', { competency })} onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" className="size-3.5" />
           {t('addSkill')}
         </Button>

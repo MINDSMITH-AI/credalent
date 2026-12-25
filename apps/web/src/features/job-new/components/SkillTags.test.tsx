@@ -110,6 +110,22 @@ describe('Scenario: Suggested skills wait for the recruiter to pick them', () =>
   });
 });
 
+describe('Scenario: Picking one suggestion keeps the rest open (AIV-P1-698)', () => {
+  it('moves the focus to the next suggestion', async () => {
+    const offered = ['Conversation design', 'Workflow automation'].map((name) => ({
+      rowId: 'r1',
+      key: null,
+      source: 'platform' as const,
+      name,
+      suggested: true as const,
+    }));
+    show([...tags, ...offered]);
+    await userEvent.click(screen.getByRole('button', { name: `2 suggested skills for ${competency}` }));
+    await userEvent.click(screen.getByRole('button', { name: `Add Conversation design to ${competency}` }));
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(`Add Workflow automation to ${competency}`);
+  });
+});
+
 describe('Scenario: A competency with no skills shows its suggestions, with add all (AIV-P1-698)', () => {
   it('lists them open and adds each on one click', async () => {
     const offered = ['Conversation design', 'Workflow automation'].map((name) => ({

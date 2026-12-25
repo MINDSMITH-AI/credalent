@@ -292,6 +292,7 @@ export function NewJobForm(props: NewJobFormProps) {
   const showFields = props.drafted || props.detailsNeeded;
   const collapsed =
     props.drafted && !props.detailsOpen && !errors.title && !errors.jobType && !errors.seniority && !errors.facts;
+  const twoColumns = props.drafted && Boolean(props.descriptionMap);
   return (
     <>
       <Steps label={labels.steps} steps={labels.stepList} current={props.drafted ? 1 : 0} doneLabel={labels.stepDone} />
@@ -578,7 +579,7 @@ export function NewJobForm(props: NewJobFormProps) {
         {props.drafted && props.summary}
         <div
           className={
-            props.drafted
+            twoColumns
               ? 'grid items-start gap-6 min-[1101px]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)]'
               : 'flex flex-col gap-4'
           }
@@ -586,7 +587,7 @@ export function NewJobForm(props: NewJobFormProps) {
           {/* It stays in view while the list scrolls, and scrolls itself when it is taller than the window. */}
           <div
             className={
-              props.drafted
+              twoColumns
                 ? 'min-w-0 min-[1101px]:sticky min-[1101px]:top-[calc(var(--shell-top,0px)+1rem)] min-[1101px]:max-h-[calc(100dvh-var(--shell-top,0px)-2rem)] min-[1101px]:overflow-y-auto'
                 : 'contents'
             }

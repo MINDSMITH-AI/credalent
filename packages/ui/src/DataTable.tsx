@@ -323,7 +323,7 @@ export function DataTable<Row>({
         // React never re-adds an unchanged prop, and a changed caption re-runs the callback.
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
         <div ref={focusWhenScrolling} tabIndex={0} className="relative min-h-0 overflow-auto">
-          {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
+          {/* data-dense: a compact button is 36px in here (with a fine pointer), as in the job review's competency row. */}
           <table
             data-dense
             aria-busy={loading || undefined}

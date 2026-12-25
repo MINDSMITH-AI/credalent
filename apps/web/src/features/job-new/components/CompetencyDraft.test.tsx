@@ -213,6 +213,17 @@ describe('Feature: Suggested and removed rows', () => {
   });
 });
 
+// An added kit competency stays restorable after the industry changes (AIV-P1-698).
+describe('Scenario: A removed competency of a kit no longer chosen can be restored', () => {
+  it('stays in the list with Restore', async () => {
+    const onRestore = vi.fn();
+    const gone = row({ removed: true, origin: 'domain_pack', why: null, pack: { key: 'healthcare', version: 1 } });
+    show(drafted({}), { rows: [gone], industry: null, onRestore });
+    await userEvent.click(screen.getByRole('button', { name: 'Restore Arabic and bilingual NLP' }));
+    expect(onRestore).toHaveBeenCalledWith('r1');
+  });
+});
+
 describe('Scenario: Regional knowledge is never mandatory (AIV-P2-137)', () => {
   it('the refused row says why at its type', () => {
     const named = row({ origin: 'added_by_recruiter', why: null, name: 'Aani instant payments' });

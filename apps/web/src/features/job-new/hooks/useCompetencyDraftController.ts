@@ -130,7 +130,8 @@ export function useCompetencyDraftController(
      * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
      * competency it serves, and the suggestions to pick (AIV-P1-696).
      * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the tags; add
-     * them to the kept draft's schema when recruiters reload mid-draft.
+     * them to the kept draft's schema when recruiters reload mid-draft. The summary strip then counts every competency as
+     * missing skills (AIV-P1-698).
      */
     skills: {
       ...skillTags.view,

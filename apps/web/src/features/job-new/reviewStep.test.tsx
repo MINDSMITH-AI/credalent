@@ -263,6 +263,18 @@ describe('Scenario: Filter to competencies missing skills', () => {
   });
 });
 
+describe('Scenario: Skills and filter keep their place (AIV-P1-698)', () => {
+  it('closes the open row for "Missing skills", and keeps a row that gets its first skill', async () => {
+    show();
+    await userEvent.click(header('Assistants'));
+    await userEvent.click(screen.getByRole('radio', { name: 'Missing skills 2' }));
+    expect(screen.queryByRole('button', { name: 'Show details of Assistants' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Add a skill to Cost' }));
+    await userEvent.type(screen.getByRole('combobox', { name: 'Skill to add to Cost' }), 'Budgets{Enter}');
+    expect(openRows()).toEqual(['Cost']);
+  });
+});
+
 describe('Scenario: Keyboard path and accessibility', () => {
   it('reaches the row header by Tab, opens it with Enter and Space, and passes axe', async () => {
     const { container } = show();

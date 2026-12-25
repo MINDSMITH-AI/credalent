@@ -57,4 +57,11 @@ describe('Stepper', () => {
     expect(onChange.mock.calls).toEqual([[bound]]);
     expect(document.activeElement).toBe(button);
   });
+
+  it('plus never lowers a value typed past the maximum', async () => {
+    const onChange = vi.fn();
+    render(<Weight from={120} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Raise weight' }));
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

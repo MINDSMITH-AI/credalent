@@ -34,7 +34,8 @@ type Props = {
   focus: boolean;
   /** Its line is marked in "Your description", so the row does not repeat the quote. */
   mapped: boolean;
-  /** The most the stepper gives it: every other kept competency keeps at least 1%. */
+  /** The stepper's bounds: every other kept competency keeps at least 1%. */
+  minWeight: number;
   maxWeight: number;
   error: RowErrors[string] | undefined;
   refused: boolean;
@@ -54,7 +55,7 @@ type Props = {
 
 const LEVELS = [1, 2, 3, 4, 5] as const;
 // Stable, so it runs once when the element mounts or is first asked to take the focus, not on every render.
-export const focusOnMount = (element: HTMLElement | null) => element?.focus();
+const focusOnMount = (element: HTMLElement | null) => element?.focus();
 
 export function CompetencyExcerpts({ row }: { row: DraftRow }) {
   const t = useTranslations('jobDraft');
@@ -123,11 +124,8 @@ export function CompetencyItem(props: Props) {
     <li hidden={props.hidden}>
       <Accordion
         open={props.open}
-        onOpenChange={(open) => {
-          if (!open && editing) on.onDone(row.id);
-          on.onOpen(open ? row.id : null);
-        }}
-        {...(props.open && { className: 'bg-brand-subtle' })}
+        onOpenChange={(open) => on.onOpen(open ? row.id : null)}
+        className={props.open ? 'border-s-3 border-s-brand bg-brand-subtle' : 'border-s-3 border-s-transparent'}
         toggleLabel={t('showDetails', { name })}
         leading={
           <span
@@ -180,7 +178,7 @@ export function CompetencyItem(props: Props) {
             <div data-dense className="flex flex-col items-end gap-2 self-start max-sm:flex-row max-sm:items-center">
               <Stepper
                 value={row.weightPercent}
-                min={1}
+                min={props.minWeight}
                 max={props.maxWeight}
                 step={5}
                 valueText={t('weight', { weight: row.weightPercent })}
@@ -286,7 +284,7 @@ export function CompetencyItem(props: Props) {
                     aria-label={tp('level', { level })}
                     aria-pressed={level === row.levelNeeded}
                     onClick={() => on.onChange(row.id, { levelNeeded: level })}
-                    className="grid h-11 w-7 cursor-pointer place-items-center rounded-control"
+                    className="grid size-11 cursor-pointer place-items-center rounded-control"
                   >
                     <span
                       className={`h-2.5 w-5.5 rounded-full ${

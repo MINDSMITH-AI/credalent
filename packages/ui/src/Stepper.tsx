@@ -32,19 +32,28 @@ export function Stepper({ value, min, max, step, onValueChange, ...names }: Step
   // Announced only while the recruiter is on it: a rebalance changes every row's number at once.
   const [focused, setFocused] = useState(false);
   const focus = { onFocus: () => setFocused(true), onBlur: () => setFocused(false) };
-  const to = (next: number) => {
-    const clamped = Math.min(max, Math.max(min, next));
-    if (clamped !== value) onValueChange(clamped);
-  };
+  // At or past a bound (a typed value can be), the button does nothing, so plus never lowers and minus never raises.
+  const atMin = value <= min;
+  const atMax = value >= max;
   return (
     <fieldset aria-label={names.label} className="flex items-center gap-1">
-      <Button size="iconOnly" {...focus} aria-label={names.decreaseLabel} onClick={() => to(value - step)}>
+      <Button
+        size="iconOnly"
+        {...focus}
+        aria-label={names.decreaseLabel}
+        onClick={() => !atMin && onValueChange(Math.max(min, value - step))}
+      >
         {sign(false)}
       </Button>
       <output aria-live={focused ? 'polite' : 'off'} className="min-w-11 text-center text-label font-bold tabular-nums">
         {names.valueText}
       </output>
-      <Button size="iconOnly" {...focus} aria-label={names.increaseLabel} onClick={() => to(value + step)}>
+      <Button
+        size="iconOnly"
+        {...focus}
+        aria-label={names.increaseLabel}
+        onClick={() => !atMax && onValueChange(Math.min(max, value + step))}
+      >
         {sign(true)}
       </Button>
     </fieldset>
