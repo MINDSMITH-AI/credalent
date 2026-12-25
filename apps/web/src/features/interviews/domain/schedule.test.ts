@@ -28,12 +28,12 @@ describe('Scenario: Validation', () => {
     expect(scheduleProblem(new Date('2026-11-21T07:00:00.000Z'), 'u1', now)).toBeNull();
   });
 
-  it('the posted input is ids, an ISO instant and the clash choice only', () => {
+  it('the posted input is ids, an ISO instant and the clashes kept only', () => {
     const input = {
       interviewId: '0190d4a2-0000-7000-9000-000000000060',
       scheduledAt: '2026-11-21T07:00:00.000Z',
       interviewerUserId: '0190d4a2-0000-7000-9000-000000000002',
-      keepClash: false,
+      keepClashes: [],
     };
     expect(scheduleSchema.safeParse(input).success).toBe(true);
     expect(scheduleSchema.safeParse({ ...input, scheduledAt: '21 Nov 11:00' }).success).toBe(false);
