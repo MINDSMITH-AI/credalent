@@ -53,7 +53,7 @@ export type CalendarLook = (typeof LOOKS)[number];
 
 /** One calendar entry: a round, with every interviewer's row (AIV-P1-281). */
 export type CalendarEntry = {
-  /** The first row's id; never put in a URL. */
+  /** One of its rows' ids; never put in a URL. */
   id: string;
   start: string;
   end: string;
@@ -61,6 +61,7 @@ export type CalendarEntry = {
   day: string;
   status: InterviewStatus;
   look: CalendarLook;
+  /** The viewer's own part first (AIV-P1-314). */
   rows: InterviewRow[];
   /** Its scorecard is in before its start (AIV-P1-487): not "Completed" until the time has passed. */
   early: boolean;
@@ -129,6 +130,9 @@ const lookOf = (
   return entry.rows.every((row) => row.withdrawn) ? 'withdrawn' : entry.status;
 };
 
+/** The viewer's own part in a round, while they take part in it. */
+const isMine = (row: InterviewRow) => row.interviewer === null && row.status !== 'cancelled';
+
 /** Rows with a time (`atNow`) become entries, one per round and time, soonest first; rows with none wait in `untimed`. */
 export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: Date) {
   const found = new Map<string, Omit<CalendarEntry, 'look'>>();
@@ -158,8 +162,11 @@ export function toCalendarEntries(rows: InterviewRow[], timeZone: string, now: D
     found.set(key, entry);
   }
   const timed = [...found.values()].toSorted((a, b) => a.start.localeCompare(b.start));
-  // Every row of a round is scored before its time: the round's time has still to come (AIV-P1-487).
-  for (const entry of timed) entry.early = entry.rows.every((row) => row.early);
+  for (const entry of timed) {
+    // Every row of a round is scored before its time: the round's time has still to come (AIV-P1-487).
+    entry.early = entry.rows.every((row) => row.early);
+    entry.rows.sort((a, b) => Number(isMine(b)) - Number(isMine(a)));
+  }
   const next = timed.find((entry) => entry.status === 'scheduled' && !entry.early)?.id;
   return {
     entries: timed.map((entry): CalendarEntry => ({
@@ -312,15 +319,22 @@ export function suggestTimes(
   return found.slice(0, SUGGESTIONS);
 }
 
+/** The interviews that share any of the interview length from `start`. */
+const during = (start: string, entries: CalendarEntry[]) => {
+  const at = Date.parse(start);
+  return entries.filter((e) => Date.parse(e.start) < at + LENGTH && at < Date.parse(e.end));
+};
+
+/** Drawn beside a "+1": more interviews at its time than the calendar stands side by side. */
+export const isCrowded = ({ start }: CalendarEntry, entries: CalendarEntry[], stack: number) =>
+  during(start, entries).length > stack;
+
 /**
  * The suggested times the calendar has room for: one at a time already full of interviews stays in the list only, so it
  * never takes an interview's place or counts in its "+1".
  */
 export const drawnTimes = (times: Suggestion[], entries: CalendarEntry[], stack: number) =>
-  times.filter(({ start }) => {
-    const at = Date.parse(start);
-    return entries.filter((e) => Date.parse(e.start) < at + LENGTH && at < Date.parse(e.end)).length < stack;
-  });
+  times.filter(({ start }) => during(start, entries).length < stack);
 
 /** A time picked on the calendar; `time` is empty when only the day is known (Month). */
 export type PickedTime = { date: string; time: string };

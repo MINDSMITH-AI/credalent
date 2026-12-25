@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CalendarView } from '../domain/calendar.ts';
 import InterviewCalendar, { type InterviewCalendarProps } from './InterviewCalendar.tsx';
@@ -12,7 +13,8 @@ type Props = {
   timeZone: string;
   eventInteractive: boolean;
   droppable: boolean;
-  events: { startEditable?: boolean }[];
+  events: { id?: string; start?: string; startEditable?: boolean; extendedProps?: object }[];
+  eventContent: (info: object) => ReactNode;
   eventDrop: (info: object) => void;
   drop: (info: object) => void;
   dateClick: (info: object) => void;
@@ -66,11 +68,11 @@ const view = {
   bookedId: null,
 } as unknown as CalendarView;
 
-const show = (schedule: InterviewCalendarProps['schedule'], onSelect = vi.fn()) =>
+const show = (schedule: InterviewCalendarProps['schedule'], onSelect = vi.fn(), of = view) =>
   render(
     <IntlProvider {...intl}>
       <InterviewCalendar
-        view={view}
+        view={of}
         schedule={schedule}
         onSelect={onSelect}
         onMore={() => {}}
@@ -114,6 +116,38 @@ describe('InterviewCalendar', () => {
     expect(schedule.onEmpty).toHaveBeenCalledExactlyOnceWith({ date: '2026-11-20', time: '11:00' });
     given().eventClick({ event: { id: 'i-arjun', extendedProps: { face: {} } } });
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('i-arjun');
+  });
+
+  // AIV-P1-314 Scenario: Three interviews at one time
+  it('beside "+1" an entry shows the name with its state’s icon and word, and its time only to a screen reader', () => {
+    const [arjun] = view.entries;
+    const at = (id: string, candidate: string, start: string) => ({ ...arjun, id, start, rows: [{ candidate }] });
+    const entries = [
+      at('i-maria', 'Maria Santos', '2026-11-18T06:00:00.000Z'),
+      at('i-karim', 'Karim Nasser', '2026-11-18T06:00:00.000Z'),
+      at('i-tarek', 'Tarek Mansour', '2026-11-18T06:00:00.000Z'),
+      at('i-daniel', 'Daniel Novak', '2026-11-18T10:00:00.000Z'),
+    ] as unknown as CalendarView['entries'];
+    for (const [name, isMirror, hidden] of [
+      ['Maria Santos', false, true],
+      // Dragged: the time it would be dropped at shows.
+      ['Maria Santos', true, false],
+      ['Daniel Novak', false, false],
+    ] as const) {
+      show(null, undefined, { ...view, entries } as CalendarView);
+      const event = given().events.find((e) => entries.some((x) => x.id === e.id && x.rows[0]?.candidate === name));
+      cleanup();
+      render(
+        <IntlProvider {...intl}>
+          {given().eventContent({ event: { ...event, start: new Date(event?.start ?? '') }, isMirror })}
+        </IntlProvider>,
+      );
+      expect(screen.getByText(/\d\d:00/).classList.contains('sr-only')).toBe(hidden);
+      expect(screen.getByText(name).closest('.sr-only')).toBeNull();
+      const state = screen.getByText('Later').parentElement;
+      expect(state?.querySelector('svg')).toBeTruthy();
+      cleanup();
+    }
   });
 
   it('a member who cannot schedule can drag and drop nothing', () => {
