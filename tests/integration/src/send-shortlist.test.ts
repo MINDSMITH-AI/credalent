@@ -16,7 +16,7 @@ import { createApprovedRubricReads, createJobs } from '@credalent/jobs/compositi
 import type { NotificationsContract } from '@credalent/notifications';
 import { createNotifications, createReminderQueue } from '@credalent/notifications/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, workspaceActiveAsSystem, timeZoneAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -167,7 +167,7 @@ beforeAll(async () => {
     audit,
     reminders: createReminderQueue({ encryptionKey, now }),
     workspaceIds: async () => [w1, w2],
-    timeZone: 'Asia/Dubai',
+    timeZone: timeZoneAsSystem,
     now,
   });
   await withWorkspace(app, w1, (tx) =>
@@ -418,6 +418,10 @@ const reminded = async (shareId: string) =>
     )
   ).map(({ actor_type, after }) => ({ actor_type, after }));
 
+/** An admin of w1 sets its zone (AIV-P1-449). */
+const zone = (timeZone: 'Europe/London' | 'Asia/Dubai') =>
+  as(OMAR, w1, (ctx) => workspaces.setTimeZone(ctx, { timeZone, reason: 'The team moved' }));
+
 describe('Scenario Outline: The automatic reminder is sent once, only when due', () => {
   // SAFETY: mutation check: removed `share.reminderSentAt === null` from reminderDue -> this test failed (the second run
   // hit the one-reminder index and threw)
@@ -432,6 +436,19 @@ describe('Scenario Outline: The automatic reminder is sent once, only when due',
     expect(await reminders(shareId)).toBe(1);
     expect(new Date(String((await shareRow(shareId))?.reminder_sent_at))).toEqual(SWEEP);
     expect(await reminded(shareId)).toEqual([{ actor_type: 'system', after: { jobId, shareId } }]);
+  });
+
+  // AIV-P1-449: the sweep's clock is the workspace's own, so its answer-by day ends at London's midnight, not Dubai's.
+  it('in a London workspace, the day ends at London midnight', async () => {
+    await zone('Europe/London');
+    const { shareId } = await send({});
+    clock = SWEEP;
+    await sweep();
+    expect(await reminders(shareId)).toBe(0);
+    clock = new Date('2026-12-09T00:10:00.000Z');
+    await sweep();
+    expect(await reminders(shareId)).toBe(1);
+    await zone('Asia/Dubai');
   });
 
   it('on, Huda has answered: nothing is queued', async () => {

@@ -18,7 +18,7 @@ import { McpRefusal, mcpOrigin as origin, mcpWriteTool } from '@/server/mcp';
 import { requestEmail } from '@/server/evidenceRequestEmail';
 import { getNotifications, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
-import { getWorkspaces } from '@/server/workspace';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import { citationOf } from '../domain/assessment';
 import {
   repeatsClaim,
@@ -113,11 +113,12 @@ async function prepared(ctx: WorkspaceContext, { candidateId, jobId }: Input, cl
   const policy = followUpPolicy(await getWorkspaces().getSettings(ctx));
   // The items in Credalent's words: competency names and the source's citation; the claim itself stays in Credalent.
   const stored = await getEvidence().listEvidenceForCandidate(ctx, candidateId, jobId);
+  const timeZone = await workspaceTimeZone(ctx);
   const shownGroups = groups.map(({ itemId, competencyIds }) => {
     const item = stored.find((i) => i.id === itemId);
     return {
       competencies: competencyIds.flatMap((id) => names.get(id) ?? []),
-      citation: item ? citationOf(t, origin(), jobId, item) : null,
+      citation: item ? citationOf(t, timeZone, origin(), jobId, item) : null,
     };
   });
   const shown = {

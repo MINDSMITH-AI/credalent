@@ -11,6 +11,8 @@ export type PickView = {
   round: number;
   roundName: string | null;
   minutes: number;
+  /** The workspace's time zone, which the times are shown in (AIV-P1-449). */
+  timeZone: string;
   times: { at: string; gone: boolean }[];
 };
 

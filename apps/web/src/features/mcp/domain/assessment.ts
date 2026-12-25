@@ -1,6 +1,6 @@
 import type { CompetencyResult } from '@credalent/assessment';
 import { FIXED_LIMITS, type EvidenceItemView } from '@credalent/evidence';
-import { defaultTimeZone, type getTranslations } from '@credalent/i18n';
+import type { getTranslations } from '@credalent/i18n';
 import { z } from 'zod';
 import { evidenceCards } from '@/features/evidence-profile/domain/evidenceCards';
 import { needRows } from '@/features/evidence-profile/domain/needs';
@@ -24,7 +24,7 @@ export const citationOutput = z.object({ kind: z.string(), label: z.string(), da
 export type Citation = z.output<typeof citationOutput>;
 
 // The day in the workspace's time zone (AGENTS.md 3.9), as YYYY-MM-DD.
-const day = new Intl.DateTimeFormat('en-CA', { timeZone: defaultTimeZone });
+const dayIn = (at: Date, timeZone: string) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(at);
 
 const profileLink = (origin: string, candidateId: string, jobId: string) =>
   `${origin}${profileHref(candidateId, jobId)}`;
@@ -38,11 +38,11 @@ const chatSafeLimits = (t: T, limits: readonly string[]) => [
 ];
 
 /** A cited item as a reference: its source's kind, label and date, and a link to the item on the profile. */
-export function citationOf(t: T, origin: string, jobId: string, item: EvidenceItemView): Citation {
+export function citationOf(t: T, timeZone: string, origin: string, jobId: string, item: EvidenceItemView): Citation {
   return {
     kind: t(`evidence.duplicate.kind.${item.source.kind}`),
     label: untrusted(item.source.label, 120),
-    date: day.format(item.source.capturedAt),
+    date: dayIn(item.source.capturedAt, timeZone),
     link: `${profileLink(origin, item.candidateId, jobId)}#${evidenceAnchor(item.id)}`,
   };
 }
@@ -104,6 +104,7 @@ export type RankedRow = Pick<CandidateRow, 'personId' | 'name'> & {
  */
 export function getRankingResult(
   t: T,
+  timeZone: string,
   origin: string,
   jobId: string,
   page: { rows: readonly RankedRow[]; total: number; start: number; awaitingRubric: boolean },
@@ -133,7 +134,7 @@ export function getRankingResult(
         { level: t('proficiency.level', { level: score.reason.level }) },
       )}`,
       claim: score.reason.claim,
-      citation: cited && citationOf(t, origin, jobId, cited),
+      citation: cited && citationOf(t, timeZone, origin, jobId, cited),
     };
     return {
       candidateId: personId,
@@ -242,6 +243,7 @@ type AssessedEvidence = {
  */
 export function getCandidateEvidenceResult(
   t: T,
+  timeZone: string,
   origin: string,
   ids: { candidateId: string; jobId: string },
   name: string | null,
@@ -320,7 +322,7 @@ export function getCandidateEvidenceResult(
         limits: chatSafeLimits(t, card.limits),
         ...(card.contradiction && { contradiction: true as const }),
         evidence: [...cited, ...contradicted].map(({ item, provenance, strength: stored, counts }) => {
-          const citation = citationOf(t, origin, jobId, item);
+          const citation = citationOf(t, timeZone, origin, jobId, item);
           // The candidate's word only (a claim, or one to check in interview) reads "Claim only", whatever it is stored at.
           const strength = item.provenance === 'claim' || item.provenance === 'awaiting-defence' ? 'claim' : stored;
           return {

@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PickView } from '@/features/pick-time/domain/pickTime.ts';
+import { ZoneIntl } from '@/features/shell/components/ZoneIntl.tsx';
 import { PickTime } from './PickTime.tsx';
 
 // AIV-P1-312: the candidate's page. Keyboard, axe and both themes: tests/e2e/src/pick-time.spec.ts. Synthetic job.
@@ -18,6 +19,7 @@ const view = (gone: string[] = []): PickView => ({
   round: 1,
   roundName: null,
   minutes: 45,
+  timeZone: 'Asia/Dubai',
   times: [TUE, WED, THU].map((at) => ({ at, gone: gone.includes(at) })),
 });
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -52,6 +54,21 @@ describe('PickTime', () => {
     answer.resolve({ status: 'booked', at: WED });
     expect(await screen.findByText('Booked: Wednesday 9 December, 10:00 Gulf time.')).toBeTruthy();
     expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  // AIV-P1-449: the portal layout sets Gulf time; the page shows the link's workspace's zone, clock and name alike.
+  // SAFETY: mutation check: ZoneIntl gave the provider no timeZone -> this test failed (no "London time" radio)
+  it('in a London workspace, 10:30 reads "10:30 London time"', () => {
+    const page = { ...view(), timeZone: 'Europe/London', times: [{ at: '2026-12-08T10:30:00.000Z', gone: false }] };
+    render(
+      <IntlProvider {...intl}>
+        <ZoneIntl timeZone={page.timeZone}>
+          <PickTime token="t" page={page} />
+        </ZoneIntl>
+      </IntlProvider>,
+    );
+    expect(radio(/10:30 London time/)).toBeTruthy();
+    expect(screen.queryByText(/Gulf time/)).toBeNull();
   });
 
   it('with no time chosen it asks for one and posts nothing', () => {

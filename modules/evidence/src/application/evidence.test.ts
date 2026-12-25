@@ -59,6 +59,7 @@ function harness(candidateJob: Ports['candidateJob'] = async () => null) {
     candidateJob,
     authorize: async (_ctx, _action, resource) => void (calls.push('authorize'), authorized.push(resource)),
     isSyntheticWorkspace: async () => true,
+    timeZone: async () => 'Europe/London',
     audit: async () => void calls.push('audit'),
     logFlagged: (fields) => void (calls.push('logFlagged'), logged.push(fields)),
     sha1: (input) => createHash('sha1').update(input).digest(),

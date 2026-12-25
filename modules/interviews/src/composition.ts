@@ -301,10 +301,11 @@ export function createTimePicks(config: {
   findApplication: Ports['findApplication'];
   canInterview: (tx: Tx, workspaceId: string, userId: string, job: JobResource) => Promise<boolean>;
   workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  timeZone: (tx: Tx, workspaceId: string) => Promise<string>;
   audit: Pick<AuditContract, 'record'>;
   now?: () => Date;
 }): TimePicks {
-  const { db, readJob, findApplication, canInterview, workspaceActive, audit } = config;
+  const { db, readJob, findApplication, canInterview, workspaceActive, audit, timeZone } = config;
   const now = config.now ?? (() => new Date());
   return pickUseCases({
     storeFor: interviewStore,
@@ -312,6 +313,7 @@ export function createTimePicks(config: {
     publishInterviewScheduled: publishInterviewScheduled(now),
     canInterview: ({ tx, workspaceId }, userId, job) => canInterview(tx, workspaceId, userId, job),
     workspaceActive,
+    timeZone,
     now,
     hash: hashToken,
     findWorkspace: (tokenHash) =>
@@ -357,10 +359,11 @@ export function createInterviewJoin(config: {
     jobId: string,
   ) => Promise<{ title: string; stage: string; clientId: string | null } | null>;
   workspaceActive: (tx: Tx, workspaceId: string) => Promise<boolean>;
+  timeZone: (tx: Tx, workspaceId: string) => Promise<string>;
   audit: Pick<AuditContract, 'record'>;
   now?: () => Date;
 }): InterviewJoin {
-  const { db, readJob, workspaceActive, audit } = config;
+  const { db, readJob, workspaceActive, audit, timeZone } = config;
   return joinUseCases({
     storeFor: interviewStore,
     linksFor: linkStore,
@@ -369,6 +372,7 @@ export function createInterviewJoin(config: {
     now: config.now ?? (() => new Date()),
     hash: hashToken,
     workspaceActive,
+    timeZone,
     findWorkspace: (tokenHash) =>
       db.transaction(async (tx) => {
         await tx.execute(sql`set local role aivera_public`);
