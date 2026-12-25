@@ -48,6 +48,7 @@ import {
   invitationStore,
   jobsForCandidate,
   practicalFactsStore,
+  applicationsInPlay,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
   sheetStore,
@@ -542,6 +543,9 @@ export const createDecisionStageHandler = (config: {
  */
 export const readPersonHeldAsSystem = (tx: Tx, workspaceId: string, personId: string) =>
   intakeStore(tx).personHeld(workspaceId, personId);
+
+/** Every application still in play in the workspace, for the worker's re-map sweep (AIV-P1-744), as the system. */
+export const readApplicationsInPlayAsSystem = applicationsInPlay;
 
 /** The worker's application reads (AIV-P1-027): its fan-outs skip held applications (AIV-P2-160). */
 export const createApplicationReads = (): ApplicationReads => ({

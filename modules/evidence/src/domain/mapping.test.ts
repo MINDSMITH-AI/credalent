@@ -18,6 +18,7 @@ import {
   settleProvenance,
   servedBy,
   COALESCE_MARGIN_MS,
+  mappingMethod,
   sourceFingerprint,
   sourceText,
   type MapGrade,
@@ -1253,5 +1254,15 @@ describe('assessments, portfolios and certificates', () => {
     expect(settleProvenance(guarded(source), [source], new Set())).toMatchObject([
       { provenance: 'submitted', strength: 'supporting', level: 2, limit: 'Confirmed by the issuer.' },
     ]);
+  });
+});
+
+describe('mappingMethod (AIV-P1-744)', () => {
+  it('changes with the prompt version and names the request shape the fingerprint holds', () => {
+    let hashed = '';
+    sourceFingerprint((input) => (hashed = input), 'text', 'rubric', 'map@1');
+    const [, , shape] = JSON.parse(hashed) as string[];
+    expect(mappingMethod('map@1')).not.toBe(mappingMethod('map@2'));
+    expect(mappingMethod('map@1')).toContain(shape);
   });
 });

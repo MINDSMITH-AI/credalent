@@ -585,14 +585,27 @@ const draftRow = z.object({
   why: z.string().nullable(),
   excerpts: z.array(excerpt),
   pack: z.object({ key: z.string(), version: z.number() }).nullable(),
+  deprecated: z.exactOptional(z.boolean()),
   removed: z.boolean(),
 });
+
+// No length or count bounds: the page sets none on a name, a quote or how many tags a competency has, and a draft that
+// fails to parse is discarded whole (AIV-P1-743).
+const skillTag = z.object({
+  rowId: z.string(),
+  key: z.string().nullable(),
+  source: z.enum(['platform', 'workspace']),
+  name: z.string(),
+  quote: z.exactOptional(z.string()),
+  suggested: z.exactOptional(z.literal(true)),
+}) satisfies z.ZodType<SkillTag>;
 
 type FactShape = Record<keyof FactValues, z.ZodDefault<z.ZodString>>;
 
 /**
- * Add a job as this tab keeps it through a refresh (AIV-P1-481): the job fields, the rows and what they came from. The
- * workspace's own job text, never candidate data (AGENTS.md 1.2). Read back through this schema; anything else is no draft.
+ * Add a job as this tab keeps it through a refresh (AIV-P1-481): the job fields, the rows, their skill tags and what they
+ * came from. The workspace's own job text, never candidate data (AGENTS.md 1.2). Read back through this schema; anything
+ * else is no draft.
  */
 export const keptDraftSchema = z.object({
   values: z
@@ -608,6 +621,8 @@ export const keptDraftSchema = z.object({
     .and(z.object(Object.fromEntries(FACT_FIELDS.map((f) => [f, z.string().default('')])) as FactShape)),
   rows: z.array(draftRow).max(RUBRIC_MAX * 2),
   typed: z.array(z.string()),
+  // A draft kept before AIV-P1-743 has none.
+  skills: z.array(skillTag).default([]),
   industry: z.string().nullable(),
   drafted: z
     .object({
@@ -617,6 +632,8 @@ export const keptDraftSchema = z.object({
       leftOutLine: z.string().nullable(),
       // A draft kept before AIV-P1-484 has none.
       guardNotes: z.array(guardNote).default([]),
+      skillsForReview: z.exactOptional(z.number()),
+      skillsUnavailable: z.exactOptional(z.literal(true)),
     })
     .nullable(),
   copiedFrom: z.string().nullable(),

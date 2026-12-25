@@ -127,6 +127,8 @@ export type RunSource = { sourceId: string; fingerprint: string; links: SourceLi
  * repository beside a CV was mostly labelled a claim, are never reused, so each candidate is mapped once more.
  */
 const REQUEST_SHAPE = 'one source a request';
+/** How links are asked for (AIV-P1-744): when it changes, everyone in play is mapped again (`createMappingRemapSweep`). */
+export const mappingMethod = (promptVersion: string) => `${promptVersion}, ${REQUEST_SHAPE}`;
 export const sourceFingerprint = (
   hash: (input: string) => string,
   text: string,

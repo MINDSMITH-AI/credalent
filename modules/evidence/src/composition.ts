@@ -40,9 +40,9 @@ import { JobCodeReadingOnV1, RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { budgetResetAt } from './domain/budget.ts';
-import { servedBy } from './domain/mapping.ts';
+import { mappingMethod, servedBy } from './domain/mapping.ts';
 import { followUpPolicy } from './domain/request.ts';
 import { askedSkills } from './domain/code-selection.ts';
 import { canonicalize, isTestingRubric, targetSkills } from './domain/skill-signals/classify.ts';
@@ -951,6 +951,79 @@ export function createRepositoryRefreshHandler(
       if (retryAt) await reschedule(config.scheduler, RepositoryRefreshRequestedV1, envelope, payload, retryAt, now);
       log.info({ 'outbox.event_id': envelope.id, rescheduled: retryAt !== null }, 'repository sources refreshed');
     },
+  };
+}
+
+// Longer than a release takes to stop the previous worker (Container Apps, single revision: it goes once the new one is
+// ready, then has 60 s; a failed deploy's smoke test rolls back within minutes), so it never maps these the old way.
+// shortcut: a rollout stuck past this, or a rollback after it, leaves what the old worker took mapped the old way until
+// something else maps them; carry the method in the request and have another worker put it back if that happens.
+const REMAP_DELAY_MS = 10 * 60_000;
+
+/**
+ * The worker's sweep at start (AIV-P1-744): after a release changes the mapping method, everyone in play is mapped again
+ * with no one pressing anything. Per workspace, in its own transaction under its RLS, one `EvidenceMappingRequested.v1`
+ * per application in play (not ended or held) on a job that is not closed and has an approved rubric, unless this
+ * method's requests are already in the outbox, whose rows the app can never delete. A source already mapped this way
+ * costs no model call, and it decides nothing.
+ * shortcut: they queue together, ahead of later reads on the evidence queue, and share the day's AI budget; spread their
+ * `notBefore` if new applicants wait too long.
+ */
+export function createMappingRemapSweep(config: {
+  db: Db;
+  /** The active workspaces' opaque ids. */
+  workspaceIds(): Promise<string[]>;
+  /** The intake module's `readApplicationsInPlayAsSystem`. */
+  applicationsInPlay(tx: Tx, workspaceId: string): Promise<{ candidateId: string; jobId: string }[]>;
+  /** The jobs module's `readJobAsSystem`. */
+  jobOf(tx: Tx, workspaceId: string, jobId: string): Promise<{ stage: string } | null>;
+  approvedRubric: MappingPorts['approvedRubric'];
+  now?: () => Date;
+}): () => Promise<{ workspaces: number; requested: number; failed: number }> {
+  const now = config.now ?? (() => new Date());
+  const prefix = `mapping:method:${mappingMethod(MAP_TO_COMPETENCY_VERSION)}:`;
+  const request = async (tx: Tx, workspaceId: string) => {
+    const [done] = await tx
+      .select({ id: outbox.id })
+      .from(outbox)
+      .where(and(eq(outbox.workspaceId, workspaceId), sql`starts_with(${outbox.dedupeKey}, ${prefix})`))
+      .limit(1);
+    if (done) return 0;
+    const applications = await config.applicationsInPlay(tx, workspaceId);
+    const jobs = new Set<string>();
+    for (const jobId of new Set(applications.map((a) => a.jobId))) {
+      const job = await config.jobOf(tx, workspaceId, jobId);
+      if (job && job.stage !== 'closed' && (await config.approvedRubric(tx, workspaceId, jobId))) jobs.add(jobId);
+    }
+    const inScope = applications.filter((a) => jobs.has(a.jobId));
+    // The request's time is the delivery's, so a run the old worker makes before then never serves it (`servedBy`).
+    const at = new Date(now().getTime() + REMAP_DELAY_MS);
+    for (const { candidateId, jobId } of inScope)
+      await enqueue(tx, outbox, EvidenceMappingRequestedV1, {
+        workspaceId,
+        payload: { candidateId, jobId },
+        dedupeKey: `${prefix}${candidateId}:${jobId}`,
+        occurredAt: at,
+        notBefore: at,
+      });
+    return inScope.length;
+  };
+  return async () => {
+    const ids = await config.workspaceIds();
+    let requested = 0;
+    let failed = 0;
+    for (const workspaceId of ids)
+      try {
+        requested += await withWorkspace(config.db, workspaceId, (tx) => request(tx, workspaceId));
+      } catch (error) {
+        // One workspace's failure (rolled back) never stops the others'; the worker sweeps again.
+        failed++;
+        log.error(
+          { area: 'evidence', workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'mapping re-map sweep failed for a workspace',
+        );
+      }
+    return { workspaces: ids.length, requested, failed };
   };
 }
 

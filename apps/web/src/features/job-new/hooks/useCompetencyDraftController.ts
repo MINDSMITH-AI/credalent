@@ -107,11 +107,7 @@ export function useCompetencyDraftController(
     result,
     ...draft.view,
     openId,
-    /**
-     * The summary strip's counts and the competencies with no skill (AIV-P1-698).
-     * shortcut: tags are not kept through a refresh, so it then counts every competency as missing skills; keep the tags
-     * in the kept draft to fix it.
-     */
+    /** The summary strip's counts and the competencies with no skill (AIV-P1-698). */
     summary: summaryOf(
       rows,
       rows.flatMap((row) => skillTags.view.forRow(row.id)),
@@ -139,8 +135,6 @@ export function useCompetencyDraftController(
     /**
      * The skill tags under each competency, as the save posts them (AIV-P1-670): each competency's group, a skill under every
      * competency it serves, and the suggestions to pick (AIV-P1-696).
-     * shortcut: not kept through a refresh (the kept draft holds competencies only), so a refresh drops the tags; add
-     * them to the kept draft's schema when recruiters reload mid-draft.
      */
     skills: {
       ...skillTags.view,
@@ -157,10 +151,12 @@ export function useCompetencyDraftController(
       setResult((current) => (current.status === 'invalid' ? { status: 'idle' } : current));
       return draft.checkForSave();
     },
-    /** What the kept draft holds of the rows (AIV-P1-481). */
+    /** What the kept draft holds of the rows and their skill tags (AIV-P1-481, AIV-P1-743). */
     kept: {
       rows: draft.allRows,
       typed: draft.typed,
+      // Removed rows keep theirs, for Restore.
+      skills: skillTags.tags.filter((tag) => draft.allRows.some((row) => row.id === tag.rowId)),
       industry,
       drafted: drafted && {
         jobType: drafted.jobType,
@@ -168,12 +164,16 @@ export function useCompetencyDraftController(
         leftOutNonSkill: drafted.leftOutNonSkill,
         leftOutLine: drafted.leftOutLine,
         guardNotes: drafted.guardNotes,
+        // Absent at none, so a draft saved before AIV-P1-743 still reads as saved.
+        ...(drafted.skillsForReview && { skillsForReview: drafted.skillsForReview }),
+        ...(drafted.skillsUnavailable && { skillsUnavailable: drafted.skillsUnavailable }),
       },
       copiedFrom: result.status === 'copied' ? result.from : null,
     } satisfies Omit<KeptDraft, 'values'>,
     /** The kept draft's rows, after a refresh, and the description it was drafted from (AIV-P1-697). */
     restore: (kept: KeptDraft) => {
       draft.restore(kept);
+      skillTags.set(kept.skills);
       setDraftedText(kept.values.description.trim());
       setResult(
         kept.drafted
