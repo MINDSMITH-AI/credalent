@@ -493,15 +493,15 @@ describe('From the assistant (AIV-P1-247, AIV-P1-236)', () => {
     const [rowsBefore, outboxBefore] = [await interviewRows(), await outboxRows()];
     const slot = { scheduledAt: SLOT, interviewerUserId: LINA };
     expect(await as(ZAID, w1, (ctx) => interviews.checkSchedule(ctx, { jobId: seniorAi }, slot))).toEqual({
-      clashAt: new Date('2026-12-08T06:30:00.000Z'),
+      clashes: [{ interviewerUserId: LINA, clashAt: new Date('2026-12-08T06:30:00.000Z') }],
     });
     expect(await as(ZAID, w1, (ctx) => interviews.checkSchedule(ctx, { interviewId }, slot))).toEqual({
-      clashAt: new Date('2026-12-08T06:30:00.000Z'),
+      clashes: [{ interviewerUserId: LINA, clashAt: new Date('2026-12-08T06:30:00.000Z') }],
     });
     expect(await interviewsOf('Rana Khoury')).toEqual([expect.objectContaining({ status: 'to_schedule' })]);
     const later = { scheduledAt: new Date('2026-12-08T10:00:00.000Z'), interviewerUserId: LINA };
     expect(await as(ZAID, w1, (ctx) => interviews.checkSchedule(ctx, { jobId: seniorAi }, later))).toEqual({
-      clashAt: null,
+      clashes: [],
     });
     await expect(
       as(ZAID, w1, (ctx) =>
