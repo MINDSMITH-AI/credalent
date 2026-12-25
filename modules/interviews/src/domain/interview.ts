@@ -94,16 +94,30 @@ const calendarDay = (at: Date, timeZone: string) =>
 const INTERVIEW_MINUTES = 60;
 
 /**
- * The time of another interview of the same interviewer that overlaps one starting at `at` (each held for
- * `INTERVIEW_MINUTES`), or null. `others` are that interviewer's other scheduled or running interviews.
+ * The times of the same interviewer's other interviews that overlap one starting at `at` (each held for
+ * `INTERVIEW_MINUTES`). `others` are that interviewer's other scheduled or running interviews.
  */
-export function clashingAt(at: Date, others: Pick<Interview, 'scheduledAt'>[]): Date | null {
+export function clashingAt(at: Date, others: Pick<Interview, 'scheduledAt'>[]): Date[] {
   const hold = INTERVIEW_MINUTES * 60_000;
-  return (
-    others.find(({ scheduledAt }) => scheduledAt && Math.abs(scheduledAt.getTime() - at.getTime()) < hold)
-      ?.scheduledAt ?? null
+  return others.flatMap(({ scheduledAt }) =>
+    scheduledAt && Math.abs(scheduledAt.getTime() - at.getTime()) < hold ? [scheduledAt] : [],
   );
 }
+
+/** An interviewer's other interview, at `clashAt`, within the hour of the time asked for. */
+export type Clash = { interviewerUserId: string; clashAt: Date };
+
+/** The most clashes one "Keep this time" answers. */
+export const KEPT_CLASHES_MAX = 100;
+
+/** Whether each clash is one the person saw and chose to keep (AIV-P1-313): one that appeared since is not. */
+export const allKept = (clashes: Clash[], kept: Clash[]) =>
+  clashes.every((clash) =>
+    kept.some(
+      (seen) =>
+        seen.interviewerUserId === clash.interviewerUserId && seen.clashAt.getTime() === clash.clashAt.getTime(),
+    ),
+  );
 
 export const DAY_MS = 86_400_000;
 

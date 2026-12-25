@@ -447,7 +447,7 @@ describe('Scenario: Schedule a round, with nobody contacted (AIV-P2-007)', () =>
     const halfPast = new Date(TOMORROW_1100.getTime() + 30 * 60_000);
     expect(await schedule(AYESHA, { interviewId: second, scheduledAt: halfPast, interviewerUserId: AYESHA })).toEqual({
       status: 'clash',
-      clashAt: TOMORROW_1100,
+      clashes: [{ interviewerUserId: AYESHA, clashAt: TOMORROW_1100 }],
     });
     expect(await statusOf(second)).toBe('to_schedule');
     expect(
@@ -455,7 +455,7 @@ describe('Scenario: Schedule a round, with nobody contacted (AIV-P2-007)', () =>
         interviewId: second,
         scheduledAt: halfPast,
         interviewerUserId: AYESHA,
-        keepClash: true,
+        keepClashes: [{ interviewerUserId: AYESHA, clashAt: TOMORROW_1100 }],
       }),
     ).toEqual({ status: 'scheduled' });
     // Scheduling contacts nobody: the invitation is a separate step, confirmed by a person (AIV-P2-090). Nothing on this
@@ -956,7 +956,6 @@ describe('Meeting link (AIV-P1-197)', () => {
           interviewId: toSchedule,
           scheduledAt: new Date('2026-11-25T07:00:00.000Z'),
           interviewerUserId: LINA,
-          keepClash: true,
           meetingUrl: 'https://us02web.zoom.us/j/81000000000',
         },
         async () => {
@@ -1571,7 +1570,7 @@ describe('AIV-P1-310: move a booked interview', () => {
       });
       await moves.scheduleInterview(
         ctx,
-        { interviewId, scheduledAt: when, interviewerUserId: LINA, panel, keepClash: true },
+        { interviewId, scheduledAt: when, interviewerUserId: LINA, panel },
         async (all) => void ids.push(...all),
       );
     });
@@ -1743,7 +1742,74 @@ describe('AIV-P1-310: move a booked interview', () => {
     );
     expect(await move(AYESHA, first)).toEqual({ status: 'clash', clashes: [{ interviewerUserId: LINA, clashAt }] });
     expect(await storedRows([first])).toEqual([unmoved]);
-    expect(await move(AYESHA, first, { keepClash: true })).toEqual({ status: 'scheduled' });
+    expect(await move(AYESHA, first, { keepClashes: [{ interviewerUserId: LINA, clashAt }] })).toEqual({
+      status: 'scheduled',
+    });
+  });
+
+  /** Books `interviewerUserId` at `when` for Daniel, as someone else might between a clash warning and its answer. */
+  const bookOther = (round: number, interviewerUserId: string, when: Date) =>
+    as(AYESHA, w1, (ctx) =>
+      moves.createInterview(ctx, {
+        applicationId: danielApplication,
+        round,
+        interviewerUserId,
+        scheduledAt: when,
+        competencyIds: [idOf('Retrieval and evaluation')],
+      }),
+    );
+
+  // SAFETY: mutation check: any kept clash kept them all (`keepClashes.length` in place of allKept) -> this test and the
+  // scheduling one below failed (the unseen clash was booked)
+  it('Scenario: A clash that appears after the warning: moving a round saves nothing and names both', async () => {
+    const [first = ''] = await book(BOOKED, [AYESHA]);
+    const linas = { interviewerUserId: LINA, clashAt: new Date(NEW_TIME.getTime() + HOUR / 2) };
+    const ayeshas = { interviewerUserId: AYESHA, clashAt: NEW_TIME };
+    await bookOther(2, LINA, linas.clashAt);
+    expect(await move(AYESHA, first)).toEqual({ status: 'clash', clashes: [linas] });
+    await bookOther(2, AYESHA, NEW_TIME);
+    const again = await move(AYESHA, first, { keepClashes: [linas] });
+    expect(again.status === 'clash' && again.clashes).toHaveLength(2);
+    expect(again).toEqual({ status: 'clash', clashes: expect.arrayContaining([linas, ayeshas]) });
+    expect(await storedRows([first])).toEqual([unmoved]);
+    expect(await move(AYESHA, first, { keepClashes: [linas, ayeshas] })).toEqual({ status: 'scheduled' });
+  });
+
+  it("Scenario: A clash that appears after the warning: scheduling names the interviewer's second one too", async () => {
+    const { interviewId } = await as(AYESHA, w1, (ctx) =>
+      moves.createInterview(ctx, {
+        applicationId: application,
+        round: ROUND1,
+        interviewerUserId: LINA,
+        competencyIds: [idOf('Retrieval and evaluation')],
+      }),
+    );
+    const save = (keepClashes: { interviewerUserId: string; clashAt: Date }[]) =>
+      as(AYESHA, w1, (ctx) =>
+        moves.scheduleInterview(ctx, { interviewId, scheduledAt: NEW_TIME, interviewerUserId: LINA, keepClashes }),
+      );
+    const [early, later] = [-1, 1].map((side) => ({
+      interviewerUserId: LINA,
+      clashAt: new Date(NEW_TIME.getTime() + (side * HOUR) / 2),
+    })) as [Parameters<typeof save>[0][0], Parameters<typeof save>[0][0]];
+    await bookOther(2, LINA, early.clashAt);
+    expect(await save([])).toEqual({ status: 'clash', clashes: [early] });
+    await bookOther(3, LINA, later.clashAt);
+    expect(await save([early])).toEqual({ status: 'clash', clashes: [early, later] });
+    expect((await storedRows([interviewId]))[0]?.[2]).toBe('to_schedule');
+    expect(await save([early, later])).toEqual({ status: 'scheduled' });
+  });
+
+  // SAFETY: mutation check: removed lockRound from withdrawInterviewer -> this test failed (both withdrew)
+  it('Scenario: Two people withdraw the last two interviewers at the same moment: one is refused, one stays', async () => {
+    const round = await book(BOOKED, [AYESHA]);
+    const [linas = '', ayeshas = ''] = round;
+    const late = await during(
+      (ctx) => moves.withdrawInterviewer(ctx, linas, 'Travelling that day'),
+      (ctx, second) => second.withdrawInterviewer(ctx, ayeshas, 'Busy'),
+    );
+    expect(late).toEqual(new InterviewError('panel_last'));
+    expect((await storedRows(round)).map(([, , status]) => status)).toEqual(['cancelled', 'scheduled']);
   });
 
   it('Scenario Outline: Refused: someone else moved it after I opened the dialog; moving it half an hour is no clash with itself', async () => {

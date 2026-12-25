@@ -8,13 +8,16 @@ import {
 } from '@credalent/workspaces';
 import { z } from 'zod';
 import {
+  allKept,
   canMove,
   effectiveStatus,
   submittedEarly,
   InterviewError,
+  KEPT_CLASHES_MAX,
   ONGOING,
   PANEL_MAX,
   PANEL_REASON_MAX,
+  type Clash,
   type Interview,
   type InterviewStatus,
   type InterviewView,
@@ -235,6 +238,12 @@ export const createInterviewInputSchema = z.strictObject({
 });
 export type CreateInterviewInput = z.input<typeof createInterviewInputSchema>;
 
+/** The clashes the person was shown and chose to keep the time with (AIV-P2-007); any other warns again (AIV-P1-313). */
+const keepClashesSchema = z
+  .array(z.strictObject({ interviewerUserId: z.uuid(), clashAt: z.date() }))
+  .max(KEPT_CLASHES_MAX)
+  .default([]);
+
 export const scheduleInterviewInputSchema = z.strictObject({
   interviewId: z.uuid(),
   scheduledAt: z.date(),
@@ -246,8 +255,7 @@ export const scheduleInterviewInputSchema = z.strictObject({
   panel: z.array(z.uuid()).max(PANEL_MAX).default([]),
   /** Guest interviewers invited to the job who have not accepted yet (AIV-P1-486): they join the round when they accept. */
   pendingGuests: z.array(z.uuid()).max(PANEL_MAX).default([]),
-  /** The person saw the clash warning and chose to keep the time (AIV-P2-007 "can still choose to keep it"). */
-  keepClash: z.boolean().default(false),
+  keepClashes: keepClashesSchema,
   /** The call's link, saved with the time (AIV-P1-197); omitted or null leaves the interview without one. */
   meetingUrl: meetingUrlSchema.nullable().optional(),
 });
@@ -258,7 +266,7 @@ export const rescheduleInterviewInputSchema = z.strictObject({
   /** The time the person saw: anything else stored by now means someone moved it first, and nothing is written. */
   from: z.date(),
   scheduledAt: z.date(),
-  keepClash: z.boolean().default(false),
+  keepClashes: keepClashesSchema,
 });
 export type RescheduleInterviewInput = z.input<typeof rescheduleInterviewInputSchema>;
 
@@ -270,12 +278,8 @@ export type ScheduleSlot = z.input<typeof scheduleSlotSchema>;
 const meetingLinkSchema = meetingUrlSchema.nullable();
 export type ScheduleInterviewInput = z.input<typeof scheduleInterviewInputSchema>;
 
-/** Scheduled, or not yet: the interviewer already has an interview at `clashAt`, and nothing was written. */
-export type ScheduleResult = { status: 'scheduled' } | { status: 'clash'; clashAt: Date };
-
-/** Moved, or not yet: each of the round's interviewers who has another interview then, and nothing was written. */
-export type RescheduleResult =
-  { status: 'scheduled' } | { status: 'clash'; clashes: { interviewerUserId: string; clashAt: Date }[] };
+/** Scheduled or moved, or not yet: the interviewers' other interviews within the hour, and nothing was written. */
+export type ScheduleResult = { status: 'scheduled' } | { status: 'clash'; clashes: Clash[] };
 
 export type InterviewFilter = 'ongoing' | 'completed' | 'cancelled';
 
@@ -697,15 +701,15 @@ export function interviewUseCases(ports: Ports) {
       ctx: WorkspaceContext,
       at: { interviewId: string } | { jobId: string },
       raw: ScheduleSlot,
-    ): Promise<{ clashAt: Date | null }> {
+    ): Promise<{ clashes: Clash[] }> {
       const slot = scheduleSlotSchema.parse(raw);
       if ('jobId' in at) {
         const job = await jobResource(ctx, z.uuid().parse(at.jobId));
         if (!job) throw new InterviewError('job_not_found');
-        return { clashAt: await slotClash(ctx, job, null, slot) };
+        return { clashes: await slotClash(ctx, job, null, slot) };
       }
       const { interview, job } = await scheduledOn(ctx, at.interviewId);
-      return { clashAt: await slotClash(ctx, job, interview, slot) };
+      return { clashes: await slotClash(ctx, job, interview, slot) };
     },
 
     async scheduleInterview(
@@ -721,8 +725,8 @@ export function interviewUseCases(ports: Ports) {
       // SAFETY: the round first, as the pick does, or the two could wait on each other; read again under the locks, as the
       // candidate may have booked it meanwhile (AIV-P1-312).
       const { interview, job } = await scheduledOn(ctx, input.interviewId);
-      const clashAt = await slotClash(ctx, job, interview, input);
-      if (clashAt && !input.keepClash) return { status: 'clash', clashAt };
+      const clashes = await slotClash(ctx, job, interview, input);
+      if (!allKept(clashes, input.keepClashes)) return { status: 'clash', clashes };
       const panel = [...new Set(input.panel)].filter((userId) => userId !== input.interviewerUserId);
       if (
         !(await store.schedule(
@@ -775,9 +779,9 @@ export function interviewUseCases(ports: Ports) {
       ctx: WorkspaceContext,
       raw: RescheduleInterviewInput,
       alongside?: (interviewIds: string[]) => Promise<void>,
-    ): Promise<RescheduleResult> {
+    ): Promise<ScheduleResult> {
       if (!ports.auditRescheduled) throw new Error('The reschedule audit is not wired in this app');
-      const { interviewId, from, scheduledAt, keepClash } = rescheduleInterviewInputSchema.parse(raw);
+      const { interviewId, from, scheduledAt, keepClashes } = rescheduleInterviewInputSchema.parse(raw);
       const { interview, job } = await scheduledOn(ctx, interviewId);
       await authorize(ctx, 'interview.schedule', job);
       await ports.jobOpen(ctx, job.jobId);
@@ -800,15 +804,14 @@ export function interviewUseCases(ports: Ports) {
         ctx.workspaceId,
         moving.map((other) => other.interviewerUserId),
       );
-      const clashes = [];
+      const clashes: Clash[] = [];
       for (const { interviewerUserId } of moving) {
         // SAFETY: someone who lost the job is never booked again, nor emailed its calendar file.
         if (!(await ports.canInterview(ctx, interviewerUserId, job)))
           throw new InterviewError('interviewer_not_on_job', interviewerUserId);
-        const clashAt = await interviewerClash(ctx, { scheduledAt, interviewerUserId }, ids);
-        if (clashAt) clashes.push({ interviewerUserId, clashAt });
+        clashes.push(...(await interviewerClash(ctx, { scheduledAt, interviewerUserId }, ids)));
       }
-      if (clashes.length && !keepClash) return { status: 'clash', clashes };
+      if (!allKept(clashes, keepClashes)) return { status: 'clash', clashes };
       // SAFETY: the store moves only a `scheduled` row, so one started while this waited for the lock refuses the round.
       for (const id of ids)
         if (!(await store.move(ctx.workspaceId, id, from, scheduledAt))) throw new InterviewError('status_move');

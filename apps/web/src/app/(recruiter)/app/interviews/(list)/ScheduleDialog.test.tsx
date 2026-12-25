@@ -188,10 +188,12 @@ describe('Schedule dialog', () => {
       interviewerUserId: LINA,
       panel: [],
       pendingGuests: [],
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(schedule).toHaveBeenLastCalledWith(expect.objectContaining({ keepClash: true }));
+    expect(schedule).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keepClashes: [{ interviewerUserId: LINA, at: '2099-11-21T07:00:00.000Z' }] }),
+    );
     // Where email is off the saved time opens the link preview (AIV-P1-307); "Not now" creates nothing.
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -330,7 +332,7 @@ describe('Reschedule', () => {
       interviewId: daniel.id,
       from: '2099-11-20T10:00:00.000Z',
       scheduledAt: '2099-11-23T07:00:00.000Z',
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('Rescheduled.')).toBeTruthy();
@@ -364,7 +366,9 @@ describe('Reschedule', () => {
     expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00 Gulf time).');
     expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30 Gulf time).');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(dialog.textContent).toContain(
+    // Scenario: One message at a time (AIV-P1-313): the refusal takes the place of the clash warning.
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    expect(within(dialog).getByRole('alert').textContent).toBe(
       'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
     );
   });
