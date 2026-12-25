@@ -165,6 +165,7 @@ export {
   DISCLOSURE_MAX,
   FACT_ASKS,
   factAsksSchema,
+  FILE_TYPES,
   HELP_MAX,
   hasAnswer,
   LABEL_MAX,

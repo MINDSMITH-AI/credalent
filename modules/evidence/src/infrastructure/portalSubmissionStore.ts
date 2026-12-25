@@ -1,7 +1,21 @@
-import { ANSWER_KINDS } from '../domain/credentials.ts';
+import { ANSWER_KINDS, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, exists, inArray, notInArray, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  notInArray,
+  isNotNull,
+  isNull,
+  ne,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
@@ -397,6 +411,15 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
       const made = await tx
         .select({ competencyId: portalSubmission.competencyId, sourceId: portalSubmission.sourceId })
         .from(portalSubmission)
+        // A reviewed work sample (AIV-P2-114) answers a question, never an item, so it gives no item its status.
+        .innerJoin(
+          source,
+          and(
+            eq(source.workspaceId, portalSubmission.workspaceId),
+            eq(source.id, portalSubmission.sourceId),
+            ne(source.label, WORK_SAMPLE_LABEL),
+          ),
+        )
         .where(and(eq(portalSubmission.workspaceId, workspaceId), eq(portalSubmission.requestId, sent.id)));
       const recorded = made.length
         ? await tx
@@ -420,7 +443,6 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             issuer: c.issuer,
             name: c.name,
             awardedOn: c.awardedOn,
-            verificationUrl: c.verificationUrl,
             confirmed: c.confirmedAt !== null,
           }
         );

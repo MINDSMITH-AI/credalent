@@ -6901,7 +6901,8 @@
       "retry": "Try again",
       "link": "A link",
       "workSampleFor": "Work sample for {competency}",
-      "workSampleReviewed": "Work sample · Reviewed: {rating}"
+      "workSampleReviewed": "Work sample · Reviewed: {rating}",
+      "leadWork": "Not checked by Credalent. Only a work sample a person reviews counts towards the score backed by evidence."
     },
     "review": {
       "open": "Review work sample",
@@ -8520,7 +8521,8 @@
       "missingWork": "This task is required. Write an answer, add a file, or tick “I cannot do this”."
     },
     "noProprietary": "Please do not send code or documents your employer owns or that are confidential",
-    "asksFor": "We are asking for: {what}"
+    "asksFor": "We are asking for: {what}",
+    "leadQuestionsWork": "Your answers go to the hiring team for {jobTitle}. Only a work sample may be scored, when a person reviews it, and leaving an optional question empty does not remove you from consideration."
   },
   "assistant": {
     "open": "Ask Credalent",

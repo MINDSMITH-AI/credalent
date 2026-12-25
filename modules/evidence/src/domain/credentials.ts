@@ -1,5 +1,6 @@
 // Assessments, portfolios and certifications asked for on an evidence request (AIV-P1-561) and a person's review of a
 // work sample (AIV-P2-114), each with the limit it carries (AGENTS.md 1.6). Pure.
+import { auditReasonSchema } from '@credalent/audit';
 import { z } from 'zod';
 import type { Provenance, SourceKind, Strength } from './evidence.ts';
 
@@ -16,6 +17,10 @@ export const ASKS_FOR = {
 } as const satisfies Record<string, { kind: SourceKind; label: string; limit: string }>;
 export type AsksFor = keyof typeof ASKS_FOR;
 export const ASKS_FOR_KEYS = Object.keys(ASKS_FOR) as [AsksFor, ...AsksFor[]];
+/** Most restrictive first: a certificate is a claim at most Low, whatever else the same file was given for. */
+export const ASKS_FOR_PRIORITY: readonly AsksFor[] = ['certificate', 'test_result', 'take_home', 'portfolio'];
+/** The label of the source a work-sample review makes: it answers no item of the request. */
+export const WORK_SAMPLE_LABEL = 'Work sample, reviewed';
 export const asksForSchema = z.enum(ASKS_FOR_KEYS);
 
 /** The kinds a candidate's answer to a request is stored under. */
@@ -82,7 +87,7 @@ export const workReviewSchema = z.strictObject({
   rating: z.enum(REVIEW_RATINGS),
   quote: z.string().trim().min(1).max(QUOTE_MAX),
   /** The reviewer's reason: an audit note, deleted with the person (ADR-025). */
-  note: z.string().trim().max(1000).default(''),
+  note: z.union([z.literal(''), auditReasonSchema]).default(''),
 });
 export type WorkReviewInput = z.input<typeof workReviewSchema>;
 

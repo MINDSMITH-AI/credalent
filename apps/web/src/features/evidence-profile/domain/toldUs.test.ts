@@ -1,4 +1,6 @@
 import type { QuestionAnswer, RequestQuestion } from '@credalent/evidence';
+import { RATINGS } from '@credalent/assessment';
+import { REVIEW_RATINGS } from '@credalent/evidence';
 import { describe, expect, it } from 'vitest';
 import { toldUsRows } from './toldUs.ts';
 
@@ -26,6 +28,10 @@ const a = (questionId: string, over: Partial<QuestionAnswer>): QuestionAnswer =>
   declined: false,
   aiUse: null,
   ...over,
+});
+
+it("a review's ratings are the scorecard's (AIV-P2-114)", () => {
+  expect(REVIEW_RATINGS).toEqual(RATINGS);
 });
 
 describe('toldUsRows', () => {

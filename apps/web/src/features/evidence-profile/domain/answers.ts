@@ -101,8 +101,13 @@ export function answerRows(
       };
     });
   // From the request, not the rows: a scoring guide approved since may name none of the competencies she answered.
-  const claims = evidence
-    .filter((i) => i.provenance === 'claim')
-    .map((i) => ({ id: i.id, text: i.excerpt.slice(0, 120) }));
+  // Never an assessment's or certificate's own line, and one line once, however many copies mapping made of it.
+  const claims = [
+    ...new Map(
+      evidence
+        .filter((i) => i.provenance === 'claim' && i.source.kind !== 'assessment' && i.source.kind !== 'certification')
+        .map((i) => [i.excerpt, { id: i.id, text: i.excerpt.slice(0, 120) }] as const),
+    ).values(),
+  ];
   return { sentAt: answers.sentAt, answered: answers.answered, rows, ...(rows.some((r) => r.asked) && { claims }) };
 }

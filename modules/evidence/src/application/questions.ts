@@ -239,7 +239,7 @@ export function questionUseCases(p: QuestionPorts) {
     ): Promise<void> {
       const { candidateId, jobId, questionId } = where;
       const job = await p.candidateJob(ctx, candidateId, jobId);
-      // SAFETY: mutation check: removed this authorize -> assessment-evidence.test.ts "an interviewer granted no job" failed
+      // SAFETY: mutation check: removed this authorize -> portal-submissions.test.ts "only someone who may rate the job reviews" failed
       await p.authorize(ctx, 'scorecard.submit', job ?? undefined);
       if (!job) throw new EvidenceError('not_found');
       const parsed = workReviewSchema.safeParse(input);
@@ -257,7 +257,7 @@ export function questionUseCases(p: QuestionPorts) {
       if (question?.type !== 'work_sample' || !answer?.text) throw new EvidenceError('request_item');
       if (!competency?.levelNeeded) throw new EvidenceError('not_on_rubric');
       // SAFETY: the rating rests on words the candidate wrote, checked here, never on words typed for them.
-      // SAFETY: mutation check: skipped this check -> assessment-evidence.test.ts "the quote must be in the answer" failed
+      // SAFETY: mutation check: skipped this check -> portal-submissions.test.ts "the quote must be in the answer" failed
       if (!quotesAnswer(answer.text, quote)) throw new EvidenceError('work_quote');
       if ((await store.reviews(ctx.workspaceId, sent.requestId)).some((r) => r.questionId === questionId))
         throw new EvidenceError('work_reviewed');
@@ -285,7 +285,7 @@ export function questionUseCases(p: QuestionPorts) {
         action: 'work_sample.reviewed',
         subject: { type: 'evidence_source', id: sourceId },
         after: { candidateId, jobId, rating, level },
-        ...(note && { reason: note }),
+        ...(note && { note }),
       });
     },
 

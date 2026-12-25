@@ -1,3 +1,4 @@
+import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
 import { defaultTimeZone } from '@credalent/i18n';
 import type { NewEntry } from '@credalent/audit';
@@ -359,7 +360,7 @@ export function evidenceUseCases({
         candidateId: input.candidateId,
         source: {
           kind: 'portal_submission',
-          label: 'Work sample, reviewed',
+          label: WORK_SAMPLE_LABEL,
           url: null,
           blobFileId: null,
           capturedAt: at,

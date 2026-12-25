@@ -8,7 +8,8 @@ import { ReviewForm, type ReviewAction } from './ReviewForm.tsx';
 // "You told us" (AIV-P2-163), under "Answers to your request" on Candidate at a glance. Deviation: SimpleCandidate.dc.html
 // draws no such block (the ticket asks the owner to add it); it follows "Answers to your request": the card, its section
 // heading and rows, the shared StatusBadge for a work sample waiting for review (icon, word and colour together). The
-// lead line says these answers are not checked and never scored, so nothing here reads as evidence (AGENTS.md 1.6).
+// lead line says these answers are not checked, and only a work sample a person reviewed counts (AIV-P2-114), so nothing
+// else here reads as evidence (AGENTS.md 1.6).
 
 function Answer({ row, review }: { row: ToldUsRow; review?: ReviewAction | undefined }) {
   const ratings = useTranslations('scorecard.ratings');
@@ -92,7 +93,9 @@ export function ToldUs({
         <h2 id="told-us" className="font-display text-section text-text">
           {t('title')}
         </h2>
-        <p className="text-meta text-text-2">{t('lead')}</p>
+        <p className="text-meta text-text-2">
+          {t(view !== 'failed' && view.rows.some((r) => r.type === 'work_sample') ? 'leadWork' : 'lead')}
+        </p>
         {view === 'failed' ? (
           <p className="text-body text-text-2">
             {t('failed')}{' '}

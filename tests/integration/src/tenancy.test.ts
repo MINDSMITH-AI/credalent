@@ -708,6 +708,12 @@ async function seed(
       sql`insert into evidence.portal_submission (workspace_id, request_id, source_id, candidate_id, competency_id)
           values (${ctx.workspaceId}, ${draft.id}, ${sourceRow?.source_id ?? ''}, ${personId}, ${competencyId})`,
     );
+    // A recorded certificate on that source (evidence.credential, AIV-P1-561).
+    await ctx.tx.execute(
+      sql`insert into evidence.credential (workspace_id, source_id, candidate_id, issuer, name, recorded_at)
+          values (${ctx.workspaceId}, ${sourceRow?.source_id ?? ''}, ${personId}, 'Synthetic issuer',
+            'Synthetic certificate', ${NOW.toISOString()})`,
+    );
     // An assessment result (assessment.result, AIV-P1-030) and its cached explanation (assessment.explanation, AIV-P1-033).
     const scored = await assessment.assessCandidate(ctx, {
       candidateId: personId,

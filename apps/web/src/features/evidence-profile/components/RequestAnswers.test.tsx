@@ -122,7 +122,6 @@ describe('what was asked for by name (AIV-P1-561)', () => {
       issuer: 'Example Testing Institute',
       name: 'Testing Foundation',
       awardedOn: null,
-      verificationUrl: 'https://verify.credalent.example/c/1',
       confirmed: false,
     };
     const rows = [asked('received', 'file', { recordSourceId: 's1', credential })];

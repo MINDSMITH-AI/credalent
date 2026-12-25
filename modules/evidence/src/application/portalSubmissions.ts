@@ -1,4 +1,4 @@
-import { ASKS_FOR, type AsksFor } from '../domain/credentials.ts';
+import { ASKS_FOR, ASKS_FOR_PRIORITY, type AsksFor } from '../domain/credentials.ts';
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { notesOf, submissionsOf } from '../domain/request.ts';
@@ -44,7 +44,6 @@ export type RequestAnswers = {
       issuer: string;
       name: string;
       awardedOn: string | null;
-      verificationUrl: string | null;
       confirmed: boolean;
     };
   }[];
@@ -114,6 +113,8 @@ export type IngestPorts = Pick<Ports, 'storeFor' | 'publishMappingRequested' | '
  * Candidate-submitted: nothing here corroborates it (AIV-P1-029). Runs once per request; the request row is locked,
  * so it waits for a deletion in flight and then finds nothing to read.
  */
+// shortcut: a link the CV already gave keeps its CV source's kind and limit even when an item asked for a portfolio or a
+// certificate (AIV-P1-561), so it cannot be issuer-confirmed; give it an asked-for source of its own if pilots send them.
 // shortcut: a link the candidate already gave elsewhere (in the CV, or for an earlier request) is read again only when it
 // could not be read before and the candidate did not send it as an answer then; a CV link read again still maps as a CV
 // link, to any competency. Scope it to each ask if pilot recruiters expect it under the requested competency only.
@@ -144,7 +145,11 @@ export async function ingestAnswered(
   let sources = 0;
   for (const submission of sent) {
     // What the items asked to see (AIV-P1-561) decides the answer's kind, label and so its limit.
-    const asksFor = request.items.find((i) => i.asksFor && submission.competencyIds.includes(i.competencyId))?.asksFor;
+    const wanted = new Set(
+      request.items.filter((i) => submission.competencyIds.includes(i.competencyId)).map((i) => i.asksFor),
+    );
+    // One file or link given for two asks takes the most restrictive kind: ASKS_FOR_PRIORITY.
+    const asksFor = ASKS_FOR_PRIORITY.find((a) => wanted.has(a));
     const as = asksFor ? ASKS_FOR[asksFor] : { kind: 'portal_submission' as const, label: PORTAL_SOURCE_LABEL };
     const sourceId =
       submission.fileId !== null

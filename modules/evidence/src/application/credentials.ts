@@ -45,7 +45,7 @@ export function credentialUseCases(p: CredentialPorts) {
     ): Promise<void> {
       const { candidateId, jobId, sourceId } = where;
       const job = await p.candidateJob(ctx, candidateId, jobId);
-      // SAFETY: mutation check: removed this authorize -> assessment-evidence.test.ts "a hiring owner granted another job" failed
+      // SAFETY: mutation check: removed this authorize -> portal-submissions.test.ts "a hiring owner granted another job records and reads nothing" failed
       await p.authorize(ctx, 'candidate.create', job ?? undefined);
       if (!job) throw new EvidenceError('not_found');
       const parsed = credentialSchema.safeParse(input);

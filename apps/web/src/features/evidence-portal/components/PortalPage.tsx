@@ -26,7 +26,7 @@ import { useId, type ReactNode } from 'react';
 import { ACCENT_TEXT, type BrandingView } from '@/features/branding/domain/branding.ts';
 import { firstNameOf } from '@/features/evidence-requests/domain/request.ts';
 import { initials } from '@/features/shell/domain/shell.ts';
-import type { PortalView as Page } from '@credalent/evidence';
+import { FILE_TYPES, type PortalView as Page } from '@credalent/evidence';
 import {
   NOTE_MAX,
   portalTitle,
@@ -257,7 +257,15 @@ export function PortalPage({
               })}
         </Heading>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">
-          {t(questionsOnly ? 'leadQuestions' : 'lead', { jobTitle: page.jobTitle })}
+          {t(
+            !questionsOnly
+              ? 'lead'
+              : // A work sample a person reviews may count (AIV-P2-114), so the page never says it cannot.
+                page.questions.some((q) => q.type === 'work_sample')
+                ? 'leadQuestionsWork'
+                : 'leadQuestions',
+            { jobTitle: page.jobTitle },
+          )}
         </p>
       </div>
       {!sent && (
@@ -270,7 +278,9 @@ export function PortalPage({
           }}
         >
           {/* AIV-P1-561: said before any file is chosen. */}
-          {!questionsOnly && <Note>{t('noProprietary')}</Note>}
+          {(!questionsOnly || page.questions.some((q) => FILE_TYPES.includes(q.type))) && (
+            <Note>{t('noProprietary')}</Note>
+          )}
           {page.items.map((item, i) => {
             const state = model.items[item.competencyId];
             return state ? <Item key={item.competencyId} n={i + 1} item={item} state={state} model={model} /> : null;

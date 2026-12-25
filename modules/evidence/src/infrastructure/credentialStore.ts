@@ -8,6 +8,12 @@ import { credential, item, source } from './schema.ts';
 export function credentialStore(tx: Tx): CredentialStore {
   return {
     async confirmed(workspaceId, sourceId) {
+      // The source first: it exists before the first record does, so two first saves run one after the other.
+      await tx
+        .select({ id: source.id })
+        .from(source)
+        .where(and(eq(source.workspaceId, workspaceId), eq(source.id, sourceId)))
+        .for('update');
       const [row] = await tx
         .select({ at: credential.confirmedAt })
         .from(credential)

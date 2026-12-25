@@ -1859,6 +1859,7 @@ const asUser = <T>(userId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
 describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-561, AIV-P2-114)', () => {
   const HASSAN = '0190d4a2-0000-7000-8000-00000000a1e2'; // Hassan Barakat, hiring owner of another job only
   const CAMILLE = '0190d4a2-0000-7000-8000-00000000a1e4'; // Camille Fares, the job's hiring owner
+  const NOOR = '0190d4a2-0000-7000-8000-00000000a1e5'; // Noor Panel, an interviewer granted no job
   const OTHER_JOB = '0190d4a2-0000-7000-8000-000000000b02';
   const TAKE_HOME_LINE = 'Take-home: p95 latency fell to 240 ms under load.';
   const ANSWER = 'I ranked the refund request first\nbecause it blocks 40 merchants.';
@@ -1886,7 +1887,8 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
 
   beforeAll(async () => {
     await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
-      values (${w1}, ${HASSAN}, 'hiring_owner', 'active'), (${w1}, ${CAMILLE}, 'hiring_owner', 'active')`);
+      values (${w1}, ${HASSAN}, 'hiring_owner', 'active'), (${w1}, ${CAMILLE}, 'hiring_owner', 'active'),
+        (${w1}, ${NOOR}, 'interviewer', 'active')`);
     await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
       values (gen_random_uuid(), ${w1}, ${HASSAN}, ${OTHER_JOB}, ${ALEX}),
         (gen_random_uuid(), ${w1}, ${CAMILLE}, ${JOB}, ${ALEX})`);
@@ -2031,6 +2033,7 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
       message: "Quote words from the candidate's answer.",
     });
     await expect(review(HASSAN, { rating: 'clearly_shown', quote: QUOTE })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(review(NOOR, { rating: 'clearly_shown', quote: QUOTE })).rejects.toBeInstanceOf(ForbiddenError);
     expect((await sources()).map((s) => s.kind)).toEqual(['assessment', 'certification']);
   });
 
@@ -2054,6 +2057,11 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
     );
     expect(audited).toMatchObject([{ action: 'work_sample.reviewed', after: { rating: 'clearly_shown', level: 2 } }]);
     expect(JSON.stringify(audited)).not.toContain('refund');
+    const [note] = await rows<{ note: string }>(
+      w1,
+      sql`select n.text as note from audit.note n join audit.entry e on e.note_id = n.id where e.subject_id = ${reviewed?.id ?? ''}`,
+    );
+    expect(note?.note).toBe('Clear reasoning.');
     await expect(review(CAMILLE, { rating: 'not_shown', quote: QUOTE })).rejects.toMatchObject({
       code: 'work_reviewed',
     });
