@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { EvalRow, EvalTableView } from '../domain/evalResults.ts';
 
-export const EVAL_PAGE = 10;
+const EVAL_PAGE = 10;
 
 /** The eval table's page and its one open row (AIV-P1-741). Both are what is on screen only. */
 export function useEvalTableController(rows: EvalRow[]): EvalTableView {

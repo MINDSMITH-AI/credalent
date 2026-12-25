@@ -116,6 +116,9 @@ describe('EvalResults', () => {
     expect(open).toContain('Field match100% (min 100%)');
     expect(open).toContain('Group fairness100% (min 100%)');
     expect(open).toContain('Live runNot yet available');
+    // A task with no live run claims nothing (AGENTS.md 1.7): its tokens and cost say so, they do not vanish.
+    expect(open).toContain('Live tokensNot yet available');
+    expect(open).toContain('Live costNot yet available');
     await user.keyboard(' ');
     expect(arrow.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(/gpt-main/)).toBeNull();
@@ -145,7 +148,8 @@ describe('EvalResults', () => {
     expect(within(row('evidence.mapToCompetency')).getByText('Failed')).toBeTruthy();
     await user.click(toggle('evidence.mapToCompetency'));
     const mapping = details('evidence.mapToCompetency');
-    expect(mapping.textContent).toContain('Live run, 23 December 2026, commit abcdef1');
+    // The live run's figures carry their basis beside its heading, as the recorded run's do above the table.
+    expect(mapping.textContent).toContain('Live run, 23 December 2026, commit abcdef1Observed');
     expect(mapping.textContent).toContain('92% (min 100%)');
     expect(mapping.textContent).toContain('2 of 3 runs');
     expect(mapping.textContent).toContain('41,000 of 125,000Observed');

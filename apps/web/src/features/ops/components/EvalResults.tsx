@@ -3,6 +3,7 @@
 import type { EvalGate, EvalTask } from '@credalent/ai/eval-summary';
 import { useTranslations } from '@credalent/i18n/react';
 import {
+  Card,
   DataTable,
   IconButton,
   NotAvailable,
@@ -137,7 +138,10 @@ function Details({ row, recorded, live }: { row: EvalRow; recorded: EvalRunHead 
         </dd>
       </div>
       <div className="flex flex-col gap-1">
-        <dt className={term}>{dated(t, 'live', live)}</dt>
+        <dt className={`${term} flex flex-wrap items-center gap-2`}>
+          {dated(t, 'live', live)}
+          {row.live && <ValueBasis basis="observed" label={tq('observed')} />}
+        </dt>
         <dd className="flex flex-col items-start gap-1">
           <Side task={row.live} repeats={row.repeats.live}>
             {row.outOfDate && (
@@ -147,20 +151,28 @@ function Details({ row, recorded, live }: { row: EvalRow; recorded: EvalRunHead 
               </>
             )}
           </Side>
-          {tokens && (
-            <>
-              <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
-                <span className="text-text-2">{t('columns.tokens')}</span>
+          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+            <span className="text-text-2">{t('columns.tokens')}</span>
+            {tokens ? (
+              <>
                 {t('tokens', tokens)}
                 <ValueBasis basis="observed" label={tq('observed')} />
-              </span>
-              <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
-                <span className="text-text-2">{t('columns.cost')}</span>
+              </>
+            ) : (
+              <Missing />
+            )}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+            <span className="text-text-2">{t('columns.cost')}</span>
+            {tokens ? (
+              <>
                 {t('cost', { usd: tokens.costMicros / 1_000_000 })}
                 <ValueBasis basis="projection" label={t('projection')} />
-              </span>
-            </>
-          )}
+              </>
+            ) : (
+              <Missing />
+            )}
+          </span>
         </dd>
       </div>
     </dl>
@@ -308,33 +320,32 @@ export function EvalResults({ view, table }: { view: EvalView; table: EvalTableV
       ) : (
         <>
           <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
-          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {checks.map(({ id, text, run }) => (
-              <div
-                key={id}
-                className="flex min-w-0 flex-col gap-1 rounded-card border border-border bg-surface p-4 shadow-1"
-              >
-                <dt className="text-label text-text-2">{t(`checks.${id}`)}</dt>
-                {text && run ? (
-                  <>
-                    <dd className="text-body text-text">{text}</dd>
-                    <dd className="flex flex-wrap items-center gap-x-2 text-meta text-text-2">
-                      <ValueBasis basis="observed" label={tq('observed')} />
-                      <span>
-                        {run.commit
-                          ? t('checks.dated', { at: new Date(run.at), commit: run.commit })
-                          : t('checks.date', { at: new Date(run.at) })}
-                      </span>
+              <Card key={id} className="min-w-0">
+                <dl className="flex flex-col gap-1">
+                  <dt className="text-label text-text-2">{t(`checks.${id}`)}</dt>
+                  {text && run ? (
+                    <>
+                      <dd className="text-body text-text">{text}</dd>
+                      <dd className="flex flex-wrap items-center gap-x-2 text-meta text-text-2">
+                        <ValueBasis basis="observed" label={tq('observed')} />
+                        <span>
+                          {run.commit
+                            ? t('checks.dated', { at: new Date(run.at), commit: run.commit })
+                            : t('checks.date', { at: new Date(run.at) })}
+                        </span>
+                      </dd>
+                    </>
+                  ) : (
+                    <dd>
+                      <Missing />
                     </dd>
-                  </>
-                ) : (
-                  <dd>
-                    <Missing />
-                  </dd>
-                )}
-              </div>
+                  )}
+                </dl>
+              </Card>
             ))}
-          </dl>
+          </div>
           <DataTable
             className={FIXED}
             caption={t('caption')}
