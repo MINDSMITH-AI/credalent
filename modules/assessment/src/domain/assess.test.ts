@@ -686,3 +686,11 @@ describe('AIV-P1-E23: the points each competency counts add up to the stored bac
     expect(points.reduce((a, b) => a + b, 0)).toBe(33);
   });
 });
+
+describe('Scenario: A low code reading never lowers a backed level (AIV-P1-194)', () => {
+  it('keeps level 4 from a maintainer-merged pull request beside a level 2 reading', () => {
+    const merged = link('hessa-merged', PYTHON, 4, 'medium', 'corroborated');
+    const reading = link('hessa-reading', PYTHON, 2, 'medium', 'submitted');
+    expect(of(assess(SAE_V2, [merged, reading]), PYTHON)?.proven.level).toBe(4);
+  });
+});

@@ -256,7 +256,11 @@ export function createAiClient(options: {
     /** The job the call is for, when it has one: cost per job is a sum over spans (AIV-P1-125). */
     jobId: string | undefined,
     /** `remaining` is the workspace's budget left today; `cap`, when returned, is the most the attempt could spend. */
-    attempt: (abortSignal: AbortSignal, remaining: number) => Promise<{ value: T; usage: Usage; cap?: number }>,
+    attempt: (
+      abortSignal: AbortSignal,
+      remaining: number,
+      /** `budgetBound`: `cap` was the budget left, less than the task's own cap. */
+    ) => Promise<{ value: T; usage: Usage; cap?: number; budgetBound?: boolean }>,
   ): Promise<T> {
     const { deployment } = settings;
     return withSpan(`ai ${operation} ${task}`, async () => {
@@ -292,7 +296,7 @@ export function createAiClient(options: {
           outcome('circuit_open', { 'credalent.ai.attempts': attempts - 1 });
           throw new AiUnavailable(task, 'circuit open', true);
         }
-        let result: { value: T; usage: Usage; cap?: number };
+        let result: { value: T; usage: Usage; cap?: number; budgetBound?: boolean };
         try {
           result = await attempt(AbortSignal.timeout(settings.timeoutMs), limit - spent);
         } catch (error) {
@@ -327,7 +331,8 @@ export function createAiClient(options: {
         // The service reports its own use: charged as reported, and a call over the cap it was given fails (ADR-015).
         if (result.cap !== undefined && usage.inputTokens + usage.outputTokens > result.cap) {
           outcome('unavailable', { 'credalent.ai.attempts': attempts, 'error.type': 'over_token_cap' });
-          throw new AiUnavailable(task, 'over token cap');
+          // The reason tells a spent budget, worth asking again tomorrow, from a call too large for its task's cap.
+          throw new AiUnavailable(task, result.budgetBound ? 'over token cap: budget left' : 'over token cap');
         }
         options.onUsage?.(deployment, usage);
         outcome('ok', {
@@ -460,7 +465,12 @@ export function createAiClient(options: {
                 const reply = serviceResponse.parse(answer);
                 // Every real call reads its prompt: a zero input count would leave the call uncharged.
                 if (reply.usage.inputTokens === 0) throw new Error('no usage reported');
-                return { value: reply.output, usage: reply.usage, cap: tokenCap };
+                return {
+                  value: reply.output,
+                  usage: reply.usage,
+                  cap: tokenCap,
+                  budgetBound: tokenCap < settings.service.tokenCap,
+                };
               }
               const result = await generateText({
                 ...sdk,

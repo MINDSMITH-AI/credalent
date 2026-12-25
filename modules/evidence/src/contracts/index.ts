@@ -2,9 +2,12 @@ export { groupOrigins } from '../domain/fingerprint.ts';
 export { README_LIMIT } from '../domain/repository.ts';
 export { legacyScanCredit, LEVEL_CAP } from '../domain/mapping.ts';
 // The only public surface of @credalent/evidence (ADR-002).
+import type { CodeReadingView } from '../application/codeReading.ts';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+export type { CodeReadingView };
+export { CODE_READING_SPAN, type CodeFinding, type CodeReadingStatus } from '../domain/codeReading.ts';
 import type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
@@ -246,6 +249,15 @@ export const GitHubProfileExpandRequestedV1 = {
  */
 export const RepositoryRefreshRequestedV1 = {
   type: 'RepositoryRefreshRequested.v1',
+  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() }),
+} satisfies EventDefinition<{ candidateId: string; jobId: string }>;
+
+/**
+ * Written to `evidence.outbox` and sent to the `evidence` queue, whose worker job `evidence.code-reading` reads the
+ * candidate's own files for a job that asks for it (AIV-P1-194). Opaque ids only.
+ */
+export const EvidenceCodeReadingRequestedV1 = {
+  type: 'EvidenceCodeReadingRequested.v1',
   payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() }),
 } satisfies EventDefinition<{ candidateId: string; jobId: string }>;
 
@@ -537,6 +549,7 @@ export interface EvidenceContract {
    * interviewer needs a grant on the job (`candidate.view`: `ForbiddenError` otherwise, returning nothing). Reads only:
    * it changes no score, stage, rank or visibility.
    */
+  listCodeReadings(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CodeReadingView[]>;
   listAuthorshipChecks(
     ctx: WorkspaceContext,
     jobId: string,

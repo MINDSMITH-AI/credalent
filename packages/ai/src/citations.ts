@@ -111,6 +111,19 @@ export class InvalidCitation extends Error {
 export const sourceLabel = (index: number) => `S${index + 1}`;
 
 /**
+ * Why a citation of code lines is refused (AIV-P1-194), or null: a file that was not sent (`lines` undefined), or a range
+ * that does not lie inside it. Lines count from 1.
+ */
+export function codeCitationProblem(
+  lines: number | undefined,
+  startLine: number,
+  endLine: number,
+): 'citation_file' | 'citation_range' | null {
+  if (lines === undefined) return 'citation_file';
+  return startLine >= 1 && startLine <= endLine && endLine <= lines ? null : 'citation_range';
+}
+
+/**
  * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's trailing spaces and
  * blank lines (live, one blank line moved a mapped level by up to 2). findQuote reads whitespace as one, so a quote of the
  * tidied text still resolves to offsets in the stored text. A line's leading indentation stays (it is nesting in code). Line breaks stay: a quote never crosses a list item.
