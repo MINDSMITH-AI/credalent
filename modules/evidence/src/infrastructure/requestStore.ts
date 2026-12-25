@@ -31,6 +31,7 @@ export function requestStore(tx: Tx): RequestStore {
         claim: requestItem.claim,
         sourceId: requestItem.sourceId,
         wording: requestItem.wording,
+        asksFor: requestItem.asksFor,
         url: linkRead.url,
       })
       .from(requestItem)
@@ -41,9 +42,9 @@ export function requestStore(tx: Tx): RequestStore {
       )
       .where(and(eq(requestItem.workspaceId, row.workspaceId), eq(requestItem.requestId, row.id)))
       .orderBy(asc(requestItem.competencyId));
-    const items = rows.map(({ competencyId, itemId, claim, sourceId, wording, url }): OpenClaim =>
+    const items = rows.map(({ competencyId, itemId, claim, sourceId, wording, asksFor, url }): OpenClaim =>
       sourceId === null
-        ? { competencyId, itemId, claim, ...(wording !== null && { wording }) }
+        ? { competencyId, itemId, claim, ...(wording !== null && { wording }), ...(asksFor !== null && { asksFor }) }
         : { competencyId, itemId, claim: url ?? '', sourceId },
     );
     const [listedProfile] = await tx
@@ -248,6 +249,21 @@ export function requestStore(tx: Tx): RequestStore {
       const changed = await tx
         .update(requestItem)
         .set({ wording })
+        .where(
+          and(
+            eq(requestItem.workspaceId, workspaceId),
+            eq(requestItem.requestId, requestId),
+            inArray(requestItem.competencyId, competencyIds),
+            ne(requestItem.kind, 'link'),
+          ),
+        )
+        .returning({ competencyId: requestItem.competencyId });
+      return changed.length;
+    },
+    async setAsksFor(workspaceId, requestId, competencyIds, asksFor) {
+      const changed = await tx
+        .update(requestItem)
+        .set({ asksFor })
         .where(
           and(
             eq(requestItem.workspaceId, workspaceId),

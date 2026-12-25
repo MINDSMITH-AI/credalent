@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { QuestionAnswer, RequestQuestion } from '../domain/questions.ts';
 import type { RequestQuestionStore } from '../application/questions.ts';
 import { request, requestQuestion, requestQuestionAnswer } from './schema.ts';
@@ -73,6 +73,27 @@ export function requestQuestionStore(tx: Tx): RequestQuestionStore {
         await tx
           .insert(requestQuestionAnswer)
           .values(answers.map(({ yes, ...a }) => ({ ...a, yesNo: yes, workspaceId, requestId, updatedAt: at })));
+    },
+    async reviews(workspaceId, requestId) {
+      const rows = await tx
+        .select({ questionId: requestQuestionAnswer.questionId, rating: requestQuestionAnswer.reviewRating })
+        .from(requestQuestionAnswer)
+        .where(and(ofAnswers(workspaceId, requestId), isNotNull(requestQuestionAnswer.reviewRating)));
+      return rows.flatMap((r) => (r.rating ? [{ questionId: r.questionId, rating: r.rating }] : []));
+    },
+    async markReviewed(workspaceId, requestId, questionId, sourceId, rating) {
+      const changed = await tx
+        .update(requestQuestionAnswer)
+        .set({ reviewSourceId: sourceId, reviewRating: rating })
+        .where(
+          and(
+            ofAnswers(workspaceId, requestId),
+            eq(requestQuestionAnswer.questionId, questionId),
+            isNull(requestQuestionAnswer.reviewSourceId),
+          ),
+        )
+        .returning({ questionId: requestQuestionAnswer.questionId });
+      return changed.length === 1;
     },
     // shortcut: the newest sent request only, so a later request with no questions hides an earlier one's answers on the
     // profile; take the newest request that has questions if recruiters send several requests per candidate and job.

@@ -1,3 +1,4 @@
+import { ISSUER_CONFIRMED, isAnswerKind, keptLimit, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS, type CompetencyGuideInput } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
@@ -149,6 +150,9 @@ const AI_KIND = {
   portal_submission: 'document',
   reference_call: 'reference',
   interview_note: 'interview',
+  assessment: 'document',
+  portfolio: 'document',
+  certification: 'document',
 } as const satisfies Record<SourceKind, string>;
 
 export type MappingPorts = Pick<Ports, 'storeFor' | 'newId' | 'now'> & {
@@ -395,6 +399,8 @@ export async function mapEvidence(
     // A skills-list token is a skill mention, not a claim to prove: never mapped (AIV-P1-172).
     if (
       (i.source.kind !== 'interview_note' || i.competencies.length === 0) &&
+      // A reviewed work sample (AIV-P2-114) is rated by a person: never sent to the model, for this job or another.
+      !(i.source.kind === 'portal_submission' && i.source.label === WORK_SAMPLE_LABEL) &&
       !isSkillMention(i) &&
       i.limit !== README_LIMIT &&
       // SAFETY: the model's own reading of the code (AIV-P1-194) is never read back as a source: mapped again it could be
@@ -439,7 +445,9 @@ export async function mapEvidence(
       hasLogin,
       // A portal submission with no link and no file is a note the candidate wrote (AIV-P1-286).
       claimOnly: source.kind === 'portal_submission' && source.url === null && source.blobFileId === null,
-      answerLink: source.kind === 'portal_submission' && source.url !== null,
+      answerLink: isAnswerKind(source.kind) && source.url !== null,
+      ...keptLimit(source),
+      issuerConfirmed: source.kind === 'certification' && source.checkMethod === ISSUER_CONFIRMED,
       declarationSpans,
       documentSpans,
       noEvidenceSpans,
@@ -543,7 +551,7 @@ export async function mapEvidence(
   }));
   // A source in an open contradiction vouches for nothing until a person resolves it (only the answer, when one side is
   // the candidate's answer to a request, AIV-P1-275), nor does one a person's resolution set aside (AIV-P2-063).
-  const answers = new Set(mapSources.filter((s) => s.kind === 'portal_submission').map((s) => s.id));
+  const answers = new Set(mapSources.filter((s) => isAnswerKind(s.kind)).map((s) => s.id));
   // Answers in a contradiction nobody resolved: shown as they are stored (AIV-P1-275), so stored as claims, on every
   // competency they link to.
   const disputed = new Set<string>();

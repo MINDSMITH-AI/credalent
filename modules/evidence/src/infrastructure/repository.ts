@@ -201,7 +201,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             on answered_source.workspace_id = answered.workspace_id and answered_source.id = answered.source_id
             where answered.workspace_id = comparison.workspace_id
               and answered.id in (comparison.item_id, comparison.other_item_id)
-              and answered_source.kind = 'portal_submission')`,
+              and answered_source.kind in ('portal_submission', 'assessment', 'portfolio', 'certification'))`,
         })
         .from(comparison)
         .where(

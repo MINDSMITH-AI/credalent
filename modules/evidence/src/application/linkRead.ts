@@ -1,3 +1,4 @@
+import { askedItem, type ANSWER_KINDS } from '../domain/credentials.ts';
 import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -100,7 +101,7 @@ export async function queueLinkRead(
   ports: LinkPorts,
   tx: Tx,
   workspaceId: string,
-  input: RequestLinkReadInput & { kind?: 'shipped_product' | 'portal_submission'; via?: LinkVia },
+  input: RequestLinkReadInput & { kind?: 'shipped_product' | (typeof ANSWER_KINDS)[number]; via?: LinkVia },
 ): Promise<{ sourceId: string; queued: boolean }> {
   const at = ports.now();
   const url = input.url.trim();
@@ -212,7 +213,7 @@ export async function readLink(
 
   const createdAt = ports.now();
   const base = { workspaceId, candidateId: source.candidateId, sourceId, createdAt };
-  const item: EvidenceItem = { ...fields, ...base, id: ports.newId(), synthetic: source.synthetic };
+  const item: EvidenceItem = askedItem(source, { ...fields, ...base, id: ports.newId(), synthetic: source.synthetic });
   // A page has no pages: the note is cited by the source label alone.
   const notes = flagged.map((n): SourceNote => ({
     ...base,

@@ -109,11 +109,12 @@ async function copyLink(page: Page, { candidateId, jobId }: { candidateId: strin
   // AP keeps; the message no longer carries a separate sentence about it.
   const items = card.getByRole('region', { name: 'What it asks for' });
   // AIV-P1-187: her repositories are held at Medium for want of a login (seed.ts), so the login is asked last.
-  await expect(items.getByRole('listitem')).toHaveText([
-    `“${CLAIM}”`,
-    'A public repository of your own work',
-    'Prove your GitHub account',
-  ]);
+  // Each row by position, on the element that holds its ask: the claim's row also holds "What to ask for" (AIV-P1-561).
+  const rows = items.getByRole('listitem');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0).getByText(`“${CLAIM}”`, { exact: true })).toBeVisible();
+  await expect(rows.nth(1)).toHaveText('A public repository of your own work');
+  await expect(rows.nth(2)).toHaveText('Prove your GitHub account');
   await expect(items.getByRole('checkbox', { name: 'A public repository of your own work' })).toBeChecked();
   await expect(card.getByRole('textbox', { name: 'Message' })).not.toHaveValue(/GitHub profile we could not open/);
   await card.getByRole('textbox', { name: 'Message' }).fill(MESSAGE);

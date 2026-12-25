@@ -284,6 +284,9 @@ export const POLICY_KINDS = [
   'reference_call',
   'portal_submission',
   'interview_note',
+  'assessment',
+  'portfolio',
+  'certification',
 ] as const;
 /** What no workspace may ask for (AIV-P1-561): always part of `neverAsk`, shown locked. */
 export const NEVER_ASKED = ['proprietary_code', 'confidential_material'] as const;

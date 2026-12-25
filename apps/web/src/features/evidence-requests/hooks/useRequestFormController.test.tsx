@@ -16,6 +16,7 @@ const services = (over: Partial<FormServices> = {}): FormServices => ({
     ok: true as const,
     wording: wording.trim(),
   })) as unknown as FormServices['saveEvidenceRequestItemWording'],
+  saveEvidenceRequestItemAsk: vi.fn(async () => ({ ok: true as const })),
   saveEvidenceRequestFacts: vi.fn(async ({ facts }: { facts: string[] }) => ({
     ok: true as const,
     facts,

@@ -1,6 +1,7 @@
 // Evidence requests (AIV-P1-037): one request per candidate per job, naming only that candidate's open claims, with a
 // follow-up policy. A person makes every first contact (AGENTS.md 1.5): only a user can send a draft; the system may
 // only record what happens after (opened, answered, gone quiet).
+import type { AsksFor } from './credentials.ts';
 import { CV_ROLE_LIMIT } from './cv.ts';
 import { isInterviewFinding, type EvidenceItem, type SourceKind } from './evidence.ts';
 
@@ -100,6 +101,8 @@ export type OpenClaim = {
   sourceId?: string | null;
   /** A person's wording of a claim or ask on the draft (AIV-P2-163): the upload page shows it in place of `claim`. */
   wording?: string | null;
+  /** What a person asked it to be shown with (AIV-P1-561); absent or null: any work. */
+  asksFor?: AsksFor | null;
 };
 
 /**
@@ -263,6 +266,7 @@ export type ClaimGroup = {
   sourceId: string | null;
   /** A person's wording of the ask (AIV-P2-163), the same on every item of the group; null for none. */
   wording: string | null;
+  asksFor?: AsksFor;
 };
 
 /**
@@ -272,11 +276,12 @@ export type ClaimGroup = {
  */
 export function claimGroups(items: readonly OpenClaim[]): ClaimGroup[] {
   const groups = new Map<string, ClaimGroup>();
-  for (const { competencyId, itemId, claim, sourceId = null, wording = null } of items) {
+  for (const { competencyId, itemId, claim, sourceId = null, wording = null, asksFor } of items) {
     const key = itemId === null ? `ask:${competencyId}` : `claim:${claim}`;
     const group = groups.get(key);
     if (group) group.competencyIds.push(competencyId);
-    else groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId, wording });
+    else
+      groups.set(key, { itemId, claim, competencyIds: [competencyId], sourceId, wording, ...(asksFor && { asksFor }) });
   }
   return [...groups.values()];
 }

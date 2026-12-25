@@ -40,7 +40,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
       [
         'Hi Sara,',
         'To complete your assessment for Senior AI Engineer, could you share anything that shows the following?\n(1) the Gulf Arabic evaluation set you described\n(2) the cost-per-request reduction\nFor example a dashboard export, a document, or a short write-up.',
-        'A link or file is fine. Please remove anything confidential to your employer.',
+        'A link or file is fine. Please do not send code or documents your employer owns or that are confidential.',
       ].join('\n\n'),
     );
   });
@@ -51,7 +51,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
     expect(message).toContain(
       '(1) “States they built a Gulf Arabic evaluation set.”\n(2) “Cut the cost per request by 40%.”',
     );
-    expect(message).toContain('Please remove anything confidential to your employer.');
+    expect(message).toContain('Please do not send code or documents your employer owns or that are confidential.');
   });
 
   // AIV-P1-210: the listed profile is its own item with its own upload slot, so the message carries no separate sentence.
@@ -68,7 +68,7 @@ describe('Feature: Drafted evidence request shown as a preview', () => {
       [
         'Hi Sara,',
         'Your CV lists a GitHub profile we could not open. To complete your assessment for Senior AI Engineer, could you share a link to a public repository of your own work?',
-        'A link or file is fine. Please remove anything confidential to your employer.',
+        'A link or file is fine. Please do not send code or documents your employer owns or that are confidential.',
       ].join('\n\n'),
     );
     // Nothing recorded is quoted, so there is no template ask to rewrite before sending.
@@ -86,7 +86,7 @@ describe('Feature: Ask a candidate with nothing on file for evidence (AIV-P1-466
   it('asks plainly for work per competency, after the claims, never quoting the rubric line as her words', () => {
     const only = composeMessage(text, list, sara, draft({ claims: [], drafted: null, asks }));
     expect(only).toBe(
-      'Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share work that shows this competency?\n(1) Own product outcomes: Metrics the candidate owned.\n\nA link or file is fine. Please remove anything confidential to your employer.',
+      'Hi Sara,\n\nTo complete your assessment for Senior AI Engineer, could you share work that shows this competency?\n(1) Own product outcomes: Metrics the candidate owned.\n\nA link or file is fine. Please do not send code or documents your employer owns or that are confidential.',
     );
     // Asks alone hold no quoted claim: the message may be sent as it stands.
     expect(sendsTemplateUnedited(only, templateAsk(text, sara.jobTitle, []))).toBe(false);

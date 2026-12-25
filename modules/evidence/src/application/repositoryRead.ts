@@ -590,6 +590,8 @@ export type ApprovedRubricPort = (
     name: string;
     evidenceExpected: string;
     weightPercent: number;
+    /** The level the job needs, which a work-sample review rates against (AIV-P2-114). */
+    levelNeeded?: number;
     /** Mandatory competencies are asked about first (AIV-P1-466). */
     type?: 'mandatory' | 'desirable';
   }[];
