@@ -246,6 +246,8 @@ export function cvParseUseCases(
       ]),
     );
   }
+  // shortcut: the closed checks below read the job without a lock, so a run asked for in the moment of a close may still be
+  // queued; use the jobs module's `holdOpen`, as a send does, if a closed job's score is ever seen to change that way.
   /**
    * A person asks for a candidate's evidence to be assessed for the job while the job runs ("Re-assess", or the Inbox's
    * first pass): queues `EvidenceMappingRequested.v1` for that candidate and job only, ending a recorded failure too.
@@ -338,7 +340,7 @@ export function cvParseUseCases(
         action: 'evidence.retried',
         subject: { type: 'source', id: sourceId },
         before: { status: 'failed' },
-        after: { status: 'pending' },
+        after: { status: 'pending', jobId },
       });
     },
 

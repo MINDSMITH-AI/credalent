@@ -403,7 +403,7 @@ export interface JobsContract {
   ): Promise<void>;
   /**
    * The new member accepting a one-job hiring-owner invitation (AIV-P1-297), in the acceptance's transaction: makes them
-   * the job's hiring owner when it has none (true), otherwise changes nothing (false). `job.accept_owner` (a hiring owner
+   * the job's hiring owner when it has none and is not closed (true), otherwise changes nothing (false). `job.accept_owner` (a hiring owner
    * granted the job; anyone else `ForbiddenError`). Audited `job.hiring_owner_changed` with the inviter as actor and the
    * invitation id. Only the accept flow calls it.
    */

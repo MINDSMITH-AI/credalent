@@ -1759,6 +1759,17 @@ describe('AIV-P1-297: the invited hiring owner becomes the job owner on acceptin
     expect((await as(second, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
   });
 
+  // SAFETY: mutation check: dropped the closed check from assignInvitedOwner -> this test failed (she became the owner)
+  it('a job closed since the invitation gets no owner, and she still joins (AIV-P1-725)', async () => {
+    const qaJob = await newJob(recruitSuper);
+    const { token } = await invite(qaJob, 'huda.four@example.com');
+    await as(ALEX, recruitSuper, (ctx) => jobs.closeJob(ctx, qaJob, 'Filled'));
+    const fourth = '0190d4a2-0000-7000-8000-000000002976';
+    await accept(fourth, 'huda.four@example.com', token);
+    expect(await ownerOf(recruitSuper, qaJob)).toBeNull();
+    expect((await as(fourth, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
+  });
+
   // SAFETY: mutation check: added interviewer to job.accept_owner -> this test failed (Rami became the owner)
   it('Scenario: An interviewer cannot take the job: 403, the owner unchanged and nothing audited', async () => {
     const qaJob = await newJob(recruitSuper);

@@ -792,7 +792,7 @@ export function jobsUseCases({
     /**
      * The invitee of a one-job hiring-owner invitation becomes that job's hiring owner as they accept it (AIV-P1-297),
      * in the acceptance's transaction, as that new member (`job.accept_owner`: a hiring owner granted the job). A job
-     * that has an owner keeps it (false). Audited `job.hiring_owner_changed` with the inviter as actor: inviting was
+     * that has an owner keeps it, and a closed one gets none (false). Audited `job.hiring_owner_changed` with the inviter as actor: inviting was
      * their assignment. Only the accept flow calls it.
      */
     async assignInvitedOwner(
@@ -802,7 +802,8 @@ export function jobsUseCases({
     ): Promise<boolean> {
       const job = await visibleJob(ctx, jobId, 'job.accept_owner', true);
       // SAFETY: an owner set meanwhile, by an admin or another invitation, is never replaced.
-      if (job.hiringOwnerUserId) return false;
+      // Nor is one set on a closed job (AIV-P1-725); accepting still works, and an admin assigns them once it is reopened.
+      if (job.hiringOwnerUserId || job.stage === 'closed') return false;
       await storeFor(ctx.tx).setHiringOwner(ctx.workspaceId, job.id, ctx.userId);
       await audit(
         { ...ctx, userId: from.invitedBy },
