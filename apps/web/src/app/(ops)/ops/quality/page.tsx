@@ -1,12 +1,12 @@
 import { evalSummary } from '@credalent/ai/eval-summary';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { EvalResults } from '@/features/ops/components/EvalResults.tsx';
 import { QualityReport } from '@/features/ops/components/QualityReport.tsx';
 import { evalView } from '@/features/ops/domain/evalResults.ts';
 import { qualityView } from '@/features/ops/domain/quality.ts';
 import { PageHeader } from '@credalent/ui';
 import { platformOperator, qualityReads } from '@/server/operator';
+import { EvalClient } from './EvalClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   await platformOperator();
@@ -25,7 +25,7 @@ export default async function QualityPage() {
       <PageHeader title={t('ops.quality.title')} />
       <div className="flex flex-col gap-8">
         <QualityReport view={qualityView(all)} />
-        <EvalResults view={evalView(evalSummary())} />
+        <EvalClient view={evalView(evalSummary())} />
       </div>
     </>
   );

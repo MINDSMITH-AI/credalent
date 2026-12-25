@@ -14,11 +14,24 @@ const task = (over: Partial<EvalTask> = {}): EvalTask => ({
   ...over,
 });
 const run = (tasks: EvalTask[]) => ({ at: '2026-12-25T08:00:00.000Z', repeats: 1, tasks });
+const gate = (name: 'judge' | 'safety' | 'fairness', group = false) => ({
+  gate: name,
+  group,
+  value: 1,
+  threshold: 1,
+});
 const liveRun = (tasks: EvalTask[]) => ({ ...run(tasks), commit: 'e24e7fa8e6baa876' });
 
 describe('evalView', () => {
   it('no run at all gives no rows, coverage or pairs', () => {
-    expect(evalView({})).toEqual({ recorded: null, live: null, rows: [], coverage: null, pairs: null });
+    expect(evalView({})).toEqual({
+      recorded: null,
+      live: null,
+      metrics: [],
+      rows: [],
+      coverage: null,
+      pairs: null,
+    });
   });
 
   it('a task with no live run has none, and is not out of date', () => {
@@ -46,6 +59,24 @@ describe('evalView', () => {
       live: liveRun([task({ task: 'evidence.gone' })]),
     });
     expect(view.rows.map((row) => row.task)).toEqual(['evidence.parseCv']);
+  });
+
+  it('sorts failing tasks first (either run), then by name, with a column per metric any task has', () => {
+    const view = evalView({
+      recorded: {
+        ...run([
+          task({ task: 'b.pass', gates: [gate('judge'), gate('fairness', true)] }),
+          task({ task: 'c.liveFail', gates: [gate('safety')] }),
+          task({ task: 'd.fail', passed: false }),
+          task({ task: 'a.pass' }),
+        ]),
+        coverage: { filled: 1, gap: 0, notApplicable: 2 },
+      },
+      live: liveRun([task({ task: 'c.liveFail', passed: false })]),
+    });
+    expect(view.rows.map((row) => row.task)).toEqual(['c.liveFail', 'd.fail', 'a.pass', 'b.pass']);
+    // In the fixed order, and no column for a case group.
+    expect(view.metrics).toEqual(['safety', 'judge']);
   });
 
   it('the committed summary has a row for every task and the judge, once each', () => {

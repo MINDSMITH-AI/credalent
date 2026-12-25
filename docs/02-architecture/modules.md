@@ -49,7 +49,7 @@ The back end is a modular monolith ([ADR-002](../adr/ADR-002-repository-layout.m
 | `EvidenceMappingRequested.v1`     | `evidence` | `evidence`                                       | the worker job `evidence.mapping`                              |
 | `EvidenceMapped.v1`               | `evidence` | `assessment`                                     | both scores again                                              |
 
-The skill score has no event of its own, and `CandidateAssessed.v1` is not in the code. The worker maps the two code reading events to a queue only where the reading is configured (mapping, the GitHub app, and the Python AI service or the fake provider).
+`EvidenceMappingRequested.v1` is also queued by the worker's start-up sweep after the mapping method or prompt version changes (AIV-P1-744). The skill score has no event of its own, and `CandidateAssessed.v1` is not in the code. The worker maps the two code reading events to a queue only where the reading is configured (mapping, the GitHub app, and the Python AI service or the fake provider).
 
 **Contracts.** `jobs` gives the approved rubric with its skills (`ApprovedSkill`), the competency guides with code anchors (`rubricGuides`) and, from its composition, `readCodeReadingOnAsSystem`. `evidence` gives `listCodeReadings`, `recordCredential` and `reviewWorkSample`. The composition roots pass code excerpts to `assessment` for the suggested questions, for jobs whose reading is on. Model calls go through `@credalent/ai`: `jobs.proposeSkills`, `evidence.mapToSkill`, `evidence.readCode` (answered by the Python AI service) and `assessment.suggestQuestions`.
 

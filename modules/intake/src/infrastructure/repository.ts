@@ -24,7 +24,15 @@ import type { InvitationStore } from '../application/invitations.ts';
 import type { PracticalFactsStore, StoredPracticalFacts } from '../application/practicalFacts.ts';
 import type { SheetStore } from '../application/sheetImports.ts';
 import type { UploadLinkStore } from '../application/uploadLinks.ts';
-import { ADD_ID_PREFIX, assertMayMove, NOT_YET_ASSESSED, type Source, type Stage } from '../domain/application.ts';
+import {
+  ADD_ID_PREFIX,
+  assertMayMove,
+  NOT_YET_ASSESSED,
+  STAGES,
+  withdrawable,
+  type Source,
+  type Stage,
+} from '../domain/application.ts';
 import { CHANNEL_WORDING_KEY } from '../domain/channel.ts';
 import {
   application,
@@ -522,6 +530,27 @@ export const jobsForCandidate = async (tx: Tx, workspaceId: string, personId: st
       // Id order, so the assessment worker takes candidate-and-job locks in one order and never deadlocks (AIV-P1-031).
       .orderBy(application.jobId)
   ).map((r) => r.jobId);
+
+/**
+ * Every application still in play (not ended, not held), for the worker's re-map (AIV-P1-744), in one order so two
+ * workers that sweep together never deadlock.
+ */
+export const applicationsInPlay = (tx: Tx, workspaceId: string) =>
+  tx
+    .select({ candidateId: application.personId, jobId: application.jobId })
+    .from(application)
+    .where(
+      and(
+        eq(application.workspaceId, workspaceId),
+        notInArray(
+          application.stage,
+          STAGES.filter((s) => !withdrawable(s)),
+        ),
+        eq(application.held, false),
+        hasSource,
+      ),
+    )
+    .orderBy(application.jobId, application.personId);
 
 /** An application's person, job and stage, or null for none or one a duplicate merge emptied (AIV-P2-001's interviews). */
 export const findApplication = async (tx: Tx, workspaceId: string, applicationId: string) => {

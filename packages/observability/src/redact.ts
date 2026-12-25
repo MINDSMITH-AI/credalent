@@ -127,6 +127,10 @@ const ALLOWED = [
   // The one-off search orphan clean-up's two counts (AIV-P1-575).
   'credalent.search.orphan_workspaces',
   'credalent.search.orphan_vectors',
+  // The mapping re-map sweep's counts (AIV-P1-744).
+  'credalent.evidence.remap_workspaces',
+  'credalent.evidence.remap_requested',
+  'credalent.evidence.remap_failed',
   // CVs attached in ChatGPT that were stored but never linked (AIV-P1-232): a count, never a file name.
   'credalent.mcp.left_out',
   // Why a sign-in failed: the cause's class name and code (AIV-P0-930). Trusted only because apps/web auth.ts

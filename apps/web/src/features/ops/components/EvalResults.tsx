@@ -2,17 +2,34 @@
 
 import type { EvalGate, EvalTask } from '@credalent/ai/eval-summary';
 import { useTranslations } from '@credalent/i18n/react';
-import { DataTable, StatusBadge, ValueBasis, type DataTableColumn, type ValueBasisKind } from '@credalent/ui';
+import {
+  Card,
+  DataTable,
+  IconButton,
+  NotAvailable,
+  Pager,
+  StatusBadge,
+  ValueBasis,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { EvalRow, EvalRunHead, EvalView } from '../domain/evalResults.ts';
+import {
+  failed,
+  METRICS,
+  metricGate,
+  type EvalRow,
+  type EvalRunHead,
+  type EvalTableView,
+  type EvalView,
+  type Metric,
+} from '../domain/evalResults.ts';
 
 // AIV-P1-741: "AI eval set" on Scoring quality. Deviation from the artboard, for the owner to eyeball: no artboard draws
-// this section (AQuality gives the frame only), so it follows the page's table pattern, with the four wider checks as
-// lines under the table. "Fairness pairs" reads the pair cases counted (AIV-P1-535 has landed); "Ranking benchmark"
-// reads "Not yet available" until AIV-P1-545 adds its numbers.
-
-const METRICS = ['citationValidity', 'contract', 'claimLabelling', 'fieldMatch', 'safety', 'judge', 'prompt'] as const;
-type Metric = (typeof METRICS)[number];
+// this section (AQuality gives the frame only), so it follows the console's list pattern (AuditLog: one line a row, an
+// arrow for the rest, 10 a page), with the four wider checks as small tiles above the table. "Fairness pairs" reads the
+// pair cases counted (AIV-P1-535 has landed); "Ranking benchmark" reads "Not yet available" until AIV-P1-545 adds its
+// numbers.
 
 // Floored as the eval's own table is, so 91.99% never reads as 92%.
 const percent = (share: number) => Math.floor(share * 1000) / 10;
@@ -25,7 +42,6 @@ function Missing() {
 function Gate({ gate, repeats }: { gate: EvalGate; repeats: number }) {
   const t = useTranslations('ops.quality.eval');
   const name = !gate.group && (METRICS as readonly string[]).includes(gate.gate);
-  const failed = gate.value !== null && gate.value < gate.threshold;
   return (
     <li className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
       <span className="text-text-2">
@@ -39,7 +55,7 @@ function Gate({ gate, repeats }: { gate: EvalGate; repeats: number }) {
       {repeats > 1 && gate.runsPassed !== undefined && (
         <span>{t('runsPassed', { passed: gate.runsPassed, runs: repeats })}</span>
       )}
-      {failed && <StatusBadge status="contradiction" label={t('failed')} />}
+      {failed(gate) && <StatusBadge status="contradiction" label={t('failed')} />}
     </li>
   );
 }
@@ -78,59 +94,210 @@ function Side({ task, repeats, children }: { task: EvalTask | null; repeats: num
   );
 }
 
-function LiveCell({ row }: { row: EvalRow }) {
+/** One gate of the recorded run in its column: the value alone, or an icon and both figures when it is below. */
+function GateCell({ task, metric }: { task: EvalTask | null; metric: Metric }) {
   const t = useTranslations('ops.quality.eval');
+  const tq = useTranslations('ops.quality');
+  const gate = metricGate(task, metric);
+  if (!gate) return <NotAvailable label={task?.gates.length ? t('notApplicable') : tq('notAvailable')} />;
+  if (gate.value === null) return <NotAvailable label={tq('notAvailable')} />;
+  const values = { value: percent(gate.value), min: percent(gate.threshold) };
+  if (!failed(gate)) return <span className="tabular-nums">{t('percent', values)}</span>;
   return (
-    <Side task={row.live} repeats={row.repeats.live}>
-      {row.outOfDate && (
-        <>
-          <StatusBadge status="needsValidation" label={t('outOfDate')} />
-          <span className="text-meta text-text-2">{t('outOfDateDetail', row.outOfDate)}</span>
-        </>
-      )}
-    </Side>
+    <span className="inline-flex items-center gap-1 font-bold text-err-text tabular-nums">
+      <X aria-hidden="true" className="size-3.5 shrink-0" />
+      {t('gateBelow', values)}
+    </span>
   );
 }
 
-function TokensCell({ row }: { row: EvalRow }) {
+function Verdict({ passed }: { passed: boolean }) {
   const t = useTranslations('ops.quality.eval');
-  return row.live?.tokens ? <span className="tabular-nums">{t('tokens', row.live.tokens)}</span> : <Missing />;
+  return <StatusBadge status={passed ? 'supported' : 'contradiction'} label={passed ? t('passed') : t('failed')} />;
 }
 
-function CostCell({ row }: { row: EvalRow }) {
+function LiveStatus({ row }: { row: EvalRow }) {
   const t = useTranslations('ops.quality.eval');
-  if (!row.live?.tokens) return <Missing />;
-  return <span className="tabular-nums">{t('cost', { usd: row.live.tokens.costMicros / 1_000_000 })}</span>;
+  if (!row.live) return <Missing />;
+  if (row.outOfDate) return <StatusBadge status="needsValidation" label={t('outOfDate')} />;
+  return <Verdict passed={row.live.passed} />;
 }
 
-type ColumnId = 'task' | 'recorded' | 'live' | 'tokens' | 'cost';
+/** Behind the row's arrow: both runs, every gate against its threshold, and what the live run used. */
+function Details({ row, recorded, live }: { row: EvalRow; recorded: EvalRunHead | null; live: EvalRunHead | null }) {
+  const t = useTranslations('ops.quality.eval');
+  const tq = useTranslations('ops.quality');
+  const tokens = row.live?.tokens;
+  const term = 'text-label text-text';
+  return (
+    <dl className="grid gap-x-8 gap-y-4 text-body md:grid-cols-2">
+      <div className="flex flex-col gap-1">
+        <dt className={term}>{dated(t, 'recorded', recorded)}</dt>
+        <dd>
+          <Side task={row.recorded} repeats={row.repeats.recorded} />
+        </dd>
+      </div>
+      <div className="flex flex-col gap-1">
+        <dt className={`${term} flex flex-wrap items-center gap-2`}>
+          {dated(t, 'live', live)}
+          {row.live && <ValueBasis basis="observed" label={tq('observed')} />}
+        </dt>
+        <dd className="flex flex-col items-start gap-1">
+          <Side task={row.live} repeats={row.repeats.live}>
+            {row.outOfDate && (
+              <>
+                <StatusBadge status="needsValidation" label={t('outOfDate')} />
+                <span className="text-meta text-text-2">{t('outOfDateDetail', row.outOfDate)}</span>
+              </>
+            )}
+          </Side>
+          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+            <span className="text-text-2">{t('columns.tokens')}</span>
+            {tokens ? (
+              <>
+                {t('tokens', tokens)}
+                <ValueBasis basis="observed" label={tq('observed')} />
+              </>
+            ) : (
+              <Missing />
+            )}
+          </span>
+          <span className="flex flex-wrap items-center gap-1.5 tabular-nums">
+            <span className="text-text-2">{t('columns.cost')}</span>
+            {tokens ? (
+              <>
+                {t('cost', { usd: tokens.costMicros / 1_000_000 })}
+                <ValueBasis basis="projection" label={t('projection')} />
+              </>
+            ) : (
+              <Missing />
+            )}
+          </span>
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+type Translate = ReturnType<typeof useTranslations<'ops.quality.eval'>>;
+const dated = (t: Translate, key: 'recorded' | 'live', run: EvalRunHead | null) =>
+  run ? t(`columns.${key}Dated`, { at: new Date(run.at), commit: run.commit ?? t('none') }) : t(`columns.${key}`);
+
+type ColumnId = 'task' | 'prompt' | 'cases' | 'result' | 'live';
+
+function TaskName({ task }: { task: string }) {
+  return (
+    <span className="block truncate font-mono text-meta" title={task}>
+      {task}
+    </span>
+  );
+}
+
+function PromptVersion({ row }: { row: EvalRow }) {
+  const t = useTranslations('ops.quality.eval');
+  const version = row.recorded?.promptVersion;
+  if (!version) return <NotAvailable label={t('none')} />;
+  return (
+    <span className="font-mono text-meta" title={version}>
+      {version.slice(version.indexOf('@'))}
+    </span>
+  );
+}
+
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: (Omit<DataTableColumn<EvalRow>, 'header' | 'basis'> & { id: ColumnId })[] = [
-  { id: 'task', cell: (row) => <span className="font-mono text-meta">{row.task}</span> },
-  { id: 'recorded', cell: (row) => <Side task={row.recorded} repeats={row.repeats.recorded} /> },
-  { id: 'live', cell: (row) => <LiveCell row={row} /> },
-  { id: 'tokens', cell: (row) => <TokensCell row={row} /> },
-  { id: 'cost', nowrap: true, cell: (row) => <CostCell row={row} /> },
-];
+const taskCell = (row: EvalRow) => <TaskName task={row.task} />;
+const promptCell = (row: EvalRow) => <PromptVersion row={row} />;
+const casesCell = (row: EvalRow) => <span className="tabular-nums">{row.recorded?.cases}</span>;
+const resultCell = (row: EvalRow) => row.recorded && <Verdict passed={row.recorded.passed} />;
+const liveCell = (row: EvalRow) => <LiveStatus row={row} />;
 
-export function EvalResults({ view }: { view: EvalView }) {
+const fails = (row: EvalRow, metric: Metric) => {
+  const gate = metricGate(row.recorded, metric);
+  return !!gate && failed(gate);
+};
+
+const gateColumn = (metric: Metric, header: string, full: string, anyFails: boolean): DataTableColumn<EvalRow> => ({
+  // Not the bare metric: the prompt safety gate is `prompt`, as the prompt version's column is.
+  id: `gate-${metric}`,
+  header,
+  headerTitle: full,
+  width: anyFails ? '9rem' : '4.25rem',
+  nowrap: true,
+  cell: (row) => <GateCell task={row.recorded} metric={metric} />,
+});
+
+/** The arrow that opens a row's details, first in the row. */
+const detailsColumn = (
+  header: string,
+  label: (open: boolean) => string,
+  /** The accessible name: the label, then which task (ten rows would else read the same). */
+  name: (open: boolean, task: string) => string,
+  table: EvalTableView,
+): DataTableColumn<EvalRow> => ({
+  id: 'details',
+  header,
+  actions: true,
+  width: '3rem',
+  cell: (row) => {
+    const open = row.task === table.openTask;
+    const Icon = open ? ChevronDown : ChevronRight;
+    return (
+      <IconButton
+        variant="ghost"
+        label={label(open)}
+        aria-label={name(open, row.task)}
+        aria-expanded={open}
+        icon={<Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+        onClick={() => table.onToggle(row.task)}
+      />
+    );
+  },
+});
+
+// Widths add to 61.5rem (984px), the console's content at a 1280px window; wider, the fixed table shares out the rest.
+// With no live run its column is left out and said once above the table, and the task's name takes the room.
+// A column holding a failed gate is wider, for "92% of 100% min", and the table then scrolls inside its box.
+const FIXED =
+  '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-1.5 [&_td:not([colspan])]:overflow-hidden ' +
+  '[&_td:not([colspan])]:px-1.5 [&_th:first-child]:px-1 [&_td:not([colspan]):first-child]:px-1 ' +
+  '[&_th:last-child]:pe-1.5 [&_td:not([colspan]):last-child]:pe-1.5';
+
+export function EvalResults({ view, table }: { view: EvalView; table: EvalTableView }) {
   const t = useTranslations('ops.quality.eval');
   const tq = useTranslations('ops.quality');
   const tc = useTranslations('tableCards');
+  const tp = useTranslations('pager');
   const { recorded, live, coverage, pairs } = view;
-  const basis = (run: EvalRunHead | null, kind: ValueBasisKind = 'observed') =>
-    run
-      ? { kind, label: kind === 'projection' ? t('projection') : tq('observed') }
-      : { kind: 'not-available' as const, label: tq('notAvailable') };
-  const dated = (key: 'recorded' | 'live', run: EvalRunHead | null) =>
-    run ? t(`columns.${key}Dated`, { at: new Date(run.at), commit: run.commit ?? t('none') }) : t(`columns.${key}`);
-  const headers: Record<ColumnId, { header: string; basis?: { kind: ValueBasisKind; label: string } }> = {
-    task: { header: t('columns.task') },
-    recorded: { header: dated('recorded', recorded), basis: basis(recorded) },
-    live: { header: dated('live', live), basis: basis(live) },
-    tokens: { header: t('columns.tokens'), basis: basis(live) },
-    cost: { header: t('columns.cost'), basis: basis(live, 'projection') },
-  };
+
+  const column = (id: ColumnId, width: string, cell: (row: EvalRow) => ReactNode): DataTableColumn<EvalRow> => ({
+    id,
+    header: t(`columns.${id}`),
+    width,
+    nowrap: true,
+    cell,
+  });
+  const columns: DataTableColumn<EvalRow>[] = [
+    detailsColumn(
+      t('columns.details'),
+      (open) => t(open ? 'hideDetails' : 'showDetails'),
+      (open, task) => t('detailsOf', { label: t(open ? 'hideDetails' : 'showDetails'), task }),
+      table,
+    ),
+    column('task', live ? '10.25rem' : '16.25rem', taskCell),
+    column('prompt', '3.5rem', promptCell),
+    column('cases', '3rem', casesCell),
+    column('result', '6rem', resultCell),
+    ...view.metrics.map((metric) =>
+      gateColumn(
+        metric,
+        t(`short.${metric}`),
+        t(`gates.${metric}`),
+        view.rows.some((row) => fails(row, metric)),
+      ),
+    ),
+    ...(live ? [column('live', '6rem', liveCell)] : []),
+  ];
+
   // Each wider check: its reading and the run it was observed in; null reads "Not yet available".
   const checks: { id: 'coverage' | 'threeRuns' | 'pairs' | 'ranking'; text: string | null; run: EvalRunHead | null }[] =
     [
@@ -153,41 +320,78 @@ export function EvalResults({ view }: { view: EvalView }) {
       ) : (
         <>
           <p className="max-w-[72ch] text-body text-text-2">{t('intro')}</p>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {checks.map(({ id, text, run }) => (
+              <Card key={id} className="min-w-0">
+                <dl className="flex flex-col gap-1">
+                  <dt className="text-label text-text-2">{t(`checks.${id}`)}</dt>
+                  {text && run ? (
+                    <>
+                      <dd className="text-body text-text">{text}</dd>
+                      <dd className="flex flex-wrap items-center gap-x-2 text-meta text-text-2">
+                        <ValueBasis basis="observed" label={tq('observed')} />
+                        <span>
+                          {run.commit
+                            ? t('checks.dated', { at: new Date(run.at), commit: run.commit })
+                            : t('checks.date', { at: new Date(run.at) })}
+                        </span>
+                      </dd>
+                    </>
+                  ) : (
+                    <dd>
+                      <Missing />
+                    </dd>
+                  )}
+                </dl>
+              </Card>
+            ))}
+          </div>
           <DataTable
+            className={FIXED}
             caption={t('caption')}
-            columns={cells.map((column) => ({ ...column, ...headers[column.id] }))}
+            columns={columns}
+            toolbar={
+              <p className="flex flex-wrap items-center gap-2 text-meta text-text-2">
+                {dated(t, 'recorded', recorded)}
+                {recorded && <ValueBasis basis="observed" label={tq('observed')} />}
+                {!live && (
+                  <>
+                    <span>{t('columns.live')}</span>
+                    <Missing />
+                  </>
+                )}
+              </p>
+            }
+            renderDetails={(row) =>
+              row.task === table.openTask && <Details row={row} recorded={recorded} live={live} />
+            }
             stackBelow={{
               title: 'task',
+              action: 'details',
               sortLabel: tc('sortLabel'),
               ascendingLabel: tc('ascending'),
               descendingLabel: tc('descending'),
             }}
-            rows={view.rows}
+            rows={table.rows}
             getRowId={(row) => row.task}
             emptyMessage={t('empty')}
+            footer={
+              <Pager
+                page={table.page}
+                pages={table.pages}
+                onPage={table.onPage}
+                summary={tp('summary', {
+                  from: table.from + 1,
+                  to: table.from + table.rows.length,
+                  total: table.total,
+                })}
+                label={tp('label')}
+                previousLabel={tp('previous')}
+                nextLabel={tp('next')}
+                status={tp('status', { page: table.page + 1, pages: table.pages })}
+              />
+            }
           />
-          <dl className="flex flex-col gap-2 text-body">
-            {checks.map(({ id, text, run }) => (
-              <div key={id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <dt className="font-bold text-text-2">{t(`checks.${id}`)}</dt>
-                <dd className="flex flex-wrap items-center gap-x-3 gap-y-1 text-text">
-                  {text && run ? (
-                    <>
-                      <span>{text}</span>
-                      <ValueBasis basis="observed" label={tq('observed')} />
-                      <span className="text-meta text-text-2">
-                        {run.commit
-                          ? t('checks.dated', { at: new Date(run.at), commit: run.commit })
-                          : t('checks.date', { at: new Date(run.at) })}
-                      </span>
-                    </>
-                  ) : (
-                    <Missing />
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
         </>
       )}
     </section>

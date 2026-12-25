@@ -174,8 +174,18 @@ export async function enqueue<P>(
   event: EventDefinition<P>,
   input: { workspaceId: string; payload: P; dedupeKey: string; occurredAt: Date; notBefore?: Date },
 ): Promise<void> {
+  await enqueueOnce(tx, outbox, event, input);
+}
+
+/** `enqueue`, resolving to whether a row was written: false for a `dedupeKey` already there (AIV-P1-744). */
+export async function enqueueOnce<P>(
+  tx: Tx,
+  outbox: OutboxTable,
+  event: EventDefinition<P>,
+  input: { workspaceId: string; payload: P; dedupeKey: string; occurredAt: Date; notBefore?: Date },
+): Promise<boolean> {
   const { id, type, payload, correlationId } = newEnvelope(event, input);
-  await tx
+  const written = await tx
     .insert(outbox)
     .values({
       id,
@@ -188,4 +198,5 @@ export async function enqueue<P>(
       nextAttemptAt: input.notBefore ?? input.occurredAt,
     })
     .onConflictDoNothing({ target: [outbox.workspaceId, outbox.dedupeKey] });
+  return written.count > 0;
 }
