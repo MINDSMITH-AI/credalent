@@ -36,6 +36,7 @@ const draft: KeptDraft = {
     },
   ],
   typed: ['r1'],
+  skills: [],
   industry: null,
   drafted: { jobType: 'product_management', industry: null, leftOutNonSkill: false, leftOutLine: null, guardNotes: [] },
   copiedFrom: null,
