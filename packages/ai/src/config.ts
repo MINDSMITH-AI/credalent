@@ -94,6 +94,14 @@ export const generateTasks = {
     temperature: 0,
     service: { tokenCap: 30_000 },
   },
+  // One competency read against up to four of the candidate's own files (AIV-P1-194), through the Python AI service.
+  'evidence.readCode': {
+    deployment: 'gpt-main',
+    timeoutMs: 60_000,
+    maxOutputTokens: 1_500,
+    temperature: 0,
+    service: { tokenCap: 80_000 },
+  },
   // The eval harness's LLM judge (AIV-P0-029), as repeatable as the model allows, on a stronger model than the one it
   // grades (AIV-P1-075). From evals.judge@5 it writes one check per item, each quoting its source, before the verdict:
   // room for ten items, so a long output is judged, not cut off into a SchemaMismatch.

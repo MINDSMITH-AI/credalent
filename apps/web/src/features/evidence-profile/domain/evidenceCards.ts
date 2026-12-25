@@ -1,5 +1,6 @@
 import { verification, type CompetencyResult } from '@credalent/assessment';
 import {
+  CODE_READING_SPAN,
   isInterviewFinding,
   STRENGTHS,
   type Comparison,
@@ -183,8 +184,14 @@ export function evidenceCards(
   duplicates: ReadonlyMap<string, DuplicateNote[]> = new Map(),
   references: readonly ReferenceView[] = [],
   comparisons: readonly Comparison[] = [],
+  /**
+   * The profile draws each code reading as its own block (AIV-P1-195), with its lines, files and limit: not as an item
+   * too. Every other caller has no block, so the reading stays a cited item there (AGENTS.md 1.6).
+   */
+  readingsApart = false,
 ): EvidenceCard[] {
   const byId = new Map(evidence.map((item) => [item.id, item]));
+  const asItem = (i: EvidenceItemView) => !readingsApart || i.excerptSpan !== CODE_READING_SPAN;
   // SAFETY: a finding never reads as a claim or under the claim limit (AIV-P1-473).
   // An interviewer's Not shown (`isInterviewFinding`) shows from the score history as "Interview finding · Not shown in
   // Round N", never as an item of the card.
@@ -254,8 +261,8 @@ export function evidenceCards(
         weightPercent: result.weightPercent,
         lead: lead ? { strength: lead.strength, provenance: shown(lead, verified, proven.length > 0) } : null,
         items: [
-          ...proven.map((i) => view(i, true)),
-          ...claims.map((i) => {
+          ...proven.filter(asItem).map((i) => view(i, true)),
+          ...claims.filter(asItem).map((i) => {
             const elsewhere = countedFor.get(i.id);
             return { ...view(i, false), ...(elsewhere && { countedFor: elsewhere }) };
           }),
@@ -264,7 +271,9 @@ export function evidenceCards(
         claimOnly: proven.length === 0 && claims.length > 0,
         // A claim's own limit ("A claim until…") never joins another source's: its tag says it is a claim (AIV-P1-472).
         limits: [
-          ...new Set(items.filter((i) => i.strength !== 'claim' && i.provenance !== 'claim').map((i) => i.limit)),
+          ...new Set(
+            items.filter((i) => asItem(i) && i.strength !== 'claim' && i.provenance !== 'claim').map((i) => i.limit),
+          ),
         ],
         claims: claims.length > 0,
         ...(flagged.length > 0 && { duplicates: flagged }),

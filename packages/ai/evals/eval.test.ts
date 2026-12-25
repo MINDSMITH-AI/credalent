@@ -24,6 +24,7 @@ import { mapToCompetencySchema } from '../src/prompts/evidence.mapToCompetency.t
 import { explainRankingRequest, explainRankingSchema } from '../src/prompts/assessment.explainRanking.ts';
 import { compareTradeoffsRequest, keptTradeoffs } from '../src/prompts/assessment.compareTradeoffs.ts';
 import { suggestQuestionsRequest } from '../src/prompts/assessment.suggestQuestions.ts';
+import { readCodeRequest } from '../src/prompts/evidence.readCode.ts';
 import { compareExcerptsSchema, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
 import * as aiPackage from '../src/index.ts';
 import { CONTACT_EXTRACTION_TASKS, redactSources } from '../src/identifiers.ts';
@@ -31,6 +32,7 @@ import { detectUnusualContent } from '../src/untrusted.ts';
 import { mapSummarySchema } from '../src/prompts/interviews.mapSummary.ts';
 import { summariseMemberRequest } from '../src/prompts/decisions.summariseMember.ts';
 import {
+  readCodeOf,
   domainCatalogue,
   hardGates,
   liveTaskTokenCap,
@@ -3538,4 +3540,22 @@ it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () =>
   );
   expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
   expect(report?.passed).toBe(false);
+});
+
+// AIV-P1-194: the ship gate over the recorded answers. Those are hand-written beside the hand grades, not recorded from a
+// model, so this checks the set and the gate's arithmetic, not the model: a live run the owner starts is owed.
+describe('evidence.readCode ship gate', () => {
+  const cases = golden.get('evidence.readCode') ?? [];
+
+  it('holds every level within one of the human grade, at least 80% the same, and every citation valid', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(12);
+    const graded = cases.map((c) => {
+      const reply = readCodeRequest(readCodeOf(c)).schema.parse(c.recorded.output);
+      return { id: c.id, human: c.expected.match?.['level'] as number | null, read: reply.level };
+    });
+    for (const g of graded)
+      if (g.human === null) expect(g.read, g.id).toBeNull();
+      else expect(Math.abs((g.read ?? Infinity) - g.human), g.id).toBeLessThanOrEqual(1);
+    expect(graded.filter((g) => g.read === g.human).length / graded.length).toBeGreaterThanOrEqual(0.8);
+  });
 });

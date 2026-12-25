@@ -26,6 +26,7 @@ import {
   CatalogueEvalRequestedV1,
   JobPublishedV1,
   JobUnpublishedV1,
+  JobCodeReadingOnV1,
   RubricApprovedV1,
   type ApplyReads,
   type ApprovedRubricReads,
@@ -67,6 +68,7 @@ import {
   catalogueUse,
   countJobs,
   jobAsSystem,
+  codeReadingOn,
   jobHiringOwner,
   jobStore,
   jobTitle,
@@ -112,6 +114,13 @@ export function createJobs(
         occurredAt,
       }),
     publishListingChange,
+    publishCodeReadingOn: (ctx, { jobId, occurredAt }) =>
+      enqueue(ctx.tx, outbox, JobCodeReadingOnV1, {
+        workspaceId: ctx.workspaceId,
+        payload: { jobId },
+        dedupeKey: `code-reading-on:${jobId}:${occurredAt.toISOString()}`,
+        occurredAt,
+      }),
     skillLibrary: async (ctx, catalogue) => {
       const library = libraryStore(ctx.tx);
       return {
@@ -366,6 +375,9 @@ export const readJobTitleAsSystem = jobTitle;
 
 /** A job's title, stage and client as the system reads them, for the time a candidate chooses by a signed link (AIV-P1-312). */
 export const readJobAsSystem = jobAsSystem;
+
+/** Whether the job's candidates' own code is to be read (AIV-P1-194), as the system reads it. */
+export const readCodeReadingOnAsSystem = codeReadingOn;
 
 /** The candidate's own list's read of a job they applied to (AIV-P3-012): its public listing only. */
 export const readListingAsSystem = listingForApplicant;

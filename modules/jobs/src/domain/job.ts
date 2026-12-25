@@ -84,6 +84,8 @@ export type Job = {
   publicSlug: string | null;
   /** A recruiter hid the job from the candidate site (AIV-P1-668); it is never listed while true. */
   hiddenFromCandidates: boolean;
+  /** The recruiter asked for the candidate's own code to be read (AIV-P1-194); off unless a person turned it on. */
+  codeReading?: boolean;
   /** The recruiter's own notes on the job (AIV-P1-670); never shown to candidates, never read by ranking. Absent or null: none. */
   notes?: string | null;
   /** What the description states beyond these columns (AIV-P1-687): recruiter-only, never published or ranked. */

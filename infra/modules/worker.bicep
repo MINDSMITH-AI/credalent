@@ -33,6 +33,9 @@ param aiResourceName string
 param githubAppId string = ''
 @description('The GitHub App installation id: the number at the end of https://github.com/settings/installations/<id>.')
 param githubAppInstallationId string = ''
+@description('The Python AI service (modules/ai-service.bicep): the code reading calls it with the app identity (AIV-P1-194). Empty until aiServiceAudience is set: readings stay queued.')
+param aiServiceUrl string = ''
+param aiServiceAudience string = ''
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
 
@@ -49,6 +52,13 @@ var githubEnv = githubApp
       { name: 'GITHUB_APP_PRIVATE_KEY', secretRef: 'github-app-private-key' }
     ]
   : []
+
+var aiServiceEnv = empty(aiServiceUrl)
+  ? []
+  : [
+      { name: 'AI_SERVICE_URL', value: aiServiceUrl }
+      { name: 'AI_SERVICE_AUDIENCE', value: aiServiceAudience }
+    ]
 
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: containerAppsEnvName
@@ -114,7 +124,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
-          ], githubEnv)
+          ], githubEnv, aiServiceEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30, timeoutSeconds: 12 }

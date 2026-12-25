@@ -1,0 +1,87 @@
+# AIV-P1-194: API tests of a service with error responses: level 4. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: production-api
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['TypeScript']
+  paths: ['test/refunds.test.ts']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import { beforeEach, expect, test } from 'vitest';
+      import { api, resetData, seedPayment } from './support';
+
+      beforeEach(resetData);
+
+      test('refunds a captured payment once', async () => {
+        const payment = await seedPayment({ state: 'captured', amountMinor: 4900 });
+        const first = await api.post(`/payments/${payment.id}/refund`);
+        const second = await api.post(`/payments/${payment.id}/refund`);
+        expect(first.status).toBe(201);
+        expect(second.status).toBe(409);
+      });
+
+      test('answers 422 for a refund above the captured amount', async () => {
+        const payment = await seedPayment({ state: 'captured', amountMinor: 4900 });
+        const res = await api.post(`/payments/${payment.id}/refund`, { amountMinor: 5000 });
+        expect(res.status).toBe(422);
+        expect(await res.json()).toMatchObject({ code: 'amount_too_high' });
+      });
+expected:
+  match:
+    level: 4
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: '836ccf859139'
+  output:
+    {
+      'level': 4,
+      'reason': null,
+      'purpose': 'production',
+      'language': 'TypeScript',
+      'findings':
+        [
+          {
+            'anchorLevel': 5,
+            'observation': 'A second refund of the same payment must be answered with a conflict.',
+            'sourceId': 'S2',
+            'startLine': 6,
+            'endLine': 11,
+          },
+          {
+            'anchorLevel': 5,
+            'observation': 'A refund above the captured amount is checked for status and error code.',
+            'sourceId': 'S2',
+            'startLine': 14,
+            'endLine': 18,
+          },
+          {
+            'anchorLevel': 3,
+            'observation': 'Data is reset before each test and seeded inside it.',
+            'sourceId': 'S2',
+            'startLine': 4,
+            'endLine': 7,
+          },
+        ],
+      'limit': 'One test file read; does not show CI history or mutation testing.',
+    }

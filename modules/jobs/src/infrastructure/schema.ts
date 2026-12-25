@@ -115,6 +115,8 @@ export const job = jobs
       publicSlug: text('public_slug'),
       // A recruiter hid the job from the candidate site (AIV-P1-668); its link still takes applications.
       hiddenFromCandidates: boolean('hidden_from_candidates').notNull().default(false),
+      // A recruiter marked this job as needing the reading of the candidate's own code (AIV-P1-194, owner 6 Dec 2026).
+      codeReading: boolean('code_reading').notNull().default(false),
       // The recruiter's own notes on the job (AIV-P1-670): call notes, a transcript or client emails. Never on the
       // candidate site, never read by ranking; null when there are none.
       notes: text(),

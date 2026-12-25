@@ -40,4 +40,4 @@ def test_the_shared_examples_validate_here_as_they_do_in_typescript(example: Cal
 
 
 def test_every_task_has_an_output_schema() -> None:
-    assert list(task_schemas()) == ["assistant.answer"]
+    assert list(task_schemas()) == ["assistant.answer", "evidence.readCode"]
