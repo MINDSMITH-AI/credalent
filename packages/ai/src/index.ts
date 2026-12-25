@@ -25,6 +25,7 @@ export {
 } from './citations.ts';
 export {
   CANDIDATE_PLACEHOLDER,
+  redactSources,
   CONTACT_EXTRACTION_TASKS,
   MissingIdentifiers,
   type Identifiers,
@@ -55,6 +56,7 @@ export {
   MAP_TO_COMPETENCY_GUIDE_RULES,
   MAP_TO_COMPETENCY_VERSION,
   mapToCompetencyRequest,
+  mapToCompetencyRequests,
 } from './prompts/evidence.mapToCompetency.ts';
 export { mapToSkillRequest, MAP_TO_SKILL_VERSION } from './prompts/evidence.mapToSkill.ts';
 export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
@@ -100,6 +102,16 @@ export {
   assistantAnswerRequest,
   assistantAnswerSchema,
 } from './prompts/assistant.answer.ts';
+export {
+  CODE_PURPOSES,
+  codeLines,
+  readCodeRequest,
+  readCodeSources,
+  READ_CODE_VERSION,
+  type CodePurpose,
+  type CodeReadingAnswer,
+  type ReadCodeInput,
+} from './prompts/evidence.readCode.ts';
 export { aiServiceFromEnv, fakeService, warmAiService, type AiService } from './service.ts';
 export { draftWithoutProxies, isProxyLine, type GuardNote } from './proxyGuard.ts';
 export { britishSpelling, oneCompetencyPerLine } from './draftTidy.ts';

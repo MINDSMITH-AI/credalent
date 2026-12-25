@@ -57,7 +57,7 @@ const security = async (patch: Partial<DraftJobTypeInput> = {}): Promise<DraftJo
   label: 'Application security',
   evidence: 'Threat models, security reviews, fixed vulnerabilities',
   // Platform competencies migration 0047 publishes (AIV-P1-683). The draft is version 8: version 6 (0049, AIV-P1-720)
-  // adds the base catalogue, 7 (0051, AIV-P1-691) the fallback job type.
+  // adds the base catalogue, 7 (0053, AIV-P1-691) the fallback job type.
   competencies: [
     { competency: 'system_design_in_production', weightPercent: 30, levelNeeded: 4, type: 'mandatory' },
     { competency: 'code_quality_and_testing', weightPercent: 30, levelNeeded: 4, type: 'mandatory' },

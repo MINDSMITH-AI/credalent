@@ -11,7 +11,7 @@ import {
 import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
-import { canSeeJobAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { canSeeJobAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
 import type { Tx } from '@credalent/db';
 import { aiOrUnavailable } from './ai';
@@ -89,6 +89,7 @@ export const getTimePicks = (): TimePicks =>
     findApplication,
     canInterview: canSeeJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
+    timeZone: timeZoneAsSystem,
     audit: getAudit(),
   }));
 
@@ -99,6 +100,7 @@ export const getInterviewJoin = (): InterviewJoin =>
     db: getDb(),
     readJob: readJobAsSystem,
     workspaceActive: workspaceActiveAsSystem,
+    timeZone: timeZoneAsSystem,
     audit: getAudit(),
   }));
 

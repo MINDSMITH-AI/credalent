@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// AIV-P1-691: migration 0051 on a database an operator has used: stored on the migrations up to 0050, then the full
+// AIV-P1-691: migration 0053 on a database an operator has used: stored on the migrations up to 0052, then the full
 // `db migrate` runs over it. Synthetic catalogue text only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
@@ -40,12 +40,12 @@ beforeAll(async () => {
   await admin.$client.unsafe(rolesSql);
   await admin.$client.end();
   migrator = createDb(migratorUrl(), { max: 1 });
-  before = mkdtempSync(join(tmpdir(), 'jobs-0050-'));
+  before = mkdtempSync(join(tmpdir(), 'jobs-0052-'));
   cpSync(migrations, before, { recursive: true });
   const journal = JSON.parse(readFileSync(join(before, 'meta', '_journal.json'), 'utf8')) as {
     entries: { idx: number }[];
   };
-  journal.entries = journal.entries.filter((e) => e.idx <= 50);
+  journal.entries = journal.entries.filter((e) => e.idx <= 52);
   writeFileSync(join(before, 'meta', '_journal.json'), JSON.stringify(journal));
   await migrate(migrator, { migrationsFolder: before, migrationsSchema: 'migrations', migrationsTable: 'jobs' });
 });
@@ -56,8 +56,8 @@ afterAll(async () => {
   await container?.stop();
 });
 
-describe('Migration 0051 (AIV-P1-691)', () => {
-  // SAFETY: mutation check: removed the open-draft RAISE from 0051 -> this test failed (the one-draft index, not P0001)
+describe('Migration 0053 (AIV-P1-691)', () => {
+  // SAFETY: mutation check: removed the open-draft RAISE from 0053 -> this test failed (the one-draft index, not P0001)
   it('stops while a catalogue draft is open, and applies nothing', async () => {
     await migrator.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at)
       values (7, 'draft', 'system:seed', now())`);
@@ -66,7 +66,7 @@ describe('Migration 0051 (AIV-P1-691)', () => {
     await migrator.execute(sql`delete from jobs.catalogue_version where version = 7`);
   });
 
-  // SAFETY: mutation check: removed the key-or-label check's RETURN from 0051 -> this test failed (version 8)
+  // SAFETY: mutation check: removed the key-or-label check's RETURN from 0053 -> this test failed (version 8)
   it("publishes nothing over an operator's own job type with that name", async () => {
     await migrator.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at)
       values (7, 'draft', 'system:seed', now())`);

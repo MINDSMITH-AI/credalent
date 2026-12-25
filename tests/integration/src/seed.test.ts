@@ -846,7 +846,7 @@ describe('Scenario: Seeding a fresh database', () => {
           name: 'Idempotent payment APIs and retries',
           origin: 'domain_pack',
           pack_key: 'payments_fintech',
-          // Version 2 (code anchors), version 3 (five levels, AIV-P1-557), version 4 (the first skills, AIV-P1-558), version 5 (platform competencies, AIV-P1-683), version 6 (the base catalogue, 0049, AIV-P1-720), version 7 (the fallback job type, 0051, AIV-P1-691), then one version per leadership job type the seed publishes (AIV-P1-483).
+          // Version 2 (code anchors), version 3 (five levels, AIV-P1-557), version 4 (the first skills, AIV-P1-558), version 5 (platform competencies, AIV-P1-683), version 6 (the base catalogue, 0049, AIV-P1-720), version 7 (the fallback job type, 0053, AIV-P1-691), then one version per leadership job type the seed publishes (AIV-P1-483).
           pack_version: 10,
         }),
       );

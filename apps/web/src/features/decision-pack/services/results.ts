@@ -2,7 +2,7 @@
 
 import { createHash, randomUUID } from 'node:crypto';
 import { PackError } from '@credalent/decisions';
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, getTranslations } from '@credalent/i18n';
 import { resultsText } from '@credalent/notifications';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
@@ -11,7 +11,7 @@ import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getDecisions } from '@/server/decisions';
 import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
-import { inActiveWorkspace } from '@/server/workspace';
+import { inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   copyResultsSchema,
   resultsReport,
@@ -32,7 +32,8 @@ async function reportIn(ctx: WorkspaceContext, jobId: string, packId: string) {
   const pack = await resultsIn(ctx, jobId, packId);
   if (pack === 'notFound') throw new PackError('pack_not_found');
   const { decided } = pack;
-  const report = decided && resultsReport({ ...pack, decided }, await getTranslations(defaultLocale, defaultTimeZone));
+  const report =
+    decided && resultsReport({ ...pack, decided }, await getTranslations(defaultLocale, await workspaceTimeZone(ctx)));
   // The summaries with their quotes too: a source that quotes a phone number stops the send, though no quote is in it.
   const content = { report, summaries: pack.members.map((m) => m.summary) };
   await getDecisions().checkResults(ctx, packId, content);

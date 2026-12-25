@@ -693,7 +693,10 @@
         "shipped_product": "Live product",
         "reference_call": "Reference call",
         "portal_submission": "Write-up",
-        "interview_note": "Interview note"
+        "interview_note": "Interview note",
+        "assessment": "Assessment",
+        "portfolio": "Portfolio",
+        "certification": "Certificate"
       },
       "dialog": {
         "title": "Resolve: also submitted by another applicant",
@@ -1513,23 +1516,47 @@
       "cancel": "Cancel",
       "remove": "Remove {name}",
       "forReview": "not in the catalogue",
-      "from": "From the description: “{quote}”",
+      "quoted": "{name}, from the description: “{quote}”",
       "none": "No skills yet. Add one.",
       "noneSuggested": "No skills yet. Pick a suggestion or add one.",
-      "suggested": "Suggested:",
+      "suggestedCount": "{count, plural, one {# suggested skill} other {# suggested skills}}",
+      "suggestedCountFor": "{count, plural, one {# suggested skill} other {# suggested skills}} for {competency}",
+      "addAll": "Add all {count}",
+      "addAllTo": "Add all {count} to {competency}",
       "suggestedLabel": "Suggested skills for {competency}",
       "pick": "Add {name} to {competency}",
       "failed": "Skills could not be found. Add them by hand or try again.",
       "review": "{count, plural, one {# suggestion needs platform review} other {# suggestions need platform review}}"
     },
-    "fromDescription": "From your job description · {count, plural, one {# competency} other {# competencies}}",
-    "caption": "Drafted competencies",
-    "columns": {
-      "competency": "Competency and evidence expected",
-      "weight": "Weight",
-      "level": "Level the job needs",
-      "type": "Type",
-      "actions": "Actions"
+    "tookOut": "What Credalent took out",
+    "tookOutHint": "Pick a number in your description, or a name here, to see one.",
+    "tabs": {
+      "label": "Filter competencies",
+      "all": "All",
+      "missing": "Missing skills"
+    },
+    "nothingMissing": "Nothing is missing. Every competency has skills.",
+    "listLabel": "Competencies",
+    "showDetails": "Show details of {name}",
+    "switchType": "{type}, {name}. Change to {other}",
+    "weightOf": "Weight of {name}",
+    "lower": "Lower weight of {name}",
+    "raise": "Raise weight of {name}",
+    "levelOf": "Level the job needs, {name}",
+    "levelHeading": "Level the job needs",
+    "evidenceHeading": "Evidence that counts",
+    "suggestsTitle": "Credalent suggests",
+    "suggestsCount": "{count, plural, =0 {Nothing more to suggest} one {# competency not in your description} other {# competencies not in your description}}",
+    "summary": {
+      "label": "Summary",
+      "competencies": "{count, plural, one {<b>#</b> competency} other {<b>#</b> competencies}}",
+      "skills": "{count, plural, one {<b>#</b> skill} other {<b>#</b> skills}}",
+      "types": "<b>{mandatory, number}</b> mandatory, {desirable, number} desirable",
+      "forReview": "<b>{count, number}</b> new to the catalogue",
+      "missing": "{count, plural, one {<b>#</b> competency missing skills} other {<b>#</b> competencies missing skills}}",
+      "barNote": "Score split by weight. Outlined blocks are desirable.",
+      "bar": "Weight by competency",
+      "block": "{number, number}. {name}, {weight, number}%, {type}"
     },
     "weight": "{weight}%",
     "types": {
@@ -1539,6 +1566,9 @@
     "descriptionSource": "Your job description",
     "map": {
       "heading": "Your description",
+      "legendCompetency": "Became a competency",
+      "legendLeftOut": "Left out",
+      "goToGap": "Go to competency {number}, {name}, no skills yet",
       "hint": "Highlighted lines became competencies. The number shows which one. Select it to go there.",
       "goTo": "Go to competency {number}, {name}",
       "leftOut": "Left out, and why"
@@ -6677,7 +6707,14 @@
       "inspectWhat": "the answer for {competency}, opens in a new tab",
       "failed": "We could not load the answers to your request. Try again.",
       "retry": "Try again",
-      "loading": "Loading the answers to your request…"
+      "loading": "Loading the answers to your request…",
+      "asked": {
+        "waiting": "{what}: Waiting since {at, date, fullDate}",
+        "received": "{what}: Received {at, date, fullDate}",
+        "declined": "{what}: Declined {at, date, fullDate}"
+      },
+      "credential": "{name}, {issuer}",
+      "credentialConfirmed": "{name}, {issuer} · Confirmed by the issuer"
     },
     "sameLine": "Same CV line as {competency}: counted once",
     "contradictionCheck": "Contradiction: check",
@@ -6917,7 +6954,47 @@
       "failed": "We could not load what the candidate told us. Try again.",
       "retry": "Try again",
       "link": "A link",
-      "workSampleFor": "Work sample for {competency}"
+      "workSampleFor": "Work sample for {competency}",
+      "workSampleReviewed": "Work sample · Reviewed: {rating}",
+      "leadWork": "Not checked by Credalent. Only a work sample a person reviews counts towards the score backed by evidence."
+    },
+    "review": {
+      "open": "Review work sample",
+      "rating": "Rating",
+      "needed": "The job needs level {level} of 5.",
+      "anchor": "The job needs level {level} of 5: {text}",
+      "aiNeverLowers": "Using AI as the task allowed never lowers a rating.",
+      "quote": "Passage you rely on",
+      "quoteHint": "Copy the words from the candidate’s answer.",
+      "quoteError": "Quote words from the candidate’s answer.",
+      "note": "Why this rating, recorded in the audit log",
+      "save": "Save review",
+      "errors": {
+        "rating": "Choose a rating.",
+        "reviewed": "This work sample was reviewed already.",
+        "failed": "That did not go through. Nothing was saved."
+      },
+      "noteError": "Write why, without email addresses or phone numbers."
+    },
+    "credential": {
+      "open": "Record details",
+      "issuer": "Issuer",
+      "provider": "Provider",
+      "name": "Certificate name",
+      "measured": "What it measured",
+      "date": "Date",
+      "verificationUrl": "Issuer’s verification link",
+      "confirmed": "I checked the issuer’s page and it confirms this certificate",
+      "supports": "Claim it supports (optional)",
+      "supportsNone": "No particular claim",
+      "save": "Save details",
+      "saved": "Details saved.",
+      "errors": {
+        "link": "Give the issuer’s https verification link.",
+        "details": "Check the issuer, name, date and link.",
+        "confirmed": "The issuer already confirmed this certificate.",
+        "failed": "That did not go through. Nothing was saved."
+      }
     }
   },
   "aiFeedback": {
@@ -8188,7 +8265,7 @@
       "askTemplate": "To complete your assessment for {jobTitle}, could you share anything that shows the work behind {count, plural, one {this point} other {these points}}?",
       "numbered": "({n}) {text}",
       "quoted": "“{text}”",
-      "close": "A link or file is fine. Please remove anything confidential to your employer.",
+      "close": "A link or file is fine. Please do not send code or documents your employer owns or that are confidential.",
       "askListedProfile": "Your CV lists a GitHub profile we could not open. To complete your assessment for {jobTitle}, could you share a link to a public repository of your own work?",
       "askLink": "{after, select, yes {Also, {count, plural, one {there is a link in your CV we could not open} other {there are # links in your CV we could not open}}.} other {To complete your assessment for {jobTitle}, we need help with {count, plural, one {a link in your CV we could not open} other {# links in your CV we could not open}}.}} Could you send the work behind {count, plural, one {it} other {them}}, or {count, plural, one {a link} other {links}} we can open?",
       "askLogin": "On the upload page, please sign in with GitHub to prove your account and help us match your commits to you.",
@@ -8364,6 +8441,14 @@
         "failed": "That did not go through. No link was made."
       },
       "replaces": "Sent it already? Choose “I sent it”. Going back and making a new link stops this one working."
+    },
+    "asksFor": {
+      "label": "What to ask for, item {n}",
+      "any": "Any work",
+      "take_home": "Take-home exercise",
+      "test_result": "Test result",
+      "portfolio": "Portfolio",
+      "certificate": "Certificate"
     }
   },
   "portal": {
@@ -8488,7 +8573,10 @@
       "missing": "Answer every question marked Required, then send.",
       "missingOne": "This question is required. Answer it to send.",
       "missingWork": "This task is required. Write an answer, add a file, or tick “I cannot do this”."
-    }
+    },
+    "noProprietary": "Please do not send code or documents your employer owns or that are confidential",
+    "asksFor": "We are asking for: {what}",
+    "leadQuestionsWork": "Your answers go to the hiring team for {jobTitle}. Only a work sample may be scored, when a person reviews it, and leaving an optional question empty does not remove you from consideration."
   },
   "assistant": {
     "open": "Ask Credalent",
@@ -9480,7 +9568,10 @@
         "portal_submission": "Candidate submission",
         "interview_note": "Interview note",
         "proprietary_code": "Proprietary code",
-        "confidential_material": "Confidential material"
+        "confidential_material": "Confidential material",
+        "assessment": "Assessment",
+        "portfolio": "Portfolio",
+        "certification": "Certificate"
       },
       "errors": {
         "failed": "Nothing was saved. Check your connection and try again.",
@@ -10064,5 +10155,29 @@
       "429": "429: the job’s daily limit is reached, or too many requests arrived at once. Wait the seconds in Retry-After and send it again.",
       "500": "500 or 503: something failed on our side. Send it again later with the same Idempotency-Key."
     }
+  },
+  "codeReading": {
+    "label": "AI reading of code: {repository}",
+    "level": "Level {level, number} of 5",
+    "anchor": "Level {level, number} looks like: {text}",
+    "lines": "{file}, lines {start}–{end}",
+    "markLabel": "cited lines",
+    "newTab": "(opens in a new tab)",
+    "files": "Files read: {read, number} of {eligible, number} eligible, at commit {commit}",
+    "limit": "Limit:",
+    "notVerified": "An AI reading of the code, not a verified result. A person decides.",
+    "failed": "Code could not be read this time",
+    "no_files": "No test files of the candidate’s own were found in this repository.",
+    "too_little": "Too little code of the candidate’s own to judge a level.",
+    "reading": "Reading the code…",
+    "budget": "Not assessed: the daily AI budget was used up. It is read again after the budget resets."
+  },
+  "codeReadingSwitch": {
+    "title": "Read candidates’ own code",
+    "off": "Off. Turn it on for a job that needs it: an AI then reads each applicant’s own test files against what each level looks like in code. It moves no stage, and a person decides.",
+    "on": "On. An AI reads each applicant’s own test files against what each level looks like in code, at most Medium strength. Readings already made stay when you turn it off.",
+    "turnOn": "Turn on code reading",
+    "turnOff": "Turn off code reading",
+    "failed": "That did not work. Try again."
   }
 }

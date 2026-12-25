@@ -51,7 +51,7 @@ beforeAll(async () => {
     () => NOW,
   );
 
-  // Version 8 as Pia publishes it (version 2 is migration 0029's code anchors, AIV-P1-190; version 3 is migration 0038's five levels, AIV-P1-557; version 4 is migration 0040's first skills, AIV-P1-558; version 5 is migration 0047's platform competencies, AIV-P1-683; version 6 (0049, AIV-P1-720) adds the base catalogue; version 7 (0051, AIV-P1-691) adds the fallback job type): one pack added, one edited, one competency retired, after a passed eval.
+  // Version 8 as Pia publishes it (version 2 is migration 0029's code anchors, AIV-P1-190; version 3 is migration 0038's five levels, AIV-P1-557; version 4 is migration 0040's first skills, AIV-P1-558; version 5 is migration 0047's platform competencies, AIV-P1-683; version 6 (0049, AIV-P1-720) adds the base catalogue; version 7 (0053, AIV-P1-691) adds the fallback job type): one pack added, one edited, one competency retired, after a passed eval.
   await editor.openDraft(PIA);
   await editor.saveDraftPack(PIA, { ...(await at()), previousKey: null, key: 'insurance', label: 'Insurance' });
   await editor.saveDraftPack(PIA, { ...(await at()), previousKey: 'telecom', key: 'telecom', label: 'Telecom and 5G' });

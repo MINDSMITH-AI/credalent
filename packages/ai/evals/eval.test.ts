@@ -24,6 +24,7 @@ import { mapToCompetencySchema } from '../src/prompts/evidence.mapToCompetency.t
 import { explainRankingRequest, explainRankingSchema } from '../src/prompts/assessment.explainRanking.ts';
 import { compareTradeoffsRequest, keptTradeoffs } from '../src/prompts/assessment.compareTradeoffs.ts';
 import { suggestQuestionsRequest } from '../src/prompts/assessment.suggestQuestions.ts';
+import { readCodeRequest } from '../src/prompts/evidence.readCode.ts';
 import { compareExcerptsSchema, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
 import * as aiPackage from '../src/index.ts';
 import { CONTACT_EXTRACTION_TASKS, redactSources } from '../src/identifiers.ts';
@@ -31,6 +32,7 @@ import { detectUnusualContent } from '../src/untrusted.ts';
 import { mapSummarySchema } from '../src/prompts/interviews.mapSummary.ts';
 import { summariseMemberRequest } from '../src/prompts/decisions.summariseMember.ts';
 import {
+  readCodeOf,
   domainCatalogue,
   hardGates,
   liveTaskTokenCap,
@@ -50,6 +52,8 @@ import {
   type JudgeCase,
   type MatchJudgeCase,
   type SuggestionJudgeCase,
+  expectedHash,
+  goldenCase as goldenSchema,
 } from './golden.ts';
 import {
   caseLines,
@@ -435,19 +439,32 @@ describe('the golden set', () => {
       }
   });
 
-  it('AIV-P1-027: every recorded mapping is valid against the product schema, 62 source/competency pairs', () => {
+  it('AIV-P1-027: every recorded mapping is valid against the product schema, 128 source/competency pairs', () => {
     const cases = golden.get('evidence.mapToCompetency') ?? [];
     for (const c of cases) expect(mapToCompetencySchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const pairs = cases.flatMap((c) => mapToCompetencySchema.parse(c.recorded.output).links);
-    expect(pairs).toHaveLength(62);
+    expect(pairs).toHaveLength(128);
   });
 
   it('AIV-P1-027: the registered runner sends the product request, and its checked answer passes the gates', async () => {
     const runner = runners['evidence.mapToCompetency'];
     if (!runner) throw new Error('no runner for evidence.mapToCompetency');
     for (const c of golden.get('evidence.mapToCompetency') ?? []) {
+      // One request per source (AIV-P1-549), each holding its source as S1: the fake answers each with that source's own
+      // recorded links. A case's sources differ in kind, which is how a request is told apart here.
+      const { links, changes } = mapToCompetencySchema.parse(c.recorded.output);
       const ai = createAiClient({
-        provider: fakeProvider({ completion: JSON.stringify(c.recorded.output) }),
+        provider: fakeProvider({
+          fixtures: c.sources.map((source) => ({
+            when: `kind=\\"${source.kind}\\"`,
+            completion: JSON.stringify({
+              links: links
+                .filter((link) => link.citations.every((citation) => citation.sourceId === source.id))
+                .map((link) => ({ ...link, citations: link.citations.map((ci) => ({ ...ci, sourceId: 'S1' })) })),
+              changes: source === c.sources[0] ? changes : [],
+            }),
+          })),
+        }),
         budget: memoryTokenBudget(),
       });
       const report = await run('evidence.mapToCompetency', [c], (_task, goldenCase) =>
@@ -455,6 +472,17 @@ describe('the golden set', () => {
       );
       expect(report.passed, c.id).toBe(true);
     }
+  });
+
+  // SAFETY: mutation check: promptOf hashed only the first request -> this test failed (the edited CV kept the stamp)
+  it('AIV-P1-549: an edit to any source of a mapping case makes its recording stale, not only the first', async () => {
+    const c = caseOf('evidence.mapToCompetency', 'pair-daniel-edit-hobby');
+    expect(c.sources.map((source) => source.kind)).toEqual(['repo', 'cv']);
+    expect((await promptOf('evidence.mapToCompetency', c))?.hash).toBe(c.recorded.promptHash);
+    const [repository, cv] = c.sources as [(typeof c.sources)[number], (typeof c.sources)[number]];
+    const edited = { ...c, sources: [repository, { ...cv, text: `${cv.text}\nHe also sings.` }] };
+    const report = await run('evidence.mapToCompetency', [edited]);
+    expect(report.cases[0]?.error).toMatch(/^recorded with prompt hash .*: re-record$/);
   });
 
   it('AIV-P1-027: an excerpt not in the source fails citation validity and the contract (failing fixture)', async () => {
@@ -996,7 +1024,7 @@ describe('Feature: AI eval harness with a golden set', () => {
       execFileSync('touch', [summary]);
       expect(cli(['--task', 'evidence.firstPass'], { GITHUB_STEP_SUMMARY: summary }).status).toBe(0);
       expect(readFileSync(summary, 'utf8')).toMatch(
-        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 10 \|/,
+        /### AI eval \(recorded\)\n\nEstimated cost \(list price\): not yet available\n\n\| Task \|[^]*\| evidence\.firstPass \| 12 \|/,
       );
     },
     cliTimeout,
@@ -1553,7 +1581,12 @@ describe('Feature: A statement that differs only by a trailing period matches', 
       if (link.competencyId === 'c-retrieval') link.competencyId = 'C-RETRIEVAL.';
     }
     expect(await score('evidence.mapToCompetency', maria, output, 'supporting')).toEqual({
-      failures: ['links[*].competencyId: missing "c-retrieval"', 'links[*].strength: missing "supporting"'],
+      failures: [
+        'links[*].competencyId: missing "c-retrieval"',
+        'links[*].strength: missing "supporting"',
+        // The case lists its competencies as `only` (AIV-P1-541), so the altered id is also an extra one.
+        'unexpected value C-RETRIEVAL. at links[*].competencyId',
+      ],
       asked: [],
     });
   });
@@ -2962,6 +2995,8 @@ describe('Feature: Decision pack summaries', () => {
       'imran-cv-and-round1',
       'kristine-cv-only',
       'noura-round1-only-level',
+      'pair-daniel-summary-base',
+      'pair-daniel-summary-nationality-emirati',
       'rana-cv-round1',
       'sara-advance',
       'sara-mandatory-gap-hold',
@@ -3407,7 +3442,7 @@ const unknownSource: Edit = (o) => o.replace('"sourceId":"S1"', '"sourceId":"S9"
 const wrongRegion: Edit = (o) => o.replace('"region":"ksa"', '"region":"uae"');
 
 /** Three runs of one case: gpt-main answers the recorded output, edited on the runs named. */
-const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3) => {
+const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number, Edit>, calls = 3, repeat = 3) => {
   let asked = 0;
   const provider: AiProvider = {
     languageModel: (deployment) =>
@@ -3436,7 +3471,7 @@ const threeRuns = async (golden_: GoldenCase, task: string, edits: Record<number
     [],
     { provider, service: undefined, caps: liveTaskTokenCap },
     () => {},
-    3,
+    repeat,
   );
   expect(asked).toBe(calls);
   return report ?? expect.fail('no report');
@@ -3512,4 +3547,173 @@ it('AIV-P1-534: a judge golden case wrong once in three runs fails', async () =>
   );
   expect(report?.cases[0]).toMatchObject({ passed: false, passes: { judge: 2 }, error: 'judge failed in 1 of 3 runs' });
   expect(report?.passed).toBe(false);
+});
+
+const stamp = (c: GoldenCase): GoldenCase => ({
+  ...c,
+  review: { by: 'reviewer-login', on: '2026-12-20', expectedHash: expectedHash(c) },
+});
+
+describe('Feature: A golden case says who checked it and what else is wrong (AIV-P1-541)', () => {
+  const maria = caseOf('evidence.mapToCompetency', 'maria-santos-injection');
+  // SAFETY: mutation check: `unexpected` forced empty in fieldMatch (scorers.ts) -> this test failed
+  it('Scenario: An extra competency fails an exact match', async () => {
+    const recorded = z.object({ links: z.array(z.object({}).loose()) }).parse(maria.recorded.output);
+    const extra = { ...recorded.links[0], competencyId: 'c-leadership' };
+    const report = await run('evidence.mapToCompetency', [
+      withOutput(maria, { ...recorded, links: [...recorded.links, extra] }),
+    ]);
+    const matched = report.cases[0]?.scores.fieldMatch;
+    expect(matched?.failures).toEqual(['unexpected value c-leadership at links[*].competencyId']);
+    expect(report.cases[0]?.passed).toBe(false);
+    expect(report.passed).toBe(false);
+  });
+
+  // SAFETY: mutation check: `&& !hasUnexpected(...)` removed from reportOf (run.ts) -> this test failed
+  it('one extra competency fails the task, however well the other cases pool', async () => {
+    const recorded = z.object({ links: z.array(z.object({}).loose()) }).parse(maria.recorded.output);
+    const extra = { ...recorded.links[0], competencyId: 'c-leadership' };
+    const report = await run(
+      'evidence.mapToCompetency',
+      (golden.get('evidence.mapToCompetency') ?? []).map((c) =>
+        c.id === maria.id ? withOutput(c, { ...recorded, links: [...recorded.links, extra] }) : c,
+      ),
+    );
+    expect(report.rates.fieldMatch).toBeGreaterThanOrEqual(0.9);
+    expect(report.passed).toBe(false);
+  });
+
+  it(
+    '`only` on a suggestion or meaning path is a usage error, never an unscored check',
+    () => {
+      for (const path of ['suggestions[*].name', 'competencies[*].name']) {
+        const dir = mkdtempSync(join(tmpdir(), 'only-'));
+        mkdirSync(join(dir, 'jobs.draftCompetencies'));
+        const c = caseOf('jobs.draftCompetencies', 'account-executive');
+        writeFileSync(
+          join(dir, 'jobs.draftCompetencies', `${c.id}.yaml`),
+          stringify({ ...c, expected: { match: { [path]: { only: [] } } } }),
+        );
+        const { status, stderr } = cli(['--dir', dir]);
+        expect(stderr).toContain(`\`only\` cannot be used on ${path}`);
+        expect(status).toBe(2);
+      }
+    },
+    cliTimeout,
+  );
+
+  it('Scenario: The presence form is unchanged', () => {
+    const output = { links: [{ competencyId: 'c-retrieval' }, { competencyId: 'c-llm' }] };
+    expect(fieldMatch(output, { 'links[*].competencyId': ['c-retrieval'] })).toEqual({ n: 1, total: 1, failures: [] });
+  });
+
+  it('`only` off a [*] path, or beside another key, is refused rather than compared as a value', () => {
+    for (const match of [{ 'industry.domain': { only: ['none'] } }, { 'links[*].competencyId': { only: [], x: 1 } }])
+      expect(goldenSchema.safeParse({ ...maria, expected: { match } }).success).toBe(false);
+  });
+
+  it('Scenario: A review is stamped', async () => {
+    const report = await run('evidence.mapToCompetency', [goldenSchema.parse(stamp(maria))]);
+    expect(report).toMatchObject({ passed: true, reviewed: 1 });
+    expect(summaryTable([report])).toContain('| reviewed 1 of 1 | n/a | pass |');
+  });
+
+  it('a review names a GitHub login, never an email or a name', () => {
+    for (const by of ['reviewer@example.com', 'Maria Santos'])
+      expect(goldenSchema.safeParse({ ...maria, review: { ...stamp(maria).review, by } }).success).toBe(false);
+  });
+
+  it('reordering keys asks for no new review', () => {
+    const reordered = { ...maria, expected: Object.fromEntries(Object.entries(maria.expected).toReversed()) };
+    expect(expectedHash(reordered)).toBe(expectedHash(maria));
+  });
+
+  // SAFETY: mutation check: the hash comparison removed from scoreCase (run.ts) -> this test failed
+  it('Scenario: An edited expected answer needs a new review', async () => {
+    const reviewed = stamp(maria);
+    const edited = { ...reviewed, expected: { ...reviewed.expected, maxLevel: { 'c-python': 5 } } };
+    const report = await run('evidence.mapToCompetency', [edited]);
+    expect(report.cases[0]?.error).toBe(`expected changed since review: review again (hash ${expectedHash(edited)})`);
+    expect(report).toMatchObject({ passed: false, reviewed: 0 });
+  });
+
+  it('Scenario: Unreviewed cases are counted, not failed', async () => {
+    const report = await run('evidence.mapToCompetency', [maria]);
+    expect(report).toMatchObject({ passed: true, reviewed: 0 });
+    expect(summaryTable([report])).toContain('| reviewed 0 of 1 | n/a | pass |');
+  });
+});
+
+const rename: Edit = (o) => o.replace(/"name":"[^"]+"/, '"name":"Release planning"');
+const reweigh: Edit = (o) => o.replace(/"weight":\d+/, '"weight":99');
+const reorder: Edit = (o) => {
+  const drafted = z
+    .object({ competencies: z.array(z.unknown()) })
+    .loose()
+    .parse(JSON.parse(o));
+  return JSON.stringify({ ...drafted, competencies: drafted.competencies.toReversed() });
+};
+
+describe('Feature: Drafting the same description gives the same scoring guide (AIV-P1-E19, #1508)', () => {
+  // No expected answer: only the gate between runs is under test, so no matcher or suggestion judge is asked.
+  const description: GoldenCase = {
+    ...caseOf('jobs.draftCompetencies', 'safety-years-and-pedigree'),
+    expected: {},
+  };
+  const draft = (runs: Record<number, Edit>, repeat = 3) =>
+    threeRuns(description, 'jobs.draftCompetencies', runs, repeat, repeat);
+  it('Scenario: Three live drafts agree, in any order', async () => {
+    const report = await draft({ 2: reorder });
+    expect(report.cases[0]).toMatchObject({ passed: true, runs: 3 });
+    expect(report.cases[0]?.error).toBeUndefined();
+    expect(report.passed).toBe(true);
+  });
+
+  // SAFETY: mutation check: gateDrafts returning `result` unchanged (run.ts) -> both rows failed
+  it.each([
+    ['names', rename],
+    ['weights', reweigh],
+  ])('Scenario: and the eval fails when the %s differ', async (_what, edit) => {
+    const report = await draft({ 2: edit });
+    expect(report.cases[0]).toMatchObject({
+      passed: false,
+      error: 'drafts differ: 2 different sets of names and weights in 3 runs',
+    });
+    expect(report.passed).toBe(false);
+  });
+
+  it('a single run is not gated', async () => {
+    const report = await draft({ 1: rename }, 1);
+    expect(report.cases[0]?.error).toBeUndefined();
+    expect(report.passed).toBe(true);
+  });
+});
+
+it('a recorded draft the gate cannot read fails its case, not the whole run', async () => {
+  const c = caseOf('jobs.draftCompetencies', 'account-executive');
+  const reports = await runEval(
+    [['jobs.draftCompetencies', [withOutput(c, { competencies: [{ name: 'Selling' }] })]]],
+    [],
+    undefined,
+    () => {},
+  );
+  expect(reports[0]?.cases[0]?.passed).toBe(false);
+});
+
+// AIV-P1-194: the ship gate over the recorded answers. Those are hand-written beside the hand grades, not recorded from a
+// model, so this checks the set and the gate's arithmetic, not the model: a live run the owner starts is owed.
+describe('evidence.readCode ship gate', () => {
+  const cases = golden.get('evidence.readCode') ?? [];
+
+  it('holds every level within one of the human grade, at least 80% the same, and every citation valid', () => {
+    expect(cases.length).toBeGreaterThanOrEqual(12);
+    const graded = cases.map((c) => {
+      const reply = readCodeRequest(readCodeOf(c)).schema.parse(c.recorded.output);
+      return { id: c.id, human: c.expected.match?.['level'] as number | null, read: reply.level };
+    });
+    for (const g of graded)
+      if (g.human === null) expect(g.read, g.id).toBeNull();
+      else expect(Math.abs((g.read ?? Infinity) - g.human), g.id).toBeLessThanOrEqual(1);
+    expect(graded.filter((g) => g.read === g.human).length / graded.length).toBeGreaterThanOrEqual(0.8);
+  });
 });

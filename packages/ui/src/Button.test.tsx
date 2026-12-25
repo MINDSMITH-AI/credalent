@@ -171,8 +171,12 @@ describe('Button', () => {
     expect(classes.some((c) => /^p[xy]?-/.test(c))).toBe(false);
   });
 
-  it('aria-disabled follows disabled only', () => {
+  it('takes a passed aria-disabled, keeps the button focusable and draws it unavailable', async () => {
     render(<Button aria-disabled>Save</Button>);
-    expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('aria-disabled')).toBe(false);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(button.className).toContain('aria-disabled:text-text-3');
+    await userEvent.tab();
+    expect(document.activeElement).toBe(button);
   });
 });

@@ -48,7 +48,9 @@ vi.mock('@/server/features', () => ({
   featureState: async () => ({ lock: null }),
   linkedWorkspaceHas: async () => true,
 }));
+const zone = vi.hoisted(() => ({ current: 'Asia/Dubai' }));
 vi.mock('@/server/workspace', () => ({
+  workspaceTimeZone: async () => zone.current,
   getWorkspaces: () => ({
     activeWorkspace: async () => MERIDIAN,
     listMyWorkspaces: async () => [{ id: MERIDIAN, name: 'Meridian Talent', status: 'active' }],
@@ -540,6 +542,12 @@ describe('get_candidate_evidence', () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
     const out = result.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
     expect(out.competencies[0]?.evidence[0]?.citation.date).toBe('2026-11-20');
+    // AIV-P1-449: still the 19th in a London workspace.
+    zone.current = 'Europe/London';
+    const london = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
+    zone.current = 'Asia/Dubai';
+    const shown = london.structuredContent as z.output<typeof getCandidateEvidenceOutput>;
+    expect(shown.competencies[0]?.evidence[0]?.citation.date).toBe('2026-11-19');
   });
 
   it('"verified" words only with a second, independent source', async () => {

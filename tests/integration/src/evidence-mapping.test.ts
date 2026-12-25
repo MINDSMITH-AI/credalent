@@ -85,6 +85,8 @@ const REFUSAL = JSON.stringify({
   error: { code: 'content_filter', innererror: { content_filter_result: { jailbreak: { filtered: true } } } },
 });
 let failures: number[] = [];
+/** The text one source's request holds, when only that request is to meet `failures`; null fails every request. */
+let failing: string | null = null;
 // AIV-P1-557: what the jobs module's guides say about the rubric's competencies; none unless a test sets them.
 let guides = new Map<
   string,
@@ -101,8 +103,11 @@ let modelRequests = 0;
 let modelDelayMs = 0;
 // What each model request was sent (AIV-P1-260: which sources a run sends).
 const prompts: string[] = [];
+/** The source blocks of a request; the system prompt names the tag too, so from the list's own heading on. */
+const sourcesOf = (prompt: string) => prompt.slice(prompt.lastIndexOf('Sources:\\n'));
+const isMapping = (prompt: string) => prompt.includes("You map a job candidate's evidence");
 /** The mapping requests among them (a new pair of sources is also sent to the contradiction check). */
-const mappingPrompts = () => prompts.filter((p) => p.includes("You map a job candidate's evidence"));
+const mappingPrompts = () => prompts.filter(isMapping);
 let charged = 0;
 let budgetSpent = false;
 const scheduled: { queue: string; type: string; at: Date }[] = [];
@@ -146,6 +151,23 @@ const raw = (workspaceId: string) =>
 
 const cite = (sourceId: string, quote: string) => [{ sourceId, quote }];
 
+/**
+ * A mapping request holds one source, labelled S1 (AIV-P1-549). An answer that cites S2 or later is written for all of a
+ * candidate's sources, so each request is answered with the links quoting the source it holds, cited as it sees it. An
+ * answer citing S1 alone is given whole, so a test's quote of words that are in no source still reaches the guards.
+ */
+const ownLinks = (sources: string) => {
+  const { links = [], ...rest } = JSON.parse(completion) as { links?: { citations: ReturnType<typeof cite> }[] };
+  if (links.every((l) => l.citations.every((c) => c.sourceId === 'S1'))) return completion;
+  const own = links.filter((l) => l.citations.every((c) => sources.includes(JSON.stringify(c.quote).slice(1, -1))));
+  return JSON.stringify({
+    ...rest,
+    links: own.map((l) => ({ ...l, citations: l.citations.map((c) => ({ ...c, sourceId: 'S1' })) })),
+  });
+};
+/** What the fake model answers a mapping request holding `sources` (its source blocks). */
+let answerTo = ownLinks;
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -174,17 +196,19 @@ beforeAll(async () => {
         ...fake,
         languageModel: (d) => {
           modelRequests++;
-          const model = fakeProvider({
-            completion,
-            failures,
-            ...(refused && { fixtures: [{ when: 'S1', status: 400, body: REFUSAL }] }),
-          }).languageModel(d) as MockLanguageModelV4;
-          const generate = model.doGenerate.bind(model);
+          const model = fake.languageModel(d) as MockLanguageModelV4;
           return Object.assign(model, {
-            doGenerate: async (options: Parameters<typeof generate>[0]) => {
-              prompts.push(JSON.stringify(options.prompt));
+            doGenerate: async (options: Parameters<typeof model.doGenerate>[0]) => {
+              const asked = JSON.stringify(options.prompt);
+              prompts.push(asked);
               if (modelDelayMs) await sleep(modelDelayMs);
-              return generate(options);
+              const sources = sourcesOf(asked);
+              const scripted = fakeProvider({
+                completion: isMapping(asked) ? answerTo(sources) : completion,
+                ...((failing === null || sources.includes(failing)) && { failures }),
+                ...(refused && { fixtures: [{ when: 'S1', status: 400, body: REFUSAL }] }),
+              }).languageModel(d) as MockLanguageModelV4;
+              return scripted.doGenerate(options);
             },
           });
         },
@@ -489,9 +513,12 @@ describe('Feature: Evidence mapped to competencies with cited excerpts (AIV-P1-0
   });
 
   it('Scenario: Model unavailable: the job throws so the consumer retries with back-off, and nothing is stored', async () => {
+    // Only the CV's call fails, on all three attempts: the repository's answer alone is never stored (AIV-P1-549).
     failures = [503, 503, 503];
+    failing = 'cut cost per request by 40%';
     await expect(mapNow(w1, sara, JOB)).rejects.toThrow(AiUnavailable);
     failures = [];
+    failing = null;
     expect(await rows(w1, sql`select id from evidence.mapping`)).toHaveLength(3);
   });
 
@@ -878,6 +905,55 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     );
     expect(cited.map((i) => i.sourceId)).not.toContain(long);
     expect(cited).toHaveLength(1);
+  });
+});
+
+describe('Feature: Each source is mapped in a request of its own (AIV-P1-549)', () => {
+  // SAFETY: mutation check: sent every source in one request -> this test failed (one request, not two)
+  it("a candidate's CV and repository are sent in separate requests, and a link the model returns for a source that is not in its request is dropped and counted, never stored", async () => {
+    approved = { [JOB]: V2 };
+    const samir = await newCandidate('Samir Khoury', 'samir.khoury@example.com');
+    const repoLine = 'authored 96 of 101 commits';
+    const cvClaim = 'halved the nightly run of the checkout suite';
+    await recordCv(samir, cvClaim);
+    await as(ALEX, w1, async (ctx) => {
+      const { sourceId } = await evidence.requestRepositoryRead(ctx, {
+        candidateId: samir,
+        url: 'https://github.com/samir-credalent-example/eval-runner',
+        githubLogin: 'samir-credalent-example',
+        emails: [],
+        synthetic: true,
+      });
+      await provenAccount(ctx.tx, w1, samir, sourceId, 'samir-credalent-example', JOB, ALEX, NOW);
+      await ctx.tx
+        .execute(sql`update evidence.repository_read set status = 'read', total_commits = 101, login_matched=true,
+        authored_commits = 96, generated_only_commits = 0, generated_checked = 96, commits_truncated = false,
+        files_inspected = 12 where source_id = ${sourceId}`);
+      await ctx.tx.execute(sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt,
+        provenance, strength, limit_statement, synthetic, created_at) values (gen_random_uuid(), ${w1}, ${sourceId},
+        ${samir}, ${repoLine}, 'submitted', 'medium', 'Measured from the commit history.', true, ${NOW.toISOString()})`);
+    });
+    // Asked about the repository, the model also returns a link for an S2 it was never shown: the CV's words.
+    answerTo = (sources) =>
+      JSON.stringify({
+        links: sources.includes(repoLine)
+          ? [linkTo(RETRIEVAL, repoLine), { ...linkTo(PYTHON, cvClaim), citations: cite('S2', cvClaim) }]
+          : [linkTo(COST, cvClaim)],
+        changes: [],
+      });
+    prompts.length = 0;
+    try {
+      await mapNow(w1, samir, JOB);
+    } finally {
+      answerTo = ownLinks;
+    }
+
+    expect(mappingPrompts().map((p) => sourcesOf(p).match(/<source id=/g)?.length)).toEqual([1, 1]);
+    expect((await stored(samir)).map((l) => [l['competency_id'], l['excerpt']])).toEqual([
+      [RETRIEVAL, repoLine],
+      [COST, cvClaim],
+    ]);
+    expect((await as(ALEX, w1, (ctx) => evidence.getEvidenceMapping(ctx, samir, JOB)))?.uncitedLinkCount).toBe(1);
   });
 });
 
@@ -1428,6 +1504,23 @@ describe("Feature: A person's linked interview summary is never mapped again (AI
     expect(await rows(w1, sql`select label from evidence.source where label like 'Interviewer''s scorecard%'`)).toEqual(
       [{ label: "Interviewer's scorecard, 12 Dec" }],
     );
+    // AIV-P1-449: the same instant is 11 Dec in a London workspace.
+    const zone = (timeZone: 'Europe/London' | 'Asia/Dubai') =>
+      as(ALEX, w1, (ctx) => workspaces.setTimeZone(ctx, { timeZone, reason: 'The team moved' }));
+    await zone('Europe/London');
+    await as(ALEX, w1, (ctx) =>
+      evidence.recordInterviewSummary(ctx, {
+        candidateId: huda,
+        jobId: JOB,
+        writtenAt: new Date('2026-12-11T21:51:00.000Z'),
+        items: [{ competencyId: RETRIEVAL, excerpt: 'explained the loop again', strength: 'medium', level: 3 }],
+        synthetic: true,
+      }),
+    );
+    expect(
+      await rows(w1, sql`select label from evidence.source where label like 'Interviewer''s summary, 11%'`),
+    ).toEqual([{ label: "Interviewer's summary, 11 Dec" }]);
+    await zone('Asia/Dubai');
     // Only the unlinked notes are sent, as S1.
     completion = JSON.stringify({
       links: [
@@ -1543,7 +1636,7 @@ const runsFor = async (workspaceId: string, candidateId: string, jobId: string) 
 const EARLIER = new Date(NOW.getTime() - 10_000);
 
 describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)", () => {
-  // SAFETY: mutation check: servedBy always false (no coalescing) -> this test failed (4 runs for Maria)
+  // SAFETY: mutation check: servedBy always false (no coalescing) -> this test failed (4 events published for Maria)
   it('Scenario: Mapping requests for one candidate and job are coalesced: one run in flight and one follow-up of the 3 new sources; another candidate is not held back', async () => {
     approved = { [JOB]: V1 };
     const claims = [
@@ -1622,13 +1715,16 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
       release();
       await pool.$client.end();
     }
-    // One run in flight, one follow-up for Maria (Rana's own run between them): no call per source.
+    // One run in flight, one follow-up for Maria (Rana's own run between them): no run per request.
     expect(await runsFor(w1, maria, JOB)).toBe(2);
-    expect(sentPrompts).toHaveLength(3);
-    const followUp = sentPrompts.at(-1) ?? '';
+    // The two requests the follow-up served publish nothing of their own.
+    expect(await mappedFor(maria)).toHaveLength(2);
+    // One call for each source a run sends (AIV-P1-549): Maria's CV, Rana's CV, then the follow-up's 3.
+    expect(sentPrompts).toHaveLength(5);
+    const followUp = sentPrompts.slice(2);
     // AIV-P1-260: the CV the run in flight mapped is unchanged, so the follow-up sends only the 3 new sources.
-    for (const c of claims.slice(1)) expect(followUp).toContain(c);
-    expect(followUp).not.toContain(claims[0]);
+    for (const c of claims.slice(1)) expect(followUp.filter((p) => p.includes(c))).toHaveLength(1);
+    expect(followUp.join()).not.toContain(claims[0]);
   });
 
   // SAFETY: mutation check: left the job out of the newest-run query (mappingStore.newest) -> this test failed
@@ -1846,6 +1942,7 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
   // SAFETY: mutation check: sent every source to the model whatever its fingerprint (unchanged = empty) -> this test failed
   // SAFETY: mutation check: stored a new run when the digest matched the newest run's -> this test failed (8 runs)
   // SAFETY: mutation check: fingerprinted with a fixed prompt version in mapEvidence -> this test failed
+  // SAFETY: mutation check: left the request shape out of the fingerprint -> this test failed (links given when every source went in one request would be reused, AIV-P1-549)
   it('Scenario: Eight re-assesses with no new evidence change nothing', async () => {
     approved = { [JOB]: V1 };
     const kristine = await newCandidate('Kristine Dela Cruz', 'kristine.dela.cruz.reuse@example.com');
@@ -1886,7 +1983,7 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
     const sources = run?.['sources'] as { fingerprint: string }[];
     // Over exactly what the model saw (a CV is labelled by its kind), the rubric version and the mapping prompt version.
     expect(sources.map((s) => s.fingerprint)).toEqual([
-      sha256(JSON.stringify([V1, MAP_TO_COMPETENCY_VERSION, `cv\n${cvLine}`])),
+      sha256(JSON.stringify([V1, MAP_TO_COMPETENCY_VERSION, 'one source a request', `cv\n${cvLine}`])),
     ]);
     expect(JSON.stringify(sources)).not.toContain('flaky');
     // Row-level security alone: another workspace reads none of her runs' fingerprints.
@@ -1956,9 +2053,10 @@ describe('Feature: A re-assess with no new evidence gives the same scores and th
     approved = { [JOB]: V2 };
     prompts.length = 0;
     await mapNow(w1, hala, JOB);
-    expect(mappingPrompts()).toHaveLength(1);
-    expect(mappingPrompts()[0]).toContain(cvLine);
-    expect(mappingPrompts()[0]).toContain('quarantined 41 flaky specs');
+    // Both sources again, each in its own call (AIV-P1-549).
+    expect(mappingPrompts()).toHaveLength(2);
+    for (const line of [cvLine, 'quarantined 41 flaky specs'])
+      expect(mappingPrompts().filter((p) => p.includes(line))).toHaveLength(1);
   });
 
   // SAFETY: mutation check: fingerprinted the source's label and excerpts only (grade and citation lines left out) -> this test failed
@@ -2249,5 +2347,52 @@ describe('Feature: Only an applicant’s first check is a first (AIV-P5-045)', (
     if (!first) throw new Error('not published');
     await meterRead(first);
     expect((await countedChecks()).used).toBe(1);
+  });
+});
+
+const recordSubmission = (candidateId: string, label: string, excerpt: string) =>
+  as(ALEX, w1, (ctx) =>
+    evidence.recordEvidence(ctx, {
+      candidateId,
+      source: {
+        kind: 'portal_submission',
+        label,
+        url: null,
+        blobFileId: null,
+        capturedAt: NOW,
+        checkedAt: null,
+        checkMethod: null,
+      },
+      items: [
+        {
+          excerpt,
+          excerptSpan: null,
+          provenance: 'submitted',
+          strength: 'medium',
+          limit: 'Synthetic limit statement.',
+          competencies: [{ jobId: JOB, competencyId: COST, level: 2 }],
+        },
+      ],
+      synthetic: true,
+    }),
+  );
+
+describe('Feature: A reviewed work sample is never mapped again (AIV-P2-114)', () => {
+  const RATED = 'ranked the refund request first because it blocks 40 merchants';
+  const SAMPLE = 'The sample is a small service that tags incoming tickets, with unit tests.';
+  // SAFETY: mutation check: removed the WORK_SAMPLE_LABEL exclusion of mapEvidence -> this test failed (the quote was sent)
+  it('its quote reaches the model for no job; any other linked submission still does', async () => {
+    approved = { [JOB]: V2, [DESIGN_JOB]: V2 };
+    const karim = await newCandidate('Karim Nasser', 'karim.sample@example.com');
+    await recordSubmission(karim, 'Work sample, reviewed', RATED);
+    await recordSubmission(karim, 'Service code sample', SAMPLE);
+    completion = answerAt(3);
+    for (const job of [JOB, DESIGN_JOB]) {
+      const before = mappingPrompts().length;
+      await mapNow(w1, karim, job);
+      const sent = mappingPrompts().slice(before).join();
+      expect(sent).toContain(SAMPLE);
+      expect(sent).not.toContain(RATED);
+    }
   });
 });

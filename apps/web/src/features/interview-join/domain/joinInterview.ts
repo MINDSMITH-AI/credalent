@@ -26,6 +26,8 @@ export type JoinView = {
   round: number;
   roundName: string | null;
   scheduledAt: string;
+  /** The workspace's time zone, which the time is shown in (AIV-P1-449). */
+  timeZone: string;
   /** The wording version to show: the one the candidate read, or the current one. */
   wording: string;
   read: boolean;

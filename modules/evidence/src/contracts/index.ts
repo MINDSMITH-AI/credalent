@@ -2,9 +2,12 @@ export { groupOrigins } from '../domain/fingerprint.ts';
 export { README_LIMIT } from '../domain/repository.ts';
 export { legacyScanCredit, LEVEL_CAP } from '../domain/mapping.ts';
 // The only public surface of @credalent/evidence (ADR-002).
+import type { CodeReadingView } from '../application/codeReading.ts';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
+export type { CodeReadingView };
+export { CODE_READING_SPAN, type CodeFinding, type CodeReadingStatus } from '../domain/codeReading.ts';
 import type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
@@ -17,6 +20,18 @@ import type {
   RecordInterviewSummaryInput,
 } from '../application/evidence.ts';
 import type { StructuredReference, ReferenceView } from '../domain/reference.ts';
+export {
+  ASKS_FOR,
+  ASKS_FOR_KEYS,
+  credentialSchema,
+  ISSUER_CONFIRMED,
+  QUOTE_MAX,
+  REVIEW_RATINGS,
+  workReviewSchema,
+  type AsksFor,
+  type CredentialInput,
+  type ReviewRating,
+} from '../domain/credentials.ts';
 export { referenceSchema, REFERENCE_ANSWERS, REFERENCE_ORIGINS, REFERENCE_LEVELS } from '../domain/reference.ts';
 export type { ReferenceClaim, StructuredReference, ReferenceView } from '../domain/reference.ts';
 import type { Comparison } from '../domain/corroboration.ts';
@@ -153,6 +168,7 @@ export {
   DISCLOSURE_MAX,
   FACT_ASKS,
   factAsksSchema,
+  FILE_TYPES,
   HELP_MAX,
   hasAnswer,
   LABEL_MAX,
@@ -246,6 +262,15 @@ export const GitHubProfileExpandRequestedV1 = {
  */
 export const RepositoryRefreshRequestedV1 = {
   type: 'RepositoryRefreshRequested.v1',
+  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() }),
+} satisfies EventDefinition<{ candidateId: string; jobId: string }>;
+
+/**
+ * Written to `evidence.outbox` and sent to the `evidence` queue, whose worker job `evidence.code-reading` reads the
+ * candidate's own files for a job that asks for it (AIV-P1-194). Opaque ids only.
+ */
+export const EvidenceCodeReadingRequestedV1 = {
+  type: 'EvidenceCodeReadingRequested.v1',
   payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() }),
 } satisfies EventDefinition<{ candidateId: string; jobId: string }>;
 
@@ -537,6 +562,7 @@ export interface EvidenceContract {
    * interviewer needs a grant on the job (`candidate.view`: `ForbiddenError` otherwise, returning nothing). Reads only:
    * it changes no score, stage, rank or visibility.
    */
+  listCodeReadings(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CodeReadingView[]>;
   listAuthorshipChecks(
     ctx: WorkspaceContext,
     jobId: string,
@@ -852,4 +878,25 @@ export interface EvidenceContract {
    * who may open raw files (AGENTS.md 1.9).
    */
   getQuestionAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<QuestionAnswers | null>;
+  /**
+   * A person's review of a work sample (AIV-P2-114): `{ rating, quote, note }` (`workReviewSchema`), the quote checked
+   * against the stored answer (`work_quote`). Stores one `portal_submission` item at most Medium, once. Anyone who may
+   * submit a scorecard on the job. Audited `work_sample.reviewed`, never the quote.
+   */
+  reviewWorkSample(
+    ctx: WorkspaceContext,
+    where: { candidateId: string; jobId: string; questionId: string },
+    input: unknown,
+  ): Promise<void>;
+  /** What one claim or ask on a draft is asked to be shown with (AIV-P1-561), null for any work. Admins, recruiters. */
+  saveRequestItemAsk(ctx: WorkspaceContext, requestId: string, competencyId: string, asksFor: unknown): Promise<void>;
+  /**
+   * What a person records of a received assessment or certificate (`credentialSchema`, AIV-P1-561); a certificate
+   * checked on the issuer's page reads "Confirmed by the issuer". Admins and recruiters. Audited, ids only.
+   */
+  recordCredential(
+    ctx: WorkspaceContext,
+    where: { candidateId: string; jobId: string; sourceId: string },
+    input: unknown,
+  ): Promise<void>;
 }

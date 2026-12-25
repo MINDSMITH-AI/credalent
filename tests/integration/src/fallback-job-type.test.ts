@@ -13,7 +13,7 @@ import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// Feature: Draft a job outside the pilot job types (AIV-P1-691): migration 0051's fallback job type on real PostgreSQL,
+// Feature: Draft a job outside the pilot job types (AIV-P1-691): migration 0053's fallback job type on real PostgreSQL,
 // drafted through @credalent/ai with a recorded-style answer, approved by the hiring owner. Synthetic only.
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');

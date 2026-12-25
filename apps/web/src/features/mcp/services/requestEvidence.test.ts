@@ -65,7 +65,10 @@ vi.mock('@/server/features', () => ({
   featureState: async () => ({ lock: null }),
   linkedWorkspaceHas: async () => true,
 }));
-vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => workspaces,
+  workspaceTimeZone: async () => 'Asia/Dubai',
+}));
 vi.mock('@/server/operator', () => ({ getAudit: () => ({ record: fake.record }) }));
 vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.applicants }) }));
@@ -191,7 +194,7 @@ describe('Feature: Request missing evidence from the assistant, sent only after 
         '(1) the evaluation harness you described',
         'For example a design note or a repository.',
         '',
-        'A link or file is fine. Please remove anything confidential to your employer.',
+        'A link or file is fine. Please do not send code or documents your employer owns or that are confidential.',
         'Follow up automatically after 2 days, at most twice',
         'Sent to the candidate’s email on file.',
         'Nothing is sent until you confirm.',

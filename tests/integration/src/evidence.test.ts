@@ -142,8 +142,10 @@ describe('Migrations', () => {
       where t.schemaname = 'evidence' order by name`);
     expect([...tables]).toEqual(
       [
+        'code_reading',
         'comparison',
         'competency_link',
+        'credential',
         'cv_parse',
         'document_read',
         'duplicate_flag',

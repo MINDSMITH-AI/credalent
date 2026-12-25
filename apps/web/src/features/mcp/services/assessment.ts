@@ -10,6 +10,7 @@ import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { mcpOrigin as origin, mcpTool } from '@/server/mcp';
+import { workspaceTimeZone } from '@/server/workspace';
 import {
   getCandidateEvidenceInput,
   getCandidateEvidenceOutput,
@@ -69,9 +70,15 @@ export const getRanking = mcpTool(
   'evidence.matrix',
   async (ctx, { jobId, limit, cursor }) => {
     const t = await getTranslations(defaultLocale, defaultTimeZone);
+    const timeZone = await workspaceTimeZone(ctx);
     const ranking = await getAssessment().listRanking(ctx, jobId);
     if (ranking.status === 'awaiting_rubric')
-      return getRankingResult(t, origin(), jobId, { rows: [], total: 0, start: 0, awaitingRubric: true });
+      return getRankingResult(t, timeZone, origin(), jobId, {
+        rows: [],
+        total: 0,
+        start: 0,
+        awaitingRubric: true,
+      });
     const names = await competencyNames(ctx, jobId, ranking.rubricVersionId);
     const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
     // Someone removed from the job (AIV-P1-465) is not on its ranking, so the assistant never suggests them.
@@ -90,6 +97,7 @@ export const getRanking = mcpTool(
     const progress = await readProgress(ctx, jobId, applicants, { evidenceReads: false });
     return getRankingResult(
       t,
+      timeZone,
       origin(),
       jobId,
       { rows, total: scored.length, start, awaitingRubric: false },
@@ -123,8 +131,9 @@ export const getCandidateEvidence = mcpTool(
     const applicant = (await getIntake().listApplicationsForJob(ctx, jobId)).find((a) => a.personId === candidateId);
     // `resource` has found the application in this transaction already; this only narrows the type.
     if (!applicant) throw new ForbiddenError();
-    const show = (assessed: Parameters<typeof getCandidateEvidenceResult>[4]) =>
-      getCandidateEvidenceResult(t, origin(), { candidateId, jobId }, applicant.displayName, assessed);
+    const timeZone = await workspaceTimeZone(ctx);
+    const show = (assessed: Parameters<typeof getCandidateEvidenceResult>[5]) =>
+      getCandidateEvidenceResult(t, timeZone, origin(), { candidateId, jobId }, applicant.displayName, assessed);
     // Not authorised itself: `mcpTool` authorised the job before the handler ran.
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
     if (!rubric) return show('awaiting_rubric');

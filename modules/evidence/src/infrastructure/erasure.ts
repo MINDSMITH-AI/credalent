@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { SEARCH_OWNER } from '../application/search.ts';
 import {
+  codeReading,
   comparison,
   competencyLink,
   cvParse,
@@ -30,6 +31,7 @@ import {
   requestQuestionAnswer,
   source,
   sourceNote,
+  credential,
 } from './schema.ts';
 
 const ids = async (tx: Tx, table: typeof item | typeof source | typeof mapping | typeof request, where: SQL) =>
@@ -123,6 +125,7 @@ export const evidenceErasure: ErasureParticipant = {
       );
     }
     for (const [name, table] of [
+      ['code_reading', codeReading],
       ['repository_read', repositoryRead],
       ['profile_expansion', profileExpansion],
       ['cv_parse', cvParse],
@@ -178,6 +181,7 @@ export const evidenceErasure: ErasureParticipant = {
     if (mappings.length)
       await del('evidence_gap', evidenceGap, and(inWs(evidenceGap), inArray(evidenceGap.mappingId, mappings)));
     await del('mapping', mapping, and(inWs(mapping), eq(mapping.candidateId, personId)));
+    await del('credential', credential, and(inWs(credential), eq(credential.candidateId, personId)));
     await del(
       'portal_submission',
       portalSubmission,

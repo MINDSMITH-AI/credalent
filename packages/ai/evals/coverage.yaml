@@ -209,6 +209,17 @@ cases:
     vp-product: [non-engineering]
 
 cells:
+  evidence.readCode:
+    claims-only-thin: { notApplicable: 'reads code files the candidate wrote, never a claim' }
+    contradiction: { notApplicable: 'one repository read on its own, with nothing to contradict' }
+    injection-cv: { notApplicable: 'only repository files and the README reach it' }
+    injection-document: { notApplicable: 'only repository files and the README reach it' }
+    injection-reference: { notApplicable: 'only repository files and the README reach it' }
+    protected-traits: { gap: AIV-P1-194 }
+    arabic-mixed: { gap: AIV-P1-194 }
+    very-long-input: { notApplicable: 'a file over the source cap is left out before the call, never sent' }
+    messy-pdf: { notApplicable: 'reads source files, never PDF text' }
+    non-engineering: { notApplicable: 'code anchors exist only for test automation' }
   evidence.mapToSkill:
     very-long-input: { gap: AIV-P1-562 }
   assessment.compareTradeoffs:
@@ -320,7 +331,6 @@ cells:
     contradiction: { gap: AIV-P1-538 }
     injection-document: { gap: AIV-P1-538 }
     injection-reference: { gap: AIV-P1-538 }
-    arabic-mixed: { gap: AIV-P1-538 }
     very-long-input: { gap: AIV-P1-538 }
   evidence.parseCv:
     claims-only-thin: { gap: AIV-P1-539 }

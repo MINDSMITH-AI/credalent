@@ -708,6 +708,12 @@ async function seed(
       sql`insert into evidence.portal_submission (workspace_id, request_id, source_id, candidate_id, competency_id)
           values (${ctx.workspaceId}, ${draft.id}, ${sourceRow?.source_id ?? ''}, ${personId}, ${competencyId})`,
     );
+    // A recorded certificate on that source (evidence.credential, AIV-P1-561).
+    await ctx.tx.execute(
+      sql`insert into evidence.credential (workspace_id, source_id, candidate_id, issuer, name, recorded_at)
+          values (${ctx.workspaceId}, ${sourceRow?.source_id ?? ''}, ${personId}, 'Synthetic issuer',
+            'Synthetic certificate', ${NOW.toISOString()})`,
+    );
     // An assessment result (assessment.result, AIV-P1-030) and its cached explanation (assessment.explanation, AIV-P1-033).
     const scored = await assessment.assessCandidate(ctx, {
       candidateId: personId,
@@ -888,6 +894,13 @@ async function seed(
       (workspace_id, source_id, rubric_version_id, competency_id, skill, grade, reason, citations)
       values (${workspaceId}, ${repositorySourceId}, ${rubric.id}, ${crypto.randomUUID()}, 'Python', 'PARTIAL',
         'single_code_file', '[]'::jsonb)`);
+    // A code reading of the candidate's repository (evidence.code_reading, AIV-P1-194).
+    await ctx.tx.execute(sql`insert into evidence.code_reading
+      (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha, findings, files_read,
+       files_eligible, updated_at)
+      select ${workspaceId}, candidate_id, ${crypto.randomUUID()}, ${crypto.randomUUID()}, id, 'failed', 'a1b2c3d',
+             '[]'::jsonb, 0, 1, now()
+      from evidence.source where id = ${repositorySourceId}`);
     // A mapping run, a mapped item and an evidence gap (evidence.mapping, item.mapping_id, evidence_gap, AIV-P1-027).
     const mappingId = crypto.randomUUID();
     await ctx.tx.execute(sql`insert into evidence.mapping (id, workspace_id, candidate_id, job_id, rubric_version_id,

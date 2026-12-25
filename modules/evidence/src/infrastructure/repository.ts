@@ -3,6 +3,7 @@ import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { EvidenceStore } from '../application/evidence.ts';
+import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { openContradictions, shownAs } from '../domain/corroboration.ts';
 import { EvidenceError, isCandidatesWord } from '../domain/evidence.ts';
 import {
@@ -185,7 +186,11 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             jobId === null ? undefined : eq(competencyLink.jobId, jobId),
           ),
         );
-      const ids = rows.map((r) => r.item.id);
+      // A code reading's item counts only while it is linked: one replaced or withdrawn, or made for another job, is
+      // never read back (AIV-P1-194).
+      const linked = new Set(links.map((l) => l.itemId));
+      const current = rows.filter((r) => r.item.excerptSpan !== CODE_READING_SPAN || linked.has(r.item.id));
+      const ids = current.map((r) => r.item.id);
       // An open contradiction shows its items as "Contradictory"; a resolved one, its limit (AIV-P1-029). One with the
       // candidate's answer to an evidence request withholds nothing (AIV-P1-275). The outer columns are qualified by hand:
       // Drizzle renders a one-table select's columns bare, which this subquery would read as its own.
@@ -196,7 +201,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             on answered_source.workspace_id = answered.workspace_id and answered_source.id = answered.source_id
             where answered.workspace_id = comparison.workspace_id
               and answered.id in (comparison.item_id, comparison.other_item_id)
-              and answered_source.kind = 'portal_submission')`,
+              and answered_source.kind in ('portal_submission', 'assessment', 'portfolio', 'certification'))`,
         })
         .from(comparison)
         .where(
@@ -206,7 +211,7 @@ export function evidenceStore(tx: Tx): EvidenceStore {
             or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
           ),
         );
-      return rows.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
+      return current.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
         ...own,
         ...shownAs(own, comparisons),
         openContradiction: openContradictions(own.id, comparisons).length > 0,

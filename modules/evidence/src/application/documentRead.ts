@@ -1,3 +1,4 @@
+import { askedItem, type ANSWER_KINDS } from '../domain/credentials.ts';
 import { detectUnusualContent } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { WorkspaceContext } from '@credalent/workspaces';
@@ -53,7 +54,7 @@ export async function queueDocumentRead(
   p: Pick<DocumentPorts, 'storeFor' | 'documentStoreFor' | 'publishReadRequested' | 'newId' | 'now'>,
   tx: Tx,
   workspaceId: string,
-  input: RequestDocumentReadInput & { kind?: 'document' | 'portal_submission' },
+  input: RequestDocumentReadInput & { kind?: 'document' | (typeof ANSWER_KINDS)[number] },
 ): Promise<{ sourceId: string }> {
   const at = p.now();
   const source: EvidenceSource = {
@@ -152,12 +153,14 @@ export async function readDocument(
   const flagged = mergeNotes(detectUnusualContent(layout.content), hiddenText(layout));
   const createdAt = ports.now();
   const base = { workspaceId, candidateId: source.candidateId, sourceId, createdAt };
-  const items = documentItems(layout, source.label, flagged).map((item): EvidenceItem => ({
-    ...item,
-    ...base,
-    id: ports.newId(),
-    synthetic: source.synthetic,
-  }));
+  const items = documentItems(layout, source.label, flagged).map((item): EvidenceItem =>
+    askedItem(source, {
+      ...item,
+      ...base,
+      id: ports.newId(),
+      synthetic: source.synthetic,
+    }),
+  );
   const notes = flagged.map((n): SourceNote => ({
     ...base,
     id: ports.newId(),

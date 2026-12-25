@@ -126,6 +126,8 @@ export type JoinPorts = Pick<Ports, 'storeFor' | 'now' | 'newId'> & {
   /** False while the workspace takes no new work (suspended). */
   workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
   readJob(scope: Scope, jobId: string): Promise<{ title: string; resource: JobResource } | null>;
+  /** The workspace's time zone (AIV-P1-449): the page shows the interview's time in it. */
+  timeZone(tx: Tx, workspaceId: string): Promise<string>;
   /** Appends `interview.guidelines_read` in the tick's transaction, by the candidate. */
   auditGuidelinesRead(
     scope: Scope,
@@ -147,6 +149,8 @@ export type JoinPage = {
   round: number;
   roundName: string | null;
   scheduledAt: Date;
+  /** The workspace's time zone, which `scheduledAt` is shown in. */
+  timeZone: string;
   /** The wording version the candidate read; null before they tick. */
   guidelinesVersion: string | null;
   meetingTool: MeetingTool | null;
@@ -190,17 +194,19 @@ export function joinUseCases(p: JoinPorts) {
     if (!interview || !live(interview, now())) return null;
     const job = await p.readJob(ctx, interview.jobId);
     const consent = consentInForce(await p.consentsFor(ctx.tx).forInterviews(ctx.workspaceId, [interview.id]));
-    return job && { link, interview, jobTitle: job.title, consent };
+    const timeZone = await p.timeZone(ctx.tx, ctx.workspaceId);
+    return job && { link, interview, jobTitle: job.title, consent, timeZone };
   }
   type Open = NonNullable<Awaited<ReturnType<typeof openLink>>>;
 
-  function pageOf({ link, interview, jobTitle, consent }: Open): JoinPage {
+  function pageOf({ link, interview, jobTitle, consent, timeZone }: Open): JoinPage {
     return {
       jobTitle,
       round: interview.round,
       roundName: interview.roundName,
       // `live` has checked a time exists.
       scheduledAt: interview.scheduledAt as Date,
+      timeZone,
       guidelinesVersion: link.guidelinesVersion,
       meetingTool: interview.meetingUrl === null ? null : meetingToolOf(interview.meetingUrl),
       // SAFETY: the meeting link leaves the server only after the candidate has ticked the guidelines.

@@ -1,5 +1,9 @@
 // Builds the evidence module for an app (ADR-002: only apps import this).
+import { credentialStore } from './infrastructure/credentialStore.ts';
+import { credentialUseCases } from './application/credentials.ts';
 import { authorshipOf } from './application/repositoryRead.ts';
+import { codeReadingUseCases, readCandidateCode, type CodeReadingPorts } from './application/codeReading.ts';
+import { codeReadingStore } from './infrastructure/codeReadingStore.ts';
 import { isIndependent } from './domain/corroboration.ts';
 import { classifyAuthorship, parseRepositoryUrl, provenLogin, strengthCapOf } from './domain/repository.ts';
 import { createHash, randomBytes } from 'node:crypto';
@@ -7,7 +11,9 @@ import {
   BudgetExceeded,
   ContentFiltered,
   MAP_TO_COMPETENCY_VERSION,
-  mapToCompetencyRequest,
+  mapToCompetencyRequests,
+  readCodeRequest,
+  READ_CODE_VERSION,
   CANDIDATE_PLACEHOLDER,
   compareExcerptsRequest,
   draftRequestRequest,
@@ -30,7 +36,7 @@ import { readDocumentLinks } from '@credalent/documents';
 import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
-import { RubricApprovedV1 } from '@credalent/jobs';
+import { JobCodeReadingOnV1, RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
@@ -74,6 +80,7 @@ import {
   DocumentReadRequestedV1,
   EvidenceMappedV1,
   EvidenceMappingFailedV1,
+  EvidenceCodeReadingRequestedV1,
   EvidenceMappingRequestedV1,
   EvidenceRecordedV1,
   EvidenceRequestAnsweredV1,
@@ -297,6 +304,7 @@ export function createEvidence(
     candidateJob,
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
+    timeZone: async (ctx) => (await workspaces.getSettings(ctx)).timeZone,
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     logFlagged,
@@ -319,13 +327,17 @@ export function createEvidence(
       publishRefreshRequested,
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
+    ...codeReadingUseCases({ ...ports, storeFor: codeReadingStore, readStoreFor: repositoryReadStore }),
     ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
     ...questionUseCases({
       ...ports,
       requestStoreFor: requestStore,
       requestQuestionStoreFor: requestQuestionStore,
+      submissionStoreFor: portalSubmissionStore,
+      recordWorkSample: evidenceUseCases(ports).recordWorkSample,
       ...(approvedRubric && { approvedRubric }),
     }),
+    ...credentialUseCases({ ...ports, credentialStoreFor: credentialStore }),
     ...listedProfileUseCases({
       ...ports,
       profileStoreFor: profileExpansionStore,
@@ -1239,19 +1251,33 @@ export function createEvidenceMappingHandlers(config: {
     storeFor: evidenceStore,
     readStoreFor: repositoryReadStore,
     mappingStoreFor: mappingStore,
+    codeReadingStoreFor: codeReadingStore,
     approvedRubric: config.approvedRubric,
     ...(config.rubricGuides && { rubricGuides: config.rubricGuides }),
     mapToCompetencies: async (workspaceId, jobId, competencies, sources) => {
       let uncited = 0;
-      const { links, changes } = await config.ai.generateStructured({
-        ...mapToCompetencyRequest(competencies, sources),
-        workspaceId,
-        jobId,
-        identifiers,
-        onDropped: (count) => (uncited = count),
-      });
+      // One call per source (AIV-P1-549): another source's wording never reaches this one's grade. One at a time, so a
+      // failure stops the run there as the single call did: nothing more is spent, and an outage costs the breaker one
+      // source's attempts, not every source's.
+      // shortcut: a first check takes one call's time per source, send them together if that wait hurts recruiters.
+      // shortcut: each request suggests its checks without seeing the other sources, so one may ask for what another
+      // source already shows (rankChanges keeps the first per competency), settle them in code if recruiters see it.
+      const answers = [];
+      for (const request of mapToCompetencyRequests(competencies, sources))
+        answers.push(
+          await config.ai.generateStructured({
+            ...request,
+            workspaceId,
+            jobId,
+            identifiers,
+            onDropped: (count) => (uncited += count),
+          }),
+        );
       // Quotes come back as the stored text; a limit or a check the model wrote may carry the placeholder.
-      return { ...named({ links, changes }), uncited };
+      return {
+        ...named({ links: answers.flatMap((a) => a.links), changes: answers.flatMap((a) => a.changes) }),
+        uncited,
+      };
     },
     compareExcerpts: async (workspaceId, sources, pairs) => {
       try {
@@ -1805,4 +1831,143 @@ export function createLinkReadHandler(config: {
         );
       }),
   };
+}
+
+/**
+ * The code reading jobs on the evidence queue (AIV-P1-194), only for jobs a person marked as needing it: a recorded
+ * repository read, or the reading being turned on, asks `evidence.code-reading` once per candidate and job.
+ */
+export function createCodeReadingHandlers(config: {
+  ai: Pick<AiClient, 'generateStructured'>;
+  github: GitHubConfig;
+  /** The jobs module's `readCodeReadingOnAsSystem`. */
+  readingOn: (tx: Tx, workspaceId: string, jobId: string) => Promise<boolean>;
+  rubricGuides: NonNullable<MappingPorts['rubricGuides']>;
+  approvedRubric: ApprovedRubricPort;
+  applications: ApplicationsPort;
+  readPerson: ReadPerson;
+  scheduler: Scheduler;
+  now?: () => Date;
+}): Handler<unknown>[] {
+  const now = config.now ?? (() => new Date());
+  const github = createGitHub({ now, ...config.github });
+  const request = (tx: Tx, envelope: Envelope, candidateId: string, jobId: string) =>
+    enqueue(tx, outbox, EvidenceCodeReadingRequestedV1, {
+      workspaceId: envelope.workspaceId,
+      payload: { candidateId, jobId },
+      dedupeKey: `code-reading:${envelope.id}:${candidateId}:${jobId}`,
+      occurredAt: now(),
+    });
+  // shortcut: one run per candidate and job at a time is held in this process, as mapping's is (one worker replica).
+  const running = new Set<string>();
+  const portsFor = (
+    envelope: Envelope,
+    { identifiers, named }: Awaited<ReturnType<typeof candidateOf>>,
+  ): CodeReadingPorts => ({
+    identifiers,
+    storeFor: codeReadingStore,
+    readStoreFor: repositoryReadStore,
+    github,
+    async asks(tx, workspaceId, jobId) {
+      if (!(await config.readingOn(tx, workspaceId, jobId))) return [];
+      const rubric = await config.approvedRubric(tx, workspaceId, jobId);
+      if (!rubric) return [];
+      const guides = await config.rubricGuides(tx, workspaceId, jobId);
+      return rubric.competencies.flatMap(({ id, name }) => {
+        const anchors = guides.get(id)?.anchors;
+        return anchors ? [{ id, name, anchors }] : [];
+      });
+    },
+    read: async (workspaceId, jobId, input) =>
+      named(await config.ai.generateStructured({ ...readCodeRequest(input), workspaceId, jobId, identifiers })),
+    requestMapping: (tx, workspaceId, candidateId, jobId) =>
+      enqueue(tx, outbox, EvidenceMappingRequestedV1, {
+        workspaceId,
+        payload: { candidateId, jobId },
+        // One per stored reading: each changes a link.
+        dedupeKey: `mapping:code-reading:${envelope.id}:${candidateId}:${jobId}:${uuidv7()}`,
+        occurredAt: now(),
+      }),
+    promptVersion: READ_CODE_VERSION,
+    model: modelOf('evidence.readCode'),
+    newId: uuidv7,
+    now,
+  });
+  return [
+    {
+      event: EvidenceRecordedV1,
+      inbox,
+      consumer: 'evidence.code-reading.recorded',
+      async handle(tx, { candidateId }, envelope) {
+        for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
+          if (await config.readingOn(tx, envelope.workspaceId, jobId)) await request(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ candidateId: string; sourceId: string; itemIds: string[] }>,
+    {
+      event: JobCodeReadingOnV1,
+      inbox,
+      consumer: 'evidence.code-reading.turned-on',
+      async handle(tx, { jobId }, envelope) {
+        for (const candidateId of await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId))
+          await request(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ jobId: string }>,
+    {
+      event: EvidenceCodeReadingRequestedV1,
+      inbox,
+      consumer: 'evidence.code-reading',
+      async run(steps, payload, envelope, delivery) {
+        const { candidateId, jobId } = payload;
+        const person = await steps.read((tx) => candidateOf(config.readPerson, tx, envelope.workspaceId, candidateId));
+        const key = `${envelope.workspaceId}:${candidateId}:${jobId}`;
+        // Behind a run in flight: asked again after it, when what it read is settled and costs nothing.
+        if (running.has(key)) {
+          await config.scheduler.schedule(
+            EVIDENCE_QUEUE,
+            newEnvelope(EvidenceCodeReadingRequestedV1, {
+              workspaceId: envelope.workspaceId,
+              payload,
+              occurredAt: now(),
+            }),
+            new Date(now().getTime() + MAPPING_BUSY_DELAY_MS),
+          );
+          return;
+        }
+        running.add(key);
+        let result: { budgetSpent: boolean };
+        try {
+          result = await readCandidateCode(
+            portsFor(envelope, person),
+            steps,
+            envelope.workspaceId,
+            candidateId,
+            jobId,
+            delivery?.last === true,
+          );
+        } catch (error) {
+          if (error instanceof GitHubAppUnavailable)
+            return rescheduleForReaderApp(
+              config.scheduler,
+              EvidenceCodeReadingRequestedV1,
+              envelope,
+              payload,
+              error,
+              now,
+            );
+          if (!(error instanceof GitHubRateLimited)) throw error;
+          return reschedule(config.scheduler, EvidenceCodeReadingRequestedV1, envelope, payload, error.resetAt, now);
+        } finally {
+          running.delete(key);
+        }
+        if (result.budgetSpent)
+          await rescheduleForBudget(
+            config.scheduler,
+            EvidenceCodeReadingRequestedV1,
+            envelope.workspaceId,
+            payload,
+            now,
+          );
+      },
+    } satisfies Handler<{ candidateId: string; jobId: string }>,
+  ];
 }

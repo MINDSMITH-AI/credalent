@@ -331,6 +331,15 @@ export const RubricApprovedV1 = {
   payload: z.strictObject({ jobId: z.uuid(), rubricVersionId: z.uuid(), supersededVersionId: z.uuid().nullable() }),
 } satisfies EventDefinition<{ jobId: string; rubricVersionId: string; supersededVersionId: string | null }>;
 
+/**
+ * Written to `jobs.outbox` when a person turns the code reading on for a job (AIV-P1-194), and sent to the `evidence`
+ * queue. Opaque ids only.
+ */
+export const JobCodeReadingOnV1 = {
+  type: 'JobCodeReadingOn.v1',
+  payload: z.strictObject({ jobId: z.uuid() }),
+} satisfies EventDefinition<{ jobId: string }>;
+
 /** Written to `jobs.outbox` in the transaction that lists a job on the candidate site (AIV-P1-015). Opaque ids only. */
 export const JobPublishedV1 = {
   type: 'JobPublished.v1',
@@ -577,6 +586,11 @@ export interface JobsContract {
    * `job.hidden`; hiding twice writes nothing.
    */
   hideJob(ctx: WorkspaceContext, jobId: string): Promise<void>;
+  /**
+   * The job needs the candidate's own code read (AIV-P1-194), or not. `rubric.edit`, on an open job. Audited. Turning
+   * it on writes JobCodeReadingOn.v1, which reads the applicants already there.
+   */
+  setCodeReading(ctx: WorkspaceContext, jobId: string, on: boolean): Promise<void>;
   /** Shows a hidden job again, listed at once when it is open and approved. `job.publish`. Audited `job.shown`. */
   showJob(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**

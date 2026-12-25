@@ -250,6 +250,7 @@ export function EvidenceSections() {
             source={sample.evidenceSource}
             leads={NUMBERED}
             struck={[struckSpan]}
+            selected="src-1"
           />
         </p>
       </Section>

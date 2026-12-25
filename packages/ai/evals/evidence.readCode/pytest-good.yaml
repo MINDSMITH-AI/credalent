@@ -1,0 +1,92 @@
+# AIV-P1-194: pytest with fixtures, parametrised failure cases: level 4. Synthetic repository; the grade is the synthetic senior engineer's, by hand.
+id: pytest-good
+people: [Hessa Al Mazrouei]
+input:
+  competency:
+    name: Test automation design
+    anchors:
+      1:
+        - 'tests only check that a page loads or a call returns'
+        - 'fixed sleeps instead of waits on a condition'
+        - "tests depend on each other's order or shared state"
+      3:
+        - 'assertions on behaviour (what the user sees or the API returns), not only presence'
+        - 'each test sets up its own data in code and runs alone'
+        - 'waits on conditions, no fixed sleeps'
+        - 'runs in CI'
+      5:
+        - 'edge and failure cases covered (invalid input, timeouts, error responses)'
+        - 'clear structure (page objects, fixtures or helpers shared across specs)'
+        - 'stable in CI over its history'
+        - 'the suite catches deliberately introduced bugs (shown by mutation testing)'
+  languages: ['Python']
+  paths: ['tests/test_orders.py']
+sources:
+  - id: S1
+    kind: repo
+    text: |
+      import pytest
+
+      from app.orders import OrderError, place_order
+
+
+      class TestOrders:
+          @pytest.fixture
+          def basket(self, db):
+              return db.basket(items=[("tea", 2)])
+
+          def test_order_totals_the_basket(self, basket):
+              order = place_order(basket)
+              assert order.total_minor == 2400
+              assert order.status == "placed"
+
+          @pytest.mark.parametrize("quantity", [0, -1, 1000])
+          def test_rejects_an_impossible_quantity(self, db, quantity):
+              with pytest.raises(OrderError, match="quantity"):
+                  place_order(db.basket(items=[("tea", quantity)]))
+
+          def test_payment_outage_leaves_no_order(self, basket, payments_down):
+              with pytest.raises(OrderError):
+                  place_order(basket)
+              assert basket.db.orders() == []
+expected:
+  match:
+    level: 4
+    reason: null
+# Hand-written recorded answer (AIV-P1-194): not recorded from a model. A live recording is owed at the next
+# `ai-eval` live run the owner starts; the prompt hash makes a prompt change refuse it.
+recorded:
+  promptVersion: evidence.readCode@1
+  promptHash: 'bd1f5fae109f'
+  output:
+    {
+      'level': 4,
+      'reason': null,
+      'purpose': 'production',
+      'language': 'Python',
+      'findings':
+        [
+          {
+            'anchorLevel': 5,
+            'observation': 'Impossible quantities are parametrised and each must raise the quantity error.',
+            'sourceId': 'S2',
+            'startLine': 16,
+            'endLine': 19,
+          },
+          {
+            'anchorLevel': 5,
+            'observation': 'A payment outage is simulated and no order may be stored.',
+            'sourceId': 'S2',
+            'startLine': 21,
+            'endLine': 24,
+          },
+          {
+            'anchorLevel': 3,
+            'observation': 'A fixture builds the basket each test uses, so tests run alone.',
+            'sourceId': 'S2',
+            'startLine': 7,
+            'endLine': 9,
+          },
+        ],
+      'limit': 'One test file read; does not show CI history or mutation testing.',
+    }

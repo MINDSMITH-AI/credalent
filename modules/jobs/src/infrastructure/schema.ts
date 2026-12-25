@@ -115,6 +115,8 @@ export const job = jobs
       publicSlug: text('public_slug'),
       // A recruiter hid the job from the candidate site (AIV-P1-668); its link still takes applications.
       hiddenFromCandidates: boolean('hidden_from_candidates').notNull().default(false),
+      // A recruiter marked this job as needing the reading of the candidate's own code (AIV-P1-194, owner 6 Dec 2026).
+      codeReading: boolean('code_reading').notNull().default(false),
       // The recruiter's own notes on the job (AIV-P1-670): call notes, a transcript or client emails. Never on the
       // candidate site, never read by ranking; null when there are none.
       notes: text(),
@@ -911,11 +913,11 @@ export const workspaceLibrary = jobs
       // Must list exactly POLICY_KINDS (domain/library.ts); changing it needs a new migration.
       check(
         'workspace_library_ask_check',
-        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note']`,
+        sql`${t.askByDefault} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification']`,
       ),
       check(
         'workspace_library_never_check',
-        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
+        sql`${t.neverAsk} @> array['proprietary_code', 'confidential_material'] and ${t.neverAsk} <@ array['cv', 'repository', 'document', 'shipped_product', 'reference_call', 'portal_submission', 'interview_note', 'assessment', 'portfolio', 'certification', 'proprietary_code', 'confidential_material'] and not (${t.askByDefault} && ${t.neverAsk})`,
       ),
       tenantPolicy('workspace_library_tenant_isolation', t.workspaceId),
     ],

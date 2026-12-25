@@ -1872,3 +1872,292 @@ describe('Scenario: Deleting what she sent while its search vectors are being ma
     expect((await portal.openPortal(token))?.answers).toEqual([]);
   });
 });
+
+const itemsOf = (sourceId: string) =>
+  rows<{ provenance: string; strength: string; limit_statement: string }>(
+    w1,
+    sql`select provenance, strength, limit_statement from evidence.item
+      where source_id = ${sourceId} and mapping_id is null`,
+  );
+const asUser = <T>(userId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
+  workspaces.withWorkspace({ userId }, w1, fn);
+describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-561, AIV-P2-114)', () => {
+  const HASSAN = '0190d4a2-0000-7000-8000-00000000a1e2'; // Hassan Barakat, hiring owner of another job only
+  const CAMILLE = '0190d4a2-0000-7000-8000-00000000a1e4'; // Camille Fares, the job's hiring owner
+  const NOOR = '0190d4a2-0000-7000-8000-00000000a1e5'; // Noor Panel, an interviewer granted no job
+  const OTHER_JOB = '0190d4a2-0000-7000-8000-000000000b02';
+  const TAKE_HOME_LINE = 'Take-home: p95 latency fell to 240 ms under load.';
+  const ANSWER = 'I ranked the refund request first\nbecause it blocks 40 merchants.';
+  const QUOTE = 'ranked the refund request first because it blocks 40 merchants';
+  let karim: string;
+  let requestId: string;
+  let token: string;
+  let question: string;
+
+  const sources = () =>
+    rows<{ id: string; kind: string; label: string; check_method: string | null }>(
+      w1,
+      sql`select id, kind, label, check_method from evidence.source
+        where candidate_id = ${karim} and kind <> 'cv' order by kind, label`,
+    );
+  const where = (sourceId: string) => ({ candidateId: karim, jobId: JOB, sourceId });
+  const certificate = {
+    issuer: 'Example Testing Institute',
+    name: 'Testing Foundation',
+    awardedOn: '2026-05-01',
+    verificationUrl: 'https://verify.credalent.example/c/123',
+    confirmed: true,
+    supportsItemId: null,
+  };
+
+  beforeAll(async () => {
+    await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+      values (${w1}, ${HASSAN}, 'hiring_owner', 'active'), (${w1}, ${CAMILLE}, 'hiring_owner', 'active'),
+        (${w1}, ${NOOR}, 'interviewer', 'active')`);
+    await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+      values (gen_random_uuid(), ${w1}, ${HASSAN}, ${OTHER_JOB}, ${ALEX}),
+        (gen_random_uuid(), ${w1}, ${CAMILLE}, ${JOB}, ${ALEX})`);
+    karim = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Karim Nasser',
+        identifiers: [{ type: 'email', value: 'karim.nasser@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(karim)));
+    await pump();
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB }));
+    requestId = draft.id;
+    question = crypto.randomUUID();
+    await as(w1, async (ctx) => {
+      await evidence.saveRequestItemAsk(ctx, requestId, COST, 'take_home');
+      await evidence.saveRequestItemAsk(ctx, requestId, ARABIC, 'certificate');
+      await evidence.saveRequestQuestions(ctx, requestId, [
+        {
+          id: question,
+          type: 'work_sample',
+          label: 'Rank these requests',
+          help: '',
+          required: true,
+          options: [],
+          // Also asked of as an item (take-home), so a review on it could change that row's status.
+          competencyId: COST,
+          task: 'Rank them and say why.',
+          minutes: '30',
+          aiPolicy: 'allowed_with_disclosure',
+        },
+      ]);
+    });
+    ({ portalToken: token } = await as(w1, (ctx) =>
+      evidence.sendRequest(
+        ctx,
+        requestId,
+        { message: 'Hi Karim.', reason: 'Synthetic: asked', followUp: false },
+        async () => ({ messageId: crypto.randomUUID() }),
+      ),
+    ));
+    docLine = TAKE_HOME_LINE;
+    const takeHome = await upload(token);
+    const paper = await upload(token);
+    expect((await portal.openPortal(token))?.items.map((i) => i.asksFor).toSorted()).toEqual([
+      'certificate',
+      'take_home',
+    ]);
+    expect(
+      await portal.saveAnswers(
+        token,
+        [
+          { competencyId: COST, link: null, fileId: takeHome, interview: false, note: null },
+          { competencyId: ARABIC, link: null, fileId: paper, interview: false, note: null },
+        ],
+        true,
+        undefined,
+        [
+          {
+            questionId: question,
+            text: ANSWER,
+            number: null,
+            yes: null,
+            choices: null,
+            fileId: null,
+            link: null,
+            declined: false,
+            aiUse: null,
+          },
+        ],
+      ),
+    ).toBe('sent');
+    await pump();
+  });
+
+  it('Scenario Outline: each answer is stored under its kind, with its limit, and a certificate is a claim at most Low', async () => {
+    const [assessed, certified] = await sources();
+    expect([assessed?.kind, assessed?.label]).toEqual(['assessment', 'Take-home exercise']);
+    expect([certified?.kind, certified?.label]).toEqual(['certification', 'Certificate']);
+    expect(await itemsOf(assessed?.id ?? '')).toEqual([
+      { provenance: 'submitted', strength: 'medium', limit_statement: 'Who did the work is not observed.' },
+    ]);
+    expect(await itemsOf(certified?.id ?? '')).toEqual([
+      { provenance: 'claim', strength: 'supporting', limit_statement: 'Claim until the issuer confirms it.' },
+    ]);
+  });
+
+  it('Scenario: the recruiter sees what was asked and what came back', async () => {
+    const found = await as(w1, (ctx) => evidence.getRequestAnswers(ctx, karim, JOB));
+    expect(found?.rows.map((r) => [r.asksFor, r.answer]).toSorted()).toEqual([
+      ['certificate', 'file'],
+      ['take_home', 'file'],
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the authorize of recordCredential -> this test failed (the hiring owner recorded it)
+  it('Scenario: a hiring owner granted another job records and reads nothing', async () => {
+    const [, certified] = await sources();
+    await expect(
+      asUser(HASSAN, (ctx) => evidence.recordCredential(ctx, where(certified?.id ?? ''), certificate)),
+    ).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(asUser(HASSAN, (ctx) => evidence.getRequestAnswers(ctx, karim, JOB))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it('Scenario: the issuer confirms the certificate, audited with ids only, and it is recorded once', async () => {
+    const [, certified] = await sources();
+    const id = certified?.id ?? '';
+    await as(w1, (ctx) => evidence.recordCredential(ctx, where(id), certificate));
+    expect((await sources())[1]?.check_method).toBe('Confirmed by the issuer');
+    expect(await itemsOf(id)).toMatchObject([{ provenance: 'submitted', strength: 'supporting' }]);
+    const audited = await rows<{ action: string; after: unknown }>(
+      w1,
+      sql`select action, after from audit.entry where subject_id = ${id}`,
+    );
+    expect(audited.map((a) => a.action)).toEqual(['credential.recorded']);
+    expect(JSON.stringify(audited)).not.toMatch(/Example|Foundation|verify/);
+    await expect(as(w1, (ctx) => evidence.recordCredential(ctx, where(id), certificate))).rejects.toMatchObject({
+      code: 'credential_confirmed',
+    });
+    await pump();
+  });
+
+  // SAFETY: mutation check: replaced credential_tenant_isolation with USING (true) -> this test failed (W2 saw the row)
+  it('Scenario: row-level security alone hides a recorded certificate from another workspace', async () => {
+    const all = sql`select count(*)::int as n from evidence.credential`;
+    expect((await rows<{ n: number }>(w1, all))[0]?.n).toBe(1);
+    expect((await rows<{ n: number }>(w2, all))[0]?.n).toBe(0);
+  });
+
+  const review = (userId: string, input: Record<string, string>) =>
+    asUser(userId, (ctx) =>
+      evidence.reviewWorkSample(ctx, { candidateId: karim, jobId: JOB, questionId: question }, input),
+    );
+
+  // SAFETY: mutation check: skipped the quotesAnswer check of reviewWorkSample -> this test failed (it was stored)
+  it('Scenario: the quote must be in the answer, and only someone who may rate the job reviews', async () => {
+    await expect(
+      review(CAMILLE, { rating: 'clearly_shown', quote: 'it blocks 400 merchants', note: 'Synthetic.' }),
+    ).rejects.toMatchObject({
+      code: 'work_quote',
+      message: "Quote words from the candidate's answer.",
+    });
+    await expect(review(HASSAN, { rating: 'clearly_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(review(NOOR, { rating: 'clearly_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(review(CAMILLE, { rating: 'clearly_shown', quote: QUOTE })).rejects.toMatchObject({
+      code: 'work_review',
+    });
+    expect((await sources()).map((s) => s.kind)).toEqual(['assessment', 'certification']);
+  });
+
+  // SAFETY: mutation check: removed the label filter of answersOf -> this test failed (the sample joined the item's row)
+  it('Scenario: a review becomes Medium evidence that counts, once, and the audit holds no quote', async () => {
+    const asked = () => as(w1, (ctx) => evidence.getRequestAnswers(ctx, karim, JOB));
+    const before = (await asked())?.rows;
+    await review(CAMILLE, { rating: 'clearly_shown', quote: QUOTE, note: 'Clear reasoning.' });
+    const reviewed = (await sources()).find((s) => s.kind === 'portal_submission');
+    expect(await itemsOf(reviewed?.id ?? '')).toEqual([
+      {
+        provenance: 'submitted',
+        strength: 'medium',
+        limit_statement:
+          'A work sample reviewed by the hiring owner: shows the work as sent, not who did it or under what conditions.',
+      },
+    ]);
+    // The reviewed sample changes no item's answer, status or sources.
+    expect((await asked())?.rows).toEqual(before);
+    await pump();
+    const latest = (await results(karim)).at(-1);
+    expect(latest?.competencies.find((c) => c.competencyId === COST)?.proven.level).toBe(2);
+    const audited = await rows<{ action: string; after: unknown }>(
+      w1,
+      sql`select action, after from audit.entry where subject_id = ${reviewed?.id ?? ''}`,
+    );
+    expect(audited).toMatchObject([{ action: 'work_sample.reviewed', after: { rating: 'clearly_shown', level: 2 } }]);
+    expect(JSON.stringify(audited)).not.toContain('refund');
+    const [note] = await rows<{ note: string }>(
+      w1,
+      sql`select n.text as note from audit.note n join audit.entry e on e.note_id = n.id where e.subject_id = ${reviewed?.id ?? ''}`,
+    );
+    expect(note?.note).toBe('Clear reasoning.');
+    await expect(review(CAMILLE, { rating: 'not_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toMatchObject({
+      code: 'work_reviewed',
+    });
+  });
+
+  it('Scenario: "Delete what I sent" removes the reviewed sample and what was asked for, certificate details included', async () => {
+    expect(await portal.deleteSubmission(token)).toBe('deleted');
+    expect(await sources()).toEqual([]);
+    expect(await rows(w1, sql`select 1 from evidence.credential`)).toHaveLength(0);
+  });
+});
+
+describe('Feature: One file given for two asks takes the most restrictive kind (AIV-P1-561)', () => {
+  // SAFETY: mutation check: moved 'take_home' before 'certificate' in ASKS_FOR_PRIORITY -> this test failed (assessment)
+  it('a certificate also given for a take-home stays a certificate: a claim at most Low', async () => {
+    const omar = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Omar Al Suwaidi',
+        identifiers: [{ type: 'email', value: 'omar.al.suwaidi@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(omar)));
+    await pump();
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: omar, jobId: JOB }));
+    await as(w1, async (ctx) => {
+      // COST sorts first among the request's items, so "the first ask wins" would call this a take-home.
+      await evidence.saveRequestItemAsk(ctx, draft.id, COST, 'take_home');
+      await evidence.saveRequestItemAsk(ctx, draft.id, ARABIC, 'certificate');
+    });
+    const { portalToken } = await as(w1, (ctx) =>
+      evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message: 'Hi Omar.', reason: 'Synthetic: asked', followUp: false },
+        async () => ({ messageId: crypto.randomUUID() }),
+      ),
+    );
+    docLine = 'Testing Foundation certificate awarded to the holder.';
+    const file = await upload(portalToken);
+    expect(
+      await portal.saveAnswers(
+        portalToken,
+        [COST, ARABIC].map((competencyId) => ({ competencyId, link: null, fileId: file, interview: false })),
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    expect(
+      await rows(
+        w1,
+        sql`select s.kind, i.provenance, i.strength from evidence.source s
+          join evidence.item i on i.workspace_id = s.workspace_id and i.source_id = s.id and i.mapping_id is null
+          where s.candidate_id = ${omar} and s.kind <> 'cv'`,
+      ),
+    ).toEqual([{ kind: 'certification', provenance: 'claim', strength: 'supporting' }]);
+  });
+});

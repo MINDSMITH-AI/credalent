@@ -106,7 +106,7 @@ export async function previewIn(ctx: WorkspaceContext, input: MessageInput & { a
   if (!texts) throw new MessageRefused('failed');
   // A placeholder, not a signed link: the preview reaches the browser after every pause in typing.
   const { template, data } = email(r, `${texts.origin}/l/delete/preview`);
-  return { subject: r.subject, text: await texts.renderText(template, data, await senderFor(ctx)) };
+  return { subject: r.subject, text: await texts.renderText(ctx, template, data, await senderFor(ctx)) };
 }
 
 /**
@@ -119,7 +119,7 @@ export async function copyIn(ctx: WorkspaceContext, input: MessageInput & { appl
   const texts = getCopyableTexts();
   if (!texts) throw new MessageRefused('failed');
   const built = email(r, texts.deleteUrl(ctx.workspaceId, r.personId));
-  const text = await texts.renderText(built.template, built.data, await senderFor(ctx));
+  const text = await texts.renderText(ctx, built.template, built.data, await senderFor(ctx));
   await getAudit().record(
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
     {
