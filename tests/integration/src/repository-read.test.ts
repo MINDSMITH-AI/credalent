@@ -2205,6 +2205,17 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     expect((await readings(hessa.id))[0]?.status).toBe('read');
   });
 
+  // The call is capped at what is left; a use over it is the budget's fault, not the code's.
+  it('Scenario: a nearly spent budget caps the call, stores no level and asks again after the reset', async () => {
+    const hessa = await candidate('Sara Al Qahtani', 'reading-nearly-spent');
+    const before = [asked, scheduled.length] as const;
+    expect(await run(hessa.id, () => reading(3), memoryTokenBudget(50))).toEqual(['complete']);
+    expect(asked - before[0]).toBe(1);
+    expect((await readings(hessa.id))[0]).toMatchObject({ status: 'budget', level: null, findings: [] });
+    expect(scheduled.length).toBe(before[1] + 1);
+    expect(await links(hessa.id)).toEqual([]);
+  });
+
   // SAFETY: mutation check: the withdrawReadings call removed from mapEvidence -> this test failed
   it('a budget stop on a newer commit keeps the earlier reading and its link', async () => {
     const who = await candidate('Arjun Menon', 'reading-newer');

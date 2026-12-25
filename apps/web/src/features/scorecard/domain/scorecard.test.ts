@@ -10,6 +10,7 @@ import {
   shownQuestions,
   startingDraft,
   type EffectPreview,
+  codeQuestions,
 } from './scorecard.ts';
 
 // AIV-P2-004. Synthetic cast and opaque ids only.
@@ -249,5 +250,29 @@ describe('Scenario: Each rating states its effect (AIV-P1-288)', () => {
     expect(markEffects.not_asked).toBe('Adds nothing and leaves a gap to close.');
     expect(markEffects.not_answered).toBe(markEffects.not_asked);
     expect(Object.keys(markEffects)).toEqual([...MARKS]);
+  });
+});
+
+const guideWith = (status: 'ready' | 'preparing') => ({ status }) as Parameters<typeof codeQuestions>[0];
+
+// AIV-P1-191: a ready guide replaces the suggested questions, but not the ones about the candidate's own code.
+describe('codeQuestions', () => {
+  const cited = { text: 'Why a fixed sleep?', code: [{}] };
+  const suggested = new Map<string, { text: string; code?: unknown[] }[]>([
+    ['c1', [{ text: 'How was it measured?' }, cited, { text: 'What changed?', code: [] }]],
+    ['c2', [{ text: 'Who built it?' }]],
+  ]);
+  it('gives the code-cited ones beside a ready guide, in their order', () => {
+    expect(codeQuestions(guideWith('ready'), suggested)).toEqual(
+      new Map([
+        ['c1', [cited]],
+        ['c2', []],
+      ]),
+    );
+  });
+
+  it('gives none without a ready guide, where the suggested set is the page’s own questions', () => {
+    expect(codeQuestions(null, suggested).size).toBe(0);
+    expect(codeQuestions(guideWith('preparing'), suggested).size).toBe(0);
   });
 });

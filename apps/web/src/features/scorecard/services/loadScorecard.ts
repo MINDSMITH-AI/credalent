@@ -13,7 +13,7 @@ import { getFiles } from '@/server/files';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { questionSet, shownQuestions, startingDraft, type ScorecardData } from '../domain/scorecard.ts';
+import { codeQuestions, questionSet, shownQuestions, startingDraft, type ScorecardData } from '../domain/scorecard.ts';
 
 /**
  * Whether the member may see the interview, by the interviews contract (`getInterview`): false for a malformed id too.
@@ -64,9 +64,14 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
     // undefined: not visible to this member (a hiring owner), so no consent lines at all; null: visible, no answer.
     const consent = answer === undefined ? undefined : toConsentView(answer);
     const guide = await getInterviews().getGuide(ctx, interviewId);
-    const stored = assessed && questionSet(guide, await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId));
+    const suggested = assessed && (await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId));
+    const stored = assessed && questionSet(guide, suggested);
     const view = stored && questionsView(stored, names, evidence);
     const questions = shownQuestions(assessed !== null, view);
+    const aboutCode = codeQuestions(
+      guide,
+      shownQuestions(assessed !== null, suggested && questionsView(suggested, names, evidence)),
+    );
     const guideGaps = new Map(guide?.status === 'ready' ? guide.gaps.map((g) => [g.competencyId, g]) : []);
     // The round's own competencies first, then every other one of its rubric version (AIV-P1-473).
     const competencies = scorecardCompetencyIds(interview, approved).flatMap((id) => {
@@ -80,6 +85,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
         other: !interview.competencyIds.includes(id),
         evidence: cards.get(id) ?? null,
         questions: questions.get(id) ?? [],
+        codeQuestions: aboutCode.get(id) ?? [],
         description: guideGaps.get(id)?.description ?? null,
         liveTask: task && {
           scenario: task.scenario,

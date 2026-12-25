@@ -31,7 +31,7 @@ import {
 } from '../domain/codeReading.ts';
 import type { EvidenceItem } from '../domain/evidence.ts';
 import type { Ports } from './evidence.ts';
-import { classifyAuthorship, parseRepositoryUrl, provenLogin, testFileExcerpt } from '../domain/repository.ts';
+import { classifyAuthorship, parseRepositoryUrl, citedLinesExcerpt, provenLogin } from '../domain/repository.ts';
 import { fitSources } from './mapping.ts';
 import {
   authorshipOf,
@@ -244,7 +244,7 @@ export async function readCandidateCode(
           ? (redactSources([{ id: 'excerpt', kind: 'repo', text: cited }], ports.identifiers, false).sources[0]?.text ??
             '')
           : '';
-        const excerpt = testFileExcerpt(redacted, detectUnusualContent(redacted)) ?? '';
+        const excerpt = citedLinesExcerpt(redacted, detectUnusualContent(redacted));
         return [{ anchorLevel, observation, path: file.path, startLine, endLine, excerpt } satisfies CodeFinding];
       });
       await done({

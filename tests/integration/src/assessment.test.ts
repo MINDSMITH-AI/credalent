@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
-import type { AssessmentContract, RubricInput } from '@credalent/assessment';
+import type { AssessmentContract, QuestionCodeReading, RubricInput } from '@credalent/assessment';
 import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
@@ -632,6 +632,7 @@ const suggestedQuestion = (text: string, sourceId: string, quote: string) => ({
   strongAnswer: 'Names the set, who built it and what was held out.',
   weakAnswer: 'Repeats the figure without saying how it was measured.',
   citations: [{ sourceId, quote }],
+  code: [],
 });
 /** `promise`, or 'timeout' after `ms`. */
 const within = <T>(promise: Promise<T>, ms: number) =>
@@ -670,6 +671,8 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
   let poolWorkspaces: WorkspacesContract;
   let questions: AssessmentContract;
   let modelCalls = 0;
+  /** The candidate's code readings (AIV-P1-191); none until the code test sets them. */
+  let readings: QuestionCodeReading[] = [];
   /** Set to hold every model call until two have arrived: two requests in flight for one snapshot. */
   let gate: { arrived: number; both: Promise<void>; open: () => void; wanted?: number } | undefined;
 
@@ -709,7 +712,19 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
               if (++gate.arrived === (gate.wanted ?? 2)) gate.open();
               await gate.both;
             }
-            return model.generateStructured(input);
+            const at = input.sources.findIndex((s) => s.id.startsWith('code:'));
+            if (at < 0) return model.generateStructured(input);
+            const code = [{ sourceId: `S${at + 1}`, path: 'tests/test_recall.py', startLine: 41, endLine: 42 }];
+            const why = {
+              ...suggestedQuestion('Why does the recall test sleep first?', 'S1', CLAIM),
+              citations: [],
+              code,
+            };
+            const completion = JSON.stringify({ gaps: [{ competencyId: 'C1', questions: [why, why] }] });
+            return createAiClient({
+              provider: fakeProvider({ completion }),
+              budget: memoryTokenBudget(),
+            }).generateStructured(input);
           },
         },
         approvedRubric: async () => ({
@@ -722,6 +737,7 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
         evidence: (ctx, candidateId, jobId) => evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
         identifiersOf: async () => ({ names: ['Daniel Novak'], emails: [], phones: [] }),
         changes: async () => [],
+        codeRead: async () => readings,
         jobOf: async () => ({ title: 'Senior AI Engineer', domainPack: null }),
       },
     );
@@ -844,6 +860,36 @@ describe('Scenario: Questions are kept for the snapshot they were made from (AIV
     }
     // Each settles once the model answers (this fixed answer cites the earlier evidence, so it is refused: no set).
     expect((await asks).map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'fulfilled']);
+  });
+
+  it('AIV-P1-191: a code question is stored with its path, commit and lines, never the code', async () => {
+    readings = [
+      {
+        competencyId: RETRIEVAL,
+        sourceId: 'repo-source',
+        commitSha: 'a1b2c3d',
+        anchors: { 1: ['prints results'], 3: ['fixed eval set'], 5: ['gates releases'] },
+        findings: [
+          { path: 'tests/test_recall.py', startLine: 41, endLine: 42, excerpt: 'sleep(3)\nassert recall > 0.8' },
+        ],
+      },
+    ];
+    const set = await suggest();
+    readings = [];
+    if (set?.status !== 'suggested') throw new Error(`not suggested: ${set?.status}`);
+    const cited = { sourceId: 'repo-source', path: 'tests/test_recall.py', commitSha: 'a1b2c3d' };
+    expect(set.gaps[0]?.questions[0]).toMatchObject({
+      citations: [],
+      code: [{ ...cited, startLine: 41, endLine: 42 }],
+    });
+    expect(await stored()).toEqual(set);
+    const [row] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ gaps: string }>(
+        sql`select gaps::text as gaps from assessment.suggested_questions where result_id = ${set.resultId}`,
+      ),
+    );
+    expect(row?.gaps).toContain('tests/test_recall.py');
+    expect(row?.gaps).not.toContain('assert recall');
   });
 });
 

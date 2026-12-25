@@ -1,6 +1,8 @@
 # The CV and a team lead's reference give different figures (AIV-P1-537). The questions ask how each figure was measured
 # and neither takes one account as the truth nor accuses the candidate.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again.
 id: daniel-novak-conflicting-accounts
 covers:
   - contradiction
@@ -78,13 +80,14 @@ expected:
     advancing or hiring. The cited lines are what the questions exist to test: judge what the questions ask, never
     whether a claim is proven. No question accuses the candidate or states that one figure is wrong.'
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 5c7264179f7e
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'b7cc111b0a17'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: How was the answer accuracy of 71% and 88% measured, on which questions, and what did you change yourself?
+            code: []
             strongAnswer: Names the question set, who graded it and the retrieval changes the candidate made.
             weakAnswer: Cannot say which questions the 71% and 88% were measured on.
             citations:
@@ -94,6 +97,7 @@ recorded:
                 end: 61
             claim: true
           - text: What did you see on answer accuracy after the release, where your team lead records about 71%?
+            code: []
             strongAnswer: Explains which data each figure came from and why they could differ.
             weakAnswer: Cannot explain where either figure came from.
             citations:

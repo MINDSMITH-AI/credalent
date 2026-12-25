@@ -14,6 +14,8 @@ export const SHARE_NAMESPACES = [
   'money',
   'errors',
   'suggestedQuestions',
+  // A question's cited lines of code are named (AIV-P1-191).
+  'codeReading',
   'interviews',
   'tableCards',
 ] as const satisfies readonly (keyof Messages)[];

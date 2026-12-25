@@ -79,7 +79,18 @@ const preview: Preview = {
       levels: [row(id(10), 'LLM systems in production', 4, 4, 3)],
       questions: {
         status: 'suggested',
-        questions: [{ text: 'Walk me through how you measured answer accuracy.', sources: ['CV, page 1', null] }],
+        questions: [
+          { text: 'Walk me through how you measured answer accuracy.', sources: ['CV, page 1', null] },
+          {
+            text: 'Why does this check wait three seconds?',
+            sources: [],
+            // AIV-P1-191: a single line reads "line 44", a range "lines 41–44".
+            code: [
+              { file: 'checkout.spec.ts', startLine: 44, endLine: 44 },
+              { file: 'login.spec.ts', startLine: 41, endLine: 44 },
+            ],
+          },
+        ],
       },
       decision: null,
       summary: READY,
@@ -182,6 +193,13 @@ describe('PackPreview: the client’s report as the hiring owner will see it (AI
     expect(within(sara).getByText('raised answer accuracy from 71% to 88%').closest('mark')).toBeNull();
     expect(within(sara).getAllByText('Claim, not yet shown in work').length).toBeGreaterThan(0);
     expect(within(sara).getByText('Credalent suggests')).toBeTruthy();
+    expect(
+      within(sara)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toContain(
+      'Why does this check wait three seconds?Source: checkout.spec.ts, line 44 · Source: login.spec.ts, lines 41–44',
+    );
     expect(
       within(sara)
         .getAllByRole('listitem')

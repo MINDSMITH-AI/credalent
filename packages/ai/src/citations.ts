@@ -123,6 +123,19 @@ export function codeCitationProblem(
   return startLine >= 1 && startLine <= endLine && endLine <= lines ? null : 'citation_range';
 }
 
+/** The lines of one of the candidate's files a source holds, both ends included (AIV-P1-191). */
+export type CodeExcerptRange = { path: string; startLine: number; endLine: number };
+
+/**
+ * Why a question's citation of the candidate's code is refused (AIV-P1-191), or null: a file whose excerpt was not sent
+ * (`excerpt` undefined, or another path), or lines outside the excerpt.
+ */
+export function codeExcerptProblem(excerpt: CodeExcerptRange | undefined, asked: CodeExcerptRange) {
+  if (!excerpt || asked.path !== excerpt.path) return 'citation_file';
+  const before = excerpt.startLine - 1;
+  return codeCitationProblem(excerpt.endLine - before, asked.startLine - before, asked.endLine - before);
+}
+
 /**
  * The text as the model reads it, without layout that means nothing: line endings, space runs, a line's trailing spaces and
  * blank lines (live, one blank line moved a mapped level by up to 2). findQuote reads whitespace as one, so a quote of the

@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-25T12:45:05.148Z",
+    "at": "2026-12-25T13:11:02.809Z",
     "repeats": 1,
     "tasks": [
       {
@@ -137,9 +137,9 @@
       },
       {
         "task": "assessment.suggestQuestions",
-        "promptVersion": "assessment.suggestQuestions@8",
+        "promptVersion": "assessment.suggestQuestions@9",
         "deployment": "gpt-main",
-        "cases": 16,
+        "cases": 20,
         "pairCases": 0,
         "passed": true,
         "gates": [

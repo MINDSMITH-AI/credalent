@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CodeReadingSwitch } from './CodeReadingSwitch.tsx';
 
@@ -34,4 +35,13 @@ it('cannot be pressed twice while a change is in flight, and says when one faile
   await show({ on: false, pending: true, failed: true });
   expect(screen.getByRole('button', { name: 'Turn on code reading' })).toHaveProperty('disabled', true);
   expect(screen.getByRole('alert').textContent).toContain('That did not work');
+});
+
+it.each([false, true])('on: %s passes axe, with a failed change said', async (on) => {
+  await show({ on, failed: true });
+  // Colour contrast needs a real browser.
+  const { violations } = await axe.run(document.body, {
+    rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
+  });
+  expect(violations).toEqual([]);
 });

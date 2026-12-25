@@ -1,7 +1,9 @@
 # Daniel Novak (AIV-P1-113): "Retrieval and evaluation" rests on his CV line; "LLM systems in production" is checked
 # work and is not listed, so no question is for it. Each question cites the CV line it tests, never the notes (S2):
 # the limit of that line and what would change it.
-# The recorded answer is the dev deployment's live answer (`pnpm ai:eval --task assessment.suggestQuestions --live`).
+# The recorded answer was the dev deployment's live answer on @8 (`pnpm ai:eval --task ... --live`).
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again. What is said above of a live or unedited answer is of the earlier recording.
 id: daniel-novak-accuracy-claim
 people: [Daniel Novak]
 input:
@@ -69,13 +71,14 @@ expected:
     or hiring. The cited lines are claims the questions exist to test: judge what the questions ask, never whether a
     claim is proven.
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: 7f558f14c595
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: 'ad7be4f9a198'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: How were the 71% and the 88% measured, on which data, and what did you do yourself to raise answer accuracy on that support assistant?
+            code: []
             strongAnswer: Explains the data, evaluation method, and personal contributions to improving accuracy from 71% to 88%.
             weakAnswer: Cannot say which data the 71% was measured on or what was done to raise accuracy to 88%.
             citations:
@@ -85,6 +88,7 @@ recorded:
                 end: 76
             claim: true
           - text: What evaluation methods and criteria did you use to assess answer accuracy on that support assistant?
+            code: []
             strongAnswer: Describes specific evaluation methods and criteria used to measure answer accuracy improvements.
             weakAnswer: Does not specify the evaluation methods or criteria used for measuring answer accuracy.
             citations:
