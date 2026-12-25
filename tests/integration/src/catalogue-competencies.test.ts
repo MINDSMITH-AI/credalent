@@ -197,8 +197,8 @@ describe('Feature: Master data redesign with a competency catalogue', () => {
   });
 
   it('the seed: version 6 holds a competency for every starter, defaults totalling 100, five levels each', async () => {
-    // Version 6 (0049, AIV-P1-720) adds the base catalogue on top of version 5's platform competencies.
-    expect(seeded.version).toBe(6);
+    // Version 6 (0049, AIV-P1-720) adds the base catalogue on top of version 5's platform competencies; version 7 (0051) the fallback job type.
+    expect(seeded.version).toBe(7);
     const byName = new Map(seeded.competencies.map((c) => [nameKey(c.name), c]));
     const byKey = new Map(seeded.competencies.map((c) => [c.key, c]));
     for (const t of offeredJobTypes(seeded)) {

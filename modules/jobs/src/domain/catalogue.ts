@@ -155,6 +155,12 @@ export type CatalogueContent = Pick<
 /** A catalogue key (ADR-013 point 5), as the database's key format check has it. */
 export const CATALOGUE_KEY = /^[a-z][a-z0-9_]{2,47}$/;
 
+/**
+ * The job type of a job no other one fits (AIV-P1-691, migration 0051): its competencies come from the description
+ * alone. A catalogue entry like any other; an operator who archives it leaves the recruiter to choose a job type.
+ */
+export const FALLBACK_JOB_TYPE = 'other_role';
+
 /** The job types Add a job and the sign-up pickers offer: every one not retired, in catalogue order. */
 export const offeredJobTypes = (catalogue: CatalogueContent) => catalogue.jobTypes.filter(isOffered);
 
@@ -224,6 +230,8 @@ export function packForJobType(catalogue: CatalogueContent, key: string, jobType
  * know is not off-family: the description stated it and the recruiter reviews it.
  */
 export function offFamily(catalogue: CatalogueContent, jobType: string, name: string): boolean {
+  // The fallback has no family of its own to be outside: whatever its description states stays (AIV-P1-691).
+  if (jobType === FALLBACK_JOB_TYPE) return false;
   const key = nameKey(name);
   const starters = (t: CatalogueJobType) => t.starterCompetencies.some((s) => nameKey(s) === key);
   const inPacks = (applies: (appliesTo: readonly string[]) => boolean) =>

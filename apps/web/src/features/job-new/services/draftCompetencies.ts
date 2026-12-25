@@ -25,6 +25,7 @@ import {
   TEXT_MAX,
   defaultJobType,
   detailsToValues,
+  fallbackJobType,
   formValues,
   guessJobType,
 } from '../domain/jobNew.ts';
@@ -80,9 +81,13 @@ export async function draftCompetencies(form: FormData): Promise<DraftResult> {
     }
     const title = values.title.trim() || (read?.status === 'read' ? (read.values.title ?? '') : '');
     const location = values.location.trim() || (read?.status === 'read' ? (read.values.location ?? '') : '') || null;
-    // The job type the recruiter chose, else the title's (AIV-P1-165), else the workspace's hiring focus; none: ask.
+    // The job type the recruiter chose, else the title's (AIV-P1-165), else the workspace's hiring focus, else the
+    // fallback (AIV-P1-691), so a job nothing matches is still drafted; only a catalogue without one asks.
     const jobType =
-      values.jobType || guessJobType(title, catalogue) || defaultJobType(allowed.value.hiringFocus, catalogue);
+      values.jobType ||
+      guessJobType(title, catalogue) ||
+      defaultJobType(allowed.value.hiringFocus, catalogue) ||
+      fallbackJobType(catalogue);
     if (!jobType) return { status: 'needsJobType', details: read ?? { status: 'unavailable' } };
     // The recruiter's choice, else the description's: "Senior" shapes the first draft's levels too (AIV-P1-687).
     const stated = read?.status === 'read' ? read.values : {};

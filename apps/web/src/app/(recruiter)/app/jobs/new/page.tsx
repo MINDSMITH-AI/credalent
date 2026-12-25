@@ -1,6 +1,6 @@
 import { requireFeature } from '@/server/requireFeature';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
+import { FALLBACK_JOB_TYPE, isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIORITY_TRACKS } from '@credalent/jobs';
 import { Breadcrumb } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -82,7 +82,9 @@ export default async function NewJobPage() {
           jobType: t('jobNew.jobType'),
           jobTypeHint: t('jobNew.jobTypeHint'),
           // The published catalogue's own count: an operator can add job types (ADR-013).
-          jobTypeCoverage: t('jobNew.jobTypeCoverage', { count: offeredJobTypes(catalogue).length }),
+          jobTypeCoverage: t('jobNew.jobTypeCoverage', {
+            count: offeredJobTypes(catalogue).filter((type) => type.key !== FALLBACK_JOB_TYPE).length,
+          }),
           chooseJobType: t('jobNew.chooseJobType'),
           seniorityTrack: t('jobNew.seniorityTrack'),
           seniorityNotSet: t('jobNew.seniorityNotSet'),

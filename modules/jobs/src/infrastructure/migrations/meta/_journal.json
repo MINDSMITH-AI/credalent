@@ -358,6 +358,13 @@
       "when": 1798150263755,
       "tag": "0050_drop_catalogue_retired",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798186260416,
+      "tag": "0051_catalogue_other_role",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { jobTypeChoices } from '@credalent/jobs';
+import { isFocusJobType } from '@/features/workspace-signup/domain/signup.ts';
 import { PublicFooter } from '@credalent/ui';
 import { log } from '@credalent/observability';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
@@ -70,16 +71,19 @@ export default async function WebsitePage() {
     'forward_deployed_engineering',
     'technical_writing_support',
   ] as const;
+  // The fallback (AIV-P1-691) is not a role family to sell.
   const rows = catalogue
-    ? jobTypeChoices(catalogue).map((j) => {
-        const key = questions.find((k) => k === j.key);
-        return {
-          key: j.key,
-          family: j.label,
-          evidence: j.evidence,
-          question: key ? t(`home.roleFamilies.questions.${key}`) : t('home.roleFamilies.fallback'),
-        };
-      })
+    ? jobTypeChoices(catalogue)
+        .filter(isFocusJobType)
+        .map((j) => {
+          const key = questions.find((k) => k === j.key);
+          return {
+            key: j.key,
+            family: j.label,
+            evidence: j.evidence,
+            question: key ? t(`home.roleFamilies.questions.${key}`) : t('home.roleFamilies.fallback'),
+          };
+        })
     : [];
   const evidence = t('home.card.evidence');
   return (

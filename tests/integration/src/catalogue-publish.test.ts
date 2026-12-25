@@ -62,9 +62,9 @@ async function evalRun(status: 'passed' | 'failed') {
 }
 const versions = () =>
   admin.execute<{ version: number; status: string; published_by: string | null; reason: string | null }>(
-    // Version 5 (0047, AIV-P1-683) adds the platform competencies; version 6 (0049, AIV-P1-720) adds the base catalogue
+    // Version 5 (0047, AIV-P1-683) adds the platform competencies; version 7 (0049, AIV-P1-720) adds the base catalogue, 7 (0051, AIV-P1-691) the fallback job type,
     // and is where these tests start.
-    sql`select version, status, published_by, reason from jobs.catalogue_version where version >= 6 order by version`,
+    sql`select version, status, published_by, reason from jobs.catalogue_version where version >= 7 order by version`,
   );
 
 beforeAll(async () => {
@@ -91,31 +91,31 @@ describe('Feature: Publish or discard a catalogue draft', () => {
     await editor.saveDraftPack(THEO, { ...(await at()), previousKey: null, key: 'insurance', label: 'Insurance' });
     await evalRun('failed');
     // A discard made on an older copy of the draft deletes nothing.
-    expect(await outcome(editor.discardDraft(THEO, { version: 7, revision: 0 }))).toBe('stale');
+    expect(await outcome(editor.discardDraft(THEO, { version: 8, revision: 0 }))).toBe('stale');
     await editor.discardDraft(THEO, await at());
 
     expect((await editor.getEditor()).draft).toBeNull();
-    expect(await versions()).toEqual([expect.objectContaining({ version: 6, status: 'published' })]);
+    expect(await versions()).toEqual([expect.objectContaining({ version: 7, status: 'published' })]);
     const [left] = await admin.execute<{ n: number }>(sql`select
-      (select count(*) from jobs.catalogue_pack where version = 7)
-      + (select count(*) from jobs.catalogue_job_type where version = 7)
-      + (select count(*) from jobs.catalogue_pack_competency where version = 7)
-      + (select count(*) from jobs.catalogue_regional_hint where version = 7)
-      + (select count(*) from jobs.catalogue_region where version = 7)
-      + (select count(*) from jobs.catalogue_competency where version = 7)
-      + (select count(*) from jobs.catalogue_job_type_competency where version = 7) as n`);
+      (select count(*) from jobs.catalogue_pack where version = 8)
+      + (select count(*) from jobs.catalogue_job_type where version = 8)
+      + (select count(*) from jobs.catalogue_pack_competency where version = 8)
+      + (select count(*) from jobs.catalogue_regional_hint where version = 8)
+      + (select count(*) from jobs.catalogue_region where version = 8)
+      + (select count(*) from jobs.catalogue_competency where version = 8)
+      + (select count(*) from jobs.catalogue_job_type_competency where version = 8) as n`);
     expect(Number(left?.n)).toBe(0);
     // The run stays without its draft, so a discard never lowers the day's eval token spend.
     expect(await admin.execute(sql`select version, status, tokens from jobs.catalogue_eval_run`)).toEqual([
       { version: null, status: 'failed', tokens: 100 },
     ]);
-    expect((await recruiters()).version).toBe(6);
+    expect((await recruiters()).version).toBe(7);
     expect((await entries())[0]).toMatchObject({
       action: 'catalogue.draft_discarded',
       actorId: THEO,
-      after: { catalogueVersion: 7, publishedVersion: 6, revision: 1 },
+      after: { catalogueVersion: 8, publishedVersion: 7, revision: 1 },
     });
-    expect(await outcome(editor.discardDraft(THEO, { version: 7, revision: 1 }))).toBe('no_draft');
+    expect(await outcome(editor.discardDraft(THEO, { version: 8, revision: 1 }))).toBe('no_draft');
   });
 
   it('a discard is refused while an eval run on the draft is running', async () => {
@@ -161,7 +161,7 @@ describe('Feature: Publish or discard a catalogue draft', () => {
   });
 
   // SAFETY: mutation check: readCatalogueVersion took the oldest published version, not the newest -> this test failed (1)
-  it('Scenario: Publishing needs a passed eval and a reason; recruiters read version 7 next request', async () => {
+  it('Scenario: Publishing needs a passed eval and a reason; recruiters read version 8 next request', async () => {
     const workspaces = createWorkspaces(app, audit);
     const jobs = createJobs(workspaces, audit, () => NOW);
     const ws = (
@@ -198,7 +198,7 @@ describe('Feature: Publish or discard a catalogue draft', () => {
     await as((ctx) => jobs.approveRubric(ctx, open?.id ?? '', 'Synthetic: approved for the test.'));
     const rubricBefore = await as((ctx) => jobs.listRubricVersions(ctx, job.id));
 
-    // Version 7 also retires the competency the approved rubric kept.
+    // Version 8 also retires the competency the approved rubric kept.
     const ledger = (await draft()).packs
       .find((p) => p.key === 'payments_fintech')
       ?.competencies.find((c) => c.name === LEDGER);
@@ -212,10 +212,10 @@ describe('Feature: Publish or discard a catalogue draft', () => {
     const before = (await entries()).length;
     await editor.publishDraft(PIA, { ...(await at()), reason: REASON });
 
-    expect((await versions())[1]).toEqual({ version: 7, status: 'published', published_by: PIA, reason: REASON });
+    expect((await versions())[1]).toEqual({ version: 8, status: 'published', published_by: PIA, reason: REASON });
     expect((await editor.getEditor()).draft).toBeNull();
     const latest = await recruiters();
-    expect(latest.version).toBe(7);
+    expect(latest.version).toBe(8);
     expect(latest.packs.map((p) => p.label.en)).toContain('Insurance and insurtech');
     const [entry, ...rest] = await entries();
     expect(rest).toHaveLength(before);
@@ -223,7 +223,7 @@ describe('Feature: Publish or discard a catalogue draft', () => {
       action: 'catalogue.published',
       actorId: PIA,
       note: REASON,
-      after: { catalogueVersion: 7, publishedVersion: 6, added: 1, edited: 1, retired: 1 },
+      after: { catalogueVersion: 8, publishedVersion: 7, added: 1, edited: 1, retired: 1 },
     });
 
     // Scenario: Existing rubrics are not touched.
@@ -232,13 +232,13 @@ describe('Feature: Publish or discard a catalogue draft', () => {
       expect.objectContaining({ name: LEDGER, packKey: 'payments_fintech', packVersion: 2 }),
     ]);
 
-    // The published version is frozen; the next draft is version 8, copied from it.
+    // The published version is frozen; the next draft is version 9, copied from it.
     await expect(
-      admin.execute(sql`update jobs.catalogue_pack set label = '{"en":"x"}' where version = 7 and key = 'insurance'`),
+      admin.execute(sql`update jobs.catalogue_pack set label = '{"en":"x"}' where version = 8 and key = 'insurance'`),
     ).rejects.toThrow();
-    await expect(admin.execute(sql`delete from jobs.catalogue_version where version = 7`)).rejects.toThrow();
+    await expect(admin.execute(sql`delete from jobs.catalogue_version where version = 8`)).rejects.toThrow();
     await editor.openDraft(THEO);
-    expect((await draft()).version).toBe(8);
+    expect((await draft()).version).toBe(9);
   });
 
   it('a draft that changes nothing is not published', async () => {
@@ -259,8 +259,8 @@ describe('Feature: Publish or discard a catalogue draft', () => {
       () => NOW,
     );
     await expect(failing.publishDraft(THEO, { ...(await at()), reason: REASON })).rejects.toThrow('audit down');
-    expect((await versions()).at(-1)).toMatchObject({ version: 8, status: 'draft' });
-    expect((await recruiters()).version).toBe(7);
+    expect((await versions()).at(-1)).toMatchObject({ version: 9, status: 'draft' });
+    expect((await recruiters()).version).toBe(8);
   });
 
   it('Scenario: A racing change is refused, not merged', async () => {
@@ -275,7 +275,7 @@ describe('Feature: Publish or discard a catalogue draft', () => {
     if (publish === 'ok') expect(edit).toBe('no_draft');
     else {
       expect(publish).toBe('stale');
-      expect((await versions()).at(-1)).toMatchObject({ version: 8, status: 'draft' });
+      expect((await versions()).at(-1)).toMatchObject({ version: 9, status: 'draft' });
     }
   });
 });
