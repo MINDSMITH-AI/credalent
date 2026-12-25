@@ -345,7 +345,7 @@ const FRAME = /^\s+at /;
  */
 export function stackFrames(stack: string, message?: unknown): string {
   const at = typeof message === 'string' && message ? stack.indexOf(message) : -1;
-  const lines = (at < 0 ? stack : stack.slice(at + (message as string).length)).split('\n');
+  const lines = (at < 0 ? stack : stack.slice(at + (message as string).length)).trimEnd().split('\n');
   return lines.slice(lines.findLastIndex((line) => !FRAME.test(line)) + 1).join('\n');
 }
 const isStack = (word: string) => word === 'stack' || word === 'stacktrace';

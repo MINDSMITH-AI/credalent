@@ -45,6 +45,9 @@ export function dbFields(error: unknown): Record<string, string> {
 export const log = pino(
   {
     timestamp: pino.stdTimeFunctions.isoTime,
+    // A cause stays its own object: pino's default joins the messages and stacks of a chain, and a joined message can no
+    // longer be cut out of the stack (AIV-P1-454).
+    serializers: { err: pino.stdSerializers.errWithCause },
     hooks: {
       // `msg` must stay a fixed template: `log.error(err)` would copy the error's message into it, and printf-style
       // arguments (`log.info('for %s', email)`) would be formatted into it. An error goes under `err`, extras are dropped.

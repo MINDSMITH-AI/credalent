@@ -22,8 +22,9 @@ export function Contradiction({
   onResolve: ((comparisonId: string, event: MouseEvent<HTMLElement>) => void) | undefined;
 }) {
   const t = useTranslations('candidateProfile.flagged');
+  // No landmark: two pairs on one page would be two regions with one name; the status line below names the panel.
   return (
-    <section aria-label={t(pair.resolved ? 'checked' : 'title')} className="flex max-w-[72ch] flex-col gap-2">
+    <div className="flex max-w-[72ch] flex-col gap-2">
       {/* A status travels with an icon and its words (DESIGN.md). */}
       {pair.resolved ? (
         <p className="inline-flex items-center gap-1.5 text-body text-text">
@@ -65,7 +66,7 @@ export function Contradiction({
           </Button>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

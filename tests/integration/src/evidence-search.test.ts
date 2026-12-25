@@ -709,6 +709,7 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
         ).personId,
     );
     const { id, event } = await recordOnly(anna, 'Approved erasure race');
+    const hessaBefore = await chunksOf(meridian, hessaItem);
     const started = deferred();
     const gate = deferred();
     embedGate = { started: started.resolve, release: gate.promise };
@@ -751,6 +752,8 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
     expect(await job).toBe('complete');
     expect(await chunksOf(meridian, id)).toBe(0);
     expect(await admin.execute(sql`select 1 from evidence.item where candidate_id = ${anna}`)).toHaveLength(0);
+    expect(await chunksOf(meridian, hessaItem)).toBe(hessaBefore);
+    expect(await admin.execute(sql`select 1 from evidence.item where id = ${hessaItem}`)).toHaveLength(1);
   });
 
   // Behaviour only, not a mutation-checked safety test: with the item read's and the hold's workspace filters and the
