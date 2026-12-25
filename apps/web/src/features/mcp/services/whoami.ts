@@ -1,7 +1,7 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getIdentity } from '@/server/auth';
-import { mcpSessionTool } from '@/server/mcp';
+import { mcpSessionTool, noAudit } from '@/server/mcp';
 import { getWorkspaces } from '@/server/workspace';
 import { whoamiInput, whoamiOutput } from '../domain/tools';
 
@@ -30,5 +30,6 @@ export const whoami = mcpSessionTool(
     input: whoamiInput,
     output: whoamiOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
+    audit: noAudit("The member's own name, role and workspace."),
   },
 );
