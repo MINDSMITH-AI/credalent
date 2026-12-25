@@ -146,3 +146,34 @@ describe('what was asked for by name (AIV-P1-561)', () => {
     expect(screen.queryByText('Record details')).toBeNull();
   });
 });
+
+it('a refused certificate record keeps what was typed and chosen (AIV-P1-561)', async () => {
+  const rows = [asked('received', 'file', { recordSourceId: 's1' })];
+  draw(
+    <RequestAnswers
+      answers={{ ...answered, rows, claims: [{ id: 'i1', text: 'Testing Foundation certified' }] }}
+      retryHref="/x"
+      record={{ s1: async () => ({ status: 'link' as const }) }}
+    />,
+  );
+  fireEvent.click(screen.getByText('Record details'));
+  const issuer = screen.getByLabelText<HTMLInputElement>('Issuer');
+  const name = screen.getByLabelText<HTMLInputElement>('Certificate name');
+  const date = screen.getByLabelText<HTMLInputElement>('Date');
+  fireEvent.change(issuer, { target: { value: 'Example Testing Institute' } });
+  fireEvent.change(name, { target: { value: 'Testing Foundation' } });
+  fireEvent.change(date, { target: { value: '2026-05-01' } });
+  const confirmed = screen.getByRole<HTMLInputElement>('checkbox');
+  fireEvent.click(confirmed);
+  const supports = screen.getByLabelText('Claim it supports (optional)').parentElement?.querySelector('select');
+  fireEvent.change(supports as HTMLSelectElement, { target: { value: 'i1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
+  expect(await screen.findByText('Give the issuer’s https verification link.')).toBeTruthy();
+  expect([issuer.value, name.value, date.value, confirmed.checked, supports?.value]).toEqual([
+    'Example Testing Institute',
+    'Testing Foundation',
+    '2026-05-01',
+    true,
+    'i1',
+  ]);
+});

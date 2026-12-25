@@ -86,8 +86,8 @@ export const QUOTE_MAX = 500;
 export const workReviewSchema = z.strictObject({
   rating: z.enum(REVIEW_RATINGS),
   quote: z.string().trim().min(1).max(QUOTE_MAX),
-  /** The reviewer's reason: an audit note, deleted with the person (ADR-025). */
-  note: z.union([z.literal(''), auditReasonSchema]).default(''),
+  /** The reviewer's reason for a rating that can change a score (AGENTS.md 3.6): the deletable audit note (ADR-025). */
+  note: auditReasonSchema,
 });
 export type WorkReviewInput = z.input<typeof workReviewSchema>;
 

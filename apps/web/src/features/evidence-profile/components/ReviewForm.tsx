@@ -3,15 +3,23 @@
 import { QUOTE_MAX, REVIEW_RATINGS } from '@credalent/evidence';
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Checkbox, Field, Input, RadioGroup, Textarea, Select } from '@credalent/ui';
-import { useActionState, useState } from 'react';
+import { startTransition, useActionState, useState, type FormEvent } from 'react';
 import type { CredentialState, ReviewState } from '../domain/review.ts';
 
 // The two forms a person fills on the profile. Deviations: no artboard draws "Review work sample" (AIV-P2-114) or the
 // details of an assessment or certificate (AIV-P1-561); both follow DESIGN.md Forms with the shared Field, RadioGroup,
 // Textarea and Checkbox, folded away until opened, and each is a native form posting to a server action.
+// Submitted by hand, not as `action`: React 19 resets an action's form even when the action refuses, which would erase
+// what the person typed.
 
 export type ReviewAction = (state: ReviewState, form: FormData) => Promise<ReviewState>;
 export type CredentialAction = (state: CredentialState, form: FormData) => Promise<CredentialState>;
+
+const keeping = (post: (form: FormData) => void) => (event: FormEvent<HTMLFormElement>) => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  startTransition(() => post(form));
+};
 
 const summary = 'inline-flex min-h-11 cursor-pointer items-center text-meta underline underline-offset-2';
 
@@ -34,7 +42,7 @@ export function ReviewForm({
   return (
     <details>
       <summary className={summary}>{t('open')}</summary>
-      <form action={post} className="flex flex-col gap-3">
+      <form onSubmit={keeping(post)} className="flex flex-col gap-3">
         {levelNeeded !== null && (
           <p className="text-meta text-text-2">
             {anchor ? t('anchor', { level: levelNeeded, text: anchor }) : t('needed', { level: levelNeeded })}
@@ -52,13 +60,12 @@ export function ReviewForm({
           {(control) => <Textarea {...control} name="quote" rows={2} maxLength={QUOTE_MAX} required />}
         </Field>
         <Field label={t('note')} error={state.status === 'note' ? t('noteError') : undefined}>
-          {(control) => <Textarea {...control} name="note" rows={2} maxLength={1000} />}
+          {(control) => <Textarea {...control} name="note" rows={2} maxLength={1000} required />}
         </Field>
         <Button type="submit" className="self-start" aria-busy={pending || undefined}>
           {t('save')}
         </Button>
         <output className="block text-meta empty:hidden">
-          {state.status === 'saved' && t('saved')}
           {(state.status === 'rating' || state.status === 'reviewed' || state.status === 'failed') && (
             <span className="text-err-text">{t(`errors.${state.status}`)}</span>
           )}
@@ -83,7 +90,7 @@ export function CredentialForm({
   return (
     <details className="w-full">
       <summary className={summary}>{t('open')}</summary>
-      <form action={post} className="flex flex-col gap-3">
+      <form onSubmit={keeping(post)} className="flex flex-col gap-3">
         <Field label={t(certificate ? 'issuer' : 'provider')}>
           {(control) => <Input {...control} name="issuer" maxLength={200} required />}
         </Field>

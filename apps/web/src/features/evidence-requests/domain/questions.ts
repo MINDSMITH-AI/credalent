@@ -1,4 +1,4 @@
-import type { AsksFor } from '@credalent/evidence';
+import { ASKS_FOR_KEYS, type AsksFor } from '@credalent/evidence';
 import type { QuestionType, RequestQuestion } from '@credalent/evidence';
 import type { FieldErrors, UseFormRegister } from 'react-hook-form';
 import { z } from 'zod';
@@ -117,7 +117,7 @@ export type WordingError = 'wording' | 'alreadySent' | 'failed';
 export const saveAskInput = z.object({
   requestId: z.uuid(),
   competencyId: z.uuid(),
-  asksFor: z.enum(['take_home', 'test_result', 'portfolio', 'certificate']).nullable(),
+  asksFor: z.enum(ASKS_FOR_KEYS).nullable(),
 });
 export type SaveAskOutcome = { ok: true } | { ok: false; error: WordingError };
 export type SaveWordingOutcome = { ok: true; wording: string } | { ok: false; error: WordingError };

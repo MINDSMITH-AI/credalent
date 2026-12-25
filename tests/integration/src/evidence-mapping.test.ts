@@ -2251,3 +2251,50 @@ describe('Feature: Only an applicant’s first check is a first (AIV-P5-045)', (
     expect((await countedChecks()).used).toBe(1);
   });
 });
+
+const recordSubmission = (candidateId: string, label: string, excerpt: string) =>
+  as(ALEX, w1, (ctx) =>
+    evidence.recordEvidence(ctx, {
+      candidateId,
+      source: {
+        kind: 'portal_submission',
+        label,
+        url: null,
+        blobFileId: null,
+        capturedAt: NOW,
+        checkedAt: null,
+        checkMethod: null,
+      },
+      items: [
+        {
+          excerpt,
+          excerptSpan: null,
+          provenance: 'submitted',
+          strength: 'medium',
+          limit: 'Synthetic limit statement.',
+          competencies: [{ jobId: JOB, competencyId: COST, level: 2 }],
+        },
+      ],
+      synthetic: true,
+    }),
+  );
+
+describe('Feature: A reviewed work sample is never mapped again (AIV-P2-114)', () => {
+  const RATED = 'ranked the refund request first because it blocks 40 merchants';
+  const SAMPLE = 'The sample is a small service that tags incoming tickets, with unit tests.';
+  // SAFETY: mutation check: removed the WORK_SAMPLE_LABEL exclusion of mapEvidence -> this test failed (the quote was sent)
+  it('its quote reaches the model for no job; any other linked submission still does', async () => {
+    approved = { [JOB]: V2, [DESIGN_JOB]: V2 };
+    const karim = await newCandidate('Karim Nasser', 'karim.sample@example.com');
+    await recordSubmission(karim, 'Work sample, reviewed', RATED);
+    await recordSubmission(karim, 'Service code sample', SAMPLE);
+    completion = answerAt(3);
+    for (const job of [JOB, DESIGN_JOB]) {
+      const before = mappingPrompts().length;
+      await mapNow(w1, karim, job);
+      const sent = mappingPrompts().slice(before).join();
+      expect(sent).toContain(SAMPLE);
+      expect(sent).not.toContain(RATED);
+    }
+  });
+});

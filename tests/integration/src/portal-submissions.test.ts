@@ -1916,7 +1916,8 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
           help: '',
           required: true,
           options: [],
-          competencyId: LLM,
+          // Also asked of as an item (take-home), so a review on it could change that row's status.
+          competencyId: COST,
           task: 'Rank them and say why.',
           minutes: '30',
           aiPolicy: 'allowed_with_disclosure',
@@ -2028,16 +2029,28 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
 
   // SAFETY: mutation check: skipped the quotesAnswer check of reviewWorkSample -> this test failed (it was stored)
   it('Scenario: the quote must be in the answer, and only someone who may rate the job reviews', async () => {
-    await expect(review(CAMILLE, { rating: 'clearly_shown', quote: 'it blocks 400 merchants' })).rejects.toMatchObject({
+    await expect(
+      review(CAMILLE, { rating: 'clearly_shown', quote: 'it blocks 400 merchants', note: 'Synthetic.' }),
+    ).rejects.toMatchObject({
       code: 'work_quote',
       message: "Quote words from the candidate's answer.",
     });
-    await expect(review(HASSAN, { rating: 'clearly_shown', quote: QUOTE })).rejects.toBeInstanceOf(ForbiddenError);
-    await expect(review(NOOR, { rating: 'clearly_shown', quote: QUOTE })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(review(HASSAN, { rating: 'clearly_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(review(NOOR, { rating: 'clearly_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    await expect(review(CAMILLE, { rating: 'clearly_shown', quote: QUOTE })).rejects.toMatchObject({
+      code: 'work_review',
+    });
     expect((await sources()).map((s) => s.kind)).toEqual(['assessment', 'certification']);
   });
 
+  // SAFETY: mutation check: removed the label filter of answersOf -> this test failed (the sample joined the item's row)
   it('Scenario: a review becomes Medium evidence that counts, once, and the audit holds no quote', async () => {
+    const asked = () => as(w1, (ctx) => evidence.getRequestAnswers(ctx, karim, JOB));
+    const before = (await asked())?.rows;
     await review(CAMILLE, { rating: 'clearly_shown', quote: QUOTE, note: 'Clear reasoning.' });
     const reviewed = (await sources()).find((s) => s.kind === 'portal_submission');
     expect(await itemsOf(reviewed?.id ?? '')).toEqual([
@@ -2048,9 +2061,11 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
           'A work sample reviewed by the hiring owner: shows the work as sent, not who did it or under what conditions.',
       },
     ]);
+    // The reviewed sample changes no item's answer, status or sources.
+    expect((await asked())?.rows).toEqual(before);
     await pump();
     const latest = (await results(karim)).at(-1);
-    expect(latest?.competencies.find((c) => c.competencyId === LLM)?.proven.level).toBe(2);
+    expect(latest?.competencies.find((c) => c.competencyId === COST)?.proven.level).toBe(2);
     const audited = await rows<{ action: string; after: unknown }>(
       w1,
       sql`select action, after from audit.entry where subject_id = ${reviewed?.id ?? ''}`,
@@ -2062,7 +2077,7 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
       sql`select n.text as note from audit.note n join audit.entry e on e.note_id = n.id where e.subject_id = ${reviewed?.id ?? ''}`,
     );
     expect(note?.note).toBe('Clear reasoning.');
-    await expect(review(CAMILLE, { rating: 'not_shown', quote: QUOTE })).rejects.toMatchObject({
+    await expect(review(CAMILLE, { rating: 'not_shown', quote: QUOTE, note: 'Synthetic.' })).rejects.toMatchObject({
       code: 'work_reviewed',
     });
   });
@@ -2071,5 +2086,53 @@ describe('Feature: Assessments, certificates and a reviewed work sample (AIV-P1-
     expect(await portal.deleteSubmission(token)).toBe('deleted');
     expect(await sources()).toEqual([]);
     expect(await rows(w1, sql`select 1 from evidence.credential`)).toHaveLength(0);
+  });
+});
+
+describe('Feature: One file given for two asks takes the most restrictive kind (AIV-P1-561)', () => {
+  // SAFETY: mutation check: moved 'take_home' before 'certificate' in ASKS_FOR_PRIORITY -> this test failed (assessment)
+  it('a certificate also given for a take-home stays a certificate: a claim at most Low', async () => {
+    const omar = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Omar Al Suwaidi',
+        identifiers: [{ type: 'email', value: 'omar.al.suwaidi@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(omar)));
+    await pump();
+    const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId: omar, jobId: JOB }));
+    await as(w1, async (ctx) => {
+      // COST sorts first among the request's items, so "the first ask wins" would call this a take-home.
+      await evidence.saveRequestItemAsk(ctx, draft.id, COST, 'take_home');
+      await evidence.saveRequestItemAsk(ctx, draft.id, ARABIC, 'certificate');
+    });
+    const { portalToken } = await as(w1, (ctx) =>
+      evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message: 'Hi Omar.', reason: 'Synthetic: asked', followUp: false },
+        async () => ({ messageId: crypto.randomUUID() }),
+      ),
+    );
+    docLine = 'Testing Foundation certificate awarded to the holder.';
+    const file = await upload(portalToken);
+    expect(
+      await portal.saveAnswers(
+        portalToken,
+        [COST, ARABIC].map((competencyId) => ({ competencyId, link: null, fileId: file, interview: false })),
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    expect(
+      await rows(
+        w1,
+        sql`select s.kind, i.provenance, i.strength from evidence.source s
+          join evidence.item i on i.workspace_id = s.workspace_id and i.source_id = s.id and i.mapping_id is null
+          where s.candidate_id = ${omar} and s.kind <> 'cv'`,
+      ),
+    ).toEqual([{ kind: 'certification', provenance: 'claim', strength: 'supporting' }]);
   });
 });

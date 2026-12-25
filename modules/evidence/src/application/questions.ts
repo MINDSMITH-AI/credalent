@@ -285,7 +285,7 @@ export function questionUseCases(p: QuestionPorts) {
         action: 'work_sample.reviewed',
         subject: { type: 'evidence_source', id: sourceId },
         after: { candidateId, jobId, rating, level },
-        ...(note && { note }),
+        note,
       });
     },
 

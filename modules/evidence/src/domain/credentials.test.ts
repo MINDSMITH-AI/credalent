@@ -27,6 +27,7 @@ describe('what was asked for keeps its limit', () => {
     expect(askedItem(source, read).limit).toContain(limit);
   });
 
+  // SAFETY: mutation check: removed the certification branch of askedItem -> this test failed (submitted at Medium)
   it('a certificate is a claim at most Low until confirmed; any other source passes unchanged', () => {
     expect(askedItem({ kind: 'certification', label: 'Certificate' }, read)).toMatchObject({
       provenance: 'claim',
@@ -56,15 +57,25 @@ describe('what was asked for keeps its limit', () => {
   });
 });
 
+const noted = (note?: string) => workReviewSchema.safeParse({ rating: 'clearly_shown', quote: 'x', note }).success;
+
 describe('a work sample review', () => {
   it('quotes words of the answer, whatever the line breaks', () => {
     const answer = 'I ranked the refund request first\r\nbecause it blocks 40 merchants.';
     expect(quotesAnswer(answer, 'first because it blocks 40 merchants')).toBe(true);
     expect(quotesAnswer(answer, 'it blocks 400 merchants')).toBe(false);
     expect(quotesAnswer(answer, '  ')).toBe(false);
-    expect(workReviewSchema.safeParse({ rating: 'clearly_shown', quote: ' ' }).success).toBe(false);
+    expect(workReviewSchema.safeParse({ rating: 'clearly_shown', quote: ' ', note: 'Clear.' }).success).toBe(false);
+    // A rating can change a score, so it needs its reason, free of contact details.
+    expect([noted('Clear.'), noted(), noted('  '), noted('mail karim@example.com')]).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
+  // SAFETY: mutation check: made reviewedStrength return Strong at the level needed, uncapped -> this test failed
   it('is Medium at most at level 4, and Partly or Not shown adds nothing', () => {
     expect(reviewedStrength('strongly_shown', 5)).toEqual({ strength: 'medium', level: 4 });
     expect(reviewedStrength('clearly_shown', 3)).toEqual({ strength: 'medium', level: 3 });

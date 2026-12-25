@@ -6913,15 +6913,14 @@
       "quote": "Passage you rely on",
       "quoteHint": "Copy the words from the candidate’s answer.",
       "quoteError": "Quote words from the candidate’s answer.",
-      "note": "Your note (optional)",
+      "note": "Why this rating, recorded in the audit log",
       "save": "Save review",
-      "saved": "Review saved.",
       "errors": {
         "rating": "Choose a rating.",
         "reviewed": "This work sample was reviewed already.",
         "failed": "That did not go through. Nothing was saved."
       },
-      "noteError": "Leave out email addresses and phone numbers."
+      "noteError": "Write why, without email addresses or phone numbers."
     },
     "credential": {
       "open": "Record details",

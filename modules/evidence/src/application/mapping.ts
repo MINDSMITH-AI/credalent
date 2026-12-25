@@ -1,4 +1,4 @@
-import { ISSUER_CONFIRMED, isAnswerKind, keptLimit } from '../domain/credentials.ts';
+import { ISSUER_CONFIRMED, isAnswerKind, keptLimit, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { MAX_CALL_SOURCE_CHARS, MAX_SOURCE_CHARS, type CompetencyGuideInput } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { Steps } from '@credalent/db/consumer';
@@ -395,8 +395,8 @@ export async function mapEvidence(
     // A skills-list token is a skill mention, not a claim to prove: never mapped (AIV-P1-172).
     if (
       (i.source.kind !== 'interview_note' || i.competencies.length === 0) &&
-      // A reviewed work sample (AIV-P2-114) is linked by the person who rated it: never mapped again, as above.
-      (i.source.kind !== 'portal_submission' || i.competencies.length === 0) &&
+      // A reviewed work sample (AIV-P2-114) is rated by a person: never sent to the model, for this job or another.
+      !(i.source.kind === 'portal_submission' && i.source.label === WORK_SAMPLE_LABEL) &&
       !isSkillMention(i) &&
       i.limit !== README_LIMIT
     )

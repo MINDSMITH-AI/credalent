@@ -129,14 +129,21 @@ describe('"Review work sample" (AIV-P2-114)', () => {
     expect(screen.getByText('The job needs level 4 of 5.')).toBeTruthy();
     expect(screen.getByText('Using AI as the task allowed never lowers a rating.')).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Clearly shown' }));
-    fireEvent.change(screen.getByLabelText('Passage you rely on'), { target: { value: 'refund request' } });
+    const quote = screen.getByLabelText<HTMLTextAreaElement>('Passage you rely on');
+    const note = screen.getByLabelText<HTMLTextAreaElement>('Why this rating, recorded in the audit log');
+    fireEvent.change(quote, { target: { value: 'refund request' } });
+    fireEvent.change(note, { target: { value: 'Clear reasoning.' } });
+    expect(note.required).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
     expect(await screen.findByText('Quote words from the candidate’s answer.')).toBeTruthy();
     expect(review).toHaveBeenCalled();
+    // A refusal keeps everything she chose and typed.
+    expect([quote.value, note.value]).toEqual(['refund request', 'Clear reasoning.']);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Clearly shown' }).checked).toBe(true);
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
-  it('a note with contact details is refused on the note field, not the quote', async () => {
+  it('a refused note says so on its own field, not on the quote', async () => {
     const work = row({
       id: 'q1',
       answer: { kind: 'workSample' },
@@ -154,8 +161,9 @@ describe('"Review work sample" (AIV-P2-114)', () => {
     );
     fireEvent.click(screen.getByText('Review work sample'));
     fireEvent.change(screen.getByLabelText('Passage you rely on'), { target: { value: 'x' } });
+    fireEvent.change(screen.getByLabelText('Why this rating, recorded in the audit log'), { target: { value: 'y' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save review' }));
-    expect(await screen.findByText('Leave out email addresses and phone numbers.')).toBeTruthy();
+    expect(await screen.findByText('Write why, without email addresses or phone numbers.')).toBeTruthy();
     expect(screen.queryByText('Quote words from the candidate’s answer.')).toBeNull();
   });
 
