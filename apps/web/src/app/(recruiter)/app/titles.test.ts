@@ -78,4 +78,10 @@ describe('page titles (WCAG 2.4.2)', () => {
       expect(found.full).not.toHaveBeenCalled();
     },
   );
+
+  it('Message candidates: a refused member gets the title of the 403 page', async () => {
+    found.access.mockResolvedValue('forbidden');
+    const props = { params: Promise.resolve({ jobId: 'j1' }), searchParams: Promise.resolve({}) } as never;
+    expect((await message(props)).title).toBe('No access');
+  });
 });

@@ -33,7 +33,8 @@ type Opened = {
   job: NonNullable<Awaited<ReturnType<ReturnType<typeof getJobs>['getJob']>>>;
   applicants: Applicant[];
   chosen: Applicant[] | undefined;
-  pack: Awaited<ReturnType<ReturnType<typeof getDecisions>['getPack']>>;
+  /** The pack the address names; null when it names none. */
+  named: Awaited<ReturnType<ReturnType<typeof getDecisions>['getPack']>>;
 };
 
 /**
@@ -44,7 +45,9 @@ type Opened = {
  * null with no workspace. Writes nothing; no address leaves the server, only whether one is on record.
  */
 export const loadMessage = (jobId: string, query: Query): Promise<MessagePage | 'notFound' | 'forbidden' | null> =>
-  withMessage(jobId, query, async (ctx, { job, applicants, chosen, pack }): Promise<MessagePage> => {
+  withMessage(jobId, query, async (ctx, { job, applicants, chosen, named }): Promise<MessagePage> => {
+    const newest = named ?? (await getDecisions().listPacks(ctx, job.id)).find((p) => p.status === 'decided');
+    const pack = named ?? (newest ? await getDecisions().getPack(ctx, newest.id) : null);
     const byPerson = new Map(applicants.map((a) => [a.personId, a]));
     const decided = pack?.status === 'decided' ? pack : null;
     const sent = decided ? await emailsByCause(ctx, decided.id, DECISION_TEMPLATES) : new Map();
@@ -131,12 +134,9 @@ async function withMessage<T>(
     const chosen = selectedIds?.data?.flatMap((id) => byApplication.get(id) ?? []);
     // SAFETY: someone who is not an applicant of this job is never read.
     if (chosen?.length !== selectedIds?.data?.length) return 'notFound';
-
-    const packId =
-      packParam?.data ?? (await getDecisions().listPacks(ctx, job.id)).find((p) => p.status === 'decided')?.id;
-    const pack = packId ? await getDecisions().getPack(ctx, packId) : null;
-    if (packParam && pack?.jobId !== job.id) return 'notFound';
-    return read(ctx, { job, applicants, chosen, pack });
+    const named = packParam ? await getDecisions().getPack(ctx, packParam.data) : null;
+    if (packParam && named?.jobId !== job.id) return 'notFound';
+    return read(ctx, { job, applicants, chosen, named });
   });
   return result && result.value;
 }

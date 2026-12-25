@@ -94,8 +94,7 @@ describe('navigation map (ADR-002 item 4)', () => {
     ['Message candidates', MESSAGE, 'loadMessage'],
   ])("%s loads through the member's job scope and renders 403 and 404", (_, file, loader) => {
     const source = readFileSync(join(appDir, file), 'utf8');
-    // The profile and comparison pages read once per request through `cache(loader)` for their title and their body.
-    expect(source).toMatch(new RegExp(`await (?:${loader}|\\w+Once)\\(`));
+    expect(source).toMatch(new RegExp(`await ${loader}\\(`));
     expect(source).toMatch(new RegExp(`\\b${loader}\\b`));
     expect(source).toMatch(/=== 'forbidden'\) forbidden\(\)/);
     expect(source).toMatch(/=== 'notFound'\) notFound\(\)/);
