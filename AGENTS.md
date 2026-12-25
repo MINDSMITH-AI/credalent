@@ -104,6 +104,7 @@ src/features/<feature>/components/ presentational .tsx only: props in, events ou
 - **Evidence provenance and strength** use the shared `ProvenanceTag` and `StrengthMeter` (neutral ink, so strength is not read as pass/fail).
 - **Scores use `ScoreWithUncertainty`**: solid backed score, hatched claim range, "N of 100 backed by evidence · up to M if claims hold".
 - **One primary button per view.** The assistant and bulk actions use the shared preview-confirm card (nothing changes until you confirm; the card does not say so).
+- **A long list is a table, never a stack of lines** (owner, 19 and 25 Dec 2026). More than about ten items of one kind are a table: one row per item, every closed row one line and the same height, one column per value, 10 rows a page with the shared `Pager` (page by page, never "show more"), details behind an arrow, nothing overflowing its panel. Never several values stacked as lines inside one cell, and never the same words repeated down a column: say them once in the header. Check it by screenshot before the PR; tests do not catch wrapping or length.
 - **Use the shared component; never build a local copy.** A new shared component is not done until it is in the `@credalent/ui` gallery and has a component test (its states, keyboard path and axe).
 - Motion: 150 ms from the `--motion-duration` token (`duration-motion`, never a hard-coded duration), `cubic-bezier(.16,1,.3,1)`, named properties, never `transition-all`, off under `prefers-reduced-motion`. The website alone may sequence longer entrances in 150 ms steps (DESIGN.md).
 
