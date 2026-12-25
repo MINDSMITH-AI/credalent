@@ -209,7 +209,18 @@ export type {
   RejectProposalInput,
   SkillProposal,
 } from '../domain/skill-proposals.ts';
-export { catalogueDiff } from '../domain/catalogue-diff.ts';
+export { catalogueDiff, diffCounts } from '../domain/catalogue-diff.ts';
+export {
+  CATALOGUE_FILE_KIND,
+  FILE_SCOPES,
+  catalogueFile,
+  catalogueFileSchema,
+  fileProblem,
+  type CatalogueFile,
+  type FileGroup,
+  type FileScope,
+} from '../domain/catalogue-file.ts';
+export { CatalogueImportError } from '../application/catalogue-import.ts';
 export type { CatalogueChange, DiffField, DiffGroup } from '../domain/catalogue-diff.ts';
 export type {
   CatalogueEditorView,
@@ -751,7 +762,26 @@ export interface CatalogueEditor {
     | 'saveDraftPlatformCompetency'
     | 'addSkillAlias'
     | 'setEntryState'
-  >;
+  > & {
+    /**
+     * Import a catalogue file (AIV-P1-567): every definition in it goes through its own save in one new version, with
+     * the operator's reason; a refused entry (`CatalogueImportError`) saves nothing. Returns what changed.
+     */
+    importCatalogue(
+      operatorId: string,
+      input: {
+        version: number;
+        revision: number;
+        reason: string;
+        file: import('../domain/catalogue-file.ts').CatalogueFile;
+      },
+    ): Promise<readonly import('../domain/catalogue-diff.ts').CatalogueChange[]>;
+    /** What that import would change, with nothing saved. */
+    previewCatalogueImport(
+      operatorId: string,
+      input: { version: number; file: import('../domain/catalogue-file.ts').CatalogueFile },
+    ): Promise<readonly import('../domain/catalogue-diff.ts').CatalogueChange[]>;
+  };
   /** The newest eval runs of every draft, newest first (at most 50). */
   listEvalRuns(): Promise<EvalRunRecord[]>;
   /**

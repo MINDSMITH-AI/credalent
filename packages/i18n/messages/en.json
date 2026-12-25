@@ -2311,6 +2311,53 @@
       "error": "We could not load master data. Try again.",
       "retry": "Try again",
       "historyLink": "Version history",
+      "importExport": {
+        "title": "Import and export",
+        "export": {
+          "title": "Export",
+          "lead": "Download the published catalogue, version {version}, as a JSON file. A file holds definitions only: nothing of a workspace, a job or a candidate.",
+          "scopes": {
+            "all": "Whole catalogue",
+            "families": "Job families",
+            "competencies": "Competencies",
+            "jobTypes": "Job types",
+            "skills": "Skills",
+            "regions": "Regions",
+            "packs": "Industry kits"
+          }
+        },
+        "import": {
+          "title": "Import",
+          "empty": "A catalogue file is a JSON file exported from master data, here or in another environment. Choose one to see every change it makes. Nothing is saved until you confirm.",
+          "pick": "Choose a catalogue file",
+          "hint": "JSON, up to 4 MB",
+          "checking": "Checking the file…",
+          "confirm": "Import",
+          "importing": "Importing…",
+          "cancel": "Cancel",
+          "another": "Import another file",
+          "done": "Imported as version {version}: {added, number} added, {edited, number} changed, {retired, number} archived."
+        },
+        "preview": {
+          "title": "What {name} changes",
+          "counts": "Against version {version}: {added, number} added, {edited, number} changed, {retired, number} archived.",
+          "none": "This file changes nothing: master data already holds these definitions as they are."
+        },
+        "reason": {
+          "label": "Reason for this version",
+          "hint": "10 to 500 characters. It is kept in the audit log."
+        },
+        "errors": {
+          "unreadable": "This file could not be read. Choose a JSON file exported from master data.",
+          "tooLarge": "This file is larger than 4 MB. Export one family of definitions and import it on its own.",
+          "invalid": "This is not a catalogue file ({detail}). Export a file from master data and try again.",
+          "stale": "Master data changed since this file was checked. Choose the file again to see what it changes now.",
+          "no_changes": "This file changes nothing: master data already holds these definitions as they are.",
+          "reason": "Give a reason of 10 to 500 characters.",
+          "failed": "The import did not go through and nothing was saved. Try again in a moment.",
+          "refused": "Nothing was imported. {entry} in {group}:"
+        }
+      },
       "history": {
         "title": "Master data versions",
         "caption": "Published master data versions",
