@@ -71,14 +71,14 @@ describe('EvalResults', () => {
 
   it('recorded only: every live figure reads "Not yet available" and the recorded ones are dated', () => {
     draw({ recorded });
-    expect(screen.getByRole('columnheader', { name: /Recorded answers, 24 Dec 2026/ })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /Recorded answers, 24 December 2026/ })).toBeTruthy();
     const parse = row('evidence.parseCv');
     expect(parse.textContent).toContain('evidence.parseCv@2 · gpt-main · 25 cases');
     expect(parse.textContent).toContain('100% (min 100%)');
     // Live run, live tokens and live cost.
     expect(within(parse).getAllByText('Not yet available')).toHaveLength(3);
     expect(line('Coverage grid')).toContain('216 filled, 0 gap, 57 not applicable');
-    expect(line('Coverage grid')).toContain('24 Dec 2026');
+    expect(line('Coverage grid')).toContain('24 December 2026');
     expect(line('Coverage grid')).not.toContain('commit');
     expect(line('Three-run rule')).toContain('Not yet available');
     expect(line('Fairness pairs')).toContain('Not yet available');
@@ -111,7 +111,7 @@ describe('EvalResults', () => {
     expect(cell.textContent).toContain(
       'The live run used evidence.parseCv@1. The current prompt is evidence.parseCv@2.',
     );
-    expect(screen.getByRole('columnheader', { name: /Live run, 23 Dec 2026/ })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /Live run, 23 December 2026/ })).toBeTruthy();
   });
 
   it('draws the committed summary with no control to reach and no axe violation', async () => {

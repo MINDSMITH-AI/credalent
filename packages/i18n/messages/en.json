@@ -2990,9 +2990,9 @@
         "columns": {
           "task": "Task",
           "recorded": "Recorded answers",
-          "recordedDated": "Recorded answers, {at, date, medium}",
+          "recordedDated": "Recorded answers, {at, date, fullDate}",
           "live": "Live run",
-          "liveDated": "Live run, {at, date, medium}, commit {commit}",
+          "liveDated": "Live run, {at, date, fullDate}, commit {commit}",
           "tokens": "Live tokens",
           "cost": "Live cost"
         },
@@ -3026,8 +3026,8 @@
           "pairs": "Fairness pairs",
           "pairsReading": "{cases, plural, one {# case} other {# cases}} in pairs across {tasks, plural, one {# task} other {# tasks}}",
           "ranking": "Ranking benchmark",
-          "dated": "{at, date, medium}, commit {commit}",
-          "date": "{at, date, medium}"
+          "dated": "{at, date, fullDate}, commit {commit}",
+          "date": "{at, date, fullDate}"
         }
       },
       "versions": {
