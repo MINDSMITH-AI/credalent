@@ -18,6 +18,7 @@ import {
   originSchema,
   revealInputSchema,
   sameTask,
+  shownCode,
   secondsTaken,
   takesAnswers,
   withExtraTime,
@@ -26,6 +27,7 @@ import {
   type AttemptStatus,
   type LibraryTask,
   type LiveTaskAttempt,
+  type OwnCode,
   type RevealInput,
   type TaskOrigin,
   type TaskSnapshot,
@@ -103,7 +105,15 @@ export type LiveTaskPorts = Pick<Ports, 'storeFor' | 'authorize' | 'jobResource'
     candidateId: string,
     input: { competency: string; scenario: string },
   ): Promise<{ scenario: string; quote: string } | null>;
+  /**
+   * The lines of the candidate's own files their evidence for the job cites, from repositories credited to them, each
+   * with the question to ask (AIV-P2-103). Undefined in an app that offers none.
+   */
+  ownCode?(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<OwnCodeFile[]>;
 };
+
+/** A file the interviewer may ask the candidate to explain (AIV-P2-103): its lines, its competency and the question. */
+export type OwnCodeFile = OwnCode & { finding: number; competencyId: string; question: string };
 
 /** A revealed task as the interviewer's panel shows it. `answer` and `disclosure` only once answered. */
 export type LiveTaskView = TaskSnapshot & {
@@ -120,6 +130,8 @@ export type LiveTaskView = TaskSnapshot & {
   answer: string | null;
   answerFormat: AnswerFormat;
   disclosure: string | null;
+  /** The lines the candidate was asked to explain (AIV-P2-103); null for any other task. */
+  code: Pick<OwnCode, 'path' | 'startLine' | 'endLine'> | null;
   /**
    * The AI helper's trail on an AI-allowed task (AIV-P2-056), in order: each prompt and reply and when, in seconds from
    * opening. Shown as it is sent: the candidate is told every prompt is shared. Never read by a rating or score.
@@ -215,6 +227,17 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     return task && { competencyId: origin.competencyId, scenario: task.scenario };
   }
 
+  /** The interview's own-code files (AIV-P2-103), on its competencies, each as the candidate would see it. */
+  async function ownCodeFiles(ctx: WorkspaceContext, interview: Interview): Promise<OwnCodeFile[]> {
+    // SAFETY: read for the interview's own candidate and job, so a send finds no other person's evidence item.
+    const files = (await ports.ownCode?.(ctx, interview.candidateId, interview.jobId)) ?? [];
+    return files.flatMap((file) =>
+      interview.competencyIds.includes(file.competencyId)
+        ? [{ ...shownCode(file), finding: file.finding, competencyId: file.competencyId, question: file.question }]
+        : [],
+    );
+  }
+
   /** The attempt and its interview, for who holds the interview's scorecard (its interviewer or an admin, on the job). */
   async function heldAttempt(ctx: WorkspaceContext, attemptId: string) {
     const attempt = z.uuid().safeParse(attemptId).success
@@ -249,6 +272,11 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       answer: answered ? attempt.answer : null,
       answerFormat: attempt.answerFormat,
       disclosure: answered ? attempt.disclosure : null,
+      code: attempt.code && {
+        path: attempt.code.path,
+        startLine: attempt.code.startLine,
+        endLine: attempt.code.endLine,
+      },
       prompts: answeredTurns(trail)
         .filter((t) => t.attemptId === attempt.id)
         .map((t) => ({ prompt: t.prompt, reply: t.reply, seconds: secondsIn(attempt.openedAt, t.at) })),
@@ -265,7 +293,14 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
     const input = revealInputSchema.parse(raw);
     const { interview, consent } = await revealable(ctx, interviewId);
     const { source } = input;
-    const picked = await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
+    const own =
+      source.kind === 'explain_own_code'
+        ? (await ownCodeFiles(ctx, interview)).find((f) => f.itemId === source.itemId && f.finding === source.finding)
+        : undefined;
+    const picked =
+      source.kind === 'explain_own_code'
+        ? own && { competencyId: own.competencyId, scenario: own.question }
+        : await originOf(ctx, interview, source.kind === 'variant' ? source.of : source);
     if (!picked) throw new InterviewError('task_not_found');
     const store = tasksFor(ctx.tx);
     // A variant keeps its original's competency (and the preview's policy and minutes); it is never a task already
@@ -321,6 +356,7 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
       disclosure: '',
       sentToPage: toPage,
       options: input.options ?? null,
+      code: own ? shownCode(own) : null,
     });
     return { attemptId, token };
   }
@@ -403,6 +439,11 @@ export function liveTaskUseCases(ports: LiveTaskPorts) {
         aiPolicy,
         minutes,
       }));
+    },
+
+    /** The files of "Explain your own code" for this interview (`ownCodeFiles`). Who as `revealLiveTask`. */
+    async listOwnCode(ctx: WorkspaceContext, interviewId: string): Promise<OwnCodeFile[]> {
+      return ownCodeFiles(ctx, await scorecardHolder(ports, ctx, interviewId));
     },
 
     /** Saves the guide's task on a competency of the interview to the workspace library, as the preview shows it. */
@@ -525,6 +566,8 @@ export type TaskPage = Omit<TaskSnapshot, 'scenario'> & {
   disclosure: string;
   /** A multiple-choice warm-up's options, once the time box runs (AIV-P2-102); null for a written task. */
   options: string[] | null;
+  /** The candidate's own lines to explain, once the time box runs (AIV-P2-103): the path they supplied, no repository. */
+  code: Omit<OwnCode, 'itemId'> | null;
   /** The AI helper's prompts and replies so far, on an AI-allowed task once opened (AIV-P2-056); else none. */
   assistant: { prompt: string; reply: string }[];
   /** The attempt's AI allowance is used (`allowanceUsed`): the helper says so and makes no call. */
@@ -539,6 +582,8 @@ export type AssistResult =
   | { status: 'answered' | 'allowance_used' | 'unavailable'; page: TaskPage }
   | { status: 'refused' }
   | { status: 'gone' };
+
+const codeOf = ({ path, startLine, endLine, excerpt }: OwnCode) => ({ path, startLine, endLine, excerpt });
 
 /** Whether the AI helper is offered (AIV-P2-056): an AI-allowed task whose time box runs. */
 const helped = (attempt: LiveTaskAttempt) => attempt.aiPolicy === 'allowed_with_disclosure' && !!attempt.openedAt;
@@ -605,6 +650,7 @@ export function taskLinkUseCases(p: TaskLinkPorts, via: 'task' | 'page' = 'task'
     // SAFETY: the task is shown only once its clock runs, so the time taken cannot start after it was read.
     scenario: attempt.openedAt ? attempt.scenario : null,
     options: attempt.openedAt ? attempt.options : null,
+    code: attempt.openedAt && attempt.code ? codeOf(attempt.code) : null,
     aiPolicy: attempt.aiPolicy,
     minutes: attempt.minutes,
     extraMinutes: attempt.extraMinutes,

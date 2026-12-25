@@ -161,7 +161,8 @@ export function createInterviews(
           Ports,
           'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
         > &
-        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> & {
+        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
+        Pick<LiveTaskPorts, 'ownCode'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
             ai: Pick<AiClient, 'generateStructured'>;
@@ -236,6 +237,7 @@ export function createInterviews(
       ...(decisions?.variants && {
         draftVariant: variantDrafter(decisions.variants.ai, decisions.variants.identifiersOf),
       }),
+      ...(decisions?.ownCode && { ownCode: decisions.ownCode }),
     }),
     ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),

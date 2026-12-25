@@ -7,6 +7,7 @@ import {
   type AnswerFormat,
   type LibraryTaskView,
   type LiveTaskView,
+  type OwnCodeFile,
   type TaskPage,
   type TaskVariant,
 } from '@credalent/interviews';
@@ -49,7 +50,10 @@ export type TaskResult = { status: 'open'; page: TaskPage } | { status: 'sent' |
 export type PollResult = { status: 'open'; page: TaskPage } | { status: 'none' | 'gone' | 'limited' | 'failed' };
 export type TaskLoad = { status: 'open'; page: TaskPage } | { status: 'gone' | 'limited' };
 
-export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, TaskPage, TaskVariant };
+export type { AiPolicy, AnswerFormat, LibraryTaskView, LiveTaskView, OwnCodeFile, TaskPage, TaskVariant };
+
+/** The lines of a file, as they are named: "eval/grader.py · lines 40–92". */
+export type CodeRange = NonNullable<LiveTaskView['code']>;
 
 /** The candidate page's model: the task, the answer being written, and what happened last. */
 export type TaskPageModel = {
@@ -88,12 +92,17 @@ export const minSec = (seconds: number) => ({ minutes: Math.floor(seconds / 60),
 export const previewSchema = revealInputSchema.pick({ title: true, aiPolicy: true, minutes: true, options: true });
 export type Preview = z.infer<typeof previewSchema>;
 
-/** A task the interviewer may reveal: the guide's on a competency, or one from the library. */
+/** A task the interviewer may reveal: the guide's on a competency, one from the library, or the candidate's own code. */
 export type TaskSource =
-  { kind: 'guide'; competencyId: string } | { kind: 'library'; taskId: string; competencyId: string };
+  | { kind: 'guide'; competencyId: string }
+  | { kind: 'library'; taskId: string; competencyId: string }
+  | { kind: 'explain_own_code'; itemId: string; finding: number; competencyId: string };
 
 /** A task shown in the preview card: exactly what the candidate will see, bar the time left and the answer box. */
-export type Candidate = Preview & { source: TaskSource; scenario: string };
+export type Candidate = Preview & { source: TaskSource; scenario: string; code?: TaskPage['code'] };
+
+/** The suggested time to explain a file (AIV-P2-103); the interviewer may change it in the preview. */
+export const OWN_CODE_MINUTES = 5;
 
 /**
  * A multiple-choice warm-up's options, one per line (AIV-P2-102); undefined for a written task. More or fewer than 2 to 6
@@ -151,6 +160,8 @@ export type LiveTaskModel = {
   preview: Candidate | null;
   /** "Pick from library"'s list once asked for; null before. */
   library: LibraryTaskView[] | null;
+  /** "Explain your own code"'s files once asked for (AIV-P2-103); null before. */
+  ownCode: OwnCodeFile[] | null;
   error: PanelError | null;
   /** The last revealed task's link, shown once to paste into the call's chat, and whether it was copied. */
   link: { url: string; copied: boolean } | null;
@@ -165,6 +176,9 @@ export type LiveTaskModel = {
   onOptions: (text: string) => void;
   optionsText: string;
   onUse: (task: LibraryTaskView) => void;
+  onOwnCode: () => Promise<void>;
+  /** `title`: the task's title in the page's language, which the interviewer may change in the preview. */
+  onExplain: (file: OwnCodeFile, title: string) => void;
   onChange: (patch: Partial<Preview>) => void;
   onCancel: () => void;
   onConfirm: () => Promise<boolean>;

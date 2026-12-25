@@ -5,6 +5,7 @@ import {
   taskPath,
   type LibraryTaskView,
   type LiveTaskView,
+  type OwnCodeFile,
   type TaskVariant,
 } from '@credalent/interviews';
 import { log } from '@credalent/observability';
@@ -113,6 +114,13 @@ export async function taskLibrary(
   return run('read live task library', async (ctx) => ({
     library: await getInterviews().listTaskLibrary(ctx, id.data),
   }));
+}
+
+/** "Explain your own code" (AIV-P2-103): the lines of the candidate's own files this interview's evidence cites. */
+export async function ownCodeFiles(interviewId: unknown): Promise<{ files: OwnCodeFile[] } | { error: PanelError }> {
+  const id = z.uuid().safeParse(interviewId);
+  if (!id.success) notFound();
+  return run('read own code files', async (ctx) => ({ files: await getInterviews().listOwnCode(ctx, id.data) }));
 }
 
 /** "Save to library": the guide's task as the preview shows it. */

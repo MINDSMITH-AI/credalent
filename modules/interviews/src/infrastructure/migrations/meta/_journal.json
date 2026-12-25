@@ -232,6 +232,13 @@
       "when": 1797547321942,
       "tag": "0032_purple_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798234763937,
+      "tag": "0033_blue_amazoness",
+      "breakpoints": true
     }
   ]
 }

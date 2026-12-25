@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => ({
   guide: vi.fn(),
   evidence: vi.fn(async () => []),
   cancel: vi.fn(),
+  code: vi.fn(async (): Promise<object[]> => []),
   outbound: true,
 }));
 vi.mock('@credalent/interviews/composition', () => ({
@@ -20,7 +21,9 @@ vi.mock('@credalent/intake/composition', () => ({ applicationStages: vi.fn(), fi
 vi.mock('./assessment', () => ({
   getAssessment: () => ({ getLatestAssessment: fake.latest, getSuggestedQuestions: fake.questions }),
 }));
-vi.mock('./evidence', () => ({ getEvidence: () => ({ listEvidenceForCandidate: fake.evidence }) }));
+vi.mock('./evidence', () => ({
+  getEvidence: () => ({ listEvidenceForCandidate: fake.evidence, listCreditedCode: fake.code }),
+}));
 vi.mock('./jobs', () => ({ getApprovedRubricReads: () => ({ approvedRubric: vi.fn() }), getJobs: vi.fn() }));
 vi.mock('./workspace', () => ({ getWorkspaces: vi.fn() }));
 vi.mock('./notifications', () => ({
@@ -50,6 +53,9 @@ describe('suggestedQuestions and cancelReminder, ports of the scorecard submit',
   const cancelReminder = fake.create.mock.calls[0]?.[5]?.cancelReminder as (
     ...args: [WorkspaceContext, string]
   ) => Promise<void>;
+  const ownCode = fake.create.mock.calls[0]?.[5]?.ownCode as (
+    ...args: [WorkspaceContext, string, string]
+  ) => Promise<{ question: string }[]>;
   fake.questions.mockResolvedValue(stored);
   fake.guide.mockResolvedValue(null);
 
@@ -94,6 +100,27 @@ describe('suggestedQuestions and cancelReminder, ports of the scorecard submit',
       gaps: [{ competencyId: RETRIEVAL, questions: [{ text: 'Why sleep?', citations: [], code }] }],
     });
     expect(await suggestedQuestions(ctx, 'p1', 'j1', 'v2', 'i1')).toEqual(new Map([[RETRIEVAL, []]]));
+  });
+
+  // AIV-P2-103: each of the candidate's own files comes with the question suggested for its lines, else a plain one.
+  it('ownCode asks the suggested question about the lines it cites, and a plain one about the others', async () => {
+    expect(await ownCode(ctx, 'p1', 'j1')).toEqual([]);
+    const lines = { sourceId: 's1', path: 'eval/grader.py', commitSha: 'a1b2c3d', startLine: 40, endLine: 92 };
+    fake.code.mockResolvedValueOnce([
+      { ...lines, competencyId: RETRIEVAL },
+      { ...lines, competencyId: RETRIEVAL, path: 'eval/run.py' },
+    ]);
+    fake.questions.mockResolvedValueOnce({
+      ...stored,
+      gaps: [
+        { competencyId: RETRIEVAL, questions: [{ text: 'Why does it round here?', citations: [], code: [lines] }] },
+      ],
+    });
+    expect((await ownCode(ctx, 'p1', 'j1')).map((f) => f.question)).toEqual([
+      'Why does it round here?',
+      'Walk me through this code: what does it do, and why did you write it this way?',
+    ]);
+    expect(fake.code).toHaveBeenLastCalledWith(ctx, 'p1', 'j1');
   });
 
   // SAFETY: mutation check: cancelReminder did nothing in server/interviews.ts -> this test failed

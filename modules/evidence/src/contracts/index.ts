@@ -2,11 +2,11 @@ export { groupOrigins } from '../domain/fingerprint.ts';
 export { README_LIMIT } from '../domain/repository.ts';
 export { legacyScanCredit, LEVEL_CAP } from '../domain/mapping.ts';
 // The only public surface of @credalent/evidence (ADR-002).
-import type { CodeReadingView } from '../application/codeReading.ts';
+import type { CodeReadingView, CreditedCode } from '../application/codeReading.ts';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-export type { CodeReadingView };
+export type { CodeReadingView, CreditedCode };
 export { CODE_READING_SPAN, type CodeFinding, type CodeReadingStatus } from '../domain/codeReading.ts';
 import type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
@@ -565,6 +565,12 @@ export interface EvidenceContract {
    * it changes no score, stage, rank or visibility.
    */
   listCodeReadings(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CodeReadingView[]>;
+  /**
+   * The lines of the candidate's own files their evidence for the job cites (AIV-P2-103), from the stored readings: only
+   * repositories the authorship check credits to them, and only excerpts that still hold every line of their range.
+   * `candidate.view` on the job, as `listCodeReadings`.
+   */
+  listCreditedCode(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CreditedCode[]>;
   listAuthorshipChecks(
     ctx: WorkspaceContext,
     jobId: string,

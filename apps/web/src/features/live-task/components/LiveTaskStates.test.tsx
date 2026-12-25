@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { LiveTaskModel, TaskPage as TaskPageData, TaskPageModel } from '../domain/liveTask.ts';
 import { LiveTaskPanel } from './LiveTaskPanel.tsx';
 import { TaskPage } from './TaskPage.tsx';
@@ -24,6 +24,7 @@ const page: TaskPageData = {
   title: 'Fix the decline mix',
   scenario: 'Declines rose 4 points last week on one issuer.',
   options: null,
+  code: null,
   aiPolicy: 'allowed_with_disclosure',
   minutes: 10,
   extraMinutes: 0,
@@ -86,6 +87,7 @@ const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {})
     source: { kind: 'guide', competencyId: 'c1' },
   },
   library: null,
+  ownCode: null,
   error,
   link: null,
   saved: false,
@@ -95,6 +97,8 @@ const panel = (error: LiveTaskModel['error'], over: Partial<LiveTaskModel> = {})
   onReveal: noop,
   onPick: async () => {},
   onUse: noop,
+  onOwnCode: async () => {},
+  onExplain: noop,
   onChange: noop,
   onCancel: noop,
   onConfirm: async () => true,
@@ -178,6 +182,7 @@ describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
       answer: 'Check the issuer mix first',
       answerFormat: 'text' as const,
       disclosure: '',
+      code: null,
       prompts: [],
     };
     wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, tasks: [task] })} />);
@@ -195,5 +200,88 @@ describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
     expect(screen.getByRole('radio', { name: 'Check the issuer mix first' })).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByText('A warm-up question. It is not counted in your assessment.')).toBeTruthy();
+  });
+});
+
+// AIV-P2-103: the candidate explains their own lines. The server proves which lines it offers and stores
+// (tests/integration/src/submit-scorecard.test.ts).
+describe('Explain your own code', () => {
+  const code = { path: 'eval/grader.py', startLine: 40, endLine: 42, excerpt: 'def grade(a):\n\n    return a.score' };
+  const question = 'Why does the grader read the score here?';
+  const file = { ...code, itemId: 'item-1', finding: 0, competencyId: 'c1', question };
+
+  it('Scenario: Send a file: lists each cited file with its lines, competency and question, and previews the one chosen', () => {
+    const onExplain = vi.fn();
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, ownCode: [file], onExplain })} />);
+    const list = within(screen.getByRole('region', { name: 'The candidate’s own files their evidence cites' }));
+    expect(list.getByText(question)).toBeTruthy();
+    expect(list.getByText('Probes Debugging')).toBeTruthy();
+    fireEvent.click(list.getByRole('button', { name: 'Preview task: eval/grader.py · lines 40–42' }));
+    expect(onExplain).toHaveBeenCalledExactlyOnceWith(file, 'Explain your own code');
+  });
+
+  it('says so when the evidence cites no credited file', () => {
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, ownCode: [] })} />);
+    expect(screen.getByText(/cites no lines from a repository credited to the candidate/)).toBeTruthy();
+  });
+
+  it('the preview shows the lines and "Send to candidate", with no variant, library or warm-up controls', () => {
+    const preview = {
+      title: 'Explain your own code',
+      aiPolicy: 'not_allowed' as const,
+      minutes: 5,
+      scenario: question,
+      code,
+      source: { kind: 'explain_own_code' as const, itemId: 'item-1', finding: 0, competencyId: 'c1' },
+    };
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview })} />);
+    expect(screen.getByRole('region', { name: 'eval/grader.py · lines 40–42' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send to candidate' })).toBeTruthy();
+    for (const name of ['Save to library', 'Make a variant for this candidate'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Multiple-choice warm-up (optional)' })).toBeNull();
+  });
+
+  it('Scenario: The candidate reads the lines, numbered and read-only, in a named keyboard stop, from the page’s own data', () => {
+    const fetched = vi.spyOn(globalThis, 'fetch');
+    const { container } = wrap(
+      <TaskPage model={taskModel({ page: { ...page, scenario: question, code, aiPolicy: 'not_allowed' } })} />,
+    );
+    expect(screen.getByText(question)).toBeTruthy();
+    const block = screen.getByRole('region', { name: 'eval/grader.py · lines 40–42' });
+    expect(block.tabIndex).toBe(0);
+    expect(block.textContent).toBe('40def grade(a):\n41\n42    return a.score\n');
+    expect(block.querySelector('input, textarea, button, a, [contenteditable]')).toBeNull();
+    // SAFETY: the lines come from Credalent's stored evidence: no link or request leaves the page, no repository named.
+    expect(container.querySelector('a, img, iframe, script')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/github/i);
+    expect(fetched).not.toHaveBeenCalled();
+    fetched.mockRestore();
+    // The answer is optional, and says so.
+    expect(screen.getByRole('textbox', { name: 'Your answer' }).getAttribute('aria-describedby')).toBeTruthy();
+    expect(screen.getByText(/Optional: you can explain it aloud in the call instead\./)).toBeTruthy();
+  });
+
+  it('the sent task names its lines on the interviewer’s panel', () => {
+    const task = {
+      id: 't1',
+      competencyId: 'c1',
+      title: 'Explain your own code',
+      scenario: question,
+      aiPolicy: 'not_allowed' as const,
+      minutes: 5,
+      status: 'revealed' as const,
+      seconds: null,
+      extraMinutes: 0,
+      warmUp: false,
+      timeRequested: false,
+      answer: null,
+      answerFormat: 'text' as const,
+      disclosure: null,
+      code: { path: 'eval/grader.py', startLine: 40, endLine: 42 },
+      prompts: [],
+    };
+    wrap(<LiveTaskPanel model={panel(null, { mode: 'send', preview: null, tasks: [task] })} />);
+    expect(screen.getByText('eval/grader.py · lines 40–42')).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
 import {
+  OWN_CODE_MINUTES,
   POLL_MS,
   parseOptions,
   type Candidate,
@@ -9,6 +10,7 @@ import {
   type LiveTaskModel,
   type LiveTaskPanelData,
   type LiveTaskView,
+  type OwnCodeFile,
   type PanelError,
   type Preview,
   type TaskVariant,
@@ -17,6 +19,7 @@ import {
   closeTask,
   draftVariant,
   extendTask,
+  ownCodeFiles,
   refreshTasks,
   revealTask,
   saveToLibrary,
@@ -26,9 +29,13 @@ import {
 
 const OPEN: readonly LiveTaskView['status'][] = ['revealed', 'opened'];
 
-/** The source as the server takes it: a library task by its id only. */
+/** The source as the server takes it: a library task by its id only, own code by its evidence item. */
 const sourceOf = ({ source }: Candidate) =>
-  source.kind === 'guide' ? source : { kind: 'library' as const, taskId: source.taskId };
+  source.kind === 'guide'
+    ? source
+    : source.kind === 'library'
+      ? { kind: source.kind, taskId: source.taskId }
+      : { kind: source.kind, itemId: source.itemId, finding: source.finding };
 
 /**
  * The interviewer's live task panel (AIV-P2-055): preview a guide or library task, reveal it and copy its link, then
@@ -42,6 +49,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
   const [tasks, setTasks] = useState(data.tasks);
   const [preview, setPreview] = useState<Candidate | null>(null);
   const [library, setLibrary] = useState<LibraryTaskView[] | null>(null);
+  const [ownCode, setOwnCode] = useState<OwnCodeFile[] | null>(null);
   const [error, setError] = useState<PanelError | null>(null);
   const [link, setLink] = useState<{ url: string; copied: boolean } | null>(null);
   const [saved, setSaved] = useState(false);
@@ -106,6 +114,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
     tasks,
     preview,
     library,
+    ownCode,
     error,
     link,
     saved,
@@ -125,6 +134,19 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
       const { id, competencyId, ...shown } = task;
       show({ ...shown, source: { kind: 'library', taskId: id, competencyId } });
     },
+    onOwnCode: async () => {
+      const outcome = await act(() => ownCodeFiles(interviewId));
+      if (outcome) setOwnCode(outcome.files);
+    },
+    onExplain: ({ itemId, finding, competencyId, question, ...code }, title) =>
+      show({
+        title,
+        scenario: question,
+        aiPolicy: 'not_allowed',
+        minutes: OWN_CODE_MINUTES,
+        code,
+        source: { kind: 'explain_own_code', itemId, finding, competencyId },
+      }),
     onChange: (patch: Partial<Preview>) => setPreview((current) => current && { ...current, ...patch }),
     onCancel: () => {
       setPreview(null);
@@ -141,6 +163,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
         setPreview(null);
         setVariant(null);
         setLibrary(null);
+        setOwnCode(null);
         return true;
       }
       const outcome = await act(() => revealTask(posted(preview, variant)));
@@ -155,6 +178,7 @@ export function useLiveTaskController(data: LiveTaskPanelData): LiveTaskModel {
       setPreview(null);
       setVariant(null);
       setLibrary(null);
+      setOwnCode(null);
       return true;
     },
     onSaveToLibrary: async () => {
