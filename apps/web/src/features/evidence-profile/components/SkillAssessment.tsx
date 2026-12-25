@@ -1,5 +1,7 @@
 'use client';
-// AIV-P1-563 adds the independent skill score below R-Candidate's fit, with links to its evidence cards.
+// AIV-P1-563 adds the independent skill score below R-Candidate's fit, with links to its evidence cards. AIV-P1-564
+// adds each skill's gap state and its ask. Deviation: the button names the skill ("Ask for: show work with X"), not
+// its expected evidence, whose level description is a sentence too long for a button; the preview's message has it.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, ScoreWithUncertainty, StatusBadge, ValueBasis } from '@credalent/ui';
 import { evidenceAnchor, type ProfileData } from '../domain/profile.ts';

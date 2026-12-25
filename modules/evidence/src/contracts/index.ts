@@ -677,18 +677,6 @@ export interface EvidenceContract {
    */
   getLinkRead(ctx: WorkspaceContext, sourceId: string): Promise<LinkReadView | null>;
   /**
-   * A draft evidence request naming the candidate's open claims for the job (items resting on "Claim awaiting
-   * validation" or "To check in interview") or, with none, a competency ask for each competency of the approved rubric
-   * nothing on file speaks to (AIV-P1-466); and, when the CV lists a GitHub profile Credalent could not read, one
-   * listed-profile item (AIV-P1-210), with the default follow-up policy (after 2 days, at most twice). With
-   * `competencyId` (AIV-P1-455) it asks for that competency unless a claim already does, joining the open draft
-   * (audited `evidence_request.edited`) or returning a sent request unchanged. Audited. Admins and recruiters. Throws
-   * `EvidenceError` (`link_not_requestable`, `not_on_rubric`, `nothing_to_request` "Nothing rests on a claim for this job", `open_request`,
-   * `not_assessed` for someone held, AIV-P2-160) and creates nothing. With `questionsOnly` (AIV-P2-163) it returns the
-   * open request or makes an empty draft for the recruiter's own questions and the "Practical facts" block, also for
-   * someone held, since nothing in it scores.
-   */
-  /**
    * The drafts of one confirmed preview (AIV-P2-119, AIV-P1-564): a request per candidate naming exactly these
    * competencies and required skills, audited last; a skill already asked is never asked again. Skipped: held, an open
    * request, nothing left to ask. Sends nothing. Admins and recruiters.
@@ -703,6 +691,18 @@ export interface EvidenceContract {
   }>;
   /** The skills already asked of these candidates for the job (AIV-P1-564). `candidate.view` on the job. */
   listSkillAsks(ctx: WorkspaceContext, jobId: string, candidateIds: readonly string[]): Promise<AskedSkill[]>;
+  /**
+   * A draft evidence request naming the candidate's open claims for the job (items resting on "Claim awaiting
+   * validation" or "To check in interview") or, with none, a competency ask for each competency of the approved rubric
+   * nothing on file speaks to (AIV-P1-466); and, when the CV lists a GitHub profile Credalent could not read, one
+   * listed-profile item (AIV-P1-210), with the default follow-up policy (after 2 days, at most twice). With
+   * `competencyId` (AIV-P1-455) it asks for that competency unless a claim already does, joining the open draft
+   * (audited `evidence_request.edited`) or returning a sent request unchanged. Audited. Admins and recruiters. Throws
+   * `EvidenceError` (`link_not_requestable`, `not_on_rubric`, `nothing_to_request` "Nothing rests on a claim for this job", `open_request`,
+   * `not_assessed` for someone held, AIV-P2-160) and creates nothing. With `questionsOnly` (AIV-P2-163) it returns the
+   * open request or makes an empty draft for the recruiter's own questions and the "Practical facts" block, also for
+   * someone held, since nothing in it scores.
+   */
   createDraftRequest(
     ctx: WorkspaceContext,
     input: {

@@ -41,8 +41,10 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
     return (
       <span className="flex flex-wrap items-start gap-x-2">
         <span className="min-w-0 flex-1">
-          {item.kind === 'ask' && !item.worded && item.name ? t('askOf', { name: item.name, text }) : text}
+          {/* An item asking only for skills has no text of its own. */}
+          {text && (item.kind === 'ask' && !item.worded && item.name ? t('askOf', { name: item.name, text }) : text)}
           {item.worded && <span className="ms-2 text-meta text-text-2">{t('worded')}</span>}
+          {item.skills && <span className="block">{t('skills', { names: item.skills.join(', ') })}</span>}
         </span>
         <IconButton
           variant="ghost"

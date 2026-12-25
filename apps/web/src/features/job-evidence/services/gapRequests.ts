@@ -73,9 +73,12 @@ const draft = workspaceAction(
   async (ctx, { jobId, picks }: DraftInput): Promise<DraftOutcome> => {
     // Read before the drafts, so their audit entries stay the transaction's last statements (AGENTS.md 3.6).
     const names = await askable(ctx, jobId);
-    const { drafted } = await getEvidence().createDraftRequests(ctx, jobId, picks);
-    if (drafted.length === 0) return { status: 'nothing' };
-    return { status: 'drafted', candidates: drafted.map((id) => ({ candidateId: id, name: names.get(id) ?? null })) };
+    const { drafted, skipped } = await getEvidence().createDraftRequests(ctx, jobId, picks);
+    return {
+      status: 'drafted',
+      candidates: drafted.map((id) => ({ candidateId: id, name: names.get(id) ?? null })),
+      skipped: skipped.map(({ candidateId, reason }) => ({ name: names.get(candidateId) ?? null, reason })),
+    };
   },
   { input: draftInput },
 );

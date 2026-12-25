@@ -274,6 +274,32 @@ describe('Feature: Draft evidence requests for every unmet mandatory competency 
     ]);
   });
 
+  it('Scenario: A hiring owner granted another job reads nothing of the asks', async () => {
+    const other = await as((ctx) =>
+      jobs.createJob(ctx, {
+        title: 'Data Engineer',
+        jobType: 'ai_llm_engineering',
+        hiringOwnerUserId: null,
+        description: 'Data Engineer, synthetic demo job.',
+        synthetic: true,
+      }),
+    );
+    const { personId } = await as((ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: other.id,
+        person: {
+          displayName: 'Daniel Novak',
+          identifiers: [{ type: 'email', value: 'daniel.novak@example.com' }],
+          synthetic: true,
+        },
+        source: 'linkedin',
+      }),
+    );
+    await expect(as((ctx) => evidence.listSkillAsks(ctx, other.id, [personId]), HASSAN)).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
   it('Scenario: Another workspace sees none of it, even with the repository filter removed', async () => {
     expect(await count('request_item')).toBeGreaterThan(0);
     expect(await count('request_item', w2)).toBe(0);

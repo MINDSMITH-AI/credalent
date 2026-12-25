@@ -7961,6 +7961,13 @@
     "gaps": {
       "open": "Draft requests for the gaps that matter most",
       "allMet": "Every candidate meets the mandatory competencies.",
+      "unassessed": "No candidate is assessed yet.",
+      "later": "Not in this preview: ask them in the next one.",
+      "skipped": {
+        "open_request": "Not drafted: {name} already has an open request for this job.",
+        "not_assessed": "Not drafted: {name} is not fully assessed yet.",
+        "nothing_to_request": "Not drafted: there is nothing left to ask {name}."
+      },
       "title": "Preview: evidence requests to {count, plural, one {# person} other {# people}}",
       "confirm": "{count, plural, one {Draft # request} other {Draft # requests}}",
       "pending": "Drafting…",
@@ -8276,7 +8283,7 @@
       "leaveOut": "Untick the repository to leave it out. The claims are sent either way.",
       "confirmLogin": "Prove your GitHub account",
       "link": "Send the work behind this link, or a link we can open",
-      "nothingOnFile": "Nothing is on file for {competency} yet: {expected}",
+      "nothingOnFile": "We would like to see work for {competency}: {expected}",
       "thisCompetency": "this competency",
       "none": "Nothing about their work: only your own questions and the practical facts below."
     },
@@ -8372,7 +8379,8 @@
     "form": {
       "items": {
         "quoted": "“{text}”",
-        "askOf": "Nothing is on file for {name} yet: {text}",
+        "skills": "Asks to see: {names}",
+        "askOf": "We would like to see work for {name}: {text}",
         "worded": "Reworded by you",
         "edit": "Edit wording",
         "editOf": "Edit the wording of item {n}",
@@ -8605,7 +8613,7 @@
       "failed": "That did not go through. Try again in a moment."
     },
     "askedFor": "What would show it:",
-    "askGuidance": "Nothing you sent us shows this yet. A link to work that does, a sample of it, or a short note on how you did it.",
+    "askGuidance": "A link to work that shows this, a sample of it, or a short note on how you did it.",
     "drop": "Or drop a file",
     "noPenaltyLead": "Choosing not to share costs you nothing.",
     "noPenalty": "How your work is read stays as it is. The interviewer may ask about it instead.",

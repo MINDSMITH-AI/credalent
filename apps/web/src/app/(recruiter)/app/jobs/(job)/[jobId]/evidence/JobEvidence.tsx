@@ -60,7 +60,7 @@ export function JobEvidence({
         view={view}
         // The next step (AIV-P1-278): the first of those with nothing backed, as many as one preview takes. shortcut: at
         // most MAX_REQUEST at a time, as one send takes.
-        gaps={canRequest ? <GapRequests view={gaps} disabled={!data.gaps} /> : undefined}
+        gaps={canRequest ? <GapRequests view={gaps} reach={data.gaps} /> : undefined}
         onRequestUnbacked={canRequest ? () => open(nothingBacked(data.rows).slice(0, MAX_REQUEST)) : undefined}
         // The chosen candidate's "Request evidence" or "View draft": that candidate's own draft, in the same preview.
         onRequestRow={canRequest ? (row) => open([row]) : undefined}

@@ -263,9 +263,14 @@ test.describe('Gaps by skill', () => {
           });
           if (i === 0) {
             priya = personId;
+            const claim = item(personId, rubric.competencies[0]?.id ?? '', 'claim', 'Vector search');
             await evidence.recordEvidence(ctx, {
-              ...item(personId, rubric.competencies[0]?.id ?? '', 'claim', 'Vector search'),
-              candidateId: personId,
+              ...claim,
+              // `item` links the file's first job; this claim is on this describe's.
+              items: claim.items.map((line) => ({
+                ...line,
+                competencies: (line.competencies ?? []).map((c) => ({ ...c, jobId: job.id })),
+              })),
             });
           }
           await assessment.assessCandidate(ctx, {

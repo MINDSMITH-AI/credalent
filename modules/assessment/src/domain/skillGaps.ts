@@ -27,17 +27,17 @@ export function skillGapState(
   asked?: { state: AskedState; assessed: boolean },
 ): SkillGapState {
   if (row.contradicted) return 'contradicted';
-  if (row.level !== null)
-    return row.citations.some((c) => c.backed && c.provenance === 'corroborated') ? 'verified' : 'supported';
+  const { level } = row;
+  if (level !== null)
+    // Verified only when a second source confirms the level shown, not a lower one (AGENTS.md 1.6).
+    return row.citations.some((c) => c.backed && c.provenance === 'corroborated' && c.level >= level)
+      ? 'verified'
+      : 'supported';
   if (asked?.state === 'submitted' && !asked.assessed) return 'submitted';
   if (asked?.state === 'requested') return 'requested';
   if (row.claimed) return 'claimed';
   return row.evidenceCount > 0 || row.unresolved || asked ? 'insufficient' : 'not_mentioned';
 }
-
-/** The proven level against the one the job needs; null with nothing proven (which is "Unverified", never "lacks"). */
-export const againstLevel = (row: Pick<SkillRow, 'level' | 'required'>) =>
-  row.level === null ? null : row.level < row.required ? 'below' : row.level === row.required ? 'meets' : 'exceeds';
 
 /** A skill still to ask or probe: nothing proven at the needed level, or evidence that disagrees. */
 export const isSkillGap = (row: Pick<SkillRow, 'level' | 'required' | 'contradicted'>) =>

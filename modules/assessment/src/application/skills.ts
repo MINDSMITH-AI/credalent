@@ -10,7 +10,7 @@ import {
 } from '@credalent/ai';
 import { README_LIMIT, groupOrigins, LEVEL_CAP, type EvidenceItemView } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
-import { resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
+import { contradictedSkills, resolveSkill, scoreSkills, skillId, type SkillFinding } from '../domain/skills.ts';
 import type { FirstPassRubric } from './firstPass.ts';
 import type { WorkerPorts } from './worker.ts';
 
@@ -28,14 +28,7 @@ export async function assessSkills(
   const disputed = new Set(
     evidence.filter((i) => i.openContradiction || i.provenance === 'contradictory').map((i) => i.sourceId),
   );
-  // Skills a disputed source names (AIV-P1-564). shortcut: a disputed source that shows a skill without naming it is
-  // not marked; carry its mapping if pilot reviewers miss a conflict.
-  const contradicted = new Set<string>();
-  for (const i of evidence.filter((e) => disputed.has(e.sourceId))) {
-    const text = ` ${normaliseAlias(i.excerpt)} `;
-    for (const s of skills)
-      if ([s.name, ...s.aliases].some((n) => text.includes(` ${normaliseAlias(n)} `))) contradicted.add(skillId(s));
-  }
+  const contradicted = contradictedSkills(evidence, skills);
   const items = evidence.filter(
     (i) =>
       i.workspaceId === workspaceId &&

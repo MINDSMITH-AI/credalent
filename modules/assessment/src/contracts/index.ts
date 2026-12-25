@@ -97,7 +97,7 @@ export interface QualitySignals {
  * the workspace id never comes from client input (ADR-005). Refusals throw `ForbiddenError`.
  */
 export type { SkillScore } from '../domain/skills.ts';
-export { againstLevel, isSkillGap, SKILL_GAP_STATES, skillGapState } from '../domain/skillGaps.ts';
+export { isSkillGap, skillGapState } from '../domain/skillGaps.ts';
 export type { AskedState, SkillGapState, SkillRow } from '../domain/skillGaps.ts';
 export interface AssessmentContract {
   /**

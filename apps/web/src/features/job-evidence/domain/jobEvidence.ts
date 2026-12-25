@@ -48,8 +48,11 @@ export type JobEvidenceData =
       columns: EvidenceColumn[];
       rows: EvidenceRow[];
       requests: boolean;
-      /** Someone is below a mandatory competency or skill (AIV-P2-119): there is someone the gap preview can list. */
-      gaps: boolean;
+      /**
+       * Whether the gap preview has anyone to list (AIV-P2-119): `ask` someone is below a mandatory competency or
+       * skill, `met` everyone assessed meets them, `unassessed` nobody is assessed yet.
+       */
+      gaps: 'ask' | 'met' | 'unassessed';
       /** "3 of 4 read against the 8 competencies · 1 could not be read" (AIV-P1-468, `readTally`). */
       read: ReadTally;
     };

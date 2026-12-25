@@ -71,6 +71,8 @@ export type RequestItemView = {
   worded: boolean;
   /** What the upload page asks this item to be shown with (AIV-P1-561). */
   asksFor?: AsksFor;
+  /** The skills it asks to be shown (AIV-P1-564), by name; the upload page lists them under the item. */
+  skills?: string[];
 };
 
 /** One candidate's draft as the server hands it to the browser. */

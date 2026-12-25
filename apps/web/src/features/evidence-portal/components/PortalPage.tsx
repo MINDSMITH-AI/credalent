@@ -259,8 +259,8 @@ export function PortalPage({
                 named,
                 firstName,
                 count: page.items.length + (page.confirmLogin ? 1 : 0),
-                // Only competency asks (AIV-P1-466): nothing here is something she told us.
-                told: page.items.every((item) => item.ask || item.link) ? 'no' : 'yes',
+                // Any competency or skill ask (AIV-P1-466, AIV-P1-564): not everything here is something she told us.
+                told: page.items.some((item) => item.ask) || page.items.every((item) => item.link) ? 'no' : 'yes',
               })}
         </Heading>
         <p className="max-w-[62ch] text-lead leading-6 text-text-2">

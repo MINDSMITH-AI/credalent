@@ -3,6 +3,7 @@
 import type { SkillRow } from '@credalent/assessment';
 import type { AskedSkill } from '@credalent/evidence';
 import { z } from 'zod';
+import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
 
 export type Ask = { id: string; name: string };
 
@@ -83,13 +84,16 @@ export const draftInput = z.object({
       }),
     )
     .min(1)
-    .max(50),
+    .max(MAX_REQUEST),
 });
 export type DraftInput = z.infer<typeof draftInput>;
 
 export type GapPreview = { status: 'ready'; people: GapPerson[] } | { status: 'failed' };
+/** Someone confirmed but not drafted for, with why: something changed after the preview opened. */
+export type Skipped = { name: string | null; reason: 'not_assessed' | 'open_request' | 'nothing_to_request' };
 export type DraftOutcome =
-  { status: 'drafted'; candidates: { candidateId: string; name: string | null }[] } | { status: 'nothing' | 'failed' };
+  | { status: 'drafted'; candidates: { candidateId: string; name: string | null }[]; skipped: Skipped[] }
+  | { status: 'failed' };
 
 /** A tick's key: one ask of one person. */
 export const pickKey = (candidateId: string, kind: 'competency' | 'skill', id: string) =>
@@ -121,6 +125,10 @@ export type GapRequestsView = {
   unticked: ReadonlySet<string>;
   /** How many people the ticked asks go to, at most one send's. */
   count: number;
+  /** Ticked, but past one send's most: they wait for a later preview. */
+  later: ReadonlySet<string>;
+  /** Who the last confirm did not draft for, and why. */
+  skipped: Skipped[];
   onOpen: () => void;
   onToggle: (key: string) => void;
   onConfirm: () => Promise<void>;

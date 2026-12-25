@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { againstLevel, isSkillGap, skillGapState, type SkillRow } from './skillGaps.ts';
+import { isSkillGap, skillGapState, type SkillRow } from './skillGaps.ts';
 
 const citation = (over: Partial<SkillRow['citations'][number]> = {}): SkillRow['citations'][number] => ({
   itemId: 'i1',
@@ -33,14 +33,15 @@ describe('Feature: Skill-level decision intelligence', () => {
     expect(skillGapState(skill, asked)).toBe(state);
   });
 
-  it('Scenario: against the required level, and nothing proven is never a level', () => {
-    expect(([null, 3, 4, 5] as const).map((level) => againstLevel({ level, required: 4 }))).toEqual([
-      null,
-      'below',
-      'meets',
-      'exceeds',
-    ]);
+  // SAFETY: mutation check: dropped `c.level >= level` in skillGapState -> this test failed
+  it('is not verified when the second source confirms only a lower level (AGENTS.md 1.6)', () => {
+    const citations = [citation({ level: 4 }), citation({ level: 2, provenance: 'corroborated' })];
+    expect(skillGapState(row({ level: 4, citations }))).toBe('supported');
+  });
+
+  it('Scenario: nothing proven, or below the need, or disputed, is still a gap', () => {
     expect(isSkillGap(row())).toBe(true);
+    expect(isSkillGap(row({ level: 3 }))).toBe(true);
     expect(isSkillGap(row({ level: 4 }))).toBe(false);
     expect(isSkillGap(row({ level: 4, contradicted: true }))).toBe(true);
   });

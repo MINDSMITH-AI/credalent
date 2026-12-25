@@ -59,6 +59,7 @@ describe('Feature: Draft evidence requests for every unmet mandatory competency 
     expect(await draftGapRequests({ jobId: JOB, picks })).toEqual({
       status: 'drafted',
       candidates: [{ candidateId: MARIA, name: 'Maria Santos' }],
+      skipped: [],
     });
     expect(fake.draft).toHaveBeenCalledExactlyOnceWith(expect.anything(), JOB, picks);
   });

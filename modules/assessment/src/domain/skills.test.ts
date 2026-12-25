@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { ApprovedSkill } from '@credalent/jobs';
-import { resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
+import { contradictedSkills, resolveSkill, weight, scoreSkills, type SkillFinding } from './skills.ts';
 
 const python: ApprovedSkill = {
   skillKey: 'python',
@@ -77,6 +77,18 @@ describe('Policy 3 skill assessment', () => {
     expect(scored?.rows.map((r) => [r.contradicted, r.level])).toEqual([
       [undefined, null],
       [true, null],
+    ]);
+  });
+  // SAFETY: mutation check: read every item, not only those with openContradiction -> this test failed
+  it('marks only the skills an openly contradicted line names, not its neighbours or a resolved one (AIV-P1-564)', () => {
+    const lines = [
+      { excerpt: 'Led a team of 12 engineers', openContradiction: true },
+      { excerpt: 'Python', openContradiction: false },
+      { excerpt: 'Docker, resolved by a person', provenance: 'contradictory' },
+    ];
+    expect([...contradictedSkills(lines, [python, docker])]).toEqual([]);
+    expect([...contradictedSkills([{ excerpt: 'Ran Docker', openContradiction: true }], [python, docker])]).toEqual([
+      'platform:docker',
     ]);
   });
   it('no requirements or no evidence has no invented score', () => {

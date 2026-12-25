@@ -7,21 +7,29 @@ import { Button, Checkbox, PreviewConfirmCard, StatusBadge } from '@credalent/ui
 import { useId } from 'react';
 import { pickKey, toDraft, type AskedLine, type GapPerson, type GapRequestsView } from '../domain/gaps.ts';
 
-/** `disabled`: nobody is below a mandatory need, said under the button. */
-export function GapRequests({ view, disabled }: { view: GapRequestsView; disabled: boolean }) {
+/** `reach`: whether there is anyone to ask; if not, why is said under the button. */
+export function GapRequests({ view, reach }: { view: GapRequestsView; reach: 'ask' | 'met' | 'unassessed' }) {
   const t = useTranslations('jobEvidence.gaps');
   const why = useId();
+  const disabled = reach !== 'ask';
   const people = view.preview?.status === 'ready' ? view.preview.people : [];
   return (
     <div className="flex flex-col items-end gap-1">
       <Button onClick={view.onOpen} disabled={disabled} aria-describedby={disabled ? why : undefined}>
         {t('open')}
       </Button>
-      {disabled && (
+      {reach !== 'ask' && (
         <p id={why} className="text-meta text-text-2">
-          {t('allMet')}
+          {t(reach === 'met' ? 'allMet' : 'unassessed')}
         </p>
       )}
+      <output className="block text-meta text-text-2 empty:hidden">
+        {view.skipped.map((s) => (
+          <span key={`${s.name} ${s.reason}`} className="block">
+            {t(`skipped.${s.reason}`, { name: s.name ?? t('unnamed') })}
+          </span>
+        ))}
+      </output>
       <PreviewConfirmCard
         open={view.open}
         onOpenChange={(next) => !next && view.onCancel()}
@@ -69,6 +77,7 @@ function Person({ person, view }: { person: GapPerson; view: GapRequestsView }) 
   return (
     <li className="flex flex-col gap-1 border-t border-border pt-3 first:border-t-0 first:pt-0">
       <p className="font-bold text-text">{name}</p>
+      {view.later.has(person.candidateId) && <p className="text-meta text-text-2">{t('later')}</p>}
       {person.open ? (
         <p>{t('openRequest', { name })}</p>
       ) : (

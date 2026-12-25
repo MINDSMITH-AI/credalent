@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
-import { picksOf, type GapPreview, type GapRequestsView } from '../domain/gaps.ts';
+import { picksOf, toDraft, type GapPreview, type GapRequestsView, type Skipped } from '../domain/gaps.ts';
 import * as actions from '../services/gapRequests.ts';
 
 /**
@@ -15,20 +15,33 @@ export function useGapRequestsController(
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<GapPreview | null>(null);
   const [unticked, setUnticked] = useState<ReadonlySet<string>>(new Set());
-  const picks = preview?.status === 'ready' ? picksOf(preview.people, unticked, MAX_REQUEST) : [];
+  const [skipped, setSkipped] = useState<Skipped[]>([]);
+  // A slow first read never overwrites a later opening's.
+  const reading = useRef(0);
+  const people = preview?.status === 'ready' ? preview.people : [];
+  const picks = picksOf(people, unticked, MAX_REQUEST);
+  const later = new Set(
+    picksOf(people.filter(toDraft), unticked, people.length)
+      .slice(MAX_REQUEST)
+      .map((p) => p.candidateId),
+  );
   return {
     open,
     preview,
     unticked,
     count: picks.length,
+    later,
+    skipped,
     onOpen() {
       setOpen(true);
       setPreview(null);
       setUnticked(new Set());
+      setSkipped([]);
+      const at = ++reading.current;
       void services
         .loadGapPreview({ jobId })
         .catch((): GapPreview => ({ status: 'failed' }))
-        .then(setPreview);
+        .then((read) => at === reading.current && setPreview(read));
     },
     onToggle: (key) =>
       setUnticked((was) => {
@@ -41,7 +54,8 @@ export function useGapRequestsController(
       // Rejecting shows the card's "nothing was changed", so Confirm can be pressed again.
       if (outcome.status !== 'drafted') throw new Error(outcome.status);
       setOpen(false);
-      onDrafted(outcome.candidates);
+      setSkipped(outcome.skipped);
+      if (outcome.candidates.length > 0) onDrafted(outcome.candidates);
     },
     onCancel: () => setOpen(false),
   };

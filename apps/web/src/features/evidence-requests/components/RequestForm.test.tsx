@@ -155,7 +155,7 @@ describe('ItemWording', () => {
   it('shows the ask as the candidate sees it, and "Edit wording" opens the labelled field', () => {
     const w = wording();
     showItem(w);
-    expect(screen.getByText('Nothing is on file for LLM evaluation yet: An eval someone can run.')).toBeTruthy();
+    expect(screen.getByText('We would like to see work for LLM evaluation: An eval someone can run.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Edit the wording of item 1' }));
     expect(w.onEdit).toHaveBeenCalledWith('c1', 'An eval someone can run.');
   });

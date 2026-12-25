@@ -93,7 +93,7 @@ describe('loadJobEvidence', () => {
       jobId: JOB,
       jobTitle: 'Senior AI Engineer',
       requests: true,
-      gaps: true,
+      gaps: 'ask',
       read: { count: 1, total: 1, unread: 0, all: 'yes' },
       columns: [
         { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 25 },
@@ -181,9 +181,18 @@ describe('loadJobEvidence', () => {
       rubricVersionId: VERSION,
       rows: [{ candidateId: 'sara', backedScore: 80, missingCritical: [] }],
     });
-    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: false });
-    fake.skills.mockResolvedValueOnce([{ candidateId: 'sara', rows: [{ mandatory: true, level: null, required: 4 }] }]);
-    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: true });
+    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: 'met' });
+    // A disputed skill at the needed level is still a gap, as the preview lists it.
+    fake.skills.mockResolvedValueOnce([
+      { candidateId: 'sara', rows: [{ mandatory: true, level: 4, required: 4, contradicted: true }] },
+    ]);
+    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: 'ask' });
+  });
+
+  it('never says everyone meets the bar when nobody is assessed', async () => {
+    ready();
+    fake.ranking.mockResolvedValue({ status: 'ranked', rubricVersionId: VERSION, rows: [] });
+    expect(await loadJobEvidence(JOB)).toMatchObject({ gaps: 'unassessed' });
   });
 
   it('does not swallow any other failure of the request read', async () => {

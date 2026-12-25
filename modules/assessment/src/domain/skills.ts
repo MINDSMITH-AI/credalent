@@ -20,6 +20,24 @@ export function resolveSkill(text: string, skills: readonly ApprovedSkill[]) {
   return hit && hits.length === 1 && !hit.ambiguous.some((n) => normaliseAlias(n) === key) ? skillId(hit) : null;
 }
 
+/**
+ * The skills named by a line that is itself in an open contradiction (AIV-P1-564). Not the rest of its source, and not
+ * a line a person has already resolved.
+ */
+// shortcut: a disputed line that shows a skill without naming it is not marked; carry its mapping if reviewers miss one.
+export function contradictedSkills(
+  items: readonly { excerpt: string; openContradiction?: unknown }[],
+  skills: readonly ApprovedSkill[],
+) {
+  const found = new Set<string>();
+  for (const item of items.filter((i) => i.openContradiction)) {
+    const text = ` ${normaliseAlias(item.excerpt)} `;
+    for (const s of skills)
+      if ([s.name, ...s.aliases].some((n) => text.includes(` ${normaliseAlias(n)} `))) found.add(skillId(s));
+  }
+  return found;
+}
+
 // Fundamental links carry full importance, supporting links half. One skill keeps its strongest link.
 export function weight(s: ApprovedSkill) {
   return (

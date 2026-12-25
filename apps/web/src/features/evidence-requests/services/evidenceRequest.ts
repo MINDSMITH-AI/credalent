@@ -123,8 +123,8 @@ export async function openEvidenceRequest(input: unknown): Promise<OpenOutcome> 
                 key: competencyIds[0] as string,
                 kind: itemId === null ? ('ask' as const) : ('claim' as const),
                 name: rubric.find((c) => c.id === competencyIds[0])?.name ?? null,
-                // An item asking only for skills (AIV-P1-564) has no line of its own.
-                text: wording ?? (claim || (skills ?? []).map((s) => s.name).join(', ')),
+                text: wording ?? claim,
+                ...(skills && { skills: skills.map((s) => s.name) }),
                 worded: wording !== null,
                 ...(asksFor && { asksFor }),
               },
