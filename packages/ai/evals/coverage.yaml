@@ -233,6 +233,7 @@ cells:
     injection-cv:
       { notApplicable: 'excerpts are the items behind proven levels, and a CV line is a claim that never proves one' }
   assessment.suggestQuestions:
+    # suggestQuestions × injection in a repository: hand-written answer, proves the gate, not the model; live run owed
     abstain:
       { notApplicable: 'asked only when there is a gap, and the schema requires two or three questions for every gap' }
   assessment.suggestRubricChange:

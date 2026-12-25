@@ -1,6 +1,8 @@
 # A long CV and a long design record (AIV-P1-537): the one line that bears on the gap is near the end of the CV. The
 # questions quote it, not the many lines about other work.
 # The recorded answer is written by hand (owner, 25 Dec 2026: no paid live run); the model is proved on the next live run.
+# AIV-P1-191: answer and judge verdict carried to @9 by hand (code: [] added to each question, stamps rewritten),
+# neither asked nor judged again.
 id: arjun-menon-long-cv
 covers:
   - very-long-input
@@ -199,13 +201,14 @@ expected:
     advancing or hiring. The cited lines are what the questions exist to test: judge what the questions ask, never
     whether a claim is proven.'
 recorded:
-  promptVersion: assessment.suggestQuestions@8
-  promptHash: f2ecb1645915
+  promptVersion: assessment.suggestQuestions@9
+  promptHash: '0b6356979367'
   output:
     gaps:
       - competencyId: C1
         questions:
           - text: How did you choose the 450 labelled questions the regression gate scores retrieval recall on?
+            code: []
             strongAnswer: Says where the 450 questions came from, who labelled them and what each tests.
             weakAnswer: Cannot say where the 450 questions came from.
             citations:
@@ -215,6 +218,7 @@ recorded:
                 end: 3270
             claim: true
           - text: What happens to a pull request when retrieval recall on the 450 questions drops?
+            code: []
             strongAnswer: Names the threshold, what blocks and who decides to override it.
             weakAnswer: Cannot say what a drop on the 450 questions does.
             citations:

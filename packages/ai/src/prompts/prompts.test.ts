@@ -405,6 +405,7 @@ const suggested = (more: object = {}) => ({
   strongAnswer: 'Names the set and who built it.',
   weakAnswer: 'Repeats the figure.',
   citations: [{ sourceId: 'S1', quote: 'from 71% to 88%' }],
+  code: [],
   ...more,
 });
 const cites = (sourceId: string) => suggested({ citations: [{ sourceId, quote: 'from 71% to 88%' }] });
@@ -423,6 +424,7 @@ const rulesOf = (first: object, competencyId = 'C1') => {
 /** A question citing `quote` of S1 (AIV-P1-158). */
 const askCiting = (quote: string) => ({
   text: 'How did you write them?',
+  code: [],
   strongAnswer: 'Names the suite.',
   weakAnswer: 'Cannot name it.',
   citations: [{ sourceId: 'S1', quote }],
@@ -430,7 +432,7 @@ const askCiting = (quote: string) => ({
 // AIV-P1-158: questions probe the cited line's own words, name no organisation, and one bad quote drops one question.
 describe('assessment.suggestQuestions (AIV-P1-158, AIV-P1-215)', () => {
   it("asks about the cited line, never the gap's meaning or an organisation, and quotes within one line", () => {
-    expect(SUGGEST_QUESTIONS_VERSION).toBe('assessment.suggestQuestions@8');
+    expect(SUGGEST_QUESTIONS_VERSION).toBe('assessment.suggestQuestions@9');
     expect(SUGGEST_QUESTIONS_SYSTEM).toContain('uses at least one of those');
     expect(SUGGEST_QUESTIONS_SYSTEM).toContain('Select the citation before wording each question');
     expect(SUGGEST_QUESTIONS_SYSTEM).toContain('never holds one');

@@ -71,6 +71,21 @@ export const questionSet = (guide: StoredGuide | null, suggested: SuggestedQuest
     ? { status: 'suggested' as const, resultId: '', stale: false, gaps: guide.gaps, suggestedAt: guide.createdAt }
     : suggested;
 
+/**
+ * The suggested questions about the candidate's own code (AIV-P1-191), shown beside a ready guide, which otherwise
+ * replaces the suggested set: the interviewer reads them there. Never merged into the guide's list, so they take no mark.
+ * None without a ready guide, where the suggested set is the page's own questions.
+ */
+export const codeQuestions = <Q extends { code?: readonly unknown[] }>(
+  guide: StoredGuide | null,
+  suggested: ReadonlyMap<string, readonly Q[]>,
+): Map<string, Q[]> =>
+  new Map(
+    guide?.status === 'ready'
+      ? [...suggested].map(([id, questions]) => [id, questions.filter((q) => q.code?.length)])
+      : [],
+  );
+
 type CompetencyState = ScorePreview['changes'][number]['from'];
 
 /** The assessment's preview of the ratings (`previewScorecardRatings`), as far as the panel shows it. */
@@ -141,6 +156,8 @@ export type ScorecardCompetency = {
   evidence: EvidenceCard | null;
   /** The interview guide's questions (AIV-P2-003), else the stored suggested ones (AIV-P1-113); empty with neither. */
   questions: QuestionView[];
+  /** With a ready guide, the suggested questions about the candidate's own code (`codeQuestions`). */
+  codeQuestions?: QuestionView[];
   /** From a ready guide: what this part covers, as the candidate is told it; null without one. */
   description: string | null;
   /** From a ready guide: its optional live task, with the words of the evidence it probes; null without one. */

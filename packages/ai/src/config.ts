@@ -58,7 +58,8 @@ export const generateTasks = {
   'assessment.suggestQuestions': {
     deployment: 'gpt-main',
     timeoutMs: 60_000,
-    maxOutputTokens: 2_500,
+    // AIV-P1-191: up to 12 questions, each with its quote and up to two code citations.
+    maxOutputTokens: 4_000,
     temperature: 0.2,
   },
   // One cited view and a one-line reason for one of a calibration's six candidates, six calls at once (AIV-P2-142).

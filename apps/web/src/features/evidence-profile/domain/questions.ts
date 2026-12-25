@@ -1,6 +1,7 @@
 import type { SuggestedQuestions } from '@credalent/assessment';
 import type { EvidenceItemView } from '@credalent/evidence';
 import { z } from 'zod';
+import { linesLink } from './codeReading.ts';
 import { citation } from './evidenceCards.ts';
 
 // "Needs live verification" (AIV-P1-113): the suggested interview questions as the page hands them to the browser.
@@ -18,11 +19,17 @@ export type QuestionCitationView = {
   highlighted: boolean;
 };
 
+/** Lines of the candidate's own code a question rests on (AIV-P1-191), linking to them at the commit on GitHub. */
+export type CodeCitationView = { key: string; file: string; startLine: number; endLine: number; href: string };
+
 export type QuestionView = {
   text: string;
   strongAnswer: string;
   weakAnswer: string;
   citations: QuestionCitationView[];
+  code?: CodeCitationView[];
+  /** Its place in the stored set, only when an earlier question was left out: feedback names a question by it. */
+  place?: number;
 };
 
 export type QuestionsView =
@@ -54,6 +61,8 @@ export function questionsView(
 ): QuestionsView {
   if (result.status !== 'suggested') return { status: result.status };
   const items = new Map(evidence.map((item) => [item.id, item]));
+  // A repository's address as its evidence names it; a citation of one no longer listed is left out, as an item's is.
+  const repositories = new Map(evidence.map((item) => [item.sourceId, item.source.url]));
   return {
     status: 'suggested',
     resultId: result.resultId,
@@ -65,19 +74,33 @@ export function questionsView(
         {
           competencyId,
           name,
-          questions: questions.map(({ citations, ...question }) => ({
-            ...question,
-            citations: citations.flatMap(({ itemId, quote }, i): QuestionCitationView[] => {
-              if (itemId === null) return [{ key: `rubric:${i}`, quote, label: null, highlighted: false }];
-              const item = items.get(itemId);
-              if (!item) return [];
-              // SAFETY: the highlighter marks inspected work only; a claim's words stay plain, whatever strength the
-              // claim is stored with (AGENTS.md 1.6), as on the evidence cards above.
-              const highlighted =
-                item.strength !== 'claim' && (item.provenance === 'corroborated' || item.provenance === 'submitted');
-              return [{ key: `${itemId}:${i}`, quote, label: citation(item.source, item.excerptSpan), highlighted }];
-            }),
-          })),
+          // SAFETY: a question with no citation left is not shown (AGENTS.md 1.6).
+          questions: questions
+            .map(({ citations, code = [], ...question }, place) => ({
+              place,
+              ...question,
+              ...(code.length > 0 && {
+                code: code.flatMap(({ sourceId, path, commitSha, startLine, endLine }, i): CodeCitationView[] => {
+                  const url = repositories.get(sourceId)?.replace(/(\.git)?\/?$/, '');
+                  if (!url) return [];
+                  const file = path.split('/').at(-1) ?? path;
+                  const href = linesLink(url, commitSha, path, startLine, endLine);
+                  return [{ key: `code:${i}`, file, startLine, endLine, href }];
+                }),
+              }),
+              citations: citations.flatMap(({ itemId, quote }, i): QuestionCitationView[] => {
+                if (itemId === null) return [{ key: `rubric:${i}`, quote, label: null, highlighted: false }];
+                const item = items.get(itemId);
+                if (!item) return [];
+                // SAFETY: the highlighter marks inspected work only; a claim's words stay plain, whatever strength the
+                // claim is stored with (AGENTS.md 1.6), as on the evidence cards above.
+                const highlighted =
+                  item.strength !== 'claim' && (item.provenance === 'corroborated' || item.provenance === 'submitted');
+                return [{ key: `${itemId}:${i}`, quote, label: citation(item.source, item.excerptSpan), highlighted }];
+              }),
+            }))
+            .filter((q) => q.citations.length + (q.code?.length ?? 0) > 0)
+            .map(({ place, ...q }, i) => (place === i ? q : { ...q, place })),
         },
       ];
     }),

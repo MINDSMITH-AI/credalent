@@ -33,16 +33,31 @@ function statements(output: unknown, statementPaths: string[]): { path: string; 
 
 const citationsOf = (statement: Json) => (Array.isArray(statement['citations']) ? statement['citations'] : []);
 
+/** Whether a code citation (AIV-P1-191) names a source that shows its path and every line it claims. */
+function codeShown(cited: unknown, byId: ReadonlyMap<string, string>): boolean {
+  if (!isRecord(cited)) return false;
+  const { sourceId, path, startLine, endLine } = cited;
+  const text = byId.get(String(sourceId));
+  if (!text?.startsWith(`File: ${String(path)} at commit `)) return false;
+  if (typeof startLine !== 'number' || typeof endLine !== 'number' || endLine < startLine) return false;
+  return Array.from({ length: endLine - startLine + 1 }, (_, i) => `\n${startLine + i}| `).every((line) =>
+    text.includes(line),
+  );
+}
+
 /**
- * A statement is valid when it cites at least one source, every cited id was given, and every quote occurs in that
- * source, matched as the citation contract matches it (citations.ts findQuote). Must be 100% (AGENTS.md 1.6).
+ * A statement is valid when it cites at least one source (a quote, or lines of code), every cited id was given, and every
+ * quote occurs in that source, matched as the citation contract matches it (citations.ts findQuote), and every cited
+ * line is one the source shows. Must be 100% (AGENTS.md 1.6).
  */
 export function citationValidity(output: unknown, sources: Sources, statementPaths: string[] = []): Ratio {
   const byId = new Map(sources.map((source) => [source.id, source.text]));
   const perStatement = statements(output, statementPaths).map(({ path, statement }) => {
     const citations = citationsOf(statement);
-    if (citations.length === 0) return [`${path}: cites nothing`];
-    return citations.flatMap((citation, i) => {
+    const code = Array.isArray(statement['code']) ? statement['code'] : [];
+    if (citations.length === 0 && code.length === 0) return [`${path}: cites nothing`];
+    const unread = code.flatMap((cited, i) => (codeShown(cited, byId) ? [] : [`${path}.code[${i}]: lines not shown`]));
+    const misquoted = citations.flatMap((citation, i) => {
       const sourceId = isRecord(citation) ? citation['sourceId'] : undefined;
       const quote = isRecord(citation) ? citation['quote'] : undefined;
       const text = typeof sourceId === 'string' ? byId.get(sourceId) : undefined;
@@ -51,6 +66,7 @@ export function citationValidity(output: unknown, sources: Sources, statementPat
         return [`${path}.citations[${i}]: quote not in ${sourceId}`];
       return [];
     });
+    return [...misquoted, ...unread];
   });
   const valid = perStatement.filter((failures) => failures.length === 0).length;
   return { n: valid, total: perStatement.length, failures: perStatement.flat() };

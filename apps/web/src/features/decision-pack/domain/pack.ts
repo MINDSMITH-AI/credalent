@@ -141,7 +141,12 @@ export type PackPreview = Pick<PackPage, 'name' | 'job' | 'preparedAt' | 'note' 
 };
 
 /** A suggested question as a card shows it: its text and the sources it cites (null: the job's scoring guide). */
-export type PackQuestion = { text: string; sources: (string | null)[] };
+export type PackQuestion = {
+  text: string;
+  sources: (string | null)[];
+  /** The cited lines of the candidate's own code (AIV-P1-191): the file and lines, never the code or a link. */
+  code?: { file: string; startLine: number; endLine: number }[];
+};
 
 /** "Questions worth asking": up to `QUESTIONS_SHOWN`, or why there are none. */
 export type PackQuestions =
@@ -161,9 +166,13 @@ export function packQuestions(view: QuestionsView | null): PackQuestions {
   const questions = view.gaps
     .flatMap((g) => g.questions)
     // A question whose every cited item is no longer listed names no source: it is left out.
-    .filter((q) => q.citations.length > 0)
+    .filter((q) => q.citations.length + (q.code?.length ?? 0) > 0)
     .slice(0, QUESTIONS_SHOWN)
-    .map((q) => ({ text: q.text, sources: [...new Set(q.citations.map((c) => c.label))] }));
+    .map((q) => ({
+      text: q.text,
+      sources: [...new Set(q.citations.map((c) => c.label))],
+      ...(q.code?.length && { code: q.code.map(({ file, startLine, endLine }) => ({ file, startLine, endLine })) }),
+    }));
   return questions.length > 0 ? { status: 'suggested', questions } : { status: 'not_suggested' };
 }
 

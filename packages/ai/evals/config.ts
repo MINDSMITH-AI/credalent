@@ -109,6 +109,15 @@ export const questionsInput = z.object({
         sources: z
           .array(z.object({ id: z.string().min(1), evidence: z.string().min(1), notes: z.boolean().optional() }))
           .min(1),
+        // AIV-P1-191: the code excerpts by source id, each a `sources` entry written as `codeExcerptSource` builds it.
+        code: z
+          .object({
+            anchors: z.object({ 1: z.array(z.string()), 3: z.array(z.string()), 5: z.array(z.string()) }),
+            excerpts: z
+              .array(z.object({ id: z.string(), path: z.string(), startLine: z.int(), endLine: z.int() }))
+              .min(1),
+          })
+          .optional(),
       }),
     )
     .min(1),
@@ -646,8 +655,9 @@ export const liveTaskTokenCap: Record<string, number> = {
   'assessment.explainRanking': 65_000, // 23,861
   // AIV-P1-537 adds 5 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
   'assessment.suggestRubricChange': 40_000, // 8,712 (AIV-P2-072, the most of four live runs of seven cases on @2)
-  // AIV-P1-537 adds 6 cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.
-  'assessment.suggestQuestions': 75_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
+  // AIV-P1-537 adds 6 cases and AIV-P1-191 four code cases and a longer system prompt, not measured live: an estimate of
+  // their tokens plus 25% on the measured cap below.
+  'assessment.suggestQuestions': 90_000, // 39,594 (AIV-P1-158: two cases added; mean of 8 runs, one CLI run 38,738)
   // Served by the AI service, which the live job starts beside the eval (ai-eval.yml, AIV-P1-533).
   'assistant.answer': 145_000, // 93,415 (AIV-P1-304, one run of 47 cases on @4); 48 cases on @5 (AIV-P1-472); AIV-P1-537 adds 7 cases, one with 22 sources: about 20,000 plus 25%, estimated, not measured live
   // AIV-P1-537 adds 9 cases and AIV-P1-535 two pair cases, not measured live: an estimate of their tokens plus 25% on the measured cap below.

@@ -250,6 +250,29 @@ describe('Scenario: Scorecard shows what to test', () => {
   });
 });
 
+describe('Code questions beside a ready guide (AIV-P1-191)', () => {
+  it('keeps the guide’s questions and marks, and lists the code question apart, with its lines and no mark', () => {
+    const [retrieval, cost] = competencies;
+    if (!retrieval || !cost) throw new Error('fixture');
+    const href = 'https://github.com/daniel-demo/assistant/blob/a1b2c3d/tests/test_recall.py#L41-L41';
+    const why = {
+      ...question('Why does the recall test sleep first?'),
+      code: [{ key: 'code:0', file: 'test_recall.py', startLine: 41, endLine: 41, href }],
+    };
+    show({
+      guide: { status: 'ready', gaps: 2 },
+      competencies: [{ ...retrieval, codeQuestions: [why] }, cost],
+    });
+    const first = within(card('Retrieval and evaluation'));
+    const list = within(first.getByRole('list', { name: 'About the candidate’s own code' }));
+    expect(list.getByText('Why does the recall test sleep first?')).toBeTruthy();
+    expect(list.getByRole('link', { name: /test_recall\.py, line 41/ }).getAttribute('href')).toBe(href);
+    expect(list.queryByRole('radio')).toBeNull();
+    expect(first.getByText('How was the 71% measured, on which questions, and who built that set?')).toBeTruthy();
+    expect(within(card('Cost and reliability')).queryByRole('list', { name: /own code/ })).toBeNull();
+  });
+});
+
 describe('Scenario: No AI or overall judgement of the person', () => {
   it('Scenario: the guide shows its gaps line, what the candidate is told, the live task and its AI-use policy (AIV-P2-003)', () => {
     const [retrieval, cost] = competencies;

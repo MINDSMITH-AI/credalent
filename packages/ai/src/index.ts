@@ -22,6 +22,8 @@ export {
   type Citation,
   type Source,
   type SourceKind,
+  sourceLabel,
+  type CodeExcerptRange,
 } from './citations.ts';
 export {
   CANDIDATE_PLACEHOLDER,
@@ -68,6 +70,7 @@ export { compareTradeoffsRequest, keptTradeoffs, type TradeoffGroup } from './pr
 export {
   SUGGEST_QUESTIONS_VERSION,
   suggestQuestionsRequest,
+  codeExcerptSource,
   type QuestionGapInput,
 } from './prompts/assessment.suggestQuestions.ts';
 export { draftCalibrationRequest } from './prompts/assessment.draftCalibration.ts';

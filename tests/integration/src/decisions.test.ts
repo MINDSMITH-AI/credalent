@@ -688,6 +688,7 @@ describe("AIV-P1-176: the preview's questions", () => {
       evidence: unused,
       identifiersOf: unused,
       changes: unused,
+      codeRead: unused,
       jobOf: unused,
     });
     const read = await as(HASSAN, w1, async (ctx) => {
