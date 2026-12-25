@@ -1,5 +1,6 @@
 import { verification, type CompetencyResult } from '@credalent/assessment';
 import {
+  CODE_READING_SPAN,
   isInterviewFinding,
   STRENGTHS,
   type EvidenceItemView,
@@ -164,6 +165,9 @@ function chips(items: readonly EvidenceItemView[], canOpenFiles: boolean): Sourc
   return [...found.values()];
 }
 
+// A code reading is drawn by its own block (AIV-P1-195), with its lines, files and limit: not as an item too.
+const notReading = (i: EvidenceItemView) => i.excerptSpan !== CODE_READING_SPAN;
+
 /**
  * One card per competency of the stored assessment, heaviest first (the rubric's order between equal weights). A card
  * shows only the items the assessment cites: those behind the proven level, then those that count toward the claimed
@@ -218,7 +222,7 @@ export function evidenceCards(
         weightPercent: result.weightPercent,
         lead: lead ? { strength: lead.strength, provenance: shown(lead, verified, proven.length > 0) } : null,
         items: [
-          ...proven.map((i) => view(i, true)),
+          ...proven.filter(notReading).map((i) => view(i, true)),
           ...claims.map((i) => {
             const elsewhere = countedFor.get(i.id);
             return { ...view(i, false), ...(elsewhere && { countedFor: elsewhere }) };
@@ -228,7 +232,11 @@ export function evidenceCards(
         claimOnly: proven.length === 0 && claims.length > 0,
         // A claim's own limit ("A claim until…") never joins another source's: its tag says it is a claim (AIV-P1-472).
         limits: [
-          ...new Set(items.filter((i) => i.strength !== 'claim' && i.provenance !== 'claim').map((i) => i.limit)),
+          ...new Set(
+            items
+              .filter((i) => notReading(i) && i.strength !== 'claim' && i.provenance !== 'claim')
+              .map((i) => i.limit),
+          ),
         ],
         claims: claims.length > 0,
         ...(flagged.length > 0 && { duplicates: flagged }),

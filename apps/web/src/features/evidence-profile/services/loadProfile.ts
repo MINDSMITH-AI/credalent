@@ -23,6 +23,7 @@ import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvDownloads } from '../domain/cvDownloads.ts';
 import { cvView, waitingAtQuota, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
+import { codeReadingViews } from '../domain/codeReading.ts';
 import { citation, evidenceCards, sourceNotes, type SourceNoteView } from '../domain/evidenceCards.ts';
 import { filesReadOf } from '../domain/filesRead.ts';
 import { isReferable, referenceHref } from '../domain/references.ts';
@@ -267,8 +268,16 @@ export async function loadProfile(
           // From the rows `listRanking` authorised above: the same rule and rows as the ranking's own line.
           ...(removed ? { removed: true as const } : { glance: glanceStatus(row, onJob) }),
         };
+    const readings = await getEvidence().listCodeReadings(ctx, candidateId, job);
+    const guides =
+      readings.length && ranking.rubricVersionId
+        ? await getJobs().competencyGuidesFor(ctx, ranking.rubricVersionId)
+        : [];
     return {
       ...base,
+      ...(readings.length && {
+        codeReadings: codeReadingViews(readings, new Map(guides.map((g) => [g.competencyId, g.guide])), evidence),
+      }),
       fit,
       ...(latest?.rubricVersionId === ranking.rubricVersionId &&
         latest.policyVersion === 3 && {

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db/client';
 import { createEvidence } from '@credalent/evidence/composition';
@@ -5,6 +6,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
+import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
 import { expectAccessible } from './gallery.ts';
 
@@ -98,4 +100,85 @@ test(`Scenario: The candidate gives a repository link in the listed-profile slot
     link: 'https://github.com/maria-santos-credalent-example/rag-eval-harness',
     status: 'answered',
   });
+});
+
+/**
+ * A stored code reading of Sara's repository on her job's heaviest competency, as the worker would leave it (AIV-P1-194),
+ * with its evidence item and no link, so no score moves. Returns the ids to remove it by.
+ */
+const saraReading = () =>
+  asAp(async (ctx) => {
+    const [ids] = await ctx.tx.execute<{
+      candidateId: string;
+      jobId: string;
+      sourceId: string;
+      competencyId: string;
+      competency: string;
+    }>(sql`
+      select p.id as "candidateId", j.id as "jobId", s.id as "sourceId", c.id as "competencyId", c.name as competency
+      from candidates.person p
+      join evidence.source s on s.candidate_id = p.id and s.kind = 'repository'
+      join jobs.job j on j.title = 'Senior AI Engineer'
+      join jobs.rubric_version v on v.job_id = j.id and v.status = 'approved'
+      join jobs.competency c on c.rubric_version_id = v.id
+      where p.display_name = 'Sara Al Qahtani'
+      order by c.weight_percent desc, c.name limit 1`);
+    if (!ids) throw new Error('The seed has no repository of Sara on this job.');
+    const itemId = randomUUID();
+    const finding = {
+      anchorLevel: 3,
+      observation: 'Waits for the total to show.',
+      path: 'tests/checkout.spec.ts',
+      startLine: 41,
+      endLine: 44,
+      excerpt: "await expect(total).toHaveText('AED 49.00');",
+    };
+    await ctx.tx.execute(sql`
+      insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, excerpt_span, provenance, strength,
+        limit_statement, synthetic, created_at)
+      values (${itemId}, ${ctx.workspaceId}, ${ids.sourceId}, ${ids.candidateId}, 'Level 3 of 5', 'AI reading of code',
+        'submitted', 'medium', 'One file read.', true, now())`);
+    await ctx.tx.execute(sql`
+      insert into evidence.code_reading (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha,
+        level, findings, "limit", files_read, files_eligible, item_id, updated_at)
+      values (${ctx.workspaceId}, ${ids.candidateId}, ${ids.jobId}, ${ids.competencyId}, ${ids.sourceId}, 'read',
+        'a1b2c3d4e5f6', 3, ${JSON.stringify([finding])}::jsonb, 'Does not show whether the suite is stable in CI.', 4, 9,
+        ${itemId}, now())`);
+    return { ...ids, itemId };
+  });
+
+const removeReading = (itemId: string) =>
+  asAp(async (ctx) => {
+    await ctx.tx.execute(sql`delete from evidence.code_reading where item_id = ${itemId}`);
+    await ctx.tx.execute(sql`delete from evidence.item where id = ${itemId}`);
+  });
+
+// AIV-P1-195 Scenarios: the reading shows its basis, sources and limit, and the cited lines open at the commit.
+test(`Scenario: The code reading shows its cited lines, files read and limit on the profile`, async ({ page }) => {
+  const reading = await saraReading();
+  try {
+    await signIn(page, { email: AP });
+    await page.goto(`/app/candidates/${reading.candidateId}?job=${reading.jobId}`);
+    const card = page.getByRole('article', { name: reading.competency });
+    await card.getByRole('button', { name: `Show the evidence for ${reading.competency}` }).click();
+    const block = card.getByRole('region', { name: /AI reading of code/ });
+    for (const text of [
+      'Level 3 of 5',
+      'Sent by the candidate',
+      'Medium',
+      'Files read: 4 of 9 eligible, at commit a1b2c3d',
+      'Does not show whether the suite is stable in CI.',
+      'An AI reading of the code, not a verified result. A person decides.',
+    ])
+      await expect(block).toContainText(text);
+    const link = block.getByRole('link', { name: /checkout\.spec\.ts, lines 41–44/ });
+    await link.focus();
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(link).toHaveAttribute('href', /\/blob\/a1b2c3d4e5f6\/tests\/checkout\.spec\.ts#L41-L44$/);
+    expect(page.url()).not.toContain('checkout.spec');
+    await expectAccessible(page);
+  } finally {
+    await removeReading(reading.itemId);
+  }
 });

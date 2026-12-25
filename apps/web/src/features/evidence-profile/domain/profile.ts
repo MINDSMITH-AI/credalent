@@ -7,6 +7,7 @@ import type { CvFacts } from './cvFacts.ts';
 import type { CvDownload } from './cvDownloads.ts';
 import type { CvView } from './cvStatus.ts';
 import type { EvidenceCard, SourceNoteView } from './evidenceCards.ts';
+import type { ReadingView } from './codeReading.ts';
 import type { FilesRead } from './filesRead.ts';
 import type { NeedRow } from './needs.ts';
 import type { AddedLink, CvLink } from './workLinks.ts';
@@ -92,6 +93,8 @@ export type ProfileData = {
   cvDownloads?: CvDownload[];
   /** The candidate's own files read per repository, for the job's competencies with code anchors (AIV-P1-193). */
   filesRead?: FilesRead[];
+  /** The AI readings of the candidate's code by competency id (AIV-P1-195); absent when there are none. */
+  codeReadings?: Record<string, ReadingView[]>;
   /** "Against what the job needs" (AIV-P1-044), in the cards' order; empty with no result on the approved version. */
   needs: NeedRow[];
   /** "Unusual content in this source" notes on the candidate's sources; admins and recruiters only. */

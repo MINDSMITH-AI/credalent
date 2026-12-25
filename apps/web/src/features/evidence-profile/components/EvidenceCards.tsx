@@ -3,10 +3,12 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, Chain, EvidenceHighlight, NeedLevelBar, StatusBadge } from '@credalent/ui';
 import { useRef, useState, type MouseEvent } from 'react';
+import type { ReadingView } from '../domain/codeReading.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { EvidenceCard, SourceChip, SourceNoteView } from '../domain/evidenceCards.ts';
 import type { NeedRow } from '../domain/needs.ts';
 import { competencyAnchor, evidenceAnchor } from '../domain/profile.ts';
+import { CodeReadings } from './CodeReadings.tsx';
 import { DuplicateNotes, ResolveDialog } from './DuplicateNotes.tsx';
 import { icon } from './icon.tsx';
 import type { Finding } from '../domain/history.ts';
@@ -178,6 +180,7 @@ export function EvidenceCards({
   findings = new Map(),
   upTo = null,
   needs = [],
+  readings = {},
 }: {
   cards: EvidenceCard[];
   /** Each competency's Not shown findings (`findingsOf` of the score history), AIV-P1-473. */
@@ -187,6 +190,8 @@ export function EvidenceCards({
   /** Each competency's levels (AgainstNeed's rows): the shared bar beside its name, solid to the proven level. */
   needs?: readonly NeedRow[] | undefined;
   notes: SourceNoteView[];
+  /** The AI readings of the candidate's code by competency id (AIV-P1-195). */
+  readings?: Readonly<Record<string, readonly ReadingView[]>> | undefined;
   /** "Resolve" on a duplicate note; absent, the notes offer no action. */
   resolve?: DuplicateView | undefined;
   /** The element id a link names (the address's #fragment): its competency is opened, so the citation is reachable. */
@@ -258,7 +263,10 @@ export function EvidenceCards({
         {cards.map((card) => {
           const shown = open.has(card.competencyId);
           const found = findings.get(card.competencyId) ?? [];
-          const empty = card.items.length === 0 && found.length === 0;
+          const read = readings[card.competencyId] ?? [];
+          // A reading that found a level opens with the card; any other state is said without opening anything.
+          const readLevels = read.filter((r) => r.state === 'read');
+          const empty = card.items.length === 0 && found.length === 0 && readLevels.length === 0;
           const row = levels.get(card.competencyId);
           return (
             <article
@@ -301,9 +309,12 @@ export function EvidenceCards({
                   <StatusBadge status="contradiction" label={t('candidateProfile.contradictionCheck')} />
                 )}
               </div>
-              {card.items.length === 0 && <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>}
+              {card.items.length === 0 && read.length === 0 && (
+                <p className="text-body text-text-2">{t('candidateProfile.noEvidence')}</p>
+              )}
+              <CodeReadings readings={shown ? read : read.filter((r) => r.state !== 'read')} />
               {shown && found.length > 0 && <FindingLines findings={found} claims={card.claims} upTo={upTo} />}
-              {shown && card.items.length > 0 && (
+              {shown && (card.items.length > 0 || card.sources.length > 0) && (
                 <>
                   <ul className="flex max-w-[72ch] flex-col gap-1.5 text-body text-text">
                     {card.items.map((item) => {
