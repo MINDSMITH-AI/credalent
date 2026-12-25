@@ -1,7 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-25T10:12:39.984Z",
-    "commit": "e24e7fa8e6baa87639a75a6a5d0957c7de95d6a6",
+    "at": "2026-12-25T10:30:22.786Z",
     "repeats": 1,
     "tasks": [
       {
@@ -958,9 +957,9 @@
       }
     ],
     "coverage": {
-      "filled": 216,
+      "filled": 215,
       "gap": 0,
-      "notApplicable": 57
+      "notApplicable": 58
     }
   }
 }

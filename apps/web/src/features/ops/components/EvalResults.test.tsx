@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { evalSummary, type EvalSummary, type EvalTask } from '@credalent/ai/eval-summary';
+import { evalSummary, type EvalGate, type EvalSummary, type EvalTask } from '@credalent/ai/eval-summary';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -23,7 +23,7 @@ const draw = (summary: EvalSummary) =>
     </IntlProvider>,
   );
 
-const gate = (name: string, value: number, runsPassed?: number) => ({
+const gate = (name: EvalGate['gate'], value: number, runsPassed?: number) => ({
   gate: name,
   group: false,
   value,
@@ -40,7 +40,7 @@ const task = (name: string, over: Partial<EvalTask> = {}): EvalTask => ({
   gates: [gate('safety', 1)],
   ...over,
 });
-const head = { at: '2026-12-24T08:00:00.000Z', commit: 'abcdef1234567', repeats: 1 };
+const head = { at: '2026-12-24T08:00:00.000Z', repeats: 1 };
 const recorded = {
   ...head,
   tasks: ['evidence.mapToCompetency', 'assistant.answer', 'evidence.parseCv'].map((name) => task(name)),
@@ -49,6 +49,7 @@ const recorded = {
 const tokens = { spent: 41_000, cap: 125_000, costMicros: 31_500 };
 const live = {
   ...head,
+  commit: 'abcdef1234567',
   at: '2026-12-23T08:00:00.000Z',
   repeats: 3,
   tasks: [
@@ -70,14 +71,15 @@ describe('EvalResults', () => {
 
   it('recorded only: every live figure reads "Not yet available" and the recorded ones are dated', () => {
     draw({ recorded });
-    expect(screen.getByRole('columnheader', { name: /Recorded answers, 24 Dec 2026, commit abcdef1/ })).toBeTruthy();
+    expect(screen.getByRole('columnheader', { name: /Recorded answers, 24 Dec 2026/ })).toBeTruthy();
     const parse = row('evidence.parseCv');
     expect(parse.textContent).toContain('evidence.parseCv@2 · gpt-main · 25 cases');
     expect(parse.textContent).toContain('100% (min 100%)');
     // Live run, live tokens and live cost.
     expect(within(parse).getAllByText('Not yet available')).toHaveLength(3);
     expect(line('Coverage grid')).toContain('216 filled, 0 gap, 57 not applicable');
-    expect(line('Coverage grid')).toContain('commit abcdef1');
+    expect(line('Coverage grid')).toContain('24 Dec 2026');
+    expect(line('Coverage grid')).not.toContain('commit');
     expect(line('Three-run rule')).toContain('Not yet available');
     expect(line('Fairness pairs')).toContain('Not yet available');
     expect(line('Ranking benchmark')).toContain('Not yet available');
@@ -99,6 +101,7 @@ describe('EvalResults', () => {
     expect(within(skipped).getByText('Not yet available')).toBeTruthy();
     expect(skipped.textContent).not.toContain('%');
     expect(line('Three-run rule')).toContain('3 runs per case');
+    expect(line('Three-run rule')).toContain('commit abcdef1');
   });
 
   it('a live run on an earlier prompt version reads "Out of date" with both versions, under its own date', () => {

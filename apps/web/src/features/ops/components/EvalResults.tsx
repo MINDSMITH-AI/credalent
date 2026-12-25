@@ -176,7 +176,9 @@ export function EvalResults({ view }: { view: EvalView }) {
                       <span>{text}</span>
                       <ValueBasis basis="observed" label={tq('observed')} />
                       <span className="text-meta text-text-2">
-                        {t('checks.dated', { at: new Date(run.at), commit: run.commit ?? t('none') })}
+                        {run.commit
+                          ? t('checks.dated', { at: new Date(run.at), commit: run.commit })
+                          : t('checks.date', { at: new Date(run.at) })}
                       </span>
                     </>
                   ) : (

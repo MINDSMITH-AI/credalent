@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { coverage, declaredIn } from './coverage.ts';
 import { loadGolden, loadJudgeCases, type GoldenCase } from './golden.ts';
 import { runEval } from './run.ts';
-import { summarySchema, type EvalRun, type EvalSummary } from './summary.ts';
+import { summarySchema, type EvalSummary } from './summary.ts';
 
 // AIV-P1-741: a results file (`pnpm ai:eval --out`) into a section of summary.json.
 
@@ -27,13 +27,13 @@ const results = z.object({
   ),
 });
 
-function runOf(file: z.infer<typeof results>, golden: Map<string, GoldenCase[]>): EvalRun {
+// Plain strings here: `reduce` parses the result with the strict schema, which decides.
+function runOf(file: z.infer<typeof results>, golden: Map<string, GoldenCase[]>) {
   const given = new Set(file.reports.map((report) => report.task));
   const missing = [...golden.keys(), 'evals.judge'].filter((task) => !given.has(task));
   if (missing.length) throw new Error(`the results file is a partial run, it lacks: ${missing.join(', ')}`);
   return {
     at: file.at,
-    commit: file.commit ?? null,
     repeats: Math.max(1, ...file.reports.flatMap((report) => report.cases.map((c) => c.runs ?? 1))),
     tasks: file.reports.map((report) => ({
       task: report.task,
@@ -66,7 +66,7 @@ export function reduce(current: EvalSummary, input: unknown, dir: string = impor
   const file = results.parse(input);
   const golden = loadGolden(dir);
   const run = runOf(file, golden);
-  if (file.mode === 'live') return summarySchema.parse({ ...current, live: run });
+  if (file.mode === 'live') return summarySchema.parse({ ...current, live: { ...run, commit: file.commit ?? null } });
   const cells = coverage(golden, declaredIn(dir)).grid.flatMap((row) => row.row);
   const gap = cells.filter((c) => c === 'EMPTY').length;
   const notApplicable = cells.filter((c) => c === 'n/a').length;
@@ -77,8 +77,8 @@ export function reduce(current: EvalSummary, input: unknown, dir: string = impor
 }
 
 /** A fresh recorded run of the whole set, as cli.ts's `--out` writes it: free, offline, no model call. */
-export async function recordedResults(commit: string | undefined, dir: string = import.meta.dirname) {
+export async function recordedResults(dir: string = import.meta.dirname) {
   const golden = loadGolden(dir);
   const reports = await runEval([...golden], loadJudgeCases(dir, golden), undefined, () => {});
-  return { at: new Date().toISOString(), mode: 'recorded' as const, commit, reports };
+  return { at: new Date().toISOString(), mode: 'recorded' as const, reports };
 }

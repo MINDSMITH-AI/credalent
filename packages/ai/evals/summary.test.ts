@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { deployments, generateTasks } from '../src/config.ts';
+import { taskThresholds } from './config.ts';
 import { recordedResults, reduce } from './reduce.ts';
 import { evalSummary, summarySchema } from './summary.ts';
 
 // AIV-P1-741: the numbers-only summary the operator console shows. The live results here are synthetic: none was run.
 
 const COMMAND = 'pnpm ai:eval:summary';
-const fresh = await recordedResults(undefined);
+const fresh = await recordedResults();
 const reduced = reduce({}, fresh);
 
 describe('the committed eval summary', () => {
@@ -16,7 +18,7 @@ describe('the committed eval summary', () => {
       committed?.tasks.map((t) => t.task),
       `the tasks differ: run ${COMMAND}`,
     ).toEqual(now?.tasks.map((t) => t.task));
-    // Date and commit are the run's own and are not compared.
+    // The date is the run's own and is not compared.
     for (const task of now?.tasks ?? [])
       expect(
         committed?.tasks.find((t) => t.task === task.task),
@@ -39,6 +41,26 @@ describe('the committed eval summary', () => {
       { recorded: { ...reduced.recorded, tasks: [{ ...first, task: 'a case about Sara Haddad' }] } },
     ])
       expect(summarySchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('takes every real task, deployment and case group, and no case id in their places', () => {
+    const [first] = reduced.recorded?.tasks ?? [];
+    const takes = (over: object) =>
+      summarySchema.safeParse({ recorded: { ...reduced.recorded, tasks: [{ ...first, ...over }] } }).success;
+    for (const name of [...Object.keys(taskThresholds), ...Object.keys(generateTasks)])
+      expect(takes({ task: name, promptVersion: `${name}@12` }), name).toBe(true);
+    for (const name of Object.keys(deployments)) expect(takes({ deployment: name }), name).toBe(true);
+    const gate = (name: string) => takes({ gates: [{ gate: name, group: true, value: 1, threshold: 1 }] });
+    for (const { groups } of Object.values(taskThresholds))
+      for (const name of Object.keys(groups ?? {})) expect(gate(name), name).toBe(true);
+    const id = 'sara-personal-details';
+    expect([takes({ task: id }), takes({ promptVersion: id }), takes({ deployment: id }), gate(id)]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(takes({ promptVersion: 'evidence.parseCv' })).toBe(false);
   });
 });
 

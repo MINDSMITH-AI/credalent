@@ -24,7 +24,8 @@ export type EvalView = {
   pairs: { cases: number; tasks: number } | null;
 };
 
-const head = (run: EvalRun | undefined): EvalRunHead | null =>
+// The recorded run carries no commit; a live one does.
+const head = (run: (EvalRun & { commit?: string | null }) | undefined): EvalRunHead | null =>
   run ? { at: run.at, commit: run.commit?.slice(0, 7) ?? null, repeats: run.repeats } : null;
 
 const byTask = (run: EvalRun | undefined) => new Map(run?.tasks.map((t) => [t.task, t]));
@@ -35,7 +36,8 @@ export function evalView({ recorded, live }: EvalSummary): EvalView {
   return {
     recorded: head(recorded),
     live: head(live),
-    rows: [...new Set([...a.keys(), ...b.keys()])].map((task) => {
+    // The recorded tasks only: a task since dropped from the set would otherwise stay listed from an old live run.
+    rows: [...a.keys()].map((task) => {
       const current = a.get(task)?.promptVersion;
       const used = b.get(task)?.promptVersion;
       return {
