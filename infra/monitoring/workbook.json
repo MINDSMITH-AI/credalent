@@ -11,7 +11,7 @@
     "kql": "requests | summarize requests = sum(itemCount), failed = sumif(itemCount, toint(resultCode) >= 500) by bin(timestamp, 1h)"
   },
   {
-    "title": "Readiness (/api/ready) answers per hour · observed",
+    "title": "/api/ready answers per hour (availability test, starting revisions) · observed",
     "source": "appInsights",
     "visualization": "timechart",
     "kql": "requests | where name == \"GET /api/ready\" | summarize ready = sumif(itemCount, toint(resultCode) < 500), failed = sumif(itemCount, toint(resultCode) >= 500) by bin(timestamp, 1h)"

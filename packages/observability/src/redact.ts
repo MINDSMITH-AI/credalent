@@ -40,6 +40,8 @@ const ALLOWED = [
   'area',
   'code',
   'outbox.failures',
+  // How long a relay failure streak lasted, logged once when it ends (AIV-P1-261): a duration, never a value.
+  'outbox.failing_ms',
   'err.type',
   'err.stack',
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).
@@ -413,6 +415,9 @@ export const redactingLogRecordProcessor: LogRecordProcessor = {
     const type = record.attributes['error.type'];
     if (type !== undefined && record.attributes['err.type'] === undefined) record.setAttribute('err.type', type);
     if (typeof record.body === 'string') record.body = stripQuery(record.body);
+    // The last line of defence must not rely on the emitter: any other body (object, array, Error, URL, number, boolean)
+    // is replaced whole, never walked, so nothing of it is exported and the emitter's own object is untouched (AIV-P1-164).
+    else if (record.body !== undefined) record.body = REDACTED;
   },
   forceFlush: done,
   shutdown: done,

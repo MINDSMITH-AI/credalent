@@ -42,6 +42,10 @@ param pilotMode bool
 param outbound bool
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
+@description('MAINTENANCE (AIV-P1-347, AIV-P1-450): on takes every page down behind the branded 503; the probes keep answering.')
+param maintenance bool
+@description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
+param statusUrl string
 
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: containerAppsEnvName
@@ -74,6 +78,7 @@ var candidateEnv = empty(entraCandidateClientId)
     ]
 // AIV-P1-396: the tenant's second-factor acr, only when the owner found the ID token needs it.
 var mfaAcrEnv = empty(entraMfaAcr) ? [] : [{ name: 'AUTH_ENTRA_MFA_ACR', value: entraMfaAcr }]
+var statusEnv = empty(statusUrl) ? [] : [{ name: 'STATUS_URL', value: statusUrl }]
 // Google sign-in (AIV-P0-928): added only once the client exists, for the same reason.
 var proofSecrets = githubProofEnabled ? [
   { name: 'github-proof-id', keyVaultUrl: '${keyVaultUri}secrets/github-proof-id', identity: appIdentityId }
@@ -193,11 +198,19 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, mfaAcrEnv, aiServiceEnv)
+            { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
+          ], candidateEnv, googleEnv, proofEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }
-            { type: 'Readiness', httpGet: union(probe, { path: '/api/ready' }), periodSeconds: 10, timeoutSeconds: 3 }
+            // AIV-P1-450: a new revision takes traffic only once its database answers (Startup, up to 2 minutes). After
+            // that a database outage must not take the replica out of rotation: the ingress would serve its own page,
+            // where a replica left in rotation serves the branded 503 (apps/web/src/proxy.ts). So readiness does not
+            // check the database; the availability test and the deploy smoke test still call /api/ready from outside.
+            // This holds for a replica that is already running: one that restarts during the outage waits on Startup, and
+            // MAINTENANCE makes a new revision, so it is switched on before the database goes down (monitoring.md).
+            { type: 'Startup', httpGet: union(probe, { path: '/api/ready' }), periodSeconds: 12, timeoutSeconds: 3, failureThreshold: 10 }
+            { type: 'Readiness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 10, timeoutSeconds: 3 }
           ]
         }
       ]
