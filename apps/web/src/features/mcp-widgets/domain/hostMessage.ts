@@ -4,8 +4,8 @@ import * as z from 'zod/mini';
 // fit is dropped, never patched up. zod/mini, as the rest of the frame (a classic build would add 450 KB).
 
 export type Theme = 'light' | 'dark';
-/** What a widget shows: nothing yet, a result, or that the result was an error or did not parse. */
-export type HostStatus = 'loading' | 'ready' | 'error';
+/** What a widget shows: nothing yet, a result, a refusal of access, or any other error or a result that did not parse. */
+export type HostStatus = 'loading' | 'ready' | 'refused' | 'error';
 /** A CallToolResult as the host relays it; its structured content is parsed by the widget's domain, never trusted. */
 export type ToolResult = { structuredContent?: unknown; content?: unknown; isError?: boolean | undefined };
 
@@ -49,6 +49,14 @@ export const initialThemeOf = (result: unknown): Theme | null => {
 export const toolResultOf = (params: unknown): ToolResult => {
   const parsed = toolResult.safeParse(params);
   return parsed.success ? parsed.data : { isError: true };
+};
+
+const sentences = z.object({ content: z.array(z.object({ type: z.literal('text'), text: z.string() })) });
+
+/** Why nothing shows: `refused` only for the server's access refusal, the catalogue's `access.forbidden` (AIV-P1-547). */
+export const failureOf = (result: ToolResult, refusal: string): 'refused' | 'error' => {
+  const said = sentences.safeParse(result);
+  return result.isError && said.success && said.data.content.some((c) => c.text === refusal) ? 'refused' : 'error';
 };
 
 /**

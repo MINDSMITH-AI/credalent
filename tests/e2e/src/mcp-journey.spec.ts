@@ -351,6 +351,8 @@ async function previewThenConfirm(
   workspaceId: string,
   name: string,
   args: Record<string, unknown>,
+  // Every preview is audited but create_job_draft's, which shows only what the person typed (AIV-P1-547).
+  previewEntries = 1,
 ): Promise<{ preview: Preview; applied: Result }> {
   const before = await written(workspaceId);
   const preview = content<Preview>(await call(client, name, args));
@@ -361,7 +363,7 @@ async function previewThenConfirm(
   const { audit: auditBefore, ...stateBefore } = before;
   const { audit: auditAfter, ...stateAfter } = await written(workspaceId);
   expect(stateAfter).toEqual(stateBefore);
-  expect(auditAfter).toBeGreaterThan(auditBefore ?? 0);
+  expect(auditAfter).toBe((auditBefore ?? 0) + previewEntries);
   expect(preview.confirmationId).toMatch(UUID);
   return { preview, applied: await call(client, name, { ...args, confirmationId: preview.confirmationId }) };
 }
@@ -398,7 +400,7 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
       'tests, and deploy them yourself. You keep latency, cost per request and incidents in check. ' +
       'The assistant answers merchants in Arabic and English.',
   };
-  const created = await previewThenConfirm(client, workspaceId, 'create_job_draft', draft);
+  const created = await previewThenConfirm(client, workspaceId, 'create_job_draft', draft, 0);
   expect(created.preview.summary).toContain('Nothing changes until you confirm.');
   const { job } = content<{ job: { id: string; title: string } }>(created.applied);
   expect(job.title).toBe('Platform Engineer');
@@ -492,9 +494,16 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
     startsAt: new Date(Math.ceil((Date.now() + 7 * 24 * 3_600_000) / 3_600_000) * 3_600_000).toISOString(),
     interviewerId: toSchedule.interviewers[0]?.id ?? '',
     meetingUrl: 'https://teams.microsoft.com/l/meetup-join/credalent-e2e-round-1',
+    reason: 'Round 1 with the panel, as agreed.',
   };
   const scheduled = await previewThenConfirm(client, workspaceId, 'schedule_interview', slot);
   content(scheduled.applied);
+  // The recruiter's own reason is on the confirm's entry, never a fixed one (AIV-P1-547).
+  const notes = await asAdmin(workspaceId, adminId, async ({ audit }, ctx) =>
+    (await audit.listFor(workspaceId, { type: 'candidate', id: first }, { tx: ctx.tx })).map((entry) => entry.note),
+  );
+  expect(notes).toContain(slot.reason);
+  expect(notes).not.toContain('Confirmed in Claude');
   // A used confirmationId changes nothing: the interview now has its time, so the tool refuses before the confirmation.
   await expectUnconfirmed(
     client,

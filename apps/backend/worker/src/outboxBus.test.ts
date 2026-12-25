@@ -56,6 +56,19 @@ describe('outbox bus', () => {
     expect(f.senders[1]?.sendMessages).toHaveBeenCalledOnce();
   });
 
+  // AIV-P1-579: on test the close of a timed-out client never settled, and nothing was relayed until the next deploy.
+  // SAFETY: mutation check: awaited `closeAll(old)` again -> this test failed (timed out)
+  it('a broken client whose close never settles does not hold up the next send', async () => {
+    const f = script([failure('ServiceTimeout'), undefined]);
+    const bus = createOutboxBus(f.open, 5);
+    bus.senderFor('q');
+    f.senders[0]?.close.mockReturnValue(new Promise(() => {}));
+    f.clients[0]?.close.mockReturnValue(new Promise(() => {}));
+    await expect(bus.send('q', envelope, signal)).rejects.toThrow();
+    await bus.send('q', envelope, signal);
+    expect(f.senders[1]?.sendMessages).toHaveBeenCalledOnce();
+  });
+
   // SAFETY: mutation check: replaced `failures >= unhealthyAfter` with `false` -> this test failed
   it('is unhealthy after N consecutive failures, and one success resets', async () => {
     const f = script([failure(), failure(), failure(), undefined]);
