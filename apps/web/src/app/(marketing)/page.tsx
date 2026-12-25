@@ -1,5 +1,4 @@
-import { jobTypeChoices } from '@credalent/jobs';
-import { isFocusJobType } from '@/features/workspace-signup/domain/signup.ts';
+import { FALLBACK_JOB_TYPE, jobTypeChoices } from '@credalent/jobs';
 import { PublicFooter } from '@credalent/ui';
 import { log } from '@credalent/observability';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
@@ -74,7 +73,7 @@ export default async function WebsitePage() {
   // The fallback (AIV-P1-691) is not a role family to sell.
   const rows = catalogue
     ? jobTypeChoices(catalogue)
-        .filter(isFocusJobType)
+        .filter((j) => j.key !== FALLBACK_JOB_TYPE)
         .map((j) => {
           const key = questions.find((k) => k === j.key);
           return {

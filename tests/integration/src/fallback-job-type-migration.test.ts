@@ -71,7 +71,7 @@ describe('Migration 0051 (AIV-P1-691)', () => {
     await migrator.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at)
       values (7, 'draft', 'system:seed', now())`);
     await migrator.execute(sql`insert into jobs.catalogue_job_type (version, key, position, label, evidence,
-      starter_competencies) values (7, 'night_work', 0, '{"en":"Other role"}', '{"en":"Work samples"}', array['Nights'])`);
+      starter_competencies) values (7, 'night_work', 0, '{"en":"Other job"}', '{"en":"Work samples"}', array['Nights'])`);
     await migrator.execute(sql`update jobs.catalogue_version set status = 'published',
       published_by = 'system:seed', published_at = now(), reason = 'Synthetic operator entry' where version = 7`);
     migrateAll();

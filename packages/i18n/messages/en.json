@@ -1408,7 +1408,7 @@
     "step3": "Open",
     "jobType": "Job type",
     "jobTypeHint": "The job type sets which kinds of work count as evidence.",
-    "jobTypeCoverage": "During the pilot, Credalent covers {count, plural, one {this # job type} other {these # job types}}. A job that fits none of them is drafted from your description alone.",
+    "jobTypeCoverage": "During the pilot, Credalent covers {count, plural, one {this # job type} other {these # job types}}.{fallback, select, yes { For a job that fits none of them, choose Other job: it is drafted from your description alone.} other {}}",
     "chooseJobType": "Choose a job type",
     "seniorityTrack": "Seniority track",
     "seniorityNotSet": "Not set",

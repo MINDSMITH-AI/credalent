@@ -14,7 +14,7 @@ import { ZodError } from 'zod';
 
 // AIV-P2-059: adding, editing, retiring and removing regions in a catalogue draft (ADR-013 points 6, 11, 16), through
 // the jobs contract as server/operator.ts calls it, on real PostgreSQL. Synthetic operators and catalogue text only.
-// The published version is 6 and a new draft is 7: version 7 (0051, AIV-P1-691) adds the fallback job type to
+// The published version is 7 and a new draft is 8: version 7 (0051, AIV-P1-691) adds the fallback job type to
 // version 6's base catalogue (0049, AIV-P1-720).
 
 const repo = join(import.meta.dirname, '..', '..', '..');

@@ -4,7 +4,7 @@ import { FALLBACK_JOB_TYPE, isOffered, offeredJobTypes, SENIORITY_LEVELS, SENIOR
 import { Breadcrumb } from '@credalent/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { defaultJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
+import { defaultJobType, fallbackJobType, jobTypeOptions } from '@/features/job-new/domain/jobNew.ts';
 import { earlierJobOptions, newJobOptions, templateOptions } from '@/features/job-new/services/newJobOptions.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getCatalogue } from '@/server/jobs';
@@ -84,6 +84,7 @@ export default async function NewJobPage() {
           // The published catalogue's own count: an operator can add job types (ADR-013).
           jobTypeCoverage: t('jobNew.jobTypeCoverage', {
             count: offeredJobTypes(catalogue).filter((type) => type.key !== FALLBACK_JOB_TYPE).length,
+            fallback: fallbackJobType(catalogue) ? 'yes' : 'no',
           }),
           chooseJobType: t('jobNew.chooseJobType'),
           seniorityTrack: t('jobNew.seniorityTrack'),

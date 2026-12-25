@@ -62,7 +62,7 @@ async function evalRun(status: 'passed' | 'failed') {
 }
 const versions = () =>
   admin.execute<{ version: number; status: string; published_by: string | null; reason: string | null }>(
-    // Version 5 (0047, AIV-P1-683) adds the platform competencies; version 7 (0049, AIV-P1-720) adds the base catalogue, 7 (0051, AIV-P1-691) the fallback job type,
+    // Version 5 (0047, AIV-P1-683) adds the platform competencies; version 6 (0049, AIV-P1-720) adds the base catalogue, 7 (0051, AIV-P1-691) the fallback job type
     // and is where these tests start.
     sql`select version, status, published_by, reason from jobs.catalogue_version where version >= 7 order by version`,
   );

@@ -83,7 +83,7 @@ describe('Feature: Draft a job outside the pilot job types', () => {
       defaults: [{ weightPercent: 100, levelNeeded: 3, type: 'mandatory' }],
       family: null,
     });
-    expect(roleLabel(catalogue, FALLBACK_JOB_TYPE)).toBe('Other role');
+    expect(roleLabel(catalogue, FALLBACK_JOB_TYPE)).toBe('Other job');
   });
 
   it('Scenario: whatever is drafted cites the description, and the hiring owner approves the rubric', async () => {

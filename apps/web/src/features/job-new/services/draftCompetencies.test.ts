@@ -339,6 +339,14 @@ describe('draftCompetencies (server action)', () => {
     expect(draft).toHaveBeenCalledWith('w1', expect.objectContaining({ jobType: 'other_role' }), expect.anything());
   });
 
+  // A failed or empty details read is not "nothing matches": the fallback would pin a type the title never ruled out.
+  it('asks for the job type when no title is known, even with the fallback offered', async () => {
+    fallbackOffered = true;
+    extract.mockRejectedValue(new AiUnavailable('jobs.extractDetails', 'http 500'));
+    await expect(submit({ description, extract: '1' })).resolves.toMatchObject({ status: 'needsJobType' });
+    expect(draft).not.toHaveBeenCalled();
+  });
+
   it('with no job type to draft for and no fallback offered, asks for one and drafts nothing', async () => {
     extract.mockResolvedValue({ title: null, company: null, location: null, workMode: null });
     await expect(submit({ description, extract: '1' })).resolves.toEqual({

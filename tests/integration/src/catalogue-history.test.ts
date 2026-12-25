@@ -92,7 +92,7 @@ describe('Feature: Catalogue version history', () => {
         version: 7,
         publishedAt: expect.any(Date),
         publishedBy: 'system:seed',
-        reason: expect.stringContaining('Other role'),
+        reason: expect.stringContaining('Other job'),
         // The fallback job type and its one competency.
         counts: { added: 2, edited: 0, retired: 0 },
         evalStatus: null,

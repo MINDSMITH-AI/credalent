@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // AIV-P2-045: editing domain packs and their competencies in a catalogue draft (ADR-013 points 3 to 6, 11, 14), through
 // the jobs contract as server/operator.ts calls it, on real PostgreSQL. Synthetic operators and catalogue text only.
-// The published version is 6 and a new draft is 7: version 7 (0051, AIV-P1-691) adds the fallback job type to
+// The published version is 7 and a new draft is 8: version 7 (0051, AIV-P1-691) adds the fallback job type to
 // version 6's base catalogue (0049, AIV-P1-720).
 
 const repo = join(import.meta.dirname, '..', '..', '..');
@@ -67,7 +67,7 @@ const outcome = (promise: Promise<unknown>) =>
     () => 'saved',
     (error: unknown) => (error instanceof CatalogueError ? error.code : Promise.reject(error)),
   );
-/** Every row of the published version (6 since AIV-P1-720), to prove it did not change. */
+/** Every row of the published version (7 since AIV-P1-691), to prove it did not change. */
 const publishedRows = () =>
   admin.execute(sql`select (select json_agg(c order by pack_key, position) from jobs.catalogue_pack_competency c
     where version = 7)::text as competencies, (select json_agg(p order by key) from jobs.catalogue_pack p

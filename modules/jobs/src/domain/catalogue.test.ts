@@ -354,7 +354,7 @@ describe('competencyGuide', () => {
 });
 
 describe('offFamily for the fallback job type (AIV-P1-691)', () => {
-  // SAFETY: mutation check: removed the fallback early return from offFamily -> this test failed (true)
+  // SAFETY: mutation check: removed the fallback early return from offFamily -> this test failed (offFamily returned true)
   it("keeps another job type's starter in a draft for the fallback, and drops it for a different job type", () => {
     const [name = ''] = CATALOGUE_V1.jobTypes.find((t) => t.key === 'software_engineering')?.starterCompetencies ?? [];
     expect(offFamily(CATALOGUE_V1, 'sales', name)).toBe(true);

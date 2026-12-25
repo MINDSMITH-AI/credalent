@@ -124,10 +124,9 @@ export const css = (locator: Locator, property: string) =>
   locator.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
 
 /**
- * Add a job opens on the description alone (AIV-P1-670): a first "Draft competencies" on a placeholder description opens
- * the job card (title, job type, seniority, owner) so a spec can fill it as before; the draft the spec then asks for is
- * the real one. The fake model has no answer for the placeholder, so that first draft drafts nothing: with no job type to
- * draft for it goes to the fallback (AIV-P1-691), and the card opens after a failed draft too.
+ * Add a job opens on the description alone (AIV-P1-670): a first "Draft competencies" on a placeholder description, with no
+ * job type to draft for, opens the job card (title, job type, seniority, owner) so a spec can fill it as before; the draft
+ * the spec then asks for is the real one. The fake model reads no details from the placeholder.
  */
 export async function describeJob(page: Page) {
   const draft = page.getByRole('button', { name: 'Draft competencies' });

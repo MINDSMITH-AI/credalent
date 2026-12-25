@@ -25,6 +25,14 @@ describe('parseCreateWorkspaceForm', () => {
     });
   });
 
+  // AIV-P1-691: "Something else" already says it.
+  it('never takes the fallback job type as a focus, offered or not', () => {
+    const [first] = CATALOGUE_V1.jobTypes;
+    if (!first) throw new Error('version 1 holds job types');
+    const offered = { ...CATALOGUE_V1, jobTypes: [...CATALOGUE_V1.jobTypes, { ...first, key: 'other_role' }] };
+    expect(parseCreateWorkspaceForm(form({ hiringFocus: 'other_role' }), offered)).toBeNull();
+  });
+
   it('takes the catch-alls, and refuses a job type the published catalogue retired', () => {
     expect(parseCreateWorkspaceForm(form({ hiringFocus: 'several' }), CATALOGUE_V1)).toEqual({
       company: '',

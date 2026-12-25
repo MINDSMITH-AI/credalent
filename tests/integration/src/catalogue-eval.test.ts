@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // AIV-P2-048: the eval on a catalogue draft (ADR-013 point 12), on real PostgreSQL: the request through the jobs
 // contract as server/operator.ts calls it, the worker job through createConsumer with recorded answers (no model call).
 // Synthetic operators and catalogue text only.
-// The published version is 6 and a new draft is 7: version 7 (0051, AIV-P1-691) adds the fallback job type to
+// The published version is 7 and a new draft is 8: version 7 (0051, AIV-P1-691) adds the fallback job type to
 // version 6's base catalogue (0049, AIV-P1-720).
 
 const repo = join(import.meta.dirname, '..', '..', '..');

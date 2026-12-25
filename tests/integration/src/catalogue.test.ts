@@ -22,7 +22,7 @@ const seedSql = readFileSync(
   join(repo, 'modules', 'jobs', 'src', 'infrastructure', 'migrations', '0017_catalogue_v1_seed.sql'),
   'utf8',
 );
-// The base catalogue that version 7 is generated from (AIV-P1-720).
+// The base catalogue that version 6 is generated from (AIV-P1-720).
 const base = JSON.parse(readFileSync(join(repo, 'tools', 'seed', 'src', 'catalogue-base.json'), 'utf8')) as {
   jobTypes: { key: string }[];
 };
@@ -105,7 +105,7 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
   // AIV-P1-190: version 2 (migration 0029) is version 1 with the code anchors of "Test automation design" added.
   // AIV-P1-557: version 3 (migration 0038) adds level 2 and 4 descriptions to every competency and hint, and the anchors
   // of the other three QA starters. AIV-P1-683: version 5 (migration 0047) adds the platform competencies, each job
-  // type's defaults and more skills. Version 7 (0049, AIV-P1-720) adds the base catalogue.
+  // type's defaults and more skills. Version 6 (0049, AIV-P1-720) adds the base catalogue.
   it('Scenario: Version 1 equals the committed snapshot of the code catalogue; later versions add only anchors, levels, skills and competencies', async () => {
     const catalogue = await createCatalogueReads(app).getPublishedCatalogue();
     const v1 = snapshot as {
@@ -117,7 +117,7 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
     expect(catalogue).toEqual({
       ...v1,
       version: 7,
-      // AIV-P1-720: version 7 adds two families and 24 job types after the existing ones.
+      // AIV-P1-720: version 6 adds two families and 24 job types after the existing ones.
       families: [
         ...v1.families,
         { key: 'marketing', label: { en: 'Marketing' }, state: 'published' },
@@ -155,7 +155,7 @@ describe('Feature: Catalogue tables seeded with version 1', () => {
       status: 'published',
       publishedAt: expect.any(Date),
       publishedBy: 'system:seed',
-      reason: expect.stringContaining('Other role'),
+      reason: expect.stringContaining('Other job'),
     });
     expect(catalogue.skills).toHaveLength(430);
     expect(catalogue.competencies).toHaveLength(135);
