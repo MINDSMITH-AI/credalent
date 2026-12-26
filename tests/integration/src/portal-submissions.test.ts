@@ -45,6 +45,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { deferred, untilLockWait } from './lockWait.ts';
+import { PLAN_MARKER, putOnPlus } from './plusFixture.ts';
 import { failUnmocked } from './unmocked.ts';
 
 // AIV-P1-042 acceptance scenarios against real PostgreSQL as aivera_app: what Sara sends on the upload portal becomes
@@ -72,6 +73,7 @@ const LUKAS_CV_LINE = 'Led a team of 4 engineers that built the checkout end-to-
 const LUKAS_DOC_LINE = 'The checkout end-to-end suite was built by a team of 9 engineers.';
 // A reference call on the same competency: an independent source, no number to compare.
 const LUKAS_REFERENCE = 'His manager confirmed he owned the checkout end-to-end suite';
+const OCR_LINE = 'Arabic OCR pipeline: 1,200 scanned invoices read, 96% of fields correct'; // AIV-P4-002
 // AIV-P1-466 to AIV-P1-468: a CV line nothing in the rubric speaks to, and one the model rates above Supporting.
 const NOTHING_LINE = 'Enjoys long-distance running and chess.';
 const CAPPED_LINE = 'Ran the merchant assistant for every payments partner.';
@@ -486,6 +488,7 @@ beforeAll(async () => {
             { when: LUKAS_CV_LINE, completion: alone(COST, LUKAS_CV_LINE, 'claim', 3) },
             { when: LUKAS_DOC_LINE, completion: alone(COST, LUKAS_DOC_LINE, 'submitted', 2) },
             { when: LUKAS_REFERENCE, completion: alone(COST, LUKAS_REFERENCE, 'submitted', 2) },
+            { when: OCR_LINE, completion: alone(ARABIC, OCR_LINE, 'submitted', 3) },
             // AIV-P1-468: a CV line that speaks to no competency, which the model links to nothing.
             { when: NOTHING_LINE, completion: JSON.stringify({ links: [], changes: [] }) },
             // AIV-P1-467: a CV line the model rates Strong; the guard stores it at Supporting, as a claim.
@@ -2172,5 +2175,55 @@ describe('Feature: One file given for two asks takes the most restrictive kind (
           where s.candidate_id = ${omar} and s.kind <> 'cv'`,
       ),
     ).toEqual([{ kind: 'certification', provenance: 'claim', strength: 'supporting' }]);
+  });
+});
+
+describe("Feature: Paying never changes how a candidate's evidence scores (AIV-P4-002)", () => {
+  // shortcut: Huda sends the item through the portal too; one-click attach from a portfolio is AIV-P4-018, which adds its
+  // own case here when it is built.
+  // SAFETY: mutation check: recordAssessment adding 5 to the "up to" of a candidate on Plus -> this test failed
+  // SAFETY: mutation check: the mapping storing the item of a candidate on Plus at another strength -> this test failed
+  it('Scenario: Evidence attached through Plus scores like any other evidence', async () => {
+    docLine = OCR_LINE;
+    const outcomes = [];
+    for (const [displayName, email, plus] of [
+      ['Huda Al Mansoori', 'huda.almansoori@example.com', true],
+      ['Rana Malik', 'rana.malik@example.com', false],
+    ] as const) {
+      const candidateId = await as(w1, async (ctx) => {
+        const { personId } = await candidates.findOrCreatePerson(ctx, {
+          displayName,
+          identifiers: [{ type: 'email', value: email }],
+          synthetic: true,
+        });
+        await evidence.recordEvidence(ctx, claims(personId));
+        return personId;
+      });
+      if (plus) expect(await putOnPlus(app, NOW, { workspaceId: w1, candidateId, jobId: JOB })).toBe('plus');
+      await pump();
+      const request = await sent(candidateId);
+      const fileId = await upload(request.token);
+      const answer = { competencyId: ARABIC, link: null, fileId, interview: false };
+      const cost = { competencyId: COST, link: null, fileId: null, interview: true };
+      expect(await portal.saveAnswers(request.token, [cost, answer], true)).toBe('sent');
+      await pump();
+      const items = (await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB))).filter(
+        (i) => i.source.kind === 'portal_submission' && i.competencies.length > 0,
+      );
+      expect(items.map((i) => [i.excerpt, i.provenance, i.strength])).toEqual([[OCR_LINE, 'claim', 'supporting']]);
+      const result = (await results(candidateId)).at(-1);
+      // What a candidate sends is their own account until a second source confirms it: a claim, on either plan.
+      expect(result?.competencies.find((c) => c.competencyId === ARABIC)?.claimItemIds).toContain(items[0]?.id);
+      // The ids differ, the rest must not: each new id reads by its order of appearance.
+      const ids: string[] = [];
+      outcomes.push(
+        JSON.stringify({ items, result }, null, 1).replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, (id) => {
+          if (!ids.includes(id)) ids.push(id);
+          return `id ${ids.indexOf(id)}`;
+        }),
+      );
+    }
+    expect(outcomes[0]).toBe(outcomes[1]);
+    expect(outcomes[0]).not.toMatch(PLAN_MARKER);
   });
 });

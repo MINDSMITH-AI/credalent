@@ -122,6 +122,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'value',
   'versions',
   'webhooks',
+  'welcome',
   'workspaces',
 ]);
 

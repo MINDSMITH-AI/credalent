@@ -75,6 +75,7 @@ const routes: Entry[] = [
   // A request with its conversation is read in light in help.spec.ts and ops-support.spec.ts, which make one.
   at('/app/help/[requestId]', 'recruiter', `/app/help/${NONE}`),
   at('/invite', 'public', '/invite'),
+  at('/invite/welcome', 'recruiter', '/invite/welcome'),
   at('/candidates', 'public', '/candidates'),
   at('/jobs', 'public', '/jobs'),
   at('/jobs/[slug]', 'public', (i) => `/jobs/${i.slug}`),
