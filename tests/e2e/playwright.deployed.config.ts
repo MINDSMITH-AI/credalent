@@ -29,7 +29,8 @@ export default defineConfig({
   retries: 1,
   // The workflow uploads the HTML report only, never test-results or .auth. The JSON is read by
   // infra/scripts/notify-failure.mjs and never uploaded.
-  // First, so the others never see the address or the password the sign-in types.
+  // Hides the address and password the sign-in types. First, because a reporter may write an event as it arrives (an error outside
+  // a test, the list on a terminal), before a later one could change it.
   reporter: [
     [join(import.meta.dirname, 'hide-sign-in-values.ts')],
     ['list'],

@@ -9,17 +9,21 @@ import type { Reporter, TestCase, TestError, TestResult, TestStep } from '@playw
 const values = [process.env['E2E_RECRUITER_EMAIL'], process.env['E2E_RECRUITER_PASSWORD']]
   .map((value) => value?.trim() ?? '')
   .filter(Boolean)
-  .flatMap((value) => [value, encodeURIComponent(value)])
+  .flatMap((value) => [value, encodeURIComponent(value), JSON.stringify(value).slice(1, -1)])
   .toSorted((a, b) => b.length - a.length);
-const typed = new RegExp(values.map((value) => RegExp.escape(value)).join('|') || '(?!)', 'gi');
+// A failed text assertion colours the part that differs, so colour codes can stand between a value's characters.
+const coloured = (value: string) => [...value].map((char) => RegExp.escape(char)).join('(?:\\x1b\\[\\d+m)*');
+const typed = new RegExp(values.map(coloured).join('|') || '(?!)', 'gi');
 // A whole query goes: it may hold the address cut short or encoded twice, and the sign-in's one-time code.
 const query = /(https?:\/\/[^\s"'?#]+)[?#][^\s"']*/g;
+// A step's subtitle names a page without its scheme, cut at 200 characters: the whole text is host/path?query.
+const pageQuery = /^([\w.-]+(?::\d+)?\/[^\s"'()?#]*)[?#]\S*$/;
 const hide = (text: string) => text.replace(query, '$1?<hidden>').replace(typed, '<hidden>');
 
-/** Every text of an error: its message, stack, value, snippet and cause. */
-function hideIn(error: object | undefined) {
-  for (const [key, value] of Object.entries(error ?? {})) {
-    if (typeof value === 'string') Object.assign(error ?? {}, { [key]: hide(value) });
+/** Every text of an error (its message, stack, value, snippet and cause) or of a step's params. */
+function hideIn(holder: object | undefined) {
+  for (const [key, value] of Object.entries(holder ?? {})) {
+    if (typeof value === 'string') Object.assign(holder ?? {}, { [key]: hide(value) });
     else if (value && typeof value === 'object') hideIn(value);
   }
 }
@@ -27,7 +31,8 @@ function hideIn(error: object | undefined) {
 export default class HideSignInValues implements Reporter {
   onStepBegin(_test: TestCase, _result: TestResult, step: TestStep) {
     step.title = hide(step.title);
-    if (step.subtitle) step.subtitle = hide(step.subtitle);
+    if (step.subtitle) step.subtitle = hide(step.subtitle.replace(pageQuery, '$1?<hidden>'));
+    hideIn(step.params);
   }
   onStepEnd(_test: TestCase, _result: TestResult, step: TestStep) {
     hideIn(step.error);

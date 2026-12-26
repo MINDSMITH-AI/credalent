@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
 import { strFromU8, unzipSync } from 'fflate';
 
 process.env.E2E_BASE_URL = 'https://example.invalid';
@@ -44,34 +45,53 @@ test('every workflow that uploads a deployed report first deletes its page snaps
   }
 });
 
+// SAFETY: mutation check: moved the reporter to last -> this test failed
+test('the reporter that hides the sign-in values is the first one', () => {
+  assert.match(config.reporter?.[0]?.[0] ?? '', /hide-sign-in-values\.ts$/);
+});
+
+/** Without colour codes and backslashes, so a coloured or escaped value is found too. */
+const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u001b')).replaceAll('\\', '');
+
 // The deployed config's own reporters over a dummy sign-in that passes and one that fails (AIV-P1-748). No browser: the request's
 // subtitle and error carry its URL as a page's do, and the steps have the title Playwright gives a fill.
 // SAFETY: mutation check: removed the reporter from playwright.deployed.config.ts -> this test failed
 // SAFETY: mutation check: dropped its step title, step subtitle, onStepEnd, its result errors, its attachments filter, then its
 // URL query rule -> this test failed each time
+// SAFETY: mutation check: dropped the colour codes, the JSON-escaped form, the subtitle's query rule, the step params, then made the
+// subtitle rule match any "?" -> this test failed each time
 test('the address and password typed at sign-in reach neither the report, results.json nor the job log', () => {
   const email = 'recruiter@example.com';
-  const password = 'Dummy+(pass)/word$1';
+  const password = 'Dummy+"(pass)/word$1';
   const dir = mkdtempSync(join(import.meta.dirname, '.deployed-report-'));
   try {
     writeFileSync(
       join(dir, 'playwright.config.ts'),
       `import config from '../playwright.deployed.config.ts';
-export default { ...config, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
+// The blob reporter is not deployed: it writes each step's params as it is handed them.
+const reporter = [...config.reporter, ['blob', { outputFile: 'blob.zip' }]];
+export default { ...config, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
     );
     writeFileSync(
       join(dir, 'sign-in.spec.ts'),
       `import { test } from '@playwright/test';
 const { E2E_RECRUITER_EMAIL: email = '', E2E_RECRUITER_PASSWORD: password = '' } = process.env;
-const url = 'http://127.0.0.1:1/authorize?login_hint=' + encodeURIComponent(email);
+const url = 'http://127.0.0.1:1/authorize?login_' + 'hint=' + encodeURIComponent(email);
+const long = url.replace('login', 'state=' + 'x'.repeat(145) + '&login');
+const split = email.slice(0, 7) + '\\u001b[7m' + email.slice(7) + '\\u001b[27m';
+const escaped = JSON.stringify(password).slice(1, -1);
 for (const fails of [false, true])
   test(fails ? 'fails' : 'passes', async ({ request }) => {
     await request.get(url).catch(() => undefined);
+    await request.get(long).catch(() => undefined);
+    await test.step('Is it kept? yes', () => {}, { subtitle: "getByText('a/b?c')", params: { value: password } });
     await test.step('Fill "' + email + '"', () => {});
     await test.step('Fill "' + password + '"', () => {
       if (fails)
         throw new Error(
-          ['typed', password, 'encoded', encodeURIComponent(password), 'case', email.toUpperCase(), 'at', url].join(' '),
+          ['typed', password, 'encoded', encodeURIComponent(password), 'case', email.toUpperCase(), 'at', url]
+            .concat(['split', split, 'escaped', escaped, 'kept? yes'])
+            .join(' '),
         );
     });
   });`,
@@ -94,12 +114,15 @@ for (const fails of [false, true])
       'job log': run.stdout + run.stderr,
       'results.json': readFileSync(join(dir, 'results.json'), 'utf8'),
       report: [html, ...files].join('\n'),
+      'blob report': strFromU8(unzipSync(readFileSync(join(dir, 'blob.zip')))['report.jsonl']),
     };
-    for (const [name, text] of Object.entries(outputs)) {
-      for (const value of [email, password])
-        for (const form of [value, encodeURIComponent(value)])
-          assert.ok(!text.toLowerCase().includes(form.toLowerCase()), `${name} holds ${form}`);
-      const error = 'typed <hidden> encoded <hidden> case <hidden> at http://127.0.0.1:1/authorize?<hidden>';
+    for (const [name, output] of Object.entries(outputs)) {
+      const text = plain(output);
+      for (const form of [email, password, encodeURIComponent(email), encodeURIComponent(password), 'login_hint='])
+        assert.ok(!text.toLowerCase().includes(form.toLowerCase()), `${name} holds ${form}`);
+      const error =
+        'typed <hidden> encoded <hidden> case <hidden> at http://127.0.0.1:1/authorize?<hidden> ' +
+        'split <hidden> escaped <hidden> kept? yes';
       assert.ok(text.includes(error), `${name} does not show the error with its values hidden`);
     }
     assert.ok(!existsSync(join(dir, 'playwright-report/data')), 'the report holds a page snapshot');
@@ -110,6 +133,10 @@ for (const fails of [false, true])
         .find((t) => t.title === title && t.results[0].steps)
         ?.results[0].steps.filter((step) => step.title.startsWith('Fill'))
         .map((step) => [step.title, Boolean(step.error)]);
+    // Only a page's query goes: a "?" in a title or a locator stays.
+    const named = tests.flatMap((t) => t.results[0].steps ?? []).map((step) => `${step.title} | ${step.subtitle}`);
+    for (const kept of ["Is it kept? yes | getByText('a/b?c')", 'GET | 127.0.0.1:1/authorize?<hidden>'])
+      assert.ok(named.includes(kept), `the report lost ${kept}: ${named}`);
     const fill = 'Fill "<hidden>"';
     assert.deepEqual(steps('passes'), [
       [fill, false],
