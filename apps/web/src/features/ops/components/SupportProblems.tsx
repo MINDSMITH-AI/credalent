@@ -14,6 +14,7 @@ import {
   buttonClassName,
   Card,
   Chip,
+  DataTable,
   Dialog,
   DialogClose,
   DialogFooter,
@@ -26,6 +27,7 @@ import {
   SuccessBanner,
   Textarea,
   Tile,
+  type DataTableColumn,
 } from '@credalent/ui';
 import { TriangleAlert } from 'lucide-react';
 import type { Route } from 'next';
@@ -45,6 +47,26 @@ import {
 import { SupportError } from './SupportParts.tsx';
 
 const PAGE = 10;
+
+type RequestRow = { id: string; number: string; title: string; from: string; state: string };
+const requestCells: (Omit<DataTableColumn<RequestRow>, 'header'> & { id: 'number' | 'request' | 'from' | 'state' })[] =
+  [
+    { id: 'number', nowrap: true, cell: (r) => r.number },
+    {
+      id: 'request',
+      cell: (r) => (
+        <Link
+          href={requestHref(r.id) as Route}
+          title={r.title}
+          className="block max-w-80 truncate font-bold text-text underline"
+        >
+          {r.title}
+        </Link>
+      ),
+    },
+    { id: 'from', nowrap: true, cell: (r) => r.from },
+    { id: 'state', nowrap: true, cell: (r) => r.state },
+  ];
 
 const Warning = () => (
   <Tile tone="warn">
@@ -212,6 +234,7 @@ export function ProblemPage({ problem, view }: { problem: SupportProblemDetail; 
   const tr = useTranslations('ops.support.request');
   const tc = useTranslations('ops.support.dialog');
   const tp = useTranslations('pager');
+  const tt = useTranslations('tableCards');
   const zone = zoneLabel(useTimeZone());
   const [page, setPage] = useState(0);
   const open = problem.requests.filter((r) => r.status !== 'closed');
@@ -281,38 +304,37 @@ export function ProblemPage({ problem, view }: { problem: SupportProblemDetail; 
         <p className="text-body whitespace-pre-wrap wrap-anywhere text-text">{problem.text}</p>
       </Card>
       <Card as="section" level={2} title={t('requests')}>
-        {problem.requests.length === 0 ? (
-          <p className="text-meta text-text-2">{t('none')}</p>
-        ) : (
-          <ul className="flex flex-col">
-            {problem.requests.slice(at * PAGE, (at + 1) * PAGE).map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2">
-                <span className="min-w-0">
-                  <Link href={requestHref(r.id) as Route} className="block font-bold wrap-anywhere text-text underline">
-                    {r.title ?? ts('removed')}
-                  </Link>
-                  <span className="text-meta text-text-2">
-                    {r.candidate
-                      ? ts('whoCandidate', { number: r.number, ending: r.candidate })
-                      : t('row', { number: r.number, company: r.company ?? ts('noCompany') })}
-                  </span>
-                </span>
-                <span className="text-meta text-text-2">{ts(`statuses.${r.status}`)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {pages > 1 && (
-          <Pager
-            page={at}
-            pages={pages}
-            onPage={setPage}
-            label={tp('label')}
-            previousLabel={tp('previous')}
-            nextLabel={tp('next')}
-            status={tp('status', { page: at + 1, pages })}
-          />
-        )}
+        <DataTable
+          caption={t('requests')}
+          columns={requestCells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`) }))}
+          rows={problem.requests.slice(at * PAGE, (at + 1) * PAGE).map((r) => ({
+            ...r,
+            title: r.title ?? ts('removed'),
+            from: r.candidate ? ts('candidate', { ending: r.candidate }) : (r.company ?? ts('noCompany')),
+            state: ts(`statuses.${r.status}`),
+          }))}
+          getRowId={(r) => r.id}
+          emptyMessage={t('none')}
+          stackBelow={{
+            title: 'request',
+            sortLabel: tt('sortLabel'),
+            ascendingLabel: tt('ascending'),
+            descendingLabel: tt('descending'),
+          }}
+          footer={
+            pages > 1 && (
+              <Pager
+                page={at}
+                pages={pages}
+                onPage={setPage}
+                label={tp('label')}
+                previousLabel={tp('previous')}
+                nextLabel={tp('next')}
+                status={tp('status', { page: at + 1, pages })}
+              />
+            )
+          }
+        />
       </Card>
       <div id="answer">
         <Card as="section" level={2} title={t('answerTitle')} contentClassName="flex flex-col gap-3">
