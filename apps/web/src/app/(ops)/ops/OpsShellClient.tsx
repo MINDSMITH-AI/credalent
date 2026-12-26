@@ -23,12 +23,15 @@ export function OpsShellClient({
   operator,
   billing,
   theme,
+  supportOpen,
   children,
 }: {
   operator: { name: string; email: string };
   /** Whether the billing screens exist here: false while the pilot runs, and then they are not linked. */
   billing: boolean;
   theme: ThemeChoice;
+  /** Open support requests, beside "Support"; null when they could not be read, which shows no count. */
+  supportOpen: number | null;
   children: ReactNode;
 }) {
   const t = useTranslations('ops');
@@ -39,6 +42,7 @@ export function OpsShellClient({
     href: OPS_SECTION_PAGES[id],
     label: t(`nav.${id}`),
     icon: opsNavIcons[id],
+    ...(id === 'support' && { count: supportOpen ?? undefined }),
   }));
   return (
     <AppShell

@@ -227,6 +227,7 @@ it('the recruiter-facing member views hold no candidate field', () => {
     | 'emailExists'
     | 'getUser'
     | 'getUsers'
+    | 'findUsersByEmails'
     | 'setDisplayName'
     | 'revokeSessions'
     | 'sessionsValidAfter'

@@ -83,6 +83,8 @@ const routes: Entry[] = [
   at('/ops', 'operator', '/ops'),
   at('/ops/health', 'operator', '/ops/health'),
   at('/ops/audit', 'operator', '/ops/audit'),
+  at('/ops/support', 'operator', '/ops/support'),
+  at('/ops/support/[requestId]', 'operator', `/ops/support/${NONE}`),
   at('/ops/workspaces', 'operator', '/ops/workspaces'),
   at('/ops/workspaces/[id]', 'operator', (i) => `/ops/workspaces/${i.opsWorkspace}`),
   at('/ops/billing', 'operator', '/ops/billing'),

@@ -79,6 +79,7 @@
   "ops-moderation.spec.ts": 11,
   "ops-plans.spec.ts": 13,
   "ops-subscriptions.spec.ts": 9,
+  "ops-support.spec.ts": 20,
   "ops-suspend.spec.ts": 8,
   "ops.spec.ts": 2,
   "pack-from-ranking.spec.ts": 21,

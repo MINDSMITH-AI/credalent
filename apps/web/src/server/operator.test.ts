@@ -35,6 +35,10 @@ import {
   previewWorkspaceSubscription,
   setWorkspaceAiBudget,
   startWorkspaceSubscription,
+  assignSupportRequest,
+  createSupportRequestFor,
+  supportOpenCount,
+  supportQueue,
 } from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -71,6 +75,19 @@ const users: Record<string, User> = {
 
 const config = vi.hoisted(() => ({ list: undefined as string | undefined }));
 const session = vi.fn<() => Promise<string | null>>();
+// AIV-P2-187: support, behind its contract.
+const supportConsole = vi.hoisted(() => ({
+  listRequests: vi.fn(),
+  openCounts: vi.fn(),
+  todayFigures: vi.fn(),
+  counts: vi.fn(),
+  assignRequest: vi.fn(),
+  createForCustomer: vi.fn(),
+}));
+vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
+const findUsersByEmails = vi.fn(async (emails: string[]) =>
+  Object.values(users).filter((u) => emails.includes(u.email)),
+);
 const getUser = vi.fn(async (id: string) => users[id] ?? null);
 
 const warn = vi.hoisted(() => vi.fn());
@@ -116,6 +133,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     listPending: () => listPending(),
   }),
   createAiBudgetConsole: () => ai,
+  activeMemberAsSystem: async () => true,
 }));
 vi.mock('@credalent/jobs/composition', () => ({
   createJobCounts: () => ({ countJobs: async () => 2 }),
@@ -131,7 +149,7 @@ const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
-  getIdentity: () => ({ getUser }),
+  getIdentity: () => ({ getUser, findUsersByEmails }),
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
@@ -921,5 +939,94 @@ describe('the plan and trial operations', () => {
     expect(await read?.()).toBeNull();
     for (const operation of writes) await expect(operation()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     pilot.on = false;
+  });
+});
+
+// AIV-P2-187: the console's support reads and writes check the policy themselves and name people here.
+describe('support', () => {
+  const REQUEST = '0190d4a2-0000-7000-8000-00000000c001';
+  beforeEach(() => {
+    session.mockResolvedValue(PIA);
+    getUser.mockImplementation(async (id: string) => users[id] ?? null);
+    supportConsole.listRequests.mockResolvedValue({
+      requests: [
+        {
+          id: REQUEST,
+          workspaceId: DEMO,
+          number: 'CR-1001',
+          askerUserId: NADIA,
+          title: 'Cannot open any job',
+          subject: 'broken',
+          stuck: 'stuck',
+          status: 'received',
+          waiting: false,
+          minutesLeft: 12,
+          assigneeUserId: null,
+        },
+      ],
+      counts: { all: 1, new: 1, mine: 0, waiting: 0 },
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
+    supportConsole.openCounts.mockResolvedValue({ [PIA]: 2 });
+    supportConsole.todayFigures.mockResolvedValue({});
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator()` from supportQueue, assignSupportRequest,
+  // createSupportRequestFor and supportOpenCount in turn -> this test failed each time
+  it('a non-operator gets 403 and the contract is not called', async () => {
+    session.mockResolvedValue(ALEX);
+    for (const act of [
+      () => supportQueue({ filter: 'all', page: 1 }),
+      () => assignSupportRequest(REQUEST, THEO),
+      () =>
+        createSupportRequestFor({
+          requestKey: REQUEST,
+          workspaceId: DEMO,
+          memberEmail: 'nadia@example.com',
+          subject: 'broken',
+          stuck: 'slow',
+          title: 'Synthetic',
+          text: 'Synthetic.',
+        }),
+      () => supportOpenCount(),
+    ])
+      await expect(act()).rejects.toThrow('403');
+    for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it('lists the team least busy first with their load, and names the asker without any email', async () => {
+    const queue = await supportQueue({ filter: 'all', page: 1 });
+    expect(queue.team).toEqual([
+      { id: THEO, name: 'Theo Platform', open: 0 },
+      { id: PIA, name: 'Pia Platform', open: 2 },
+    ]);
+    expect(queue.rows).toMatchObject([{ asker: 'Nadia Freelance', company: 'Demo Hiring Co', assigneeName: null }]);
+    expect(JSON.stringify(queue)).not.toContain('@');
+  });
+
+  // SAFETY: mutation check: removed the team check in assignSupportRequest -> this test failed
+  it('passes a request only to someone on the platform team', async () => {
+    await expect(assignSupportRequest(REQUEST, ALEX)).resolves.toBe(false);
+    expect(supportConsole.assignRequest).not.toHaveBeenCalled();
+    await expect(assignSupportRequest(REQUEST, THEO)).resolves.toBe(true);
+    expect(supportConsole.assignRequest).toHaveBeenCalledWith(PIA, REQUEST, THEO);
+  });
+
+  it('writes for the member who has the email, and for nobody else', async () => {
+    const request = {
+      requestKey: REQUEST,
+      workspaceId: DEMO,
+      subject: 'broken' as const,
+      stuck: 'slow' as const,
+      title: 'Synthetic',
+      text: 'Synthetic.',
+    };
+    await createSupportRequestFor({ ...request, memberEmail: 'nadia@example.com' });
+    expect(supportConsole.createForCustomer).toHaveBeenCalledWith(PIA, { ...request, memberUserId: NADIA });
+    await expect(createSupportRequestFor({ ...request, memberEmail: 'nobody@example.com' })).rejects.toThrow(
+      'not_a_member',
+    );
   });
 });
