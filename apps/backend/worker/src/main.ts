@@ -20,6 +20,11 @@ const env = z
     // The fully qualified namespace, `<name>.servicebus.windows.net`; Entra sign-in only (infra/modules/messaging.bicep).
     AZURE_SERVICE_BUS_NAMESPACE: z.string().min(1),
     APPLICATIONINSIGHTS_CONNECTION_STRING: z.string().optional(),
+    // The web app's public address and OUTBOUND, both needed for the "something needs you" email (AIV-P2-183): off by
+    // default, as the web app's (AIV-P1-165).
+    OUTBOUND: z.enum(['on', 'off']).default('off'),
+    APP_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
+    APP_ENV: z.string().default('local'),
     // Email (AIV-P0-017): the ACS endpoint, its verified-domain sender, and the send log's column key (Key Vault).
     ACS_ENDPOINT: z.url({ protocol: /^https$/ }),
     EMAIL_SENDER: z.email(),
@@ -110,6 +115,7 @@ const {
   createMappingRemapSweep,
   createEvidenceSearchHandler,
   createFileReadHandlers,
+  createEvidence,
   createEvidenceRecords,
   createFollowUpHandlers,
   createNotDeliveredHandler,
@@ -139,6 +145,7 @@ const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1, T
   await import('@credalent/interviews');
 const {
   createGuideHandlers,
+  createInterviews,
   createSummaryHandlers,
   createTeamsTranscriptHandler,
   createTimesNotDeliveredHandler,
@@ -160,6 +167,8 @@ const {
   createApplicationReads,
   createChannelFileHandler,
   createIntake,
+  findApplication,
+  applicationStages,
   readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
@@ -177,6 +186,7 @@ const {
   recruitersAsSystem,
   settingsAsSystem,
   timeZoneAsSystem,
+  workspaceNameAsSystem,
 } = await import('@credalent/workspaces/composition');
 const {
   CatalogueEvalRequestedV1,
@@ -201,6 +211,7 @@ const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifica
 const {
   createEmailHandler,
   createInboxHandlers,
+  createNeedsYouSweep,
   createNotificationPurge,
   createReminderQueue,
   createScorecardDueSweep,
@@ -975,7 +986,11 @@ const remindScorecards = systemConsumer(
   'remind interviewers of overdue scorecards: every active workspace in its own transaction, under its RLS',
   createScorecardReminderSweep({
     db: appDb,
-    reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
+    reminders: createReminderQueue({
+      encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+      now,
+      timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+    }),
     maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
     readJob: readJobAsSystem,
     canInterview: canSeeJobAsSystem,
@@ -997,6 +1012,40 @@ const tellScorecardsDue = systemConsumer(
     now,
   }),
 );
+// What needs a member and they have not seen, by email, once (AIV-P2-183): every minute, so "act now" goes at once. The
+// same reads as the bell, as that member, so work done elsewhere and a removed grant send nothing. Off unless OUTBOUND is
+// on and the web app's address is set.
+const emailWhatNeedsYou = (() => {
+  const audit = createAudit(appDb, now);
+  const workspaces = createWorkspaces(appDb, audit, now);
+  const jobs = createJobs(workspaces, audit, now);
+  return systemConsumer(
+    'email members what needs them and they have not seen: each member in their own workspace transaction, as themselves',
+    createNeedsYouSweep({
+      db: appDb,
+      outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
+      origin: env.APP_ORIGIN ?? '',
+      // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
+      synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
+      encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+      workspaces,
+      jobs,
+      evidence: createEvidence(workspaces, audit, now),
+      interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
+        applicationStages,
+      } as never),
+      email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
+      workspaceName: workspaceNameAsSystem,
+      timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+      workspaceIds: async () =>
+        (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      now,
+    }),
+  );
+})();
+const NOTIFY_EVERY_MS = 60_000;
+let notifiedAt = 0;
+
 // Notifications are kept 90 days after their last change (ADR-028 point 7), on the transcripts' daily pass.
 const purgeNotifications = systemConsumer(
   'purge notifications past retention: every workspace in its own transaction, under its RLS',
@@ -1085,6 +1134,20 @@ while (!stop.signal.aborted) {
       log.info(await tellScorecardsDue(), 'scorecard due notifications swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard due sweep failed');
+    }
+  }
+  if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
+    notifiedAt = now().getTime();
+    try {
+      const swept = await emailWhatNeedsYou();
+      // Counts only, never a member or what they are told (AGENTS.md 1.2).
+      if (swept.queued || swept.failed)
+        log.info(
+          { 'credalent.notifications.queued': swept.queued, 'credalent.notifications.failed': swept.failed },
+          'needs-you emails swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'needs-you email sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).
