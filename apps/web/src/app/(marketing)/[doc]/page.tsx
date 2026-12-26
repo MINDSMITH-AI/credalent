@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { LegalPage } from '@/features/legal-pages/components/LegalPage.tsx';
-import { isLegalDoc, legalDocs, legalUpdated } from '@/features/legal-pages/domain/documents.ts';
+import { connectorItems, isLegalDoc, legalDocs, legalUpdated } from '@/features/legal-pages/domain/documents.ts';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { env } from '@/server/env';
 import { ThemeControl } from '../../ThemeControl.tsx';
@@ -52,6 +52,7 @@ export default async function LegalDocPage({ params }: PageProps<'/[doc]'>) {
         body: t(
           `legal.${doc}.${key}.${doc === 'contact' && key === 'general' && !inbox ? 'bodyNoInbox' : 'body'}` as 'legal.privacy.collect.body',
         ),
+        items: key === 'connector' ? connectorItems.map((item) => t(`legal.privacy.connector.${item}`)) : undefined,
         mailto: doc === 'contact' && key === 'general' ? inbox : undefined,
       }))}
       themeControl={<ThemeControl />}

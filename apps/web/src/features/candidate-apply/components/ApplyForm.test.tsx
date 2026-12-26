@@ -89,6 +89,16 @@ describe('ApplyForm', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send application' }));
   });
 
+  it('Scenario: The candidate is told AI is used, with the privacy notice linked (AIV-P1-241)', () => {
+    show(model());
+    expect(
+      screen.getByText(
+        'Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.',
+      ),
+    ).toBeDefined();
+    expect(screen.getByRole('link', { name: /privacy notice/ }).getAttribute('href')).toBe('/privacy');
+  });
+
   it('Scenario: A link that is not a web address is named at the links', () => {
     show(
       model({

@@ -5,6 +5,7 @@ import { packForJobType, type CatalogueVersion } from '@credalent/jobs';
 import { describe, expect, it } from 'vitest';
 import {
   CANDIDATES,
+  DEMO_ADMIN,
   EVIDENCE,
   HIRING_OWNERS,
   INDUSTRY_JOBS,
@@ -15,7 +16,7 @@ import {
 } from './cast.ts';
 import { COHORTS, type CastCohort } from './history.ts';
 
-const people = [RECRUITER, ...HIRING_OWNERS, ...CANDIDATES];
+const people = [RECRUITER, DEMO_ADMIN, ...HIRING_OWNERS, ...CANDIDATES];
 // Catalogue version 1 from its committed snapshot, as migration 0012 publishes it.
 const v1: CatalogueVersion = JSON.parse(
   readFileSync(join(import.meta.dirname, '../../../modules/jobs/src/infrastructure/catalogue-v1.json'), 'utf8'),

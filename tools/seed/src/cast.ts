@@ -1033,3 +1033,29 @@ export const INTERVIEWS: CastInterview[] = [
     competencies: ['Working with engineering and design'],
   },
 ];
+
+// AIV-P1-241: "Credalent Demo", the workspace the ChatGPT and Claude directory reviewers use: one approved job, the
+// assessed candidates of EVIDENCE and one booked interview. Its admin is synthetic and never signs in; the reviewer's
+// sign-in address comes from SEED_REVIEWER_EMAIL at run time.
+export const DEMO_WORKSPACE = { ...WORKSPACE, name: 'Credalent Demo', company: 'Credalent Demo' } as const;
+
+export const DEMO_ADMIN: CastUser = {
+  key: 'dana-showcase',
+  displayName: 'Dana Showcase',
+  email: 'dana.showcase@example.com',
+  synthetic: true,
+};
+
+export const DEMO_JOB = 'Senior AI Engineer';
+
+/** Two weeks out, so it is still ahead while a review runs; a reseed with `--reset` moves it on. */
+export const DEMO_INTERVIEWS: CastInterview[] = [
+  {
+    candidate: 'Sara Al Qahtani',
+    job: DEMO_JOB,
+    round: 1,
+    day: 14,
+    time: '11:00',
+    competencies: ['Cost and reliability'],
+  },
+];

@@ -25,6 +25,24 @@ export function parseAdminEmails(raw: string | undefined): string[] {
   return [...new Set(valid)];
 }
 
+export class SeedReviewerEmailInvalid extends Error {
+  constructor() {
+    super('SEED_REVIEWER_EMAIL is not one @example.com address');
+    this.name = 'SeedReviewerEmailInvalid';
+  }
+}
+
+/**
+ * AIV-P1-241: the directory reviewer's sign-in address, or null when unset. Only example.com, as every person in the demo
+ * workspace (personas.md); never echoed. The password is set in the sign-in tenant and never reaches the seed.
+ */
+export function parseReviewerEmail(raw: string | undefined): string | null {
+  const value = raw?.trim().toLowerCase();
+  if (!value) return null;
+  if (!email.safeParse(value).success || !value.endsWith('@example.com')) throw new SeedReviewerEmailInvalid();
+  return value;
+}
+
 /** A stable seed-issuer subject for a normalised email that does not carry the email itself. */
 export const adminSubject = (normalisedEmail: string) =>
   `admin:${createHash('sha256').update(normalisedEmail).digest('hex')}`;

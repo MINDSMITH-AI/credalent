@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { adminSubject, parseAdminEmails, SeedAdminEmailInvalid } from './admins.ts';
+import {
+  adminSubject,
+  parseAdminEmails,
+  parseReviewerEmail,
+  SeedAdminEmailInvalid,
+  SeedReviewerEmailInvalid,
+} from './admins.ts';
 
 describe('parseAdminEmails', () => {
   it('trims, drops empty entries and lower-cases', () => {
@@ -42,4 +48,23 @@ describe('adminSubject', () => {
     expect(adminSubject('owner@example.com')).not.toContain('owner');
     expect(adminSubject('owner@example.com')).not.toBe(adminSubject('second@example.com'));
   });
+});
+
+describe('parseReviewerEmail (AIV-P1-241)', () => {
+  it('is null when unset or blank, else the lower-cased address', () => {
+    expect([undefined, ' ', ' Riley.Reviewer@Example.com '].map(parseReviewerEmail)).toEqual([
+      null,
+      null,
+      'riley.reviewer@example.com',
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the @example.com check in parseReviewerEmail -> the credalent.example row failed
+  it.each(['not-an-email', 'someone@credalent.example', 'a@example.com,b@example.com'])(
+    'refuses %s without echoing it',
+    (raw) => {
+      expect(() => parseReviewerEmail(raw)).toThrow(SeedReviewerEmailInvalid);
+      expect(() => parseReviewerEmail(raw)).not.toThrow(raw);
+    },
+  );
 });

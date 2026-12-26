@@ -27,6 +27,8 @@ import { approvedWorkspace } from './workspaces.ts';
 const ANJALI = 'Anjali Iyer';
 const PRIYA = 'Priya Nair';
 const GENERIC = 'You have been asked for a few details about your job application. Open your private link: ';
+const DISCLOSURE =
+  '\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
 let creator: string;
 let workspaceId: string;
 let jobId: string;
@@ -171,7 +173,7 @@ test('Scenario Outline: Copy link, then "I sent it": Sent by link, its reminders
   const link = await step.getByRole('textbox', { name: 'Link to the upload page' }).inputValue();
   expect(new URL(link).pathname).toMatch(/^\/r\/[A-Za-z0-9_-]{43,}$/);
   // Scenario "The shared text carries no personal data".
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${GENERIC}${link}${DISCLOSURE}`);
   await expect(step.getByText('Text and link copied.')).toBeVisible();
   await expect(step).toContainText(
     'If they do not answer, Credalent reminds them by email after 2 days, at most twice, then shows Quiet.',

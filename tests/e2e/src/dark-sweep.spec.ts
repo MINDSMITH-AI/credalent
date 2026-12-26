@@ -28,6 +28,7 @@ const at = (pattern: string, who: Who, url: string | ((ids: Ids) => string)): En
 const routes: Entry[] = [
   at('/', 'public', '/'),
   at('/signup', 'public', '/signup'),
+  at('/privacy', 'public', '/privacy'),
   at('/sign-in', 'public', '/sign-in'),
   at('/candidates/sign-in', 'public', '/candidates/sign-in'),
   at('/app', 'recruiter', '/app'),

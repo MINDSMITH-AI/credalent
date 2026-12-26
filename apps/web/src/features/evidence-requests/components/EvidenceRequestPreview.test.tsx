@@ -411,7 +411,7 @@ describe('Feature: Send evidence requests after the preview', () => {
 describe('Feature: Send an evidence request any way: by email, or by a link you copy or share (AIV-P1-204, AIV-P2-163)', () => {
   const sara = person('Sara Al Qahtani', 'Hi Sara, could you share the cost dashboard?');
   const TEXT =
-    'You have been asked for a few details about your job application. Open your private link: http://localhost/r/tok_abc';
+    'You have been asked for a few details about your job application. Open your private link: http://localhost/r/tok_abc\n\nCredalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.';
   const link = { url: 'http://localhost/r/tok_abc', text: TEXT, how: 'copy' as const };
 
   it('Scenario: Without email, the confirm is "Copy link", with "Share on WhatsApp" beside it, and says why', async () => {
