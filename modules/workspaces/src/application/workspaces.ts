@@ -8,6 +8,7 @@ import {
   type JobGrant,
   type Member,
   type MemberStatus,
+  type PreparedInput,
   type Role,
   type Workspace,
   type WorkspaceStatus,
@@ -75,8 +76,27 @@ export type WorkspaceStore = {
   /** A write tool's preview awaiting its confirm call (AIV-P1-230). */
   insertConfirmation(
     workspaceId: string,
-    confirmation: { id: string; userId: string; tool: string; inputHash: string; expiresAt: Date },
+    confirmation: {
+      id: string;
+      userId: string;
+      tool: string;
+      inputHash: string;
+      input: PreparedInput | null;
+      expiresAt: Date;
+    },
   ): Promise<void>;
+  /** This user's confirmation, used or expired ones too; null when there is none of theirs with that id. */
+  findConfirmation(
+    workspaceId: string,
+    id: string,
+    userId: string,
+  ): Promise<{
+    tool: string;
+    inputHash: string;
+    input: PreparedInput | null;
+    expiresAt: Date;
+    usedAt: Date | null;
+  } | null>;
   /**
    * Marks the confirmation used when it is this user's, for this tool and input hash, unused and unexpired at `at`: true
    * then, false with nothing written otherwise. Of two concurrent calls only one gets true.

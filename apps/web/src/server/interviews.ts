@@ -12,7 +12,9 @@ import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import { canSeeJobAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
+import { codeQuestion } from '@/features/live-task/domain/ownCode.ts';
 import { questionSet, shownQuestions } from '@/features/scorecard/domain/scorecard.ts';
 import type { Tx } from '@credalent/db';
 import { aiOrUnavailable } from './ai';
@@ -78,6 +80,18 @@ export const getInterviews = (): InterviewsContract =>
             : null;
         const shown = shownQuestions(latest?.rubricVersionId === rubricVersionId, view);
         return new Map([...shown].map(([id, questions]) => [id, questions.map((q) => q.text)]));
+      },
+      // "Explain your own code" (AIV-P2-103): the lines the evidence cites, with the question suggested for them
+      // (AIV-P1-191), else a plain one. Each contract authorises the member itself.
+      ownCode: async (ctx, candidateId, jobId) => {
+        const files = await getEvidence().listCreditedCode(ctx, candidateId, jobId);
+        if (!files.length) return [];
+        const asked = await getAssessment().getSuggestedQuestions(ctx, candidateId, jobId);
+        const t = await getTranslations(defaultLocale, defaultTimeZone);
+        return files.map((file) => ({
+          ...file,
+          question: codeQuestion(file, asked) ?? t('liveTask.ownCode.question'),
+        }));
       },
       // "Make a variant for this candidate" (AIV-P2-056), lazy as every AI caller: an unconfigured app says it could not.
       variants: {

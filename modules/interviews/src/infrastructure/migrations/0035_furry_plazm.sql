@@ -1,0 +1,1 @@
+ALTER TABLE "interviews"."live_task_attempt" ADD COLUMN "code" jsonb;

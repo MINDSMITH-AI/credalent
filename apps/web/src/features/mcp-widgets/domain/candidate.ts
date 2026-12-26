@@ -1,4 +1,5 @@
 import * as z from 'zod/mini';
+import { confirmPath } from '@/features/mcp-confirm/domain/confirmPath.ts';
 
 // The candidate card's view model (AIV-P1-239): the part of get_candidate_evidence's structured content it shows,
 // parsed at the trust boundary (the host relays it through postMessage). Narrower than the tool's output
@@ -59,9 +60,9 @@ const textReply = z.object({ content: z.array(z.object({ type: z.literal('text')
 export type RequestReply = { text: string; preview: boolean; link: string | null };
 
 /**
- * request_evidence's answer to the card: its preview, with the Credalent page where a person sends it, or its refusal,
- * as the text the chat would show. Its confirmationId is left out: the card never confirms (ADR-021 point 3c). Null
- * when it says nothing the card can show.
+ * request_evidence's answer to the card: its preview, with the Credalent page where a person confirms it (on the same
+ * host as the result's own link), or its refusal, as the text the chat would show. The card itself never confirms
+ * (ADR-021 point 3c). Null when it says nothing the card can show.
  */
 export function requestReply(result: {
   structuredContent?: unknown;
@@ -69,8 +70,10 @@ export function requestReply(result: {
   isError?: boolean | undefined;
 }): RequestReply | null {
   const parsed = reply.safeParse(result.structuredContent);
-  if (!result.isError && parsed.success)
-    return { text: parsed.data.summary, preview: parsed.data.confirmationId !== undefined, link: parsed.data.link };
+  if (!result.isError && parsed.success) {
+    const { summary: text, confirmationId: id, link: request } = parsed.data;
+    return { text, preview: id !== undefined, link: id ? new URL(confirmPath(id), request).href : request };
+  }
   const refusal = textReply.safeParse(result);
   const text = refusal.success ? refusal.data.content.map((c) => c.text).join('\n') : '';
   return text ? { text, preview: false, link: null } : null;

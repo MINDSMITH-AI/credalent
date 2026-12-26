@@ -50,6 +50,7 @@ import {
 } from './application/summary.ts';
 import { remindOverdue, type ReminderPorts } from './application/reminders.ts';
 import { submitUseCases, type SubmitPorts } from './application/submit.ts';
+import { teamsUseCases, type TeamsPorts } from './application/teams.ts';
 import { purgeTranscripts, transcriptUseCases } from './application/transcripts.ts';
 import {
   InterviewCompletedV1,
@@ -59,6 +60,7 @@ import {
   type InterviewsContract,
   type PageTasks,
   type TaskLinks,
+  type TeamsConnections,
   type TimePicks,
 } from './contracts/index.ts';
 import { wordingParts } from './domain/consent.ts';
@@ -66,12 +68,15 @@ import { consentStore } from './infrastructure/consentRepository.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
 import { linkStore } from './infrastructure/linkRepository.ts';
 import { liveTaskStore } from './infrastructure/liveTaskRepository.ts';
+import { createMicrosoft, type MicrosoftSettings } from './infrastructure/microsoft.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore, reminderStore } from './infrastructure/repository.ts';
 import { candidateLinks, inbox, liveTaskAttempt, outbox, timeOffers } from './infrastructure/schema.ts';
 
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { summaryStore } from './infrastructure/summaryRepository.ts';
+import { teamsStore } from './infrastructure/teamsRepository.ts';
+import { createTeamsVault } from './infrastructure/teamsVault.ts';
 import { transcriptStore } from './infrastructure/transcriptRepository.ts';
 
 export { interviewsErasure as personErasure } from './infrastructure/erasure.ts';
@@ -161,7 +166,8 @@ export function createInterviews(
           Ports,
           'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
         > &
-        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> & {
+        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
+        Pick<LiveTaskPorts, 'ownCode'> & {
           /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
           variants: {
             ai: Pick<AiClient, 'generateStructured'>;
@@ -236,6 +242,7 @@ export function createInterviews(
       ...(decisions?.variants && {
         draftVariant: variantDrafter(decisions.variants.ai, decisions.variants.identifiersOf),
       }),
+      ...(decisions?.ownCode && { ownCode: decisions.ownCode }),
     }),
     ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
@@ -282,6 +289,37 @@ export function createInterviews(
           proposalSubject: notWired,
         }),
   };
+}
+
+/**
+ * A member's own Microsoft Teams (AIV-P1-198). `settings` undefined: the app has no Microsoft app registration yet, and
+ * nothing can be connected or created. `minutes` is how long the event lasts.
+ */
+export function createTeamsConnections(config: {
+  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  interviews: Pick<InterviewsContract, 'checkSchedule' | 'getInterview'>;
+  jobs: Pick<JobsContract, 'getJob'>;
+  audit: Pick<AuditContract, 'record'>;
+  settings: (MicrosoftSettings & { encryptionKey: string }) | undefined;
+  subject: TeamsPorts['subject'];
+  minutes: number;
+  now?: () => Date;
+}): TeamsConnections {
+  const { workspaces, interviews, jobs, audit, settings } = config;
+  return teamsUseCases({
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+    checkSchedule: (ctx, at, slot) => interviews.checkSchedule(ctx, at, slot),
+    getInterview: (ctx, id) => interviews.getInterview(ctx, id),
+    jobTitle: async (ctx, jobId) => (await jobs.getJob(ctx, jobId))?.title ?? null,
+    teamsFor: teamsStore,
+    microsoft: settings && { api: createMicrosoft(settings), vault: createTeamsVault(settings.encryptionKey) },
+    subject: config.subject,
+    minutes: config.minutes,
+    now: config.now ?? (() => new Date()),
+    audit: async (ctx, action, userId, note) => {
+      await audit.record(byUser(ctx), { action, subject: { type: 'member', id: userId }, ...(note && { note }) });
+    },
+  });
 }
 
 /**

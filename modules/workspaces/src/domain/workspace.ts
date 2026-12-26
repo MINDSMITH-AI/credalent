@@ -186,3 +186,6 @@ export function assertCanChangeRole(members: Member[], actorUserId: string, targ
   if (role !== 'admin' && admins.length === 1 && admins[0]?.userId === targetUserId)
     throw new WorkspaceError('last_admin');
 }
+
+/** What a tool a person confirms in Credalent applies later (AIV-P1-548): the assistant that prepared it and its fields. */
+export type PreparedInput = { client: string; fields: Record<string, unknown> };

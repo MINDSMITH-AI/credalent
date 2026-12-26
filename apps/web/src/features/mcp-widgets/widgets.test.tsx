@@ -136,15 +136,17 @@ const yara = {
   },
 };
 const CONFIRMATION = '5b0c2a0e-1d2f-4e3a-8b4c-6d7e8f9a0b1c';
+const CONFIRM = `${ORIGIN}/app/connector/confirm/${CONFIRMATION}`;
+const PREVIEWED = `Request evidence from Yara Haddad. Nothing is sent until you confirm it in Credalent: ${CONFIRM}`;
 const preview = {
-  content: [{ type: 'text', text: 'Request evidence from Yara Haddad. Nothing is sent until you confirm.' }],
+  content: [{ type: 'text', text: PREVIEWED }],
   structuredContent: {
     candidate: 'Yara Haddad',
     items: [{ competencies: ['LLM systems'], text: 'CV claim · nothing to inspect · counts zero', citation: null }],
     message: 'Hi Yara, could you share the evaluation set you described?',
     followUp: 'Follow up automatically after 2 days, at most twice',
     link: PROFILE,
-    summary: 'Request evidence from Yara Haddad. Nothing is sent until you confirm.',
+    summary: PREVIEWED,
     confirmationId: CONFIRMATION,
   },
 };
@@ -197,9 +199,10 @@ describe('the candidate card', () => {
     expect(screen.getByText('Preview: evidence request')).toBeTruthy();
     expect(screen.getByText('Send it from Credalent, where you can check the message first.')).toBeTruthy();
     await userEvent.click(screen.getByRole('link', { name: 'Open the request in Credalent' }));
-    expect(sent('ui/open-link').map((m) => m.params)).toEqual([{ url: PROFILE }]);
+    expect(sent('ui/open-link').map((m) => m.params)).toEqual([{ url: CONFIRM }]);
     // SAFETY: mutation check: the card handed the preview to the model (ui/update-model-context) -> "Request evidence goes through the preview tool" failed
-    expect(JSON.stringify(posts)).not.toContain(CONFIRMATION);
+    // Only the browser gets the page's address; no tool call and no message to the model holds the id.
+    expect(JSON.stringify(posts).split(CONFIRMATION)).toHaveLength(2);
     // Only the one preview call: the card itself never confirms.
     expect(sent('tools/call')).toHaveLength(1);
   });

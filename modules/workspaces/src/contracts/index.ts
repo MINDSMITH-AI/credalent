@@ -2,6 +2,7 @@
 import type { Tx } from '@credalent/db/client';
 import type { MyWorkspace, Session, SwitchVia, WorkspaceContext as Context } from '../application/context.ts';
 import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/workspaces.ts';
+import type { PreparedConfirmation } from '../application/confirmations.ts';
 import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
@@ -21,6 +22,7 @@ import type {
   Client,
   JobGrant,
   Member,
+  PreparedInput,
   Role,
   Workspace,
   WorkspaceSummary,
@@ -113,6 +115,7 @@ export {
 } from '../domain/permissions.ts';
 export type { Action, JobResource } from '../domain/permissions.ts';
 export type { MyWorkspace, Session, SwitchVia } from '../application/context.ts';
+export type { PreparedConfirmation } from '../application/confirmations.ts';
 export type { ChangeRoleInput, CreateWorkspaceInput } from '../application/workspaces.ts';
 
 /** `{ userId, workspaceId, role, tx }`. Module repositories take this scoped `tx`, never the pool (AIV-P0-010). */
@@ -282,8 +285,18 @@ export interface WorkspacesContract {
    */
   setTimeZone(ctx: WorkspaceContext, change: TimeZoneChange): Promise<WorkspaceSettings>;
   // A connector write tool's preview and confirm (AIV-P1-230, ADR-021 point 3). The caller authorises the tool's action.
-  /** Records a preview of `tool` with this input for the context's member; the opaque confirmationId, valid 10 minutes. */
-  prepareConfirmation(ctx: WorkspaceContext, tool: string, input: unknown): Promise<string>;
+  /**
+   * Records a preview of `tool` with this input for the context's member; the opaque confirmationId, valid 10 minutes.
+   * `forPerson` is stored only for a tool a person confirms in Credalent (AIV-P1-548), to be applied at their click:
+   * opaque ids and what the recruiter typed, never candidate data.
+   */
+  prepareConfirmation(ctx: WorkspaceContext, tool: string, input: unknown, forPerson?: PreparedInput): Promise<string>;
+  /**
+   * The context's member's own confirmation awaiting their click, with whether it is still `open` (unused and
+   * unexpired: a used one still names its assistant); null for anyone else's, another workspace's or a tool's the model
+   * confirms. Reads only: the click uses it with `useConfirmation`. The caller authorises the tool's action.
+   */
+  readConfirmation(ctx: WorkspaceContext, id: string): Promise<PreparedConfirmation | null>;
   /**
    * True, and the confirmation is used, when `id` is the context's member's preview of `tool` with the same input
    * (`hashInput`), unused and unexpired; false with nothing written otherwise. Call it in the change's transaction, so a
