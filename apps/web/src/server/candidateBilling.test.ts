@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BillingContract } from '@credalent/billing';
-import { requirePlus } from './candidateBilling';
+import { myPlan, requirePlus } from './candidateBilling';
 
 const session = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('./candidateAuth', () => ({ getCandidateSessionUserId: async () => session.id }));
@@ -29,5 +29,21 @@ describe('requirePlus (AIV-P4-001)', () => {
     const getEntitlements = vi.fn();
     expect((await requirePlus('tailored_cv', { getEntitlements }))?.status).toBe(401);
     expect(getEntitlements).not.toHaveBeenCalled();
+  });
+});
+
+describe('myPlan (AIV-P4-003)', () => {
+  it('is visitor with no candidate session, and reads nothing', async () => {
+    session.id = null;
+    const getEntitlements = vi.fn();
+    expect(await myPlan({ getEntitlements })).toBe('visitor');
+    expect(getEntitlements).not.toHaveBeenCalled();
+  });
+  it('is the plan of the session account, asked as itself', async () => {
+    session.id = SARA;
+    const getEntitlements = vi.fn(async () => ({ plan: 'plus' as const, features: [] }));
+    expect(await myPlan({ getEntitlements })).toBe('plus');
+    expect(getEntitlements).toHaveBeenCalledWith(SARA, SARA);
+    expect(await myPlan({ getEntitlements: async () => ({ plan: 'free', features: [] }) })).toBe('free');
   });
 });

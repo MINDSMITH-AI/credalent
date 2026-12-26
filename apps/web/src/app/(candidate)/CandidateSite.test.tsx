@@ -59,6 +59,7 @@ describe('CandidateSite', () => {
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Browse jobs',
       'Free CV check',
+      'Plans',
       'How it works',
       'FAQs',
       'For recruiters',
@@ -77,6 +78,7 @@ describe('CandidateSite', () => {
     expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Browse jobs',
       'Free CV check',
+      'Plans',
       'My applications',
       'How it works',
       'FAQs',
@@ -134,7 +136,7 @@ describe('CandidateSite', () => {
     expect(screen.getAllByRole('button', { name: 'Sign out' })).toHaveLength(1);
   });
 
-  it('shows the shared footer: year, residency, Jobs, For recruiters, Privacy, Terms and Contact (AIV-P1-334)', () => {
+  it('shows the shared footer: year, residency, Jobs, Plans, For recruiters, Privacy, Terms and Contact (AIV-P1-334)', () => {
     renderSite(false);
     const footer = within(screen.getByRole('contentinfo'));
     expect(footer.getByText('© 2026 Credalent')).toBeDefined();
@@ -142,6 +144,7 @@ describe('CandidateSite', () => {
     expect(footer.queryByText(/Paying never changes/)).toBeNull();
     expect(footer.getAllByRole('link').map((link) => link.textContent)).toEqual([
       'Jobs',
+      'Plans',
       'For recruiters',
       'Privacy',
       'Terms',

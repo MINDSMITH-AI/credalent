@@ -63,6 +63,7 @@
   "pending": [],
   "people": ["people", "archive", "add-from-candidates"],
   "pick-time": ["pick-time"],
+  "plans": [],
   "polling": [],
   "public-jobs": ["candidate-jobs"],
   "ranking": ["ranking-", "choose-for-interview"],
