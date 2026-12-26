@@ -3,6 +3,10 @@
 import { IntlProvider } from '@credalent/i18n/react';
 import type { ComponentProps } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
+import { useEffect } from 'react';
+import { rememberPage } from '@/features/support';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell.tsx';
+import { useNotificationBell } from '@/features/notifications/hooks/useNotificationBell.ts';
 import { navOf, parseOrigin } from '@/features/interviews/domain/origin.ts';
 import { AppShell, type AppShellProps } from '@/features/shell/components/AppShell.tsx';
 import type { Member, ThemeChoice } from '@/features/shell/domain/shell.ts';
@@ -31,11 +35,15 @@ export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
   const controller = useShellController(theme);
   // A scorecard opened from a job or a person, and a profile opened from the Inbox, keep that section lit (AIV-P1-710).
   const from = useSearchParams().get('from');
-  const lit = /^\/app\/(interviews\/[^/]+(\/live)?|candidates\/[^/]+)$/.test(usePathname())
+  const pathname = usePathname();
+  // AIV-P2-185: the page a person leaves for Help is sent with their request (its path only).
+  useEffect(() => rememberPage(pathname), [pathname]);
+  const lit = /^\/app\/(interviews\/[^/]+(\/live)?|candidates\/[^/]+)$/.test(pathname)
     ? navOf(parseOrigin(from))
     : null;
   const search = useSearchController();
   const assistant = useAssistantController();
+  const notifications = useNotificationBell();
   const canAsk = props.member.capabilities.includes('recruiter');
   return (
     <IntlProvider {...intl}>
@@ -56,6 +64,8 @@ export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
             {...(lit && { activeId: lit })}
             signOutAction={signOut}
             search={<SearchPalette view={search} />}
+            // AIV-P2-180: every role; each reads only their own.
+            bell={<NotificationBell view={notifications} />}
             // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).
             assistant={canAsk ? <AssistantPanel view={assistant} /> : null}
           />

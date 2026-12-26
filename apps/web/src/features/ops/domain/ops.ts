@@ -2,15 +2,30 @@
 import { operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 
 /** The console's built sections; each is a link. */
-export const OPS_SECTIONS = ['workspaces', 'approvals', 'moderation', 'master-data', 'audit', 'quality'] as const;
+export const OPS_SECTIONS = [
+  'workspaces',
+  'support',
+  'approvals',
+  'moderation',
+  'master-data',
+  'audit',
+  'quality',
+] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
 /** The sections that have a page (a typed route each). Requests, Subscriptions and Deletions return with their pages (AIV-P1-331). */
 export const OPS_SECTION_PAGES: Record<
   OpsSection,
-  '/ops/workspaces' | '/ops/master-data' | '/ops/approvals' | '/ops/moderation' | '/ops/audit' | '/ops/quality'
+  | '/ops/workspaces'
+  | '/ops/support'
+  | '/ops/master-data'
+  | '/ops/approvals'
+  | '/ops/moderation'
+  | '/ops/audit'
+  | '/ops/quality'
 > = {
   workspaces: '/ops/workspaces',
+  support: '/ops/support',
   approvals: '/ops/approvals',
   moderation: '/ops/moderation',
   'master-data': '/ops/master-data',
@@ -32,6 +47,7 @@ export const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
 const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   workspaces: 'workspaces.view',
+  support: 'support.answer',
   approvals: 'workspaces.approve',
   moderation: 'listings.moderate',
   'master-data': 'master_data.view',

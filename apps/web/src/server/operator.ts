@@ -71,7 +71,22 @@ import {
   type WorkspaceDirectory,
   type WorkspaceSummary,
 } from '@credalent/workspaces';
-import { createAiBudgetConsole, createWorkspaceDirectory } from '@credalent/workspaces/composition';
+import {
+  activeMemberAsSystem,
+  createAiBudgetConsole,
+  createWorkspaceDirectory,
+} from '@credalent/workspaces/composition';
+import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
+import { createSupportConsole } from '@credalent/support/composition';
+import { storeNotification } from '@credalent/notifications/composition';
+import {
+  byLoad,
+  type CustomerRequest,
+  type SupportDetail,
+  type SupportQueue,
+  type SupportRow,
+  type TeamMember,
+} from '@/features/ops/domain/support.ts';
 import { forbidden, notFound, redirect } from 'next/navigation';
 import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
@@ -929,4 +944,248 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
       .flatMap(([id, name]) => (name ? [{ id, name }] : []))
       .toSorted((a, b) => a.name.localeCompare(b.name)),
   };
+}
+
+// Support (AIV-P2-187, AIV-P2-188, ADR-028 point 3): the console reads requests through the support contract and names
+// people here. The contract checks no role, so every function below checks the policy first.
+let support: SupportConsole | undefined;
+const supportConsole = (): SupportConsole =>
+  (support ??= createSupportConsole(getDb(), getAudit(), {
+    isActiveMember: activeMemberAsSystem,
+    // "Support replied to you", in the reply's own transaction: several answers are one row until the request is opened.
+    onTeamReply: (tx, { workspaceId, requestId, askerUserId }) =>
+      storeNotification(
+        { tx, workspaceId },
+        {
+          userIds: [askerUserId],
+          subject: 'support_reply',
+          groupKey: `support_reply:${requestId}`,
+          refId: requestId,
+          at: clock(),
+        },
+      ),
+    now: clock,
+  }));
+
+/** The name a member gave, never an email: a sign-in may have set the email as the name (ADR-028 point 3). */
+const memberName = (user: { displayName: string | null } | null) => {
+  const name = user?.displayName?.trim();
+  return name && !name.includes('@') ? name : null;
+};
+
+/** An operator as their colleagues see them: the name they gave, else the start of the sign-in email. */
+const colleagueName = (user: { displayName: string | null; email: string }) =>
+  memberName(user) ?? user.email.split('@')[0] ?? '';
+
+/**
+ * Everyone on the operator team now whose role answers support, with their open requests, the least busy first. Someone
+ * who has never signed in has no user yet, so cannot be given a request.
+ */
+async function platformTeam(): Promise<TeamMember[]> {
+  const [users, open] = await Promise.all([
+    getOperatorTeam()
+      .emailsWhoMay('support.answer')
+      .then((emails) => getIdentity().findUsersByEmails(emails)),
+    supportConsole().openCounts(),
+  ]);
+  return users.map((u) => ({ id: u.id, name: colleagueName(u), open: open[u.id] ?? 0 })).toSorted(byLoad);
+}
+
+/** Each request with its asker's and company's names and who has it. */
+async function supportRows(
+  requests: (Omit<SupportRequest, 'text'> & { minutesLeft: number | null })[],
+  team: TeamMember[],
+): Promise<SupportRow[]> {
+  const names = new Map(team.map((m) => [m.id, m.name]));
+  const companies = new Map<string, string | null>();
+  const rows: SupportRow[] = [];
+  // One read after another: ten rows at once would take most of the web app's connection pool.
+  for (const r of requests) {
+    if (!companies.has(r.workspaceId))
+      companies.set(r.workspaceId, (await opsReads().workspaces.getSummary(r.workspaceId))?.name ?? null);
+    const asker = await getIdentity().getUser(r.askerUserId);
+    // Someone taken off the team, or given another role, may still hold one.
+    const former =
+      r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
+    rows.push({
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      asker: memberName(asker),
+      company: companies.get(r.workspaceId) ?? null,
+      subject: r.subject,
+      stuck: r.stuck,
+      status: r.status,
+      waiting: r.waiting,
+      minutesLeft: r.minutesLeft,
+      assigneeUserId: r.assigneeUserId,
+      assigneeName: r.assigneeUserId ? (names.get(r.assigneeUserId) ?? (former ? colleagueName(former) : null)) : null,
+    });
+  }
+  return rows;
+}
+
+/** One page of the list, least support time left first, with the team's load and today's figures. */
+export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>): Promise<SupportQueue> {
+  const { userId } = await platformOperator('support.answer');
+  const [list, team, figures] = await Promise.all([
+    supportConsole().listRequests(userId, query),
+    platformTeam(),
+    supportConsole().todayFigures(),
+  ]);
+  const { requests, counts, total, page, pageSize } = list;
+  const last = Math.ceil(total / pageSize);
+  // A page past the end, for example after requests closed, is the last one.
+  if (last && page > last) return supportQueue({ ...query, page: last });
+  return {
+    filter: query.filter,
+    page,
+    total,
+    pageSize,
+    counts,
+    rows: await supportRows(requests, team),
+    team,
+    me: userId,
+    figures,
+  };
+}
+
+/** How many requests are open, for the console menu; null when it cannot be read, which the menu shows as no count. */
+export async function supportOpenCount(): Promise<number | null> {
+  const { userId, role } = await platformOperator('console.open');
+  // The shell asks for every role; one that does not answer support has no Support item to put a number on.
+  if (!operatorMay(role, 'support.answer')) return null;
+  return supportConsole()
+    .counts(userId)
+    .then((counts) => counts.all)
+    .catch((error: unknown) => {
+      // The error type only: a database error can quote parameters (AGENTS.md 1.2).
+      log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support count failed');
+      return null;
+    });
+}
+
+/** One request with its conversation (notes too) and its workspace's counts; null when there is none. */
+export async function supportRequest(requestId: string): Promise<SupportDetail | null> {
+  const { userId } = await platformOperator('support.answer');
+  const found = await supportConsole()
+    .getRequestAsTeam(userId, requestId)
+    .catch((error: unknown) => {
+      // An id that is no id is as unknown as one nobody has.
+      if (error instanceof SupportError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;
+      throw error;
+    });
+  if (!found) return null;
+  const { request, messages } = found;
+  const [team, workspace, facts, account] = await Promise.all([
+    platformTeam(),
+    opsReads().workspaces.getSummary(request.workspaceId),
+    supportConsole().workspaceFacts(request.workspaceId),
+    getWorkspaceSubscription(request.workspaceId),
+  ]);
+  const [row] = await supportRows([request], team);
+  if (!row) return null;
+  const authors = new Map<string, string | null>();
+  for (const { authorUserId, kind } of messages) {
+    if (authors.has(authorUserId)) continue;
+    const user = await getIdentity().getUser(authorUserId);
+    authors.set(authorUserId, kind === 'member' ? memberName(user) : user && colleagueName(user));
+  }
+  return {
+    ...row,
+    askerText: request.text,
+    createdAt: request.createdAt,
+    context: request.context,
+    messages: messages.map(({ id, kind, authorUserId, text, createdAt }) => ({
+      id,
+      kind,
+      author: authors.get(authorUserId) ?? null,
+      text,
+      createdAt,
+    })),
+    team,
+    me: userId,
+    facts: {
+      company: workspace?.name ?? null,
+      plan: account ? (account.subscription?.planName ?? null) : undefined,
+      trialEndsOn: workspace?.trialEndsOn ?? null,
+      members: workspace?.activeMembers ?? null,
+      ...facts,
+    },
+  };
+}
+
+/** Takes it for the signed-in operator, only while nobody has it; otherwise says who does. */
+export async function takeSupportRequest(requestId: string): Promise<{ taken: boolean; takenBy: string | null }> {
+  const { userId } = await platformOperator('support.answer');
+  const { taken, assigneeUserId } = await supportConsole().takeRequest(userId, requestId);
+  const holder = !taken && assigneeUserId ? await getIdentity().getUser(assigneeUserId) : null;
+  return { taken, takenBy: holder && colleagueName(holder) };
+}
+
+/** Passes it to someone on the operator team who answers support; false, changing nothing, for anyone else. */
+export async function assignSupportRequest(requestId: string, assigneeUserId: string): Promise<boolean> {
+  const { userId } = await platformOperator('support.answer');
+  if (!(await platformTeam()).some((m) => m.id === assigneeUserId)) return false;
+  await supportConsole().assignRequest(userId, requestId, assigneeUserId);
+  return true;
+}
+
+/** Every workspace's id and name, for "New request for a customer". */
+export async function supportWorkspaces(): Promise<{ id: string; name: string }[]> {
+  await platformOperator('support.answer');
+  // shortcut: reads every workspace's summary for one list, as the AI-token sort does; search by name once there are
+  // a few hundred.
+  const { summaries } = await opsReads().workspaces.listSummaries({
+    query: '',
+    offset: 0,
+    limit: Number.MAX_SAFE_INTEGER,
+  });
+  return summaries.map(({ id, name }) => ({ id, name })).toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Writes a request for a customer. The operator types the member's email, so the console never lists a workspace's
+ * members (ADR-012 point 7). Throws `SupportError('not_a_member')` for an email that is no active member's.
+ */
+export async function createSupportRequestFor({ memberEmail, ...request }: CustomerRequest): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  const [member] = await getIdentity().findUsersByEmails([memberEmail]);
+  if (!member) throw new SupportError('not_a_member');
+  await supportConsole().createForCustomer(userId, { ...request, memberUserId: member.id });
+}
+
+/** "Send, wait for them", or "Send and solve" with `solve`. */
+export async function replyToSupportRequest(
+  requestId: string,
+  message: { key: string; text: string; solve: boolean },
+): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().replyAsTeam(userId, requestId, message);
+}
+
+/** A note only the team reads. */
+export async function noteOnSupportRequest(requestId: string, message: { key: string; text: string }): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().noteAsTeam(userId, requestId, message);
+}
+
+export async function solveSupportRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().solveAsTeam(userId, requestId);
+}
+
+export async function supportSavedAnswers() {
+  await platformOperator('support.answer');
+  return supportConsole().listSavedAnswers();
+}
+
+export async function saveSupportAnswer(answer: { id: string; title: string; text: string }): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().saveAnswer(userId, answer);
+}
+
+export async function removeSupportAnswer(answerId: string): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().removeAnswer(userId, answerId);
 }

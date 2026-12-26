@@ -16,18 +16,21 @@ import {
   pageSchema,
   parse,
   QUEUE_FILTERS,
+  savedAnswerSchema,
   SupportError,
   teamReplySchema,
   type SupportRequest,
 } from '../domain/request.ts';
-import type { Index, Store } from './ports.ts';
+import type { AnswerStore, Index, Store } from './ports.ts';
 
-export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string };
+export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string | null };
 
 export type ConsolePorts = {
   /** `work` in the workspace's own scoped transaction (`withWorkspace`). */
   inWorkspace<T>(workspaceId: string, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
   index: Index;
+  /** `work` in one transaction with no workspace set: the saved answers. */
+  answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
   /** Runs in the reply's transaction, before its audit entries: where the asker's notification is stored. */
@@ -54,6 +57,13 @@ export function consoleUseCases(p: ConsolePorts) {
       { ...entry, ...(after && { after }) },
     );
   }
+
+  /** A saved answer belongs to no workspace, so the platform log only, by id. */
+  const recordAnswer = (tx: Tx, operatorId: string, action: PlatformAction, answerId: string) =>
+    p.audit.recordPlatform(
+      { actorId: operatorId, action, subject: { type: 'support_saved_answer', id: answerId } },
+      tx,
+    );
 
   /** `work` on the request in its own workspace, locked unless it is only read. */
   async function onRequest<T>(
@@ -126,6 +136,29 @@ export function consoleUseCases(p: ConsolePorts) {
         page,
         pageSize: PAGE_SIZE,
       };
+    },
+
+    /** How many open requests each filter shows: the console menu's count is `all`. */
+    counts: async (operatorId: string) => (await p.index.queue('all', parse(id, operatorId), 1)).counts,
+
+    listSavedAnswers: () => p.answers((store) => store.list()),
+
+    /** Adds the answer, or edits the one with its id. */
+    async saveAnswer(operatorId: string, input: unknown): Promise<void> {
+      parse(id, operatorId);
+      const answer = parse(savedAnswerSchema, input);
+      await p.answers(async (store, tx) => {
+        await store.save(answer, p.now());
+        await recordAnswer(tx, operatorId, 'support.answer_saved', answer.id);
+      });
+    },
+
+    async removeAnswer(operatorId: string, answerId: string): Promise<void> {
+      parse(id, operatorId);
+      parse(id, answerId);
+      await p.answers(async (store, tx) => {
+        if (await store.remove(answerId)) await recordAnswer(tx, operatorId, 'support.answer_removed', answerId);
+      });
     },
 
     /** Open requests each operator holds, by user id; an operator with none has no key. */
@@ -207,6 +240,9 @@ export function consoleUseCases(p: ConsolePorts) {
         const next = move(request, 'team_solve');
         if (request.status === 'fixed') return;
         await store.update(requestId, { ...next, updatedAt: p.now() });
+        // The asker is asked "Is it solved?", so they hear of it as of a reply.
+        const { workspaceId, askerUserId } = request;
+        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
         await record(tx, request, operatorId, 'support.request_solved', { status: 'fixed' });
       });
     },

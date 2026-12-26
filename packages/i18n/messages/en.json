@@ -907,10 +907,12 @@
       "interviewsBadge": "{interviews, plural, one {# ongoing interview} other {# ongoing interviews}} · {due, plural, one {# scorecard} other {# scorecards}} due",
       "packs": "Decision packs",
       "value": "Value dashboard",
+      "help": "Help and support",
       "settings": "Settings",
       "settingsLocked": "Settings: needs a second factor",
       "clients": "Clients",
-      "account": "Your account"
+      "account": "Your account",
+      "notifications": "Notifications"
     },
     "settingsLock": {
       "title": "Settings needs a second factor",
@@ -1278,6 +1280,11 @@
     "opsOnly": "This area is for Credalent’s platform team.",
     "opsRole": "Your role on the platform team does not include this page.",
     "inApp": {
+      "supportRequest": {
+        "title": "Request not found",
+        "body": "This request does not exist or you do not have access.",
+        "back": "Back to Help and support"
+      },
       "pageTitle": "Not found",
       "job": {
         "title": "Job not found",
@@ -2118,7 +2125,8 @@
       "audit": "Audit log",
       "quality": "Scoring quality",
       "plans": "Plans",
-      "features": "Feature master"
+      "features": "Feature master",
+      "support": "Support"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3248,7 +3256,9 @@
           "note_added": "Team note on a support request",
           "request_solved": "Support request marked solved",
           "request_assigned": "Support request passed to a person",
-          "request_viewed": "Support request read"
+          "request_viewed": "Support request read",
+          "answer_saved": "Saved support answer",
+          "answer_removed": "Removed saved support answer"
         },
         "operator": {
           "added": "Person added to the platform team",
@@ -3933,6 +3943,184 @@
         },
         "agreed": "Agreed changes",
         "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"
+      }
+    },
+    "support": {
+      "title": "Support",
+      "loading": "Loading the requests…",
+      "description": "{count, plural, =0 {No open requests.} one {# open request.} other {# open requests. The one with the least time left is on top.}}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "new": "New",
+        "mine": "Mine",
+        "waiting": "Waiting"
+      },
+      "caption": "Support requests",
+      "columns": {
+        "request": "Request",
+        "stuck": "They are",
+        "answer": "Answer in",
+        "holder": "Who has it"
+      },
+      "who": "{number} · {company}, {asker}",
+      "removed": "Removed",
+      "noName": "No name",
+      "noCompany": "Company not found",
+      "you": "You",
+      "take": "Take it",
+      "takeNumber": "Take it: {number}",
+      "takenBy": "{name} has this one.",
+      "answered": "Answered",
+      "waitingForThem": "Waiting for them",
+      "empty": "No open requests. New ones show here.",
+      "noMatch": "Nothing under this filter.",
+      "team": "The team",
+      "load": "{count, plural, =0 {Free} other {# open}}",
+      "stuck": {
+        "stuck": "Stuck",
+        "slow": "Slow",
+        "no_hurry": "No hurry"
+      },
+      "subjects": {
+        "broken": "Something is broken",
+        "question": "A question",
+        "account": "Account or billing",
+        "idea": "An idea"
+      },
+      "statuses": {
+        "received": "Received",
+        "working": "Working on it",
+        "fixed": "Fixed",
+        "closed": "Closed"
+      },
+      "time": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h {minutes} min",
+        "left": "{time} left",
+        "late": "Late by {time}"
+      },
+      "today": {
+        "title": "Today",
+        "answeredOnTime": "Answered on time",
+        "firstAnswer": "First answer",
+        "solvedInOne": "Solved in one reply",
+        "happy": "Happy with the answer",
+        "percent": "{value, number, percent}",
+        "ratings": "{great} great · {fine} fine · {poor} poor",
+        "observed": "Observed",
+        "notAvailable": "Not yet available"
+      },
+      "dialog": {
+        "close": "Close",
+        "cancel": "Cancel"
+      },
+      "assign": {
+        "open": "Assign",
+        "openNumber": "Assign {number}",
+        "title": "Assign {number}",
+        "legend": "Who takes it, least busy first",
+        "person": "{name} · {load}",
+        "self": "{name} (you)",
+        "confirm": "Assign"
+      },
+      "answers": {
+        "title": "Saved answers",
+        "description": "Picking one fills the reply box. Nothing is sent until you press send.",
+        "empty": "No saved answers yet.",
+        "name": "Name",
+        "text": "Answer",
+        "noPersonalData": "No names or other personal details: every operator reads it.",
+        "add": "Add answer",
+        "save": "Save changes",
+        "edit": "Edit",
+        "editNamed": "Edit {title}",
+        "remove": "Remove",
+        "removeNamed": "Remove {title}",
+        "cancelEdit": "Stop editing",
+        "use": "Use",
+        "useNamed": "Use {title}"
+      },
+      "new": {
+        "title": "New request for a customer",
+        "workspace": "Workspace",
+        "choose": "Choose a workspace",
+        "loading": "Loading workspaces…",
+        "member": "Member’s email",
+        "memberHint": "The email they sign in with. They must be an active member of that workspace.",
+        "subject": "About",
+        "stuck": "How stuck are they?",
+        "requestTitle": "Title",
+        "text": "What happened",
+        "noNames": "Leave out candidates’ names and details.",
+        "save": "Save request",
+        "done": "Saved. They see it in My requests."
+      },
+      "errors": {
+        "not_found": "That request is gone.",
+        "invalid_input": "Check the fields. Nothing was saved.",
+        "closed": "This request was closed meanwhile. Nothing changed, and anything you typed is still here.",
+        "not_fixed": "Nothing changed: it is not marked as fixed.",
+        "not_closed": "Nothing changed: it is not closed.",
+        "not_a_member": "No active member of that workspace has this email.",
+        "not_operator": "That person is not on the platform team. Nothing changed.",
+        "failed": "That did not work. Try again."
+      },
+      "request": {
+        "pageTitle": "Support request",
+        "breadcrumb": "Breadcrumb",
+        "summary": "{number} · {asker}, {company} · {stuck} · Who has it: {holder}",
+        "nobody": "Nobody yet",
+        "toAnswer": "{time} to answer",
+        "pass": "Pass to someone",
+        "progress": "Progress",
+        "done": "done",
+        "conversation": "Conversation",
+        "by": "{author}, {at, date, fullDate} {at, time, clock} {zone}",
+        "teamOnly": "Only our team sees this",
+        "closed": "This request is closed. It takes no new message.",
+        "write": "Write",
+        "replyTo": "Reply to {name}",
+        "note": "Note for the team",
+        "yourMessage": "Your message",
+        "yourNote": "Your note",
+        "savedAnswer": "Saved answer",
+        "saveNote": "Save note",
+        "sendWait": "Send, wait for them",
+        "sendSolve": "Send and solve",
+        "solve": {
+          "open": "Mark as solved",
+          "title": "Mark {number} as solved?",
+          "body": "{asker} will be asked whether it is solved.",
+          "confirm": "Mark as solved",
+          "pending": "Saving…",
+          "failed": "Nothing changed. Try again."
+        },
+        "sent": {
+          "title": "What came with it",
+          "page": "Page",
+          "browser": "Browser",
+          "error": "Error",
+          "job": "Job id",
+          "when": "When",
+          "none": "Not sent",
+          "at": "{at, date, fullDate} {at, time, clock} {zone}"
+        },
+        "facts": {
+          "plan": "Plan",
+          "trial": "Trial, ends {date, date, fullDate}",
+          "noPlan": "No plan",
+          "members": "Members",
+          "unknown": "Not yet available",
+          "requests": "Requests this month",
+          "rated": "Last answer rated",
+          "notRated": "Not rated yet",
+          "ratings": {
+            "poor": "Poor",
+            "fine": "Fine",
+            "great": "Great"
+          }
+        }
       }
     }
   },
@@ -10465,5 +10653,261 @@
     "turnOn": "Turn on code reading",
     "turnOff": "Turn off code reading",
     "failed": "That did not work. Try again."
+  },
+  "help": {
+    "title": "Help and support",
+    "greeting": "How can we help, {name}?",
+    "greetingNoName": "How can we help?",
+    "search": "Search for help",
+    "searchExample": "Type a question, for example: change a weight",
+    "askUs": "Ask us",
+    "hours": "Monday to Friday, 09:00 to 18:00. Times are {zone}.",
+    "answersLabel": "Common answers",
+    "noAnswer": "No common answer matches. Choose “Ask us”.",
+    "answers": {
+      "email": {
+        "title": "An email did not arrive",
+        "body": "For an evidence request, My desk says it was not delivered. Check the address, correct it if it is wrong, then choose “Send again”."
+      },
+      "weights": {
+        "title": "Change a weight after approval",
+        "body": "Editing a weight creates a new version of the scoring guide that needs approval again. Until then the approved one still applies and rankings do not change."
+      },
+      "backed": {
+        "title": "What “backed” means",
+        "body": "The part of a score with evidence behind it. A claim with nothing to inspect adds nothing to it. It only widens the “up to” figure."
+      },
+      "sheet": {
+        "title": "Bring in CVs from Excel",
+        "body": "Add CVs to a job and choose “CSV / Excel”: up to 2 MB and 1,000 rows, one row for each person. You match the columns and check the rows before anything is added."
+      }
+    },
+    "removed": "Removed",
+    "cancel": "Cancel",
+    "loading": "Loading help…",
+    "error": {
+      "title": "We could not load help. Try again.",
+      "retry": "Try again",
+      "lost": "Nothing you sent was lost."
+    },
+    "list": {
+      "title": "My requests",
+      "admin": "As an admin you also see the requests of everyone in this workspace.",
+      "new": "New request",
+      "empty": "You have not sent a request yet.",
+      "open": "Open",
+      "openName": "Open {number}",
+      "pages": "Pages of requests",
+      "columns": {
+        "number": "Number",
+        "title": "Title",
+        "status": "Status",
+        "updated": "Updated",
+        "open": "Open"
+      }
+    },
+    "status": {
+      "received": "Received",
+      "working": "Working on it",
+      "waiting": "Waiting for you",
+      "fixed": "Fixed, please check",
+      "closed": "Closed"
+    },
+    "subject": {
+      "broken": "Something is broken",
+      "question": "I have a question",
+      "account": "My account or team",
+      "idea": "An idea"
+    },
+    "stuck": {
+      "stuck": {
+        "label": "No, I am stuck",
+        "answer": "Answer in 1 hour"
+      },
+      "slow": {
+        "label": "Yes, but it is slow",
+        "answer": "Answer in 4 hours"
+      },
+      "no_hurry": {
+        "label": "Yes, no hurry",
+        "answer": "Answer in 1 day"
+      }
+    },
+    "new": {
+      "crumb": "New request",
+      "title": "Ask for help",
+      "lead": "Tell us once. We attach the technical details for you.",
+      "subject": "What is it about?",
+      "titleField": "In a few words",
+      "textField": "What happened?",
+      "doNotType": "Do not type candidate names, contact details or scores.",
+      "stuck": "Can you still work?",
+      "errors": {
+        "title": "Say what it is about in a few words.",
+        "text": "Tell us what happened."
+      },
+      "send": "Send request",
+      "retry": "Try again",
+      "failed": "We could not send it. Your text is still here."
+    },
+    "added": {
+      "title": "We add this for you",
+      "page": "The page you were on",
+      "job": "Job",
+      "jobOfPage": "The one on that page",
+      "browser": "Your browser",
+      "time": "When it happened",
+      "error": "Error number",
+      "none": "None"
+    },
+    "never": {
+      "title": "What we never see",
+      "body": "Candidate records, CVs and scores stay in your workspace. We read what you type here, so leave names out."
+    },
+    "next": {
+      "title": "What happens next",
+      "stuck": "We aim to answer within 1 hour of support time.",
+      "slow": "We aim to answer within 4 hours of support time.",
+      "no_hurry": "We aim to answer within 1 day of support time.",
+      "where": "We tell you in the bell, and the answer is on your request under Help and support. Support time is Monday to Friday, 09:00 to 18:00 {zone}."
+    },
+    "request": {
+      "sent": "{number}, sent {at}",
+      "close": "Close request",
+      "stepsLabel": "Where your request stands",
+      "done": "done",
+      "fixedStep": "Fixed",
+      "conversation": "Conversation",
+      "you": "You",
+      "colleague": "A colleague",
+      "team": "Credalent support",
+      "teamBy": "{name}, Credalent support",
+      "sentBy": "{who}, {at}",
+      "remove": "Remove text",
+      "removeName": "Remove text: {who}, {at}",
+      "removeDialog": {
+        "title": "Remove this text?",
+        "body": "It will read “Removed” for you, your admins and our team. This cannot be undone.",
+        "closeLabel": "Close"
+      },
+      "reply": "Your reply",
+      "send": "Send",
+      "replyMissing": "Write your reply first.",
+      "replyFailed": "We could not send your reply. Your text is still here: choose “Send” again.",
+      "changeFailed": "We could not save that. Nothing changed: try again.",
+      "closedNote": "This request is closed. If you still have the problem, send a new one.",
+      "solved": {
+        "title": "Is it solved?",
+        "yes": "Yes, thank you",
+        "no": "Not yet",
+        "closes": "Without an answer it closes on {date}."
+      },
+      "rating": {
+        "title": "How did we do?",
+        "poor": "Poor",
+        "fine": "Fine",
+        "great": "Great",
+        "thanks": "Thank you for telling us."
+      },
+      "about": {
+        "title": "About this request",
+        "helper": "Helping you",
+        "nobody": "Nobody yet",
+        "firstAnswer": "First answer",
+        "notYet": "Not yet",
+        "duration": "{hours, plural, =0 {{minutes, plural, one {# minute} other {# minutes}}} other {{hours} h {minutes} min}}",
+        "job": "Job",
+        "who": "Who can see it",
+        "youAndAdmins": "You and your admins"
+      }
+    }
+  },
+  "bell": {
+    "title": "Notifications",
+    "lead": "What happened, and what needs you",
+    "close": "Close",
+    "bellWaiting": "Notifications, {count, plural, one {# thing needs you} other {# things need you}}",
+    "show": "Show",
+    "tab": {
+      "all": "All",
+      "needs_you": "Needs you",
+      "needsYouCount": "Needs you · {count}",
+      "good_to_know": "Good to know"
+    },
+    "needsYou": "Needs you",
+    "goodToKnow": "Good to know",
+    "earlierThisWeek": "Earlier this week",
+    "earlier": "Earlier",
+    "markAll": "Mark all as read",
+    "seeAll": "See all notifications",
+    "clear": "Clear: {title}",
+    "cleared": "Cleared",
+    "undo": "Undo",
+    "new": "New:",
+    "done": "Done",
+    "failed": "That did not work. Try again.",
+    "emptyTitle": "You are all caught up",
+    "emptyBody": "We tell you when something needs you.",
+    "loading": "Loading notifications…",
+    "errorTitle": "Notifications could not be read",
+    "errorLost": "Nothing was lost.",
+    "retry": "Try again",
+    "pages": "Pages of notifications",
+    "unknownJob": "A job",
+    "age": {
+      "now": "Now",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "yesterday": "Yesterday",
+      "weekday": "{at, date, weekday}",
+      "date": "{at, date, dayMonth}"
+    },
+    "subject": {
+      "proof_answered": {
+        "title": "{count, plural, one {{name, select, none {A candidate sent evidence} other {{name} sent evidence}}} other {# answers with evidence came in}}",
+        "line": "{job}. Open it to see what changed.",
+        "action": "See it"
+      },
+      "guide_to_approve": {
+        "title": "A scoring guide waits for your yes",
+        "line": "{job}.",
+        "action": "Read the guide"
+      },
+      "guide_approved": {
+        "title": "The scoring guide is approved",
+        "line": "{job}. You can add CVs now.",
+        "action": "Add CVs"
+      },
+      "cv_received": {
+        "title": "{count, plural, one {A new CV came in} other {# new CVs came in}}",
+        "line": "{job}.",
+        "action": "Open inbox"
+      },
+      "scorecard_due": {
+        "title": "{today, select, yes {Scorecard due today} other {Scorecard due}}",
+        "line": "{name, select, none {{job}.} other {{name}, {job}.}}",
+        "action": "Fill it in"
+      },
+      "interview_booked": {
+        "title": "{count, plural, one {An interview is booked} other {# interviews are booked}}",
+        "line": "{name, select, none {{job}.} other {{name}, {job}.}}",
+        "action": "Open interview"
+      },
+      "email_not_delivered": {
+        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
+        "action": "Open"
+      },
+      "candidate_email_not_delivered": {
+        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
+        "action": "Open"
+      },
+      "support_reply": {
+        "title": "Support replied to you",
+        "line": "Open it to see the latest.",
+        "action": "Read it"
+      }
+    }
   }
 }

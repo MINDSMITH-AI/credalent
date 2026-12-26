@@ -34,6 +34,7 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
       const [row] = await tx.select(columns).from(operator).where(eq(operator.email, email));
       return row ?? null;
     },
+    all: () => tx.select(columns).from(operator),
     async byId(id) {
       const [row] = await tx.select(columns).from(operator).where(eq(operator.id, id)).for('update');
       return row ?? null;

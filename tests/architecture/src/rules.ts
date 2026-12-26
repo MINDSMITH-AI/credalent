@@ -133,6 +133,9 @@ const everyExportChecked = (text: string, policy = PLATFORM_OPERATOR_POLICY, ent
 // metadata only through these modules' contracts, and never holds the pool; server/operator.ts wires the reads.
 const OPS_READ_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)[/\\]|features[/\\]ops(?:-[^/\\]+)?[/\\]|server[/\\]ops[^/\\]*$)/;
 const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'support']);
+// AIV-P2-188: operator.ts holds the console's reads, the support facts among them, so it takes no candidate data.
+const OPERATOR_NEVER =
+  /^(?:@credalent\/|\.\/|@\/server\/)(?:candidates|candidate-accounts|candidateAccounts|evidence|intake)(?:\/.*)?$/;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
@@ -142,7 +145,7 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
@@ -576,6 +579,8 @@ export function findViolations(root: string): Violation[] {
               'console code imports only the workspaces, jobs and audit contracts and server/operator, never the pool (ADR-012)',
             );
         }
+        if (kind === 'apps' && OPERATOR_SERVER.test(file) && OPERATOR_NEVER.test(spec))
+          add('ops-metadata-contracts-only', 'server/operator.ts reads no candidate data (ADR-012)');
         // ADR-009: the candidate site reads only its own session, never the recruiter one or the recruiter shell.
         if (
           kind === 'apps' &&

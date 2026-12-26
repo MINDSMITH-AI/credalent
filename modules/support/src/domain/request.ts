@@ -16,18 +16,24 @@ export const MESSAGE_KINDS = ['member', 'team', 'note'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Support time to the first answer (ADR-028 point 10): 1 hour, 4 hours, one support day. */
-const ANSWER_MINUTES: Record<Stuck, number> = { stuck: 60, slow: 240, no_hurry: 540 };
+export const ANSWER_MINUTES: Record<Stuck, number> = { stuck: 60, slow: 240, no_hurry: 540 };
 export const dueAt = (stuck: Stuck, from: Date) => addSupportMinutes(from, ANSWER_MINUTES[stuck]);
 
 export const requestNumber = (n: number) => `CR-${n}`;
 
-/** The only context sent with a request (ADR-028 point 5); any other field, and a page with a query, is refused. */
+const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+
+/**
+ * The only context sent with a request (ADR-028 point 5); any other field, and a page with a query or an id (it could be
+ * a candidate's, point 7), is refused.
+ */
 export const contextSchema = z
   .object({
     page: z
       .string()
       .max(200)
-      .regex(/^\/[^?#\s]*$/),
+      .regex(/^\/[^?#\s]*$/)
+      .refine((page) => !UUID.test(page)),
     browser: z.string().max(300),
     time: z.iso.datetime(),
     errorReference: z.string().regex(/^[\w-]{1,64}$/),
@@ -51,6 +57,9 @@ export const createForCustomerSchema = z
   .strict();
 export const messageSchema = z.object({ key: z.uuid(), text }).strict();
 export const teamReplySchema = messageSchema.extend({ solve: z.boolean() });
+/** A platform row the team writes once and reuses. The id is the caller's, so a repeated save is one answer. */
+export const savedAnswerSchema = z.object({ id: z.uuid(), title: z.string().trim().min(1).max(100), text }).strict();
+export type SavedAnswer = z.infer<typeof savedAnswerSchema>;
 export const ratingSchema = z.enum(RATINGS);
 export const pageSchema = z.number().int().min(1).default(1);
 export const PAGE_SIZE = 10;
@@ -133,7 +142,12 @@ export type SupportRequest = {
   createdAt: Date;
   updatedAt: Date;
   closedAt: Date | null;
+  /** When a fixed request closes by itself, if nobody says "Not yet"; null in any other status. */
+  closesAt: Date | null;
 };
+
+/** Days a fixed request waits for an answer before it closes by itself (ADR-028 point 7). */
+export const FIXED_FOR_DAYS = 14;
 
 export type SupportMessage = {
   id: string;

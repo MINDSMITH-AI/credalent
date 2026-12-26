@@ -7,6 +7,7 @@ import type {
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
+import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
@@ -36,6 +37,13 @@ import {
   previewWorkspaceSubscription,
   setWorkspaceAiBudget,
   startWorkspaceSubscription,
+  assignSupportRequest,
+  createSupportRequestFor,
+  supportOpenCount,
+  supportQueue,
+  supportRequest,
+  supportSavedAnswers,
+  supportWorkspaces,
 } from './operator';
 import * as operatorModule from './operator';
 
@@ -73,6 +81,20 @@ const users: Record<string, User> = {
 
 const config = vi.hoisted(() => ({ list: undefined as string | undefined }));
 const session = vi.fn<() => Promise<string | null>>();
+// AIV-P2-187: support, behind its contract.
+const supportConsole = vi.hoisted(() => ({
+  listRequests: vi.fn(),
+  openCounts: vi.fn(),
+  todayFigures: vi.fn(),
+  counts: vi.fn(),
+  assignRequest: vi.fn(),
+  createForCustomer: vi.fn(),
+  getRequestAsTeam: vi.fn(),
+}));
+vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
+const findUsersByEmails = vi.fn(async (emails: string[]) =>
+  Object.values(users).filter((u) => emails.includes(u.email)),
+);
 const getUser = vi.fn(async (id: string) => users[id] ?? null);
 
 const warn = vi.hoisted(() => vi.fn());
@@ -118,6 +140,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     listPending: () => listPending(),
   }),
   createAiBudgetConsole: () => ai,
+  activeMemberAsSystem: async () => true,
 }));
 vi.mock('@credalent/jobs/composition', () => ({
   createJobCounts: () => ({ countJobs: async () => 2 }),
@@ -137,6 +160,10 @@ vi.mock('./operatorTeam', async () => {
     getOperatorTeam: () => ({
       roleOf: async (email: string) =>
         parseOperatorEmails(config.list).has(email) ? 'owner' : (roles.get(email) ?? null),
+      emailsWhoMay: async (action: OperatorAction) => [
+        ...parseOperatorEmails(config.list),
+        ...[...roles].flatMap(([email, role]) => (operatorMay(role, action) ? [email] : [])),
+      ],
     }),
   };
 });
@@ -145,7 +172,7 @@ const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
-  getIdentity: () => ({ getUser }),
+  getIdentity: () => ({ getUser, findUsersByEmails }),
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
@@ -353,6 +380,19 @@ describe('each operator role reaches only its own part of the console', () => {
     ['setCatalogueEntryState', 'master_data.publish', () => m.setCatalogueEntryState(any)],
     ['previewCatalogueImport', 'master_data.edit', () => m.previewCatalogueImport(any)],
     ['importCatalogue', 'master_data.publish', () => m.importCatalogue(any)],
+    ['supportOpenCount', 'console.open', () => m.supportOpenCount()],
+    ['supportQueue', 'support.answer', () => m.supportQueue({ filter: 'all', page: 1 })],
+    ['supportRequest', 'support.answer', () => m.supportRequest(DEMO)],
+    ['takeSupportRequest', 'support.answer', () => m.takeSupportRequest(DEMO)],
+    ['assignSupportRequest', 'support.answer', () => m.assignSupportRequest(DEMO, PIA)],
+    ['supportWorkspaces', 'support.answer', () => m.supportWorkspaces()],
+    ['createSupportRequestFor', 'support.answer', () => m.createSupportRequestFor(any)],
+    ['replyToSupportRequest', 'support.answer', () => m.replyToSupportRequest(DEMO, any)],
+    ['noteOnSupportRequest', 'support.answer', () => m.noteOnSupportRequest(DEMO, any)],
+    ['solveSupportRequest', 'support.answer', () => m.solveSupportRequest(DEMO)],
+    ['supportSavedAnswers', 'support.answer', () => m.supportSavedAnswers()],
+    ['saveSupportAnswer', 'support.answer', () => m.saveSupportAnswer(any)],
+    ['removeSupportAnswer', 'support.answer', () => m.removeSupportAnswer(DEMO)],
     ['listPlatformAudit', 'audit.read', () => m.listPlatformAudit({})],
     ['listFeatureMaster', 'plans.manage', () => m.listFeatureMaster()],
     ['addFeatureToMaster', 'plans.manage', () => m.addFeatureToMaster(any, 'r')],
@@ -1061,5 +1101,138 @@ describe('the plan and trial operations', () => {
     expect(await read?.()).toBeNull();
     for (const operation of writes) await expect(operation()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     pilot.on = false;
+  });
+});
+
+// AIV-P2-187: the console's support reads and writes check the policy themselves and name people here.
+describe('support', () => {
+  const REQUEST = '0190d4a2-0000-7000-8000-00000000c001';
+  beforeEach(() => {
+    session.mockResolvedValue(PIA);
+    getUser.mockImplementation(async (id: string) => users[id] ?? null);
+    supportConsole.listRequests.mockResolvedValue({
+      requests: [
+        {
+          id: REQUEST,
+          workspaceId: DEMO,
+          number: 'CR-1001',
+          askerUserId: NADIA,
+          title: 'Cannot open any job',
+          subject: 'broken',
+          stuck: 'stuck',
+          status: 'received',
+          waiting: false,
+          minutesLeft: 12,
+          assigneeUserId: null,
+        },
+      ],
+      counts: { all: 1, new: 1, mine: 0, waiting: 0 },
+      total: 1,
+      page: 1,
+      pageSize: 10,
+    });
+    supportConsole.openCounts.mockResolvedValue({ [PIA]: 2 });
+    supportConsole.todayFigures.mockResolvedValue({});
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator(…)` from supportQueue, assignSupportRequest,
+  // createSupportRequestFor, supportOpenCount, supportRequest, supportWorkspaces and supportSavedAnswers in turn -> this test failed each time
+  it('a non-operator gets 403 and the contract is not called', async () => {
+    session.mockResolvedValue(ALEX);
+    for (const act of [
+      () => supportQueue({ filter: 'all', page: 1 }),
+      () => assignSupportRequest(REQUEST, THEO),
+      () =>
+        createSupportRequestFor({
+          requestKey: REQUEST,
+          workspaceId: DEMO,
+          memberEmail: 'nadia@example.com',
+          subject: 'broken',
+          stuck: 'slow',
+          title: 'Synthetic',
+          text: 'Synthetic.',
+        }),
+      () => supportOpenCount(),
+      () => supportRequest(REQUEST),
+      () => supportWorkspaces(),
+      () => supportSavedAnswers(),
+    ])
+      await expect(act()).rejects.toThrow('403');
+    for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  // The module records who looked, so the read carries the operator and happens once.
+  it('reads one request once, as the operator who opened it', async () => {
+    supportConsole.getRequestAsTeam.mockRejectedValue(new SupportError('not_found'));
+    await expect(supportRequest(REQUEST)).resolves.toBeNull();
+    expect(supportConsole.getRequestAsTeam).toHaveBeenCalledExactlyOnceWith(PIA, REQUEST);
+  });
+
+  it('lists the team least busy first with their load, and names the asker without any email', async () => {
+    const queue = await supportQueue({ filter: 'all', page: 1 });
+    expect(queue.team).toEqual([
+      { id: THEO, name: 'Theo Platform', open: 0 },
+      { id: PIA, name: 'Pia Platform', open: 2 },
+    ]);
+    expect(queue.rows).toMatchObject([{ asker: 'Nadia Freelance', company: 'Demo Hiring Co', assigneeName: null }]);
+    expect(JSON.stringify(queue)).not.toContain('@');
+  });
+
+  // SAFETY: mutation check: removed the "@" check from memberName -> this test failed
+  it('shows no name for a member whose name is their email', async () => {
+    getUser.mockImplementation(async (id: string) => ({ ...(users[id] as User), displayName: 'nadia@example.com' }));
+    expect((await supportQueue({ filter: 'all', page: 1 })).rows).toMatchObject([{ asker: null }]);
+  });
+
+  it('names a colleague whose name is their email by the start of it', async () => {
+    const theo = users[THEO] as User;
+    users[THEO] = { ...theo, displayName: theo.email };
+    const { team } = await supportQueue({ filter: 'all', page: 1 });
+    users[THEO] = theo;
+    expect(team[0]).toEqual({ id: THEO, name: 'theo.platform', open: 0 });
+  });
+
+  // SAFETY: mutation check: removed the team check in assignSupportRequest -> this test failed
+  it('passes a request only to someone on the platform team', async () => {
+    await expect(assignSupportRequest(REQUEST, ALEX)).resolves.toBe(false);
+    expect(supportConsole.assignRequest).not.toHaveBeenCalled();
+    await expect(assignSupportRequest(REQUEST, THEO)).resolves.toBe(true);
+    expect(supportConsole.assignRequest).toHaveBeenCalledWith(PIA, REQUEST, THEO);
+  });
+
+  // AIV-P2-198: the team is the operator team in the database, not only the configured owners.
+  // SAFETY: mutation check: asked emailsWhoMay('console.open') in platformTeam -> this test failed
+  it('passes a request to a Support operator, and not to one whose role does not answer support', async () => {
+    const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
+    users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    roles.set('rania.k@example.com', 'sales');
+    await expect(assignSupportRequest(REQUEST, RANIA)).resolves.toBe(false);
+    expect(supportConsole.assignRequest).not.toHaveBeenCalled();
+    roles.set('rania.k@example.com', 'support');
+    await expect(assignSupportRequest(REQUEST, RANIA)).resolves.toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the support.answer check from supportOpenCount -> this test failed
+  it('the menu count is not read for a role that does not answer support', async () => {
+    roles.set('alex@example.com', 'sales');
+    session.mockResolvedValue(ALEX);
+    await expect(supportOpenCount()).resolves.toBeNull();
+    expect(supportConsole.counts).not.toHaveBeenCalled();
+  });
+
+  it('writes for the member who has the email, and for nobody else', async () => {
+    const request = {
+      requestKey: REQUEST,
+      workspaceId: DEMO,
+      subject: 'broken' as const,
+      stuck: 'slow' as const,
+      title: 'Synthetic',
+      text: 'Synthetic.',
+    };
+    await createSupportRequestFor({ ...request, memberEmail: 'nadia@example.com' });
+    expect(supportConsole.createForCustomer).toHaveBeenCalledWith(PIA, { ...request, memberUserId: NADIA });
+    await expect(createSupportRequestFor({ ...request, memberEmail: 'nobody@example.com' })).rejects.toThrow(
+      'not_a_member',
+    );
   });
 });

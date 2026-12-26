@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 
 const ALL = [...OPS_SECTIONS, ...BILLING_SECTIONS];
-const show = (path = '/ops', billing = false, sections: typeof ALL = ALL) => {
+const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, supportOpen: number | null = null) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
@@ -39,6 +39,7 @@ const show = (path = '/ops', billing = false, sections: typeof ALL = ALL) => {
         billing={billing}
         sections={sections}
         theme="light"
+        supportOpen={supportOpen}
       >
         <p>Page</p>
       </OpsShellClient>
@@ -59,6 +60,7 @@ describe('The console shell', () => {
       'Credalent Operations',
       'Overview',
       'Workspaces',
+      'Support',
       'Approvals',
       'Moderation',
       'Master data',
@@ -77,9 +79,19 @@ describe('The console shell', () => {
       ['Workspaces', '/ops/workspaces'],
       ['Plans', '/ops/billing/plans'],
       ['Feature master', '/ops/billing/features'],
-      ['Approvals', '/ops/approvals'],
+      ['Support', '/ops/support'],
     ]);
     expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.
+  it('shows how many support requests are open', () => {
+    show('/ops/support/0190d4a2-0000-7000-8000-00000000c001', false, ALL, 7);
+    const link = within(nav()).getByRole('link', { name: 'Support 7' });
+    expect(link.getAttribute('aria-current')).toBe('page');
+    cleanup();
+    show('/ops', false, ALL, 0);
+    expect(within(nav()).getByRole('link', { name: 'Support' }).textContent).toBe('Support');
   });
 
   // AIV-P2-199 Scenario: The menu matches the permissions.
@@ -89,7 +101,7 @@ describe('The console shell', () => {
       within(nav())
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Credalent Operations', 'Overview', 'Workspaces']);
+    ).toEqual(['Credalent Operations', 'Overview', 'Workspaces', 'Support']);
   });
 
   it('an Owner loses nothing: every section is linked', () => {

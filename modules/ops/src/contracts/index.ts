@@ -1,7 +1,7 @@
 // The only public surface of @credalent/ops (ADR-002, ADR-012 point 9). No ranking module may import it (AGENTS.md 1.8).
 import type { AddOperatorInput, ChangeOperatorInput, RemoveOperatorInput } from '../application/operators.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
-import type { OperatorRole } from '../domain/permissions.ts';
+import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
 export { OpsError } from '../domain/settings.ts';
 export type { OpsErrorCode } from '../domain/settings.ts';
@@ -41,6 +41,8 @@ export interface OperatorTeamContract {
    * every request, never cached.
    */
   roleOf(email: string): Promise<OperatorRole | null>;
+  /** The emails of everyone on the team now whose role may do the action, by the same rules as `roleOf`. */
+  emailsWhoMay(action: OperatorAction): Promise<string[]>;
   /**
    * A sign-in of this email: records the identity user id and, when one was proven, the second factor's time on their
    * row, and gives a configured Owner their row. Answers whether they are an operator now. Audits nothing.

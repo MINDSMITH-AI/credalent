@@ -1,10 +1,11 @@
 import type { NewPlatformEntry } from '@credalent/audit';
 import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, type Operator } from '../domain/operators.ts';
-import type { OperatorRole } from '../domain/permissions.ts';
+import { operatorMay, type OperatorAction, type OperatorRole } from '../domain/permissions.ts';
 
 /** The operator table and the platform audit write, in one transaction. */
 export type OperatorStore = {
   byEmail(email: string): Promise<Operator | null>;
+  all(): Promise<Operator[]>;
   /** The row, locked for the change. */
   byId(id: string): Promise<Operator | null>;
   /** Every Owner row, locked in id order, so two changes that each would leave one Owner cannot both pass. */
@@ -64,15 +65,30 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
     return { target, keepTwoOwners };
   };
 
+  /** The one rule of who holds which role now; the caller has checked that the configured list is not empty. */
+  const roleNow = (email: string, row: Operator | null): OperatorRole | null => {
+    if (configuredOwners().has(email)) return 'owner';
+    // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
+    return row && !row.fromConfig ? activeRole(row, now()) : null;
+  };
+
   return {
     async roleOf(email: string): Promise<OperatorRole | null> {
-      const configured = configuredOwners();
       // No list, an empty list or an invalid one: nobody is an operator, whatever the table holds (ADR-012 point 2).
-      if (configured.size === 0) return null;
-      if (configured.has(email)) return 'owner';
-      const row = await inTransaction((store) => store.byEmail(email));
-      // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
-      return row && !row.fromConfig ? activeRole(row, now()) : null;
+      if (configuredOwners().size === 0) return null;
+      if (configuredOwners().has(email)) return 'owner';
+      return roleNow(email, await inTransaction((store) => store.byEmail(email)));
+    },
+
+    async emailsWhoMay(action: OperatorAction): Promise<string[]> {
+      const configured = configuredOwners();
+      if (configured.size === 0) return [];
+      const rows = await inTransaction((store) => store.all());
+      const byEmail = new Map(rows.map((row) => [row.email, row]));
+      return [...new Set([...configured, ...byEmail.keys()])].filter((email) => {
+        const role = roleNow(email, byEmail.get(email) ?? null);
+        return role !== null && operatorMay(role, action);
+      });
     },
 
     async signedIn({ email, userId, mfaAt }: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean> {

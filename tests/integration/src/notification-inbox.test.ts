@@ -27,6 +27,7 @@ import {
   createNotificationPurge,
   createScorecardDueSweep,
   personErasure,
+  settleRead,
   storeNotification,
 } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -410,6 +411,31 @@ const readAll = (workspaceId: string) =>
   ]);
 
 describe('The list a member reads and writes', () => {
+  // SAFETY: mutation check: removed the recipient filter from `openWaiting` -> this test failed
+  it('keeps a support reply as one row until the person it is for opens the request', async () => {
+    const refId = crypto.randomUUID();
+    const reply = () =>
+      withWorkspace(app, ws, (tx) =>
+        storeNotification(
+          { tx, workspaceId: ws },
+          { userIds: [LAYLA], subject: 'support_reply', groupKey: `support_reply:${refId}`, refId, at: clock },
+        ),
+      );
+    const open = (userId: string) =>
+      as(userId, (ctx) => settleRead(ctx, { subject: 'support_reply', refId, at: clock }));
+    const waiting = () => as(LAYLA, (ctx) => feed.count(ctx));
+    await reply();
+    await reply();
+    await store(LAYLA, 'support_reply:another');
+    expect(await waiting()).toBe(2);
+    await open(AYESHA);
+    expect(await waiting()).toBe(2);
+    await open(LAYLA);
+    expect(await waiting()).toBe(1);
+    await reply();
+    expect(await waiting()).toBe(2);
+  });
+
   it('is 10 a page newest first, by tab; seen, cleared and put back', async () => {
     for (let i = 0; i < 12; i++) await store(LAYLA, `support:${i}`, new Date(clock.getTime() + i));
     await as(LAYLA, async (ctx) => {
@@ -431,6 +457,31 @@ describe('The list a member reads and writes', () => {
     });
   });
 
+  // AIV-P2-181. SAFETY: mutation check: dropped the userId condition from the paged read (`visible`) -> this test failed
+  it('pages are stable, 10 at a time, and hold only my own rows', async () => {
+    // Stored at one instant, so only the tie-break orders them.
+    for (let i = 0; i < 23; i++) await store(LAYLA, `support:${i}`);
+    for (let i = 0; i < 5; i++) await store(AYESHA, `support:${i}`);
+    const read = () =>
+      as(LAYLA, async (ctx) => {
+        const pages = [];
+        for (const page of [1, 2, 3]) pages.push(await feed.list(ctx, { page }));
+        return pages;
+      });
+    const pages = await read();
+    expect(pages.map((p) => [p.total, p.rows.length])).toEqual([
+      [23, 10],
+      [23, 10],
+      [23, 3],
+    ]);
+    const ids = pages.flatMap((p) => p.rows.map((r) => r.id));
+    const mine = await admin.execute<{ id: string }>(
+      sql`select id from notifications.notification where user_id = ${LAYLA}`,
+    );
+    expect(ids.toSorted()).toEqual(mine.map((r) => r.id).toSorted());
+    expect((await read()).flatMap((p) => p.rows.map((r) => r.id))).toEqual(ids);
+  });
+
   it('undo after something new in the group joins the two', async () => {
     await store(LAYLA, 'support:a');
     const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';
@@ -440,6 +491,8 @@ describe('The list a member reads and writes', () => {
     expect((await as(LAYLA, (ctx) => feed.list(ctx))).rows).toMatchObject([{ count: 2 }]);
   });
 
+  // AIV-P2-180, the 403. SAFETY: mutation check: dropped the userId condition from the row a write finds
+  // (`store.find`, the clear action's recipient filter) -> this test failed
   it("a crafted write to another member's row is refused and changes nothing", async () => {
     await store(LAYLA, 'support:a');
     const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';

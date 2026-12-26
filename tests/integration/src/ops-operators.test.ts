@@ -93,6 +93,23 @@ describe("today's operators become Owners", () => {
   });
 });
 
+describe('emailsWhoMay (AIV-P2-187): whom a support request can be passed to', () => {
+  it('names the configured Owners and the active team with the right, and nobody paused, ended or with another role', async () => {
+    await add(RANIA_EMAIL, 'support');
+    await add('sales@example.com', 'sales');
+    await add('ended@example.com', 'support', '2026-12-25');
+    const paused = await add('paused@example.com', 'support');
+    await team.change({ actorId: PIA, operatorId: paused, paused: true });
+    await team.signedIn({ email: THEO_EMAIL, userId: user(10), mfaAt: now });
+    const may = async () => (await team.emailsWhoMay('support.answer')).toSorted();
+    expect(await may()).toEqual([PIA_EMAIL, RANIA_EMAIL, THEO_EMAIL]);
+    configured = new Set([PIA_EMAIL]);
+    expect(await may()).toEqual([PIA_EMAIL, RANIA_EMAIL]);
+    configured = new Set();
+    expect(await may()).toEqual([]);
+  });
+});
+
 describe('taking an email off the configured list ends their access', () => {
   // SAFETY: mutation check: removed the `!row.fromConfig` condition from roleOf -> this test failed (Theo was still an Owner)
   it("a configured Owner's own row gives nothing once they are unlisted, and does not count as an Owner", async () => {

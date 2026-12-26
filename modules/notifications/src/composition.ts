@@ -42,7 +42,14 @@ import {
   type TemplateName,
 } from './contracts/index.ts';
 import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
-import { daysBefore, KEPT_DAYS, noticeFor, SCORECARD_DUE_DAYS, type Happened } from './domain/inbox.ts';
+import {
+  daysBefore,
+  KEPT_DAYS,
+  noticeFor,
+  SCORECARD_DUE_DAYS,
+  type Happened,
+  type NotificationSubject,
+} from './domain/inbox.ts';
 import { notificationStore } from './infrastructure/inboxStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
@@ -601,6 +608,17 @@ export const storeNotification = async (
   input: NewNotification,
 ): Promise<void> => {
   await addNotification(notificationStore(ctx.tx), ctx.workspaceId, input);
+};
+
+/** The member opened what their own "Needs you" row points at (a support reply), so it no longer waits. */
+export const settleRead = async (
+  ctx: { tx: Tx; workspaceId: string; userId: string },
+  { subject, refId, at }: { subject: NotificationSubject; refId: string; at: Date },
+): Promise<void> => {
+  const store = notificationStore(ctx.tx);
+  // SAFETY: only the reader's own rows: an admin opening a colleague's request settles nothing of theirs.
+  const rows = (await store.openWaiting(ctx.workspaceId, ctx.userId, [subject])).filter((r) => r.refId === refId);
+  if (rows.length) await store.close(ctx.workspaceId, rows, at);
 };
 
 /** Records what happened for the people it concerns, in the workspace's transaction. */

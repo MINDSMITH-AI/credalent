@@ -17,6 +17,7 @@ export type IdentityStore = {
   findById(id: string): Promise<User | null>;
   findByIds(ids: readonly string[]): Promise<User[]>;
   findByEmail(email: string): Promise<User | null>;
+  findByEmails(emails: readonly string[]): Promise<User[]>;
   /**
    * Inserts the user unless one with this email exists (a concurrent first sign-in), then returns the stored user and
    * whether this call created it.
@@ -93,6 +94,10 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, 
 
     async getUsers(ids: readonly string[], within: { tx: Tx }): Promise<Map<string, User>> {
       return new Map((await storeFor(within.tx).findByIds(ids)).map((u) => [u.id, u]));
+    },
+
+    findUsersByEmails(emails: readonly string[]): Promise<User[]> {
+      return inTransaction((store) => store.findByEmails(emails.map(normalizeEmail)));
     },
 
     revokeSessions(userId: string): Promise<void> {

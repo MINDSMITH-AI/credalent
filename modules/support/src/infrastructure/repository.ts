@@ -1,8 +1,15 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
-import type { Index, Store } from '../application/ports.ts';
-import { PAGE_SIZE, QUEUE_FILTERS, requestNumber, type QueueFilter, type SupportRequest } from '../domain/request.ts';
-import { message, request, requestIndex } from './schema.ts';
+import type { AnswerStore, Index, Store } from '../application/ports.ts';
+import {
+  FIXED_FOR_DAYS,
+  PAGE_SIZE,
+  QUEUE_FILTERS,
+  requestNumber,
+  type QueueFilter,
+  type SupportRequest,
+} from '../domain/request.ts';
+import { message, request, requestIndex, savedAnswer } from './schema.ts';
 
 type Row = typeof request.$inferSelect;
 
@@ -25,6 +32,7 @@ const toRequest = (row: Row): SupportRequest => ({
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   closedAt: row.closedAt,
+  closesAt: row.fixedAt && new Date(row.fixedAt.getTime() + FIXED_FOR_DAYS * 86_400_000),
 });
 
 /** One workspace's requests in `tx`; the workspace filter here and row-level security are the two layers (ADR-005). */
@@ -273,5 +281,25 @@ export function supportIndex(run: Unscoped): Index {
           .from(requestIndex)
           .where(and(eq(requestIndex.status, 'fixed'), lt(requestIndex.fixedAt, cutoff))),
       ),
+  };
+}
+
+export function answerStore(tx: Tx): AnswerStore {
+  return {
+    list: () =>
+      tx
+        .select({ id: savedAnswer.id, title: savedAnswer.title, text: savedAnswer.body })
+        .from(savedAnswer)
+        .orderBy(asc(savedAnswer.title), asc(savedAnswer.id)),
+    async save({ id, title, text }, at) {
+      await tx
+        .insert(savedAnswer)
+        .values({ id, title, body: text, createdAt: at, updatedAt: at })
+        .onConflictDoUpdate({ target: savedAnswer.id, set: { title, body: text, updatedAt: at } });
+    },
+    async remove(id) {
+      const rows = await tx.delete(savedAnswer).where(eq(savedAnswer.id, id)).returning({ id: savedAnswer.id });
+      return rows.length > 0;
+    },
   };
 }

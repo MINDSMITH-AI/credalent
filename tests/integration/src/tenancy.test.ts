@@ -96,6 +96,8 @@ const GLOBAL_TABLES: Record<string, string> = {
   ),
   'support.request_index':
     "The console's one list of support requests (ADR-028 point 3): request and workspace ids, the assigned operator's id, enums, a reply count and times; nothing anyone typed, no personal data.",
+  'support.saved_answer':
+    "The operator team's saved replies (AIV-P2-188): a title and a text they write, no workspace, author or personal data.",
   'jobs.skill_proposal':
     'The skills review queue (AIV-P1-558): a proposed skill name, a bounded excerpt of a job description and the nearest skills; no workspace, job or person, opaque operator ids only.',
   'jobs.catalogue_eval_run':

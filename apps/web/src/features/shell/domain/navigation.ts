@@ -12,7 +12,7 @@ export type Screen = {
   flag: string | null;
   /** Linked from the foot of the sidebar instead of the section list. */
   foot?: true;
-  /** Linked from the avatar in the top bar, not the sidebar. */
+  /** Linked from the top bar (the avatar, the bell), not the sidebar. */
   account?: true;
   /** Shows a lock while an admin's session has no second factor (AIV-P1-396, AIV-P1-480). */
   lock?: 'secondFactor';
@@ -29,10 +29,14 @@ export const navigation = [
   { id: 'candidates', path: '/app/candidates', capability: 'recruiter', flag: null },
   { id: 'packs', path: '/app/packs', capability: 'recruiter', flag: null },
   { id: 'value', path: '/app/value', capability: 'recruiter', flag: null },
+  // AIV-P2-185: every role asks for help; an admin also sees the workspace's requests.
+  { id: 'help', path: '/app/help', capability: 'member', flag: null },
   // AIV-P1-052: every recruiter reads; only an admin saves.
   { id: 'settings', path: '/app/settings', capability: 'recruiter', flag: null, foot: true, lock: 'secondFactor' },
   // AIV-P1-228: every member's own account page, with the assistants connected as them.
   { id: 'account', path: '/app/account', capability: 'member', flag: null, account: true },
+  // AIV-P2-181: every member's own notifications, opened from the bell.
+  { id: 'notifications', path: '/app/notifications', capability: 'member', flag: null, account: true },
 ] as const satisfies readonly Screen[];
 
 export type NavigationEntry = (typeof navigation)[number];

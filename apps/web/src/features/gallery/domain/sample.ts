@@ -105,7 +105,15 @@ export const sample = {
     checked('c', 'sneha', { name: 'Sneha Iyer', alsoIn: ['Staff Backend Engineer'] }),
     checked('d', 'new-d', { known: false }),
   ],
-  avatar: { sizes: 'Standard, large and extra large', unnamed: 'No name', name: 'Sara Al Qahtani' },
+  avatar: {
+    sizes: 'Standard, large and extra large',
+    unnamed: 'No name',
+    name: 'Sara Al Qahtani',
+    messages: 'Messages: theirs, then mine',
+    theirs: 'The jobs page stays empty.',
+    you: 'You',
+    reply: 'Try again now.',
+  },
   brand: {
     workspace: 'Gulf Talent Partners',
     initials: 'GT',

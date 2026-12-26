@@ -26,6 +26,7 @@ export function OpsShellClient({
   billing,
   sections: allowed,
   theme,
+  supportOpen,
   children,
 }: {
   operator: { name: string; email: string };
@@ -34,6 +35,8 @@ export function OpsShellClient({
   /** The sections this operator's role may open (AIV-P2-199); the others are not linked. */
   sections: readonly (OpsSection | BillingSection)[];
   theme: ThemeChoice;
+  /** Open support requests, beside "Support"; null when they could not be read, which shows no count. */
+  supportOpen: number | null;
   children: ReactNode;
 }) {
   const t = useTranslations('ops');
@@ -44,6 +47,7 @@ export function OpsShellClient({
     href: OPS_SECTION_PAGES[id],
     label: t(`nav.${id}`),
     icon: opsNavIcons[id],
+    ...(id === 'support' && { count: supportOpen ?? undefined }),
   }));
   return (
     <AppShell

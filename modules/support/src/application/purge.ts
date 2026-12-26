@@ -2,10 +2,10 @@
 // with its messages and its index row.
 import type { Tx } from '@credalent/db/client';
 import { log } from '@credalent/observability';
+import { FIXED_FOR_DAYS } from '../domain/request.ts';
 import type { Index, Store } from './ports.ts';
 
 const KEEP_MONTHS = 24;
-const ANSWER_DAYS = 14;
 const DAY = 86_400_000;
 
 type Row = { requestId: string; workspaceId: string };
@@ -19,7 +19,7 @@ export function purgeRequests(p: {
 }) {
   return async () => {
     const at = p.now();
-    const answerBy = new Date(at.getTime() - ANSWER_DAYS * DAY);
+    const answerBy = new Date(at.getTime() - FIXED_FOR_DAYS * DAY);
     const keptSince = new Date(at);
     keptSince.setUTCMonth(keptSince.getUTCMonth() - KEEP_MONTHS);
     let failed = 0;

@@ -214,42 +214,42 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 
 ### Notifications and support (canvas rows 7, 8 and 10, 26 Dec 2026)
 
-The owner's design for a notification center and support requests. **None of it is built, and the routes are proposed.** The menu entries these boards draw ("Help and support" for recruiters, "Support" and "Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
+The owner's design for a notification center and support requests. **Built so far: 8.4 and 8.5 (support requests, AIV-P2-187 and AIV-P2-188), 10.1 and the list of 10.2 (AIV-P2-180 and AIV-P2-181), 10.3 to 10.5 (help and my requests, AIV-P2-185 and AIV-P2-186); the rest is not built, and its routes are proposed.** The other menu entries these boards draw ("Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
 
-| Artboard file                                              | Title                               | Proposed route                              |
-| ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
-| [`A-MsgMap.dc.html`](artboards/A-MsgMap.dc.html)           | 8.0 How it works together           | None: the map of both flows                 |
-| [`A-Notify.dc.html`](artboards/A-Notify.dc.html)           | 8.1 Notifications sent              | `/ops/notifications`                        |
-| [`A-NotifyNew.dc.html`](artboards/A-NotifyNew.dc.html)     | 8.2 Write a message                 | `/ops/notifications/new`                    |
-| [`A-NotifyRules.dc.html`](artboards/A-NotifyRules.dc.html) | 8.3 Automatic notifications         | `/ops/notifications/automatic`              |
-| [`A-Support.dc.html`](artboards/A-Support.dc.html)         | 8.4 Support requests                | `/ops/support`                              |
-| [`A-Ticket.dc.html`](artboards/A-Ticket.dc.html)           | 8.5 Work on a request               | `/ops/support/[requestId]`                  |
-| [`R-Bell.dc.html`](artboards/R-Bell.dc.html)               | 10.1 Notifications, from the bell   | The recruiter shell, every `/app` page      |
-| [`R-Notify.dc.html`](artboards/R-Notify.dc.html)           | 10.2 All notifications and settings | `/app/notifications`                        |
-| [`R-Help.dc.html`](artboards/R-Help.dc.html)               | 10.3 Help and support               | `/app/help`                                 |
-| [`R-HelpNew.dc.html`](artboards/R-HelpNew.dc.html)         | 10.4 Ask for help                   | `/app/help/new`                             |
-| [`R-Ticket.dc.html`](artboards/R-Ticket.dc.html)           | 10.5 My request                     | `/app/help/[requestId]`                     |
-| [`C-Notify.dc.html`](artboards/C-Notify.dc.html)           | 7.1 Candidate notifications         | `/candidates/me/notifications`              |
-| [`M-Notify.dc.html`](artboards/M-Notify.dc.html)           | 7.2 On a phone: locked, then open   | `/candidates/me/notifications`, phone width |
+| Artboard file                                              | Title                               | Proposed route                            |
+| ---------------------------------------------------------- | ----------------------------------- | ----------------------------------------- |
+| [`A-MsgMap.dc.html`](artboards/A-MsgMap.dc.html)           | 8.0 How it works together           | None: the map of both flows               |
+| [`A-Notify.dc.html`](artboards/A-Notify.dc.html)           | 8.1 Notifications sent              | /ops/notifications                        |
+| [`A-NotifyNew.dc.html`](artboards/A-NotifyNew.dc.html)     | 8.2 Write a message                 | /ops/notifications/new                    |
+| [`A-NotifyRules.dc.html`](artboards/A-NotifyRules.dc.html) | 8.3 Automatic notifications         | /ops/notifications/automatic              |
+| [`A-Support.dc.html`](artboards/A-Support.dc.html)         | 8.4 Support requests                | `/ops/support`                            |
+| [`A-Ticket.dc.html`](artboards/A-Ticket.dc.html)           | 8.5 Work on a request               | `/ops/support/[requestId]`                |
+| [`R-Bell.dc.html`](artboards/R-Bell.dc.html)               | 10.1 Notifications, from the bell   | The recruiter shell, every `/app` page    |
+| [`R-Notify.dc.html`](artboards/R-Notify.dc.html)           | 10.2 All notifications and settings | `/app/notifications`                      |
+| [`R-Help.dc.html`](artboards/R-Help.dc.html)               | 10.3 Help and support               | `/app/help`                               |
+| [`R-HelpNew.dc.html`](artboards/R-HelpNew.dc.html)         | 10.4 Ask for help                   | `/app/help/new`                           |
+| [`R-Ticket.dc.html`](artboards/R-Ticket.dc.html)           | 10.5 My request                     | `/app/help/[requestId]`                   |
+| [`C-Notify.dc.html`](artboards/C-Notify.dc.html)           | 7.1 Candidate notifications         | /candidates/me/notifications              |
+| [`M-Notify.dc.html`](artboards/M-Notify.dc.html)           | 7.2 On a phone: locked, then open   | /candidates/me/notifications, phone width |
 
 ### Team and user management (canvas rows 2, 9 and 11, 26 Dec 2026)
 
-The owner's design for the operator team and for the people of a recruiter company. Members, invitations and job grants are built (AIV-P1-003); the rest is not, and **the new routes are proposed**.
+The owner's design for the operator team and for the people of a recruiter company. Members, invitations and job grants are built (AIV-P1-003); the rest is not, and **the new routes are proposed**: a route here and in the table above is plain text until its page is built, then it goes in backticks and the dark sweep covers it.
 
 | Artboard file                                                      | Title                                       | Proposed route                                   |
 | ------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------ |
-| [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | `/ops/team`                                      |
-| [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | `/ops/team/new`                                  |
-| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | `/ops/team/[userId]`                             |
-| [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | `/ops/team/roles`                                |
-| [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | `/ops/workspaces/[id]/people`                    |
+| [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | /ops/team                                        |
+| [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | /ops/team/new                                    |
+| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | /ops/team/[userId]                               |
+| [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | /ops/team/roles                                  |
+| [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                      |
 | [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |
 | [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (extends the built page) |
-| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new`                      |
-| [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | `/app/settings/members/import`                   |
-| [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | `/app/settings/members/[userId]`                 |
-| [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | `/app/settings/groups`                           |
-| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | `/app/settings/roles`                            |
+| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | /app/settings/members/new                        |
+| [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | /app/settings/members/import                     |
+| [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | /app/settings/members/[userId]                   |
+| [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | /app/settings/groups                             |
+| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | /app/settings/roles                              |
 | [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite` (extends the built page)               |
 
 ### Emails (canvas page "Emails and print")
