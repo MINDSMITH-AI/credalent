@@ -3,9 +3,13 @@
 import {
   ANSWER_MINUTES,
   createForCustomerSchema,
+  problemAnswerSchema,
+  problemSchema,
   QUEUE_FILTERS,
   type Context,
   type MessageKind,
+  type ProblemStatus,
+  type Refused,
   type QueueFilter,
   type Rating,
   type SavedAnswer,
@@ -49,6 +53,22 @@ export type SupportFigures = {
   ratings: Record<Rating, number> | null;
 };
 
+/** A known problem (AIV-P2-189). Its words are what every member reads. */
+export type SupportProblem = {
+  id: string;
+  title: string;
+  text: string;
+  status: ProblemStatus;
+  startedAt: Date;
+  /** Its requests not closed: the N of "Answer all N". */
+  openRequests: number;
+  /** Workspaces with followers still to tell. */
+  pendingWorkspaces: number;
+};
+export type SupportProblemDetail = SupportProblem & {
+  requests: Pick<SupportRow, 'id' | 'number' | 'title' | 'company' | 'status'>[];
+};
+
 export type SupportQueue = {
   filter: QueueFilter;
   page: number;
@@ -59,6 +79,7 @@ export type SupportQueue = {
   team: TeamMember[];
   me: string;
   figures: SupportFigures;
+  problems: SupportProblem[];
 };
 
 export type SupportConversationMessage = {
@@ -77,6 +98,9 @@ export type SupportDetail = SupportRow & {
   messages: SupportConversationMessage[];
   team: TeamMember[];
   me: string;
+  /** The problem it is part of, while that is current. */
+  problem: SupportProblem | null;
+  openProblems: { id: string; title: string }[];
   /** Null for a candidate's question, which belongs to no workspace. */
   facts: {
     company: string | null;
@@ -117,9 +141,54 @@ export const customerRequestSchema = createForCustomerSchema
   .extend({ memberEmail: z.email().max(254) });
 export type CustomerRequest = z.infer<typeof customerRequestSchema>;
 
+export const problemInputSchema = problemSchema;
+export type ProblemInput = z.infer<typeof problemSchema>;
+export const groupSchema = z.object({ requestId: z.uuid(), problemId: z.uuid().nullable() });
+export const answerProblemSchema = problemAnswerSchema.extend({ problemId: z.uuid() });
+export type AnswerProblemInput = z.infer<typeof answerProblemSchema>;
+
+export const problemHref = (id: string) => `/ops/support/problems/${id}` as const;
+
+/** "Emails are slow" reads "emails are slow" after a colon; a name such as "GitHub" keeps its capital. */
+export const afterColon = (title: string) =>
+  /^\p{Lu}\p{Ll}*(\s|$)/u.test(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title;
+
 /** A refusal the screen explains; anything else is `failed`. */
 export type SupportFailure = SupportErrorCode | 'not_operator' | 'failed';
 export type SupportResult = { error?: SupportFailure };
+export type AnswerResult = SupportResult & { answered?: number; refused?: Refused[] };
+
+export type ProblemFormView = {
+  open: boolean;
+  form: ProblemInput | null;
+  error: SupportFailure | null;
+  pending: boolean;
+  saved: boolean;
+  onOpenChange(open: boolean): void;
+  onChange(patch: Partial<ProblemInput>): void;
+  onSubmit(): void;
+};
+export type GroupView = {
+  choice: string;
+  error: SupportFailure | null;
+  pending: boolean;
+  onChoice(problemId: string): void;
+  onAdd(): void;
+  onRemove(): void;
+};
+export type ProblemView = {
+  answer: string;
+  answerOpen: boolean;
+  fixOpen: boolean;
+  /** What the last "answer all" did. */
+  result: { answered: number; refused: Refused[] } | null;
+  error: SupportFailure | null;
+  onAnswerChange(text: string): void;
+  onAnswerOpenChange(open: boolean): void;
+  onFixOpenChange(open: boolean): void;
+  onAnswer(): Promise<boolean | void>;
+  onFix(): Promise<void>;
+};
 
 // What the controllers hand the components (ADR-003: a component takes these as props).
 

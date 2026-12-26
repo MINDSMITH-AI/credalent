@@ -81,7 +81,10 @@ import { storeNotification } from '@credalent/notifications/composition';
 import {
   byLoad,
   type CustomerRequest,
+  type ProblemInput,
   type SupportDetail,
+  type SupportProblem,
+  type SupportProblemDetail,
   type SupportQueue,
   type SupportRow,
   type TeamMember,
@@ -934,6 +937,12 @@ const supportConsole = (): SupportConsole =>
         },
       ),
     onCandidateReply: supportAnswerEmail,
+    // "A problem you follow is fixed", once per follower, in the transaction that stops them following.
+    onProblemFixed: (tx, { workspaceId, problemId, userIds }) =>
+      storeNotification(
+        { tx, workspaceId },
+        { userIds, subject: 'problem_fixed', groupKey: `problem_fixed:${problemId}`, refId: problemId, at: clock() },
+      ),
     now: clock,
   }));
 
@@ -995,13 +1004,25 @@ async function supportRows(
   return rows;
 }
 
+const problemView = (p: Awaited<ReturnType<SupportConsole['listProblems']>>[number]): SupportProblem => ({
+  id: p.id,
+  title: p.title,
+  text: p.text,
+  status: p.status,
+  startedAt: p.startedAt,
+  openRequests: p.openRequests,
+  pendingWorkspaces: p.pendingWorkspaces,
+});
+const supportProblems = async () => (await supportConsole().listProblems()).map(problemView);
+
 /** One page of the list, least support time left first, with the team's load and today's figures. */
 export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>): Promise<SupportQueue> {
   const { userId } = await platformOperator();
-  const [list, team, figures] = await Promise.all([
+  const [list, team, figures, problems] = await Promise.all([
     supportConsole().listRequests(userId, query),
     platformTeam(),
     supportConsole().todayFigures(),
+    supportProblems(),
   ]);
   const { requests, counts, total, page, pageSize } = list;
   const last = Math.ceil(total / pageSize);
@@ -1017,6 +1038,7 @@ export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>)
     team,
     me: userId,
     figures,
+    problems,
   };
 }
 
@@ -1045,9 +1067,10 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     });
   if (!found) return null;
   const { request, messages } = found;
-  const [team, facts] = await Promise.all([
+  const [team, facts, problems] = await Promise.all([
     platformTeam(),
     request.workspaceId ? supportFacts(request.workspaceId) : null,
+    supportProblems(),
   ]);
   const [row] = await supportRows([request], team);
   if (!row) return null;
@@ -1071,6 +1094,9 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     })),
     team,
     me: userId,
+    // A fixed problem with everyone told is no longer current: the card goes.
+    problem: problems.find((p) => p.id === request.problemId) ?? null,
+    openProblems: problems.filter((p) => p.status === 'open').map(({ id, title }) => ({ id, title })),
     facts,
   };
 }
@@ -1164,4 +1190,49 @@ export async function saveSupportAnswer(answer: { id: string; title: string; tex
 export async function removeSupportAnswer(answerId: string): Promise<void> {
   const { userId } = await platformOperator();
   await supportConsole().removeAnswer(userId, answerId);
+}
+
+/** One known problem with its requests; null when there is none. */
+export async function supportProblem(problemId: string): Promise<SupportProblemDetail | null> {
+  await platformOperator();
+  const found = await supportConsole()
+    .getProblem(problemId)
+    .catch((error: unknown) => {
+      if (error instanceof SupportError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;
+      throw error;
+    });
+  if (!found) return null;
+  const rows = await supportRows(found.requests, []);
+  const { problem } = found;
+  return {
+    id: problem.id,
+    title: problem.title,
+    text: problem.text,
+    status: problem.status,
+    startedAt: problem.startedAt,
+    openRequests: rows.filter((r) => r.status !== 'closed').length,
+    pendingWorkspaces: found.pendingWorkspaces,
+    requests: rows.map(({ id, number, title, company, status }) => ({ id, number, title, company, status })),
+  };
+}
+
+export async function openSupportProblem(problem: ProblemInput): Promise<void> {
+  const { userId } = await platformOperator();
+  await supportConsole().openProblem(userId, problem);
+}
+
+export async function groupSupportRequest(requestId: string, problemId: string | null): Promise<void> {
+  const { userId } = await platformOperator();
+  await supportConsole().groupRequest(userId, requestId, problemId);
+}
+
+/** "Answer all": the same reply to each request the preview named. */
+export async function answerSupportProblem(problemId: string, answer: { text: string; requestIds: string[] }) {
+  const { userId } = await platformOperator();
+  return supportConsole().answerProblem(userId, problemId, answer);
+}
+
+export async function fixSupportProblem(problemId: string): Promise<{ failed: number }> {
+  const { userId } = await platformOperator();
+  return supportConsole().fixProblem(userId, problemId);
 }

@@ -73,6 +73,8 @@ export function placeOf({ subject, jobId, candidateId, refId }: ShownNotificatio
       return { href: person ?? `${job}/requests`, icon: 'email' };
     case 'candidate_email_not_delivered':
       return { href: person ?? job, icon: 'email' };
+    case 'problem_fixed':
+      return { href: '/app/help', icon: 'support' };
     case 'support_reply':
       return { href: refId ? `/app/help/${refId}` : '/app/help', icon: 'support' };
   }

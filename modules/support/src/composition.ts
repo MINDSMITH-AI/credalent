@@ -4,12 +4,18 @@ import type { Db, Tx } from '@credalent/db/client';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { candidateUseCases } from './application/candidate.ts';
-import { consoleUseCases, type CandidateReply, type TeamReply } from './application/console.ts';
+import { consoleUseCases, type CandidateReply, type ProblemFixed, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
 import { purgeRequests } from './application/purge.ts';
 import type { SupportConsole, SupportContract } from './contracts/index.ts';
 import type { Owner } from './domain/request.ts';
-import { answerStore, candidateQuestions, supportIndex, supportStore } from './infrastructure/repository.ts';
+import {
+  answerStore,
+  candidateQuestions,
+  problemStore,
+  supportIndex,
+  supportStore,
+} from './infrastructure/repository.ts';
 
 export { supportErasure as personErasure } from './infrastructure/erasure.ts';
 export type { CandidateReply, TeamReply } from './application/console.ts';
@@ -37,6 +43,7 @@ export function createSupport(
   return memberUseCases({
     authorize: (ctx, action) => workspaces.authorize(ctx, action),
     storeFor: (ctx) => supportStore(ctx.tx, { workspaceId: ctx.workspaceId }),
+    problemsFor: (ctx) => problemStore(ctx.tx),
     audit,
     now,
   });
@@ -65,9 +72,11 @@ export function createSupportConsole(
     onTeamReply?(tx: Tx, reply: TeamReply): Promise<void>;
     /**
      * Required: queues the candidate's one "your question has an answer" email in the reply's transaction (AIV-P2-194;
-     * the web app's `candidateAnswerEmail`).
+     * the web app's `supportAnswerEmail`).
      */
     onCandidateReply(tx: Tx, reply: CandidateReply): Promise<void>;
+    /** Stores the followers' notification in the transaction that stops them following. */
+    onProblemFixed?(tx: Tx, fixed: ProblemFixed): Promise<void>;
     now?: () => Date;
   },
 ): SupportConsole {
@@ -76,6 +85,7 @@ export function createSupportConsole(
     inOwner: scoped(db),
     index: indexOn(db),
     answers: (work) => db.transaction((tx) => work(answerStore(tx), tx)),
+    problems: (work) => db.transaction((tx) => work(problemStore(tx), tx)),
     audit,
     now: config.now ?? (() => new Date()),
   });

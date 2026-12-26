@@ -4,7 +4,7 @@
 // - No "Drafted from the problem report" and no drafted reply: a draft would go through redaction in @credalent/ai,
 //   later.
 // - No "Add a file": pictures and files come later.
-// - No "Look inside their workspace" panel: AIV-P5-060 (#1369). No "Part of a problem" card: AIV-P2-189 (#1939).
+// - No "Look inside their workspace" panel: AIV-P5-060 (#1369).
 // - The header's time is to the first answer, the one clock there is (ADR-028 point 10), not "left to solve"; once
 //   answered it says so.
 // - "Mark as solved" is secondary and "Send and solve" the one primary button (DESIGN.md).
@@ -38,13 +38,16 @@ import type {
   SupportConversationMessage,
   SupportDetail,
   TakeNotice,
+  GroupView,
 } from '../domain/support.ts';
 import { Notice, SupportError, useTimeLeft } from './SupportParts.tsx';
+import { ProblemCard } from './SupportProblems.tsx';
 
 type Props = {
   request: SupportDetail;
   answers: SavedAnswer[];
   reply: ReplyView;
+  group: GroupView;
   solve: SolveView;
   taking: boolean;
   notice: TakeNotice;
@@ -52,7 +55,7 @@ type Props = {
   onAssign: (target: AssignTarget) => void;
 };
 
-export function SupportRequestView({ request, answers, reply, solve, taking, notice, onTake, onAssign }: Props) {
+export function SupportRequestView({ request, answers, reply, group, solve, taking, notice, onTake, onAssign }: Props) {
   const t = useTranslations('ops.support');
   const tr = useTranslations('ops.support.request');
   const timeLeft = useTimeLeft();
@@ -169,6 +172,7 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
         <div className="flex flex-col gap-5">
           <Sent request={request} />
           {request.facts && <Facts facts={request.facts} />}
+          <ProblemCard request={request} view={group} />
         </div>
       </div>
     </>

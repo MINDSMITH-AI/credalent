@@ -8,13 +8,22 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
   type AnyPgColumn,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { MESSAGE_KINDS, RATINGS, STATUSES, STUCK, SUBJECTS, type Context } from '../domain/request.ts';
+import {
+  MESSAGE_KINDS,
+  PROBLEM_STATUSES,
+  RATINGS,
+  STATUSES,
+  STUCK,
+  SUBJECTS,
+  type Context,
+} from '../domain/request.ts';
 
 export const support = pgSchema('support');
 /** The public numbers, "CR-nnnn": a sequence, so two requests made at once never share one. */
@@ -41,6 +50,8 @@ const requestColumns = () => ({
   waiting: boolean().notNull().default(false),
   // The operator's identity user id (opaque, ADR-009).
   assigneeUserId: uuid('assignee_user_id'),
+  // The known problem it is part of (AIV-P2-189).
+  problemId: uuid('problem_id'),
   dueAt: timestamp('due_at', tz).notNull(),
   firstAnsweredAt: timestamp('first_answered_at', tz),
   teamReplies: integer('team_replies').notNull().default(0),
@@ -158,6 +169,7 @@ export const requestIndex = support.table(
     status: text({ enum: STATUSES }).notNull(),
     waiting: boolean().notNull(),
     assigneeUserId: uuid('assignee_user_id'),
+    problemId: uuid('problem_id'),
     dueAt: timestamp('due_at', tz).notNull(),
     createdAt: timestamp('created_at', tz).notNull(),
     firstAnsweredAt: timestamp('first_answered_at', tz),
@@ -171,6 +183,7 @@ export const requestIndex = support.table(
     index('request_index_status_idx').on(t.status, t.dueAt),
     index('request_index_workspace_idx').on(t.workspaceId, t.createdAt),
     check('request_index_owner_check', sql`num_nonnulls(${t.workspaceId}, ${t.candidateAccountId}) = 1`),
+    index('request_index_problem_idx').on(t.problemId),
   ],
 );
 
@@ -189,4 +202,51 @@ export const savedAnswer = support.table(
     check('saved_answer_title_check', sql`char_length(${t.title}) between 1 and 100`),
     check('saved_answer_body_check', sql`char_length(${t.body}) between 1 and 5000`),
   ],
+);
+
+// A known problem (AIV-P2-189): a platform row the operators write and every member reads. No workspace, no author and
+// no personal data (tenancy.test.ts GLOBAL_TABLES).
+export const problem = support.table(
+  'problem',
+  {
+    id: uuid().primaryKey(),
+    title: text().notNull(),
+    body: text().notNull(),
+    subject: text({ enum: SUBJECTS }).notNull(),
+    status: text({ enum: PROBLEM_STATUSES }).notNull().default('open'),
+    startedAt: timestamp('started_at', tz).notNull(),
+    fixedAt: timestamp('fixed_at', tz),
+  },
+  (t) => [
+    check('problem_title_check', sql`char_length(${t.title}) between 1 and 100`),
+    check('problem_body_check', sql`char_length(${t.body}) between 1 and 500`),
+    check('problem_subject_check', sql`${t.subject} in (${oneOf(SUBJECTS)})`),
+    check('problem_status_check', sql`${t.status} in (${oneOf(PROBLEM_STATUSES)})`),
+    check('problem_fixed_check', sql`(${t.status} = 'fixed') = (${t.fixedAt} is not null)`),
+  ],
+);
+
+// Who waits to hear that a problem is fixed: one row per member and problem, deleted when they are told.
+export const problemFollower = support
+  .table(
+    'problem_follower',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      problemId: uuid('problem_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      createdAt: timestamp('created_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.problemId, t.userId] }),
+      tenantPolicy('problem_follower_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Which workspaces still have followers to tell: two opaque ids, so the console reaches them without reading across
+// workspaces (tenancy.test.ts GLOBAL_TABLES). Written and deleted with its followers.
+export const problemFollowerIndex = support.table(
+  'problem_follower_index',
+  { problemId: uuid('problem_id').notNull(), workspaceId: uuid('workspace_id').notNull() },
+  (t) => [primaryKey({ columns: [t.problemId, t.workspaceId] })],
 );

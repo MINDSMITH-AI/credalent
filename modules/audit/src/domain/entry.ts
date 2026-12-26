@@ -271,6 +271,12 @@ export const ACTIONS = [
   // AIV-P2-188: the team's saved answers, platform log only.
   'support.answer_saved',
   'support.answer_removed',
+  // AIV-P2-189: known problems. A member writes problem_followed; an operator writes request_grouped (both logs) and
+  // problem_opened and problem_fixed (platform log only). Ids only.
+  'support.problem_followed',
+  'support.request_grouped',
+  'support.problem_opened',
+  'support.problem_fixed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -372,6 +378,10 @@ export const PLATFORM_ACTIONS = [
   'support.request_viewed',
   'support.answer_saved',
   'support.answer_removed',
+  // AIV-P2-189.
+  'support.request_grouped',
+  'support.problem_opened',
+  'support.problem_fixed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -471,6 +481,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P2-184: the message an operator sent and who holds a support request, by opaque id.
   'messageId',
   'assigneeUserId',
+  // AIV-P2-189: the known problem a request was put in, by opaque id; null takes it out.
+  'problemId',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

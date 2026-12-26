@@ -96,6 +96,10 @@ const GLOBAL_TABLES: Record<string, string> = {
     "Which candidate accounts hold notification rows, for the retention pass (AIV-P2-193): the account's id alone.",
   'support.request_index':
     "The console's one list of support requests (ADR-028 point 3): request and workspace ids, the assigned operator's id, enums, a reply count and times; nothing anyone typed, no personal data.",
+  'support.problem':
+    "A known problem (AIV-P2-189): the operators' title and public text, its subject, status and times; every member reads it, so it names nobody.",
+  'support.problem_follower_index':
+    'Which workspaces still have followers of a known problem to tell (AIV-P2-189): the problem and workspace ids only.',
   'support.saved_answer':
     "The operator team's saved replies (AIV-P2-188): a title and a text they write, no workspace, author or personal data.",
   'jobs.skill_proposal':
@@ -1044,6 +1048,11 @@ async function seed(
     await support.reply(ctx, help.id, { key: crypto.randomUUID(), text: 'Synthetic reply.' });
     // A candidate's switched-off email subject (notifications.candidate_mute, AIV-P2-193).
     await mirrorEmailChoices(ctx.tx, ctx.workspaceId, crypto.randomUUID(), ['news']);
+    // A followed known problem (support.problem_follower, AIV-P2-189).
+    const problemId = crypto.randomUUID();
+    await admin.execute(sql`insert into support.problem (id, title, body, subject, started_at)
+      values (${problemId}, 'Synthetic problem', 'Synthetic: emails are slow.', 'broken', ${NOW.toISOString()})`);
+    await support.follow(ctx, problemId);
     // An in-app notification (notifications.notification, AIV-P2-179).
     await ctx.tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject,
         group_key, count, created_at, updated_at)

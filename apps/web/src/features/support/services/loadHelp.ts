@@ -7,7 +7,14 @@ import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
 import { getSupport } from '@/server/support';
 import { inActiveWorkspace } from '@/server/workspace';
-import { helperName, requestIdSchema, standing, type RequestDetail, type RequestRow } from '../domain/help.ts';
+import {
+  helperName,
+  requestIdSchema,
+  standing,
+  type KnownProblem,
+  type RequestDetail,
+  type RequestRow,
+} from '../domain/help.ts';
 
 type RequestList = { rows: RequestRow[]; total: number; page: number; pageSize: number; admin: boolean };
 
@@ -29,6 +36,21 @@ export async function loadRequests(page: number): Promise<RequestList | null> {
   // A page past the end, for example after requests closed, is the last one.
   if (last && page > last) return loadRequests(last);
   return found?.value ?? null;
+}
+
+/** The open known problems (AIV-P2-189), each with whether this member already follows it. */
+export async function loadProblems(): Promise<KnownProblem[]> {
+  const found = await inActiveWorkspace(async (ctx) =>
+    (await getSupport().openProblems(ctx)).map(({ id, title, text, subject, startedAt, following }) => ({
+      id,
+      title,
+      text,
+      subject,
+      startedAt,
+      following,
+    })),
+  );
+  return found?.value ?? [];
 }
 
 /** The job's title, only for a member who may open that job: the id in the context came from a browser. */

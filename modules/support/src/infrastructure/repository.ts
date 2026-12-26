@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Questions } from '../application/candidate.ts';
-import type { AnswerStore, Index, Store } from '../application/ports.ts';
+import type { AnswerStore, Index, ProblemStore, Store } from '../application/ports.ts';
 import {
   FIXED_FOR_DAYS,
   PAGE_SIZE,
@@ -11,7 +11,17 @@ import {
   type QueueFilter,
   type SupportRequest,
 } from '../domain/request.ts';
-import { candidateMessage, candidateRequest, message, request, requestIndex, savedAnswer } from './schema.ts';
+import {
+  candidateMessage,
+  candidateRequest,
+  message,
+  problem,
+  problemFollower,
+  problemFollowerIndex,
+  request,
+  requestIndex,
+  savedAnswer,
+} from './schema.ts';
 
 type Row = Omit<typeof request.$inferSelect, 'workspaceId'> & { workspaceId?: string; accountId?: string };
 
@@ -29,6 +39,7 @@ const toRequest = (row: Row): SupportRequest => ({
   status: row.status,
   waiting: row.waiting,
   assigneeUserId: row.assigneeUserId,
+  problemId: row.problemId,
   dueAt: row.dueAt,
   firstAnsweredAt: row.firstAnsweredAt,
   rating: row.rating,
@@ -63,6 +74,7 @@ export function supportStore(tx: Tx, owner: Owner): Store {
       status: row.status,
       waiting: row.waiting,
       assigneeUserId: row.assigneeUserId,
+      problemId: row.problemId,
       dueAt: row.dueAt,
       createdAt: row.createdAt,
       firstAnsweredAt: row.firstAnsweredAt,
@@ -175,7 +187,13 @@ export function supportStore(tx: Tx, owner: Owner): Store {
       const [row] = await tx
         .select({ id: messages.id })
         .from(messages)
-        .where(and(ofMessages(requestId), eq(messages.authorUserId, authorUserId), eq(messages.key, key)));
+        .where(
+          and(
+            ofMessages(requestId),
+            authorUserId ? eq(messages.authorUserId, authorUserId) : undefined,
+            eq(messages.key, key),
+          ),
+        );
       return row?.id ?? null;
     },
     async insertMessage({ text, ...values }) {
@@ -194,6 +212,78 @@ export function supportStore(tx: Tx, owner: Owner): Store {
       const gone = await tx.delete(requests).where(ofRequest(requestId)).returning({ id: requests.id });
       await tx.delete(requestIndex).where(eq(requestIndex.requestId, requestId));
       return gone.length > 0;
+    },
+    // Following is a member's: under an account's scope the tenant policy refuses these three.
+    async follow(problemId, userId, at) {
+      const added = await tx
+        .insert(problemFollower)
+        .values({ workspaceId: ownerId, problemId, userId, createdAt: at })
+        .onConflictDoNothing()
+        .returning({ userId: problemFollower.userId });
+      await tx.insert(problemFollowerIndex).values({ workspaceId: ownerId, problemId }).onConflictDoNothing();
+      return added.length > 0;
+    },
+    async followed(userId) {
+      const rows = await tx
+        .select({ problemId: problemFollower.problemId })
+        .from(problemFollower)
+        .where(and(eq(problemFollower.workspaceId, ownerId), eq(problemFollower.userId, userId)));
+      return rows.map((r) => r.problemId);
+    },
+    async takeFollowers(problemId) {
+      const rows = await tx
+        .delete(problemFollower)
+        .where(and(eq(problemFollower.workspaceId, ownerId), eq(problemFollower.problemId, problemId)))
+        .returning({ userId: problemFollower.userId });
+      await tx
+        .delete(problemFollowerIndex)
+        .where(and(eq(problemFollowerIndex.workspaceId, ownerId), eq(problemFollowerIndex.problemId, problemId)));
+      return rows.map((r) => r.userId);
+    },
+  };
+}
+
+/** Known problems and which workspaces still wait to hear of them: platform tables, no workspace scope. */
+export function problemStore(tx: Tx): ProblemStore {
+  const fields = {
+    id: problem.id,
+    title: problem.title,
+    text: problem.body,
+    subject: problem.subject,
+    status: problem.status,
+    startedAt: problem.startedAt,
+  };
+  return {
+    async insert({ text, ...values }) {
+      const added = await tx
+        .insert(problem)
+        .values({ ...values, body: text })
+        .onConflictDoNothing()
+        .returning({ id: problem.id });
+      return added.length > 0;
+    },
+    async find(problemId, lock) {
+      const query = tx.select(fields).from(problem).where(eq(problem.id, problemId));
+      const [row] = lock ? await query.for(lock) : await query;
+      return row ?? null;
+    },
+    current: () =>
+      tx
+        .select({ ...fields, pendingWorkspaces: count(problemFollowerIndex.workspaceId) })
+        .from(problem)
+        .leftJoin(problemFollowerIndex, eq(problemFollowerIndex.problemId, problem.id))
+        .groupBy(problem.id)
+        .having(or(eq(problem.status, 'open'), gt(count(problemFollowerIndex.workspaceId), 0)))
+        .orderBy(asc(problem.startedAt), asc(problem.id)),
+    async fix(problemId, at) {
+      await tx.update(problem).set({ status: 'fixed', fixedAt: at }).where(eq(problem.id, problemId));
+    },
+    async pending(problemId) {
+      const rows = await tx
+        .select({ workspaceId: problemFollowerIndex.workspaceId })
+        .from(problemFollowerIndex)
+        .where(eq(problemFollowerIndex.problemId, problemId));
+      return rows.map((r) => r.workspaceId);
     },
   };
 }
@@ -290,6 +380,25 @@ export function supportIndex(run: Unscoped): Index {
           .where(and(open, isNotNull(requestIndex.assigneeUserId)))
           .groupBy(requestIndex.assigneeUserId);
         return Object.fromEntries(rows.map((r) => [r.assignee as string, r.total]));
+      }),
+    ofProblem: (problemId) =>
+      run(async (tx) =>
+        rowsWithOwner(
+          await tx
+            .select(ids)
+            .from(requestIndex)
+            .where(eq(requestIndex.problemId, problemId))
+            .orderBy(asc(requestIndex.createdAt)),
+        ),
+      ),
+    problemCounts: () =>
+      run(async (tx) => {
+        const rows = await tx
+          .select({ problemId: requestIndex.problemId, total: count() })
+          .from(requestIndex)
+          .where(and(ne(requestIndex.status, 'closed'), isNotNull(requestIndex.problemId)))
+          .groupBy(requestIndex.problemId);
+        return Object.fromEntries(rows.map((r) => [r.problemId as string, r.total]));
       }),
     today: (since) =>
       run((tx) =>

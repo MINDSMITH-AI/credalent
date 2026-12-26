@@ -1,5 +1,5 @@
 {
-  "id": "30fbc14f-0ed7-477c-926d-d13febba88e2",
+  "id": "8af2e165-e180-437a-83ed-fe93a05bfcfe",
   "prevId": "108bef64-09e5-4852-9508-0c56596fcfee",
   "version": "7",
   "dialect": "postgresql",
@@ -224,6 +224,12 @@
         },
         "assignee_user_id": {
           "name": "assignee_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem_id": {
+          "name": "problem_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -553,6 +559,173 @@
       },
       "isRLSEnabled": true
     },
+    "support.problem": {
+      "name": "problem",
+      "schema": "support",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fixed_at": {
+          "name": "fixed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "problem_title_check": {
+          "name": "problem_title_check",
+          "value": "char_length(\"support\".\"problem\".\"title\") between 1 and 100"
+        },
+        "problem_body_check": {
+          "name": "problem_body_check",
+          "value": "char_length(\"support\".\"problem\".\"body\") between 1 and 500"
+        },
+        "problem_subject_check": {
+          "name": "problem_subject_check",
+          "value": "\"support\".\"problem\".\"subject\" in ('broken', 'question', 'account', 'idea')"
+        },
+        "problem_status_check": {
+          "name": "problem_status_check",
+          "value": "\"support\".\"problem\".\"status\" in ('open', 'fixed')"
+        },
+        "problem_fixed_check": {
+          "name": "problem_fixed_check",
+          "value": "(\"support\".\"problem\".\"status\" = 'fixed') = (\"support\".\"problem\".\"fixed_at\" is not null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "support.problem_follower": {
+      "name": "problem_follower",
+      "schema": "support",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "problem_id": {
+          "name": "problem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "problem_follower_workspace_id_problem_id_user_id_pk": {
+          "name": "problem_follower_workspace_id_problem_id_user_id_pk",
+          "columns": [
+            "workspace_id",
+            "problem_id",
+            "user_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "problem_follower_tenant_isolation": {
+          "name": "problem_follower_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"support\".\"problem_follower\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"support\".\"problem_follower\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "support.problem_follower_index": {
+      "name": "problem_follower_index",
+      "schema": "support",
+      "columns": {
+        "problem_id": {
+          "name": "problem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "problem_follower_index_problem_id_workspace_id_pk": {
+          "name": "problem_follower_index_problem_id_workspace_id_pk",
+          "columns": [
+            "problem_id",
+            "workspace_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "support.request": {
       "name": "request",
       "schema": "support",
@@ -622,6 +795,12 @@
         },
         "assignee_user_id": {
           "name": "assignee_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "problem_id": {
+          "name": "problem_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
@@ -852,6 +1031,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "problem_id": {
+          "name": "problem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -934,6 +1119,21 @@
             },
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "request_index_problem_idx": {
+          "name": "request_index_problem_idx",
+          "columns": [
+            {
+              "expression": "problem_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
