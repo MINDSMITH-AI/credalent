@@ -2,13 +2,14 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Breadcrumb, Button, buttonClassName, Card, CheckIcon, PageHeader, SuccessBanner } from '@credalent/ui';
 import Link from 'next/link';
 import { ORDER_FEATURES, type CheckoutFailure, type CheckoutStep } from '../domain/checkout.ts';
+import { PLUS_SUBSCRIPTION } from '../domain/plan.ts';
 
 // The CPay artboard (docs/01-design/artboards/CPay.dc.html). Deviations:
 // - No card fields: the button opens Stripe's own page, so no card detail is ever typed on Credalent (AIV-P4-004). The
 //   artboard's mock-up note becomes the line that says so.
 // - "Confirming your payment", a failed renewal and "cannot be bought here yet" are states the artboard does not draw.
-// - After paying: no "Claim my portfolio address" until that page exists (AIV-P4-008), no "View receipt and
-//   subscription" (AIV-P4-006) and no "We have emailed your receipt" (Stripe sends it, where the owner turns it on).
+// - After paying: no "Claim my portfolio address" until that page exists (AIV-P4-008); "Manage plan" is the artboard's
+//   "View receipt and subscription", without a receipt; and no "We have emailed your receipt" (Stripe sends it, where the owner turns it on).
 // - The trail starts at My applications, not Plans (AIV-P4-003). The header and footer are the candidate shell's.
 
 export type CheckoutProps = {
@@ -62,7 +63,12 @@ export function Checkout({ step, price, pending, failed, onPay }: CheckoutProps)
       {step === 'paid' && (
         <div className="flex flex-col gap-4">
           <p className="text-text-2">{c('paidHint')}</p>
-          {home('primary')}
+          <div className="flex flex-wrap gap-2">
+            {home('primary')}
+            <Link href={PLUS_SUBSCRIPTION} className={buttonClassName('secondary')}>
+              {t('manage.link')}
+            </Link>
+          </div>
         </div>
       )}
       {step === 'confirming' && (

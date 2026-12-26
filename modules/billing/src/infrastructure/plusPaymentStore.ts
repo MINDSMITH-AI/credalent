@@ -67,11 +67,11 @@ export function plusPaymentStore(
         })
         .where(mine(candidateAccountId));
     },
-    publishChanged: (candidateAccountId, eventId, occurredAt) =>
+    publishChanged: (candidateAccountId, cause, occurredAt) =>
       enqueue(tx, outbox, PlanChangedV1, {
         workspaceId: NO_WORKSPACE,
         payload: { candidateAccountId },
-        dedupeKey: `stripe:${eventId}`,
+        dedupeKey: `plus:${cause}`,
         occurredAt,
       }),
     paymentFailed: (candidateAccountId) => paymentFailed(tx, candidateAccountId),

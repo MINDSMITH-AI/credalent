@@ -124,6 +124,9 @@ export function stripeGateway({
       return { status, url };
     },
     subscription: async (subscriptionId) => toSubscription(await stripe.subscriptions.retrieve(subscriptionId)),
+    setEnding: async (subscriptionId, ending) =>
+      toSubscription(await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: ending })),
+    end: async (subscriptionId) => toSubscription(await stripe.subscriptions.cancel(subscriptionId)),
     async unpaidInvoice(subscriptionId) {
       // Without this Stripe charges the old card again next month: the card that pays becomes the subscription's.
       const { latest_invoice: invoice } = await stripe.subscriptions.update(subscriptionId, {

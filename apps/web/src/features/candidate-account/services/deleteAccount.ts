@@ -5,6 +5,7 @@ import { identityEmail } from '@/server/candidateAccounts';
 import { deleteMine } from '@/server/candidateApplications';
 import { getCandidateSessionUserId, signOut } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
+import { getPlusPayments } from '@/server/plusPayments';
 import { sessionEntry } from '@/server/publicEntry';
 import { ACCOUNT_DELETED, deleteAccountInput, sameEmail, type DeleteAccountResult } from '../domain/deleteAccount.ts';
 
@@ -23,6 +24,8 @@ export const deleteMyAccountAndData = sessionEntry(
     if (!parsed.success || !userId || !verified) return 'failed';
     if (!sameEmail(parsed.data.email, verified)) return 'mismatch';
     try {
+      // First, so nobody is charged for an account that is gone: if Stripe cannot stop the renewal, nothing is deleted.
+      await getPlusPayments()?.cancel(userId);
       await deleteMine(userId, verified);
     } catch (error) {
       log.error({ area: 'candidate-delete', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'failed');

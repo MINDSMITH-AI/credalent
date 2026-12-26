@@ -38,6 +38,10 @@ After paying a failed renewal with another card, check in Stripe that the new ca
 
 Then check: the audit log at `/ops/audit` has "A candidate’s Plus changed after a Stripe payment event"; opening the payment page again sends you to My applications with "You are already on Plus"; **Resend** on an event in Stripe changes nothing.
 
+## Cancelling and deleting
+
+A candidate cancels or resumes at `/candidates/plus` ("Manage plan" on My applications); a cancelled Plus runs to the end of the paid month. Deleting the account cancels first, and deletes nothing if Stripe cannot be reached. **Never remove the Stripe keys while people pay:** without them nothing can be cancelled, and a deleted account would still be charged. Cancel the subscriptions in Stripe first.
+
 ## Locally
 
 Put `STRIPE_SECRET_KEY` (test mode) and `AUTH_URL=http://localhost:3000` in `.env.local`, then forward events with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
