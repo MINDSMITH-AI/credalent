@@ -5,6 +5,7 @@ import {
   dayIn,
   drawnTimes,
   gridOf,
+  isCrowded,
   isRunning,
   parseCalendarParams,
   shiftDate,
@@ -58,6 +59,12 @@ const row = (over: Partial<InterviewRow>): InterviewRow => ({
 const person = (id: string, scheduledAt: string | null, over: Partial<InterviewRow> = {}) =>
   row({ id, applicationId: id, candidateId: id, scheduledAt, ...(!scheduledAt && { status: 'to_schedule' }), ...over });
 const entriesOf = (rows: InterviewRow[]) => toCalendarEntries(atNow(rows, NOW, ZONE), ZONE, NOW);
+/** The order of a round's rows, the viewer's own read after a colleague's. */
+const roundOrder = (mine: Partial<InterviewRow>) =>
+  entriesOf([
+    row({ id: 'rami', interviewer: 'Rami Panel', interviewerUserId: RAMI, scheduledAt: at(17, '10:00') }),
+    row({ id: 'mine', scheduledAt: at(17, '10:00'), ...mine }),
+  ]).entries.map((e) => e.rows.map(({ id }) => id));
 const grid = (rows: InterviewRow[], show: 'week' | 'day' | 'month' = 'week') =>
   gridOf('2026-11-18', show, entriesOf(rows).entries, ZONE, 'mon_fri');
 const weekGrid = (workWeek: Parameters<typeof gridOf>[4], rows: InterviewRow[] = []) =>
@@ -92,7 +99,7 @@ describe('toCalendarEntries', () => {
       row({ id: 'z', applicationId: 'other' }),
     ]);
     expect(entries).toHaveLength(2);
-    expect(entries[0]?.rows.map((r) => r.id)).toEqual(['x', 'y']);
+    expect(entries[0]?.rows.map((r) => r.id)).toEqual(['y', 'x']);
     expect(entries[0]?.status).toBe('in_progress');
   });
 
@@ -345,6 +352,26 @@ describe('a page left open, and a crowded time', () => {
     const drawn = (stack: number) => drawnTimes(times, entries, stack).map(({ start }) => start);
     expect(drawn(2)).toEqual([at(18, '10:00')]);
     expect(drawn(3)).toHaveLength(2);
+  });
+
+  it('a crowded hour has more interviews at one time than stand side by side', () => {
+    const { entries } = entriesOf([
+      person('maria', at(17, '10:00')),
+      person('karim', at(17, '10:00')),
+      person('tarek', at(17, '10:30')),
+      person('alone', at(17, '14:00')),
+    ]);
+    const crowded = (stack: number) => entries.filter((e) => isCrowded(e, entries, stack)).map((e) => e.id);
+    expect(crowded(2)).toEqual(['maria', 'karim', 'tarek']);
+    expect(crowded(3)).toEqual([]);
+    // 10:30 meets both others, but never at one moment: no "+1", so its time stays.
+    const chain = entriesOf(['10:00', '10:30', '11:00'].map((time) => person(time, at(17, time)))).entries;
+    expect(chain.filter((e) => isCrowded(e, chain, 2))).toEqual([]);
+  });
+
+  it('puts your own part of a round first, unless you are not taking part', () => {
+    expect(roundOrder({})).toEqual([['mine', 'rami']]);
+    expect(roundOrder({ status: 'cancelled', withdrawn: true })).toEqual([['rami', 'mine']]);
   });
 
   it("an interviewer's cancelled part of a round that goes on is not a cancelled interview", () => {
