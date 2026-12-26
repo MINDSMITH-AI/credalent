@@ -4,7 +4,7 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { InboxNotification, NotificationFeed, NotificationTab } from '../contracts/index.ts';
 import {
-  isDone,
+  leftOf,
   SUBJECTS,
   subjectsFor,
   type Notice,
@@ -22,28 +22,36 @@ export type NotificationRow = InboxNotification & {
   clearedAt: Date | null;
 };
 
+const tally = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+
 /** The rows a member may read: theirs, about subjects their role reads, on no job or one they still see. */
 type Scope = { workspaceId: string; userId: string; subjects: NotificationSubject[]; jobIds: readonly string[] };
 
 export type NotificationStore = {
   /** Inserts, or adds to the member's open row of the same group. */
   add(row: NotificationRow): Promise<void>;
+  /** Inserts only where the member has no open row of the group; whether it did. */
+  addOnce(row: NotificationRow): Promise<boolean>;
   /** Whether the member ever had a row of this group (open, cleared or closed). */
   hasGroup(workspaceId: string, userId: string, groupKey: string): Promise<boolean>;
+  /** The jobs of the member's rows not cleared. */
   jobIds(workspaceId: string, userId: string): Promise<string[]>;
-  openRows(scope: Scope): Promise<NotificationRow[]>;
-  close(workspaceId: string, ids: string[], at: Date): Promise<void>;
+  /** The member's open "needs you" and "act now" rows of these subjects, whatever their job. */
+  openWaiting(workspaceId: string, userId: string, subjects: NotificationSubject[]): Promise<NotificationRow[]>;
+  /** Closes each row only if it is still open and unchanged since it was read; how many it closed. */
+  close(workspaceId: string, rows: NotificationRow[], at: Date): Promise<number>;
+  /** Lowers a row's count, only if it is still open and unchanged since it was read. */
+  setCount(workspaceId: string, row: NotificationRow, count: number): Promise<void>;
   page(
     scope: Scope,
     tab: NotificationTab,
     offset: number,
     limit: number,
   ): Promise<{ rows: NotificationRow[]; total: number }>;
-  countWaiting(scope: Scope): Promise<number>;
   find(workspaceId: string, userId: string, id: string): Promise<NotificationRow | null>;
   markSeen(scope: Scope, at: Date, id?: string): Promise<void>;
   setCleared(workspaceId: string, id: string, at: Date | null): Promise<void>;
-  /** Adds a cleared row's count to the group's newer open row and deletes it; false when there is none. */
+  /** Joins a cleared row into the group's newer open row and deletes it; false when there is none. */
   mergeIntoOpen(row: NotificationRow): Promise<boolean>;
   purge(workspaceId: string, before: Date): Promise<number>;
 };
@@ -60,9 +68,17 @@ export type NewNotification = {
   at: Date;
 };
 
-export async function addNotification(store: NotificationStore, workspaceId: string, input: NewNotification) {
-  for (const userId of new Set(input.userIds))
-    await store.add({
+/** How many rows it wrote. */
+export async function addNotification(
+  store: NotificationStore,
+  workspaceId: string,
+  input: NewNotification,
+  { once = false } = {},
+) {
+  let written = 0;
+  // Always in one order, so two events for the same people never wait on each other's rows in a circle.
+  for (const userId of [...new Set(input.userIds)].toSorted()) {
+    const row: NotificationRow = {
       id: uuidv7(),
       workspaceId,
       userId,
@@ -78,7 +94,12 @@ export async function addNotification(store: NotificationStore, workspaceId: str
       seenAt: null,
       clearedAt: null,
       closedAt: null,
-    });
+    };
+    if (!once) await store.add(row);
+    else if (!(await store.addOnce(row))) continue;
+    written++;
+  }
+  return written;
 }
 
 /** Who may be told, as the system reads it in the workspace's transaction. */
@@ -145,21 +166,30 @@ type Ports = WaitingReads & {
   now(): Date;
 };
 
+const onSeen = (rows: NotificationRow[], jobIds: readonly string[]) =>
+  rows.filter((r) => !r.jobId || jobIds.includes(r.jobId));
+
 export function notificationFeed(ports: Ports): NotificationFeed {
+  /** The job grant is checked again on every read (AGENTS.md 1.3): of these jobs, the ones the member still sees. */
+  async function seeing(ctx: WorkspaceContext, ids: (string | null)[]): Promise<string[]> {
+    const jobIds = [...new Set(ids.flatMap((id) => id ?? []))];
+    // SAFETY: mutation check: returned `jobIds` unfiltered -> "Huda has nothing about another job ..." failed
+    return jobIds.length ? [...(await ports.jobs.jobsFor(ctx, 'job.view', jobIds)).keys()] : [];
+  }
+
   async function scopeOf(ctx: WorkspaceContext): Promise<Scope> {
     await ports.authorize(ctx, 'member.self');
     const ids = await ports.storeFor(ctx.tx).jobIds(ctx.workspaceId, ctx.userId);
-    // The job grant is checked again on every read (AGENTS.md 1.3).
-    // SAFETY: mutation check: used `ids` instead of `seen.keys()` -> "Huda has nothing about another job ..." failed
-    const seen = ids.length ? await ports.jobs.jobsFor(ctx, 'job.view', ids) : new Map();
     return {
       workspaceId: ctx.workspaceId,
       userId: ctx.userId,
       subjects: subjectsFor(ctx.role),
-      jobIds: [...seen.keys()],
+      jobIds: await seeing(ctx, ids),
     };
   }
 
+  const openWaiting = (ctx: WorkspaceContext) =>
+    ports.storeFor(ctx.tx).openWaiting(ctx.workspaceId, ctx.userId, subjectsFor(ctx.role));
   /** What still waits, asked only of the subjects the member has open rows for. */
   async function stillWaiting(ctx: WorkspaceContext, rows: NotificationRow[]): Promise<StillWaiting> {
     const has = (subject: NotificationSubject) => rows.some((r) => r.subject === subject);
@@ -169,12 +199,12 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     if (has('proof_answered')) {
       const jobIds = [...new Set(rows.flatMap((r) => (r.subject === 'proof_answered' && r.jobId) || []))];
       const open = await ports.evidence.listOpenRequestsForJobs(ctx, jobIds);
-      waiting.proof_answered = new Set(
-        [...open].filter(([, all]) => all.some((r) => r.status === 'answered')).map(([jobId]) => jobId),
+      waiting.proof_answered = tally(
+        [...open].flatMap(([jobId, all]) => all.filter((r) => r.status === 'answered').map(() => jobId)),
       );
     }
     if (has('guide_to_approve'))
-      waiting.guide_to_approve = new Set(
+      waiting.guide_to_approve = tally(
         (await ports.jobs.listRubricApprovals(ctx))
           .filter((a) => a.status === 'awaiting_approval' && a.hiringOwnerUserId === ctx.userId)
           .map((a) => a.jobId),
@@ -182,7 +212,7 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     if (has('scorecard_due') || has('email_not_delivered')) {
       const ongoing = await ports.interviews.listInterviews(ctx, 'ongoing');
       if (has('scorecard_due'))
-        waiting.scorecard_due = new Set(
+        waiting.scorecard_due = tally(
           ongoing
             .filter((i) => i.interviewerUserId === ctx.userId)
             .filter((i) => i.status === 'scorecard_due' || i.status === 'in_progress')
@@ -194,7 +224,7 @@ export function notificationFeed(ports: Ports): NotificationFeed {
             .filter((o) => o.state === 'undelivered')
             .map((o) => o.interviewId),
         );
-        waiting.email_not_delivered = new Set([
+        waiting.email_not_delivered = tally([
           ...(await ports.evidence.listUndeliveredRequests(ctx)).map((r) => r.jobId),
           ...ongoing.filter((i) => bounced.has(i.id)).map((i) => i.jobId),
         ]);
@@ -203,30 +233,38 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     return waiting;
   }
 
-  /** Closes what was done elsewhere, then answers: the list and the number never show finished work as waiting. */
-  async function settled(ctx: WorkspaceContext) {
-    const scope = await scopeOf(ctx);
+  /**
+   * Closes what was done elsewhere and lowers a count that says more than still waits, so the list and the number never
+   * show finished work as waiting. How many it closed: a row something new reached meanwhile stays open.
+   */
+  async function settle(ctx: WorkspaceContext, rows: NotificationRow[]): Promise<number> {
     const store = ports.storeFor(ctx.tx);
-    const rows = await store.openRows(scope);
     const waiting = await stillWaiting(ctx, rows);
-    const done = rows.filter((r) => isDone(r, waiting)).map((r) => r.id);
-    if (done.length) await store.close(ctx.workspaceId, done, ports.now());
-    return { scope, store };
+    const done: NotificationRow[] = [];
+    for (const row of rows) {
+      const left = leftOf(row, waiting);
+      if (left === 0) done.push(row);
+      else if (left !== null && left < row.count) await store.setCount(ctx.workspaceId, row, left);
+    }
+    return done.length ? store.close(ctx.workspaceId, done, ports.now()) : 0;
   }
 
   /** The member's own row, still visible to them; any other id is refused alike, so nothing says it exists. */
   async function own(ctx: WorkspaceContext, id: string) {
-    const scope = await scopeOf(ctx);
+    await ports.authorize(ctx, 'member.self');
     const store = ports.storeFor(ctx.tx);
+    const subjects = subjectsFor(ctx.role);
     const row = z.uuid().safeParse(id).success ? await store.find(ctx.workspaceId, ctx.userId, id) : null;
-    if (!row || !scope.subjects.includes(row.subject) || (row.jobId && !scope.jobIds.includes(row.jobId)))
-      throw new ForbiddenError();
-    return { scope, store, row };
+    const jobIds = row ? await seeing(ctx, [row.jobId]) : [];
+    if (!row || !subjects.includes(row.subject) || (row.jobId && !jobIds.length)) throw new ForbiddenError();
+    return { scope: { workspaceId: ctx.workspaceId, userId: ctx.userId, subjects, jobIds }, store, row };
   }
 
   return {
     async list(ctx, { tab = 'all', page = 1 } = {}) {
-      const { scope, store } = await settled(ctx);
+      const scope = await scopeOf(ctx);
+      const store = ports.storeFor(ctx.tx);
+      await settle(ctx, onSeen(await openWaiting(ctx), scope.jobIds));
       const offset = (Math.max(1, Math.trunc(page) || 1) - 1) * PAGE_SIZE;
       const found = await store.page(scope, tab, offset, PAGE_SIZE);
       return {
@@ -236,9 +274,16 @@ export function notificationFeed(ports: Ports): NotificationFeed {
         ),
       };
     },
+    // Polled: only the open rows that wait are read, and only their jobs' grants.
     async count(ctx) {
-      const { scope, store } = await settled(ctx);
-      return store.countWaiting(scope);
+      await ports.authorize(ctx, 'member.self');
+      const rows = await openWaiting(ctx);
+      const jobIds = await seeing(
+        ctx,
+        rows.map((r) => r.jobId),
+      );
+      const visible = onSeen(rows, jobIds);
+      return visible.length - (await settle(ctx, visible));
     },
     async markSeen(ctx, id) {
       const { scope, store } = await own(ctx, id);

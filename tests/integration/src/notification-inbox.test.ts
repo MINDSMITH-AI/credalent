@@ -120,6 +120,12 @@ async function interview(interviewer: string, at: Date, job = falcon, candidate 
   return id;
 }
 
+/** One application per person and job: a second arrival of hers needs the first one gone. */
+const forgetArrivals = async () => {
+  await admin.execute(sql`delete from intake.application_source`);
+  await admin.execute(sql`delete from intake.application`);
+};
+
 const sweep = () =>
   createScorecardDueSweep({
     db: app,
@@ -242,6 +248,7 @@ beforeEach(async () => {
   await admin.execute(sql`delete from notifications.notification`);
   await admin.execute(sql`delete from interviews.interview`);
   await admin.execute(sql`delete from evidence.request`);
+  await forgetArrivals();
 });
 
 describe('Scenario Outline: One event reaches the right people', () => {
@@ -503,5 +510,165 @@ describe('Scenario: Erasure and no email', () => {
       sql`select coalesce(string_agg(n::text, ' '), '') as text from notifications.notification n`,
     );
     expect(all?.text).not.toContain(SARA);
+  });
+});
+
+const bounce = async (template: 'evidence-request' | 'evidence-request-reminder', causedBy: string) =>
+  send(EmailNotDeliveredV1, { messageId: randomUUID(), causedBy, template, status: 'bounced' });
+const answer = async (candidate: string = randomUUID()) => {
+  const requestId = await request({ candidate });
+  await send(EvidenceRequestAnsweredV1, { requestId, candidateId: candidate, jobId: falcon });
+  return requestId;
+};
+const listed = async (user: string) => (await as(user, (ctx) => feed.list(ctx))).rows;
+/** The SQL statements the app's connections run during `fn`. */
+async function statements(fn: () => Promise<unknown>) {
+  const options = app.$client.options as { debug: unknown };
+  const seen: string[] = [];
+  options.debug = (_connection: number, query: string) => seen.push(query);
+  try {
+    await fn();
+  } finally {
+    options.debug = false;
+  }
+  return seen.length;
+}
+
+describe('What closing and counting must not lose', () => {
+  // SAFETY: mutation check: passed `onDesk` true for the reminder -> this test failed
+  it('a bounced reminder stays open: no desk task lists it', async () => {
+    await bounce('evidence-request-reminder', await request({ status: 'sent' }));
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(1);
+    expect(await listed(LAYLA)).toMatchObject([{ subject: 'candidate_email_not_delivered', closedAt: null }]);
+  });
+
+  // SAFETY: mutation check: dropped the `updated_at` condition from `unchanged` -> this test failed
+  it('an event stored between the read and the closing keeps its row open', async () => {
+    const requestId = await answer();
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${requestId}`);
+    const evidence = createEvidence(workspaces, createAudit(app, now), now);
+    const racing = createNotificationFeed({
+      workspaces,
+      jobs,
+      interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
+        applicationStages,
+      } as never),
+      evidence: {
+        ...evidence,
+        // The next proof arrives, and is committed, while the reading request still looks at what waits.
+        listOpenRequestsForJobs: async (ctx, jobIds) => {
+          const open = await evidence.listOpenRequestsForJobs(ctx, jobIds);
+          clock = new Date(clock.getTime() + 1000);
+          await answer();
+          return open;
+        },
+      },
+      now,
+    });
+    expect(await as(LAYLA, (ctx) => racing.count(ctx))).toBe(1);
+    const [row] = await admin.execute(sql`select closed_at, count from notifications.notification
+      where user_id = ${LAYLA}`);
+    expect(row).toEqual({ closed_at: null, count: 2 });
+  });
+
+  // SAFETY: mutation check: compared `updated_at` without `date_trunc` -> this test failed
+  it('closes a row whose stored time is finer than the one read', async () => {
+    const requestId = await answer();
+    await admin.execute(sql`update notifications.notification set updated_at = updated_at + interval '7 microseconds'`);
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${requestId}`);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(0);
+  });
+
+  // SAFETY: mutation check: removed the `setCount` call -> this test failed
+  it('a count that waits on work says no more than still waits', async () => {
+    const first = await answer();
+    await answer();
+    await answer();
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${first}`);
+    expect(await listed(LAYLA)).toMatchObject([{ subject: 'proof_answered', count: 2 }]);
+  });
+
+  // SAFETY: mutation check: made `fresh` in `add` always false -> this test failed
+  it("seen news starts again at the next event, with that event's person", async () => {
+    for (let i = 0; i < 12; i++) await send(ApplicationReceivedV1, await arrival());
+    await as(LAYLA, (ctx) => feed.markAllSeen(ctx));
+    await send(ApplicationReceivedV1, await arrival(falcon, SARA));
+    expect(await listed(LAYLA)).toMatchObject([{ count: 1, candidateId: SARA, seenAt: null }]);
+    await send(ApplicationReceivedV1, await arrival());
+    expect(await listed(LAYLA)).toMatchObject([{ count: 2, candidateId: null }]);
+  });
+
+  it('seen work that still waits keeps adding up', async () => {
+    await answer();
+    await as(LAYLA, (ctx) => feed.markAllSeen(ctx));
+    await answer();
+    expect(await listed(LAYLA)).toMatchObject([{ count: 2, seenAt: null }]);
+  });
+
+  // SAFETY: mutation check: kept `candidateId` in `mergeIntoOpen`, and separately always added the count -> this test failed
+  it('undo into a newer row names nobody once it stands for two people, and does not recount seen news', async () => {
+    await send(ApplicationReceivedV1, await arrival(falcon, SARA));
+    const id = (await listed(LAYLA))[0]?.id ?? '';
+    await as(LAYLA, (ctx) => feed.clear(ctx, id));
+    await send(ApplicationReceivedV1, await arrival());
+    await as(LAYLA, (ctx) => feed.undoClear(ctx, id));
+    const [joined] = await listed(LAYLA);
+    expect(joined).toMatchObject({ count: 2, candidateId: null });
+    await as(LAYLA, async (ctx) => {
+      await feed.markAllSeen(ctx);
+      await feed.clear(ctx, joined?.id ?? '');
+    });
+    await forgetArrivals();
+    await send(ApplicationReceivedV1, await arrival(falcon, SARA));
+    await as(LAYLA, (ctx) => feed.undoClear(ctx, joined?.id ?? ''));
+    expect(await listed(LAYLA)).toMatchObject([{ count: 1, candidateId: SARA }]);
+  });
+
+  // SAFETY: mutation check: dropped `waiting` from `openWaiting` -> this test failed
+  it('counting reads nothing else when no open row waits', async () => {
+    await send(ApplicationReceivedV1, await arrival());
+    const requestId = await answer();
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${requestId}`);
+    await as(LAYLA, (ctx) => feed.count(ctx));
+    // One open "good to know" row and one closed row: the one read of waiting rows, with no job grant or module read.
+    await as(LAYLA, async (ctx) => expect(await statements(() => feed.count(ctx))).toBe(1));
+  });
+
+  // SAFETY: mutation check: stored without `once` in the sweep -> this test failed
+  it('two sweeps at once tell an interviewer once', async () => {
+    await interview(LINA, clock);
+    clock = new Date(clock.getTime() + 3_600_000);
+    // Both pass "not told yet" before either writes, as two worker revisions would.
+    let arrived = 0;
+    const both = Promise.withResolvers<void>();
+    const run = () =>
+      createScorecardDueSweep({
+        db: app,
+        reads: {
+          recruiters: recruitersAsSystem,
+          job: readJobAsSystem,
+          canSee: async (...args) => {
+            if (++arrived === 2) both.resolve();
+            await both.promise;
+            return canSeeJobAsSystem(...args);
+          },
+        },
+        due: readDueScorecardsAsSystem,
+        workspaceIds: async () => [ws],
+        now,
+      })();
+    await Promise.all([run(), run()]);
+    expect(await told('scorecard_due')).toEqual([[LINA, 'needs_you', 1, falcon]]);
+  });
+
+  // SAFETY: mutation check: dropped `canSee` from `recipientsOf` -> this test failed
+  it('a hiring owner named on a job without its grant is told nothing', async () => {
+    await admin.execute(sql`update jobs.job set hiring_owner_user_id = ${HUDA} where id = ${elsewhere}`);
+    try {
+      await send(RubricSubmittedV1, { jobId: elsewhere, rubricVersionId: randomUUID() });
+      expect(await rows('guide_to_approve')).toEqual([]);
+    } finally {
+      await admin.execute(sql`update jobs.job set hiring_owner_user_id = null where id = ${elsewhere}`);
+    }
   });
 });
