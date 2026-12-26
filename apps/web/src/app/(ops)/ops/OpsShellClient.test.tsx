@@ -66,7 +66,7 @@ describe('The console shell', () => {
     show();
     expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
     expect(groups()).toEqual([
-      ['Platform', 'Overview', 'Audit log'],
+      ['Platform', 'Overview', 'Business', 'Audit log'],
       ['Customers', 'Workspaces', 'Approvals'],
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation'],
@@ -110,8 +110,8 @@ describe('The console shell', () => {
 
   it('an Owner loses nothing: every section is linked', () => {
     expect(sectionsFor('owner')).toEqual([...OPS_SECTIONS, ...BILLING_SECTIONS]);
-    // AIV-P2-190: Marketing writes news.
-    expect(sectionsFor('marketing')).toEqual(['notifications']);
+    // AIV-P2-190: Marketing writes news; AIV-P2-222: and reads the business pages.
+    expect(sectionsFor('marketing')).toEqual(['business', 'notifications']);
   });
 
   it('marks the current section, also for a nested page', () => {

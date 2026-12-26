@@ -395,6 +395,9 @@ export function consoleUseCases(p: ConsolePorts) {
       return figures(await p.index.today(since), since, supportMinutesBetween);
     },
 
+    /** Every request made since `from`, for the business dashboard (AIV-P2-222). */
+    requestsSince: (from: Date) => p.index.since(from),
+
     workspaceFacts: (workspaceId: string) => p.index.workspaceFacts(parse(id, workspaceId), gulfMonthStart(p.now())),
   };
 }

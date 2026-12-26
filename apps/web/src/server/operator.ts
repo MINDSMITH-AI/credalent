@@ -53,7 +53,14 @@ import type {
 } from '@credalent/jobs';
 import { jobTypeLabel, catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { operatorMay, type OperatorAction as OperatorPermission, type OperatorRole } from '@credalent/ops';
+import {
+  gulfDay,
+  operatorMay,
+  type OperatorAction as OperatorPermission,
+  type OperatorRole,
+  type SaveMonthInput,
+  type SetDecisionInput,
+} from '@credalent/ops';
 import {
   createCatalogueEditor,
   createCatalogueUsage,
@@ -130,6 +137,8 @@ import {
 import { forbidden, notFound, redirect } from 'next/navigation';
 import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
+import type { Book, Company } from '@/features/ops-business/domain/book.ts';
+import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
@@ -141,6 +150,7 @@ import { env } from './env';
 import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, getTestMessages, outboundOn } from './notifications';
 import { getOperatorTeam } from './operatorTeam';
+import { getBusinessRecords, getSalesReads } from './business';
 import { supportAnswerEmail } from './supportAnswerEmail';
 import { getSupportAccess } from './supportAccess';
 import { getFeatureMaster } from './featureMaster';
@@ -944,8 +954,9 @@ export type PlatformAuditRow = PlatformEntry & { operatorName: string | null; wi
 const OPERATOR_SCAN_PAGES = 10;
 
 // A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
-// the console then says who did what and when and keeps the rest back; the log itself is untouched.
-const BILLING_ENTRY = /^(plan|subscription|vat)\.|^workspace\.plan_changed$/;
+// the console then says who did what and when and keeps the rest back; the log itself is untouched. The decision day
+// (`business.decision_day_set`) is set in the pilot and holds no price, so it is shown whole.
+const BILLING_ENTRY = /^(plan|subscription|vat)\.|^(workspace\.plan_changed|business\.month_saved)$/;
 
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by
@@ -1557,4 +1568,99 @@ export async function listNotificationRules() {
 export async function changeNotificationRule(input: { rule: RuleKey; enabled?: boolean; words?: string }) {
   const { userId } = await platformOperator('news.act_now');
   await messageConsole().rules.change(userId, input);
+}
+
+// The business dashboard (AIV-P2-222, ADR-031): one read for every page. What the role or the pilot may not see is left
+// out here, on the server, so no page can show it by mistake.
+
+/** Ends a page that holds sales or prices with not found while the pilot runs (#703). Call it after the policy. */
+export const notInPilot = (): void => {
+  if (pilotMode()) notFound();
+};
+
+const AI_WEEK = 7;
+
+/** Everything the business pages work their figures out from, for the signed-in operator. Metadata only (ADR-012 point 7). */
+export const businessBook = cache(async (): Promise<Book> => {
+  const { role } = await platformOperator('business.view');
+  const pilot = pilotMode();
+  const money = !pilot && operatorMay(role, 'business.money');
+  const today = gulfDay(clock());
+  const records = getBusinessRecords();
+  const [workspaces, sources, sales, plus, months, visits, requests, team, decisionOn] = await Promise.all([
+    allWorkspaces(),
+    records.companySources(),
+    pilot ? [] : getSalesReads().companies(),
+    pilot ? [] : getSalesReads().plusMembers(),
+    records.months(),
+    records.visitsByMonth(),
+    supportConsole().requestsSince(new Date(`${addMonths(monthOf(today), -11)}-01T00:00:00+04:00`)),
+    platformTeam(),
+    records.decisionOn(),
+  ]);
+  const salesOf = new Map(sales.map((company) => [company.workspaceId, company]));
+  const companies = await Promise.all(
+    workspaces.map(async (summary): Promise<Company> => {
+      const { jobs, ai } = await withFacts(summary, AI_WEEK);
+      return {
+        id: summary.id,
+        name: summary.name,
+        example: summary.synthetic,
+        joinedOn: gulfDay(summary.createdAt),
+        active: summary.status === 'active',
+        trialEndsOn: summary.trialEndsOn,
+        members: summary.activeMembers,
+        jobs,
+        activeDays: ai && ai.days.filter((day) => (day.tokens ?? 0) > 0).length,
+        source: sources[summary.id] ?? null,
+        sales: salesOf.get(summary.id) ?? null,
+      };
+    }),
+  );
+  // Whoever has a request keeps their name here after they leave the team or are paused.
+  const answerers = new Map(team.map(({ id, name }) => [id, name]));
+  const gone = new Set(
+    requests.flatMap((r) => (r.assigneeUserId && !answerers.has(r.assigneeUserId) ? [r.assigneeUserId] : [])),
+  );
+  for (const id of gone) {
+    const user = await getIdentity().getUser(id);
+    if (user) answerers.set(id, colleagueName(user));
+  }
+  const examples = new Set(companies.filter((company) => company.example).map((company) => company.id));
+  return {
+    today,
+    pilot,
+    money,
+    companies,
+    plus,
+    months: months.map((month) =>
+      money
+        ? month
+        : {
+            ...month,
+            costs: null,
+            bankMinor: null,
+            spend: null,
+            // The profit goal goes with profit; the others are for every role that sees sales, but not in the pilot.
+            goals: month.goals && !pilot ? { ...month.goals, profitMinor: null } : null,
+          },
+    ),
+    visits,
+    requests: requests.map((r) => ({ ...r, example: r.workspaceId !== null && examples.has(r.workspaceId) })),
+    team: [...answerers].map(([id, name]) => ({ id, name })),
+    decisionOn,
+  };
+});
+
+/** Saves a month's costs, cash, spend and goals as the signed-in Owner, audited by the month alone. */
+export async function saveBusinessMonth(input: Omit<SaveMonthInput, 'operatorId'>): Promise<void> {
+  const { userId } = await platformOperator('business.money');
+  notInPilot();
+  await getBusinessRecords().saveMonth({ ...input, operatorId: userId });
+}
+
+/** Sets the day the owner decides about charging. Works in the pilot too: it holds no price. */
+export async function setBusinessDecisionDay(input: Omit<SetDecisionInput, 'operatorId'>): Promise<void> {
+  const { userId } = await platformOperator('business.money');
+  await getBusinessRecords().setDecisionOn({ ...input, operatorId: userId });
 }

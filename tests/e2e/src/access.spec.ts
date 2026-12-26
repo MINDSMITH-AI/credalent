@@ -92,6 +92,16 @@ test('Scenario: The refusal page: a Support operator opens Master data by URL', 
   await expect(page).toHaveURL(/\/ops$/);
 });
 
+// AIV-P2-223: a page inside a section the role may open refuses with a real 403, not a 200 with the refusal in it. Rule:
+// app/(ops)/ops/business/pages.test.tsx.
+test('Scenario: an Admin operator opens Profit and cash by URL', async ({ page }) => {
+  await onOperatorTeam('lina.h@example.com', 'admin');
+  await signIn(page, { email: 'lina.h@example.com', fresh: true });
+  expect((await page.goto('/ops/business'))?.status()).toBe(200);
+  await expect(page.getByRole('link', { name: /Profit and cash|What if/ })).toHaveCount(0);
+  expect((await page.goto('/ops/business/profit'))?.status()).toBe(403);
+});
+
 // Rule: app/api/files/[id]/link/route.test.ts.
 test('Scenario: a route handler without a session answers 401 JSON', async ({ request }) => {
   const response = await request.get('/api/files/0190d4a2-0000-7000-8000-0000000000f1/link', { maxRedirects: 0 });

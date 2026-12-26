@@ -10,11 +10,13 @@ import { addOnsHeld, appliedChanges, termsOn, type Change } from '../domain/subs
 import type { Override, OverrideValue } from '../domain/subscriptionExtras.ts';
 import { gives, subscriptionRuns, workspaceEntitlements, type FeatureKey } from '../domain/entitlements.ts';
 import type { Plan } from '../domain/plan.ts';
+import { salesSteps, type CompanySales, type PlusSales } from '../domain/sales.ts';
 import { featureStore, listFeatures } from './featureStore.ts';
 import { findPlan, planStore } from './planStore.ts';
 import { subscriptionStore } from './repository.ts';
 import {
   planFeature,
+  plusMember,
   subscription,
   subscriptionAddon,
   subscriptionChange,
@@ -248,3 +250,36 @@ export function complimentaryStore(tx: Tx, audit: Pick<AuditContract, 'recordPla
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };
 }
+
+/**
+ * Every company's price since its subscription started (AIV-P2-222): opaque ids, plan names and money only.
+ * shortcut: reads every subscription, fine to a few hundred companies; keep a monthly total past that.
+ */
+export async function readCompanySales(tx: Tx): Promise<CompanySales[]> {
+  const subs = await tx.select().from(workspaceSubscription);
+  const addOns = await tx.select().from(subscriptionAddon);
+  const master = await listFeatures(tx);
+  const plans = new Map<string, Plan>();
+  const load = async (id: string) => {
+    if (plans.has(id)) return;
+    const plan = await findPlan(tx, id);
+    // A foreign key: missing is corrupt, never a price of 0.
+    if (!plan) throw new Error('subscription without its plan');
+    plans.set(id, plan);
+  };
+  const companies: CompanySales[] = [];
+  for (const sub of subs) {
+    const changes = await readChanges(tx, sub.id);
+    for (const { planId } of [sub, ...changes]) await load(planId);
+    const keys = addOns.filter((a) => a.subscriptionId === sub.id).map((a) => a.featureKey);
+    companies.push({
+      workspaceId: sub.workspaceId,
+      startsOn: sub.startsOn,
+      endsOn: sub.endsOn,
+      steps: salesSteps(sub, changes, keys, (id) => plans.get(id) as Plan, master),
+    });
+  }
+  return companies;
+}
+
+export const readPlusSales = (tx: Tx): Promise<PlusSales[]> => tx.select().from(plusMember);

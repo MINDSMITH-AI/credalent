@@ -88,6 +88,7 @@ const config = vi.hoisted(() => ({ list: undefined as string | undefined }));
 const session = vi.fn<() => Promise<string | null>>();
 // AIV-P2-187: support, behind its contract.
 const supportConsole = vi.hoisted(() => ({
+  requestsSince: vi.fn(async () => []),
   listRequests: vi.fn(),
   openCounts: vi.fn(),
   todayFigures: vi.fn(),
@@ -260,6 +261,25 @@ const planContract = vi.hoisted(() => ({
   putOnSale: vi.fn(async (_input: unknown) => {}),
   editDraftPlan: vi.fn(async (_input: unknown) => {}),
 }));
+const business = vi.hoisted(() => ({
+  months: vi.fn(async () => [
+    {
+      month: '2026-12',
+      costs: { aiCloud: 1, cardFees: 2, support: 3, product: 4, marketing: 5, office: 6 },
+      bankMinor: 7,
+      spend: { linkedin: 5 },
+      goals: { salesMinor: 8, profitMinor: 9, newCompanies: 1, lostCompanies: 0 },
+      example: false,
+    },
+  ]),
+  visitsByMonth: vi.fn(async () => []),
+  companySources: vi.fn(async () => ({})),
+  decisionOn: vi.fn(async () => null),
+  saveMonth: vi.fn(async (_input: unknown) => {}),
+  setDecisionOn: vi.fn(async (_input: unknown) => {}),
+}));
+const salesReads = vi.hoisted(() => ({ companies: vi.fn(async () => []), plusMembers: vi.fn(async () => []) }));
+vi.mock('./business', () => ({ getBusinessRecords: () => business, getSalesReads: () => salesReads }));
 vi.mock('./plans', () => ({ getPlans: () => planContract }));
 // AIV-P5-028: subscriptions, behind their contract; the test also gets the two existence checks operator.ts passes in.
 const subscriptionContract = vi.hoisted(() => ({
@@ -484,6 +504,10 @@ describe('each operator role reaches only its own part of the console', () => {
     ['answerSupportProblem', 'support.answer', () => m.answerSupportProblem(DEMO, any)],
     ['fixSupportProblem', 'support.answer', () => m.fixSupportProblem(DEMO)],
     ['listPlatformAudit', 'audit.read', () => m.listPlatformAudit({})],
+    // AIV-P2-222.
+    ['businessBook', 'business.view', () => m.businessBook()],
+    ['saveBusinessMonth', 'business.money', () => m.saveBusinessMonth(any)],
+    ['setBusinessDecisionDay', 'business.money', () => m.setBusinessDecisionDay(any)],
     ['listFeatureMaster', 'plans.manage', () => m.listFeatureMaster()],
     ['addFeatureToMaster', 'plans.manage', () => m.addFeatureToMaster(any, 'r')],
     ['editFeatureInMaster', 'plans.manage', () => m.editFeatureInMaster('k', any, 'r')],
@@ -511,10 +535,41 @@ describe('each operator role reaches only its own part of the console', () => {
 
   it('the table names every read and write the console exports', () => {
     // The policy itself and what never reads console data.
-    const POLICY = ['platformOperator', 'isPlatformOperator', 'isConsoleOperator', 'getAudit', 'billingScreens'];
+    const POLICY = [
+      'platformOperator',
+      'isPlatformOperator',
+      'isConsoleOperator',
+      'getAudit',
+      'billingScreens',
+      'notInPilot',
+    ];
     expect([...new Set(ENTRIES.map(([name]) => name)), ...POLICY].toSorted()).toEqual(
       Object.keys(operatorModule).toSorted(),
     );
+  });
+
+  // SAFETY: mutation check: returned `month` whole for every role from businessBook -> this test failed
+  it('gives profit, cash and costs to an Owner only, and no sale or cost to anyone in the pilot', async () => {
+    supportConsole.openCounts.mockResolvedValue({});
+    ai.usage.mockResolvedValue({ dailyBudget: 0, days: [] });
+    roles.set('rania.k@example.com', 'owner');
+    expect((await m.businessBook()).months[0]).toMatchObject({ bankMinor: 7, goals: { profitMinor: 9 } });
+    roles.set('rania.k@example.com', 'marketing');
+    const hidden = { costs: null, bankMinor: null, spend: null };
+    expect((await m.businessBook()).months[0]).toMatchObject({
+      ...hidden,
+      goals: { salesMinor: 8, profitMinor: null },
+    });
+    roles.set('rania.k@example.com', 'owner');
+    pilot.on = true;
+    salesReads.companies.mockClear();
+    try {
+      expect((await m.businessBook()).months[0]).toMatchObject({ ...hidden, goals: null });
+      expect(salesReads.companies).not.toHaveBeenCalled();
+      await expect(m.saveBusinessMonth(any)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+    } finally {
+      pilot.on = false;
+    }
   });
 
   // AIV-P2-190 Scenario: Test to me.
@@ -942,13 +997,22 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
       action: 'workspace.plan_changed',
       after: { subscriptionTotalMinor: 414_750, subscriptionCurrency: 'AED' },
     };
+    const month = { ...entry('e6', PIA), action: 'business.month_saved', note: 'AED 90,000 of costs' };
+    // AIV-P2-222: the decision day is set in the pilot and holds no price.
+    const decision = {
+      ...entry('e7', PIA),
+      action: 'business.decision_day_set',
+      note: 'Agreed with the board',
+      after: { decisionOn: '2027-01-15' },
+    };
     listPlatformEntries.mockResolvedValue({
-      entries: [priced, entry('e2', PIA), started, rate, changed],
+      entries: [priced, entry('e2', PIA), decision, started, rate, changed, month],
       nextCursor: null,
     });
     pilot.on = true;
-    const [billing, other, ...rest] = (await listPlatformAudit({})).rows;
-    expect(rest).toHaveLength(3);
+    const [billing, other, day, ...rest] = (await listPlatformAudit({})).rows;
+    expect(day).toMatchObject({ note: decision.note, after: decision.after });
+    expect(rest).toHaveLength(4);
     for (const row of rest) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
     expect(billing).toMatchObject({
       action: 'plan.put_on_sale',

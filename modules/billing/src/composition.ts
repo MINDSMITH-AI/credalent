@@ -15,6 +15,7 @@ import type {
   PlanContract,
   SubscriptionConsole,
   SubscriptionReader,
+  SalesReads,
   UsageContract,
   VatMasterContract,
   FeatureKey,
@@ -24,6 +25,7 @@ import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
+import { insertExamplePlusMembers } from './infrastructure/exampleSeed.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
@@ -33,10 +35,18 @@ import {
   countWorkspacesByFeature,
   countWorkspacesByPlan,
   findSubscriptionExtras,
+  readCompanySales,
+  readPlusSales,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
 import { usageStore } from './infrastructure/usageStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
+
+/** The business seed's Plus members (AIV-P2-225), marked `example`, in batches. Used by `tools/seed` only. */
+export async function seedExamplePlusMembers(db: Db, members: Parameters<typeof insertExamplePlusMembers>[1]) {
+  for (let from = 0; from < members.length; from += 500)
+    await db.transaction((tx) => insertExamplePlusMembers(tx, members.slice(from, from + 500)));
+}
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createBilling(db: Db, now: () => Date = () => new Date()): BillingContract {
@@ -89,6 +99,11 @@ export function createSubscriptions(
     newId: () => uuidv7(),
     now,
   });
+}
+
+/** What every customer pays and since when (AIV-P2-222), for the operator console only. Platform data, so no scope. */
+export function createSalesReads(db: Pick<Db, 'transaction'>): SalesReads {
+  return { companies: () => db.transaction(readCompanySales), plusMembers: () => db.transaction(readPlusSales) };
 }
 
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */

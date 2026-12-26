@@ -6,6 +6,14 @@
  * these may appear in a reported route; any other segment is a value (an id, token or slug) and is never reported.
  */
 export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
+  'business',
+  'customers',
+  'how-people-come',
+  'pilot',
+  'profit',
+  'report',
+  'sales',
+  'what-if',
   'account',
   'notifications',
   'acs-email',

@@ -103,3 +103,10 @@ Abdullah Bahr, Adel Haroun, Ahmed Fawzi, Aisha Bello, Amira Zahran, Benedict Ose
 ## Numbered people in the volume seed
 
 [`tests/integration/fixtures/list-query-plans.sql`](../../tests/integration/fixtures/list-query-plans.sql) fills a test database with 20,000 applicants named by number ("Candidate 12", `candidate12@example.com`), with "Member 3", "Client 4" and "Agency 1" beside them. They exist only in that test; `pnpm db:seed` does not load them.
+
+## Business examples (AIV-P2-225)
+
+Used only by `pnpm db:seed --business` ([`tools/seed/src/business/cast.ts`](../../tools/seed/src/business/cast.ts)), so the operator console's Business pages have something to show. All invented; company members are `<company-name>.<n>@example.com` with no name; nobody can sign in as them.
+
+- **Companies:** Marmalade Moon Logistics, Paper Kite Bakery, Teapot Harbour Foods, Velvet Cactus Studios, Pebble Lantern Clinics, Saffron Puffin Travel, Cobweb Orchard Robotics, Humming Anchor Freight, Biscuit Comet Labs, Origami Camel Interiors, Pickled Star Media, Sleepy Falcon Finance, Copper Mango Builders, Waffle Summit Energy, Indigo Walrus Retail, Clockwork Fig Software, Bubble Dune Water, Quilted Otter Homes, Noodle Galaxy Kitchens, Feather Forge Engineering, Lemon Yeti Cooling, Sandcastle Owl Insurance, Jellybean Canyon Games, Tumbleweed Piano Academy, Mothball Meadow Textiles, Glitter Tortoise Events, Cardamom Rocket Delivery, Snowglobe Date Farms, Puddle Phoenix Cleaning, Kettle Narwhal Marine, Daisy Kraken Security, Muffin Meteor Pharmacy, Accordion Lynx Legal, Pumpkin Glacier Cloud, Turnip Sapphire Motors, Windmill Gecko Consulting, Acorn Lagoon Education, Toffee Pelican Ports, Lighthouse Hedgehog Care, Confetti Ibex Surveys.
+- **Operator team, always paused:** Bramble Sales, Clover Sales, Juniper Marketing, Sorrel Support, Teasel Support, Yarrow Support (`<first>.<last>@example.com`).

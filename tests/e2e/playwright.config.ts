@@ -99,6 +99,7 @@ const shared = [
   'ops-ai-budget',
   'ops-approvals',
   'ops-audit',
+  'ops-business',
   'ops-features',
   'ops-messages',
   'ops-plans',

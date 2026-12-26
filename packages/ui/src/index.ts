@@ -29,6 +29,15 @@ export type { ChoiceOption, RadioGroupProps } from './RadioGroup.tsx';
 export { Toast, ToastProvider } from './Toast.tsx';
 export type { ToastProps, ToastProviderProps } from './Toast.tsx';
 export { Tooltip } from './Tooltip.tsx';
+export {
+  LineChart,
+  PeriodBars,
+  Waterfall,
+  type LineChartProps,
+  type Period,
+  type PeriodBarsProps,
+  type WaterfallProps,
+} from './TrendCharts.tsx';
 export type { TooltipProps } from './Tooltip.tsx';
 export { Popover } from './Popover.tsx';
 export type { PopoverProps } from './Popover.tsx';

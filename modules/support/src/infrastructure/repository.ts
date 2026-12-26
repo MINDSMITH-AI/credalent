@@ -1,4 +1,5 @@
 import type { Tx } from '@credalent/db/client';
+import { supportMinutesBetween } from '../domain/clock.ts';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Questions } from '../application/candidate.ts';
 import type { AnswerStore, Index, ProblemStore, Store } from '../application/ports.ts';
@@ -421,6 +422,28 @@ export function supportIndex(run: Unscoped): Index {
             ),
           ),
       ),
+    since: (from) =>
+      run(async (tx) => {
+        const rows = await tx
+          .select({
+            createdAt: requestIndex.createdAt,
+            dueAt: requestIndex.dueAt,
+            firstAnsweredAt: requestIndex.firstAnsweredAt,
+            closedAt: requestIndex.closedAt,
+            teamReplies: requestIndex.teamReplies,
+            rating: requestIndex.rating,
+            ratedAt: requestIndex.ratedAt,
+            workspaceId: requestIndex.workspaceId,
+            assigneeUserId: requestIndex.assigneeUserId,
+          })
+          .from(requestIndex)
+          .where(gte(requestIndex.createdAt, from))
+          .orderBy(asc(requestIndex.createdAt));
+        return rows.map((row) => ({
+          ...row,
+          answerMinutes: row.firstAnsweredAt && supportMinutesBetween(row.createdAt, row.firstAnsweredAt),
+        }));
+      }),
     workspaceFacts: (workspaceId, since) =>
       run(async (tx) => {
         const ofWorkspace = eq(requestIndex.workspaceId, workspaceId);

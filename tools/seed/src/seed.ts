@@ -79,6 +79,12 @@ export class SeedRefused extends Error {
   }
 }
 
+/** The one guard of every seed: an environment that holds synthetic data only, or nothing is written. */
+export function assertSyntheticEnv(appEnv: string | undefined): void {
+  // SAFETY: mutation check: removed this throw -> "refuses outside local, dev and test and writes nothing" failed
+  if (!SYNTHETIC_ENVS.includes(appEnv ?? '')) throw new SeedRefused();
+}
+
 /** What one synthetic workspace holds; both are written by the same steps (`seedWorkspace`). */
 type Plan = {
   workspace: { name: string; company: string; hiringFocus: 'several'; synthetic: true };
@@ -150,7 +156,7 @@ export async function seedDemo(
 ) {
   // shortcut: trusts APP_ENV, not the database; APP_ENV=local against a pilot DATABASE_URL would add (never purge) a
   // synthetic workspace there. Check the server's environment marker once databases carry one.
-  if (!SYNTHETIC_ENVS.includes(options.appEnv ?? '')) throw new SeedRefused();
+  assertSyntheticEnv(options.appEnv);
   // AIV-P0-931: validated before anything is written.
   const admins = parseAdminEmails(adminEmails);
   const reviewer = parseReviewerEmail(reviewerEmail);

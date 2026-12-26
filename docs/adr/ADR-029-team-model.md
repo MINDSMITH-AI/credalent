@@ -47,6 +47,8 @@ Every operator can do everything and is added by editing a secret. A company has
    | Extend a trial                            | Yes   | –     | –     | –         | –       | –       | –         |
    | See a company's people, help them sign in | Yes   | Yes   | –     | –         | Yes     | –       | –         |
    | Change a company's owner                  | 2     | –     | –     | –         | –       | –       | –         |
+   | See sales, customers and visits           | Yes   | Yes   | Yes   | Yes       | –       | –       | Yes       |
+   | See and enter profit, cash and costs      | Yes   | –     | –     | –         | –       | –       | –         |
 
    Rows the artboard does not draw, and their answers: the console home is for every role (each sees only the figures its role may read); reading master data and scoring quality is for the roles that work on them plus View only, which "reads numbers"; moderation, approval mode and reactivation are Owner and Admin; subscriptions, plans, prices and trials are the Owner's alone; more places for a company are the Owner's, or an Admin's when a second person agrees (assumption 4); an Admin never invites, changes, pauses, removes or signs out an Owner. Nobody changes their own role or removes themselves. While every master data save is live at once (AIV-P2-136), a save is a publish and needs the publish right; reading the audit log does not show prices to a role without "Plans and prices": those entries say who, what and when only.
 

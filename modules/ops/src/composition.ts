@@ -1,10 +1,30 @@
 // Builds the ops module for an app (ADR-002: only apps import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Db } from '@credalent/db/client';
+import { businessUseCases } from './application/business.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
 import { settingsUseCases } from './application/settings.ts';
-import type { OperatorTeamContract, OpsSettingsContract } from './contracts/index.ts';
-import { operatorStore, settingsStore } from './infrastructure/repository.ts';
+import type { BusinessRecordsContract, OperatorTeamContract, OpsSettingsContract } from './contracts/index.ts';
+import {
+  exampleOpsStore,
+  type ExampleMonth,
+  type ExampleOperator,
+  type ExampleVisitDay,
+} from './infrastructure/exampleSeed.ts';
+import { businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
+
+/** The business seed's example rows (AIV-P2-225): each call is one transaction. Used by `tools/seed` only. */
+export function exampleOpsRecords(db: Pick<Db, 'transaction'>, audit: Pick<AuditContract, 'recordPlatform'>) {
+  const run = <T>(work: (store: ReturnType<typeof exampleOpsStore>) => Promise<T>) =>
+    db.transaction((tx) => work(exampleOpsStore(tx, audit)));
+  return {
+    lastVisitDay: () => run((s) => s.lastVisitDay()),
+    /** All or nothing, so `lastVisitDay` never sees half a history. */
+    visits: (days: readonly ExampleVisitDay[]) => run((s) => s.visits(days)),
+    months: (months: readonly ExampleMonth[]) => run((s) => s.months(months)),
+    teamMember: (member: ExampleOperator) => run((s) => s.teamMember(member)),
+  };
+}
 
 /** The platform settings on the app's pool: a platform table, not workspace-owned, so no workspace scope. */
 export function createOpsSettings(db: Db, audit: Pick<AuditContract, 'recordPlatform'>): OpsSettingsContract {
@@ -22,4 +42,13 @@ export function createOperatorTeam(
     ...ports,
     inTransaction: (work) => db.transaction((tx) => work(operatorStore(tx, audit))),
   });
+}
+
+/** The business dashboard's own records on the app's pool (AIV-P2-222): platform tables, so no workspace scope. */
+export function createBusinessRecords(
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date,
+): BusinessRecordsContract {
+  return businessUseCases({ now, inTransaction: (work) => db.transaction((tx) => work(businessStore(tx, audit))) });
 }

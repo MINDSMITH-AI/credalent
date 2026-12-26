@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/seed.ts",
+    "./business": "./src/business/seed.ts",
     "./cast": "./src/cast.ts",
     "./job-types": "./src/job-types.ts"
   },
@@ -17,6 +18,7 @@
   "dependencies": {
     "@credalent/assessment": "workspace:*",
     "@credalent/audit": "workspace:*",
+    "@credalent/billing": "workspace:*",
     "@credalent/candidates": "workspace:*",
     "@credalent/db": "workspace:*",
     "@credalent/decisions": "workspace:*",
@@ -26,6 +28,8 @@
     "@credalent/intake": "workspace:*",
     "@credalent/interviews": "workspace:*",
     "@credalent/jobs": "workspace:*",
+    "@credalent/ops": "workspace:*",
+    "@credalent/support": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "zod": "4.6.7"
   },

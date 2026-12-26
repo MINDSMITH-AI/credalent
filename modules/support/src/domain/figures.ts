@@ -11,6 +11,15 @@ export type FigureRow = {
   ratedAt: Date | null;
 };
 
+/** One request for the business dashboard (AIV-P2-222): ids, times and a rating word, never what was asked. */
+export type RequestFact = FigureRow & {
+  /** Null for a candidate's question, whose account is never given. */
+  workspaceId: string | null;
+  assigneeUserId: string | null;
+  /** Support minutes to the first answer; null before one. */
+  answerMinutes: number | null;
+};
+
 export function figures(rows: FigureRow[], since: Date, minutes: (from: Date, to: Date) => number) {
   const today = (at: Date | null): at is Date => at !== null && at >= since;
   const answered = rows.flatMap((r) => (today(r.firstAnsweredAt) ? [{ ...r, at: r.firstAnsweredAt }] : []));

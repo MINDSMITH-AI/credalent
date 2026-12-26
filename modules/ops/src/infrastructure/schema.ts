@@ -1,5 +1,18 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  integer,
+  jsonb,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { AUDIENCES, SOURCES, type MonthFields } from '../domain/business.ts';
 import { OPERATOR_ROLES } from '../domain/permissions.ts';
 
 export const ops = pgSchema('ops');
@@ -13,6 +26,8 @@ export const platformSetting = ops.table(
     id: boolean().primaryKey().default(true),
     // While on, a sign-up's workspace waits for an operator (workspaces.workspace.status = 'pending_approval').
     approvalRequired: boolean('approval_required').notNull().default(true),
+    // The day the owner decides whether to start charging (AIV-P2-222); null until one is set.
+    decisionOn: date('decision_on', { mode: 'string' }),
     // The operator's identity user id (opaque, ADR-009); null until an operator first changes a setting.
     updatedBy: uuid('updated_by'),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -50,4 +65,52 @@ export const operator = ops.table(
     ),
     check('operator_owner_no_last_day', sql`${t.role} <> 'owner' or ${t.lastDay} is null`),
   ],
+);
+
+const oneOf = (values: readonly string[]) => sql.raw(`(${values.map((v) => `'${v}'`).join(', ')})`);
+
+// The business dashboard (AIV-P2-222, ADR-031): platform data with no workspace and no personal data
+// (tenancy.test.ts GLOBAL_TABLES). `example` marks rows the seed invented.
+
+// What an Owner typed for one month: costs, cash, marketing spend and goals. Checked by monthFieldsSchema on the way in.
+export const businessMonth = ops.table(
+  'business_month',
+  {
+    month: text().primaryKey(),
+    costs: jsonb().$type<MonthFields['costs']>(),
+    bankMinor: bigint('bank_minor', { mode: 'number' }),
+    spend: jsonb().$type<MonthFields['spend']>(),
+    goals: jsonb().$type<MonthFields['goals']>(),
+    example: boolean().notNull().default(false),
+    // The operator's identity user id (opaque, ADR-009).
+    updatedBy: uuid('updated_by').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [check('business_month_check', sql`${t.month} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`)],
+);
+
+// How many visits and sign-ups a Gulf day had, by audience and source word: counts only, never who.
+export const visitDay = ops.table(
+  'visit_day',
+  {
+    day: date({ mode: 'string' }).notNull(),
+    audience: text({ enum: AUDIENCES }).notNull(),
+    source: text({ enum: SOURCES }).notNull(),
+    example: boolean().notNull().default(false),
+    visits: integer().notNull().default(0),
+    signUps: integer('sign_ups').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({ columns: [t.day, t.audience, t.source, t.example] }),
+    check('visit_day_audience_check', sql`${t.audience} in ${oneOf(AUDIENCES)}`),
+    check('visit_day_source_check', sql`${t.source} in ${oneOf(SOURCES)}`),
+    check('visit_day_counts_check', sql`${t.visits} >= 0 and ${t.signUps} >= 0`),
+  ],
+);
+
+// Where a company came from, noted once at its sign-up: an opaque workspace id and a source word.
+export const companySource = ops.table(
+  'company_source',
+  { workspaceId: uuid('workspace_id').primaryKey(), source: text({ enum: SOURCES }).notNull() },
+  (t) => [check('company_source_check', sql`${t.source} in ${oneOf(SOURCES)}`)],
 );
