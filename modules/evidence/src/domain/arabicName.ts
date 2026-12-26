@@ -48,15 +48,16 @@ const LABEL =
   /^(?:(?:full )?name|(?:ال)?[اأإ]سم(?:\s+(?:الكامل|الثلاثي|الرباعي|المتقدمة?|المرشحة?))?)\s*(?:[:：]|\s[–—-]\s)\s*/iu;
 /** "د. ", "م/ ", "أ.د. ", "المهندسة ", "السيد ", and "اسمي" (my name is). */
 const BEFORE_NAME = /^(?:(?:[ادمأ]\s?[./]\s?)+|(?:اسمي|ال(?:مهندس|سيد|[أا]ستاذ|دكتور)[ةه]?|دكتور[ةه]?)\s+)+/u;
-const FIELDS = /\s+[–—|·•-]\s+|[,،|\t:：()[\]]|\s{2,}/u;
+/** Whatever is not part of a word parts two fields: a comma, a slash, a bracket, a quote mark, a wide gap, a Latin word. */
+const FIELDS = /\s+[–—-]\s+|\t|\s{2,}|\p{Script=Latin}+|[^\p{L}\p{M}\p{N}\s.'’-]/u;
 const WORD = /^\p{Script=Arabic}[\p{Script=Arabic}\p{M}'’-]*$/u;
 
 /** The names in Arabic that one line of a CV's header holds, in order. */
 export function arabicNamesIn(line: string): string[] {
-  // Direction marks and presentation forms are how a PDF may write the same letters.
+  // Direction marks, stretching and presentation forms are how a PDF may write the same letters.
   const clean = line
     .normalize('NFKC')
-    .replace(/\p{Cf}/gu, '')
+    .replace(/[\p{Cf}\u0640]/gu, '')
     .trim();
   const value = clean.replace(LABEL, '');
   return value.split(FIELDS).flatMap((field, i) => {
@@ -72,7 +73,3 @@ export function arabicNamesIn(line: string): string[] {
     return isName ? [name.join(' ')] : [];
   });
 }
-
-/** True when the line is read in Arabic: it starts in it, or holds the value of a name label. */
-export const readsInArabic = (line: string) =>
-  /^\P{L}*\p{Script=Arabic}/u.test(line.normalize('NFKC').replace(LABEL, ''));

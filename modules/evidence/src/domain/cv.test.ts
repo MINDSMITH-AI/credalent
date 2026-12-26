@@ -675,6 +675,62 @@ describe('nameFromCv (AIV-P1-090)', () => {
   ])('%j gives both names to hide', (header) => {
     expect(namesFromCv(header).toSorted()).toEqual(['Sara Al Qahtani', NAME]);
   });
+  it('hides both names of a bilingual header, whatever stands between and above them', () => {
+    const LATIN = 'Sara Al Qahtani';
+    const between = [
+      ' ',
+      ' | ',
+      '|',
+      '/',
+      ' / ',
+      ' - ',
+      ' – ',
+      ', ',
+      '، ',
+      '؛ ',
+      '\t',
+      '   ',
+      ' • ',
+      ' · ',
+      ' (',
+      ': ',
+      '; ',
+      ' ~ ',
+      '\n',
+      '\n“',
+      '\n• ',
+      '\n* ',
+      '\u200f ',
+      '\nدبي\n',
+      '\nBusiness Bay\n',
+      '\nName: ',
+      '\nx@example.com | ',
+    ];
+    const above = [
+      '',
+      'السيرة الذاتية\n',
+      'Curriculum Vitae\n',
+      'Business Bay\n',
+      'بسم الله الرحمن الرحيم\n',
+      '• ',
+      'الاسم: ',
+    ];
+    const missed = between
+      .flatMap((gap) => above.flatMap((top) => [`${top}${LATIN}${gap}${NAME}`, `${top}${NAME}${gap}${LATIN}`]))
+      .filter((header) => {
+        const names = namesFromCv(`${header}\nمهندسة برمجيات`);
+        return !names.includes(LATIN) || !names.includes(NAME);
+      });
+    expect(missed).toEqual([]);
+  });
+  it.each([
+    'سارة القحطاني\nsara al qahtani',
+    'سارة القحطاني\nSara\u200f Al Qahtani',
+    'سارة القحـطاني؛\nSara Al Qahtani',
+    'سارة القحطاني/مهندسة\nSara Al Qahtani',
+  ])('%j hides both names', (header) => {
+    expect(namesFromCv(header)).toEqual(expect.arrayContaining(['Sara Al Qahtani', NAME]));
+  });
   it('a place or an employer above the Latin name does not take its place', () => {
     expect(namesFromCv(`${NAME}\nBusiness Bay\nAl Noor Trading\nSara Al Qahtani`)).toContain('Sara Al Qahtani');
   });
