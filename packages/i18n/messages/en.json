@@ -4365,7 +4365,24 @@
         "connector": "ChatGPT and Claude",
         "teams_transcripts": "Teams transcripts",
         "teams": "Microsoft Teams",
-        "api_key": "API key"
+        "api_key": "API key",
+        "several": "Several of these",
+        "other": "Something else",
+        "accent_teal": "Deep teal",
+        "accent_ink": "Ink",
+        "accent_mulberry": "Mulberry",
+        "accent_amber": "Amber",
+        "member-invitation": "Member invitation",
+        "rubric-approval": "Scoring guide to approve",
+        "rubric-approved": "Scoring guide approved",
+        "rubric-returned": "Scoring guide returned",
+        "workspace-approved": "Workspace approved",
+        "workspace-rejected": "Workspace rejected",
+        "role-family-request": "Job family request",
+        "listing-moderated": "Job listing decision",
+        "needs-you": "Something needs you",
+        "support-access-request": "Support access request",
+        "candidate-email": "Candidate email"
       },
       "settings": {
         "name": "Workspace name",
@@ -4394,7 +4411,10 @@
       "show": "Show details",
       "hide": "Hide details",
       "showFor": "Show details of {name}",
-      "hideFor": "Hide details of {name}"
+      "hideFor": "Hide details of {name}",
+      "absent": "No {column} on any row.",
+      "absentNo": "{column}: no on every row.",
+      "newest": "The newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was."
     },
     "supportAccess": {
       "title": "Support access",
@@ -4684,7 +4704,7 @@
       "approve": {
         "open": "Approve for 24 hours",
         "title": "Approve for 24 hours?",
-        "body": "Credalent support gets read-only access to the setup of {workspace} until {until, date, fullDate} {until, time, clock} {zone}: settings, members, jobs and integrations, and which emails were delivered. It will never show candidates, CVs or scores.",
+        "body": "Credalent support gets read-only access to the setup of {workspace} until {until, date, fullDate} {until, time, clock} {zone}: settings, members and open invitations, jobs and the status of their scoring guides, integrations, which emails were delivered, and the error reference of your request. It will never show candidates, CVs or scores.",
         "confirm": "Approve"
       },
       "refuse": {

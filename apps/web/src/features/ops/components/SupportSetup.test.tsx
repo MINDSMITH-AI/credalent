@@ -59,7 +59,7 @@ describe('the setup view', () => {
     expect(within(nav).getByRole('link', { name: 'Emails' }).getAttribute('href')).toBe(
       '/ops/workspaces/w/setup?section=emails',
     );
-    expect(cells()).toEqual(expect.arrayContaining(['QA Lead', 'Collecting evidence', 'None', 'Omar Agency', 'Yes']));
+    expect(cells()).toEqual(expect.arrayContaining(['QA Lead', 'Collecting evidence', 'Omar Agency', 'Yes']));
     expect(screen.queryByText('Synthetic job description.')).toBeNull();
     screen.getByRole('button', { expanded: false }).focus();
     await user.keyboard('{Enter}');
@@ -71,7 +71,7 @@ describe('the setup view', () => {
     const table = emailsTable(
       Array.from({ length: 11 }, (_, i) => ({
         messageId: `m${i}`,
-        template: 'invitation',
+        template: 'candidate-email' as const,
         status: 'bounced' as const,
         at,
         sentAt: null,
@@ -88,6 +88,23 @@ describe('the setup view', () => {
     expect(cells()).not.toContain('m0');
   });
 
+  it('leaves out a column empty, or "No", on every row, and says so once above the table', () => {
+    show(jobsTable([{ ...job, hiringOwnerUserId: null, published: false }], people, []));
+    const headers = within(screen.getByRole('table'))
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers).toEqual(['Job title', 'Stage', 'Details']);
+    for (const line of ['No Client on any row.', 'No Hiring owner on any row.', 'Published: no on every row.'])
+      expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it('says the email list is the newest 200, and names a candidate email no further', () => {
+    show(emailsTable([{ messageId: 'm1', template: 'candidate-email', status: 'sent', at, sentAt: null }]));
+    expect(screen.getByText(/^The newest 200 emails\./)).toBeTruthy();
+    expect(screen.getByText('No Sent on any row.')).toBeTruthy();
+    expect(cells()).toContain('Candidate email');
+  });
+
   it.each<[string, SetupTable, string[]]>([
     [
       'settings and rounds',
@@ -98,15 +115,18 @@ describe('the setup view', () => {
           timeZone: 'Asia/Dubai',
           workWeek: 'mon_fri',
           hasLogo: false,
+          hiringFocus: 'several',
+          accent: 'teal',
         } as Parameters<typeof settingsTable>[0],
         [{ number: 1, name: null, format: 'video_call' }],
+        (key) => `Job type ${key}`,
       ),
-      ['Kind', 'Agency', 'Monday to Friday', 'No', 'Round 1', 'Video call'],
+      ['Kind', 'Agency', 'Monday to Friday', 'Several of these', 'Deep teal', 'No', 'Round 1', 'Video call'],
     ],
     [
       'members',
       membersTable(
-        [{ userId: 'u1', role: 'admin', status: 'active', title: null, jobIds: ['j1'], clientIds: [] }],
+        [{ userId: 'u1', role: 'admin', status: 'active', jobIds: ['j1'], clientIds: [] }],
         people,
         [job],
         [],

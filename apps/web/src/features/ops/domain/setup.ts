@@ -39,7 +39,24 @@ export type ValueCode =
   | 'connector'
   | 'teams_transcripts'
   | 'teams'
-  | 'api_key';
+  | 'api_key'
+  | 'several'
+  | 'other'
+  | 'accent_teal'
+  | 'accent_ink'
+  | 'accent_mulberry'
+  | 'accent_amber'
+  | 'member-invitation'
+  | 'rubric-approval'
+  | 'rubric-approved'
+  | 'rubric-returned'
+  | 'workspace-approved'
+  | 'workspace-rejected'
+  | 'role-family-request'
+  | 'listing-moderated'
+  | 'needs-you'
+  | 'support-access-request'
+  | 'candidate-email';
 
 export type SettingKey = keyof SetupSettings;
 
@@ -99,11 +116,13 @@ type Job = {
   published: boolean;
 };
 
+type Accent = 'teal' | 'ink' | 'mulberry' | 'amber';
+
 export type SetupSettings = {
   name: string;
   type: ValueCode | null;
   hiringFocus: string;
-  accent: string | null;
+  accent: Accent | null;
   brandColor: string | null;
   hasLogo: boolean;
   teamsTranscripts: boolean;
@@ -138,17 +157,22 @@ const table = (section: SupportSection, columns: SetupColumn[], rows: SetupRow[]
 export function settingsTable(
   settings: SetupSettings,
   rounds: readonly { number: number; name: string | null; format: ValueCode }[],
+  jobTypeName: (key: string) => string,
 ) {
+  const words = (key: SettingKey): SetupCell => {
+    if (key === 'type' || key === 'workWeek') return settings[key] && { code: settings[key] };
+    if (key === 'accent') return settings.accent && { code: `accent_${settings.accent}` };
+    if (key !== 'hiringFocus') return settings[key];
+    const focus = settings.hiringFocus;
+    return focus === 'several' || focus === 'other' ? { code: focus } : focus && jobTypeName(focus);
+  };
   return table(
     'settings',
     ['setting', 'value'],
     [
       ...(Object.keys(settings) as SettingKey[]).map((key) => ({
         id: key,
-        cells: {
-          setting: { setting: key },
-          value: key === 'type' || key === 'workWeek' ? settings[key] && { code: settings[key] } : settings[key],
-        },
+        cells: { setting: { setting: key }, value: words(key) },
       })),
       ...rounds.map(({ number, name, format }) => ({
         id: `round-${number}`,
@@ -163,7 +187,6 @@ export function membersTable(
     userId: string;
     role: ValueCode;
     status: ValueCode;
-    title: string | null;
     jobIds: string[];
     clientIds: string[];
   }[],
@@ -175,7 +198,7 @@ export function membersTable(
   const clientNames = new Map(clients.map((c) => [c.id, c.name]));
   return table(
     'members',
-    ['name', 'email', 'role', 'status', 'jobTitle', 'access'],
+    ['name', 'email', 'role', 'status', 'access'],
     members.map((m) => {
       const grants = [...m.jobIds.map((id) => jobTitles.get(id)), ...m.clientIds.map((id) => clientNames.get(id))];
       return {
@@ -185,8 +208,7 @@ export function membersTable(
           email: people.get(m.userId)?.email ?? null,
           role: { code: m.role },
           status: { code: m.status },
-          jobTitle: m.title,
-          access: grants.length,
+          access: grants.length || null,
         },
         ...(grants.length > 0 && { details: grants.filter(Boolean).join(', ') }),
       };
@@ -290,7 +312,7 @@ export function integrationsTable(
 }
 
 export function emailsTable(
-  deliveries: readonly { messageId: string; template: string; status: ValueCode; at: Date; sentAt: Date | null }[],
+  deliveries: readonly { messageId: string; template: ValueCode; status: ValueCode; at: Date; sentAt: Date | null }[],
 ) {
   return table(
     'emails',
@@ -298,7 +320,7 @@ export function emailsTable(
     deliveries.map((d) => ({
       id: d.messageId,
       cells: {
-        template: d.template,
+        template: { code: d.template },
         status: { code: d.status },
         queuedAt: d.at,
         sentAt: d.sentAt,

@@ -295,6 +295,7 @@ const pausePublicListings = vi.fn(async () => {});
 vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
 vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
+  getCatalogue: () => ({ getPublishedCatalogue: async () => ({ jobTypes: [] }) }),
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {

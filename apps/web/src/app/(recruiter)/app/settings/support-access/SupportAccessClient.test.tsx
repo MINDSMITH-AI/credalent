@@ -61,7 +61,7 @@ describe('the admin approves after a preview', () => {
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Approve for 24 hours?' });
     expect(dialog.textContent).toContain(
-      'Credalent support gets read-only access to the setup of Gulf Talent Partners until 22 November 2026 09:20 Gulf time: settings, members, jobs and integrations, and which emails were delivered. It will never show candidates, CVs or scores.',
+      'Credalent support gets read-only access to the setup of Gulf Talent Partners until 22 November 2026 09:20 Gulf time: settings, members and open invitations, jobs and the status of their scoring guides, integrations, which emails were delivered, and the error reference of your request. It will never show candidates, CVs or scores.',
     );
     expect(approveSupportAccess).not.toHaveBeenCalled();
     expect(await violations()).toEqual([]);

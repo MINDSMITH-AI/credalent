@@ -7,7 +7,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
-import { SETUP_PAGE_SIZE, type SetupCell, type SetupRow, type SetupTable } from '../domain/setup.ts';
+import { SETUP_PAGE_SIZE, type SetupCell, type SetupColumn, type SetupRow, type SetupTable } from '../domain/setup.ts';
 
 // The read-only view of a workspace's setup during approved support access (AIV-P5-083, ADR-030). No artboard draws it:
 // the console's page header and breadcrumb, one link per section and one DataTable with the shared Pager (AGENTS.md 4).
@@ -69,7 +69,13 @@ export function SupportSetup({
     if ('setting' in cell) return t(`settings.${cell.setting}`);
     return cell.name ? t('namedRound', { number: cell.round, name: cell.name }) : t('round', { number: cell.round });
   };
-  const columns: DataTableColumn<SetupRow>[] = table.columns.map((id) => ({
+  // A column with nothing, or "No", on every row is left out and said once above the table (AGENTS.md 4).
+  const every = (id: SetupColumn, test: (cell: SetupCell | undefined) => boolean) =>
+    rows.length > 0 && rows.every((row) => test(row.cells[id]));
+  const empty = table.columns.filter((id) => every(id, (cell) => cell === null || cell === undefined || cell === ''));
+  const allNo = table.columns.filter((id) => every(id, (cell) => cell === false));
+  const kept = table.columns.filter((id) => !empty.includes(id) && !allNo.includes(id));
+  const columns: DataTableColumn<SetupRow>[] = kept.map((id) => ({
     id,
     header: t(`columns.${id}`),
     nowrap: true,
@@ -127,6 +133,15 @@ export function SupportSetup({
             </Link>
           ))}
         </nav>
+        {[
+          ...empty.map((id) => t('absent', { column: t(`columns.${id}`) })),
+          ...allNo.map((id) => t('absentNo', { column: t(`columns.${id}`) })),
+          ...(section === 'emails' ? [t('newest')] : []),
+        ].map((line) => (
+          <p key={line} className="text-meta text-text-2">
+            {line}
+          </p>
+        ))}
         <DataTable
           caption={t(`sections.${section}`)}
           columns={columns}
