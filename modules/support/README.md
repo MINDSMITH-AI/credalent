@@ -12,3 +12,7 @@ Support requests and their conversation (AIV-P2-184, [ADR-028](../../docs/adr/AD
 - **Not here yet:** candidate questions (#1944), known problems (#1939), saved answers (#1938).
 
 shortcut: a demo-seed reset purges a synthetic workspace but not its support rows, which stay in the console's list; add `support` to the reset when support requests are seeded.
+
+## A candidate's question (AIV-P2-194)
+
+`candidate_request` and `candidate_message` mirror the member tables under the candidate account's policy. They share the number sequence, the console's list and its rules. The console sees "Candidate, ending …" and the text, never who asked. A candidate cannot write back, so the team's reply marks the question fixed. `onCandidateReply` queues the one email; the console's composition root passes `supportAnswerEmail` (apps/web).

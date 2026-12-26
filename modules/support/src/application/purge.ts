@@ -1,19 +1,18 @@
 // Retention (ADR-028 point 7): a request left "fixed" for 14 days is closed, and a closed one is deleted after 24 months
 // with its messages and its index row.
 import type { Tx } from '@credalent/db/client';
-import type { Index, Store } from './ports.ts';
+import type { Index, IndexRow, Store } from './ports.ts';
+import type { Owner } from '../domain/request.ts';
 
 const KEEP_MONTHS = 24;
 const ANSWER_DAYS = 14;
 const DAY = 86_400_000;
 
-type Row = { requestId: string; workspaceId: string };
-
 export function purgeRequests(p: {
   index: Pick<Index, 'closedBefore' | 'fixedBefore'>;
-  inWorkspace<T>(workspaceId: string, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
-  /** The audit entry, last in its transaction. */
-  audit(tx: Tx, row: Row, action: 'support.request_closed' | 'support.request_purged'): Promise<void>;
+  inOwner<T>(owner: Owner, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
+  /** The audit entry, last in its transaction; none for a candidate's question, which no workspace holds. */
+  audit(tx: Tx, row: IndexRow, action: 'support.request_closed' | 'support.request_purged'): Promise<void>;
   now(): Date;
 }) {
   return async () => {
@@ -25,14 +24,14 @@ export function purgeRequests(p: {
 
     /** Each row in its own transaction, so one that fails leaves the rest to run; returns how many changed. */
     async function each(
-      rows: Row[],
+      rows: IndexRow[],
       action: 'support.request_closed' | 'support.request_purged',
       change: (store: Store, requestId: string) => Promise<boolean>,
     ) {
       let changed = 0;
       for (const row of rows)
         try {
-          const done = await p.inWorkspace(row.workspaceId, async (store, tx) => {
+          const done = await p.inOwner(row.owner, async (store, tx) => {
             if (!(await change(store, row.requestId))) return false;
             await p.audit(tx, row, action);
             return true;

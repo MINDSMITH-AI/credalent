@@ -1,15 +1,32 @@
 // Builds the support module for an app (ADR-002: only apps and tests import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
-import { consoleUseCases, type TeamReply } from './application/console.ts';
+import { candidateUseCases } from './application/candidate.ts';
+import { consoleUseCases, type CandidateReply, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
 import { purgeRequests } from './application/purge.ts';
 import type { SupportConsole, SupportContract } from './contracts/index.ts';
-import { supportIndex, supportStore } from './infrastructure/repository.ts';
+import type { Owner } from './domain/request.ts';
+import { candidateQuestions, supportIndex, supportStore } from './infrastructure/repository.ts';
 
 export { supportErasure as personErasure } from './infrastructure/erasure.ts';
+export type { CandidateReply, TeamReply } from './application/console.ts';
+export type { CandidateQuestion, CandidateQuestions } from './application/candidate.ts';
+export { QUESTIONS_PER_DAY, SupportError } from './domain/request.ts';
+
+/**
+ * A candidate's own questions (AIV-P2-194), in `tx`, a transaction scoped to their account (`withCandidateAccount`);
+ * the account id comes from the candidate's session only.
+ */
+export const createCandidateQuestions = (tx: Tx, accountId: string, now: () => Date = () => new Date()) =>
+  candidateUseCases({
+    store: supportStore(tx, { accountId }),
+    questions: candidateQuestions(tx, accountId),
+    accountId,
+    now,
+  });
 
 /** A member's requests. Every call runs in the request's `withWorkspace` transaction (`ctx.tx`). */
 export function createSupport(
@@ -19,7 +36,7 @@ export function createSupport(
 ): SupportContract {
   return memberUseCases({
     authorize: (ctx, action) => workspaces.authorize(ctx, action),
-    storeFor: (ctx) => supportStore(ctx.tx, ctx.workspaceId),
+    storeFor: (ctx) => supportStore(ctx.tx, { workspaceId: ctx.workspaceId }),
     audit,
     now,
   });
@@ -30,8 +47,12 @@ const indexOn = (db: Db) => supportIndex((work) => db.transaction(work));
 
 const scoped =
   (db: Db) =>
-  <T>(workspaceId: string, work: (store: ReturnType<typeof supportStore>, tx: Tx) => Promise<T>) =>
-    withWorkspace(db, workspaceId, (tx) => work(supportStore(tx, workspaceId), tx));
+  <T>(owner: Owner, work: (store: ReturnType<typeof supportStore>, tx: Tx) => Promise<T>) => {
+    const inScope = (tx: Tx) => work(supportStore(tx, owner), tx);
+    return 'accountId' in owner
+      ? withCandidateAccount(db, owner.accountId, inScope)
+      : withWorkspace(db, owner.workspaceId, inScope);
+  };
 
 /** The operator team's side. Build it only behind `platformOperator()`: it checks no role itself. */
 export function createSupportConsole(
@@ -42,12 +63,17 @@ export function createSupportConsole(
     isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
     /** Stores the asker's notification in the reply's transaction. */
     onTeamReply?(tx: Tx, reply: TeamReply): Promise<void>;
+    /**
+     * Required: queues the candidate's one "your question has an answer" email in the reply's transaction (AIV-P2-194;
+     * the web app's `candidateAnswerEmail`).
+     */
+    onCandidateReply(tx: Tx, reply: CandidateReply): Promise<void>;
     now?: () => Date;
   },
 ): SupportConsole {
   return consoleUseCases({
     ...config,
-    inWorkspace: scoped(db),
+    inOwner: scoped(db),
     index: indexOn(db),
     audit,
     now: config.now ?? (() => new Date()),
@@ -65,16 +91,18 @@ export function createSupportPurge(
 ): () => Promise<{ closed: number; requests: number; failed: number }> {
   return purgeRequests({
     index: indexOn(db),
-    inWorkspace: scoped(db),
-    audit: (tx, { workspaceId, requestId }, action) =>
-      audit.record(
-        { tx, workspaceId, actor: { type: 'system' } },
-        {
-          action,
-          subject: { type: 'support_request', id: requestId },
-          ...(action === 'support.request_closed' && { after: { status: 'closed' } }),
-        },
-      ),
+    inOwner: scoped(db),
+    audit: async (tx, { owner, requestId }, action) => {
+      if ('workspaceId' in owner)
+        await audit.record(
+          { tx, workspaceId: owner.workspaceId, actor: { type: 'system' } },
+          {
+            action,
+            subject: { type: 'support_request', id: requestId },
+            ...(action === 'support.request_closed' && { after: { status: 'closed' } }),
+          },
+        );
+    },
     now,
   });
 }

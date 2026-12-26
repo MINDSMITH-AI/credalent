@@ -93,6 +93,7 @@ beforeAll(async () => {
   support = createSupport(workspaces, audit, clock);
   team = createSupportConsole(app, audit, {
     isActiveMember: activeMemberAsSystem,
+    onCandidateReply: async () => undefined,
     onTeamReply: async (tx: Tx, told) => {
       const [found] = await tx.execute<{ n: number }>(
         sql`select count(*)::int as n from support.message where id = ${told.messageId}`,
@@ -378,7 +379,7 @@ describe('the team answers', () => {
     const broken = createSupportConsole(
       app,
       { record: () => Promise.reject(new Error('audit down')), recordPlatform: audit.recordPlatform },
-      { isActiveMember: activeMemberAsSystem, now: clock },
+      { isActiveMember: activeMemberAsSystem, onCandidateReply: async () => undefined, now: clock },
     );
     await expect(broken.assignRequest(PIA, id, THEO)).rejects.toThrow('audit down');
     expect((await indexRow(id))?.['assignee_user_id']).toBe(PIA);
@@ -453,7 +454,7 @@ describe('the one list', () => {
     const broken = createSupportConsole(
       app,
       { record: () => Promise.reject(new Error('audit down')), recordPlatform: audit.recordPlatform },
-      { isActiveMember: activeMemberAsSystem, now: clock },
+      { isActiveMember: activeMemberAsSystem, onCandidateReply: async () => undefined, now: clock },
     );
     await expect(broken.getRequestAsTeam(PIA, id)).rejects.toThrow('audit down');
     expect(await platformEntries(id)).toHaveLength(1);
