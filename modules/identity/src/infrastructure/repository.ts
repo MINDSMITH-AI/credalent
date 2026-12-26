@@ -1,6 +1,6 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import type { IdentityStore } from '../application/identity.ts';
 import { signInMethod, user } from './schema.ts';
 
@@ -51,6 +51,19 @@ export function identityStore(tx: Tx): IdentityStore {
     async sessionsValidAfter(userId) {
       const [row] = await tx.select({ at: user.sessionsValidAfter }).from(user).where(eq(user.id, userId));
       return row?.at ?? null;
+    },
+    async markActive(userId, at, before) {
+      await tx
+        .update(user)
+        .set({ lastActiveAt: at })
+        .where(and(eq(user.id, userId), or(isNull(user.lastActiveAt), lte(user.lastActiveAt, before))));
+    },
+    async lastActive(ids) {
+      const rows = await tx
+        .select({ id: user.id, at: user.lastActiveAt })
+        .from(user)
+        .where(and(anyOf(user.id, ids), isNotNull(user.lastActiveAt)));
+      return rows.flatMap(({ id, at }) => (at ? [{ id, at }] : []));
     },
   };
 }

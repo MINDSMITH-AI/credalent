@@ -66,7 +66,7 @@ describe('The console shell', () => {
     show();
     expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
     expect(groups()).toEqual([
-      ['Platform', 'Overview', 'Audit log'],
+      ['Platform', 'Overview', 'Audit log', 'Team'],
       ['Customers', 'Workspaces', 'Approvals'],
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation'],

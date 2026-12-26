@@ -779,39 +779,11 @@ export interface CatalogueEditor {
    */
   // shortcut: openDraft, publishDraft, discardDraft, getDraftEval and the draft saves have no screen since save went
   // live (AIV-P2-136), nor do the region and hint saves (AIV-P2-137); remove them with their tests once the owner confirms drafts are not coming back.
-  live: Pick<
-    CatalogueEditor,
-    | 'saveDraftPack'
-    | 'saveDraftCompetency'
-    | 'saveDraftHint'
-    | 'saveDraftRegion'
-    | 'saveDraftJobType'
-    | 'saveDraftFamily'
-    | 'saveDraftRoleFamily'
-    | 'saveDraftSkill'
-    | 'saveDraftPlatformCompetency'
-    | 'addSkillAlias'
-    | 'setEntryState'
-  > & {
-    /**
-     * Import a catalogue file (AIV-P1-567): every definition in it goes through its own save in one new version, with
-     * the operator's reason; a refused entry (`CatalogueImportError`) saves nothing. Returns what changed.
-     */
-    importCatalogue(
-      operatorId: string,
-      input: {
-        version: number;
-        revision: number;
-        reason: string;
-        file: import('../domain/catalogue-file.ts').CatalogueFile;
-      },
-    ): Promise<readonly import('../domain/catalogue-diff.ts').CatalogueChange[]>;
-    /** What that import would change, with nothing saved. */
-    previewCatalogueImport(
-      operatorId: string,
-      input: { version: number; file: import('../domain/catalogue-file.ts').CatalogueFile },
-    ): Promise<readonly import('../domain/catalogue-diff.ts').CatalogueChange[]>;
-  };
+  // Each takes an optional `alongside(tx)`, run in the save's transaction before its writes: another module's guard on
+  // the save (a second person's agreement, AIV-P2-200); throwing there saves nothing. `importCatalogue` (AIV-P1-567)
+  // sends every definition of a catalogue file through its own save in one new version, with the operator's reason; a
+  // refused entry (`CatalogueImportError`) saves nothing. `previewCatalogueImport` is what it would change, nothing saved.
+  live: import('../application/catalogue-live.ts').LiveEditor;
   /** The newest eval runs of every draft, newest first (at most 50). */
   listEvalRuns(): Promise<EvalRunRecord[]>;
   /**

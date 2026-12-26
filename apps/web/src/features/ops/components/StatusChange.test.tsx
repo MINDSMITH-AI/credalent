@@ -22,9 +22,13 @@ const PREVIEW_BODY = 'Members can still read everything. New work, AI calls and 
 function Card({
   onConfirm,
   change = 'suspend',
+  done = null,
+  asks = false,
 }: {
+  asks?: boolean;
   onConfirm: () => Promise<void>;
   change?: StatusChangeView['change'];
+  done?: StatusChangeView['done'];
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -32,6 +36,7 @@ function Card({
     <IntlProvider {...intl}>
       <StatusChange
         name="Gulf Talent Partners"
+        asks={asks}
         change={change}
         open={open}
         onOpenChange={setOpen}
@@ -40,7 +45,7 @@ function Card({
         needsReason={change !== 'approve'}
         canConfirm={change === 'approve' || reasonReady(reason)}
         onConfirm={onConfirm}
-        done={null}
+        done={done}
       />
     </IntlProvider>
   );
@@ -67,6 +72,26 @@ describe('Scenario: Suspending needs a reason and a confirmation', () => {
     render(<Card onConfirm={async () => {}} change="reactivate" />);
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate Gulf Talent Partners' }));
     expect(screen.getByRole('dialog', { name: 'Reactivate Gulf Talent Partners?' })).toBeTruthy();
+  });
+});
+
+describe('Scenario: Ask, then agree (the person who asked)', () => {
+  it('for a role that may not suspend alone the button reads "Ask a second person to agree", not "Confirm"', async () => {
+    const onConfirm = vi.fn(async () => {});
+    render(<Card onConfirm={onConfirm} asks />);
+    await userEvent.click(screen.getByRole('button', { name: 'Suspend workspace Gulf Talent Partners' }));
+    const dialog = screen.getByRole('dialog', { name: 'Suspend Gulf Talent Partners?' });
+    expect(within(dialog).queryByRole('button', { name: 'Confirm' })).toBeNull();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Pilot ended on 30 Nov 2026');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask a second person to agree' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('Pia sees "Waiting for a second person", not "Workspace suspended." (AIV-P2-200)', () => {
+    render(<Card onConfirm={async () => {}} done="waiting" />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Waiting for a second person. Nothing changes until another owner or admin agrees.',
+    );
   });
 });
 

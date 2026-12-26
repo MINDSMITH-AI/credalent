@@ -12,9 +12,18 @@ import { useFamiliesController } from '@/features/ops/hooks/useFamiliesControlle
 import { useMasterListController } from '@/features/ops/hooks/useMasterListController.ts';
 
 /** The Families page: its own saves, and the shared "Change state" dialog for a family's lifecycle (AIV-P1-555). */
-export function FamiliesClient({ families, draft }: { families: FamiliesModel; draft: DraftModel }) {
+export function FamiliesClient({
+  families,
+  draft,
+  readOnly = false,
+}: {
+  families: FamiliesModel;
+  draft: DraftModel;
+  /** The role may only read master data: no Add family, no Edit and no Change state. */
+  readOnly?: boolean;
+}) {
   const t = useTranslations('ops.catalogue');
-  const editor = useCatalogueEditorController(draft);
+  const editor = useCatalogueEditorController(draft, undefined, readOnly);
   const list = useMasterListController(families.families, (r) =>
     [r.label, r.key, ...r.roles.map((role) => role.label)].join(' '),
   );
@@ -25,11 +34,13 @@ export function FamiliesClient({ families, draft }: { families: FamiliesModel; d
       <CatalogueEditor view={editor}>
         <Families view={view} editor={editor} list={list} />
       </CatalogueEditor>
-      <MasterDataFooter>
-        <Button variant="primary" onClick={view.onAdd}>
-          {t('list.add.families')}
-        </Button>
-      </MasterDataFooter>
+      {!readOnly && (
+        <MasterDataFooter>
+          <Button variant="primary" onClick={view.onAdd}>
+            {t('list.add.families')}
+          </Button>
+        </MasterDataFooter>
+      )}
     </>
   );
 }

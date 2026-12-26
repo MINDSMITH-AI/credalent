@@ -74,6 +74,8 @@ const GLOBAL_TABLES: Record<string, string> = {
     'Who was told of a hand-written message, so nobody is told twice: a message id and a user id, written by the worker.',
   'notifications.rule': 'Which automatic messages are on (AIV-P2-192): platform settings, no tenant or personal data.',
   'notifications.wording': "An operator's words for an automatic message: platform text, no tenant or personal data.",
+  'ops.approval_request':
+    "A second person's OK (AIV-P2-200, ADR-029 point 8): an operator's request for a risky action, with its input (opaque ids, enum values, the operator's reason, master data text) and who decided it; no tenant data, never a candidate or a member.",
   'ops.operator':
     "The operator team (AIV-P2-198, ADR-029 point 1): Credalent's own staff with a role each, their work email and identity user id; no tenant data, never a candidate or a customer.",
   'ops.platform_setting':

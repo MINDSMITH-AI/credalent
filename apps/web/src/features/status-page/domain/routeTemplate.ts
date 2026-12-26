@@ -91,6 +91,8 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'preview',
   'public',
   'quality',
+  'team',
+  'roles',
   'r',
   'ranking',
   'ready',
@@ -120,6 +122,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'value',
   'versions',
   'webhooks',
+  'welcome',
   'workspaces',
 ]);
 

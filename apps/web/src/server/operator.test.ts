@@ -6,11 +6,18 @@ import type {
   WorkspaceSubscriptionFields,
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
-import { OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
+import { CatalogueError } from '@credalent/jobs';
+import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
+  agreeRequest,
+  previewRequest,
+  refuseRequest,
+  saveCataloguePack,
+  teamList,
+  waitingRequests,
   changeDraftPlan,
   countWorkspacesPerFeature,
   createDraftPlan,
@@ -186,6 +193,11 @@ vi.mock('./notifications', () => ({
 }));
 const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ total: 1, summaries: [summary] })));
 // The dashboard's reads (AIV-P2-051) and the catalogue history's (AIV-P2-050).
+const saveDraftPack = vi.hoisted(() =>
+  vi.fn(async (_by: string, _input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx')),
+);
+// AIV-P2-200: the save run and rolled back, behind the jobs contract: what it would change, or its refusal.
+const dryRun = vi.hoisted(() => vi.fn(async (_save: string, _by: string, _input: unknown): Promise<unknown[]> => []));
 const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
@@ -193,6 +205,7 @@ const catalogue = vi.hoisted(() => ({
   listVersions: vi.fn(),
   listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
+  live: { saveDraftPack, dryRun },
 }));
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
@@ -223,6 +236,16 @@ vi.mock('./env', async (actual) => {
 // AIV-P2-198: the team's roles, behind its contract: a configured email is an Owner, anyone else holds the role the
 // test gives them here (as ops.operator would), or none.
 const roles = vi.hoisted(() => new Map<string, OperatorRole>());
+// AIV-P2-201: the team list's read, behind the same contract, and identity's last-active times.
+const teamMembers = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
+const lastActive = vi.fn(async (_ids: readonly string[]) => new Map<string, Date>());
+// AIV-P2-200: a second person's OK, behind its contract.
+const approvals = vi.hoisted(() => ({
+  ask: vi.fn(async (_input: unknown) => ({ id: 'request-1', alreadyWaiting: false })),
+  waiting: vi.fn(async (): Promise<unknown[]> => []),
+  agree: vi.fn(async (_tx: unknown, _input: unknown) => {}),
+  refuse: vi.fn(async (_input: unknown) => {}),
+}));
 vi.mock('./operatorTeam', async () => {
   const { parseOperatorEmails } = await vi.importActual<typeof import('./env')>('./env');
   return {
@@ -233,7 +256,9 @@ vi.mock('./operatorTeam', async () => {
         ...parseOperatorEmails(config.list),
         ...[...roles].flatMap(([email, role]) => (operatorMay(role, action) ? [email] : [])),
       ],
+      list: () => teamMembers(),
     }),
+    getApprovals: () => approvals,
   };
 });
 type Proof = { operator: boolean; mfaAt: number | null; google: boolean };
@@ -241,7 +266,12 @@ const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
-  getIdentity: () => ({ getUser, getUsers, findUsersByEmails }),
+  getIdentity: () => ({
+    getUser,
+    getUsers,
+    findUsersByEmails,
+    lastActive: (ids: readonly string[]) => lastActive(ids),
+  }),
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
@@ -310,6 +340,9 @@ vi.mock('next/navigation', () => ({
   },
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
+  },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_')) throw error;
   },
 }));
 
@@ -502,6 +535,12 @@ describe('each operator role reaches only its own part of the console', () => {
     ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+    // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
+    ['teamList', 'team.manage', () => m.teamList()],
+    ['waitingRequests', 'console.open', () => m.waitingRequests()],
+    ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
+    ['previewRequest', 'console.open', () => m.previewRequest('r')],
+    ['refuseRequest', 'console.open', () => m.refuseRequest('r')],
   ];
 
   beforeEach(() => {
@@ -720,14 +759,17 @@ describe('listWorkspaceFacts sorted by AI (AIV-P2-051)', () => {
 const GULF = '0190d4a2-0000-7000-8000-0000000000b2';
 
 describe('applyStatusChange', () => {
-  it("Scenario: A suspension is applied and audited: as her user id, hiding the workspace's public jobs with it", async () => {
+  // SAFETY: mutation check: removed the `needsSecondPerson` branch from `guarded` (it applied at once) -> this test failed
+  it('Scenario: No route around it: an Owner who suspends only asks; the workspace is not changed', async () => {
     session.mockResolvedValue(PIA);
-    await applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026');
-    expect(changeStatus).toHaveBeenCalledWith(
-      { operatorId: PIA, workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' },
-      expect.any(Function),
-    );
-    expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, true);
+    expect(await applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).toBe('waiting');
+    expect(approvals.ask).toHaveBeenCalledWith({
+      actorId: PIA,
+      action: 'workspaces.suspend',
+      input: { kind: 'status', input: { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' } },
+    });
+    expect(changeStatus).not.toHaveBeenCalled();
+    expect(pausePublicListings).not.toHaveBeenCalled();
   });
 
   it('Scenario: Reactivating shows the public jobs again', async () => {
@@ -741,6 +783,221 @@ describe('applyStatusChange', () => {
     session.mockResolvedValue(ALEX);
     await expect(applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).rejects.toThrow('403');
     expect(changeStatus).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-200 (ADR-029 point 8): the second person's agreement applies what was asked, as the person who asked.
+describe('agreeRequest', () => {
+  const TOM = '0190d4a2-0000-7000-8000-00000000a006';
+  const suspension = {
+    id: '0190d4a2-0000-7000-8000-0000000000e1',
+    action: 'workspaces.suspend',
+    input: { kind: 'status', input: { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' } },
+    askedBy: PIA,
+    askedAt: new Date('2026-12-26T09:00:00Z'),
+    expiresAt: new Date('2026-12-27T09:00:00Z'),
+  };
+  beforeEach(() => {
+    users[TOM] = { id: TOM, email: 'tom.b@example.com', displayName: 'Tom B', createdAt: new Date(0) };
+    approvals.waiting.mockResolvedValue([suspension]);
+  });
+
+  it('Scenario: Ask, then agree: Theo agrees and the suspension is applied as Pia, the agreement first in its transaction', async () => {
+    session.mockResolvedValue(THEO);
+    await agreeRequest(suspension.id);
+    expect(changeStatus).toHaveBeenCalledWith(
+      { operatorId: PIA, workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' },
+      expect.any(Function),
+    );
+    expect(approvals.agree).toHaveBeenCalledWith('tx', {
+      actorId: THEO,
+      requestId: suspension.id,
+      action: 'workspaces.suspend',
+      input: suspension.input,
+    });
+    expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, true);
+    expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(
+      pausePublicListings.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('a request the agreement refuses changes nothing else: the listings are not touched', async () => {
+    session.mockResolvedValue(THEO);
+    approvals.agree.mockRejectedValueOnce(new ApprovalError('not_usable'));
+    await expect(agreeRequest(suspension.id)).rejects.toThrow(ApprovalError);
+    expect(pausePublicListings).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `if (request.askedBy === decider.userId) forbidden()` from agreeRequest -> this test failed
+  it('Scenario: Never the same person: Pia gets 403 for her own request and nothing changes', async () => {
+    session.mockResolvedValue(PIA);
+    await expect(agreeRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(changeStatus).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator(request.action)` from agreeRequest -> this test failed
+  it('Scenario: Only the right roles may agree: Tom B, Support, gets 403 for a suspension', async () => {
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    await expect(agreeRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(changeStatus).not.toHaveBeenCalled();
+    expect(approvals.agree).not.toHaveBeenCalled();
+  });
+
+  it('a request that is not waiting (unknown, decided or expired) is refused before anything is applied', async () => {
+    session.mockResolvedValue(THEO);
+    await expect(agreeRequest('0190d4a2-0000-7000-8000-0000000000e9')).rejects.toThrow(ApprovalError);
+    expect(changeStatus).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: No route around it: a master data save only asks, and is published as the asker once agreed', async () => {
+    const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
+    roles.set('tom.b@example.com', 'quality');
+    session.mockResolvedValue(TOM);
+    expect(await saveCataloguePack(input as never)).toBe('waiting');
+    expect(approvals.ask).toHaveBeenCalledWith({
+      actorId: TOM,
+      action: 'master_data.publish',
+      input: { kind: 'pack', input },
+    });
+    expect(saveDraftPack).not.toHaveBeenCalled();
+
+    approvals.waiting.mockResolvedValue([
+      { ...suspension, action: 'master_data.publish', input: { kind: 'pack', input }, askedBy: TOM },
+    ]);
+    session.mockResolvedValue(PIA);
+    await agreeRequest(suspension.id);
+    expect(saveDraftPack).toHaveBeenCalledWith(TOM, input, expect.any(Function));
+    expect(approvals.agree).toHaveBeenCalledWith('tx', expect.objectContaining({ actorId: PIA }));
+  });
+
+  // SAFETY: mutation check: removed `await wouldChange(kind, operator.userId, input)` from guarded -> this test failed (the refused save was stored as a request)
+  it('a save its rules refuse is refused to the form as before, and never becomes a request', async () => {
+    const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
+    roles.set('tom.b@example.com', 'quality');
+    session.mockResolvedValue(TOM);
+    dryRun.mockRejectedValueOnce(new CatalogueError('duplicate'));
+    await expect(saveCataloguePack(input as never)).rejects.toMatchObject({ code: 'duplicate' });
+    expect(dryRun).toHaveBeenCalledWith('saveDraftPack', TOM, input);
+    expect(approvals.ask).not.toHaveBeenCalled();
+    // With the reason that overrides the warning, the same save passes its dry run and waits.
+    expect(await saveCataloguePack({ ...input, duplicateReason: 'A kit of its own' } as never)).toBe('waiting');
+    expect(approvals.ask).toHaveBeenCalledOnce();
+  });
+
+  it('the preview reads what a master data request would change, from its stored input, as the person who asked', async () => {
+    const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
+    const change = { group: 'packs', kind: 'added', id: 'fintech', name: 'Fintech', fields: [] };
+    approvals.waiting.mockResolvedValue([
+      { ...suspension, action: 'master_data.publish', input: { kind: 'pack', input }, askedBy: TOM },
+    ]);
+    session.mockResolvedValue(PIA);
+    dryRun.mockResolvedValueOnce([change]);
+    expect(await previewRequest(suspension.id)).toEqual({ changes: [change], refused: false });
+    expect(dryRun).toHaveBeenCalledWith('saveDraftPack', TOM, input);
+    // A save that would no longer go through says so; a suspension has no master data to show.
+    dryRun.mockRejectedValueOnce(new CatalogueError('stale'));
+    expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: true });
+    // A read that failed is a failure, never "refuse it": the request may be perfectly good.
+    dryRun.mockRejectedValueOnce(new Error('connection timeout'));
+    await expect(previewRequest(suspension.id)).rejects.toThrow('connection timeout');
+    approvals.waiting.mockResolvedValue([suspension]);
+    expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: false });
+    expect(saveDraftPack).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator(request.action)` from previewRequest -> this test failed
+  it('a role that may not do the action cannot read its preview: Support gets 403 for a master data request', async () => {
+    approvals.waiting.mockResolvedValue([
+      { ...suspension, action: 'master_data.publish', input: { kind: 'pack', input: {} }, askedBy: PIA },
+    ]);
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    await expect(previewRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(dryRun).not.toHaveBeenCalled();
+  });
+
+  it('refusing sends the decider and the request to the contract, which checks both people', async () => {
+    session.mockResolvedValue(THEO);
+    await refuseRequest(suspension.id);
+    expect(approvals.refuse).toHaveBeenCalledWith({ actorId: THEO, requestId: suspension.id });
+    expect(changeStatus).not.toHaveBeenCalled();
+  });
+
+  it("the home lists what the role may act on: the workspace by name, who asked, and whether it is the caller's own", async () => {
+    approvals.waiting.mockResolvedValue([
+      suspension,
+      { ...suspension, id: 'r2', action: 'team.owner', input: { kind: 'none', input: {} }, askedBy: THEO },
+    ]);
+    session.mockResolvedValue(PIA);
+    expect(await waitingRequests()).toEqual([
+      {
+        id: suspension.id,
+        what: 'suspend',
+        subject: 'Demo Hiring Co',
+        reason: 'Pilot ended on 30 Nov 2026',
+        askedByName: 'Pia Platform',
+        askedAt: suspension.askedAt,
+        expiresAt: suspension.expiresAt,
+        mine: true,
+      },
+      expect.objectContaining({ id: 'r2', what: 'unknown', askedByName: 'Theo Platform', mine: false }),
+    ]);
+    // An Admin may not make an Owner, so never sees that request; Support may do neither.
+    roles.set('tom.b@example.com', 'admin');
+    session.mockResolvedValue(TOM);
+    expect((await waitingRequests())?.map((r) => r.id)).toEqual([suspension.id]);
+    roles.set('tom.b@example.com', 'support');
+    expect(await waitingRequests()).toEqual([]);
+  });
+
+  it('a failed read is null, so only that list shows the error', async () => {
+    approvals.waiting.mockRejectedValue(new Error('down'));
+    session.mockResolvedValue(PIA);
+    expect(await waitingRequests()).toBeNull();
+  });
+});
+
+// AIV-P2-201: the team list joins the team's rows with identity's names and last-active times.
+const member = (over: object) => ({ paused: false, lastDay: null, mfaAt: null, configured: false, ...over });
+describe('teamList', () => {
+  const members = [
+    member({ id: 'row-pia', email: 'pia.platform@example.com', userId: PIA, role: 'owner', configured: true }),
+    member({ id: 'theo.platform@example.com', email: 'theo.platform@example.com', userId: null, role: 'owner' }),
+    member({ id: 'row-nadia', email: 'nadia@example.com', userId: NADIA, role: 'support', paused: true }),
+  ];
+
+  it('Scenario: The team list: each person with name, role and last active; her own row is marked', async () => {
+    teamMembers.mockResolvedValue(members);
+    const seen = new Date('2026-12-26T06:00:00Z');
+    lastActive.mockResolvedValue(new Map([[PIA, seen]]));
+    session.mockResolvedValue(PIA);
+    expect((await teamList()).rows).toEqual([
+      {
+        key: 'row-pia',
+        name: 'Pia Platform',
+        email: 'pia.platform@example.com',
+        role: 'owner',
+        paused: false,
+        mfaAt: null,
+        lastActiveAt: seen,
+        you: true,
+      },
+      // Not signed in yet: no identity user, so no name and no last-active time.
+      expect.objectContaining({ key: 'theo.platform@example.com', name: null, lastActiveAt: null, you: false }),
+      expect.objectContaining({ key: 'row-nadia', name: 'Nadia Freelance', role: 'support', paused: true }),
+    ]);
+    expect(lastActive).toHaveBeenCalledWith([PIA, NADIA]);
+  });
+
+  // SAFETY: mutation check: teamList asked for 'console.open' in place of 'team.manage' -> this test and the role table above failed
+  it('Scenario: Other roles are refused: Support gets 403 and the team is never read', async () => {
+    users[NADIA] = { ...users[NADIA], email: 'nadia@example.com' } as User;
+    roles.set('nadia@example.com', 'support');
+    session.mockResolvedValue(NADIA);
+    await expect(teamList()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(teamMembers).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalledWith(PIA);
   });
 });
 

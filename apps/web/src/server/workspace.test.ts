@@ -231,6 +231,9 @@ it('the recruiter-facing member views hold no candidate field', () => {
     | 'setDisplayName'
     | 'revokeSessions'
     | 'sessionsValidAfter'
+    // AIV-P2-201: a time by user id; no candidate field.
+    | 'markActive'
+    | 'lastActive'
   >();
   expectTypeOf<keyof NonNullable<Awaited<ReturnType<typeof currentMembership>>>>().toEqualTypeOf<
     'name' | 'role' | 'workspaceId' | 'workspaceName' | 'synthetic' | 'status' | 'trialEnded'
