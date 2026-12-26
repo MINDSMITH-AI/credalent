@@ -377,6 +377,8 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-028: an operator started a workspace subscription (by its id), or gave a candidate account Plus (by the account id).
   'subscription.created',
   'subscription.complimentary_granted',
+  // AIV-P4-005: what Stripe says of a candidate's Plus changed (by the account id): its status and the day it runs to.
+  'subscription.plus_changed',
   // AIV-P1-558: an operator's decision on a skill the assistant proposed, by the proposal's id.
   'skill_proposal.approved',
   'skill_proposal.merged',

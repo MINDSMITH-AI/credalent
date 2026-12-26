@@ -162,6 +162,20 @@
       "when": 1798087305318,
       "tag": "0022_calm_the_stranger",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798300981418,
+      "tag": "0023_flaky_shiver_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798300993498,
+      "tag": "0024_stripe_events_force_rls",
+      "breakpoints": true
     }
   ]
 }

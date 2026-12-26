@@ -62,6 +62,16 @@ const show = (applications: MyApplication[], failed = false) =>
   );
 
 describe('MyApplications (AIV-P3-012)', () => {
+  it('Scenario: A Plus member cannot pay twice (AIV-P4-004): says they are already on Plus', () => {
+    const withdraw: WithdrawModel = { openId: null, pending: false, failed: false, onOpenChange: vi.fn(), onConfirm };
+    render(
+      <IntlProvider {...intl}>
+        <MyApplications firstName="Sara" applications={[]} withdraw={withdraw} alreadyPlus />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('status').textContent).toBe('You are already on Plus');
+  });
+
   it('Scenario: Sara sees her two applications', () => {
     show([sae, bank]);
     expect(screen.getByText('Sara, you have 2 applications in progress and 1 request waiting on you.')).toBeDefined();

@@ -14,6 +14,8 @@ import type {
   GrantComplimentaryPlusInput,
   SubscriptionExtras,
 } from '../application/subscriptions.ts';
+import type { PlusPlan } from '../application/entitlements.ts';
+import type { plusPaymentUseCases } from '../application/plusPayments.ts';
 import type { MonthUsage } from '../application/usage.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { MeteredFeature } from '../domain/meter.ts';
@@ -24,7 +26,13 @@ import type { Entitlements } from '../domain/subscription.ts';
 import type { VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
+export { PLUS_PRICE } from '../domain/subscription.ts';
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
+export type { PlusPlan } from '../application/entitlements.ts';
+export { InvalidSignature } from '../application/plusPayments.ts';
+export type { CheckoutStart, PaymentGateway, StripeEventOutcome } from '../application/plusPayments.ts';
+export type { StripeSubscription } from '../domain/subscription.ts';
+export { PlanChangedV1 } from '../domain/events.ts';
 export type { MonthUsage } from '../application/usage.ts';
 export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';
@@ -109,7 +117,12 @@ export interface BillingContract {
    * session, never client input; null (a 403 for the caller) when the two differ, reading nothing.
    */
   getEntitlements(sessionAccountId: string, candidateAccountId: string): Promise<Entitlements | null>;
+  /** The signed-in candidate's own subscription, where they pay for it (AIV-P4-004); the id from the session. */
+  plusPlan(sessionAccountId: string): Promise<PlusPlan>;
 }
+
+/** Paying for Plus through Stripe (AIV-P4-004, AIV-P4-005). Every id is the candidate session's, never client input. */
+export type PlusPayments = ReturnType<typeof plusPaymentUseCases>;
 
 /**
  * The feature master (AIV-P5-039): the one list of what Credalent can do, for the operator console. Platform data, not

@@ -1,0 +1,51 @@
+# Taking payments for Plus (Stripe)
+
+A candidate pays AED 49 a month for Plus on Stripe's own page (AIV-P4-004); Stripe then tells Credalent through a signed webhook, and only that grants Plus (AIV-P4-005). How the code works: [`modules/billing/README.md`](../../modules/billing/README.md).
+
+Until both keys are set, `/candidates/plus/checkout` says "Plus cannot be bought here yet.", the webhook answers 503, and nothing else changes. The candidate site itself must be open (`PILOT_MODE=off`).
+
+**Never commit a key, not even a test one** (AGENTS.md 1.11). Dev and test use Stripe **test mode** keys only.
+
+## On dev (the owner)
+
+1. **Stripe, test mode, Developers > API keys:** copy the secret key.
+2. **Stripe, test mode, Developers > Webhooks, add an endpoint:** `https://<dev host>/api/webhooks/stripe`, with exactly these events: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy its signing secret.
+3. **Key Vault:**
+
+   ```sh
+   az keyvault secret set --vault-name <vault> --name stripe-secret-key --value '<secret key>' -o none
+   az keyvault secret set --vault-name <vault> --name stripe-webhook-secret --value '<signing secret>' -o none
+   ```
+
+4. **Turn it on:** `export STRIPE_ENABLED=true`, then the what-if and the apply as in [environments.md](environments.md). The what-if should show only the web app changing: two secrets and two settings. **Pass `STRIPE_ENABLED` on every later apply**, or that apply turns payments off.
+5. **Stripe, Settings > Customer emails:** turn on "Successful payments" if Stripe should email receipts (live mode only; test mode sends none).
+6. **Stripe, Settings > Billing > Subscriptions and emails > Manage failed payments:** when all retries fail, choose **cancel the subscription**, so an unpaid Plus ends.
+
+## Try it by hand (test mode)
+
+Any later expiry date, any security code, any name; use an `@example.com` email.
+
+| Card                  | What should happen                                                                                               |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `4242 4242 4242 4242` | Back on Credalent: "Confirming your payment", then "Payment received. You are on Credalent Plus."                |
+| `4000 0000 0000 0002` | Declined: Stripe's page says so and lets you try again. Your plan stays Free.                                    |
+| `4000 0025 0000 3155` | Stripe asks for 3-D Secure; Plus starts only once you complete it.                                               |
+| `4000 0000 0000 0341` | The first payment succeeds and the next one fails: with a Stripe test clock, "Payment failed" and its email come |
+
+Then check: the audit log at `/ops/audit` has "A candidate’s Plus changed after a Stripe payment event"; opening the payment page again sends you to My applications with "You are already on Plus"; **Resend** on an event in Stripe changes nothing.
+
+## Locally
+
+Put `STRIPE_SECRET_KEY` (test mode) and `AUTH_URL=http://localhost:3000` in `.env.local`, then forward events with the [Stripe CLI](https://docs.stripe.com/stripe-cli):
+
+```sh
+stripe login
+stripe listen --forward-to localhost:3000/api/webhooks/stripe
+```
+
+`stripe listen` prints a signing secret: put it in `.env.local` as `STRIPE_WEBHOOK_SECRET` and restart the web app. `stripe trigger` makes subscriptions Credalent did not create, so they are acknowledged and ignored; pay on the page instead.
+
+## When something is wrong
+
+- **"Confirming your payment" never ends:** Stripe, Developers > Webhooks shows the deliveries. 400 is a wrong signing secret; 500 is in our logs under `area: stripe-webhook`; 503 is a missing key. Fix it and Stripe's next retry (for up to three days), or **Resend**, starts Plus.
+- **The log line "paid subscription matches no account":** someone is paying for a Plus no account here holds. Find the subscription in Stripe by the event's time, refund it and cancel it.

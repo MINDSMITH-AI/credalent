@@ -1,4 +1,4 @@
-import { inboxTable } from '@credalent/db/outbox';
+import { accountOutboxTable, inboxTable } from '@credalent/db/outbox';
 import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
@@ -59,6 +59,9 @@ export const subscription = billing
       currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }).notNull(),
       stripeCustomerId: text('stripe_customer_id'),
       stripeSubscriptionId: text('stripe_subscription_id'),
+      // The payment page that is open (AIV-P4-004): our id, which Stripe carries back, and Stripe's session id.
+      checkoutId: uuid('checkout_id'),
+      checkoutSessionId: text('checkout_session_id'),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
       updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
@@ -76,6 +79,23 @@ export const subscription = billing
     ],
   )
   .enableRLS();
+
+// Every Stripe event applied (AIV-P4-005), written in the transaction of the change it made: the primary key is what
+// makes a replay, or two deliveries at once, apply once. The event's id and nothing else of it.
+export const stripeEvent = billing
+  .table(
+    'stripe_events',
+    {
+      id: text('id').primaryKey(),
+      candidateAccountId: uuid('candidate_account_id').notNull(),
+      receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [candidateAccountPolicy('stripe_events_owner_isolation', t.candidateAccountId)],
+  )
+  .enableRLS();
+
+// PlanChanged.v1 (AIV-P4-005), written in the candidate account's transaction.
+export const outbox = accountOutboxTable(billing);
 
 // The feature master (AIV-P5-039): platform data like the master-data catalogue, so no workspace_id and no personal
 // data (tenancy.test.ts GLOBAL_TABLES). The key is the row's identity and is never updated (column grants in

@@ -1,0 +1,455 @@
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAudit } from '@credalent/audit/composition';
+import type { BillingContract, PaymentGateway, PlusPayments, StripeSubscription } from '@credalent/billing';
+import { createBilling, createPlusPayments, createSubscriptions } from '@credalent/billing/composition';
+import { createDb, migrateModules, MODULES, withCandidateAccount, type Db } from '@credalent/db';
+import { createRelay } from '@credalent/db/relay';
+import { createNotifications, queueAccountEmail } from '@credalent/notifications/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+// AIV-P4-004 and AIV-P4-005 against real PostgreSQL as the non-owner aivera_app role, with Stripe's API behind the
+// payment gateway faked. The signature is modules/billing/src/infrastructure/stripeGateway.test.ts. Synthetic values only.
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const PIA = '0190d4a2-0000-7000-8000-00000000c503';
+const START = new Date('2026-11-18T00:00:00.000Z');
+const RENEWS = new Date('2026-12-18T00:00:00.000Z');
+const NEXT = new Date('2027-01-18T00:00:00.000Z');
+let now: Date;
+/** Two new accounts for each test, so none reads another's rows and the append-only log stays as it is. */
+let sara: string;
+let arjun: string;
+/** Stripe's ids, which are global there, so one of each per test too. */
+let SUB: string;
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let billing: BillingContract;
+let payments: PlusPayments;
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+
+/** Stripe: its pages by our checkout id, and its subscriptions, which a test changes as Stripe would. */
+let pages: Map<string, { id: string; url: string; status: string; candidateAccountId: string }>;
+let subs: Map<string, StripeSubscription>;
+/** What an answer about a subscription waits on, for a test that needs two in flight or a failure. */
+let hold: () => Promise<void>;
+
+const gateway: PaymentGateway = {
+  async openCheckout({ checkoutId, candidateAccountId }) {
+    const known = pages.get(checkoutId);
+    if (known) return known;
+    const n = pages.size + 1;
+    const page = { id: `cs_${n}`, url: `https://pay.example/${n}`, status: 'open', candidateAccountId };
+    pages.set(checkoutId, page);
+    return page;
+  },
+  async checkout(sessionId) {
+    const page = [...pages.values()].find((p) => p.id === sessionId);
+    if (!page) throw new Error('no such page');
+    return { status: page.status, url: page.status === 'open' ? page.url : null };
+  },
+  async subscription(id) {
+    const found = subs.get(id);
+    if (!found) throw new Error('no such subscription');
+    const answer = { ...found };
+    await hold();
+    return answer;
+  },
+  unpaidInvoiceUrl: async () => 'https://pay.example/invoice',
+  // Unsigned: the test's body is the event itself.
+  verify: (rawBody) => JSON.parse(rawBody) as ReturnType<PaymentGateway['verify']>,
+};
+
+const deliver = (type: string, subscriptionId: string | null = SUB, id = `evt_${randomUUID()}`) =>
+  payments.applyStripeEvent(JSON.stringify({ id, type, subscriptionId }), 'signed');
+
+const row = async () =>
+  (
+    await admin.execute<Record<string, string | null>>(
+      sql`select plan, status, stripe_customer_id, stripe_subscription_id, checkout_id, checkout_session_id
+        from billing.subscription where candidate_account_id = ${sara}`,
+    )
+  )[0];
+/** Everything Sara's applied changes wrote: events, audit entries, outbox messages and emails. */
+const written = async () => {
+  const [counts] = await admin.execute<Record<'events' | 'audits' | 'messages' | 'emails', number>>(sql`select
+    (select count(*)::int from billing.stripe_events where candidate_account_id = ${sara}) as events,
+    (select count(*)::int from audit.platform_entry
+      where action = 'subscription.plus_changed' and subject_id = ${sara}) as audits,
+    (select count(*)::int from billing.outbox where candidate_account_id = ${sara}) as messages,
+    (select count(*)::int from notifications.message
+      where template = 'plus-payment-failed' and candidate_id = ${sara}) as emails`);
+  if (!counts) throw new Error('no counts');
+  return counts;
+};
+const plan = async (account = sara) => (await billing.getEntitlements(account, account))?.plan;
+
+/** The candidate pays on the page they opened last: Stripe makes the subscription and closes the page. */
+function payOnPage(id = SUB) {
+  const [checkoutId, page] = [...pages].at(-1) ?? [];
+  if (!checkoutId || !page) throw new Error('no page is open');
+  page.status = 'complete';
+  subs.set(id, {
+    id,
+    customerId: 'cus_1',
+    status: 'active',
+    ending: false,
+    periodStart: START,
+    periodEnd: RENEWS,
+    endedAt: null,
+    candidateAccountId: page.candidateAccountId,
+    checkoutId,
+  });
+}
+const change = (over: Partial<StripeSubscription>) => {
+  const found = subs.get(SUB);
+  if (!found) throw new Error('no such subscription');
+  subs.set(SUB, { ...found, ...over });
+};
+/** Sara on Plus until 18 Dec 2026. */
+async function onPlus() {
+  await payments.startCheckout(sara);
+  payOnPage();
+  expect(await deliver('checkout.session.completed')).toBe('applied');
+}
+/** Stripe could not charge for the next month, and has already moved the period on to it. */
+const renewalFails = () => change({ status: 'past_due', periodStart: RENEWS, periodEnd: NEXT });
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  await migrateModules(urlFor('aivera_migrator'), MODULES);
+  app = createDb(urlFor('aivera_app'), { max: 4 });
+  billing = createBilling(app, () => now);
+  const notifications = createNotifications({
+    encryptionKey: Buffer.alloc(32, 7).toString('base64'),
+    origin: 'https://credalent.example',
+    synthetic: true,
+    now: () => now,
+  });
+  payments = createPlusPayments(
+    app,
+    createAudit(app, () => now),
+    gateway,
+    (tx, accountId) =>
+      queueAccountEmail(notifications, tx, {
+        template: 'plus-payment-failed',
+        accountId,
+        to: 'sara.alqahtani@example.com',
+        causedBy: randomUUID(),
+        link: 'https://credalent.example/candidates/plus/checkout',
+      }),
+    () => now,
+  );
+}, 180_000);
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+beforeEach(() => {
+  now = new Date('2026-11-18T09:00:00.000Z');
+  [sara, arjun] = [randomUUID(), randomUUID()];
+  SUB = `sub_${sara}`;
+  pages = new Map();
+  subs = new Map();
+  hold = async () => {};
+});
+
+describe('Pay for Plus through Stripe (AIV-P4-004)', () => {
+  it('Scenario: A successful payment grants Plus after the webhook confirms, not when the page opens or is paid', async () => {
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/1' });
+    expect(await row()).toMatchObject({ plan: 'free', status: 'pending', checkout_session_id: 'cs_1' });
+    expect(await plan()).toBe('free');
+    payOnPage();
+    expect(await billing.plusPlan(sara)).toMatchObject({ plus: false, status: 'pending', paid: false });
+
+    expect(await deliver('checkout.session.completed')).toBe('applied');
+    expect(await billing.getEntitlements(sara, sara)).toMatchObject({ plan: 'plus', plusUntil: RENEWS });
+    expect(await billing.plusPlan(sara)).toEqual({ plus: true, status: 'active', until: RENEWS, paid: true });
+    expect(await row()).toMatchObject({
+      stripe_customer_id: 'cus_1',
+      stripe_subscription_id: SUB,
+      checkout_id: null,
+      checkout_session_id: null,
+    });
+  });
+
+  // SAFETY: mutation check: made a new checkout id on every call -> this test failed (a second page was opened)
+  it('Scenario: A declined card grants nothing, and the same page is there to try again', async () => {
+    await payments.startCheckout(sara);
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/1' });
+    expect(pages.size).toBe(1);
+    expect(await plan()).toBe('free');
+  });
+
+  // SAFETY: mutation check: removed the lock in startCheckout -> this test failed (the presses opened more than one page)
+  it('presses at the same moment open one page', async () => {
+    // Every connection of the pool is open first, so the presses really run side by side.
+    await Promise.all(Array.from({ length: 4 }, () => app.execute(sql`select pg_sleep(0.05)`)));
+    const all = await Promise.all(Array.from({ length: 4 }, () => payments.startCheckout(sara)));
+    expect(all).toEqual(Array.from({ length: 4 }, () => ({ url: 'https://pay.example/1' })));
+    expect(pages.size).toBe(1);
+  });
+
+  // SAFETY: mutation check: replaced a page whatever Stripe said of it -> this test failed (a second page was opened)
+  it('Scenario: Webhook is slow: paid and not confirmed yet, no second charge is possible', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    expect(await payments.startCheckout(sara)).toBe('confirming');
+    expect(pages.size).toBe(1);
+  });
+
+  it('a page Stripe has expired is replaced once', async () => {
+    await payments.startCheckout(sara);
+    for (const page of pages.values()) page.status = 'expired';
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/2' });
+    payOnPage();
+    await deliver('invoice.paid');
+    expect(await plan()).toBe('plus');
+  });
+
+  // SAFETY: mutation check: removed the already_plus check in startCheckout -> this test failed (a second page was opened)
+  it('Scenario: A Plus member cannot pay twice', async () => {
+    await onPlus();
+    expect(await payments.startCheckout(sara)).toBe('already_plus');
+    expect(pages.size).toBe(1);
+  });
+
+  // SAFETY: mutation check: removed the past_due branch in startCheckout -> this test failed (a second subscription's page was opened)
+  it('a failed renewal is paid on its own invoice, never as a second subscription', async () => {
+    await onPlus();
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    now = new Date('2026-12-19T09:00:00.000Z');
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/invoice' });
+    expect(pages.size).toBe(1);
+  });
+
+  it('after Plus ended it can be bought again, with the same Stripe customer', async () => {
+    await onPlus();
+    change({ status: 'canceled', endedAt: RENEWS });
+    await deliver('customer.subscription.deleted');
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/2' });
+    expect(await row()).toMatchObject({ status: 'pending', stripe_customer_id: 'cus_1', stripe_subscription_id: null });
+    // The first subscription's late event says nothing about the second.
+    expect(await deliver('customer.subscription.updated')).toBe('ignored');
+    payOnPage(`${SUB}_2`);
+    await deliver('invoice.paid', `${SUB}_2`);
+    expect(await row()).toMatchObject({ status: 'active', stripe_subscription_id: `${SUB}_2` });
+  });
+});
+
+describe('Stripe webhooks (AIV-P4-005)', () => {
+  it('Scenario: A valid paid event activates Plus, with an audit entry and an outbox message', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await row()).toMatchObject({ plan: 'plus', status: 'active' });
+    const entries = await admin.execute<Record<string, unknown>>(
+      sql`select actor_id, action, note, before, after from audit.platform_entry where subject_id = ${sara}`,
+    );
+    expect([...entries]).toEqual([
+      {
+        actor_id: '00000000-0000-0000-0000-000000000000',
+        action: 'subscription.plus_changed',
+        note: null,
+        before: { status: 'pending' },
+        after: { status: 'active', subscriptionEndsOn: '2026-12-18' },
+      },
+    ]);
+    const messages = await admin.execute<Record<string, unknown>>(
+      sql`select type, payload from billing.outbox where candidate_account_id = ${sara}`,
+    );
+    expect([...messages]).toEqual([{ type: 'PlanChanged.v1', payload: { candidateAccountId: sara } }]);
+  });
+
+  it('the second event of one payment changes nothing more', async () => {
+    await onPlus();
+    const before = await written();
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await written()).toEqual({ ...before, events: before.events + 1 });
+  });
+
+  it('a renewal moves the end of the paid month', async () => {
+    await onPlus();
+    change({ periodStart: RENEWS, periodEnd: NEXT });
+    await deliver('invoice.paid');
+    expect(await billing.plusPlan(sara)).toMatchObject({ status: 'active', until: NEXT });
+  });
+
+  it('Scenario: A replayed event is applied once', async () => {
+    await onPlus();
+    renewalFails();
+    const id = `evt_${randomUUID()}`;
+    expect(await deliver('invoice.payment_failed', SUB, id)).toBe('applied');
+    const [before, stored] = [await written(), await row()];
+    expect(await deliver('invoice.payment_failed', SUB, id)).toBe('duplicate');
+    expect(await written()).toEqual(before);
+    expect(await row()).toEqual(stored);
+  });
+
+  // SAFETY: mutation check: dropped the primary key of billing.stripe_events -> this test failed (both were applied)
+  it('Scenario: Two deliveries of the same event at the same moment: exactly one is applied', async () => {
+    await onPlus();
+    renewalFails();
+    const before = await written();
+    const id = `evt_${randomUUID()}`;
+    // Both have asked Stripe before either writes.
+    let asked = 0;
+    const both = Promise.withResolvers<void>();
+    hold = async () => {
+      asked += 1;
+      if (asked === 2) both.resolve();
+      await both.promise;
+    };
+    const outcomes = await Promise.all([
+      deliver('invoice.payment_failed', SUB, id),
+      deliver('invoice.payment_failed', SUB, id),
+    ]);
+    expect(outcomes.toSorted()).toEqual(['applied', 'duplicate']);
+    expect(await written()).toEqual({
+      events: before.events + 1,
+      audits: before.audits + 1,
+      messages: before.messages + 1,
+      emails: 1,
+    });
+  });
+
+  it.each([
+    ['invoice.paid', {}, 'active', 'plus'],
+    ['customer.subscription.updated', { ending: true }, 'cancel_at_period_end', 'plus'],
+    ['customer.subscription.deleted', { status: 'canceled', endedAt: START }, 'ended', 'free'],
+  ] as const)('Scenario Outline: Lifecycle events change the plan: %s', async (type, stripe, status, held) => {
+    await onPlus();
+    change(stripe);
+    await deliver(type);
+    expect((await row())?.['status']).toBe(status);
+    expect(await plan()).toBe(held);
+  });
+
+  it('Scenario: A failed renewal does not cut Plus early, and asks for another card', async () => {
+    await onPlus();
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    expect(await billing.getEntitlements(sara, sara)).toMatchObject({ plan: 'plus', plusUntil: RENEWS });
+    expect((await written()).emails).toBe(1);
+    now = new Date('2026-12-18T09:00:00.000Z');
+    expect(await plan()).toBe('free');
+    // Paid with another card: Plus again, to the end of that month.
+    change({ status: 'active' });
+    await deliver('invoice.paid');
+    expect(await billing.getEntitlements(sara, sara)).toMatchObject({ plan: 'plus', plusUntil: NEXT });
+  });
+
+  it('Scenario: Unknown event types are acknowledged and ignored', async () => {
+    await onPlus();
+    const before = await written();
+    expect(await deliver('charge.dispute.created', null)).toBe('ignored');
+    expect(await written()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: dropped the `holds` check in applyStripeEvent -> this test failed (applied, and Plus was ended)
+  it('a late event of an old subscription does not flip a complimentary Plus', async () => {
+    await onPlus();
+    change({ ending: true });
+    await deliver('customer.subscription.updated');
+    now = new Date('2026-12-18T01:00:00.000Z');
+    await createSubscriptions(
+      app,
+      createAudit(app, () => now),
+      {
+        workspaceExists: async () => true,
+        accountExists: async () => true,
+        seatsInUse: async () => 0,
+        onSubscribed: async () => {},
+      },
+      () => now,
+    ).grantComplimentaryPlus({
+      operatorId: PIA,
+      fields: { accountId: sara, endsOn: '2027-02-28', reason: 'University partnership: graduate cohort, 2026' },
+    });
+    change({ status: 'canceled', endedAt: RENEWS });
+    expect(await deliver('customer.subscription.deleted')).toBe('ignored');
+    expect(await billing.plusPlan(sara)).toEqual({
+      plus: true,
+      status: 'cancel_at_period_end',
+      until: new Date('2027-03-01T00:00:00.000Z'),
+      paid: false,
+    });
+  });
+
+  it('a subscription Credalent did not make is ignored, and a paying one no account holds is raised', async () => {
+    await onPlus();
+    change({ candidateAccountId: null });
+    expect(await deliver('customer.subscription.deleted')).toBe('ignored');
+    change({ candidateAccountId: arjun });
+    expect(await deliver('invoice.paid')).toBe('unmatched');
+    expect(await plan(arjun)).toBe('free');
+    expect(await plan()).toBe('plus');
+  });
+
+  it('nothing is stored when Stripe cannot be asked, so its next delivery is applied', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    const id = `evt_${randomUUID()}`;
+    let asked = 0;
+    hold = async () => {
+      asked += 1;
+      if (asked === 2) throw new Error('Stripe is away');
+    };
+    await expect(deliver('invoice.paid', SUB, id)).rejects.toThrow('Stripe is away');
+    expect((await written()).events).toBe(0);
+    expect(await deliver('invoice.paid', SUB, id)).toBe('applied');
+    expect(await plan()).toBe('plus');
+  });
+});
+
+const asSara = (query: ReturnType<typeof sql>) => withCandidateAccount(app, sara, (tx) => tx.execute(query));
+
+describe('isolation of the new tables', () => {
+  // SAFETY: mutation check: replaced each table's policy USING with true in 0023 -> its case failed (every account's rows came back)
+  it.each(['billing.stripe_events', 'billing.outbox'])('%s shows an account its own rows only', async (table) => {
+    await onPlus();
+    const read = (account: string) =>
+      withCandidateAccount(app, account, (tx) => tx.execute(sql`select id from ${sql.raw(table)}`));
+    expect(await read(arjun)).toHaveLength(0);
+    expect(await read(sara)).toHaveLength(1);
+    expect(await app.execute(sql`select id from ${sql.raw(table)}`)).toHaveLength(0);
+  });
+
+  it('an applied event is never changed or removed by the app role', async () => {
+    await onPlus();
+    await expect(asSara(sql`update billing.stripe_events set id = 'evt_other'`)).rejects.toThrow();
+    await expect(asSara(sql`delete from billing.stripe_events`)).rejects.toThrow();
+  });
+
+  it('the relay sends PlanChanged.v1 and can read nothing else of billing', async () => {
+    await onPlus();
+    const relayDb = createDb(urlFor('aivera_relay'), { max: 1 });
+    try {
+      const sent: unknown[] = [];
+      await createRelay({
+        db: relayDb,
+        schemas: ['billing'],
+        queueFor: () => 'candidates',
+        send: async (_queue, envelope) => void sent.push([envelope.type, envelope.payload]),
+        now: () => new Date('2027-06-01T00:00:00.000Z'),
+      })();
+      expect(sent).toContainEqual(['PlanChanged.v1', { candidateAccountId: sara }]);
+      await expect(relayDb.execute(sql`select * from billing.subscription`)).rejects.toThrow();
+    } finally {
+      await relayDb.$client.end();
+    }
+  });
+});

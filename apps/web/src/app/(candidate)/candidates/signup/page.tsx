@@ -2,12 +2,14 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import { jobTypeChoices } from '@credalent/jobs';
 import type { Metadata, Route } from 'next';
 import { redirect } from 'next/navigation';
-import { PLUS_SIGN_UP_FLAG, signUpNext, signUpStep } from '@/features/candidate-account/domain/signup.ts';
+import { signUpNext, signUpStep } from '@/features/candidate-account/domain/signup.ts';
 import { startCandidateSignIn } from '@/features/candidate-sign-in/services/startCandidateSignIn.ts';
 import { getCandidateAccounts, identityDisplayName } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
-import { candidateSite, enabledFlags } from '@/server/flags';
+import { plusPrice } from '@/server/candidateBilling';
+import { candidateSite } from '@/server/flags';
 import { getCatalogue } from '@/server/jobs';
+import { getPlusPayments } from '@/server/plusPayments';
 import { SignUpView } from './SignUpView.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -42,7 +44,7 @@ export default async function CandidateSignUpPage({ searchParams }: PageProps<'/
       startAction={startCandidateSignIn}
       next={next}
       workTypes={workTypes}
-      plusEnabled={enabledFlags().has(PLUS_SIGN_UP_FLAG)}
+      plusPrice={getPlusPayments() && plusPrice()}
       fullName={fullName}
     />
   );

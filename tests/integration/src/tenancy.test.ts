@@ -224,6 +224,9 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.outbox': 'candidate_account_id',
   // A candidate's Plus subscription (AIV-P4-001): the account's own, never a workspace's.
   'billing.subscription': 'candidate_account_id',
+  // The Stripe events applied to it, and its outbox (AIV-P4-005).
+  'billing.stripe_events': 'candidate_account_id',
+  'billing.outbox': 'candidate_account_id',
   // A candidate's notifications, email choices and questions (AIV-P2-193, AIV-P2-194, ADR-028).
   'notifications.candidate_notification': 'account_id',
   'notifications.candidate_choice': 'account_id',
