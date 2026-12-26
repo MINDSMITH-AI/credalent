@@ -54,18 +54,38 @@ const candidate = (rank: number) => {
     link: `${ORIGIN}/app/candidates/${id(rank)}?job=${JOB}`,
   };
 };
-/** A card result, the least that renders. A fixture name, not a persona (AIV-P1-073). */
+/** An assessed card, its main state. A fixture name, not a persona (AIV-P1-073). */
 const yara = {
   content: [{ type: 'text', text: 'evidence' }],
   structuredContent: {
     candidateId: id(1),
     jobId: JOB,
     name: 'Yara Haddad',
-    state: 'reading',
-    basis: 'not_yet_available',
-    score: null,
-    competencies: [],
-    gaps: [],
+    state: 'assessed',
+    basis: 'observed',
+    score: { backed: 36, upTo: 64, basis: 'observed', text: '36 of 100 backed by evidence · up to 64 if claims hold' },
+    competencies: [
+      {
+        name: 'Evaluation design',
+        proven: 3,
+        upTo: 4,
+        needed: 4,
+        text: 'Backed 3 of 5. Up to 4 if claims hold. The job needs 4: 1 short.',
+        limits: ['Authorship unverified.'],
+        evidence: [
+          {
+            provenance: 'Sent by the candidate',
+            strength: 'Strong',
+            provenanceKind: 'submitted',
+            strengthKind: 'strong',
+            counts: 'backed',
+            text: 'Repository · llm-eval-harness · Strong · Sent by the candidate',
+            citation: { kind: 'Repository', label: 'llm-eval-harness', date: '2026-11-20', link: `${ORIGIN}/x#r` },
+          },
+        ],
+      },
+    ],
+    gaps: [{ competency: 'Evaluation design', nextStep: 'Request evidence' }],
     link: `${ORIGIN}/app/candidates/${id(1)}?job=${JOB}`,
     summary: 'evidence',
   },
@@ -153,8 +173,8 @@ test('Scenario: The widget holds no secret and stores nothing', async ({ page })
   expect(requests).toEqual([]);
 });
 
-// The card's own frame: the same sandbox, its own bundle.
-test('the card holds no secret and stores nothing', async ({ page }) => {
+// The card's own frame: the same sandbox, its own bundle; and axe on its main state in both themes (AIV-P1-547).
+test('the card holds no secret, stores nothing and passes axe in light and dark', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', (request) => {
     if (request.frame() !== page.mainFrame()) requests.push(request.url());
@@ -166,6 +186,10 @@ test('the card holds no secret and stores nothing', async ({ page }) => {
   expect(html).toContain("connect-src 'none'");
   await deliver(page, yara);
   await expect(card.getByRole('heading', { name: 'Yara Haddad' })).toBeVisible();
+  await expectAccessible(page);
+  await page.evaluate(() => window.mcpHost?.setTheme('dark'));
+  await expect(card.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expectAccessible(page);
   expect(await stored(page)).toEqual(NOTHING);
   expect(requests).toEqual([]);
 });

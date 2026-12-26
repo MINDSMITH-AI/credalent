@@ -1,16 +1,15 @@
 import { forbidden, notFound } from 'next/navigation';
-import { cache } from 'react';
-import { loadCompare } from '@/features/compare/services/loadCompare.ts';
+import { loadCompare, loadCompareAccess } from '@/features/compare/services/loadCompare.ts';
 import { jobPageMetadata } from '../metadata.ts';
 import { CompareClient } from './CompareClient.tsx';
 import { CompareTradeoffs } from './CompareTradeoffs.tsx';
 
 // "Compare · {job}", never the people compared: the title reaches the browser's history (AGENTS.md 1.2).
-const compareOnce = cache(loadCompare);
-// A 404 is decided here too, from the page's cached read: Next keeps this title over the not-found page's own otherwise.
+// A 404 is decided here too: Next keeps this title over the not-found page's own otherwise. Never from loadCompare: Next
+// runs this for every prefetched "Compare" link (AIV-P1-709).
 export const generateMetadata = async (props: PageProps<'/app/jobs/[jobId]/compare'>) => {
   const [{ jobId }, { ids }] = await Promise.all([props.params, props.searchParams]);
-  if ((await compareOnce(jobId, ids)) === 'notFound') notFound();
+  if ((await loadCompareAccess(jobId, ids)) === 'notFound') notFound();
   return jobPageMetadata('compare')(props);
 };
 
@@ -22,7 +21,7 @@ export const generateMetadata = async (props: PageProps<'/app/jobs/[jobId]/compa
 // already answers 403 for an ungranted job before anything streams.)
 export default async function ComparePage({ params, searchParams }: PageProps<'/app/jobs/[jobId]/compare'>) {
   const { jobId } = await params;
-  const compare = await compareOnce(jobId, (await searchParams)['ids']);
+  const compare = await loadCompare(jobId, (await searchParams)['ids']);
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!compare) return null;
   if (compare === 'forbidden') forbidden();

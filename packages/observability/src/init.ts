@@ -1,4 +1,5 @@
 import { useAzureMonitor } from '@azure/monitor-opentelemetry';
+import { createRequire } from 'node:module';
 import { redactingLogRecordProcessor, redactingSpanProcessor } from './redact.ts';
 
 /**
@@ -11,6 +12,10 @@ export function samplingRatio(value: string | undefined): number {
   if (value.trim() === '' || !(ratio > 0 && ratio <= 1)) throw new Error('TELEMETRY_SAMPLING_RATIO must be in (0, 1]');
   return ratio;
 }
+
+// The platform's probes (infra/modules/web.bicep) and the availability test. Stored, they filled the daily log cap
+// (AIV-P1-261). An ignored request runs with tracing suppressed, so the spans Next starts inside it are not recorded either.
+const PROBE = /^\/api\/(health|ready)\/?(\?|$)/;
 
 /**
  * Exports traces, metrics and logs to Application Insights with the Azure Monitor OpenTelemetry distro. No connection
@@ -25,6 +30,8 @@ export function initTelemetry(service: 'web' | 'worker', connectionString: strin
   // shortcut: the distro still polls settings.sdk.monitor.azure.com for its config; no switch exists in 1.20.1, recheck on upgrade
   process.env['APPLICATION_INSIGHTS_NO_STATSBEAT'] ??= 'true';
   process.env['APPLICATIONINSIGHTS_STATSBEAT_DISABLED'] ??= 'true';
+  // A variable, not a literal: the distro's type names only `enabled`, and passes the rest to the HTTP instrumentation.
+  const http = { enabled: true, ignoreIncomingRequestHook: (req: { url?: string }) => PROBE.test(req.url ?? '') };
   useAzureMonitor({
     azureMonitorExporterOptions: { connectionString },
     // A fixed ratio (the distro's default is a 5-per-second rate limit); each kept item carries its itemCount, which
@@ -33,7 +40,12 @@ export function initTelemetry(service: 'web' | 'worker', connectionString: strin
     tracesPerSecond: 0,
     // Live Metrics reads spans before the processors below run; off, so nothing reaches Azure unredacted.
     enableLiveMetrics: false,
+    instrumentationOptions: { http },
     spanProcessors: [redactingSpanProcessor],
     logRecordProcessors: [redactingLogRecordProcessor],
   });
+  // The HTTP instrumentation attaches when `http` is next required, and Next's server required it before this ran:
+  // require it here, so the probe filter never depends on some later caller doing so. Web only: attaching it in the
+  // worker could start recording the worker's own probes.
+  if (service === 'web') createRequire(import.meta.url)('node:http');
 }

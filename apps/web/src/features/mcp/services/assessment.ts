@@ -9,7 +9,7 @@ import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
-import { mcpOrigin as origin, mcpTool } from '@/server/mcp';
+import { mcpOrigin as origin, mcpTool, noAudit } from '@/server/mcp';
 import { workspaceTimeZone } from '@/server/workspace';
 import {
   getCandidateEvidenceInput,
@@ -188,8 +188,7 @@ export const getJobProgress = mcpTool(
     input: getJobProgressInput,
     output: getJobProgressOutput,
     annotations: { readOnlyHint: true, openWorldHint: false },
-    // Counts only, no candidate data.
-    audit: null,
+    audit: noAudit('Counts only, no candidate data.'),
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
   },
 );

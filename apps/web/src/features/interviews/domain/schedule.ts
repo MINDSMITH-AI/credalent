@@ -1,4 +1,4 @@
-import { MEETING_URL_MAX, PANEL_MAX } from '@credalent/interviews';
+import { KEPT_CLASHES_MAX, MEETING_URL_MAX, PANEL_MAX } from '@credalent/interviews';
 import { z } from 'zod';
 import type { PickedTime } from './calendar.ts';
 import type { InterviewRow } from './interviews.ts';
@@ -18,6 +18,11 @@ export type InterviewerOption = { value: string; label: string; jobIds: string[]
 export const interviewersFor = (options: InterviewerOption[], jobId: string | undefined) =>
   options.filter((option) => !!jobId && option.jobIds.includes(jobId));
 
+/** The clashes the warning showed and the person chose to keep (AIV-P1-313); the server warns again of any other. */
+const keepClashes = z
+  .array(z.strictObject({ interviewerUserId: z.uuid(), at: z.iso.datetime() }))
+  .max(KEPT_CLASHES_MAX);
+
 /** What the dialog posts; the time is the UTC instant of the date and time the person chose in their time zone. */
 export const scheduleSchema = z.strictObject({
   interviewId: z.uuid(),
@@ -27,7 +32,7 @@ export const scheduleSchema = z.strictObject({
   panel: z.array(z.uuid()).max(PANEL_MAX).optional(),
   /** Guests invited to the job who have not accepted yet: they join the round when they do (AIV-P1-486). */
   pendingGuests: z.array(z.uuid()).max(PANEL_MAX).optional(),
-  keepClash: z.boolean(),
+  keepClashes,
   /** The call's link (AIV-P1-197); the interviews module's meetingUrlSchema decides. One past the bound so it refuses. */
   meetingUrl: z
     .string()
@@ -42,7 +47,7 @@ export const rescheduleSchema = z.strictObject({
   interviewId: z.uuid(),
   from: z.iso.datetime(),
   scheduledAt: z.iso.datetime(),
-  keepClash: z.boolean(),
+  keepClashes,
 });
 
 export type ScheduleError =
@@ -58,7 +63,7 @@ export type ScheduleError =
   | 'started'
   | 'movedMeanwhile'
   | 'sameTime';
-export type Clash = { interviewerUserId: string; at: string };
+export type Clash = z.infer<typeof keepClashes>[number];
 export type ScheduleResult =
   | { ok: true }
   /** `interviewerUserId`: on a move, which of the round's interviewers is not on the job. */
@@ -136,8 +141,8 @@ export type ScheduleView = {
   /** Each clashing interviewer and the time of their other interview (ISO), while the clash warning shows. */
   clashes: Clash[];
   pending: boolean;
-  /** Posts the dialog; `keepClash` after the person chose "Keep this time". */
-  onSave: (keepClash?: boolean) => Promise<void>;
+  /** Posts the dialog; `keep` after the person chose "Keep this time". */
+  onSave: (keep?: boolean) => Promise<void>;
   /** A schedule or a move saved since the page loaded, or its invitation `sent`: the success line shows. */
   done: 'scheduled' | 'moved' | 'sent' | 'linked' | null;
   /** How many interviewers the open dialog books or moves, or the last one did: each is emailed. */

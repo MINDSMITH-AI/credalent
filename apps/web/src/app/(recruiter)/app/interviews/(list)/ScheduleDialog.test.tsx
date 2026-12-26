@@ -188,10 +188,12 @@ describe('Schedule dialog', () => {
       interviewerUserId: LINA,
       panel: [],
       pendingGuests: [],
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(schedule).toHaveBeenLastCalledWith(expect.objectContaining({ keepClash: true }));
+    expect(schedule).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keepClashes: [{ interviewerUserId: LINA, at: '2099-11-21T07:00:00.000Z' }] }),
+    );
     // Where email is off the saved time opens the link preview (AIV-P1-307); "Not now" creates nothing.
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -330,7 +332,7 @@ describe('Reschedule', () => {
       interviewId: daniel.id,
       from: '2099-11-20T10:00:00.000Z',
       scheduledAt: '2099-11-23T07:00:00.000Z',
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('Rescheduled.')).toBeTruthy();
@@ -364,9 +366,32 @@ describe('Reschedule', () => {
     expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00 Gulf time).');
     expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30 Gulf time).');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(dialog.textContent).toContain(
+    // Scenario: One message at a time (AIV-P1-313): the refusal takes the place of the clash warning.
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    expect(within(dialog).getByRole('alert').textContent).toBe(
       'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
     );
+  });
+
+  it('a clash that appears before the answer is warned of too, and the next "Keep this time" keeps both (AIV-P1-313)', async () => {
+    const linas = { interviewerUserId: LINA, at: '2099-11-23T07:00:00.000Z' };
+    const others = { interviewerUserId: '0190d4a2-0000-7000-8000-0000000022bb', at: '2099-11-23T07:30:00.000Z' };
+    const move = vi
+      .fn<(input: unknown) => Promise<ScheduleResult>>()
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas] })
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas, others] })
+      .mockResolvedValueOnce({ ok: true });
+    const dialog = await open(move);
+    await save(dialog);
+    const keep = () => userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
+    await keep();
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Lina Haddad .*An interviewer /);
+    await keep();
+    expect(move.mock.calls.map(([posted]) => (posted as { keepClashes: unknown }).keepClashes)).toEqual([
+      [],
+      [linas],
+      [linas, others],
+    ]);
   });
 
   it('then offers the invitation, saying one already sent shows the old time; "Not now" sends nothing', async () => {
