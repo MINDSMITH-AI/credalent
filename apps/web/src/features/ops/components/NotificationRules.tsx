@@ -4,7 +4,7 @@
 //   decision was made" is "Good to know", and only a limit that exists is named.
 // - "AI limit is 80% used" is not built: it reads "Not yet available".
 // - The tabs are links to the two pages. A locked rule reads "Cannot be turned off"; only an Owner or Admin changes one.
-// - A switch is a labelled checkbox. Edited words change the title people read in the app; emails keep their own words.
+// - A switch is a checkbox with "On" or "Off" beside it (@credalent/ui has no switch). Edited words change the title people read in the app; emails keep their own words.
 import { useTranslations } from '@credalent/i18n/react';
 import { fillWords, NOTIFICATION_KINDS, RULE_GROUPS, RULE_KEYS, ruleAt, WORDS_MAX } from '@credalent/notifications';
 import {
@@ -65,7 +65,13 @@ function On({ row }: { row: Row }) {
     );
   return (
     <Checkbox
-      label={<span className="sr-only">{t(`rule.${row.key}.name`)}</span>}
+      // The word seen first, then which rule it switches.
+      label={
+        <span className="min-w-6">
+          {t(row.enabled ? 'isOn' : 'isOff')}
+          <span className="sr-only">{t('ofRule', { rule: t(`rule.${row.key}.name`) })}</span>
+        </span>
+      }
       checked={row.enabled}
       disabled={row.actions.busy || !row.mayChange}
       onChange={(e) => row.actions.onSwitch(row, e.target.checked)}
@@ -86,7 +92,7 @@ function Actions({ row }: { row: Row }) {
 const cells: (Omit<DataTableColumn<Row>, 'header'> & {
   id: 'when' | 'tell' | 'kind' | 'limit' | 'on';
 })[] = [
-  { id: 'when', cell: (row) => <Name row={row} /> },
+  { id: 'when', nowrap: true, cell: (row) => <Name row={row} /> },
   { id: 'tell', nowrap: true, cell: (row) => <Tell row={row} /> },
   { id: 'kind', nowrap: true, cell: (row) => <Kind row={row} /> },
   { id: 'limit', cell: (row) => <Limit row={row} /> },
@@ -125,6 +131,7 @@ export function NotificationRules({ rules, mayChange, actions }: Props) {
           <DataTable
             caption={t(`group.${group}`)}
             columns={columns}
+            plainRows
             rows={RULE_KEYS.filter((key) => ruleAt(key).group === group).flatMap((key) => byKey.get(key) ?? [])}
             getRowId={(row) => row.key}
             emptyMessage={t('none')}

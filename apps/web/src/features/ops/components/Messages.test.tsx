@@ -281,6 +281,10 @@ describe('the automatic messages', () => {
   it('switches a rule by keyboard, and gives a locked or unbuilt one no switch', async () => {
     const actions = ruleActions();
     const { container } = show(<NotificationRules rules={rules} mayChange actions={actions} />);
+    // Each says its state in a word, then its rule.
+    expect(screen.getAllByRole('checkbox', { name: /^(On|Off): \S/ })).toHaveLength(
+      screen.getAllByRole('checkbox').length,
+    );
     const switches = screen.getAllByRole('checkbox');
     (switches[0] as HTMLElement).focus();
     await userEvent.keyboard(' ');

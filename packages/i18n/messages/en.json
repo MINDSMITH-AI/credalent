@@ -4729,7 +4729,10 @@
             "limit": "Once a day"
           }
         },
-        "readOnly": "Only an Owner or Admin changes these."
+        "readOnly": "Only an Owner or Admin changes these.",
+        "ofRule": ": {rule}",
+        "isOn": "On",
+        "isOff": "Off"
       },
       "tabs": {
         "label": "Notifications",
