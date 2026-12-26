@@ -4224,7 +4224,7 @@
         "description": "Started {at, date, fullDate} {at, time, clock} {zone}",
         "requests": "Requests",
         "none": "No requests yet. Add one from its page.",
-        "row": "{number} · {company}",
+        "columns": { "number": "Number", "request": "Request", "from": "From", "state": "Status" },
         "answerTitle": "Answer everyone",
         "answer": "Your answer",
         "answerHelp": "Each request gets it as a reply from the team, and waits for them.",

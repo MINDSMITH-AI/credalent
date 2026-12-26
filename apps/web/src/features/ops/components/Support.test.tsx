@@ -413,6 +413,30 @@ describe('a known problem', () => {
     expect(actions.groupRequest).toHaveBeenLastCalledWith({ requestId: detail().id, problemId: PROBLEM });
   });
 
+  it('the requests are a table, ten a page, and a candidate’s names nobody', async () => {
+    const user = userEvent.setup();
+    const [first, second] = grouped.requests as [
+      SupportProblemDetail['requests'][number],
+      SupportProblemDetail['requests'][number],
+    ];
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...second, id: `r${i}`, number: `CR-20${i}` }));
+    show(
+      <ProblemClient
+        problem={{
+          ...grouped,
+          requests: [{ ...first, title: null, company: null, candidate: '551' }, second, ...many],
+        }}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Requests' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(lines).toHaveLength(10);
+    expect(lines[0]?.textContent).toBe('CR-1001RemovedCandidate, ending …551Received');
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(within(screen.getByRole('table', { name: 'Requests' })).getAllByRole('row')).toHaveLength(2);
+  });
+
   // SAFETY: mutation check: made "Answer all" call onAnswer without the preview -> this test failed
   it('"Answer all 2" previews both numbers and the text, and sends only on confirm, by keyboard', async () => {
     const user = userEvent.setup();
