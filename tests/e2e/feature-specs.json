@@ -51,6 +51,7 @@
   "live-task": ["live-"],
   "marketing-home": ["website"],
   "mcp": ["mcp-"],
+  "mcp-confirm": ["mcp-"],
   "mcp-widgets": ["mcp-"],
   "members": ["invite-"],
   "message-candidates": ["message-candidates"],

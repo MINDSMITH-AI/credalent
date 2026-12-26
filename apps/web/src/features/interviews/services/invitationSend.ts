@@ -91,13 +91,13 @@ export function invitationData(
 
 /**
  * Queues the candidate's invitation for the slot, replying to the member, with the signed delete-data link, and audits
- * it last; `connector` names the assistant it came through (`via: connector`). Only from a person's confirm of its
- * preview (AGENTS.md 1.5). This slot's invitation already queued fails on `message_interview_invitation_key`.
+ * it last; `connector` names the assistant it came through (`via: connector`) and how it was confirmed, the note. Only
+ * from a person's confirm of its preview (AGENTS.md 1.5). This slot's invitation already queued fails on `message_interview_invitation_key`.
  */
 export async function sendInvitation(
   ctx: WorkspaceContext,
   { interviewId, scheduledAt }: { interviewId: string; scheduledAt: string },
-  connector?: { client: string; tool: string },
+  connector?: { client: string; tool: string; reason: string },
 ): Promise<void> {
   const { email, interview, at, job, to, interviewer, row } = await invitationFor(ctx, interviewId, scheduledAt);
   // The candidate's interview page link (AIV-P1-199): made here, so it opens when the invitation goes out and replaces
@@ -124,7 +124,10 @@ export async function sendInvitation(
     {
       action: 'interview.invitation_sent',
       subject: { type: 'interview', id: interview.id },
-      ...(connector && { after: { via: 'connector', client: connector.client, tool: connector.tool } }),
+      ...(connector && {
+        note: connector.reason,
+        after: { via: 'connector', client: connector.client, tool: connector.tool },
+      }),
     },
   );
 }

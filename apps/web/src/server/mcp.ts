@@ -2,13 +2,14 @@ import 'server-only';
 import { auditReasonSchema, type Subject, type Values } from '@credalent/audit';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { JobClosedError } from '@credalent/jobs';
-import { annotateSpan, log, withSpan, type ListedValue } from '@credalent/observability';
+import { annotateSpan, LISTED, log, withSpan, type ListedValue } from '@credalent/observability';
 import {
   ForbiddenError,
   WorkspacePausedError,
   type Action,
   type JobResource,
   type MyWorkspace,
+  type PreparedConfirmation,
   type WorkspaceContext,
 } from '@credalent/workspaces';
 import type { Scope } from '@credalent/identity';
@@ -18,6 +19,7 @@ import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/
 import { z as zod, type z } from 'zod';
 import { firstRun, firstRunText, type FirstRun } from '@/features/mcp/domain/firstRun';
 import { clientOf, type McpClient } from '@/features/mcp/domain/tools';
+import { confirmPath } from '@/features/mcp-confirm/domain/confirmPath';
 import type { FeatureLock } from '@/features/shell/domain/featureLock';
 import { env } from './env';
 import { featureLock } from './features';
@@ -58,6 +60,21 @@ type ToolConfig = {
 export type NoAudit = { readonly noAudit: string };
 export const noAudit = (reason: string): NoAudit => ({ noAudit: reason });
 
+/**
+ * A prepared change on its confirm page (AIV-P1-548): the preview to confirm, the change made at the click, or a preview
+ * that expired, was used or no longer matches what it showed.
+ */
+export type PersonStep = { client: McpClient } & (
+  { status: 'ready' | 'done'; tool: ToolName; summary: string } | { status: 'stale' }
+);
+/** Shows (`click` false) or applies one prepared change of a person-confirmed tool, in the member's own context. */
+type ByPerson = (
+  ctx: WorkspaceContext,
+  id: string,
+  prepared: PreparedConfirmation,
+  click: boolean,
+) => Promise<PersonStep>;
+
 // A class with a private member, so the endpoint takes only tools built by `mcpTool` or `mcpSessionTool`, never a
 // hand-made object.
 class Tool {
@@ -65,16 +82,20 @@ class Tool {
   readonly config: Omit<ToolConfig, 'description'>;
   /** Why the tool writes no entry of its own (a write tool: none for its preview); null when it is audited. */
   readonly noAudit: string | null;
+  /** What the confirm page runs, for a write only a person confirms; null for every other tool (AIV-P1-548). */
+  readonly byPerson: ByPerson | null;
   readonly #call: (caller: Caller, args: unknown) => Promise<CallToolResult>;
   constructor(
     name: ToolName,
     config: Omit<ToolConfig, 'description'>,
     call: (caller: Caller, args: unknown) => Promise<CallToolResult>,
     why: string | null,
+    byPerson: ByPerson | null = null,
   ) {
     this.name = name;
     this.config = config;
     this.noAudit = why;
+    this.byPerson = byPerson;
     this.#call = call;
   }
   call(caller: Caller, args: unknown): Promise<CallToolResult> {
@@ -107,6 +128,9 @@ const refusal = async (
 
 /** The public origin links in the chat start with; the endpoint answers 404 without one (`mcpEndpoint`). */
 export const mcpOrigin = () => oauthServer()?.issuer ?? '';
+
+/** The Credalent page where the member confirms a prepared change: an opaque id only, never who or what (AIV-P1-548). */
+const confirmLink = (id: string) => `${mcpOrigin()}${confirmPath(id)}`;
 
 /**
  * Thrown before a workspace tool runs when the first run stops it (AIV-P1-245): no workspace, several and none chosen on
@@ -334,11 +358,15 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
 
 /**
  * Declares a write tool (AIV-P1-230, ADR-021 point 3): `mcpTool`'s policy, then preview-then-confirm. Called without
- * `confirmationId`, `preview` validates and changes nothing; the result adds "Nothing changes until you confirm." and a
- * confirmationId recorded for this member, tool and input, valid 10 minutes. Called again with the same input and that
- * id, `apply` makes the change once, the id used in the change's transaction; any other id, or other input, is refused
- * with "This preview has expired or changed. Ask me to prepare it again." and nothing changes. A host's own confirm
- * prompt is an extra, not the control. `output` names `confirmationId` (optional) for the preview's result.
+ * `confirmationId`, `preview` validates and changes nothing; the result adds a confirmationId recorded for this member,
+ * tool and input, valid 10 minutes, and says who confirms. `output` names `confirmationId` (optional) for that result.
+ * Any other id, or other input, is refused with "This preview has expired or changed. Ask me to prepare it again." and
+ * nothing changes. `confirmedBy` says who confirms a matching one:
+ * - `model`: a second call with the same input and the id; `apply` makes the change once, the id used in its
+ *   transaction. Only for a change to Credalent's own records; the host's own prompt is an extra, not the control.
+ * - `person` (AIV-P1-548, ADR-021 point 3c): anything that contacts or moves a candidate. The preview links to
+ *   Credalent's confirm page and the validated input is stored for it; the member's click there, on their session,
+ *   which no assistant holds, runs `apply` (`personStep`). The second call never applies and never uses the id up.
  */
 export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
   action: Action,
@@ -348,7 +376,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       input: z.output<I>,
       client: McpClient,
     ) => Promise<z.input<O> & { summary: string }>;
-    apply: (ctx: WorkspaceContext, input: z.output<I>, client: McpClient) => Promise<z.input<O>>;
+    apply: (ctx: WorkspaceContext, input: z.output<I>, client: McpClient) => Promise<z.input<O> & { summary: string }>;
   },
   options: {
     name: ToolName;
@@ -362,8 +390,8 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
      * Credalent meanwhile makes the confirm "expired or changed" and nothing happens (AIV-P1-236, AIV-P1-248).
      */
     confirms?: (input: z.output<I>, ctx: WorkspaceContext) => unknown;
-    /** The line the preview ends with, when "Nothing changes" undersells it: an email is what waits (AIV-P1-248). */
-    confirmLine?: 'mcp.confirm.nothingSent';
+    /** Who confirms: required, so a new write tool cannot leave a candidate's change to the model by omission. */
+    confirmedBy: 'model' | 'person';
     /** As `mcpTool`'s: the stored record's job, for a job-scoped write (AIV-P1-232). */
     resource?: (ctx: WorkspaceContext, input: z.output<I>) => Promise<JobResource>;
     /**
@@ -375,13 +403,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       ((ctx: WorkspaceContext, input: z.output<I>) => Promise<{ subject: Subject; after?: Values }>) | NoAudit;
   },
 ): Tool {
-  const {
-    confirms = (parsed: z.output<I>) => parsed,
-    previewAudit,
-    confirmLine = 'mcp.confirm.nothingChanges',
-    resource,
-    ...rest
-  } = options;
+  const { confirms = (parsed: z.output<I>) => parsed, previewAudit, confirmedBy, resource, ...rest } = options;
   const input = options.input.extend({ confirmationId: zod.uuid().optional() });
   const write = mcpTool(
     action,
@@ -392,7 +414,12 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       if (!confirmationId) {
         const shown = await steps.preview(ctx, parsed, client);
         const t = await getTranslations(defaultLocale, defaultTimeZone);
-        const prepared = await getWorkspaces().prepareConfirmation(ctx, options.name, await confirms(parsed, ctx));
+        const prepared = await getWorkspaces().prepareConfirmation(
+          ctx,
+          options.name,
+          await confirms(parsed, ctx),
+          confirmedBy === 'person' ? { client, fields } : undefined,
+        );
         // A preview returns the candidate's name to the chat, so it is audited too (ADR-021 point 5): the tool, the
         // client and what it is about, as the last statement before commit. A failed entry fails the call.
         // SAFETY: see "a preview whose entry cannot be written fails" in features/mcp/services/uploads.test.ts.
@@ -408,7 +435,19 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
             },
           );
         }
-        return { ...shown, summary: `${shown.summary}\n${t(confirmLine)}`, confirmationId: prepared };
+        const line =
+          confirmedBy === 'person'
+            ? t('mcp.confirm.inCredalent', { link: confirmLink(prepared) })
+            : t('mcp.confirm.nothingChanges');
+        return { ...shown, summary: `${shown.summary}\n${line}`, confirmationId: prepared };
+      }
+      // SAFETY: AIV-P1-548, the model never applies a change that contacts or moves a candidate, and leaves the
+      // confirmation unused for the person: see "The assistant alone cannot confirm" in features/mcp/services tests.
+      if (confirmedBy === 'person') {
+        const own = await getWorkspaces().readConfirmation(ctx, confirmationId);
+        if (!own?.open || own.tool !== options.name || !own.matches(await confirms(parsed, ctx)))
+          throw new Unconfirmed();
+        throw new McpRefusal('mcp.confirm.onlyYou', { link: confirmLink(confirmationId) });
       }
       // SAFETY: see "A confirmation that does not match changes nothing" in features/mcp/services/createJobDraft.test.ts.
       if (!(await getWorkspaces().useConfirmation(ctx, confirmationId, options.name, await confirms(parsed, ctx))))
@@ -424,13 +463,55 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
       ...(resource && { resource: (ctx, args) => resource(ctx, args as z.output<I>) }),
     },
   );
+  const byPerson: ByPerson = async (ctx, id, prepared, click) => {
+    const client = zod.enum(LISTED['credalent.mcp.client']).parse(prepared.client);
+    const stale = { status: 'stale', client } as const;
+    if (!prepared.open) return stale;
+    const parsed = options.input.parse(prepared.fields) as z.output<I>;
+    // SAFETY: the member's role and the stored record's job as they are now, not as they were at the preview.
+    await getWorkspaces().authorize(ctx, action, await resource?.(ctx, parsed));
+    // As for a tool call: an admin who turned ChatGPT and Claude off, or a plan without them, stops what they prepared.
+    if (!(await getWorkspaces().getSettings(ctx)).connectorEnabled || (await featureLock(ctx, 'api.connector')))
+      return stale;
+    const bound = await confirms(parsed, ctx);
+    if (!prepared.matches(bound)) return stale;
+    if (!click)
+      return {
+        status: 'ready',
+        client,
+        tool: options.name,
+        summary: (await steps.preview(ctx, parsed, client)).summary,
+      };
+    // SAFETY: used in the change's transaction, so of two clicks one applies and a change that fails leaves it unused.
+    if (!(await getWorkspaces().useConfirmation(ctx, id, options.name, bound))) return stale;
+    return { status: 'done', client, tool: options.name, summary: (await steps.apply(ctx, parsed, client)).summary };
+  };
   // The tool's own audit choice is the preview's.
   return new Tool(
     write.name,
     write.config,
     (caller, args) => write.call(caller, args),
     typeof previewAudit === 'function' ? null : previewAudit.noAudit,
+    confirmedBy === 'person' ? byPerson : null,
   );
+}
+
+/**
+ * The confirm page's one entry to a prepared change (AIV-P1-548), in the signed-in member's active workspace: shows it, or
+ * with `click` applies it once. Null when the member has no such confirmation there, whoever else's it is. Throws
+ * `ForbiddenError` when they may no longer make the change and `McpRefusal` when the tool refuses it.
+ */
+// shortcut: looked up in the active workspace only, as the CV upload link is (AIV-P1-231): a member whose grant is bound to
+// another of their workspaces switches there first; look through their memberships if recruiters meet this.
+export async function personStep(
+  tools: readonly Tool[],
+  ctx: WorkspaceContext,
+  id: string,
+  click: boolean,
+): Promise<PersonStep | null> {
+  const prepared = await getWorkspaces().readConfirmation(ctx, id);
+  const byPerson = prepared && tools.find((tool) => tool.name === prepared.tool)?.byPerson;
+  return byPerson ? byPerson(ctx, id, prepared, click) : null;
 }
 
 /**

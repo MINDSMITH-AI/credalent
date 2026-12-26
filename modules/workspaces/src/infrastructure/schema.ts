@@ -19,7 +19,13 @@ import {
 } from 'drizzle-orm/pg-core';
 import { ACCENTS } from '../domain/branding.ts';
 import { INVITATION_CHANNELS } from '../domain/invitation.ts';
-import { MEMBER_STATUSES, ROLES, WORKSPACE_STATUSES, WORKSPACE_TYPES } from '../domain/workspace.ts';
+import {
+  MEMBER_STATUSES,
+  ROLES,
+  WORKSPACE_STATUSES,
+  WORKSPACE_TYPES,
+  type PreparedInput,
+} from '../domain/workspace.ts';
 
 export const workspaces = pgSchema('workspaces');
 
@@ -283,9 +289,10 @@ export const branding = workspaces
   .enableRLS();
 
 // A write tool's preview awaiting its confirm call (AIV-P1-230, ADR-021 point 3): the member, the tool and a hash of the
-// validated input, never the input itself. Used once, within 10 minutes; `used_at` is set in the change's transaction.
-// shortcut: used and expired rows are kept (a few bytes each, deleted with the workspace); prune them in a scheduled job
-// when a workspace holds more than a few thousand.
+// validated input. Used once, within 10 minutes; `used_at` is set in the change's transaction.
+// shortcut: used and expired rows are kept (deleted with the workspace); a used one's input keeps only the assistant's
+// name, but one never confirmed keeps the recruiter's typed reason until the person is erased. Prune expired rows in a
+// scheduled job when a retention rule needs it or a workspace holds more than a few thousand.
 export const connectorConfirmation = workspaces
   .table(
     'connector_confirmations',
@@ -298,6 +305,9 @@ export const connectorConfirmation = workspaces
       userId: uuid('user_id').notNull(),
       tool: text().notNull(),
       inputHash: text('input_hash').notNull(),
+      // Only for a tool a person confirms in Credalent (AIV-P1-548), which applies it from here: the assistant and the
+      // tool's validated fields. Opaque ids and what the recruiter typed, never candidate data; erased with the person.
+      input: jsonb().$type<PreparedInput>(),
       expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
       usedAt: timestamp('used_at', { withTimezone: true }),
     },

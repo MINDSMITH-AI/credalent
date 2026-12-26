@@ -14,6 +14,7 @@ import * as requestEvidenceTools from '@/features/mcp/services/requestEvidence';
 import * as uploadTools from '@/features/mcp/services/uploads';
 import * as whoamiTools from '@/features/mcp/services/whoami';
 import * as workspaceTools from '@/features/mcp/services/workspaces';
+import { personTools } from '@/features/mcp';
 import { POST } from '../app/api/mcp/route';
 import { mcpEndpoint, mcpTool, noAudit } from './mcp';
 
@@ -346,6 +347,42 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     const choose = tools.find((tool) => tool.name === 'choose_for_interview')?.inputSchema.properties;
     expect(choose).toMatchObject({ candidateId: { type: 'string' } });
     expect(Object.values(choose ?? {}).some((field: { type?: string }) => field.type === 'array')).toBe(false);
+  });
+
+  // AIV-P1-548, ADR-021 point 3 and 3c.
+  // SAFETY: mutation check: put destructiveHint false back on request_evidence -> this test failed
+  it('declares each write tool’s hints: destructive where it contacts or moves a candidate', async () => {
+    const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
+    const { tools } = (
+      (await response.json()) as {
+        result: { tools: { name: string; annotations: object; inputSchema: { properties: object } }[] };
+      }
+    ).result;
+    const writes = tools.filter((tool) => 'confirmationId' in tool.inputSchema.properties);
+    expect(Object.fromEntries(writes.map((tool) => [tool.name, tool.annotations]))).toEqual(
+      Object.fromEntries(
+        [
+          ['create_job_draft', false],
+          ['add_cvs_from_chat', false],
+          ['schedule_interview', false],
+          ['request_evidence', true],
+          ['choose_for_interview', true],
+          ['send_interview_invitation', true],
+        ].map(([name, destructiveHint]) => [name, expect.objectContaining({ readOnlyHint: false, destructiveHint })]),
+      ),
+    );
+  });
+
+  it('the confirm page serves exactly the tools a person confirms', () => {
+    const confirmed = [interviewTools, jobTools, requestEvidenceTools, uploadTools]
+      .flatMap((module) => Object.values(module))
+      .filter((tool) => tool.byPerson !== null);
+    expect(personTools.map((tool) => tool.name).toSorted()).toEqual(confirmed.map((tool) => tool.name).toSorted());
+    expect(confirmed.map((tool) => tool.name).toSorted()).toEqual([
+      'choose_for_interview',
+      'request_evidence',
+      'send_interview_invitation',
+    ]);
   });
 
   it('is listed with its description and as read-only', async () => {
