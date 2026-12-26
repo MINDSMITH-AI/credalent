@@ -33,7 +33,8 @@ import {
   type SupportResult,
 } from '../domain/support.ts';
 
-// Every change on /ops/support (AIV-P2-187, AIV-P2-188). Operators only: anyone else gets a 403 and nothing changes.
+// Every change on /ops/support (AIV-P2-187, AIV-P2-188). Only operators whose role answers
+// support (ADR-029 point 6): anyone else gets a 403 and nothing changes.
 // The operator comes from the session, never from the caller, and every input is checked here again.
 
 /**
@@ -55,7 +56,7 @@ async function change(work: () => Promise<SupportResult | void>): Promise<Suppor
 }
 
 export async function takeRequest(requestId: string): Promise<SupportResult & { takenBy?: string | null }> {
-  await platformOperator();
+  await platformOperator('support.answer');
   let takenBy: string | null | undefined;
   const result = await change(async () => {
     const outcome = await takeSupportRequest(z.uuid().parse(requestId));
@@ -65,7 +66,7 @@ export async function takeRequest(requestId: string): Promise<SupportResult & { 
 }
 
 export async function assignRequest(input: z.infer<typeof assignSchema>): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   return change(async () => {
     const { requestId, assigneeUserId } = assignSchema.parse(input);
     if (!(await assignSupportRequest(requestId, assigneeUserId))) return { error: 'not_operator' };
@@ -74,65 +75,65 @@ export async function assignRequest(input: z.infer<typeof assignSchema>): Promis
 }
 
 export async function createCustomerRequest(input: CustomerRequest): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = customerRequestSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => createSupportRequestFor(parsed.data));
 }
 
 export async function sendReply(requestId: string, input: z.infer<typeof teamReplySchema>): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = teamReplySchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => replyToSupportRequest(requestId, parsed.data));
 }
 
 export async function saveNote(requestId: string, input: z.infer<typeof messageSchema>): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = messageSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => noteOnSupportRequest(requestId, parsed.data));
 }
 
 export async function markSolved(requestId: string): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   return change(() => solveSupportRequest(requestId));
 }
 
 export async function saveAnswer(input: z.infer<typeof savedAnswerSchema>): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = savedAnswerSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => saveSupportAnswer(parsed.data));
 }
 
 export async function removeAnswer(answerId: string): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   return change(() => removeSupportAnswer(answerId));
 }
 
 /** The workspaces to choose from, read when "New request for a customer" opens. */
 export async function listCustomerWorkspaces(): Promise<{ id: string; name: string }[]> {
-  await platformOperator();
+  await platformOperator('support.answer');
   return supportWorkspaces();
 }
 
 export async function openProblem(input: ProblemInput): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = problemInputSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => openSupportProblem(parsed.data));
 }
 
 export async function groupRequest(input: z.infer<typeof groupSchema>): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = groupSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   return change(() => groupSupportRequest(parsed.data.requestId, parsed.data.problemId));
 }
 
 export async function answerProblem(input: AnswerProblemInput): Promise<AnswerResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const parsed = answerProblemSchema.safeParse(input);
   if (!parsed.success) return { error: 'invalid_input' };
   const { problemId, ...answer } = parsed.data;
@@ -144,7 +145,7 @@ export async function answerProblem(input: AnswerProblemInput): Promise<AnswerRe
 }
 
 export async function fixProblem(problemId: string): Promise<SupportResult> {
-  await platformOperator();
+  await platformOperator('support.answer');
   return change(async () => {
     const { failed } = await fixSupportProblem(z.uuid().parse(problemId));
     // Some followers are not told yet: the page is read again and offers to tell the rest.

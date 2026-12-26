@@ -53,6 +53,7 @@ import type {
 } from '@credalent/jobs';
 import { catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
 import { log } from '@credalent/observability';
+import { operatorMay, type OperatorAction as OperatorPermission, type OperatorRole } from '@credalent/ops';
 import {
   createCatalogueEditor,
   createCatalogueUsage,
@@ -94,6 +95,7 @@ import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
+import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
@@ -101,6 +103,7 @@ import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
+import { getOperatorTeam } from './operatorTeam';
 import { supportAnswerEmail } from './supportAnswerEmail';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
@@ -109,38 +112,44 @@ import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getWorkspaces } from './workspace';
 
-// The platformOperator policy (AIV-P2-035, ADR-012): the operator console at /ops is for the people who run Credalent,
-// named in PLATFORM_OPERATOR_EMAILS. It is not a workspace role and grants nothing inside any workspace.
+// The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
+// the people who run Credalent, each with one role: the Owners named in PLATFORM_OPERATOR_EMAILS and the team in
+// ops.operator. It is not a workspace role and grants nothing inside any workspace.
 
 /**
- * Whether the identity user's stored email (verified and lower-case, ADR-009 point 4) is a configured operator. Read on
- * every call, never cached in the session, so an email removed from the list stops working on the next request.
+ * Whether the identity user's stored email (verified and lower-case, ADR-009 point 4) is on the operator team now. Read
+ * on every call, never cached in the session, so a paused, ended or removed operator stops on the next request.
  */
 export async function isPlatformOperator(userId: string): Promise<boolean> {
   return (await operatorUser(userId)) !== null;
 }
 
-/** The identity user when they are a configured operator, else null: one read serves the check and the shell. */
+/** The identity user with their operator role when they are on the team now, else null. */
 async function operatorUser(userId: string) {
-  const operators = env().platformOperators;
   // No list, an empty list or an invalid one: nobody is an operator (fails closed), and no database read is needed.
-  if (operators.size === 0) return null;
+  if (env().platformOperators.size === 0) return null;
   const user = await getIdentity().getUser(userId);
-  return user !== null && operators.has(user.email) ? user : null;
+  const role = user && (await getOperatorTeam().roleOf(user.email));
+  return role ? { user, role } : null;
+}
+
+/** Whether the caller is an operator, whatever their role, for the console's 403 page: never a 403 or a redirect. */
+export async function isConsoleOperator(): Promise<boolean> {
+  const userId = await getSessionUserId();
+  return userId !== null && (await isPlatformOperator(userId));
 }
 
 /**
- * The policy every /ops page, layout, server action and route handler awaits before anything else (architecture-test
- * enforced). No session goes to sign-in and back to /ops; a signed-in non-operator gets the 403 page, or a 403 from an
- * action or route handler, and nothing of the console. Memoised for one request only (layout, page and metadata share
- * one check); every new request checks again.
+ * Who is asking: memoised for one request only (layout, page and metadata share one check); every new request reads the
+ * role again.
  */
-export const platformOperator = cache(async (): Promise<PlatformOperator> => {
+const operatorSession = cache(async (): Promise<PlatformOperator> => {
   const userId = await getSessionUserId();
   // signInPath('/ops', '') as a literal, which typed routes accept; a deeper /ops path keeps its own return in the proxy.
   if (!userId) redirect('/sign-in?next=%2Fops');
-  const user = await operatorUser(userId);
-  if (!user) forbidden();
+  const found = await operatorUser(userId);
+  if (!found) forbidden();
+  const { user, role } = found;
   const proof = await sessionProof();
   // A session signed in before this person became an operator lacks the one-hour idle limit (AIV-P2-060): sign in again.
   if (!proof?.operator) redirect('/sign-in?next=%2Fops');
@@ -148,11 +157,23 @@ export const platformOperator = cache(async (): Promise<PlatformOperator> => {
   if (proof.mfaAt === null) redirect('/sign-in?next=%2Fops&error=mfa_required');
   // AIV-P2-052: the operator's own name and email for the shell, from the same read; the email is the name when
   // there is no display name. Only ever the caller's own (ADR-012 point 1 keeps the list itself out of pages).
-  return { userId, name: user.displayName?.trim() || user.email, email: user.email };
+  return { userId, name: user.displayName?.trim() || user.email, email: user.email, role };
 });
 
-/** The signed-in operator: their opaque id, and their own name and email for the console shell. */
-export type PlatformOperator = { userId: string; name: string; email: string };
+/**
+ * The policy every /ops page, layout, server action and route handler awaits before anything else, naming the operator
+ * action it needs (architecture-test enforced; the map is ADR-029 point 6). No session goes to sign-in and back to /ops;
+ * a signed-in non-operator, or an operator whose role may not do the action, gets the 403 page, or a 403 from an action
+ * or route handler, and nothing of the console.
+ */
+export async function platformOperator(action: OperatorPermission): Promise<PlatformOperator> {
+  const operator = await operatorSession();
+  if (!operatorMay(operator.role, action)) forbidden();
+  return operator;
+}
+
+/** The signed-in operator: their opaque id and role, and their own name and email for the console shell. */
+export type PlatformOperator = { userId: string; name: string; email: string; role: OperatorRole };
 
 let audit: AuditContract | undefined;
 /** The audit module for operator actions: `recordPlatform`, and `record` inside the target workspace (ADR-012). */
@@ -198,7 +219,7 @@ export async function listWorkspaceFacts(
   search: DirectorySearch,
   sort?: 'ai',
 ): Promise<{ total: number; rows: WorkspaceFacts[] }> {
-  await platformOperator();
+  await platformOperator('workspaces.view');
   if (sort === 'ai') {
     // shortcut: sorting by today's AI tokens reads every matching workspace's usage before paging (ADR-012 point 6);
     // fine up to a few hundred workspaces, upgrade with aivera_ops.
@@ -218,7 +239,7 @@ export async function listWorkspaceFacts(
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
 export async function getWorkspaceFacts(workspaceId: string): Promise<WorkspaceFacts | null> {
-  await platformOperator();
+  await platformOperator('workspaces.view');
   const summary = await opsReads().workspaces.getSummary(workspaceId);
   return summary && withFacts(summary, 7);
 }
@@ -232,7 +253,7 @@ export async function setWorkspaceAiBudget(input: {
   dailyBudget: number | null;
   reason: string;
 }): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('ai_limit.change');
   await opsReads().ai.setDailyBudget({ operatorId: userId, ...input });
 }
 
@@ -250,6 +271,7 @@ const OPERATOR_ACTIONS: readonly string[] = [
   'subscription.ended',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
+const PRICED_ACTION = /^workspace\.(?:plan_changed|trial_extended)$|^subscription\./;
 
 /** An operator's action on a workspace, as its detail page lists it: what, when and the operator's reason. */
 export type OperatorAction = { action: OperatorActionName; occurredAt: Date; reason: string | null };
@@ -259,10 +281,12 @@ export type OperatorAction = { action: OperatorActionName; occurredAt: Date; rea
  * inside withWorkspace(<it>) as the app role, ADR-012 points 6 and 8). Never a member's entry. Checks the policy too.
  */
 export async function listOperatorActions(workspaceId: string): Promise<OperatorAction[]> {
-  await platformOperator();
+  const { role } = await platformOperator('workspaces.view');
   const entries = await getAudit().listOperatorEntries(workspaceId);
+  // A plan, trial or subscription change, and its reason, can name a price: for the roles that see plans and prices only.
+  const prices = operatorMay(role, 'plans.manage');
   return entries.flatMap(({ action, occurredAt, note }) =>
-    isOperatorAction(action) ? [{ action, occurredAt, reason: note }] : [],
+    isOperatorAction(action) && (prices || !PRICED_ACTION.test(action)) ? [{ action, occurredAt, reason: note }] : [],
   );
 }
 
@@ -273,7 +297,7 @@ export async function listOperatorActions(workspaceId: string): Promise<Operator
  * Throws `WorkspaceError` from the contract.
  */
 export async function applyStatusChange(workspaceId: string, change: StatusChange, reason: string) {
-  const operator = await platformOperator();
+  const operator = await platformOperator(statusChangeAction(change));
   // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
   const pause = change === 'suspend' ? true : change === 'reactivate' ? false : null;
   await getWorkspaces().changeStatus(
@@ -337,7 +361,7 @@ export type PendingApprovalFacts = Pick<WorkspaceSummary, 'id' | 'name' | 'type'
  * candidate data. Checks the policy itself too.
  */
 export async function listPendingApprovals(): Promise<PendingApprovalFacts[]> {
-  await platformOperator();
+  await platformOperator('workspaces.approve');
   const pending = await opsReads().workspaces.listPending();
   return Promise.all(
     pending.map(async ({ summary: { id, name, type, createdAt }, creatorUserId }) => ({
@@ -364,16 +388,19 @@ const failed = (read: string) => (error: unknown) => {
  * withWorkspace(<it>) through the named contracts (ADR-012 point 6), and the live master data version. Only ids, numbers, times and states come back; a failed read is null so only its tile shows the error. Checks the policy itself too.
  */
 export async function dashboardReads(): Promise<DashboardReads> {
-  await platformOperator();
-  const statuses = opsReads().workspaces.listStatuses();
+  const { role } = await platformOperator('console.open');
+  // A figure the role may not see is not read (AIV-P2-199): undefined, and its tile is not drawn.
+  const statuses = operatorMay(role, 'workspaces.view') ? opsReads().workspaces.listStatuses() : undefined;
   const today = utcToday();
   const [workspaces, ai, catalogue] = await Promise.all([
-    statuses.catch(failed('workspaces')),
-    statuses.then((all) => Promise.all(all.map(({ id }) => opsReads().ai.usage(id, today, 1)))).catch(failed('ai')),
-    catalogueEditor()
-      .getEditor()
-      .then(({ published }) => ({ version: published.version }))
-      .catch(failed('catalogue')),
+    statuses?.catch(failed('workspaces')),
+    statuses?.then((all) => Promise.all(all.map(({ id }) => opsReads().ai.usage(id, today, 1)))).catch(failed('ai')),
+    operatorMay(role, 'master_data.view')
+      ? catalogueEditor()
+          .getEditor()
+          .then(({ published }) => ({ version: published.version }))
+          .catch(failed('catalogue'))
+      : undefined,
   ]);
   return { workspaces, ai, catalogue };
 }
@@ -390,7 +417,7 @@ const listingModeration = () => (moderation ??= createListingModeration(getDb(),
 
 /** Whether a moderation decision emails the owner here (OUTBOUND); off, the operator tells them. Checks the policy too. */
 export async function moderationEmailsOn(): Promise<boolean> {
-  await platformOperator();
+  await platformOperator('listings.moderate');
   return outboundOn();
 }
 
@@ -403,7 +430,7 @@ export type QueuedListing = FlaggedListing & { workspaceId: string; workspaceNam
  * words only, never a candidate. Reading it changes nothing. Checks the policy itself too.
  */
 export async function moderationQueue(): Promise<QueuedListing[]> {
-  await platformOperator();
+  await platformOperator('listings.moderate');
   const lists = await Promise.all(
     (await allWorkspaces()).map(async ({ id, name }) =>
       (await listingModeration().listFlagged(id)).map((listing) => ({
@@ -424,7 +451,7 @@ export async function moderationQueue(): Promise<QueuedListing[]> {
 export async function decideListing(
   input: { workspaceId: string; jobId: string; shown: ListingFlag[] } & ModerationDecisionInput,
 ): Promise<void> {
-  const operator = await platformOperator();
+  const operator = await platformOperator('listings.moderate');
   await listingModeration().decideListing(
     { operatorId: operator.userId, ...input },
     input.decision === 'no_problem'
@@ -489,7 +516,7 @@ let quality: QualitySignals | undefined;
  * name. Never a candidate, member, job or competency. Checks the policy itself too.
  */
 export async function qualityReads(now = new Date()): Promise<WorkspaceQuality[]> {
-  await platformOperator();
+  await platformOperator('quality.view');
   const signals = (quality ??= createQualitySignals(getDb()));
   const since = qualitySince(now);
   return Promise.all(
@@ -503,57 +530,59 @@ const catalogueEditor = () => (editor ??= createCatalogueEditor(getDb(), getAudi
 
 /** The latest published catalogue and the open draft, for /ops/master-data. Checks the policy itself too. */
 export async function catalogueEditorView(): Promise<CatalogueEditorView> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   return catalogueEditor().getEditor();
 }
 
 /**
+ * Each save publishes a version at once (AIV-P2-136), so each names `master_data.publish` (ADR-029 point 6): the action a
+ * second person agrees to (AIV-P2-200).
  * The master data saves as the signed-in operator (AIV-P2-045, 136), each live at once: the operator id comes from the
  * session, the input is validated again by the jobs module, and each is audited in the platform log. Each checks the
  * policy too. Throws `CatalogueError` from the contract.
  */
 export async function saveCataloguePack(input: DraftPackInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftPack(userId, input);
 }
 
 export async function saveCatalogueCompetency(input: DraftCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftCompetency(userId, input);
 }
 
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftJobType(userId, input);
 }
 
 /** Adds a job family or edits its label (AIV-P1-556). Throws `CatalogueError`. */
 export async function saveCatalogueFamily(input: DraftFamilyInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftFamily(userId, input);
 }
 
 /** Places a job type, as a role, in a family (AIV-P1-556). Throws `CatalogueError`. */
 export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftRoleFamily(userId, input);
 }
 
 /** Adds or edits a skill with its aliases and links; with `proposalId` it approves that queue proposal (AIV-P1-558). */
 export async function saveCatalogueSkill(input: DraftSkillInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftSkill(userId, input);
 }
 
 /** Adds or edits a platform competency with its linked skills (AIV-P1-683). Throws `CatalogueError`. */
 export async function saveCataloguePlatformCompetency(input: DraftPlatformCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftPlatformCompetency(userId, input);
 }
 
 /** Merges a queue proposal into a skill as an alias (AIV-P1-558). Throws `CatalogueError`. */
 export async function mergeCatalogueSkillProposal(input: AddSkillAliasInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.addSkillAlias(userId, input);
 }
 
@@ -563,37 +592,37 @@ const skillReview = () => (review ??= createSkillReview(getDb(), getAudit()));
 
 /** The proposals waiting for an operator, oldest first (AIV-P1-558). Checks the policy itself too. */
 export async function pendingSkillProposals(): Promise<SkillProposal[]> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   return skillReview().listPending();
 }
 
 /** One proposal, pending or decided; null when there is none. Checks the policy itself too. */
 export async function skillProposalById(id: string): Promise<SkillProposal | null> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   return skillReview().getProposal(id);
 }
 
 /** Rejects a proposal with the operator's reason (AIV-P1-558). Throws `ProposalError`. */
 export async function rejectSkillProposal(input: RejectProposalInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.edit');
   await skillReview().rejectProposal(userId, input);
 }
 
 /** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */
 export async function setCatalogueEntryState(input: EntryStateInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.setEntryState(userId, input);
 }
 
 /** The published catalogue as a file of `scope` (AIV-P1-567): definitions only, with its version number. */
 export async function exportCatalogue(scope: FileScope): Promise<CatalogueFile> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   return catalogueFile((await catalogueEditor().getEditor()).published, scope);
 }
 
 /** What importing `file` would change against the published version, with nothing saved (AIV-P1-567). */
 export async function previewCatalogueImport(file: CatalogueFile) {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.edit');
   const { version } = (await catalogueEditor().getEditor()).published;
   return { version, changes: await catalogueEditor().live.previewCatalogueImport(userId, { version, file }) };
 }
@@ -603,7 +632,7 @@ export async function previewCatalogueImport(file: CatalogueFile) {
  * the published version the preview showed. Throws `CatalogueError` or `CatalogueImportError` from the contract.
  */
 export async function importCatalogue(input: { version: number; reason: string; file: CatalogueFile }) {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('master_data.publish');
   return catalogueEditor().live.importCatalogue(userId, { ...input, revision: 0 });
 }
 
@@ -615,7 +644,7 @@ let usage: CatalogueUsageReads | undefined;
  * Checks the policy itself too.
  */
 export async function catalogueUsage(): Promise<CatalogueUse> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const usageReads = (usage ??= createCatalogueUsage(getDb()));
   const [perWorkspace, { published }] = await Promise.all([
     // shortcut: one scoped read per workspace on every master data page, 4 at a time so a long list never holds the
@@ -633,13 +662,13 @@ export async function catalogueUsage(): Promise<CatalogueUse> {
 
 /** The live version's eval state (AIV-P2-048, 136). Checks the policy itself too. */
 export async function catalogueDraftEval(): Promise<DraftEval> {
-  await platformOperator();
+  await platformOperator('quality.view');
   return catalogueEditor().getLiveEval();
 }
 
 /** Past eval runs with who asked for each. Checks the policy itself too. */
 export async function catalogueEvalRuns(): Promise<(EvalRunRecord & { requesterName: string | null })[]> {
-  await platformOperator();
+  await platformOperator('quality.view');
   const runs = await catalogueEditor().listEvalRuns();
   const ids = [...new Set(runs.map((r) => r.requestedBy))].filter((id) => id !== SEED_ACTOR);
   const names = new Map(await Promise.all(ids.map(async (id) => [id, await nameOf(id)] as const)));
@@ -648,7 +677,7 @@ export async function catalogueEvalRuns(): Promise<(EvalRunRecord & { requesterN
 
 /** "Run the eval" on the draft as the signed-in operator (AIV-P2-048), audited. Throws `CatalogueError`. */
 export async function requestCatalogueEval(input: EvalRequestInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('quality.run');
   await catalogueEditor().requestEval(userId, input);
 }
 
@@ -666,7 +695,7 @@ const nameOf = async (userId: string) => {
  * only; read-only. Checks the policy itself too. A `ZodError` for a page that is not a positive integer.
  */
 export async function listCatalogueVersions(page: number): Promise<{ total: number; rows: VersionRow[] }> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const { total, rows } = await catalogueEditor().listVersions(page);
   return {
     total,
@@ -678,7 +707,7 @@ export async function listCatalogueVersions(page: number): Promise<{ total: numb
 export async function getCatalogueVersion(
   version: number,
 ): Promise<(Omit<CatalogueVersionDetail, 'summary'> & { summary: VersionRow }) | null> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const detail = await catalogueEditor().getVersion(version);
   return (
     detail && {
@@ -693,19 +722,19 @@ export async function getCatalogueVersion(
  * for an unknown id. Only ever one operator, never a list (ADR-012 point 1). Checks the policy too.
  */
 export async function operatorName(userId: string): Promise<string | null> {
-  await platformOperator();
+  await platformOperator('console.open');
   return nameOf(userId);
 }
 
 /** Whether new sign-ups wait for approval, for the approvals page. Checks the policy itself too. */
 export async function approvalRequired(): Promise<boolean> {
-  await platformOperator();
+  await platformOperator('workspaces.approve');
   return getPlatformSettings().approvalRequired();
 }
 
 /** Turns the approval switch on or off as the signed-in operator, audited in the platform log (AIV-P2-039). */
 export async function setApprovalRequired(required: boolean, reason: string): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('approval_mode.switch');
   await getPlatformSettings().setApprovalRequired({ operatorId: userId, required, reason });
 }
 
@@ -716,14 +745,14 @@ export async function setApprovalRequired(required: boolean, reason: string): Pr
 /** Whether the billing screens exist here, for the console's own navigation: they are not found while the pilot runs. */
 export const billingScreens = (): boolean => !pilotMode();
 
-export async function billingConsole(): Promise<{ userId: string }> {
-  const operator = await platformOperator();
+export async function billingConsole(action: OperatorPermission): Promise<{ userId: string }> {
+  const operator = await platformOperator(action);
   if (pilotMode()) notFound();
   return operator;
 }
 
 async function featureMasterFor(): Promise<{ userId: string; master: FeatureMasterContract }> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('plans.manage');
   return { userId, master: getFeatureMaster() };
 }
 
@@ -744,7 +773,7 @@ export async function editFeatureInMaster(key: string, fields: FeatureFields, re
 }
 
 async function plansFor(): Promise<{ userId: string; plans: PlanContract }> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('plans.manage');
   return { userId, plans: getPlans() };
 }
 
@@ -792,13 +821,13 @@ const subscriptionConsole = (): SubscriptionConsole =>
  * bought add-ons and agreed overrides count. Counts only.
  */
 export async function countWorkspacesPerFeature(): Promise<Record<string, number>> {
-  await billingConsole();
+  await billingConsole('plans.manage');
   return subscriptionConsole().workspacesPerFeature();
 }
 
 /** The first invoice a workspace subscription would make, computed on the server from the plan. Writes nothing. */
 export async function previewWorkspaceSubscription(fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> {
-  await billingConsole();
+  await billingConsole('subscription.change');
   return subscriptionConsole().previewWorkspaceSubscription(fields);
 }
 
@@ -807,7 +836,7 @@ export async function startWorkspaceSubscription(
   requestKey: string,
   fields: WorkspaceSubscriptionFields,
 ): Promise<{ id: string }> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('subscription.change');
   return subscriptionConsole().createWorkspaceSubscription({ operatorId: userId, requestKey, fields });
 }
 
@@ -818,8 +847,9 @@ export async function startWorkspaceSubscription(
 export async function getWorkspaceSubscription(
   workspaceId: string,
 ): Promise<{ subscription: SubscriptionOverview | null; plans: Plan[]; today: string } | null> {
-  await platformOperator();
-  if (pilotMode()) return null;
+  const { role } = await platformOperator('workspaces.view');
+  // Plans and prices are for the roles that may change a subscription (ADR-029 point 6): others see no account actions.
+  if (pilotMode() || !operatorMay(role, 'subscription.change')) return null;
   const [subscription, plans] = await Promise.all([
     subscriptionConsole().subscriptionOf(workspaceId),
     getPlans().list(),
@@ -829,37 +859,37 @@ export async function getWorkspaceSubscription(
 
 /** What changing a workspace's plan or seats would do, every amount computed on the server. Writes nothing. */
 export async function previewPlanChange(fields: PlanChangeFields): Promise<PlanChangePreview> {
-  await billingConsole();
+  await billingConsole('subscription.change');
   return subscriptionConsole().previewPlanChange(fields);
 }
 
 /** What ending a workspace's subscription on a day would do (AIV-P5-079). Writes nothing. Not found in the pilot. */
 export async function previewSubscriptionEnd(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview> {
-  await billingConsole();
+  await billingConsole('subscription.change');
   return subscriptionConsole().previewEndSubscription(fields);
 }
 
 /** Ends a workspace's subscription from a day as the signed-in operator, audited in both logs. Not found in the pilot. */
 export async function endWorkspaceSubscription(input: Omit<EndSubscriptionInput, 'operatorId'>): Promise<void> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('subscription.change');
   await subscriptionConsole().endSubscription({ ...input, operatorId: userId });
 }
 
 /** Changes a workspace's plan or seats as the signed-in operator, once per `requestKey`, audited in both logs. */
 export async function changeWorkspacePlan(input: Omit<ChangePlanInput, 'operatorId'>): Promise<void> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('subscription.change');
   await subscriptionConsole().changePlan({ ...input, operatorId: userId });
 }
 
 /** Extends a workspace's trial as the signed-in operator, audited in both logs. Not found while the pilot runs. */
 export async function extendWorkspaceTrial(input: Omit<ExtendTrialInput, 'operatorId'>): Promise<void> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('trial.extend');
   await getWorkspaces().extendTrial({ ...input, operatorId: userId });
 }
 
 /** Gives a candidate account Plus for free until its end date, as the signed-in operator, with the reason in the audit log. */
 export async function giveComplimentaryPlus(fields: ComplimentaryFields): Promise<void> {
-  const { userId } = await billingConsole();
+  const { userId } = await billingConsole('subscription.change');
   await subscriptionConsole().grantComplimentaryPlus({ operatorId: userId, fields });
 }
 
@@ -885,7 +915,9 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   nextCursor: string | null;
   operators: { id: string; name: string }[];
 }> {
-  await platformOperator();
+  const { role } = await platformOperator('audit.read');
+  // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
+  const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;
@@ -909,7 +941,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
     rows: page.entries.map((entry) => ({
       ...entry,
       operatorName: names.get(entry.actorId) ?? null,
-      ...(pilotMode() && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
+      ...(withhold && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
     })),
     nextCursor: page.nextCursor,
     operators: [...names]
@@ -957,12 +989,14 @@ const memberName = (user: { displayName: string | null } | null) => {
 };
 
 /**
- * Everyone on the platform team with their open requests, the least busy first. Someone on the list who has never
- * signed in has no user yet, so cannot be given a request.
+ * Everyone on the operator team now whose role answers support, with their open requests, the least busy first. Someone
+ * who has never signed in has no user yet, so cannot be given a request.
  */
 async function platformTeam(): Promise<TeamMember[]> {
   const [users, open] = await Promise.all([
-    getIdentity().findUsersByEmails([...env().platformOperators]),
+    getOperatorTeam()
+      .emailsWhoMay('support.answer')
+      .then((emails) => getIdentity().findUsersByEmails(emails)),
     supportConsole().openCounts(),
   ]);
   return users.map((u) => ({ id: u.id, name: colleagueName(u), open: open[u.id] ?? 0 })).toSorted(byLoad);
@@ -982,7 +1016,7 @@ async function supportRows(
       companies.set(r.workspaceId, (await opsReads().workspaces.getSummary(r.workspaceId))?.name ?? null);
     // None for a candidate's question: the console knows only how their account id ends (ADR-028 point 4).
     const asker = r.askerUserId ? await getIdentity().getUser(r.askerUserId) : null;
-    // Someone taken off the operator list may still hold one.
+    // Someone taken off the team, or given another role, may still hold one.
     const former =
       r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
     rows.push({
@@ -1017,7 +1051,7 @@ const supportProblems = async () => (await supportConsole().listProblems()).map(
 
 /** One page of the list, least support time left first, with the team's load and today's figures. */
 export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>): Promise<SupportQueue> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   const [list, team, figures, problems] = await Promise.all([
     supportConsole().listRequests(userId, query),
     platformTeam(),
@@ -1044,7 +1078,9 @@ export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>)
 
 /** How many requests are open, for the console menu; null when it cannot be read, which the menu shows as no count. */
 export async function supportOpenCount(): Promise<number | null> {
-  const { userId } = await platformOperator();
+  const { userId, role } = await platformOperator('console.open');
+  // The shell asks for every role; one that does not answer support has no Support item to put a number on.
+  if (!operatorMay(role, 'support.answer')) return null;
   return supportConsole()
     .counts(userId)
     .then((counts) => counts.all)
@@ -1057,7 +1093,7 @@ export async function supportOpenCount(): Promise<number | null> {
 
 /** One request with its conversation (notes too) and its workspace's counts; null when there is none. */
 export async function supportRequest(requestId: string): Promise<SupportDetail | null> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   const found = await supportConsole()
     .getRequestAsTeam(userId, requestId)
     .catch((error: unknown) => {
@@ -1110,7 +1146,8 @@ async function supportFacts(workspaceId: string): Promise<SupportDetail['facts']
   ]);
   return {
     company: workspace?.name ?? null,
-    plan: account?.subscription?.planName ?? null,
+    // Undefined where the plan may not be shown (the operator's role, or the pilot): no line, not "No plan".
+    plan: account ? (account.subscription?.planName ?? null) : undefined,
     trialEndsOn: workspace?.trialEndsOn ?? null,
     members: workspace?.activeMembers ?? null,
     ...facts,
@@ -1119,15 +1156,15 @@ async function supportFacts(workspaceId: string): Promise<SupportDetail['facts']
 
 /** Takes it for the signed-in operator, only while nobody has it; otherwise says who does. */
 export async function takeSupportRequest(requestId: string): Promise<{ taken: boolean; takenBy: string | null }> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   const { taken, assigneeUserId } = await supportConsole().takeRequest(userId, requestId);
   const holder = !taken && assigneeUserId ? await getIdentity().getUser(assigneeUserId) : null;
   return { taken, takenBy: holder && colleagueName(holder) };
 }
 
-/** Passes it to someone on the platform team; false, changing nothing, for anyone else. */
+/** Passes it to someone on the operator team who answers support; false, changing nothing, for anyone else. */
 export async function assignSupportRequest(requestId: string, assigneeUserId: string): Promise<boolean> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   if (!(await platformTeam()).some((m) => m.id === assigneeUserId)) return false;
   await supportConsole().assignRequest(userId, requestId, assigneeUserId);
   return true;
@@ -1135,7 +1172,7 @@ export async function assignSupportRequest(requestId: string, assigneeUserId: st
 
 /** Every workspace's id and name, for "New request for a customer". */
 export async function supportWorkspaces(): Promise<{ id: string; name: string }[]> {
-  await platformOperator();
+  await platformOperator('support.answer');
   // shortcut: reads every workspace's summary for one list, as the AI-token sort does; search by name once there are
   // a few hundred.
   const { summaries } = await opsReads().workspaces.listSummaries({
@@ -1151,7 +1188,7 @@ export async function supportWorkspaces(): Promise<{ id: string; name: string }[
  * members (ADR-012 point 7). Throws `SupportError('not_a_member')` for an email that is no active member's.
  */
 export async function createSupportRequestFor({ memberEmail, ...request }: CustomerRequest): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   const [member] = await getIdentity().findUsersByEmails([memberEmail]);
   if (!member) throw new SupportError('not_a_member');
   await supportConsole().createForCustomer(userId, { ...request, memberUserId: member.id });
@@ -1162,39 +1199,39 @@ export async function replyToSupportRequest(
   requestId: string,
   message: { key: string; text: string; solve: boolean },
 ): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().replyAsTeam(userId, requestId, message);
 }
 
 /** A note only the team reads. */
 export async function noteOnSupportRequest(requestId: string, message: { key: string; text: string }): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().noteAsTeam(userId, requestId, message);
 }
 
 export async function solveSupportRequest(requestId: string): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().solveAsTeam(userId, requestId);
 }
 
 export async function supportSavedAnswers() {
-  await platformOperator();
+  await platformOperator('support.answer');
   return supportConsole().listSavedAnswers();
 }
 
 export async function saveSupportAnswer(answer: { id: string; title: string; text: string }): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().saveAnswer(userId, answer);
 }
 
 export async function removeSupportAnswer(answerId: string): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().removeAnswer(userId, answerId);
 }
 
 /** One known problem with its requests; null when there is none. */
 export async function supportProblem(problemId: string): Promise<SupportProblemDetail | null> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const found = await supportConsole()
     .getProblem(problemId)
     .catch((error: unknown) => {
@@ -1224,22 +1261,22 @@ export async function supportProblem(problemId: string): Promise<SupportProblemD
 }
 
 export async function openSupportProblem(problem: ProblemInput): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().openProblem(userId, problem);
 }
 
 export async function groupSupportRequest(requestId: string, problemId: string | null): Promise<void> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   await supportConsole().groupRequest(userId, requestId, problemId);
 }
 
 /** "Answer all": the same reply to each request the preview named. */
 export async function answerSupportProblem(problemId: string, answer: { text: string; requestIds: string[] }) {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   return supportConsole().answerProblem(userId, problemId, answer);
 }
 
 export async function fixSupportProblem(problemId: string): Promise<{ failed: number }> {
-  const { userId } = await platformOperator();
+  const { userId } = await platformOperator('support.answer');
   return supportConsole().fixProblem(userId, problemId);
 }

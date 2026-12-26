@@ -104,7 +104,8 @@ export type SupportDetail = SupportRow & {
   /** Null for a candidate's question, which belongs to no workspace. */
   facts: {
     company: string | null;
-    plan: string | null;
+    /** Undefined when it may not be shown: the operator's role does not see plans, or the pilot runs. */
+    plan: string | null | undefined;
     trialEndsOn: string | null;
     members: number | null;
     requestsThisMonth: number;

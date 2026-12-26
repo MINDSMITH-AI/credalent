@@ -9,7 +9,7 @@ import { platformOperator, qualityReads } from '@/server/operator';
 import { EvalClient } from './EvalClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('quality.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.quality.title') };
 }
@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // rates only. Below, the AI eval set's committed summary (AIV-P1-741). Loading and error: loading.tsx and error.tsx beside
 // this page.
 export default async function QualityPage() {
-  await platformOperator();
+  await platformOperator('quality.view');
   const [t, all] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), qualityReads()]);
   return (
     <>

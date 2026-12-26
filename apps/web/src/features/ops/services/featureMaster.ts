@@ -28,14 +28,14 @@ async function refusing(work: () => Promise<void>): Promise<FeatureResult> {
  * gets a 403 and nothing changes.
  */
 export async function addFeature(input: AddFeatureRequest): Promise<FeatureResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const { reason, ...feature } = addFeatureSchema.parse(input);
   return refusing(() => addFeatureToMaster(feature, reason));
 }
 
 /** Edits a feature's label, group, type or routes, never its key: a request with a field it does not know is refused. */
 export async function editFeature(input: EditFeatureRequest): Promise<FeatureResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const { key, reason, ...fields } = editFeatureSchema.parse(input);
   return refusing(() => editFeatureInMaster(key, fields, reason));
 }

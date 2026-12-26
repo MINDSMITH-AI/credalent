@@ -4,12 +4,12 @@ import { platformOperator } from '@/server/operator';
 import { MasterDataScreen } from '../MasterDataScreen.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('quality.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.lists.names.evaluations') };
 }
 
 export default async function EvaluationsPage() {
-  await platformOperator();
+  await platformOperator('quality.view');
   return <MasterDataScreen section={{ name: 'evaluations' }} />;
 }

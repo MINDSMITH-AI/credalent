@@ -2,6 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@cr
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { readTheme } from '@/features/shell/services/request.ts';
+import { sectionsFor } from '@/features/ops/domain/ops.ts';
 import { billingScreens, platformOperator, supportOpenCount } from '@/server/operator';
 import { ConsoleOpened } from './ConsoleOpened.tsx';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const robots = { index: false, follow: false };
   // A refusal here would leave the 403 page untitled; the layout and every page still enforce the policy themselves.
   if (
-    !(await platformOperator().then(
+    !(await platformOperator('console.open').then(
       () => true,
       () => false,
     ))
@@ -28,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The operator console (AIV-P2-035, ADR-012). The layout and every page await the policy: Next.js renders them in
 // parallel, so the layout's check alone would not stop a page.
 export default async function OpsLayout({ children }: { children: ReactNode }) {
-  const operator = await platformOperator();
+  const operator = await platformOperator('console.open');
   // Operators have no workspace, so dates show in the platform's default time zone, stated beside them.
   const [intl, theme, supportOpen] = await Promise.all([
     intlConfig(defaultLocale, defaultTimeZone),
@@ -41,6 +42,7 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         operator={{ name: operator.name, email: operator.email }}
         billing={billingScreens()}
+        sections={sectionsFor(operator.role)}
         theme={theme}
         supportOpen={supportOpen}
       >

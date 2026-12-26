@@ -1333,6 +1333,7 @@
     "linkBody": "Ask the person who sent it for a new link.",
     "clientLinkBody": "Ask the recruiter who sent it for a new link.",
     "backToDesk": "Back to desk",
+    "backToConsole": "Back to the console",
     "goToDesk": "Go to your desk",
     "goToOverview": "Go to overview",
     "browseJobs": "Browse jobs",
@@ -1354,6 +1355,7 @@
     "notFoundTitle": "We could not find that page",
     "notFound": "The address may be mistyped, or the page may have moved.",
     "opsOnly": "This area is for Credalent’s platform team.",
+    "opsRole": "Your role on the platform team does not include this page.",
     "inApp": {
       "supportRequest": {
         "title": "Request not found",
@@ -3265,6 +3267,9 @@
         "dailyTokenBudget": "Daily AI budget",
         "status": "Status",
         "approvalRequired": "Approval required",
+        "operatorRole": "Role",
+        "operatorPaused": "Paused",
+        "operatorLastDay": "Last day",
         "on": "On",
         "off": "Off",
         "count": "{count, number}",
@@ -3334,6 +3339,11 @@
           "request_grouped": "Support request put in a known problem",
           "problem_opened": "Opened a known problem",
           "problem_fixed": "Marked a known problem as fixed"
+        },
+        "operator": {
+          "added": "Person added to the platform team",
+          "changed": "Platform team member changed",
+          "removed": "Person removed from the platform team"
         },
         "ops": {
           "console_opened": "Console opened",

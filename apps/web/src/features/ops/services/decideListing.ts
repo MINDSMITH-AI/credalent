@@ -11,7 +11,7 @@ import { listingIdsSchema, type DecideListingRequest } from '../domain/moderatio
  * session, never from the caller.
  */
 export async function decideListing(input: DecideListingRequest): Promise<void> {
-  await platformOperator();
+  await platformOperator('listings.moderate');
   const { workspaceId, jobId, shown, ...decision } = input;
   await decide({
     ...listingIdsSchema.parse({ workspaceId, jobId, shown }),

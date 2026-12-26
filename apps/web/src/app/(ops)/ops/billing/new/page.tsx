@@ -4,7 +4,7 @@ import { listFeatureMaster, listPlans, platformOperator } from '@/server/operato
 import { SubscriptionFormClient } from './SubscriptionFormClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.subscriptions.title') };
 }
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // form lists the plans on sale; the first invoice is computed by the server (previewSubscription), and creating is the
 // createSubscription server action, which checks the policy and makes the amount again from the plan.
 export default async function NewSubscriptionPage() {
-  await platformOperator();
+  await platformOperator('subscription.change');
   // shortcut: the server's clock via `new Date()`, as the other console pages; use the Clock port when the app has one.
   const [plans, features] = await Promise.all([listPlans(), listFeatureMaster()]);
   return <SubscriptionFormClient plans={plans} features={features} today={new Date().toISOString().slice(0, 10)} />;

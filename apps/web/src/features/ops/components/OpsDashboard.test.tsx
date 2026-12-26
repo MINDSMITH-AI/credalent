@@ -25,13 +25,30 @@ const view: DashboardView = {
   ai: { tokens: 2_820_000, nearBudget: 1, atBudget: 1 },
   catalogue: { version: 1 },
 };
-const show = (v: Partial<DashboardView> = {}) =>
+const show = (v: Partial<DashboardView> = {}, mayApprove = true) =>
   render(
     <IntlProvider {...intl}>
-      <OpsDashboard {...view} {...v} />
+      <OpsDashboard {...view} {...v} mayApprove={mayApprove} />
     </IntlProvider>,
   );
 const tile = (label: string) => screen.getByText(label, { selector: 'p' }).parentElement as HTMLElement;
+
+// AIV-P2-199: the home shows only what the role may open.
+describe('a figure the role may not see has no tile', () => {
+  it('Support: no master data tile, and the waiting tile leads to the workspaces list, not to approvals', () => {
+    show({ catalogue: undefined }, false);
+    expect(screen.queryByRole('link', { name: 'View master data' })).toBeNull();
+    expect(tile('Active')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'View approvals' }).getAttribute('href')).toBe(
+      '/ops/workspaces?status=pending_approval',
+    );
+  });
+
+  it('Marketing: no tiles and no empty section', () => {
+    const { container } = show({ statuses: undefined, ai: undefined, catalogue: undefined }, false);
+    expect(container.textContent).toBe('');
+  });
+});
 
 describe('Scenario: The dashboard shows observed counts with links', () => {
   it('shows each status with its count and "Observed"; waiting says "oldest 3 days" and links to approvals', () => {

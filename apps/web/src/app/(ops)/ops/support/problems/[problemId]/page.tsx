@@ -5,13 +5,13 @@ import { platformOperator, supportProblem } from '@/server/operator';
 import { ProblemClient } from './ProblemClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('support.answer');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.support.problem.pageTitle') };
 }
 
 export default async function SupportProblemPage({ params }: PageProps<'/ops/support/problems/[problemId]'>) {
-  await platformOperator();
+  await platformOperator('support.answer');
   const { problemId } = await params;
   const problem = await supportProblem(problemId);
   if (!problem) notFound();

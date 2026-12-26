@@ -6,7 +6,7 @@ import { catalogueEditorView, catalogueUsage, platformOperator } from '@/server/
 
 /** The live catalogue every record form is opened on. Operators only: anyone else gets a 403 before anything is read. */
 export async function recordModel() {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const [view, usage] = await Promise.all([
     catalogueEditorView(),
     // A failed usage read leaves the form working; the Archive dialog then shows no count rather than a wrong zero.

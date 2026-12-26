@@ -7,7 +7,7 @@ import { pendingSkillProposals, platformOperator } from '@/server/operator';
 import { RecordPage, recordModel } from '../../RecordPage.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.skills.add') };
 }
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Add a skill, or with `?proposal=<id>` approve that review-queue proposal: the form opens on its name and excerpt, and
 // the save publishes the skill and settles the proposal. A proposal that is gone or already decided is a 404.
 export default async function NewSkillPage({ searchParams }: PageProps<'/ops/master-data/skills/new'>) {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const { proposal } = await searchParams;
   const [t, draft, pending] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),

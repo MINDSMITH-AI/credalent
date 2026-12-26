@@ -8,7 +8,7 @@ import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { listPlatformAudit, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('audit.read');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.audit.title') };
 }
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The platform audit log (AIV-P2-054, ADR-012 point 8). Loading and error states: loading.tsx and error.tsx beside this
 // page. Reading the log is platform metadata and is not itself audited.
 export default async function AuditPage({ searchParams }: PageProps<'/ops/audit'>) {
-  await platformOperator();
+  await platformOperator('audit.read');
   const raw = await searchParams;
   const params = auditParamsSchema.parse(raw);
   // Every given parameter must be one the page keeps, as written: an empty (an unset GET form field), repeated, malformed

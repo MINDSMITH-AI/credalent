@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BILLING_SECTIONS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
 import { OpsShellClient } from './OpsShellClient.tsx';
 
 // AIV-P1-335, AIV-P1-359: the operator console is the shared shell with its own navigation. Synthetic operator.
@@ -28,13 +29,15 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (path = '/ops', billing = false, supportOpen: number | null = null) => {
+const ALL = [...OPS_SECTIONS, ...BILLING_SECTIONS];
+const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, supportOpen: number | null = null) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
       <OpsShellClient
         operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
         billing={billing}
+        sections={sections}
         theme="light"
         supportOpen={supportOpen}
       >
@@ -83,12 +86,27 @@ describe('The console shell', () => {
 
   // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.
   it('shows how many support requests are open', () => {
-    show('/ops/support/0190d4a2-0000-7000-8000-00000000c001', false, 7);
+    show('/ops/support/0190d4a2-0000-7000-8000-00000000c001', false, ALL, 7);
     const link = within(nav()).getByRole('link', { name: 'Support 7' });
     expect(link.getAttribute('aria-current')).toBe('page');
     cleanup();
-    show('/ops', false, 0);
+    show('/ops', false, ALL, 0);
     expect(within(nav()).getByRole('link', { name: 'Support' }).textContent).toBe('Support');
+  });
+
+  // AIV-P2-199 Scenario: The menu matches the permissions.
+  it('Support sees no "Master data", "Scoring quality" or "Plans" item', () => {
+    show('/ops', true, sectionsFor('support'));
+    expect(
+      within(nav())
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Credalent Operations', 'Overview', 'Workspaces', 'Support']);
+  });
+
+  it('an Owner loses nothing: every section is linked', () => {
+    expect(sectionsFor('owner')).toEqual([...OPS_SECTIONS, ...BILLING_SECTIONS]);
+    expect(sectionsFor('marketing')).toEqual([]);
   });
 
   it('marks the current section, also for a nested page', () => {
