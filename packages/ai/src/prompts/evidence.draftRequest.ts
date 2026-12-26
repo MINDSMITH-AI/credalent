@@ -43,11 +43,12 @@ export const DRAFT_REQUEST_SYSTEM = [
   'family, health, gender or any other personal trait.',
 ].join(' ');
 
-const words = (text: string) => text.trim().split(/\s+/).length;
+export const words = (text: string) => text.trim().split(/\s+/).length;
 const rule = (reason: string) => ({ params: { reason } });
 // A placeholder the redaction wrote, or a judgement the request must never make (AGENTS.md 1.6).
 const PLACEHOLDER = /\[[A-Z_0-9]+\]/;
-const THING = /^(?:an?|the|some|your)\s+\p{L}/iu;
+/** A noun phrase, by its article. */
+export const THING = /^(?:an?|the|some|your)\s+\p{L}/iu;
 const JUDGEMENT = /\b(?:verified|proven|confirmed)\b/i;
 
 // A person a source names, by the words that join a person to the work: "with Arjun Menon", "with Omar", "alongside",
@@ -88,9 +89,10 @@ export const namedWords = (texts: readonly string[]) => {
   }
   return new Set([...named].filter((word) => !things.has(word) && !PARTICLES.has(word)));
 };
-const namesOne = (text: string, names: ReadonlySet<string>) => lettersOf(text).some((word) => names.has(word));
+export const namesOne = (text: string, names: ReadonlySet<string>) => lettersOf(text).some((word) => names.has(word));
 
-const short = (max: number) =>
+/** Model text of at most `max` words, with no placeholder, judgement or protected trait. */
+export const short = (max: number) =>
   z
     .string()
     .min(1)

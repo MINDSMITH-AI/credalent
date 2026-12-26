@@ -366,7 +366,7 @@ export function createAiClient(options: {
       /** The caller's prompt id and version, `jobs.draftCompetencies@1`; it goes on telemetry, so never free text. */
       promptVersion: string;
       /** The job the call is for, when it has one (an opaque id on telemetry, for cost per job; AIV-P1-125). */
-      // shortcut: passed by explainRanking, suggestQuestions, compareTradeoffs and mapToCompetency only; firstPass,
+      // shortcut: passed by explainRanking, suggestQuestions, compareTradeoffs, mapToCompetency and draftInvitation only; firstPass,
       // draftRequest, parseCv, the decisions pack summary and the interviews summary map carry workspace.id alone, their
       // ports have no job id yet. Thread it through when cost per job must count them.
       jobId?: string;
