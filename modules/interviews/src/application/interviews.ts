@@ -36,6 +36,8 @@ import { slotRules } from './slot.ts';
 export type InterviewStore = {
   insert(interview: Interview): Promise<void>;
   find(workspaceId: string, interviewId: string): Promise<Interview | null>;
+  /** The times of other candidates' interviews on the same meeting link, cancelled ones too (AIV-P2-100). */
+  othersOnLink(workspaceId: string, meetingUrl: string, candidateId: string): Promise<Date[]>;
   /** Moves the stored status only while it is still `from`, so two concurrent moves cannot both apply. */
   moveStatus(workspaceId: string, interviewId: string, from: InterviewStatus, to: InterviewStatus): Promise<boolean>;
   /**

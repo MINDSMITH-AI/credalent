@@ -132,6 +132,8 @@ export type Transcript = {
   workspaceId: string;
   interviewId: string;
   source: 'upload' | 'teams';
+  /** The Teams transcript's id at Microsoft, so it is stored once (AIV-P2-100); null for an upload. */
+  externalId: string | null;
   createdBy: string;
   createdAt: Date;
   purgeAfter: Date;

@@ -27,6 +27,7 @@ describe('Scenario: A new workspace gets every approved default', () => {
       connectorEnabled: false,
       workWeek: 'mon_fri',
       timeZone: 'Asia/Dubai',
+      teamsTranscripts: null,
     });
   });
 

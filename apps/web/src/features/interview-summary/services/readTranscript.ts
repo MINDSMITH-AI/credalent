@@ -1,5 +1,6 @@
 import { TRANSCRIPT_MAX_BYTES, vttToText, type SummaryErrorKey } from '../domain/summary.ts';
-import { cuesToText, documentXmlParagraphs, docxParagraphsToCues, vttToCues, type Cue } from '../domain/transcript.ts';
+import { vttToCues, type Cue } from '@credalent/interviews';
+import { cuesToText, documentXmlParagraphs, docxParagraphsToCues } from '../domain/transcript.ts';
 
 /**
  * A transcript file read in the browser (AIV-P2-097, AIV-P2-099): its text for the summary box, and for a WebVTT or a

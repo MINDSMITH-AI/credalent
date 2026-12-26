@@ -51,6 +51,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
   const store = {
     insert: vi.fn<InterviewStore['insert']>(async () => undefined),
     find: vi.fn<InterviewStore['find']>(async (_w, interviewId) => rows.find((r) => r.id === interviewId) ?? null),
+    othersOnLink: vi.fn(async (): Promise<Date[]> => []),
     moveStatus: vi.fn<InterviewStore['moveStatus']>(async () => true),
     schedule: vi.fn<InterviewStore['schedule']>(async () => true),
     list: vi.fn<InterviewStore['list']>(async () => rows),

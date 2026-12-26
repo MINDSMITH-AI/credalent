@@ -9,6 +9,7 @@ import { ScoreEffect } from '@/features/scorecard/components/ScoreEffect.tsx';
 import { sendState, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
 import { useScoreEffectController } from '@/features/scorecard/hooks/useScoreEffectController.ts';
 import { useScorecardController } from '@/features/scorecard/hooks/useScorecardController.ts';
+import { followTranscript } from '@/features/interview-summary/services/summaryActions.ts';
 import { LiveTaskClient } from '../LiveTaskClient.tsx';
 
 /**
@@ -36,7 +37,18 @@ export function LiveClient({
   const [first] = data.competencies;
   return (
     <LiveInterview
-      view={{ status: 'ready', ...data, ...scorecard, previewBlock: null, onSubmit: () => undefined }}
+      view={{
+        status: 'ready',
+        ...data,
+        ...scorecard,
+        previewBlock: null,
+        onSubmit: () => undefined,
+        onSaveAndGo(href) {
+          // "End interview and review" also has a Teams call's transcript follow (AIV-P2-100); should that fail, the page goes on.
+          if (data.meetingTool === 'teams') void followTranscript(data.interviewId).catch(() => {});
+          return scorecard.onSaveAndGo(href);
+        },
+      }}
       scorecardHref={withOrigin(`/app/interviews/${data.interviewId}`, from)}
       {...(trail && { trail })}
       current={current}

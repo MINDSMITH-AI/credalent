@@ -253,6 +253,20 @@
       "when": 1798249494211,
       "tag": "0035_furry_plazm",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798250879127,
+      "tag": "0036_swift_misty_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798250880415,
+      "tag": "0037_force_rls_teams_fetches",
+      "breakpoints": true
     }
   ]
 }

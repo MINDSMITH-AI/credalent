@@ -1,4 +1,4 @@
-import type { ConnectOutcome } from '@credalent/interviews';
+import type { AllowOutcome, ConnectOutcome } from '@credalent/interviews';
 
 const OUTCOMES = ['connected', 'admin_consent', 'expired', 'failed'] as const satisfies readonly ConnectOutcome[];
 
@@ -14,3 +14,16 @@ export type TeamsView = {
 
 /** The callback's word in the address; anything else says nothing. */
 export const outcomeOf = (word: unknown): ConnectOutcome | null => OUTCOMES.find((each) => each === word) ?? null;
+
+/** What Settings shows of the workspace's Teams transcripts (AIV-P2-100). */
+export type TranscriptsView = {
+  available: boolean;
+  allowed: boolean;
+  /** Only a workspace admin starts it. */
+  canEdit: boolean;
+  outcome: AllowOutcome | null;
+};
+
+const ALLOW_OUTCOMES = ['allowed', 'refused', 'expired'] as const satisfies readonly AllowOutcome[];
+export const allowOutcomeOf = (word: unknown): AllowOutcome | null =>
+  ALLOW_OUTCOMES.find((each) => each === word) ?? null;

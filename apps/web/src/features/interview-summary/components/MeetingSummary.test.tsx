@@ -41,6 +41,7 @@ const panelOf = (
 ): SummaryPanel => ({
   interviewId: 'i-1',
   canRateAi: false,
+  teams: null,
   summary: status && { summaryId: 's-1', status, unusual: false, proposals, rated: [], ...more },
 });
 
@@ -61,6 +62,9 @@ function show(panel: SummaryPanel, more: Partial<MeetingSummaryView> = {}) {
     onCandidate: vi.fn(),
     onKeep: vi.fn(),
     onAnalyse: vi.fn(),
+    onFetch: vi.fn(),
+    onSpeaker: vi.fn(),
+    onAnalyseTranscript: vi.fn(),
     onInclude: vi.fn(),
     onFill: vi.fn(async () => undefined),
     onDecline: vi.fn(),
@@ -73,6 +77,71 @@ function show(panel: SummaryPanel, more: Partial<MeetingSummaryView> = {}) {
   );
   return view;
 }
+
+const withTeams = (over: Partial<NonNullable<SummaryPanel['teams']>> = {}): SummaryPanel => ({
+  ...panelOf(null),
+  teams: { status: null, lines: 0, speakers: [], ...over },
+});
+
+describe('the Teams transcript (AIV-P2-100)', () => {
+  it('is offered above the upload, and nothing of it where there is none to fetch', async () => {
+    const view = show(withTeams());
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Get the Teams transcript' }));
+    await userEvent.keyboard('{Enter}');
+    expect(view.onFetch).toHaveBeenCalledOnce();
+    cleanup();
+    show(panelOf(null));
+    expect(screen.queryByRole('button', { name: 'Get the Teams transcript' })).toBeNull();
+  });
+
+  it('Scenario: The transcript arrives after the call: its line count, and its analysis on request', async () => {
+    const view = show(withTeams({ status: 'received', lines: 312 }));
+    expect(screen.getByText('Teams transcript received · 312 lines')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Get the Teams transcript' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Analyse the transcript' }));
+    expect(view.onAnalyseTranscript).toHaveBeenCalledOnce();
+  });
+
+  it('asks who the candidate is by their words when Teams did not say', async () => {
+    const says = 'I built a labelled set of two hundred questions, then measured every change against it.';
+    const speakers = [
+      { speaker: 1, says: 'How did you evaluate retrieval?' },
+      { speaker: 2, says },
+    ];
+    const view = show(withTeams({ status: 'received', lines: 3, speakers }));
+    const analyse = screen.getByRole('button', { name: 'Analyse the transcript' });
+    expect((analyse as HTMLButtonElement).disabled).toBe(true);
+    const group = screen.getByRole('radiogroup', { name: 'Who is the candidate in this transcript?' });
+    await userEvent.click(within(group).getByRole('radio', { name: `Speaker 2: “${says.slice(0, 80)}…”` }));
+    await userEvent.click(analyse);
+    expect(view.onSpeaker).toHaveBeenCalledWith(2);
+  });
+
+  it.each([
+    ['no_consent', 'The candidate did not agree to transcription. Notes only.'],
+    ['not_allowed', 'Allow Teams transcripts in Settings to fetch them, or upload the file.'],
+    ['no_transcript', 'Teams has no transcript for this meeting. Was transcription turned on?'],
+    ['access_removed', 'Teams access was removed by your Microsoft 365 admin.'],
+    ['not_shared', 'Teams cannot share this meeting’s transcript with Credalent. Upload the file instead.'],
+    ['expired', 'This meeting is too old for Teams to share its transcript. Upload the file instead.'],
+    [
+      'too_long',
+      'This transcript is longer than Credalent keeps: 2,000 lines or 60,000 characters. Upload the part that matters instead.',
+    ],
+    ['failed', 'The transcript could not be fetched. Try again, or upload the file.'],
+  ] as const)('Scenario Outline: Failures say what to do: %s, and it can be asked for again', (status, message) => {
+    show(withTeams({ status }));
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Get the Teams transcript' })).toBeTruthy();
+  });
+
+  it('while it is fetched there is no second request', () => {
+    show(withTeams({ status: 'waiting' }));
+    expect(screen.getByText('Fetching the transcript from Teams…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Get the Teams transcript' })).toBeNull();
+  });
+});
 
 describe('the summary box', () => {
   it('has the upload, the count, the note on what is removed, and "Analyse summary"', async () => {

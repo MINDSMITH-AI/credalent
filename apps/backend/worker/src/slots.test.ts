@@ -117,6 +117,7 @@ it('these open short transactions and call outside between them', () => {
     'evidence.mapping',
     'evidence.repository.read',
     'evidence.search.index',
+    'interviews.teams.transcript',
     'notifications.send',
   ]);
 });

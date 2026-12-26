@@ -316,6 +316,7 @@ module worker 'modules/worker.bicep' = {
     aiResourceName: ai.outputs.resourceName
     githubAppId: githubAppId
     githubAppInstallationId: githubAppInstallationId
+    teamsClientId: teamsClientId
     aiServiceUrl: empty(aiServiceAudience) ? '' : aiService!.outputs.url
     aiServiceAudience: aiServiceAudience
     samplingRatio: samplingRatio
