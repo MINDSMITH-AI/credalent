@@ -1,7 +1,14 @@
 import type { Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AnswerStore, Index, Store } from '../application/ports.ts';
-import { PAGE_SIZE, QUEUE_FILTERS, requestNumber, type QueueFilter, type SupportRequest } from '../domain/request.ts';
+import {
+  FIXED_FOR_DAYS,
+  PAGE_SIZE,
+  QUEUE_FILTERS,
+  requestNumber,
+  type QueueFilter,
+  type SupportRequest,
+} from '../domain/request.ts';
 import { message, request, requestIndex, savedAnswer } from './schema.ts';
 
 type Row = typeof request.$inferSelect;
@@ -25,6 +32,7 @@ const toRequest = (row: Row): SupportRequest => ({
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
   closedAt: row.closedAt,
+  closesAt: row.fixedAt && new Date(row.fixedAt.getTime() + FIXED_FOR_DAYS * 86_400_000),
 });
 
 /** One workspace's requests in `tx`; the workspace filter here and row-level security are the two layers (ADR-005). */

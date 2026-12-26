@@ -1,7 +1,7 @@
 'use client';
 
 import { RATINGS } from '@credalent/support';
-import { defaultLocale, formatDateTime } from '@credalent/i18n';
+import { defaultLocale, formatDate, formatDateTime } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
   Avatar,
@@ -180,6 +180,11 @@ export function RequestView({ request, view }: { request: RequestDetail; view: R
               <Button onClick={() => view.onSolved(false)} disabled={view.pending}>
                 {t('solved.no')}
               </Button>
+              {request.closesAt && (
+                <p className="w-full text-meta text-text-3">
+                  {t('solved.closes', { date: formatDate(request.closesAt, defaultLocale, zone) })}
+                </p>
+              )}
             </Card>
           )}
           {closed && (

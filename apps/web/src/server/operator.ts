@@ -77,6 +77,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
+import { storeNotification } from '@credalent/notifications/composition';
 import {
   byLoad,
   type CustomerRequest,
@@ -914,11 +915,25 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
 }
 
 // Support (AIV-P2-187, AIV-P2-188, ADR-028 point 3): the console reads requests through the support contract and names
-// people here. The contract checks no role, so every function below checks the policy first. No team reply notifies
-// the asker yet: `onTeamReply` is wired with the notifications module.
+// people here. The contract checks no role, so every function below checks the policy first.
 let support: SupportConsole | undefined;
 const supportConsole = (): SupportConsole =>
-  (support ??= createSupportConsole(getDb(), getAudit(), { isActiveMember: activeMemberAsSystem, now: clock }));
+  (support ??= createSupportConsole(getDb(), getAudit(), {
+    isActiveMember: activeMemberAsSystem,
+    // "Support replied to you", in the reply's own transaction: several answers are one row until the request is opened.
+    onTeamReply: (tx, { workspaceId, requestId, askerUserId }) =>
+      storeNotification(
+        { tx, workspaceId },
+        {
+          userIds: [askerUserId],
+          subject: 'support_reply',
+          groupKey: `support_reply:${requestId}`,
+          refId: requestId,
+          at: clock(),
+        },
+      ),
+    now: clock,
+  }));
 
 /** An operator as their colleagues see them: the display name, else the start of the sign-in email. */
 const colleagueName = (user: { displayName: string | null; email: string }) =>

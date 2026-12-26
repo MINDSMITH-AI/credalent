@@ -167,6 +167,7 @@ const detail: RequestDetail = {
   title: '10 evidence requests bounced',
   status: 'working',
   waiting: true,
+  closesAt: null,
   subject: 'broken',
   stuck: 'slow',
   createdAt: new Date('2026-11-24T04:20:00Z'),
@@ -213,8 +214,13 @@ describe('My request', () => {
 
   it('a fixed request asks "Is it solved?" and both answers work by keyboard', async () => {
     const user = userEvent.setup();
-    const { container } = show(<RequestClient request={{ ...detail, status: 'fixed', waiting: false }} />);
+    const { container } = show(
+      <RequestClient
+        request={{ ...detail, status: 'fixed', waiting: false, closesAt: new Date('2026-12-10T06:00:00Z') }}
+      />,
+    );
     expect(step()).toContain('Fixed');
+    expect(screen.getByText('Without an answer it closes on 10 December 2026.')).toBeDefined();
     button('Not yet').focus();
     await user.keyboard('{Enter}');
     expect(actions.answerSolved).toHaveBeenLastCalledWith({ requestId: row.id, solved: false });

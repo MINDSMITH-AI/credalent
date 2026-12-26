@@ -27,6 +27,7 @@ import {
   createNotificationPurge,
   createScorecardDueSweep,
   personErasure,
+  settleRead,
   storeNotification,
 } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
@@ -410,6 +411,31 @@ const readAll = (workspaceId: string) =>
   ]);
 
 describe('The list a member reads and writes', () => {
+  // SAFETY: mutation check: removed the recipient filter from `openWaiting` -> this test failed
+  it('keeps a support reply as one row until the person it is for opens the request', async () => {
+    const refId = crypto.randomUUID();
+    const reply = () =>
+      withWorkspace(app, ws, (tx) =>
+        storeNotification(
+          { tx, workspaceId: ws },
+          { userIds: [LAYLA], subject: 'support_reply', groupKey: `support_reply:${refId}`, refId, at: clock },
+        ),
+      );
+    const open = (userId: string) =>
+      as(userId, (ctx) => settleRead(ctx, { subject: 'support_reply', refId, at: clock }));
+    const waiting = () => as(LAYLA, (ctx) => feed.count(ctx));
+    await reply();
+    await reply();
+    await store(LAYLA, 'support_reply:another');
+    expect(await waiting()).toBe(2);
+    await open(AYESHA);
+    expect(await waiting()).toBe(2);
+    await open(LAYLA);
+    expect(await waiting()).toBe(1);
+    await reply();
+    expect(await waiting()).toBe(2);
+  });
+
   it('is 10 a page newest first, by tab; seen, cleared and put back', async () => {
     for (let i = 0; i < 12; i++) await store(LAYLA, `support:${i}`, new Date(clock.getTime() + i));
     await as(LAYLA, async (ctx) => {

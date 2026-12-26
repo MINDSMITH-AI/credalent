@@ -113,6 +113,8 @@ export type RequestDetail = {
   title: string | null;
   status: Status;
   waiting: boolean;
+  /** When it closes by itself, while it is fixed. */
+  closesAt: Date | null;
   createdAt: Date;
   helper: string | null;
   /** Support minutes to the first answer; null while there is none. */

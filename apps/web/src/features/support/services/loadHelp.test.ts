@@ -15,6 +15,8 @@ vi.mock('@/server/workspace', () => ({
 }));
 vi.mock('@/server/support', () => ({ getSupport: () => ({ get: found.get, list: found.list }) }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUsers: found.getUsers }) }));
+const settleRead = vi.hoisted(() => vi.fn());
+vi.mock('@credalent/notifications/composition', () => ({ settleRead }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: found.getJob }) }));
 
 const at = new Date('2026-11-24T06:00:00Z');
@@ -27,6 +29,7 @@ const request = {
   text: 'Synthetic text.',
   status: 'working',
   waiting: true,
+  closesAt: null,
   subject: 'broken',
   stuck: 'slow',
   context: { jobId: JOB },
@@ -58,6 +61,8 @@ beforeEach(() => {
 describe('the request as the page gets it', () => {
   it('names the helper by first name and initial, never anyone’s email or user id', async () => {
     const detail = await loadRequest(ID);
+    expect(settleRead).toHaveBeenCalledWith(ctx, expect.objectContaining({ subject: 'support_reply', refId: ID }));
+    expect(settleRead).toHaveBeenCalledBefore(found.get);
     expect(detail?.helper).toBe('Rania K');
     expect(detail?.messages.map((m) => [m.from, m.author])).toEqual([
       ['you', null],

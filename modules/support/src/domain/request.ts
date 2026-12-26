@@ -136,7 +136,12 @@ export type SupportRequest = {
   createdAt: Date;
   updatedAt: Date;
   closedAt: Date | null;
+  /** When a fixed request closes by itself, if nobody says "Not yet"; null in any other status. */
+  closesAt: Date | null;
 };
+
+/** Days a fixed request waits for an answer before it closes by itself (ADR-028 point 7). */
+export const FIXED_FOR_DAYS = 14;
 
 export type SupportMessage = {
   id: string;

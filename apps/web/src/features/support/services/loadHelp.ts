@@ -1,7 +1,9 @@
 import 'server-only';
 import { SupportError, supportMinutesLeft, type SupportRequest } from '@credalent/support';
+import { settleRead } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
+import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
 import { getSupport } from '@/server/support';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -64,6 +66,7 @@ async function detail(ctx: WorkspaceContext, requestId: string): Promise<Request
     title: request.title,
     status: request.status,
     waiting: request.waiting,
+    closesAt: request.closesAt,
     subject: request.subject,
     stuck: request.stuck,
     createdAt: request.createdAt,
@@ -93,6 +96,8 @@ export async function loadRequest(requestId: string): Promise<RequestDetail | nu
   if (!requestIdSchema.safeParse(requestId).success) return null;
   const found = await inActiveWorkspace(async (ctx) => {
     try {
+      // Before the conversation is read, so an answer sent meanwhile keeps its own notification.
+      await settleRead(ctx, { subject: 'support_reply', refId: requestId, at: clock() });
       return await detail(ctx, requestId);
     } catch (error) {
       if (error instanceof SupportError && error.code === 'not_found') return null;

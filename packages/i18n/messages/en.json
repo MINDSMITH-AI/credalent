@@ -10758,7 +10758,7 @@
       "stuck": "We aim to answer within 1 hour of support time.",
       "slow": "We aim to answer within 4 hours of support time.",
       "no_hurry": "We aim to answer within 1 day of support time.",
-      "where": "The answer appears on your request, under Help and support. Support time is Monday to Friday, 09:00 to 18:00 {zone}."
+      "where": "We tell you in the bell, and the answer is on your request under Help and support. Support time is Monday to Friday, 09:00 to 18:00 {zone}."
     },
     "request": {
       "sent": "{number}, sent {at}",
@@ -10788,7 +10788,8 @@
       "solved": {
         "title": "Is it solved?",
         "yes": "Yes, thank you",
-        "no": "Not yet"
+        "no": "Not yet",
+        "closes": "Without an answer it closes on {date}."
       },
       "rating": {
         "title": "How did we do?",
