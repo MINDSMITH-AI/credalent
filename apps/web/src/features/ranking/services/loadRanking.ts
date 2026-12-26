@@ -101,7 +101,7 @@ const mayAct = (ctx: WorkspaceContext) => ctx.role === 'admin' || ctx.role === '
  */
 export async function cvsOf(
   ctx: WorkspaceContext,
-  job: { jobId: string; rubricApproved: boolean },
+  job: { jobId: string; rubricApproved: boolean; open: boolean },
   applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
 ): Promise<Map<string, { cv: CvView; fileName?: string }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
@@ -127,7 +127,7 @@ export async function cvsOf(
               held: held.has(status.candidateId) || undefined,
             },
             job,
-            mayRetry,
+            mayRetry && job.open,
           ),
           ...(fileName && { fileName }),
         },
@@ -153,8 +153,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
       const ranking = await getAssessment().listRanking(ctx, jobId);
       const job = await getJobs().getJob(ctx, jobId);
-      // A closed job takes nothing new (AIV-P1-478): no action that adds or contacts, and no merge. Each is also
-      // refused on the server.
+      // A closed job takes nothing new (AIV-P1-478): no action that adds or contacts, no merge, and no candidate read or
+      // assessed again (AIV-P1-725). Each is also refused on the server.
       const open = job?.stage !== 'closed';
       const duplicates = open
         ? await duplicatesOf(ctx, jobId, [...new Set(applicants.map((a) => a.personId))])
@@ -162,7 +162,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       const interviews = await currentInterviewsOf(ctx);
       // Decided here from the member's role, not in the browser (AGENTS.md 1.3).
       const bulkActions = open ? bulkActionsFor(ctx.role, enabledFlags()) : [];
-      const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric' }, applicants);
+      const cvs = await cvsOf(ctx, { jobId, rubricApproved: ranking.status !== 'awaiting_rubric', open }, applicants);
       // "Re-assess" on a scored row, as evidence's `reassess` authorises (AGENTS.md 1.3).
       // The title an evidence request's message names (AIV-P1-036) and a new pack's default name (AIV-P1-290), for
       // members who may request evidence (the same roles who add to a pack).
@@ -276,7 +276,9 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
         const found = row.score ? undefined : cvs.get(row.personId);
         const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         const reassess =
-          row.score && mayReassess ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } } : {};
+          row.score && mayReassess && open
+            ? { reassess: { kind: 'reassess' as const, candidateId: row.personId, jobId } }
+            : {};
         // "Assess fully" for someone held, or a CV read and never assessed, on an open job (AIV-P2-161, AIV-P1-496).
         const assess =
           ranking.status === 'ranked' &&
@@ -299,7 +301,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             ...cv,
             ...reassess,
             ...((row.score || row.held) &&
-              mayReassess && { reread: { kind: 'reread' as const, candidateId: row.personId, jobId } }),
+              mayReassess &&
+              open && { reread: { kind: 'reread' as const, candidateId: row.personId, jobId } }),
             ...assess,
             ...(mentioned && { mentions: mentioned }),
             ...removal,

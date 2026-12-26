@@ -639,7 +639,7 @@ describe('CandidateProfile states', () => {
   });
 
   it('a CV that failed offers a secondary "Try again" for that CV, and says when it did not work (AIV-P1-134)', async () => {
-    const target = { kind: 'cv' as const, sourceId: '0190d4a2-0000-7000-8000-0000000000c1' };
+    const target = { kind: 'cv' as const, sourceId: '0190d4a2-0000-7000-8000-0000000000c1', jobId: 'j1' };
     const onRetry = vi.fn();
     const problemFor = vi.fn(() => 'failed' as const);
     show(ready({ status: 'not_scored' }, null, { cv: { state: 'failed', retry: target } }), false, {

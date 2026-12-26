@@ -46,9 +46,9 @@ vi.mock('next/navigation', () => ({
 beforeEach(() => vi.clearAllMocks());
 
 describe('the CV "Try again" action', () => {
-  it('a failed CV is read again by its source id only', async () => {
-    expect(await retryCv({ kind: 'cv', sourceId: SOURCE })).toEqual({ ok: true });
-    expect(evidence.retryCvParse).toHaveBeenCalledWith(ctx, SOURCE);
+  it('a failed CV is read again by its source id, from the job it is asked on', async () => {
+    expect(await retryCv({ kind: 'cv', sourceId: SOURCE, jobId: JOB })).toEqual({ ok: true });
+    expect(evidence.retryCvParse).toHaveBeenCalledWith(ctx, SOURCE, JOB);
     // AIV-P2-160: reading a CV again is the light read, so it releases nobody.
     expect(intake.release).not.toHaveBeenCalled();
     expect(evidence.retryMapping).not.toHaveBeenCalled();
@@ -58,8 +58,10 @@ describe('the CV "Try again" action', () => {
   it('logs the opaque source id and the outcome only (AIV-P1-134: carries no personal data)', async () => {
     const info = vi.spyOn(log, 'info');
     try {
-      await retryCv({ kind: 'cv', sourceId: SOURCE });
-      expect(info.mock.calls).toEqual([[{ area: 'candidates', code: 'cv', sourceId: SOURCE }, 'cv retry queued']]);
+      await retryCv({ kind: 'cv', sourceId: SOURCE, jobId: JOB });
+      expect(info.mock.calls).toEqual([
+        [{ area: 'candidates', code: 'cv', sourceId: SOURCE, jobId: JOB }, 'cv retry queued'],
+      ]);
     } finally {
       info.mockRestore();
     }
@@ -91,8 +93,9 @@ describe('the CV "Try again" action', () => {
 
   it.each([
     { kind: 'reassess', candidateId: CANDIDATE },
-    { kind: 'cv', sourceId: 'not-a-uuid' },
-    { kind: 'cv', sourceId: SOURCE, fileName: 'cv.pdf' },
+    { kind: 'cv', sourceId: 'not-a-uuid', jobId: JOB },
+    { kind: 'cv', sourceId: SOURCE },
+    { kind: 'cv', sourceId: SOURCE, jobId: JOB, fileName: 'cv.pdf' },
     { kind: 'mapping', candidateId: CANDIDATE },
     { kind: 'anything', sourceId: SOURCE },
   ])('an input that is not opaque ids of one target is refused before anything runs (%#)', async (input) => {
@@ -103,17 +106,17 @@ describe('the CV "Try again" action', () => {
   // SAFETY: mutation check: dropped `if (error instanceof ForbiddenError) forbidden()` -> this test failed ('failed')
   it('a hiring owner or interviewer, whom evidence refuses, gets the 403 page', async () => {
     evidence.retryCvParse.mockRejectedValueOnce(new ForbiddenError());
-    await expect(retryCv({ kind: 'cv', sourceId: SOURCE })).rejects.toThrow('403');
+    await expect(retryCv({ kind: 'cv', sourceId: SOURCE, jobId: JOB })).rejects.toThrow('403');
   });
 
   it("another workspace's CV is not found", async () => {
     evidence.retryCvParse.mockRejectedValueOnce(new EvidenceError('cv_not_found'));
-    await expect(retryCv({ kind: 'cv', sourceId: SOURCE })).rejects.toThrow('404');
+    await expect(retryCv({ kind: 'cv', sourceId: SOURCE, jobId: JOB })).rejects.toThrow('404');
   });
 
   it('a CV that is not failed (a second retry included) is refused, with nothing changed', async () => {
     evidence.retryCvParse.mockRejectedValueOnce(new EvidenceError('not_retryable'));
-    expect(await retryCv({ kind: 'cv', sourceId: SOURCE })).toEqual({ ok: false, error: 'refused' });
+    expect(await retryCv({ kind: 'cv', sourceId: SOURCE, jobId: JOB })).toEqual({ ok: false, error: 'refused' });
   });
 });
 

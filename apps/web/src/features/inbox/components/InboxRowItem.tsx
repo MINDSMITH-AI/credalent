@@ -131,7 +131,7 @@ function CvBar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }
         </Chip>
         <ValueBasis basis="not-available" label={t('cv.basis')} />
         {cv.retrySourceId && retry && (
-          <CvRetry sourceId={cv.retrySourceId} name={row.name ?? t('bulk.unnamed')} retry={retry} />
+          <CvRetry sourceId={cv.retrySourceId} jobId={row.jobId} name={row.name ?? t('bulk.unnamed')} retry={retry} />
         )}
       </>
     );
@@ -146,9 +146,19 @@ function CvBar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }
   );
 }
 
-function CvRetry({ sourceId, name, retry }: { sourceId: string; name: string; retry: CvRetryView }) {
+function CvRetry({
+  sourceId,
+  jobId,
+  name,
+  retry,
+}: {
+  sourceId: string;
+  jobId: string;
+  name: string;
+  retry: CvRetryView;
+}) {
   const t = useTranslations('inbox.cv');
-  const target = { kind: 'cv', sourceId } as const;
+  const target = { kind: 'cv', sourceId, jobId } as const;
   const problem = retry.problemFor(target);
   return (
     <>
