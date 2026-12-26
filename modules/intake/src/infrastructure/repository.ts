@@ -213,6 +213,8 @@ export function intakeStore(tx: Tx): IntakeStore {
           fileIds: applicationSource.fileIds,
           batchId: applicationSource.batchId,
           consented: applicationSource.applicantConsented,
+          jobId: application.jobId,
+          addedBy: applicationSource.addedBy,
         })
         .from(applicationSource)
         .innerJoin(

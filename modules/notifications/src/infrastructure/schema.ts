@@ -1,8 +1,9 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, index, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, index, integer, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
+import { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
 
 export const notifications = pgSchema('notifications');
 
@@ -104,6 +105,48 @@ export const message = notifications
         using: namedProviderId,
         withCheck: namedProviderId,
       }),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A member's in-app notifications (AIV-P2-179, ADR-028): opaque ids and a count only, never a name or message text. One
+ * open row (not cleared, not closed) per member and group, which later events add to. The tenant policy keeps a
+ * workspace's rows; the use cases keep each member to their own.
+ */
+export const notification = notifications
+  .table(
+    'notification',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      kind: text({ enum: NOTIFICATION_KINDS }).notNull(),
+      subject: text({ enum: SUBJECT_NAMES }).notNull(),
+      groupKey: text('group_key').notNull(),
+      count: integer().notNull(),
+      jobId: uuid('job_id'),
+      /** Only while every event in the row is about this person; erasing them deletes the row. */
+      candidateId: uuid('candidate_id'),
+      refId: uuid('ref_id'),
+      createdAt: timestamp('created_at', tz).notNull(),
+      /** The last event added: the list's order and the 90 days it is kept (ADR-028 point 7). */
+      updatedAt: timestamp('updated_at', tz).notNull(),
+      seenAt: timestamp('seen_at', tz),
+      clearedAt: timestamp('cleared_at', tz),
+      closedAt: timestamp('closed_at', tz),
+    },
+    (t) => [
+      check('notification_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
+      check('notification_count_check', sql`${t.count} > 0`),
+      uniqueIndex('notification_open_group_key')
+        .on(t.workspaceId, t.userId, t.groupKey)
+        .where(sql`${t.clearedAt} is null and ${t.closedAt} is null`),
+      index('notification_user_idx').on(t.workspaceId, t.userId, t.updatedAt),
+      index('notification_candidate_idx')
+        .on(t.workspaceId, t.candidateId)
+        .where(sql`${t.candidateId} is not null`),
+      tenantPolicy('notification_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

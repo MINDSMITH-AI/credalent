@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, gt, gte, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { WorkspaceStore } from '../application/workspaces.ts';
 import {
   AI_DAILY_TOKEN_BUDGET,
@@ -525,6 +525,15 @@ export async function readAccess(tx: Tx, workspaceId: string, userId: string) {
     .from(jobGrant)
     .where(and(eq(jobGrant.workspaceId, workspaceId), eq(jobGrant.userId, userId)));
   return { role: found?.role ?? null, grants };
+}
+
+/** The workspace's active admins and recruiters, over its scoped transaction. */
+export async function readRecruiters(tx: Tx, workspaceId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), inArray(member.role, ['admin', 'recruiter'])));
+  return rows.map((r) => r.userId);
 }
 
 /** The workspace's first admin, its creator (createWorkspace adds them first), over its own scoped transaction. */

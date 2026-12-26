@@ -47,12 +47,15 @@ export function consoleUseCases(p: ConsolePorts) {
     request: SupportRequest,
     operatorId: string,
     action: NewEntry['action'] & PlatformAction,
-    after: Values,
+    after?: Values,
   ) {
     const entry = { action, subject: { type: 'support_request', id: request.id } };
     const { workspaceId } = request;
     await p.audit.recordPlatform({ actorId: operatorId, ...entry, after: { ...after, workspaceId } }, tx);
-    await p.audit.record({ tx, workspaceId, actor: { type: 'operator', id: operatorId } }, { ...entry, after });
+    await p.audit.record(
+      { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+      { ...entry, ...(after && { after }) },
+    );
   }
 
   /** A saved answer belongs to no workspace, so the platform log only, by id. */
@@ -62,15 +65,16 @@ export function consoleUseCases(p: ConsolePorts) {
       tx,
     );
 
-  /** `work` on the locked request, in its own workspace. */
+  /** `work` on the request in its own workspace, locked unless `lock` is undefined. */
   async function onRequest<T>(
     requestId: string,
     work: (request: SupportRequest, store: Store, tx: Tx) => Promise<T>,
+    lock: 'lock' | 'read' = 'lock',
   ): Promise<T> {
     const workspaceId = await p.index.workspaceOf(parse(id, requestId));
     if (!workspaceId) throw new SupportError('not_found');
     return p.inWorkspace(workspaceId, async (store, tx) => {
-      const request = await store.find(requestId, 'lock');
+      const request = await store.find(requestId, lock === 'lock' ? 'lock' : undefined);
       if (!request) throw new SupportError('not_found');
       return work(request, store, tx);
     });
@@ -116,11 +120,17 @@ export function consoleUseCases(p: ConsolePorts) {
     async listRequests(operatorId: string, query: unknown = {}) {
       const { filter, page } = parse(querySchema, query);
       const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page);
-      const found = await Promise.all(
-        rows.map(({ requestId, workspaceId }) => p.inWorkspace(workspaceId, (store) => store.find(requestId))),
-      );
+      // One after another: ten transactions at once would take most of the web app's connection pool.
+      const requests = [];
+      for (const { requestId, workspaceId } of rows) {
+        const found = await p.inWorkspace(workspaceId, (store) => store.find(requestId));
+        if (!found) continue;
+        // The list shows the title only: the text is read, and that read audited, with getRequestAsTeam.
+        const { text: _text, ...row } = found;
+        requests.push({ ...row, minutesLeft: minutesLeft(found) });
+      }
       return {
-        requests: found.filter((r) => r !== null).map((r) => ({ ...r, minutesLeft: minutesLeft(r) })),
+        requests,
         counts,
         total: counts[filter],
         page,
@@ -154,17 +164,26 @@ export function consoleUseCases(p: ConsolePorts) {
     /** Open requests each operator holds, by user id; an operator with none has no key. */
     openCounts: () => p.index.openByAssignee(),
 
-    getRequestAsTeam: (requestId: string) =>
-      onRequest(requestId, async (request, store) => ({
-        request: { ...request, minutesLeft: minutesLeft(request) },
-        messages: await store.messages(request.id, 'team'),
-      })),
+    /** The request with its text and notes. Reading what a customer wrote is audited (ADR-012 point 8). */
+    async getRequestAsTeam(operatorId: string, requestId: string) {
+      parse(id, operatorId);
+      return onRequest(
+        requestId,
+        async (request, store, tx) => {
+          const messages = await store.messages(request.id, 'team');
+          await record(tx, request, operatorId, 'support.request_viewed');
+          return { request: { ...request, minutesLeft: minutesLeft(request) }, messages };
+        },
+        'read',
+      );
+    },
 
     /** Takes it only while nobody has it; otherwise says who does. */
     async takeRequest(operatorId: string, requestId: string) {
       parse(id, operatorId);
       return onRequest(requestId, async (request, store, tx) => {
-        const taken = await store.take(requestId, operatorId, p.now());
+        if (request.status === 'closed') throw new SupportError('closed');
+        const taken = await store.take(requestId, operatorId);
         if (!taken) return { taken: false, assigneeUserId: request.assigneeUserId };
         await record(tx, request, operatorId, 'support.request_assigned', { assigneeUserId: operatorId });
         return { taken: true, assigneeUserId: operatorId };
@@ -178,7 +197,8 @@ export function consoleUseCases(p: ConsolePorts) {
       await onRequest(requestId, async (request, store, tx) => {
         if (request.status === 'closed') throw new SupportError('closed');
         if (request.assigneeUserId === assigneeUserId) return;
-        await store.update(requestId, { assigneeUserId, updatedAt: p.now() });
+        // Who holds it is not news for the asker, so their "latest change" stays.
+        await store.update(requestId, { assigneeUserId });
         await record(tx, request, operatorId, 'support.request_assigned', { assigneeUserId });
       });
     },

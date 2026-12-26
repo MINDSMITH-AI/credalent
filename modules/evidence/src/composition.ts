@@ -505,6 +505,12 @@ export const recordMappingFailureAsSystem = (
   at: Date,
 ) => mappingStore(tx).fail(workspaceId, candidateId, jobId, at, 'failed');
 
+/** One evidence request's asker, job and person as the system reads it, or null (AIV-P2-179). Not authorised itself. */
+export const readRequestAsSystem = async (tx: Tx, workspaceId: string, requestId: string) => {
+  const found = await requestStore(tx).get(workspaceId, requestId);
+  return found && { requestedBy: found.requestedBy, jobId: found.jobId, candidateId: found.candidateId };
+};
+
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
 
 export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';
@@ -724,8 +730,9 @@ export function createEvidencePortal(config: {
 
 /**
  * The worker job `evidence.request.answered` on the evidence queue (AIV-P1-042): turns a sent request's answers into
- * `portal_submission` sources and queues their reads, or maps the interview choices at once (`ingestAnswered`). It is
- * mapped only where the worker reads documents and links, so a file is never left with no reader.
+ * `portal_submission` sources and queues their reads, or maps the interview choices at once (`ingestAnswered`). It runs
+ * in every environment (AIV-P2-179 routes the event everywhere); where nothing reads documents or links, the queued
+ * reads wait unsent in the outbox until it is configured.
  */
 export function createRequestAnsweredHandler(
   config: {

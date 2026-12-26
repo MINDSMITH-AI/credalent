@@ -1,5 +1,5 @@
 {
-  "id": "03901e5e-1f62-4488-a18e-ea3b3c0a08b7",
+  "id": "108bef64-09e5-4852-9508-0c56596fcfee",
   "prevId": "cd2a26a9-8e1f-4a62-8006-d93004414c9f",
   "version": "7",
   "dialect": "postgresql",
@@ -288,6 +288,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "fixed_at": {
+          "name": "fixed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -397,6 +403,10 @@
           "name": "request_closed_check",
           "value": "(\"support\".\"request\".\"status\" = 'closed') = (\"support\".\"request\".\"closed_at\" is not null)"
         },
+        "request_fixed_check": {
+          "name": "request_fixed_check",
+          "value": "(\"support\".\"request\".\"status\" = 'fixed') = (\"support\".\"request\".\"fixed_at\" is not null)"
+        },
         "request_removed_check": {
           "name": "request_removed_check",
           "value": "(\"support\".\"request\".\"title\" is null) = (\"support\".\"request\".\"body\" is null)"
@@ -458,6 +468,12 @@
         },
         "closed_at": {
           "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fixed_at": {
+          "name": "fixed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

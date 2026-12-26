@@ -3244,6 +3244,7 @@
           "note_added": "Team note on a support request",
           "request_solved": "Support request marked solved",
           "request_assigned": "Support request passed to a person",
+          "request_viewed": "Support request read",
           "answer_saved": "Saved support answer",
           "answer_removed": "Removed saved support answer"
         },

@@ -179,7 +179,7 @@ function Message({ message }: { message: SupportConversationMessage }) {
   const text = message.text ?? t('removed');
   if (message.kind === 'note')
     return (
-      <li className="rounded-card border border-dashed border-warn-border bg-warn-bg px-4 py-3">
+      <li className="rounded-control border border-dashed border-warn-border bg-warn-bg px-4 py-3">
         <p className="flex items-center gap-1.5 text-meta font-bold text-warn-text">
           <Lock aria-hidden="true" className="size-3.5" />
           {t('request.teamOnly')}

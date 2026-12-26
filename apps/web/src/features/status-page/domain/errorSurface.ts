@@ -25,6 +25,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'api',
   'app',
   'applications',
+  'support',
   'v1',
   'apply',
   'approvals',

@@ -938,7 +938,7 @@ async function platformTeam(): Promise<TeamMember[]> {
 
 /** Each request with its asker's and company's names and who has it. */
 async function supportRows(
-  requests: (SupportRequest & { minutesLeft: number | null })[],
+  requests: (Omit<SupportRequest, 'text'> & { minutesLeft: number | null })[],
   team: TeamMember[],
 ): Promise<SupportRow[]> {
   const names = new Map(team.map((m) => [m.id, m.name]));
