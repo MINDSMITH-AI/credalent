@@ -28,20 +28,6 @@ vi.mock('next/link', () => ({
     </a>
   ),
 }));
-// The bars are the charts agent's; here they only need to say which one was picked.
-vi.mock('@credalent/ui', async (original) => ({
-  ...(await original<typeof import('@credalent/ui')>()),
-  PeriodBars: ({ bars, onSelect }: { bars: { key: string; label: string }[]; onSelect: (key: string) => void }) => (
-    <div>
-      {bars.map((bar) => (
-        <button key={bar.key} type="button" onClick={() => onSelect(bar.key)}>
-          {bar.label}
-        </button>
-      ))}
-    </div>
-  ),
-}));
-
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
@@ -117,12 +103,12 @@ describe('Sales', () => {
     expect(screen.getByText('Projection')).toBeTruthy();
     expect(within(region('What people buy')).getByText('Extras')).toBeTruthy();
     expect(within(region('Where new sales came from')).getByText(/Plus members have no stored source/)).toBeTruthy();
-    const change = region('Why December changed');
-    expect(within(change).getByText(/End of month 177\.4k/)).toBeTruthy();
+    const last = (title: string) => within(region(title)).getAllByRole('listitem').at(-1)?.textContent;
+    expect(last('Why December changed')).toBe('177.4kEnd of month');
     expect(await violations(container)).toEqual([]);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Nov' }));
-    expect(within(region('Why November changed')).getByText(/End of month 163\.9k/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: 'Nov: 163.9k' }));
+    expect(last('Why November changed')).toBe('163.9kEnd of month');
   });
 
   it('says not yet available with an empty book', async () => {
