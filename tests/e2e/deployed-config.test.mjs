@@ -10,6 +10,7 @@ import { strFromU8, unzipSync } from 'fflate';
 
 process.env.E2E_BASE_URL = 'https://example.invalid';
 const { default: config } = await import('./playwright.deployed.config.ts');
+const { default: HideSignInValues } = await import('./hide-sign-in-values.ts');
 const project = (name) => config.projects?.find((p) => p.name === name);
 
 // SAFETY: mutation check: set trace to 'on' in the sign-in project -> this test failed
@@ -50,6 +51,14 @@ test('the reporter that hides the sign-in values is the first one', () => {
   assert.match(config.reporter?.[0]?.[0] ?? '', /hide-sign-in-values\.ts$/);
 });
 
+// SAFETY: mutation check: made the URL query required again -> this test failed (35 s)
+test('a long run of addresses without a query is read in linear time', () => {
+  const message = 'http://'.repeat(100_000);
+  const started = performance.now();
+  new HideSignInValues().onError({ message });
+  assert.ok(performance.now() - started < 5_000);
+});
+
 /** Without colour codes and backslashes, so a coloured or escaped value is found too. */
 const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u001b')).replaceAll('\\', '');
 
@@ -60,6 +69,8 @@ const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u0
 // URL query rule -> this test failed each time
 // SAFETY: mutation check: dropped the colour codes, the JSON-escaped form, the subtitle's query rule, the step params, then made the
 // subtitle rule match any "?" -> this test failed each time
+// SAFETY: mutation check: removed captureGitInfo from the config, then only its diff setting, then allowed only one colour parameter
+// -> this test failed each time
 const typedNowhere = (colour) => {
   const email = 'recruiter@example.com';
   const password = 'Dummy+"(pass)/word$1';
@@ -70,9 +81,7 @@ const typedNowhere = (colour) => {
       `import config from '../playwright.deployed.config.ts';
 // The blob reporter is not deployed: it writes each step's params as it is handed them.
 const reporter = [...config.reporter, ['blob', { outputFile: 'blob.zip' }]];
-// On a pull request Playwright adds the branch's diff to the report, and that diff holds this test's made-up values.
-const captureGitInfo = { commit: false, diff: false };
-export default { ...config, captureGitInfo, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
+export default { ...config, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
     );
     writeFileSync(
       join(dir, 'sign-in.spec.ts'),
@@ -81,6 +90,7 @@ const { E2E_RECRUITER_EMAIL: email = '', E2E_RECRUITER_PASSWORD: password = '' }
 const url = 'http://127.0.0.1:1/authorize?login_' + 'hint=' + encodeURIComponent(email);
 const long = url.replace('login', 'state=' + 'x'.repeat(145) + '&login');
 const split = email.slice(0, 7) + '\\u001b[7m' + email.slice(7) + '\\u001b[27m';
+const styled = email.slice(0, 3) + '\\u001b[1;31m' + email.slice(3) + '\\u001b[0m';
 const escaped = JSON.stringify(password).slice(1, -1);
 for (const fails of [false, true])
   test(fails ? 'fails' : 'passes', async ({ request }) => {
@@ -93,18 +103,24 @@ for (const fails of [false, true])
       expect.soft(email).toBe('recruitXr@example.com'); // with colours on, codes stand inside the address
       throw new Error(
           ['typed', password, 'encoded', encodeURIComponent(password), 'case', email.toUpperCase(), 'at', url]
-            .concat(['split', split, 'escaped', escaped, 'kept? yes'])
+            .concat(['split', split, 'styled', styled, 'escaped', escaped, 'kept? yes'])
             .join(' '),
         );
     });
   });`,
     );
+    // As on a pull request in GitHub Actions, where Playwright would add the last commit and the diff to the report.
+    writeFileSync(join(dir, 'event.json'), JSON.stringify({ pull_request: { base: { sha: 'HEAD~1' } } }));
     const cli = join(import.meta.dirname, 'node_modules/@playwright/test/cli.js');
     const run = spawnSync(process.execPath, [cli, 'test', '-c', dir], {
       encoding: 'utf8',
       env: {
         ...process.env,
         FORCE_COLOR: colour,
+        CI: 'true',
+        GITHUB_ACTIONS: 'true',
+        GITHUB_EVENT_PATH: join(dir, 'event.json'),
+        GITHUB_SHA: 'abc123',
         E2E_RECRUITER_EMAIL: email,
         E2E_RECRUITER_PASSWORD: password,
         PLAYWRIGHT_HTML_OUTPUT_DIR: join(dir, 'playwright-report'),
@@ -120,13 +136,17 @@ for (const fails of [false, true])
       report: [html, ...files].join('\n'),
       'blob report': strFromU8(unzipSync(readFileSync(join(dir, 'blob.zip')))['report.jsonl']),
     };
+    const { metadata } = JSON.parse(outputs['results.json']).config;
+    assert.equal(metadata.ci?.commitHash, 'abc123');
+    for (const { metadata: held } of [{ metadata }, ...files.map((file) => JSON.parse(file))])
+      for (const key of ['gitCommit', 'gitDiff']) assert.ok(!held?.[key], `the report holds ${key}`);
     for (const [name, output] of Object.entries(outputs)) {
       const text = plain(output);
       for (const form of [email, password, encodeURIComponent(email), encodeURIComponent(password), 'login_hint='])
         assert.ok(!text.toLowerCase().includes(form.toLowerCase()), `${name} holds ${form}`);
       const error =
         'typed <hidden> encoded <hidden> case <hidden> at http://127.0.0.1:1/authorize?<hidden> ' +
-        'split <hidden> escaped <hidden> kept? yes';
+        'split <hidden> styled <hidden> escaped <hidden> kept? yes';
       assert.ok(text.includes(error), `${name} does not show the error with its values hidden`);
     }
     assert.ok(!existsSync(join(dir, 'playwright-report/data')), 'the report holds a page snapshot');

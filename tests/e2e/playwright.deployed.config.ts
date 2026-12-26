@@ -27,6 +27,9 @@ export default defineConfig({
   timeout: 180_000,
   // AIV-P1-123 flake policy (docs/runbooks/pilot-gate-run.md): one retry; a spec that passes only on it is listed and ticketed, never skipped.
   retries: 1,
+  // On CI Playwright adds the last commit (its people's names and emails) and, on a pull request, the diff to the report. The
+  // commit's hash and link stay.
+  captureGitInfo: { commit: false, diff: false },
   // The workflow uploads the HTML report only, never test-results or .auth. The JSON is read by
   // infra/scripts/notify-failure.mjs and never uploaded.
   // Hides the address and password the sign-in types. First, because a reporter may write an event as it arrives (an error outside
