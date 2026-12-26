@@ -44,7 +44,7 @@ export const confirmedInCredalent = (t: T, client: McpClient): string =>
  */
 export const oneLine = (value: string): string =>
   value
-    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
+    .replace(/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 

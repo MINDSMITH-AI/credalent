@@ -332,9 +332,10 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
         };
       }
     ).result;
-    // Every tool that changes anything (the upload link is issued, not previewed: it changes no record); the others
-    // each behind a confirmed preview, and choose_for_interview alone moves a stage.
+    // Every tool that changes anything (the upload link is issued and the workspace switched, not previewed: they change
+    // no record); the others each behind a confirmed preview, and choose_for_interview alone moves a stage.
     expect(tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual([
+      'switch_workspace',
       'create_job_draft',
       'get_cv_upload_link',
       'add_cvs_from_chat',
@@ -349,27 +350,42 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     expect(Object.values(choose ?? {}).some((field: { type?: string }) => field.type === 'array')).toBe(false);
   });
 
-  // AIV-P1-548, ADR-021 point 3 and 3c.
+  // AIV-P1-242, AIV-P1-548, ADR-021 point 3 and 3c: the whole registry, so a new tool is placed in this table or fails.
   // SAFETY: mutation check: put destructiveHint false back on request_evidence -> this test failed
-  it('declares each write tool’s hints: destructive where it contacts or moves a candidate', async () => {
+  // SAFETY: mutation check: put readOnlyHint true back on switch_workspace -> this test failed
+  // SAFETY: mutation check: marked get_ranking readOnlyHint false -> this test failed
+  it('annotates every tool by whether it writes: destructive where it contacts or moves a candidate', async () => {
     const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
     const { tools } = (
       (await response.json()) as {
-        result: { tools: { name: string; annotations: object; inputSchema: { properties: object } }[] };
+        result: { tools: { name: string; annotations: object }[] };
       }
     ).result;
-    const writes = tools.filter((tool) => 'confirmationId' in tool.inputSchema.properties);
-    expect(Object.fromEntries(writes.map((tool) => [tool.name, tool.annotations]))).toEqual(
-      Object.fromEntries(
-        [
-          ['create_job_draft', false],
-          ['add_cvs_from_chat', false],
-          ['schedule_interview', false],
-          ['request_evidence', true],
-          ['choose_for_interview', true],
-          ['send_interview_invitation', true],
-        ].map(([name, destructiveHint]) => [name, expect.objectContaining({ readOnlyHint: false, destructiveHint })]),
-      ),
+    const read = { readOnlyHint: true };
+    const write = { readOnlyHint: false, destructiveHint: false };
+    const destructive = { readOnlyHint: false, destructiveHint: true };
+    const hints = {
+      whoami: read,
+      list_workspaces: read,
+      switch_workspace: write,
+      list_jobs: read,
+      get_job: read,
+      list_job_types: read,
+      create_job_draft: write,
+      get_cv_upload_link: write,
+      add_cvs_from_chat: write,
+      get_job_progress: read,
+      get_ranking: read,
+      get_candidate_evidence: read,
+      request_evidence: destructive,
+      choose_for_interview: destructive,
+      list_interviews_to_schedule: read,
+      schedule_interview: write,
+      send_interview_invitation: destructive,
+      get_interview_links: read,
+    };
+    expect(Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))).toEqual(
+      Object.fromEntries(Object.entries(hints).map(([name, hint]) => [name, expect.objectContaining(hint)])),
     );
   });
 

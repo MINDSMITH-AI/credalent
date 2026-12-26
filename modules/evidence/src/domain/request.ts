@@ -5,6 +5,9 @@ import type { AsksFor } from './credentials.ts';
 import { CV_ROLE_LIMIT } from './cv.ts';
 import { isInterviewFinding, type EvidenceItem, type SourceKind } from './evidence.ts';
 
+/** What a note the candidate wrote on the portal cannot show (AIV-P1-286). */
+export const NOTE_LIMIT = 'The candidate’s own account: there is nothing to inspect behind it yet.';
+
 export const REQUEST_STATUSES = ['draft', 'sent', 'opened', 'answered', 'quiet', 'closed'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
