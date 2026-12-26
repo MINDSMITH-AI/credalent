@@ -4,6 +4,7 @@ import { log } from '@credalent/observability';
 import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { candidateSignOut } from '@/features/candidate-sign-in/services/candidateSignOut.ts';
+import { NotificationsBell } from '@/features/candidate-shell/components/NotificationsBell.tsx';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { readMyNotifications } from '@/server/candidateNotifications';
 import { candidateSite, pilotMode } from '@/server/flags';
@@ -46,7 +47,17 @@ export default async function CandidateLayout({ children }: { children: ReactNod
     <CandidateSite
       intl={{ ...intl, messages: clientMessages(intl.messages) }}
       signedIn={signedIn}
-      needsYou={needsYou}
+      bell={
+        signedIn && (
+          <NotificationsBell
+            word={t('candidate.shell.notifications')}
+            label={
+              needsYou ? t('candidate.shell.notificationsNew', { count: needsYou }) : t('candidate.shell.notifications')
+            }
+            count={needsYou}
+          />
+        )
+      }
       signOutAction={candidateSignOut}
       // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
       copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}

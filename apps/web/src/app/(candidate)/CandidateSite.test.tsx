@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NotificationsBell } from '@/features/candidate-shell/components/NotificationsBell.tsx';
 import { HomeView } from './candidates/HomeView.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
 
@@ -18,13 +19,13 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const renderSite = (signedIn: boolean, children = <p>Page body</p>, needsYou: number | null = null) =>
+const renderSite = (signedIn: boolean, children = <p>Page body</p>) =>
   render(
     <CandidateSite
       intl={intl}
       signedIn={signedIn}
       signOutAction={signOut}
-      needsYou={needsYou}
+      bell={signedIn && <NotificationsBell word="Notifications" label="Notifications, 2 new" count={2} />}
       copyright="© 2026 Credalent"
       themeControl={null}
     >
@@ -44,16 +45,11 @@ describe('CandidateSite', () => {
     expect(main.getByRole('link', { name: label }).getAttribute('href')).toBe(destination);
   });
 
-  it('AIV-P2-193: a signed-in header has the bell, with how many need the candidate; signed out has none', () => {
-    renderSite(true, <p />, 2);
+  it('AIV-P2-193: the header draws the bell it is given, with how many need the candidate', () => {
+    renderSite(true);
     const bell = header().getByRole('link', { name: 'Notifications, 2 new' });
     expect(bell.getAttribute('href')).toBe('/candidates/me/notifications');
-    cleanup();
-    renderSite(true);
-    expect(header().getByRole('link', { name: 'Notifications' })).toBeTruthy();
-    cleanup();
-    renderSite(false);
-    expect(header().queryByRole('link', { name: /Notifications/ })).toBeNull();
+    expect(bell.textContent).toBe('Notifications2');
   });
 
   it('Scenario: Signed-out candidate: Jobs, Sign in and Create account, and no account menu', () => {
@@ -85,7 +81,7 @@ describe('CandidateSite', () => {
       'How it works',
       'FAQs',
       'For recruiters',
-      'Notifications',
+      'Notifications2',
     ]);
     expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();
