@@ -40,6 +40,8 @@ let plans: (string | undefined)[];
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
+// The modules are built here, not by the web app: that its wiring passes no plan in is `candidate-plan-candidate-only`'s
+// to prove (boundaries.test.ts).
 /** Everything the ranking, a profile, the comparison and a decision pack are made of, as the recruiter reads it. */
 async function recruiterReads() {
   const audit = createAudit(app);

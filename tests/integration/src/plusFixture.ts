@@ -47,4 +47,4 @@ export async function putOnPlus(
 }
 
 /** Any field or word that would tell a recruiter what a candidate pays for. A bare `plan` is only refused as a field. */
-export const PLAN_MARKER = /\bplus\b|billing|subscription|entitle|"plan"/i;
+export const PLAN_MARKER = /plus|billing|subscription|entitle|"plan"/i;

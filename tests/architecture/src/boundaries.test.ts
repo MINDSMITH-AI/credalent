@@ -384,6 +384,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // AIV-P5-042 (ADR-023 point 7): a direct query or a passed-in value cannot get round the import rule.
   // SAFETY: mutation check: removed the BILLING_TABLE check -> this test failed (query.ts, view.sql missing)
   // SAFETY: mutation check: removed the PAID_VALUE check -> this test failed (score.ts missing)
+  // SAFETY: mutation check: AIV-P4-002: dropped `(?:is|has|on)Plus` from PAID_VALUE -> this test failed (plus.ts missing)
   // SAFETY: mutation check: removed the takesPaidNumber check -> this test failed (cap.ts missing)
   it('a scoring or ranking file naming a billing table, or taking a plan or quota value, is reported', () => {
     expect(
@@ -395,6 +396,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'modules/assessment/src/application/query.ts',
       'modules/assessment/src/application/rank.ts',
       'modules/assessment/src/domain/cap.ts',
+      'modules/assessment/src/domain/plus.ts',
       'modules/assessment/src/domain/score.ts',
       'modules/assessment/src/infrastructure/view.sql',
     ]);
@@ -411,14 +413,20 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
-  // AIV-P4-002: no recruiter page, response or worker job can carry the plan, because nothing they run reads it.
+  // AIV-P4-002: no recruiter page, response or worker job can carry the plan, because no other file reads it.
   // SAFETY: mutation check: removed the candidate-plan-candidate-only check -> this test failed
-  it("app code other than server/candidateBilling.ts reading a candidate's plan is reported", () => {
+  // SAFETY: mutation check: dropped the billing.subscription half of CANDIDATE_PLAN -> this test failed (both queries missing)
+  it("any code outside billing but server/candidateBilling.ts reading a candidate's plan, by contract or by query, is reported", () => {
     expect(
       findViolations(fixture('candidate-data'))
         .filter((v) => v.rule === 'candidate-plan-candidate-only')
-        .map((v) => v.file),
-    ).toEqual(['apps/web/src/server/ranking.ts']);
+        .map((v) => v.file)
+        .toSorted(),
+    ).toEqual([
+      'apps/web/src/server/ranking.ts',
+      'apps/web/src/server/rankingQuery.ts',
+      'modules/files/src/infrastructure/plan.ts',
+    ]);
   });
 
   // AIV-P4-002: the candidate site and the operator console are the only places whose copy names Plus.

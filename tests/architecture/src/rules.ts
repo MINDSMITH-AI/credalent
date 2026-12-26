@@ -48,7 +48,7 @@ const BILLING_TABLE =
 // flagged: rename it, or narrow this pattern. Words these modules use for other things are not banned: "quotable",
 // Azure's `insufficient_quota` error, an interview plan's `planId`, a `liveJobs` list.
 const PAID_VALUE =
-  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded)\b/;
+  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded|PlusFeature|(?:is|has|on)Plus)\b/;
 // The words left out of PAID_VALUE (a module's own `planId` or `liveJobs` list is fine) may still never be a numeric
 // parameter: that is a plan or limit value handed to a function (ADR-023 point 7). `limit` alone is paging.
 // shortcut: a parameter, or a property of its inline type, annotated with `number`; `planId` (an id, as an interview
@@ -92,9 +92,10 @@ const RECRUITER_SESSION =
 const CANDIDATE_DATA = /^@credalent\/candidate-accounts(?:\/|$)|(?:^@|[/\\]src)[/\\]server[/\\]candidate[^/\\.]*/;
 const CANDIDATE_DATA_READERS =
   /[/\\]src[/\\](?:app[/\\]\(candidate(?:-auth)?\)[/\\]|features[/\\]candidate-[^/\\]+[/\\]|server[/\\]candidate[^/\\]*$|app[/\\]api[/\\]candidate-auth[/\\]|proxy\.ts$|instrumentation\.ts$)/;
-// AIV-P4-002: a candidate's Free or Plus is read by one file of the apps, on the candidate's own session, so no recruiter
-// page, response or worker job can carry it. The rule above keeps recruiter code from importing that file.
-const CANDIDATE_PLAN = /\b(?:createBilling|BillingContract)\b/;
+// AIV-P4-002: outside billing, one file reads a candidate's Free or Plus, on the candidate's own session: no other names
+// the contract or queries the table. The rule above keeps recruiter code from importing that file.
+// shortcut: a text check; a table name built from parts slips past, where row-level security still returns no row.
+const CANDIDATE_PLAN = /\b(?:createBilling|BillingContract)\b|\bbilling"?\."?subscription\b/;
 const CANDIDATE_PLAN_READER = /[/\\]src[/\\]server[/\\]candidateBilling\.ts$/;
 // AIV-P3-002: the public API reaches the jobs contract and the public reads, nothing else of the app or the modules.
 const PUBLIC_API = /[/\\]src[/\\]app[/\\]api[/\\]public[/\\]/;
@@ -391,6 +392,19 @@ export function findViolations(root: string): Violation[] {
             detail: `${name} may not take an entitlement, plan or quota value (AGENTS.md 1.8, ADR-023 point 7)`,
           });
       }
+      if (
+        unit !== 'modules/billing' &&
+        RANKING_SOURCE.test(file) &&
+        !CANDIDATE_PLAN_READER.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        CANDIDATE_PLAN.test(readFileSync(file, 'utf8'))
+      )
+        violations.push({
+          rule: 'candidate-plan-candidate-only',
+          file: rel,
+          detail:
+            "outside billing, a candidate's plan is read only by server/candidateBilling.ts, never by recruiter code or the worker (AGENTS.md 1.8)",
+        });
       if (!SOURCE.test(file)) continue;
 
       if (kind === 'apps' && OPS_AREA.test(file) && !/\.test\.tsx?$/.test(file)) {
@@ -433,19 +447,6 @@ export function findViolations(root: string): Violation[] {
           file: rel,
           detail:
             'createCandidateSite and getCandidateSite (a recruiter-role context with no member) are used only by the candidate site (AIV-P3-008)',
-        });
-
-      if (
-        kind === 'apps' &&
-        !CANDIDATE_PLAN_READER.test(file) &&
-        !/\.test\.tsx?$/.test(file) &&
-        CANDIDATE_PLAN.test(readFileSync(file, 'utf8'))
-      )
-        violations.push({
-          rule: 'candidate-plan-candidate-only',
-          file: rel,
-          detail:
-            "a candidate's plan is read only by server/candidateBilling.ts, never by recruiter code or the worker (AGENTS.md 1.8)",
         });
 
       if (
