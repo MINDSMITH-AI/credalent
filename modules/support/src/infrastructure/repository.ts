@@ -42,6 +42,7 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
       createdAt: row.createdAt,
       firstAnsweredAt: row.firstAnsweredAt,
       closedAt: row.closedAt,
+      fixedAt: row.fixedAt,
       teamReplies: row.teamReplies,
       rating: row.rating,
       ratedAt: row.ratedAt,
@@ -85,6 +86,7 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
         .update(request)
         .set({
           ...patch,
+          ...(patch.status && { fixedAt: patch.status === 'fixed' ? patch.updatedAt : null }),
           ...(textRemovedAt && { title: null, body: null }),
           ...(teamReply && { teamReplies: sql`${request.teamReplies} + 1` }),
         })
@@ -93,13 +95,22 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
       if (!row) throw new Error('No support request to update');
       return indexed(row);
     },
-    async take(requestId, operatorId, at) {
+    async take(requestId, operatorId) {
       const [row] = await tx
         .update(request)
-        .set({ assigneeUserId: operatorId, updatedAt: at })
+        .set({ assigneeUserId: operatorId })
         .where(and(ofRequest(requestId), isNull(request.assigneeUserId)))
         .returning();
       return row ? indexed(row) : null;
+    },
+    async closeFixed(requestId, fixedBefore, at) {
+      const [row] = await tx
+        .update(request)
+        .set({ status: 'closed', waiting: false, fixedAt: null, closedAt: at, updatedAt: at })
+        .where(and(ofRequest(requestId), eq(request.status, 'fixed'), lt(request.fixedAt, fixedBefore)))
+        .returning();
+      if (row) await indexed(row);
+      return !!row;
     },
     async list(askerUserId, page) {
       const where = and(
@@ -151,8 +162,9 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
     },
     async delete(requestId) {
       // Its messages go with it (on delete cascade).
-      await tx.delete(request).where(ofRequest(requestId));
+      const gone = await tx.delete(request).where(ofRequest(requestId)).returning({ id: request.id });
       await tx.delete(requestIndex).where(eq(requestIndex.requestId, requestId));
+      return gone.length > 0;
     },
   };
 }
@@ -253,6 +265,13 @@ export function supportIndex(run: Unscoped): Index {
           .select(ids)
           .from(requestIndex)
           .where(and(eq(requestIndex.status, 'closed'), lt(requestIndex.closedAt, cutoff))),
+      ),
+    fixedBefore: (cutoff) =>
+      run((tx) =>
+        tx
+          .select(ids)
+          .from(requestIndex)
+          .where(and(eq(requestIndex.status, 'fixed'), lt(requestIndex.fixedAt, cutoff))),
       ),
   };
 }

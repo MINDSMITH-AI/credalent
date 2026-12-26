@@ -288,6 +288,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "fixed_at": {
+          "name": "fixed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -397,6 +403,10 @@
           "name": "request_closed_check",
           "value": "(\"support\".\"request\".\"status\" = 'closed') = (\"support\".\"request\".\"closed_at\" is not null)"
         },
+        "request_fixed_check": {
+          "name": "request_fixed_check",
+          "value": "(\"support\".\"request\".\"status\" = 'fixed') = (\"support\".\"request\".\"fixed_at\" is not null)"
+        },
         "request_removed_check": {
           "name": "request_removed_check",
           "value": "(\"support\".\"request\".\"title\" is null) = (\"support\".\"request\".\"body\" is null)"
@@ -458,6 +468,12 @@
         },
         "closed_at": {
           "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fixed_at": {
+          "name": "fixed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

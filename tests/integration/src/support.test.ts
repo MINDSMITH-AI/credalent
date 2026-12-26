@@ -223,6 +223,20 @@ describe('Scenario: Only the asker and admins read it', () => {
   });
 });
 
+describe('a workspace admin acts on a colleague’s request', () => {
+  it('replies, answers "Is it solved?", rates and closes', async () => {
+    const { id } = await ask();
+    await reply(OMAR, id);
+    await team.solveAsTeam(PIA, id);
+    await as(OMAR, (ctx) => support.answerSolved(ctx, id, false));
+    await team.solveAsTeam(PIA, id);
+    await as(OMAR, (ctx) => support.answerSolved(ctx, id, true));
+    await expect(as(OMAR, (ctx) => support.rate(ctx, id, 'poor'))).resolves.toMatchObject({ rating: 'poor' });
+    const other = await ask();
+    await expect(as(OMAR, (ctx) => support.close(ctx, other.id))).resolves.toMatchObject({ status: 'closed' });
+  });
+});
+
 describe('Scenario: Team notes stay with the team', () => {
   // SAFETY: mutation check: removed the `ne(message.kind, 'note')` filter from the member's messages -> this test failed
   it('no read for a workspace member returns a note', async () => {
@@ -237,7 +251,7 @@ describe('Scenario: Team notes stay with the team', () => {
     // A note changes nothing the asker sees, and tells nobody.
     expect((await read(LAYLA, asked.id)).request).toEqual(asked);
     expect(replies).toEqual([]);
-    expect((await team.getRequestAsTeam(asked.id)).messages).toMatchObject([
+    expect((await team.getRequestAsTeam(PIA, asked.id)).messages).toMatchObject([
       { kind: 'note', authorUserId: PIA, text: 'Synthetic note: check the logs.' },
     ]);
   });
@@ -416,8 +430,56 @@ describe('the one list', () => {
     expect((await team.listRequests(PIA, { page: 2 })).requests).toHaveLength(1);
   });
 
+  // SAFETY: mutation check: removed the record() call from getRequestAsTeam -> this test failed
+  it('lists titles only, and reading a request’s text is audited in both logs or not done', async () => {
+    const { id } = await ask();
+    const [listed] = (await team.listRequests(PIA)).requests;
+    expect(listed).toMatchObject({ id, title: 'Cannot open any job' });
+    expect(listed).not.toHaveProperty('text');
+    expect(await platformEntries(id)).toEqual([]);
+    await expect(team.getRequestAsTeam(PIA, id)).resolves.toMatchObject({
+      request: { text: 'Synthetic: the jobs page stays empty.' },
+    });
+    expect(await platformEntries(id)).toEqual([
+      { action: 'support.request_viewed', actor_id: PIA, note: null, after: { workspaceId: gulf } },
+    ]);
+    expect((await entries(id)).at(-1)).toMatchObject({
+      action: 'support.request_viewed',
+      actor_type: 'operator',
+      actor_id: PIA,
+      note: null,
+      after: null,
+    });
+    const broken = createSupportConsole(
+      app,
+      { record: () => Promise.reject(new Error('audit down')), recordPlatform: audit.recordPlatform },
+      { isActiveMember: activeMemberAsSystem, now: clock },
+    );
+    await expect(broken.getRequestAsTeam(PIA, id)).rejects.toThrow('audit down');
+    expect(await platformEntries(id)).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: moved the closed check in assignRequest after the same-assignee return -> this test failed
+  it('a closed request cannot be passed on, not even to who holds it', async () => {
+    const { id } = await ask();
+    await team.assignRequest(PIA, id, THEO);
+    await as(LAYLA, (ctx) => support.close(ctx, id));
+    for (const to of [THEO, PIA])
+      await expect(team.assignRequest(PIA, id, to)).rejects.toThrow(new SupportError('closed'));
+    expect((await indexRow(id))?.['assignee_user_id']).toBe(THEO);
+  });
+
+  // SAFETY: mutation check: set updatedAt again in assignRequest, then in take -> this test failed each time
+  it('taking and passing on leave the asker’s "latest change" alone', async () => {
+    const asked = await ask();
+    now = gulfTime(24, '10:30');
+    await team.takeRequest(PIA, asked.id);
+    await team.assignRequest(PIA, asked.id, THEO);
+    expect((await read(LAYLA, asked.id)).request.updatedAt).toEqual(asked.updatedAt);
+  });
+
   it('an unknown request is not found', async () => {
-    await expect(team.getRequestAsTeam(crypto.randomUUID())).rejects.toThrow(notFound);
+    await expect(team.getRequestAsTeam(PIA, crypto.randomUUID())).rejects.toThrow(notFound);
     await expect(team.takeRequest(PIA, crypto.randomUUID())).rejects.toThrow(notFound);
   });
 
@@ -491,21 +553,100 @@ describe('the one list', () => {
   });
 });
 
+/** Fourteen days, and a minute, after Tuesday 10:00 on the 24th. */
+const AFTER_14_DAYS = new Date('2026-12-08T10:01:00+04:00');
+const statusOf = async (id: string) => (await indexRow(id))?.['status'];
+
+describe('a request left "fixed" is closed after 14 days', () => {
+  // SAFETY: mutation check: removed the fixed pass from purge.ts -> these tests failed
+  // SAFETY: mutation check: dropped `lt(request.fixedAt, fixedBefore)` and the index's own cutoff -> "14 days" failed
+  it('by the system, audited; a note or an assignment does not restart the 14 days', async () => {
+    const { id } = await ask();
+    await teamReply(id, true);
+    const purge = createSupportPurge(app, audit, clock);
+    now = gulfTime(30, '10:00');
+    await team.noteAsTeam(PIA, id, { key: crypto.randomUUID(), text: 'Synthetic note.' });
+    await team.assignRequest(PIA, id, THEO);
+    await as(LAYLA, (ctx) => support.removeText(ctx, id, null));
+    now = new Date('2026-12-08T09:59:00+04:00');
+    await expect(purge()).resolves.toEqual({ closed: 0, requests: 0, failed: 0 });
+    now = AFTER_14_DAYS;
+    await expect(purge()).resolves.toEqual({ closed: 1, requests: 0, failed: 0 });
+    expect(now).toEqual(AFTER_14_DAYS);
+    expect((await read(LAYLA, id)).request).toMatchObject({ status: 'closed', closedAt: AFTER_14_DAYS });
+    expect((await entries(id)).at(-1)).toMatchObject({
+      action: 'support.request_closed',
+      actor_type: 'system',
+      after: { status: 'closed' },
+    });
+    await expect(purge()).resolves.toEqual({ closed: 0, requests: 0, failed: 0 });
+  });
+
+  it('a reopened request is not closed, and one fixed again starts again', async () => {
+    const { id } = await ask();
+    await team.solveAsTeam(PIA, id);
+    await reply(LAYLA, id);
+    const purge = createSupportPurge(app, audit, clock);
+    now = AFTER_14_DAYS;
+    await expect(purge()).resolves.toMatchObject({ closed: 0 });
+    await team.solveAsTeam(PIA, id);
+    await expect(purge()).resolves.toMatchObject({ closed: 0 });
+    expect(await statusOf(id)).toBe('fixed');
+  });
+});
+
+const closedRequest = async () => {
+  const { id } = await ask();
+  await reply(LAYLA, id);
+  await as(LAYLA, (ctx) => support.close(ctx, id));
+  return id;
+};
+const purged = (id: string) =>
+  entries(id).then((found) => found.filter((e) => e['action'] === 'support.request_purged'));
+
 describe('closed requests are kept 24 months', () => {
   it('the sweep deletes an older one with its messages and index row, and records it', async () => {
-    const old = await ask();
-    await reply(LAYLA, old.id);
-    await as(LAYLA, (ctx) => support.close(ctx, old.id));
+    const old = await closedRequest();
     const openOne = await ask(TARIQ, {}, harbour);
     const purge = createSupportPurge(app, audit, clock);
     now = new Date('2028-11-23T00:00:00Z');
-    await expect(purge()).resolves.toEqual({ requests: 0 });
+    await expect(purge()).resolves.toMatchObject({ requests: 0 });
     now = new Date('2028-11-25T00:00:00Z');
-    await expect(purge()).resolves.toEqual({ requests: 1 });
+    await expect(purge()).resolves.toEqual({ closed: 0, requests: 1, failed: 0 });
+    // The clock's own Date is not moved back 24 months.
+    expect(now).toEqual(new Date('2028-11-25T00:00:00Z'));
     expect(await count('request')).toBe(1);
     expect(await count('message')).toBe(0);
-    expect(await indexRow(old.id)).toBeUndefined();
+    expect(await indexRow(old)).toBeUndefined();
     expect(await indexRow(openOne.id)).toBeDefined();
-    expect((await entries(old.id)).at(-1)).toMatchObject({ action: 'support.request_purged', actor_type: 'system' });
+    expect(await purged(old)).toMatchObject([{ actor_type: 'system' }]);
+  });
+
+  // SAFETY: mutation check: removed the try around each row in purge.ts -> this test failed
+  it('one row that fails is counted and left, and the rest still go', async () => {
+    const bad = await closedRequest();
+    const good = await closedRequest();
+    const purge = createSupportPurge(
+      app,
+      {
+        record: (context, entry) =>
+          entry.subject.id === bad ? Promise.reject(new Error('audit down')) : audit.record(context, entry),
+      },
+      clock,
+    );
+    now = new Date('2028-11-25T00:00:00Z');
+    await expect(purge()).resolves.toEqual({ closed: 0, requests: 1, failed: 1 });
+    expect(await indexRow(bad)).toBeDefined();
+    expect(await indexRow(good)).toBeUndefined();
+  });
+
+  // SAFETY: mutation check: `delete` returning true whatever it deleted -> this test failed
+  it('records nothing for a row this run did not delete', async () => {
+    const id = await closedRequest();
+    await admin.execute(sql`delete from support.request where id = ${id}`);
+    now = new Date('2028-11-25T00:00:00Z');
+    await expect(createSupportPurge(app, audit, clock)()).resolves.toEqual({ closed: 0, requests: 0, failed: 0 });
+    expect(await indexRow(id)).toBeUndefined();
+    expect(await purged(id)).toEqual([]);
   });
 });

@@ -52,6 +52,8 @@ export const request = support
       createdAt: timestamp('created_at', tz).notNull(),
       updatedAt: timestamp('updated_at', tz).notNull(),
       closedAt: timestamp('closed_at', tz),
+      // When it last became "fixed": 14 days without an answer close it, whatever else touched the row since.
+      fixedAt: timestamp('fixed_at', tz),
     },
     (t) => [
       uniqueIndex('request_number_key').on(t.number),
@@ -62,6 +64,7 @@ export const request = support
       check('request_status_check', sql`${t.status} in (${oneOf(STATUSES)})`),
       check('request_rating_check', sql`${t.rating} in (${oneOf(RATINGS)})`),
       check('request_closed_check', sql`(${t.status} = 'closed') = (${t.closedAt} is not null)`),
+      check('request_fixed_check', sql`(${t.status} = 'fixed') = (${t.fixedAt} is not null)`),
       check('request_removed_check', sql`(${t.title} is null) = (${t.body} is null)`),
       tenantPolicy('request_tenant_isolation', t.workspaceId),
     ],
@@ -111,6 +114,7 @@ export const requestIndex = support.table(
     createdAt: timestamp('created_at', tz).notNull(),
     firstAnsweredAt: timestamp('first_answered_at', tz),
     closedAt: timestamp('closed_at', tz),
+    fixedAt: timestamp('fixed_at', tz),
     teamReplies: integer('team_replies').notNull(),
     rating: text({ enum: RATINGS }),
     ratedAt: timestamp('rated_at', tz),

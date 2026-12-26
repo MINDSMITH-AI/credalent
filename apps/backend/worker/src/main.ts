@@ -941,7 +941,7 @@ const purgeTranscripts = systemConsumer(
 );
 // Support requests closed for 24 months (AIV-P2-184, ADR-028 point 7), on the same daily pass.
 const purgeSupport = systemConsumer(
-  'purge support requests closed for 24 months: each in its own workspace transaction, under its RLS',
+  'close support requests left fixed for 14 days and purge those closed for 24 months: each in its own workspace transaction, under its RLS',
   createSupportPurge(appDb, createAudit(appDb, now), now),
 );
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
