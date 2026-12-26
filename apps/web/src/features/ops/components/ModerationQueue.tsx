@@ -5,7 +5,7 @@
 //   "Portfolio addresses" and "Reports" read "Not yet available" instead of a count: part 2 (AIV-P4-008, #171) and
 //   reporting (no ticket yet) are not built, so choosing either says so instead of listing anything (AGENTS.md 1.7).
 // - Only job listings are drawn; the artboard's portfolio address and report cards wait for those sources.
-// - The sidebar item carries no count: the console's frame takes none yet (AppShell `operator.items`).
+// - The sidebar item carries no count: only Support's does (OpsShellClient).
 // - No search box, "Synthetic demo data" chip or assistant panel: the console frame has none (AIV-P1-335).
 import type { Messages } from '@credalent/i18n';
 import { useTranslations } from '@credalent/i18n/react';

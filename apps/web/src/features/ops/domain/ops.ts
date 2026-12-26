@@ -15,7 +15,7 @@ export const OPS_SECTIONS = [
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
 /** The sections that have a page (a typed route each). Requests, Subscriptions and Deletions return with their pages (AIV-P1-331). */
-export const OPS_SECTION_PAGES: Record<
+const OPS_SECTION_PAGES: Record<
   OpsSection,
   | '/ops/workspaces'
   | '/ops/support'
@@ -37,15 +37,29 @@ export const OPS_SECTION_PAGES: Record<
 };
 
 /**
- * The billing screens (AIV-P5-039 onward), from the artboards' "Billing and plans" group. Linked only while the pilot
+ * The billing screens (AIV-P5-039 onward), in the artboards' "Subscription" group. Linked only while the pilot
  * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them.
  */
 export const BILLING_SECTIONS = ['plans', 'features'] as const;
 export type BillingSection = (typeof BILLING_SECTIONS)[number];
-export const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' | '/ops/billing/features'> = {
+const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' | '/ops/billing/features'> = {
   plans: '/ops/billing/plans',
   features: '/ops/billing/features',
 };
+
+export const isBillingSection = (id: string): id is BillingSection => BILLING_SECTIONS.some((b) => b === id);
+
+export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTION_PAGES } as const;
+
+/** The side menu's groups, as every operator artboard draws them (AIV-P2-221). Approvals is not drawn: it is about customers. */
+export const OPS_NAV_GROUPS = [
+  { id: 'platform', items: ['home', 'audit'] },
+  { id: 'customers', items: ['workspaces', 'approvals'] },
+  { id: 'messages', items: ['support', 'notifications'] },
+  { id: 'trust', items: ['moderation'] },
+  { id: 'quality', items: ['master-data', 'quality'] },
+  { id: 'subscription', items: ['plans', 'features'] },
+] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
 const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {

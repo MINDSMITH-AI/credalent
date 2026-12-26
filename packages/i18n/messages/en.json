@@ -2167,7 +2167,6 @@
   },
   "ops": {
     "title": "Credalent operations",
-    "metadataOnly": "Platform metadata only. Candidate data never appears here.",
     "loading": "Loading the overview…",
     "home": {
       "tiles": "Platform counts",
@@ -2199,6 +2198,14 @@
     },
     "nav": {
       "label": "Operations",
+      "groups": {
+        "platform": "Platform",
+        "customers": "Customers",
+        "messages": "Messages",
+        "trust": "Trust",
+        "quality": "Quality",
+        "subscription": "Subscription"
+      },
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
