@@ -11,7 +11,7 @@ import { createBusinessRecords, createOperatorTeam, exampleOpsRecords } from '@c
 import { SeedRefused } from '@credalent/seed';
 import { seedBusiness, SEED_OPERATOR, SeedPlanUnusable } from '@credalent/seed/business';
 import { seedExampleRequest } from '@credalent/support/composition';
-import { createWorkspaces, endTrialAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, endTrialAsSystem, seedExampleSignUp } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Book, Company } from '../../../apps/web/src/features/ops-business/domain/book.ts';
@@ -259,6 +259,18 @@ describe('pnpm db:seed --business', () => {
     );
   });
 
+  it('each company joined on its own day across the year, and four are on a trial with no subscription', async () => {
+    const joined = await admin.execute<{ day: string; starts_on: string | null; trial: string | null }>(
+      sql`select (w.created_at at time zone 'Asia/Dubai')::date::text as day, s.starts_on::text, w.trial_ends_on::text as trial
+          from workspaces.workspace w left join billing.workspace_subscription s on s.workspace_id = w.id
+          where w.synthetic order by w.created_at`,
+    );
+    expect(joined).toHaveLength(40);
+    expect(new Set(joined.map((w) => w.day.slice(0, 7))).size).toBeGreaterThan(8);
+    for (const { day, starts_on, trial } of joined) expect(trial ? starts_on : day).toBe(trial ? null : starts_on);
+    expect(joined.filter((w) => w.trial)).toHaveLength(4);
+  });
+
   it('an example team member gains no access and is never written to', async () => {
     const audit = createAudit(app);
     const team = createOperatorTeam(app, audit, { configuredOwners: () => new Set([OWNER]), now: () => NOW });
@@ -295,6 +307,9 @@ describe('pnpm db:seed --business', () => {
         createdAt: NOW,
       }),
     ).rejects.toThrow('synthetic workspaces only');
+    await expect(seedExampleSignUp(app, realWorkspace, { createdAt: NOW, trialEndsOn: null })).rejects.toThrow(
+      'synthetic workspaces only',
+    );
     const [requests] = await admin.execute<{ n: number }>(
       sql`select count(*)::int as n from support.request where workspace_id = ${realWorkspace}`,
     );

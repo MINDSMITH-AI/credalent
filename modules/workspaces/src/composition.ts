@@ -37,6 +37,7 @@ import {
   listOwnMemberships,
   readAccess,
   endTrialAsSystem,
+  setExampleSignUp,
   readClients,
   readAdmins,
   readCreator,
@@ -254,6 +255,13 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
 }
 
 export { endTrialAsSystem };
+
+/** `pnpm db:seed --business` only (AIV-P2-225): an example company's sign-up day and trial; synthetic workspaces only. */
+export const seedExampleSignUp = (
+  db: Db,
+  workspaceId: string,
+  signUp: { createdAt: Date; trialEndsOn: string | null },
+): Promise<void> => withWorkspace(db, workspaceId, (tx) => setExampleSignUp(tx, workspaceId, signUp));
 export { workspacesErasure as personErasure } from './infrastructure/erasure.ts';
 
 /**

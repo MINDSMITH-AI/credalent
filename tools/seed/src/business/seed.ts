@@ -19,6 +19,7 @@ import {
   createWorkspaceDirectory,
   createWorkspaces,
   endTrialAsSystem,
+  seedExampleSignUp,
 } from '@credalent/workspaces/composition';
 import { assertSyntheticEnv, SEED_ISSUER } from '../seed.ts';
 import { ANSWER, companyEmail, TEAM } from './cast.ts';
@@ -138,10 +139,12 @@ async function seedCompany(db: Db, company: StoryCompany, plans: readonly Plan[]
   const workspaces = createWorkspaces(db, createAudit(db, clock), clock);
   const admin = await seedIdentity(db, companyEmail(company.name, 0));
   let workspaceId = await workspaces.activeWorkspace(admin);
+  let joinedOn: string | null = null;
   if (workspaceId) {
     const found = await createWorkspaceDirectory(db).getSummary(workspaceId);
     // Never add anything to a workspace that is not this example.
     if (!found?.synthetic || found.name !== company.name) return null;
+    joinedOn = gulfDay(found.createdAt);
   }
   workspaceId ??= (
     await workspaces.createWorkspace({
@@ -152,6 +155,9 @@ async function seedCompany(db: Db, company: StoryCompany, plans: readonly Plan[]
       creatorUserId: admin,
     })
   ).id;
+  // Once: a later run never puts back a trial an operator ended or extended.
+  if (joinedOn !== company.startsOn)
+    await seedExampleSignUp(db, workspaceId, { createdAt: clock(), trialEndsOn: company.trialEndsOn });
   const recruiters: string[] = [];
   for (let seat = 1; seat <= company.recruiters; seat++)
     recruiters.push(await seedIdentity(db, companyEmail(company.name, seat)));
@@ -172,21 +178,22 @@ async function seedCompany(db: Db, company: StoryCompany, plans: readonly Plan[]
       now,
     );
   const planId = (tier: number) => (plans[tier] as Plan).id;
-  await subscriptions(clock).createWorkspaceSubscription({
-    operatorId: SEED_OPERATOR,
-    requestKey: exampleId(`subscription.${company.name}`),
-    fields: {
-      workspaceId,
-      planId: planId(company.tier),
-      members: company.seats,
-      period: 'monthly',
-      startsOn: company.startsOn,
-      payment: 'invoice',
-      addOns: [],
-      overrides: [],
-      reason: REASON,
-    },
-  });
+  if (!company.trialEndsOn)
+    await subscriptions(clock).createWorkspaceSubscription({
+      operatorId: SEED_OPERATOR,
+      requestKey: exampleId(`subscription.${company.name}`),
+      fields: {
+        workspaceId,
+        planId: planId(company.tier),
+        members: company.seats,
+        period: 'monthly',
+        startsOn: company.startsOn,
+        payment: 'invoice',
+        addOns: [],
+        overrides: [],
+        reason: REASON,
+      },
+    });
   let changes = 0;
   for (const event of company.events) {
     const billing = subscriptions(at(event.on));

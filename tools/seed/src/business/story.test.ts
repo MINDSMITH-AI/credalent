@@ -58,4 +58,7 @@ it('has companies that grew, shrank, left and went quiet', () => {
   expect(change.some((d) => d < 0)).toBe(true);
   expect(story.companies.filter((c) => c.events.some((e) => 'ends' in e)).length).toBeGreaterThan(2);
   expect(story.companies.filter((c) => c.activeOn.length === 0).length).toBeGreaterThan(5);
+  const trials = story.companies.filter((c) => c.trialEndsOn);
+  expect(trials.map((c) => c.trialEndsOn)).toEqual(['2026-12-29', '2027-01-01', '2027-01-04', '2027-01-07']);
+  expect(trials.every((c) => c.events.length === 0 && companyNet(c, TIERS, '2026-12-26') === 0)).toBe(true);
 });

@@ -40,7 +40,10 @@ export type Event = { on: string; tier: number; seats: number } | { on: string; 
 export type StoryCompany = {
   name: string;
   source: Source;
+  /** The day it signed up, and first paid unless it is on a trial. */
   startsOn: string;
+  /** The trial's last day, for a company that pays nothing yet. */
+  trialEndsOn: string | null;
   tier: number;
   seats: number;
   /** Members besides the first admin. */
@@ -58,8 +61,13 @@ function companies(last: string, first: string, tiers: readonly Tier[]): StoryCo
   const span = daysFrom(first, last);
   const tierAt = (i: number) => tiers[i] as Tier;
   return COMPANY_NAMES.map((name, i) => {
-    // The first fourteen open the year; the rest arrive across it, the last of them days ago.
-    const startsOn = addDays(first, i < 14 ? i * 2 : 30 + Math.floor(((i - 14) * (span - 36)) / 25));
+    // The last four signed up 2, 5, 8 and 11 days ago and are on their 14 days of trial.
+    const trialDay = i >= COMPANY_NAMES.length - 4 ? 2 + (COMPANY_NAMES.length - 1 - i) * 3 : null;
+    // The first fourteen open the year; the rest arrive across it.
+    const startsOn =
+      trialDay === null
+        ? addDays(first, i < 14 ? i * 2 : 30 + Math.floor(((i - 14) * (span - 36)) / 25))
+        : addDays(last, -trialDay);
     const tier = i % 10 === 9 ? 2 : i % 3 === 0 ? 1 : 0;
     const seats = seatsFor(tierAt(tier), rng.int(3, tier === 0 ? 7 : 14));
     const events: Event[] = [];
@@ -80,6 +88,7 @@ function companies(last: string, first: string, tiers: readonly Tier[]): StoryCo
       name,
       source: rng.pick(SOURCES),
       startsOn,
+      trialEndsOn: trialDay === null ? null : addDays(startsOn, 14),
       tier,
       seats,
       recruiters: rng.int(0, 2),
@@ -91,7 +100,7 @@ function companies(last: string, first: string, tiers: readonly Tier[]): StoryCo
 
 /** What a company pays on `day`, as billing works it out. */
 export function companyNet(company: StoryCompany, tiers: readonly Tier[], day: string): number {
-  if (company.startsOn > day) return 0;
+  if (company.trialEndsOn || company.startsOn > day) return 0;
   let { tier, seats } = company;
   for (const event of company.events) {
     if (event.on > day) break;

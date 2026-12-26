@@ -1616,6 +1616,15 @@ export const businessBook = cache(async (): Promise<Book> => {
       };
     }),
   );
+  // Whoever has a request keeps their name here after they leave the team or are paused.
+  const answerers = new Map(team.map(({ id, name }) => [id, name]));
+  const gone = new Set(
+    requests.flatMap((r) => (r.assigneeUserId && !answerers.has(r.assigneeUserId) ? [r.assigneeUserId] : [])),
+  );
+  for (const id of gone) {
+    const user = await getIdentity().getUser(id);
+    if (user) answerers.set(id, colleagueName(user));
+  }
   const examples = new Set(companies.filter((company) => company.example).map((company) => company.id));
   return {
     today,
@@ -1637,7 +1646,7 @@ export const businessBook = cache(async (): Promise<Book> => {
     ),
     visits,
     requests: requests.map((r) => ({ ...r, example: r.workspaceId !== null && examples.has(r.workspaceId) })),
-    team: team.map(({ id, name }) => ({ id, name })),
+    team: [...answerers].map(([id, name]) => ({ id, name })),
     decisionOn,
   };
 });
