@@ -1,11 +1,10 @@
 // The top bar's bell and its panel (R-Bell, AIV-P2-180). Deviations from the artboard, besides the rows' (see
 // NotificationList.tsx):
-// - No "Notification settings" gear: settings arrive with AIV-P2-182.
 // - The panel is the shared side dialog: the window's full height (not under the top bar) and 448 px wide, not 470.
 // - The number is in the theme's error colour, not the artboard's raw red.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Dialog, SegmentedControl } from '@credalent/ui';
-import { ArrowRight, Bell } from 'lucide-react';
+import { Button, buttonClassName, Dialog, SegmentedControl } from '@credalent/ui';
+import { ArrowRight, Bell, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { tabs, type BellView } from '../domain/notifications.ts';
 import { NotificationList, NotificationStatus } from './NotificationList.tsx';
@@ -51,9 +50,19 @@ export function NotificationBell({ view }: { view: BellView }) {
                 tab === 'needs_you' && waiting !== null ? t('tab.needsYouCount', { count: waiting }) : t(`tab.${tab}`),
             }))}
           />
-          <Button variant="ghost" disabled={view.busy || !list || list === 'error'} onClick={view.onMarkAll}>
-            {t('markAll')}
-          </Button>
+          <div className="flex w-full items-center justify-between">
+            <Button variant="ghost" disabled={view.busy || !list || list === 'error'} onClick={view.onMarkAll}>
+              {t('markAll')}
+            </Button>
+            <Link
+              href="/app/notifications#choices-title"
+              aria-label={t('settings')}
+              onClick={() => view.onOpenChange(false)}
+              className={buttonClassName('ghost', 'iconOnly')}
+            >
+              <Settings aria-hidden="true" className="size-4.5" />
+            </Link>
+          </div>
         </div>
         {list && list !== 'error' ? (
           <NotificationList rows={list.rows} actions={view} />

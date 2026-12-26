@@ -294,7 +294,6 @@ describe('one request', () => {
     expect(await violations()).toEqual([]);
   });
 
-  // SAFETY: mutation check: made onPickAnswer call onSend -> this test failed
   it('leaves the plan out, not "No plan", when it may not be shown', () => {
     const { facts } = detail();
     show(

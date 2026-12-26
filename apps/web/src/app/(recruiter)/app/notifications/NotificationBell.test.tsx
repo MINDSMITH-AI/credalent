@@ -123,6 +123,16 @@ describe('the bell (AIV-P2-180)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('goes to the notification settings, and closes', async () => {
+    const user = userEvent.setup();
+    show(<Bell />);
+    await user.click(await bell());
+    const settings = within(panel()).getByRole('link', { name: 'Notification settings' });
+    expect(settings.getAttribute('href')).toBe('/app/notifications#choices-title');
+    await user.click(settings);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('clears one with "Undo", and marks all as read without lowering the number', async () => {
     const user = userEvent.setup();
     show(<Bell />);
