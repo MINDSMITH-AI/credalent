@@ -210,6 +210,10 @@ export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: stri
   return role !== null && !JOB_SCOPED_ROLES.includes(role);
 };
 
+/** Whether `userId` is an active member, as the system: whom a support request may be written for (AIV-P2-184). */
+export const activeMemberAsSystem = async (tx: Tx, workspaceId: string, userId: string) =>
+  (await readAccess(tx, workspaceId, userId)).role !== null;
+
 /** The workspace's clients as the system reads them in its scoped transaction: the listing backfill's name guard (AIV-P1-668). */
 export const clientsAsSystem = readClients;
 

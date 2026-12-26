@@ -252,6 +252,20 @@ export const ACTIONS = [
   'teams.disconnected',
   // AIV-P2-100: an admin allowed Teams transcripts for the workspace; the Microsoft tenant's opaque id.
   'workspace.teams_transcripts_allowed',
+  // AIV-P2-184: support requests. Ids and enums only, never a title or a message. A member writes the first six; an
+  // operator writes request_created (for a customer), team_replied, note_added, request_solved and request_assigned in
+  // both logs; the worker writes request_purged when a request closed for 24 months is deleted.
+  'support.request_created',
+  'support.replied',
+  'support.message_removed',
+  'support.request_closed',
+  'support.request_reopened',
+  'support.request_rated',
+  'support.team_replied',
+  'support.note_added',
+  'support.request_solved',
+  'support.request_assigned',
+  'support.request_purged',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -344,6 +358,12 @@ export const PLATFORM_ACTIONS = [
   'skill_proposal.approved',
   'skill_proposal.merged',
   'skill_proposal.rejected',
+  // AIV-P2-184: what an operator did on a support request, by its id.
+  'support.request_created',
+  'support.team_replied',
+  'support.note_added',
+  'support.request_solved',
+  'support.request_assigned',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -440,6 +460,9 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P5-057: the day a change of plan or seats starts, and a trial's end day.
   'subscriptionEffectiveOn',
   'trialEndsOn',
+  // AIV-P2-184: the message an operator sent and who holds a support request, by opaque id.
+  'messageId',
+  'assigneeUserId',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
