@@ -1,6 +1,7 @@
 // Retention (ADR-028 point 7): a request left "fixed" for 14 days is closed, and a closed one is deleted after 24 months
 // with its messages and its index row.
 import type { Tx } from '@credalent/db/client';
+import { log } from '@credalent/observability';
 import type { Index, Store } from './ports.ts';
 
 const KEEP_MONTHS = 24;
@@ -38,9 +39,13 @@ export function purgeRequests(p: {
             return true;
           });
           if (done) changed++;
-        } catch {
-          // Counted, not logged: an error's text can carry a row's values. The next daily run tries it again.
+        } catch (error) {
+          // The error's name only: its text can carry a row's values. The next daily run tries it again.
           failed++;
+          log.error(
+            { area: 'support', ...row, 'error.type': error instanceof Error ? error.name : 'unknown' },
+            'support request retention failed for a request',
+          );
         }
       return changed;
     }

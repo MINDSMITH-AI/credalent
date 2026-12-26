@@ -942,7 +942,7 @@ const purgeTranscripts = systemConsumer(
     now,
   }),
 );
-// Support requests closed for 24 months (AIV-P2-184, ADR-028 point 7), on the same daily pass.
+// Support requests left fixed for 14 days, or closed for 24 months (AIV-P2-184, ADR-028 point 7), on the same daily pass.
 const purgeSupport = systemConsumer(
   'close support requests left fixed for 14 days and purge those closed for 24 months: each in its own workspace transaction, under its RLS',
   createSupportPurge(appDb, createAudit(appDb, now), now),
@@ -1040,7 +1040,7 @@ while (!stop.signal.aborted) {
     }
     try {
       // A count only.
-      log.info(await purgeSupport(), 'closed support requests purged');
+      log.info(await purgeSupport(), 'support requests closed and purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
     }

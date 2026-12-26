@@ -55,7 +55,7 @@ export function consoleUseCases(p: ConsolePorts) {
     );
   }
 
-  /** `work` on the request in its own workspace, locked unless `lock` is undefined. */
+  /** `work` on the request in its own workspace, locked unless it is only read. */
   async function onRequest<T>(
     requestId: string,
     work: (request: SupportRequest, store: Store, tx: Tx) => Promise<T>,

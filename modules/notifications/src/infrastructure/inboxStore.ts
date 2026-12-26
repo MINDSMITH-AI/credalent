@@ -17,7 +17,6 @@ const visible = ({ workspaceId, userId, subjects, jobIds }: Parameters<Notificat
     isNull(n.clearedAt),
   );
 
-/** The notifications table over a workspace-scoped transaction: the `workspace_id` filter and RLS both apply. */
 // The same words as the partial unique index, so it is the conflict's arbiter.
 const openGroup = sql`${n.clearedAt} is null and ${n.closedAt} is null`;
 // Still open and nothing new since it was read, without holding a lock over the reads between. PostgreSQL keeps
@@ -25,6 +24,7 @@ const openGroup = sql`${n.clearedAt} is null and ${n.closedAt} is null`;
 const unchanged = (row: NotificationRow) =>
   and(eq(n.id, row.id), open, sql`date_trunc('milliseconds', ${n.updatedAt}) = ${row.updatedAt.toISOString()}`);
 
+/** The notifications table over a workspace-scoped transaction: the `workspace_id` filter and RLS both apply. */
 export function notificationStore(tx: Tx): NotificationStore {
   const waiting = and(inArray(n.kind, ['needs_you', 'act_now']), isNull(n.closedAt));
   return {

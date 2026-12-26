@@ -14,6 +14,8 @@ export type FigureRow = {
 export function figures(rows: FigureRow[], since: Date, minutes: (from: Date, to: Date) => number) {
   const today = (at: Date | null): at is Date => at !== null && at >= since;
   const answered = rows.flatMap((r) => (today(r.firstAnsweredAt) ? [{ ...r, at: r.firstAnsweredAt }] : []));
+  // shortcut: a request closed by itself after 14 days counts as solved, as nobody said otherwise; keep who closed it in
+  // the index when the team wants only confirmed ones.
   const solved = rows.filter((r) => today(r.closedAt) && r.teamReplies > 0);
   const rated = rows.flatMap((r) => (today(r.ratedAt) && r.rating ? [r.rating] : []));
   const count = (rating: Rating) => rated.filter((r) => r === rating).length;

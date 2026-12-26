@@ -6,12 +6,13 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
+import { log } from '@credalent/observability';
 import { SupportError, type SupportConsole, type SupportContract, type TeamReply } from '@credalent/support';
 import { createSupport, createSupportConsole, createSupportPurge } from '@credalent/support/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { activeMemberAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AIV-P2-184: support requests and their conversation, against real PostgreSQL as the non-owner aivera_app role under
 // the tenant policies (ADR-028). Synthetic cast only (personas.md).
@@ -635,7 +636,14 @@ describe('closed requests are kept 24 months', () => {
       clock,
     );
     now = new Date('2028-11-25T00:00:00Z');
+    const logged = vi.spyOn(log, 'error').mockImplementation(() => {});
     await expect(purge()).resolves.toEqual({ closed: 0, requests: 1, failed: 1 });
+    // The error's name, never its text.
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ area: 'support', requestId: bad, 'error.type': 'Error' }),
+      expect.any(String),
+    );
+    logged.mockRestore();
     expect(await indexRow(bad)).toBeDefined();
     expect(await indexRow(good)).toBeUndefined();
   });
