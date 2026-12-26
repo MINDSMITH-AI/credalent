@@ -4755,7 +4755,7 @@
       "showDetailsOf": "Show details of {title}",
       "hideDetailsOf": "Hide details of {title}",
       "told": "{count, plural, one {# told} other {# told}}",
-      "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then use Send again."
+      "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then send it again to fewer people."
     }
   },
   "branding": {
