@@ -8,6 +8,8 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RequestDetail, RequestRow } from '@/features/support/domain/help.ts';
 import { rememberPage } from '@/features/support/index.ts';
+import HelpError from './error.tsx';
+import HelpLoading from './loading.tsx';
 import { HelpClient } from './HelpClient.tsx';
 import { NewRequestClient } from './new/NewRequestClient.tsx';
 import { RequestClient } from './[requestId]/RequestClient.tsx';
@@ -26,6 +28,7 @@ const actions = vi.hoisted(() => ({
   rateRequest: vi.fn(),
 }));
 vi.mock('@/features/support/services/actions.ts', () => actions);
+vi.mock('@/features/status-page/services/reportClientError.ts', () => ({ reportClientError: vi.fn() }));
 
 afterEach(() => {
   cleanup();
@@ -90,6 +93,21 @@ describe('Help and support', () => {
     show(<HelpClient firstName="Omar" {...list} admin total={23} />);
     expect(screen.getByRole('link', { name: 'Next page' }).getAttribute('href')).toBe('/app/help?page=2');
     expect(screen.getByText('As an admin you also see the requests of everyone in this workspace.')).toBeTruthy();
+  });
+});
+
+describe('loading and failed', () => {
+  it('shows placeholders while loading, and a failed load offers "Try again"', async () => {
+    const loading = show(await HelpLoading());
+    expect(loading.container.querySelector('[aria-busy=true]')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Loading help…');
+    await clean(loading.container);
+    cleanup();
+    const retry = vi.fn();
+    const failed = show(<HelpError error={new Error('Synthetic')} retry={retry} />);
+    await userEvent.click(button('Try again'));
+    expect(retry).toHaveBeenCalledOnce();
+    await clean(failed.container);
   });
 });
 
