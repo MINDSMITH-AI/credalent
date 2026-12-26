@@ -18,6 +18,25 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     expect(listed).toEqual(readdirSync(join(repoRoot, 'modules')).toSorted());
   });
 
+  // AIV-P4-002: the names are written out here, so taking a module or billing off the rule's list, or a module's lint entry, fails.
+  // SAFETY: mutation check: removed 'billing' from the evidence entry of FORBIDDEN_MODULE_IMPORTS -> the evidence case failed
+  // SAFETY: mutation check: removed the insights entry of FORBIDDEN_MODULE_IMPORTS -> the insights case failed
+  // SAFETY: mutation check: pointed modules/insights/.oxlintrc.json back at base.json -> the insights case failed
+  it.each([
+    'assessment',
+    'assistant',
+    'candidates',
+    'decisions',
+    'evidence',
+    'insights',
+    'intake',
+    'interviews',
+    'jobs',
+  ])('%s stays barred from billing and portfolio, by the rule and in the editor', (name) => {
+    expect(FORBIDDEN_MODULE_IMPORTS[name]).toEqual(expect.arrayContaining(['billing', 'portfolio']));
+    expect(readFileSync(join(repoRoot, 'modules', name, '.oxlintrc.json'), 'utf8')).toContain('/oxlint/ranking.json');
+  });
+
   // AIV-P2-069: the README's structure table names every feature folder.
   it('the README lists every folder of apps/web/src/features', () => {
     const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
@@ -379,6 +398,38 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'modules/assessment/src/domain/score.ts',
       'modules/assessment/src/infrastructure/view.sql',
     ]);
+  });
+
+  // AIV-P4-002. SAFETY: mutation check: removed the chainThrough check -> this test failed
+  it('a ranking module that reaches billing through other packages is reported with its file and the import chain', () => {
+    expect(findViolations(fixture('paid-ranking-chain'))).toEqual([
+      {
+        rule: 'paying-never-changes-ranking',
+        file: 'modules/assessment/src/application/x.ts',
+        detail: expect.stringContaining('assessment -> documents -> files -> billing'),
+      },
+    ]);
+  });
+
+  // AIV-P4-002: no recruiter page, response or worker job can carry the plan, because nothing they run reads it.
+  // SAFETY: mutation check: removed the candidate-plan-candidate-only check -> this test failed
+  it("app code other than server/candidateBilling.ts reading a candidate's plan is reported", () => {
+    expect(
+      findViolations(fixture('candidate-data'))
+        .filter((v) => v.rule === 'candidate-plan-candidate-only')
+        .map((v) => v.file),
+    ).toEqual(['apps/web/src/server/ranking.ts']);
+  });
+
+  // AIV-P4-002: the candidate site and the operator console are the only places whose copy names Plus.
+  // SAFETY: mutation check: added "Plus" to a `ranking` message in en.json -> this test failed
+  it('no recruiter copy says "Plus"', () => {
+    const messages = JSON.parse(readFileSync(join(repoRoot, 'packages/i18n/messages/en.json'), 'utf8')) as object;
+    expect(
+      Object.entries(messages)
+        .filter(([, copy]) => /\bplus\b/i.test(JSON.stringify(copy)))
+        .map(([area]) => area),
+    ).toEqual(['candidate', 'ops']);
   });
 
   // SAFETY: mutation check: made findViolations return [] -> every case below failed

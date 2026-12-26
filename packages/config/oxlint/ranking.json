@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../node_modules/oxlint/configuration_schema.json",
+  "extends": ["./base.json"],
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "@credalent/*/src/**",
+              "@credalent/*/infrastructure/**",
+              "@credalent/*/domain/**",
+              "@credalent/*/application/**"
+            ],
+            "message": "Import a module only through its contracts entry @credalent/<m> (ADR-002)."
+          },
+          {
+            "group": ["@credalent/billing", "@credalent/billing/**"],
+            "message": "Paying never changes ranking: this module may not know what a candidate pays for (AGENTS.md 1.8)."
+          }
+        ]
+      }
+    ]
+  }
+}
