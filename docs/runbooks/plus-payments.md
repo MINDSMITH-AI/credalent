@@ -8,6 +8,8 @@ Until both keys are set, `/candidates/plus/checkout` says "Plus cannot be bought
 
 ## On dev (the owner)
 
+Give each environment its own Stripe sandbox. Two that share one receive each other's events and log "paid subscription matches no account" for healthy subscriptions.
+
 1. **Stripe, test mode, Developers > API keys:** copy the secret key.
 2. **Stripe, test mode, Developers > Webhooks, add an endpoint:** `https://<dev host>/api/webhooks/stripe`, with exactly these events: `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy its signing secret.
 3. **Key Vault:**
@@ -19,7 +21,7 @@ Until both keys are set, `/candidates/plus/checkout` says "Plus cannot be bought
 
 4. **Turn it on:** `export STRIPE_ENABLED=true`, then the what-if and the apply as in [environments.md](environments.md). The what-if should show only the web app changing: two secrets and two settings. **Pass `STRIPE_ENABLED` on every later apply**, or that apply turns payments off.
 5. **Stripe, Settings > Customer emails:** turn on "Successful payments" if Stripe should email receipts (live mode only; test mode sends none).
-6. **Stripe, Settings > Billing > Subscriptions and emails > Manage failed payments:** when all retries fail, choose **cancel the subscription**, so an unpaid Plus ends.
+6. **Stripe, Settings > Billing > Subscriptions and emails > Manage failed payments:** when all retries fail, choose **cancel the subscription**, so an unpaid Plus ends. **Do not skip this:** a subscription Stripe leaves unpaid has nothing open to pay and blocks buying Plus again.
 
 ## Try it by hand (test mode)
 
@@ -31,6 +33,8 @@ Any later expiry date, any security code, any name; use an `@example.com` email.
 | `4000 0000 0000 0002` | Declined: Stripe's page says so and lets you try again. Your plan stays Free.                                    |
 | `4000 0025 0000 3155` | Stripe asks for 3-D Secure; Plus starts only once you complete it.                                               |
 | `4000 0000 0000 0341` | The first payment succeeds and the next one fails: with a Stripe test clock, "Payment failed" and its email come |
+
+After paying a failed renewal with another card, check in Stripe that the new card is the **subscription's** default payment method, so the next renewal uses it.
 
 Then check: the audit log at `/ops/audit` has "A candidate’s Plus changed after a Stripe payment event"; opening the payment page again sends you to My applications with "You are already on Plus"; **Resend** on an event in Stripe changes nothing.
 
@@ -48,4 +52,4 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 ## When something is wrong
 
 - **"Confirming your payment" never ends:** Stripe, Developers > Webhooks shows the deliveries. 400 is a wrong signing secret; 500 is in our logs under `area: stripe-webhook`; 503 is a missing key. Fix it and Stripe's next retry (for up to three days), or **Resend**, starts Plus.
-- **The log line "paid subscription matches no account":** someone is paying for a Plus no account here holds. Find the subscription in Stripe by the event's time, refund it and cancel it.
+- **The log line "paid subscription matches no account":** someone is paying for a Plus no account here holds. Find the subscription in Stripe by the event's time and make sure no other environment uses that Stripe account; then refund it and cancel it. The event is not stored, so once the row is put right **Resend** applies it.

@@ -233,6 +233,8 @@ export function complimentaryStore(tx: Tx, audit: Pick<AuditContract, 'recordPla
       // (entitlementsAt). The old Stripe subscription's id goes, so a late event for it matches nothing here and cannot
       // flip the row (AIV-P4-005). The customer id stays for a later payment, and so does a payment page that is open: a
       // payment made there is the candidate's own and is recorded.
+      // shortcut: that payment replaces the complimentary end day, so a candidate who pays in an old tab and then cancels
+      // loses the rest of it; expire the page at Stripe on a grant when the console can reach the payment gateway.
       const values = {
         plan: 'plus',
         status: 'cancel_at_period_end',

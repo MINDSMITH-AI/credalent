@@ -62,7 +62,7 @@
       },
       "processors": {
         "title": "Who processes it for us",
-        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above."
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above. If you buy Plus, you pay on Stripe’s own page: Stripe receives the email and card details you type there, and Credalent sends it only an account number."
       }
     },
     "terms": {
@@ -321,7 +321,8 @@
         "pay": "Pay {price} and start Plus",
         "opening": "Opening the payment page…",
         "renews": "Renews at {price} each month until you cancel. Cancel any time from My applications. You keep Plus until the end of the paid month.",
-        "failed": "We could not open the payment page. You have not been charged. Try again.",
+        "failed": "We could not open the payment page. Try again.",
+        "nothing_due": "Stripe has no payment open for you right now. Try again later.",
         "order": "Your order",
         "item": "Credalent Plus, monthly",
         "rule": "Paying never changes how recruiters rank you.",
@@ -333,7 +334,7 @@
         "paidHint": "You can see your plan from My applications at any time.",
         "toApplications": "Go to My applications",
         "pastDue": "Your last Plus payment did not go through",
-        "pastDueHint": "Pay for this month with another card on Stripe’s secure page to keep Plus.",
+        "pastDueHint": "Pay for this month with another card on Stripe’s secure page to carry on with Plus.",
         "payUnpaid": "Pay with another card"
       }
     },
@@ -4022,7 +4023,7 @@
         "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
-        "already_plus": "This account already has Plus.",
+        "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",
         "ends_on_required": "Complimentary plans always have an end date.",
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
@@ -6045,11 +6046,11 @@
     },
     "plusPaymentFailed": {
       "subject": "We could not renew Credalent Plus",
-      "preheader": "Pay with another card to keep Plus.",
+      "preheader": "Pay with another card to carry on with Plus.",
       "sentBy": "Sent by Credalent",
       "heading": "Your Plus payment did not go through",
-      "body": "Credalent could not take the payment for your next month of Plus. You keep Plus until the end of the month you have paid for. Update your card to keep it after that. Your applications and evidence are not affected.",
-      "button": "Update your card"
+      "body": "Credalent could not take the payment for your next month of Plus. Plus stops at the end of the month you have paid for, and starts again as soon as a payment goes through. Update your card by paying with another one. Your applications and evidence are not affected.",
+      "button": "Pay with another card"
     },
     "supportAccessRequest": {
       "subject": "Credalent support asks to look at your workspace",

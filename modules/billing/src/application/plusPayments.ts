@@ -21,8 +21,11 @@ export type PaymentGateway = {
   }): Promise<{ id: string; url: string }>;
   checkout(sessionId: string): Promise<{ status: string | null; url: string | null }>;
   subscription(id: string): Promise<StripeSubscription>;
-  /** Stripe's page to pay the invoice that failed, with another card; null when nothing is owed. */
-  unpaidInvoiceUrl(subscriptionId: string): Promise<string | null>;
+  /**
+   * Stripe's page to pay the renewal that failed, with another card, which the next renewals then use. `paid` once it
+   * went through; null while Stripe has nothing open to pay.
+   */
+  unpaidInvoice(subscriptionId: string): Promise<{ url: string } | 'paid' | null>;
   /**
    * The event of a body signed by Stripe: its id, its type and the subscription it is about (null when it is about none
    * or is a type not handled). Throws `InvalidSignature` before anything is parsed.
@@ -94,8 +97,8 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
       });
       if (typeof open === 'string') return open;
       if ('unpaid' in open) {
-        const url = await gateway.unpaidInvoiceUrl(open.unpaid);
-        return url ? { url } : 'nothing_due';
+        const invoice = await gateway.unpaidInvoice(open.unpaid);
+        return invoice === 'paid' ? 'confirming' : (invoice ?? 'nothing_due');
       }
       const { checkoutId, sessionId, stripeCustomerId } = open;
       if (!sessionId) {
@@ -121,14 +124,15 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
     return inAccount(candidateAccountId, async (store) => {
       await store.lock(candidateAccountId);
       const at = now();
-      if (!(await store.recordEvent(event.id, candidateAccountId, at))) return 'duplicate';
       // Asked again under the lock: events arrive out of order, and an answer from before another delivery's change must
       // not overwrite it. The call holds a connection, bounded by the adapter's timeout.
       const stripe = await gateway.subscription(subscriptionId);
       const next = planFromStripe(stripe);
       const row = await store.get(candidateAccountId);
       const live = next?.status === 'active' || next?.status === 'cancel_at_period_end';
+      // Not recorded: once a person has put the row right, sending the event again applies it.
       if (!next || !row || !holds(row, stripe, live)) return live ? 'unmatched' : 'ignored';
+      if (!(await store.recordEvent(event.id, candidateAccountId, at))) return 'duplicate';
       const changed =
         row.stripeSubscriptionId !== stripe.id ||
         row.status !== next.status ||
@@ -151,8 +155,12 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
 });
 
 /**
- * SAFETY: whether the row is this Stripe subscription's: the one it holds, or, once paid, the one bought on its open
- * payment page. An old subscription's late event matches neither, so it cannot end or renew a later Plus.
+ * SAFETY: whether the row is this Stripe subscription's: the one it holds, or the one bought on its open payment page,
+ * once paid, or cancelled before any event of it arrived (which frees a `pending` row to buy again). An old
+ * subscription's late event matches neither, so it cannot end or renew a later Plus.
  */
 const holds = (row: Subscription, stripe: StripeSubscription, live: boolean): boolean =>
-  row.stripeSubscriptionId === stripe.id || (live && row.checkoutId !== null && row.checkoutId === stripe.checkoutId);
+  row.stripeSubscriptionId === stripe.id ||
+  (row.checkoutId !== null &&
+    row.checkoutId === stripe.checkoutId &&
+    (live || (row.status === 'pending' && stripe.status === 'canceled')));

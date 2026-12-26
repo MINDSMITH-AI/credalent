@@ -1,7 +1,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Breadcrumb, Button, buttonClassName, Card, CheckIcon, PageHeader, SuccessBanner } from '@credalent/ui';
 import Link from 'next/link';
-import { ORDER_FEATURES, type CheckoutStep } from '../domain/checkout.ts';
+import { ORDER_FEATURES, type CheckoutFailure, type CheckoutStep } from '../domain/checkout.ts';
 
 // The CPay artboard (docs/01-design/artboards/CPay.dc.html). Deviations:
 // - No card fields: the button opens Stripe's own page, so no card detail is ever typed on Credalent (AIV-P4-004). The
@@ -16,7 +16,7 @@ export type CheckoutProps = {
   /** Formatted on the server from billing's price, the one Stripe is asked to charge. */
   price: string;
   pending: boolean;
-  failed: boolean;
+  failed: CheckoutFailure | null;
   onPay: () => void;
 };
 
@@ -28,7 +28,7 @@ export function Checkout({ step, price, pending, failed, onPay }: CheckoutProps)
     <>
       {failed && (
         <p role="alert" className="font-bold text-err-text">
-          {c('failed')}
+          {c(failed)}
         </p>
       )}
       <Button variant="primary" size="large" disabled={pending} onClick={onPay}>

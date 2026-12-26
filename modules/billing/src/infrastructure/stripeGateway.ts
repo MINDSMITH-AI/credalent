@@ -104,6 +104,8 @@ export function stripeGateway({
     async openCheckout({ checkoutId, candidateAccountId, stripeCustomerId }) {
       const session = await stripe.checkout.sessions.create(
         checkoutParams({ checkoutId, candidateAccountId, stripeCustomerId }, await page()),
+        // shortcut: Stripe repeats its first answer for a key, a 500 too, for about a day, so one bad answer keeps this
+        // candidate from paying until then; start a new checkout id on a 5xx if it is ever seen.
         { idempotencyKey: checkoutId },
       );
       if (!session.url) throw new Error('Stripe opened a payment page without an address');
@@ -114,12 +116,15 @@ export function stripeGateway({
       return { status, url };
     },
     subscription: async (subscriptionId) => toSubscription(await stripe.subscriptions.retrieve(subscriptionId)),
-    async unpaidInvoiceUrl(subscriptionId) {
-      const { latest_invoice: invoice } = await stripe.subscriptions.retrieve(subscriptionId, {
+    async unpaidInvoice(subscriptionId) {
+      // Without this Stripe charges the old card again next month: the card that pays becomes the subscription's.
+      const { latest_invoice: invoice } = await stripe.subscriptions.update(subscriptionId, {
+        payment_settings: { save_default_payment_method: 'on_subscription' },
         expand: ['latest_invoice'],
       });
-      if (!invoice || typeof invoice === 'string' || invoice.status !== 'open') return null;
-      return invoice.hosted_invoice_url ?? null;
+      if (!invoice || typeof invoice === 'string') return null;
+      if (invoice.status === 'paid') return 'paid';
+      return invoice.status === 'open' && invoice.hosted_invoice_url ? { url: invoice.hosted_invoice_url } : null;
     },
     verify(rawBody, signature) {
       let signed: unknown;

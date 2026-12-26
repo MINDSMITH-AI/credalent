@@ -19,8 +19,8 @@ describe('plus-payment-failed template', () => {
       },
     );
     expect(subject).toBe('We could not renew Credalent Plus');
-    expect(text).toContain('You keep Plus until the end of the month you have paid for.');
-    expect(text).toContain('Update your card');
+    expect(text).toContain('Plus stops at the end of the month you have paid for');
+    expect(text).toContain('Update your card by paying with another one.');
     expect(html).toContain(link);
     expect(text.match(/https?:\/\/\S+/g)).toEqual([link, 'https://credalent.example/privacy']);
   });

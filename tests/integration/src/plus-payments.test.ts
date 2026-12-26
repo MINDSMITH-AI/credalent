@@ -40,6 +40,7 @@ let pages: Map<string, { id: string; url: string; status: string; candidateAccou
 let subs: Map<string, StripeSubscription>;
 /** What an answer about a subscription waits on, for a test that needs two in flight or a failure. */
 let hold: () => Promise<void>;
+let invoice: Awaited<ReturnType<PaymentGateway['unpaidInvoice']>>;
 
 const gateway: PaymentGateway = {
   async openCheckout({ checkoutId, candidateAccountId }) {
@@ -62,7 +63,7 @@ const gateway: PaymentGateway = {
     await hold();
     return answer;
   },
-  unpaidInvoiceUrl: async () => 'https://pay.example/invoice',
+  unpaidInvoice: async () => invoice,
   // Unsigned: the test's body is the event itself.
   verify: (rawBody) => JSON.parse(rawBody) as ReturnType<PaymentGateway['verify']>,
 };
@@ -119,6 +120,22 @@ async function onPlus() {
   payOnPage();
   expect(await deliver('checkout.session.completed')).toBe('applied');
 }
+/** An operator gives Sara Plus through 28 Feb 2027. */
+const grantPlus = () =>
+  createSubscriptions(
+    app,
+    createAudit(app, () => now),
+    {
+      workspaceExists: async () => true,
+      accountExists: async () => true,
+      seatsInUse: async () => 0,
+      onSubscribed: async () => {},
+    },
+    () => now,
+  ).grantComplimentaryPlus({
+    operatorId: PIA,
+    fields: { accountId: sara, endsOn: '2027-02-28', reason: 'University partnership: graduate cohort, 2026' },
+  });
 /** Stripe could not charge for the next month, and has already moved the period on to it. */
 const renewalFails = () => change({ status: 'past_due', periodStart: RENEWS, periodEnd: NEXT });
 
@@ -164,6 +181,7 @@ beforeEach(() => {
   pages = new Map();
   subs = new Map();
   hold = async () => {};
+  invoice = { url: 'https://pay.example/invoice' };
 });
 
 describe('Pay for Plus through Stripe (AIV-P4-004)', () => {
@@ -233,7 +251,22 @@ describe('Pay for Plus through Stripe (AIV-P4-004)', () => {
     await deliver('invoice.payment_failed');
     now = new Date('2026-12-19T09:00:00.000Z');
     expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/invoice' });
+    // Paid a moment ago, its event on the way; then a renewal Stripe has nothing open for.
+    invoice = 'paid';
+    expect(await payments.startCheckout(sara)).toBe('confirming');
+    invoice = null;
+    expect(await payments.startCheckout(sara)).toBe('nothing_due');
     expect(pages.size).toBe(1);
+  });
+
+  // SAFETY: mutation check: required `live` for every match on the open page in `holds` -> this test failed (the row stayed pending)
+  it('a payment refunded and cancelled before any event arrived leaves the candidate free to buy again', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    change({ status: 'canceled', endedAt: START });
+    expect(await deliver('customer.subscription.deleted')).toBe('applied');
+    expect(await plan()).toBe('free');
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/2' });
   });
 
   it('after Plus ended it can be bought again, with the same Stripe customer', async () => {
@@ -340,12 +373,14 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
 
   it('Scenario: A failed renewal does not cut Plus early, and asks for another card', async () => {
     await onPlus();
+    now = new Date('2026-12-17T23:59:00.000Z');
+    expect(await plan()).toBe('plus');
+    // Stripe charges once the paid month is over, so Plus stops there: days of grace are AIV-P5-055.
     renewalFails();
+    now = new Date('2026-12-18T01:00:00.000Z');
     await deliver('invoice.payment_failed');
-    expect(await billing.getEntitlements(sara, sara)).toMatchObject({ plan: 'plus', plusUntil: RENEWS });
+    expect(await billing.plusPlan(sara)).toEqual({ plus: false, status: 'past_due', until: RENEWS, paid: true });
     expect((await written()).emails).toBe(1);
-    now = new Date('2026-12-18T09:00:00.000Z');
-    expect(await plan()).toBe('free');
     // Paid with another card: Plus again, to the end of that month.
     change({ status: 'active' });
     await deliver('invoice.paid');
@@ -365,20 +400,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
     change({ ending: true });
     await deliver('customer.subscription.updated');
     now = new Date('2026-12-18T01:00:00.000Z');
-    await createSubscriptions(
-      app,
-      createAudit(app, () => now),
-      {
-        workspaceExists: async () => true,
-        accountExists: async () => true,
-        seatsInUse: async () => 0,
-        onSubscribed: async () => {},
-      },
-      () => now,
-    ).grantComplimentaryPlus({
-      operatorId: PIA,
-      fields: { accountId: sara, endsOn: '2027-02-28', reason: 'University partnership: graduate cohort, 2026' },
-    });
+    await grantPlus();
     change({ status: 'canceled', endedAt: RENEWS });
     expect(await deliver('customer.subscription.deleted')).toBe('ignored');
     expect(await billing.plusPlan(sara)).toEqual({
@@ -387,6 +409,20 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
       until: new Date('2027-03-01T00:00:00.000Z'),
       paid: false,
     });
+  });
+
+  // SAFETY: mutation check: dropped the past_due check in grantComplimentaryPlus -> this test failed (the grant went through)
+  it('no complimentary Plus is given over a renewal Stripe is still trying to charge', async () => {
+    await onPlus();
+    renewalFails();
+    now = new Date('2026-12-19T09:00:00.000Z');
+    await deliver('invoice.payment_failed');
+    expect(await plan()).toBe('free');
+    await expect(grantPlus()).rejects.toMatchObject({ code: 'already_plus' });
+    // The retry goes through: the row still holds the subscription that is being paid.
+    change({ status: 'active' });
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await plan()).toBe('plus');
   });
 
   it('a subscription Credalent did not make is ignored, and a paying one no account holds is raised', async () => {

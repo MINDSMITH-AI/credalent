@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
-import { ALREADY_PLUS, PLUS_PAID, type CheckoutStep } from '../domain/checkout.ts';
+import { ALREADY_PLUS, PLUS_PAID, type CheckoutFailure, type CheckoutStep } from '../domain/checkout.ts';
 import { startPlusCheckout } from '../services/startPlusCheckout.ts';
 
 const POLL_MS = 2000;
@@ -15,7 +15,7 @@ export function useCheckoutController(
 ) {
   const router = useRouter();
   const [pending, run] = usePending();
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<CheckoutFailure | null>(null);
   // Stays pressed while the browser leaves for Stripe.
   const [leaving, setLeaving] = useState(false);
   usePolling(step === 'confirming', () => router.refresh(), POLL_MS);
@@ -24,11 +24,11 @@ export function useCheckoutController(
     failed,
     onPay: () =>
       run(async () => {
-        setFailed(false);
+        setFailed(null);
         const result = await services.startPlusCheckout().catch(() => 'failed' as const);
         if (result === 'confirming') return router.push(PLUS_PAID as Route);
         if (result === 'already_plus') return router.push(ALREADY_PLUS as Route);
-        if (typeof result === 'string') return setFailed(true);
+        if (typeof result === 'string') return setFailed(result);
         setLeaving(true);
         services.leaveTo(result.url);
       }),

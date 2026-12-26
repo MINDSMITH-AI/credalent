@@ -14,7 +14,7 @@ beforeAll(async () => {
 });
 
 const show = (step: CheckoutProps['step'], over: Partial<CheckoutProps> = {}) => {
-  const props = { step, price: 'AED 49', pending: false, failed: false, onPay: vi.fn(), ...over };
+  const props = { step, price: 'AED 49', pending: false, failed: null, onPay: vi.fn(), ...over };
   const view = render(
     <IntlProvider {...intl}>
       <Checkout {...props} />
@@ -51,17 +51,15 @@ describe('Start Credalent Plus (AIV-P4-004)', () => {
     expect(onPay).toHaveBeenCalledOnce();
     rerender(
       <IntlProvider {...intl}>
-        <Checkout step="order" price="AED 49" pending failed={false} onPay={onPay} />
+        <Checkout step="order" price="AED 49" pending failed={null} onPay={onPay} />
       </IntlProvider>,
     );
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Opening the payment page…' }).disabled).toBe(true);
   });
 
-  it('says when the payment page did not open, and that nothing was charged', () => {
-    show('order', { failed: true });
-    expect(screen.getByRole('alert').textContent).toBe(
-      'We could not open the payment page. You have not been charged. Try again.',
-    );
+  it('says when the payment page did not open, and claims nothing about a charge', () => {
+    show('order', { failed: 'failed' });
+    expect(screen.getByRole('alert').textContent).toBe('We could not open the payment page. Try again.');
   });
 
   it('Scenario: Webhook is slow: no way to pay again while the payment is confirmed', () => {

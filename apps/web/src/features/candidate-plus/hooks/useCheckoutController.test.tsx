@@ -41,13 +41,13 @@ describe('useCheckoutController (AIV-P4-004)', () => {
     startPlusCheckout.mockResolvedValue(answer);
     const { result } = mount();
     await act(() => result.current.onPay());
-    expect(result.current).toMatchObject({ failed: true, pending: false });
+    expect(result.current).toMatchObject({ failed: answer, pending: false });
   });
   it('a request that never arrived says so too', async () => {
     startPlusCheckout.mockRejectedValue(new Error('offline'));
     const { result } = mount();
     await act(() => result.current.onPay());
-    expect(result.current.failed).toBe(true);
+    expect(result.current.failed).toBe('failed');
   });
   it('reads the plan again while confirming, and stops once it is paid', () => {
     const { rerender } = mount('confirming');
