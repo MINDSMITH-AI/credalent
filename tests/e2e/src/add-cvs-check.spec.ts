@@ -165,10 +165,14 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
   // The profile says the same, and its URL carries opaque ids only.
   // SAFETY: mutation check: loadProfile passed cvReceived: false -> this test failed (profile read "no CV was added")
   // A click before the page is hydrated is lost: press again until the profile opens.
+  const profile = /\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/;
   await expect(async () => {
-    await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click({ timeout: 2000 });
+    // A cold profile route can open after the 4 s below: the link is gone by then, so pressing again could never pass
+    // (the retry-only pass of full run 51878480829, AIV-P1-740).
+    if (!profile.test(page.url()))
+      await unnamed.first().getByRole('link', { name: 'Unnamed applicant' }).click({ timeout: 2000 });
     // Wait for the profile itself: the ranking, still on screen until then, carries the same words.
-    await expect(page).toHaveURL(/\/app\/candidates\/[0-9a-f-]+\?job=[0-9a-f-]+$/, { timeout: 4000 });
+    await expect(page).toHaveURL(profile, { timeout: 4000 });
   }).toPass({ timeout: 20_000 });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await expect(page.getByText('CV received, reading soon').first()).toBeVisible();
