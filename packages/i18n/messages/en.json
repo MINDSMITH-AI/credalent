@@ -46,7 +46,6 @@
         "never": "What is never shared: email, phone, address, links to personal profiles or repositories, CV text, quotes from your files, interview notes, scorecard comments, transcripts, files, interview meeting links and your private upload link.",
         "cv": "A recruiter may attach a CV in their assistant to send it into Credalent. The assistant already holds that file, and Credalent never sends it back.",
         "processors": "Sub-processors: OpenAI (ChatGPT) and Anthropic (Claude), only for a workspace that turns the connector on.",
-        "plans": "OpenAI offers UAE data residency on ChatGPT Enterprise only. Claude has no UAE option. ChatGPT Pro can read and cannot change anything.",
         "deletion": "You can ask for your data to be deleted, as described under Your rights. That removes it from Credalent. Credalent cannot delete what a recruiter’s chat already holds, which is kept under OpenAI’s or Anthropic’s own rules."
       },
       "who": {
