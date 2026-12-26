@@ -48,7 +48,7 @@ const LABEL =
   /^(?:(?:full )?name|(?:ال)?[اأإ]سم(?:\s+(?:الكامل|الثلاثي|الرباعي|المتقدمة?|المرشحة?))?)\s*(?:[:：]|\s[–—-]\s)\s*/iu;
 /** "د. ", "م/ ", "أ.د. ", "المهندسة ", "السيد ", and "اسمي" (my name is). */
 const BEFORE_NAME = /^(?:(?:[ادمأ]\s?[./]\s?)+|(?:اسمي|ال(?:مهندس|سيد|[أا]ستاذ|دكتور)[ةه]?|دكتور[ةه]?)\s+)+/u;
-const FIELDS = /\s+[–—|·•-]\s+|[,،|\t:：]|\s{2,}/u;
+const FIELDS = /\s+[–—|·•-]\s+|[,،|\t:：()[\]]|\s{2,}/u;
 const WORD = /^\p{Script=Arabic}[\p{Script=Arabic}\p{M}'’-]*$/u;
 
 /** The names in Arabic that one line of a CV's header holds, in order. */
@@ -61,14 +61,14 @@ export function arabicNamesIn(line: string): string[] {
   const value = clean.replace(LABEL, '');
   return value.split(FIELDS).flatMap((field, i) => {
     const words = field.trim().replace(BEFORE_NAME, '').replace(/\.$/, '').split(/\s+/);
-    const end = words.findIndex((word) => after.has(fold(word)));
+    const end = words.findIndex((word) => !WORD.test(word) || after.has(fold(word)));
     const name = end < 0 ? words : words.slice(0, end);
     const known = (i === 0 && value !== clean) || isGiven(name[0] ?? '');
     const isName =
       known &&
       name.length >= 2 &&
       name.length <= 5 &&
-      name.every((word) => WORD.test(word) && !never.has(fold(word).replace(/^ال(?=..)/, '')));
+      name.every((word) => !never.has(fold(word).replace(/^ال(?=..)/, '')));
     return isName ? [name.join(' ')] : [];
   });
 }

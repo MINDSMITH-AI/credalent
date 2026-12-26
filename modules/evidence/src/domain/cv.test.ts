@@ -647,6 +647,9 @@ describe('nameFromCv (AIV-P1-090)', () => {
     [['اسم المتقدم: سارة القحطاني'], NAME],
     [['اسمي سارة القحطاني'], NAME],
     [['م. سارة القحطاني.'], NAME],
+    [['سارة القحطاني (مهندسة برمجيات)'], NAME],
+    [['سارة القحطاني (Sara Al Qahtani)'], NAME],
+    [['سارة القحطاني Sara Al Qahtani'], NAME],
     [['المهندسة سارة القحطاني', 'دبي'], NAME],
     [['السيرة الذاتية: سارة القحطاني'], NAME],
     [['Sara Al Qahtani | سارة القحطاني'], 'Sara Al Qahtani'],
@@ -664,8 +667,16 @@ describe('nameFromCv (AIV-P1-090)', () => {
     ['سارة القحطاني | Sara Al Qahtani'],
     ['سارة القحطاني\nمهندسة برمجيات\nSara Al Qahtani'],
     ['Sara Al Qahtani\nAI Engineer\nسارة القحطاني'],
+    ['سارة القحطاني (Sara Al Qahtani)'],
+    ['سارة القحطاني Sara Al Qahtani'],
+    ['Sara Al Qahtani (سارة القحطاني)'],
+    ['سارة القحطاني\nName: Sara Al Qahtani'],
+    ['سارة القحطاني\nEmail: sara@example.com | Sara Al Qahtani'],
   ])('%j gives both names to hide', (header) => {
     expect(namesFromCv(header).toSorted()).toEqual(['Sara Al Qahtani', NAME]);
+  });
+  it('a place or an employer above the Latin name does not take its place', () => {
+    expect(namesFromCv(`${NAME}\nBusiness Bay\nAl Noor Trading\nSara Al Qahtani`)).toContain('Sara Al Qahtani');
   });
   it.each(
     [

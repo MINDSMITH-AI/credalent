@@ -104,6 +104,9 @@ export function nameFromCv(text: string): string | null {
   return null;
 }
 
+/** What parts a Latin name from the rest of a bilingual line: a separator, a bracket or Arabic text. */
+const NOT_LATIN_NAME = new RegExp(String.raw`${AFTER_NAME.source}|[()[\]:]|[\p{Script=Arabic}\p{Cf}]+`, 'u');
+
 /**
  * Every name the header of the CV may give the applicant, in both scripts: a bilingual CV has two, and none may reach
  * the model (AIV-P1-755). It can hold a wrong one (an employer under an Arabic name), which only hides more.
@@ -112,12 +115,12 @@ export function namesFromCv(text: string): string[] {
   const name = nameFromCv(text);
   if (!name) return [];
   const lines = headerOf(text);
+  // Every Latin candidate, not the first: a place or an employer can stand above the name.
   const latin = lines
-    .flatMap((line) => (readsInArabic(line) ? line.split(AFTER_NAME) : [line]))
+    .flatMap((line) => line.split(NOT_LATIN_NAME))
     .map((field) => latinNameIn(field, false))
-    .find(Boolean);
-  const inArabic = readsInArabic(name);
-  return [...new Set([name, ...lines.flatMap(arabicNamesIn), ...(inArabic && latin ? [latin] : [])])];
+    .filter((found) => found !== null);
+  return [...new Set([name, ...lines.flatMap(arabicNamesIn), ...(readsInArabic(name) ? latin : [])])];
 }
 
 const headerOf = (text: string) =>
