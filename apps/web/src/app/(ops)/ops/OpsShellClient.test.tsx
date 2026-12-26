@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BILLING_SECTIONS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
+import { BILLING_SECTIONS, OPS_NAV_GROUPS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
 import { OpsShellClient } from './OpsShellClient.tsx';
 
 // AIV-P1-335, AIV-P1-359: the operator console is the shared shell with its own navigation. Synthetic operator.
@@ -47,42 +47,40 @@ const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, suppor
   );
 };
 const nav = () => screen.getByRole('navigation', { name: 'Operations' });
-
-describe('The console shell', () => {
-  it('shows the Operations lockup and lists the built sections as the artboard names them, no "Coming later"', () => {
-    show();
-    expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
-    expect(
-      within(nav())
+const linkTo = (name: string) => within(nav()).getByRole('link', { name });
+/** Each group's name with its links, as a screen reader reads the lists. */
+const groups = () =>
+  within(nav())
+    .getAllByRole('list')
+    .filter((list) => list.hasAttribute('aria-labelledby'))
+    .map((list) => [
+      document.getElementById(list.getAttribute('aria-labelledby') ?? '')?.textContent,
+      ...within(list)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'Credalent Operations',
-      'Overview',
-      'Workspaces',
-      'Support',
-      'Notifications',
-      'Approvals',
-      'Moderation',
-      'Master data',
-      'Audit log',
-      'Scoring quality',
     ]);
-    expect(nav().textContent).not.toMatch(/Coming later|Billing|Plans|Feature master|Credalent operations/);
+
+describe('The console shell', () => {
+  // AIV-P2-221 Scenarios: The groups; Billing screens off.
+  it('groups the built pages as the artboards do, with no billing group in the pilot', () => {
+    show();
+    expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
+    expect(groups()).toEqual([
+      ['Platform', 'Overview', 'Audit log'],
+      ['Customers', 'Workspaces', 'Approvals'],
+      ['Messages', 'Support', 'Notifications'],
+      ['Trust', 'Moderation'],
+      ['Quality', 'Master data', 'Scoring quality'],
+    ]);
   });
 
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
-  it('with the pilot off, links the plans and the feature master, and marks the one in view', () => {
+  it('with the pilot off, links the plans and the feature master last, and marks the one in view', () => {
     show('/ops/billing/features', true);
-    const links = within(nav()).getAllByRole('link');
-    // After Workspaces, as the artboard orders them.
-    expect(links.slice(2, 6).map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
-      ['Workspaces', '/ops/workspaces'],
-      ['Plans', '/ops/billing/plans'],
-      ['Feature master', '/ops/billing/features'],
-      ['Support', '/ops/support'],
-    ]);
-    expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
+    expect(groups().at(-1)).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');
+    expect(linkTo('Feature master').getAttribute('href')).toBe('/ops/billing/features');
+    expect(linkTo('Feature master').getAttribute('aria-current')).toBe('page');
   });
 
   // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.
@@ -98,11 +96,16 @@ describe('The console shell', () => {
   // AIV-P2-199 Scenario: The menu matches the permissions.
   it('Support sees no "Master data", "Scoring quality" or "Plans" item', () => {
     show('/ops', true, sectionsFor('support'));
-    expect(
-      within(nav())
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual(['Credalent Operations', 'Overview', 'Workspaces', 'Support']);
+    expect(groups()).toEqual([
+      ['Platform', 'Overview'],
+      ['Customers', 'Workspaces'],
+      ['Messages', 'Support'],
+    ]);
+  });
+
+  it('every built section is in one group', () => {
+    const listed = OPS_NAV_GROUPS.flatMap((group): string[] => [...group.items]);
+    expect(listed.toSorted()).toEqual(['home', ...ALL].toSorted());
   });
 
   it('an Owner loses nothing: every section is linked', () => {
@@ -118,12 +121,11 @@ describe('The console shell', () => {
   });
 
   // SAFETY: mutation check: removed the operator identity block in AppShell -> this test failed
-  it('shows only the signed-in operator, above Sign out, with the metadata-only reminder', () => {
+  it('shows only the signed-in operator, above Sign out', () => {
     show();
     const text = nav().textContent ?? '';
     expect(text).toContain('Pia Platform');
     expect(text).toContain('pia.platform@example.com');
-    expect(text).toContain('Platform metadata only. Candidate data never appears here.');
     expect(text.indexOf('pia.platform@example.com')).toBeLessThan(text.indexOf('Sign out'));
   });
 

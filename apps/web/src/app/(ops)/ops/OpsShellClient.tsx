@@ -8,10 +8,9 @@ import {
   activeOpsSection,
   type BillingSection,
   type OpsSection,
-  BILLING_SECTION_PAGES,
-  BILLING_SECTIONS,
-  OPS_SECTION_PAGES,
-  OPS_SECTIONS,
+  isBillingSection,
+  OPS_NAV_GROUPS,
+  OPS_PAGES,
 } from '@/features/ops/domain/ops.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
 import { initials } from '@credalent/ui/initials';
@@ -42,13 +41,15 @@ export function OpsShellClient({
   const t = useTranslations('ops');
   const controller = useShellController(theme);
   const activeId = activeOpsSection(usePathname());
-  const sections = OPS_SECTIONS.filter((id) => allowed.includes(id)).map((id) => ({
+  const item = (id: OpsSection | BillingSection | 'home') => ({
     id,
-    href: OPS_SECTION_PAGES[id],
-    label: t(`nav.${id}`),
+    href: OPS_PAGES[id],
+    label: t(id === 'home' ? 'nav.overview' : `nav.${id}`),
     icon: opsNavIcons[id],
     ...(id === 'support' && { count: supportOpen ?? undefined }),
-  }));
+  });
+  const shown = (id: (typeof OPS_NAV_GROUPS)[number]['items'][number]) =>
+    id === 'home' || (allowed.includes(id) && (billing || !isBillingSection(id)));
   return (
     <AppShell
       {...controller}
@@ -63,23 +64,14 @@ export function OpsShellClient({
         title: t('nav.label'),
         navLabel: t('nav.label'),
         activeId,
-        items: [
-          { id: 'home', href: '/ops', label: t('nav.overview'), icon: opsNavIcons.home },
-          // The artboard's order: the billing screens follow Workspaces.
-          ...sections.filter(({ id }) => id === 'workspaces'),
-          ...(billing ? BILLING_SECTIONS : [])
-            .filter((id) => allowed.includes(id))
-            .map((id) => ({
-              id,
-              href: BILLING_SECTION_PAGES[id],
-              label: t(`nav.${id}`),
-              icon: opsNavIcons[id],
-            })),
-          ...sections.filter(({ id }) => id !== 'workspaces'),
-        ],
+        // A group with no page this operator may open is left out, heading included.
+        groups: OPS_NAV_GROUPS.map((group) => ({
+          id: group.id,
+          label: t(`nav.groups.${group.id}`),
+          items: group.items.filter(shown).map(item),
+        })).filter((group) => group.items.length > 0),
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         who: { ...operator, initials: initials(operator.name) || '·' },
-        notice: t('metadataOnly'),
       }}
     >
       {children}

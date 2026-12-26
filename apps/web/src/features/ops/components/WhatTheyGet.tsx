@@ -1,5 +1,6 @@
 'use client';
 
+// Deviation (AIV-P2-221): the header has the side menu's Workspaces icon (A-Notify), not APlanFeatures' older building.
 import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Button, Card, FieldError, Input, Note, StatusBadge } from '@credalent/ui';
