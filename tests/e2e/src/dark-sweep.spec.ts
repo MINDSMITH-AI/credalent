@@ -164,6 +164,7 @@ const routes: Entry[] = [
   at('/ops/team', 'operator', '/ops/team'),
   at('/ops/team/roles', 'operator', '/ops/team/roles'),
   at('/ops/team/new', 'operator', '/ops/team/new'),
+  at('/ops/team/[operatorId]', 'operator', `/ops/team/${NONE}`),
 ];
 
 /** The routes screens.md names: every backticked path, without its query. A prose path may write the job id as <id>: the same route. Prose paths (files, packages) do not start with "/app" etc. */

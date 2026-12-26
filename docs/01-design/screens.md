@@ -241,7 +241,7 @@ The owner's design for the operator team and for the people of a recruiter compa
 | ------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------ |
 | [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | /ops/team                                        |
 | [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | `/ops/team/new` (AIV-P2-202)                     |
-| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | /ops/team/[userId]                               |
+| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | `/ops/team/[operatorId]` (AIV-P2-203)            |
 | [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | /ops/team/roles                                  |
 | [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                      |
 | [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |

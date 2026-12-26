@@ -66,7 +66,7 @@ The console shows platform facts and counts only, never a member, a candidate or
 
 "Team" in the menu (`/ops/team`, AIV-P2-201) is for Owners and Admins; every other role gets the 403 page and no name or email. "People" lists everyone on the operator team: name (your own row reads "(you)"), email, role (with "Paused" when paused), when a second factor was last used on a console sign-in ("Not used yet" until then; the app cannot see whether one is set up, only that a sign-in used one), and when the person was last active. Last active is `identity.user.last_active_at`, written at most once every 5 minutes per person on a signed-in request, so it can lag by up to 5 minutes. The filters show Owners, Admins, Sales and marketing, Support and quality, and "Invited": the invitations nobody has accepted yet, each as "Invited by <name>", the role and "Not joined yet" (or "Not joined, link expired"), with "Send again" and "Take back". An Owner named in `PLATFORM_OPERATOR_EMAILS` is listed even before their first sign-in, without a name.
 
-"Roles" (`/ops/team/roles`) shows the seven roles with who holds each, and every action against every role: "Yes", "Only when a second person agrees" or "No". The table is generated from the permission map the server checks (`OPERATOR_PERMISSIONS`), so it cannot say something the server does not do. Adding people is below.
+"Roles" (`/ops/team/roles`) shows the seven roles with who holds each, and every action against every role: "Yes", "Only when a second person agrees" or "No". The table is generated from the permission map the server checks (`OPERATOR_PERMISSIONS`), so it cannot say something the server does not do. Adding people, changing a role, pausing, signing out and removing someone are below.
 
 ### Adding someone (AIV-P2-202)
 
@@ -82,7 +82,19 @@ Where `OUTBOUND` is off (the pilot), no email is sent: after sending, each link 
 
 Only the SHA-256 of a link is stored (`ops.operator_invitation`). The platform audit log holds `operator.invited`, `operator.invitation_resent`, `operator.invitation_withdrawn` and `operator.invitation_accepted` (with `operator.added` in the inviter's name) by the invitation's id and the role, never an email.
 
-Changing a role, pausing, signing out and removing someone come with AIV-P2-203.
+### Changing, pausing, signing out or removing someone (AIV-P2-203)
+
+"Open" on a row goes to the person's page (`/ops/team/<their team row's id>`; the address never holds an email). A configured Owner who has not signed in yet has no page.
+
+- **Role:** choose another role, read "From Support to Quality.", "Save the change", confirm. It applies at once: their next support action answers 403 and quality actions work. They get "Your role on the Credalent team changed" by email where `OUTBOUND` is on; where it is off, tell them.
+- **Pause access / Resume access:** a paused person is refused at once; resuming gives the same role back.
+- **Sign out everywhere:** every session of theirs, in any browser, is refused from then on (`identity.user.sessions_valid_after`). They can sign in again unless they are also paused or removed. Audited `operator.signed_out`.
+- **Remove from team:** if they hold open support requests, choose who takes them ("Hand over and remove"): the requests move and the access ends in one transaction. If the chosen person was removed, paused or moved off support meanwhile, nothing changes and you are asked to choose again. With no open requests, removal is direct. The shared saved answers need no hand-over. What they did stays in the audit log under their id.
+- **Lately** shows their last five entries in the platform audit log (what and when), with "See all in the audit log".
+
+What is refused, on the server, whatever the page shows: an Admin changing, pausing, removing or signing out an Owner, or making one; any other role changing anyone; changing your own role, pausing or removing yourself; changing an Owner named in `PLATFORM_OPERATOR_EMAILS`; and any change that would leave fewer than two active Owners ("There must always be two owners."). **Making or removing an Owner needs a second person**: the button reads "Ask a second person to agree" and nothing changes until another Owner agrees; with only two Owners, removing or demoting one is refused when it is asked.
+
+To take an Owner named in the secret off the team, take their email off the secret (owner step, above); their row then gives no access.
 
 On the master data pages, a role that may only read (Admin, View only) is offered no Add, Edit, Change state, import or review decision: those pages and actions answer 403 for it.
 
