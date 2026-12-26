@@ -192,6 +192,7 @@ function Message({ message }: { message: SupportConversationMessage }) {
   );
 }
 
+// shortcut: the picker lists every saved answer; page it as the answers dialog is once a team keeps more than ten.
 function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedAnswer[]; asker: string }) {
   const t = useTranslations('ops.support.request');
   const ts = useTranslations('ops.support');
@@ -229,7 +230,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
           open={reply.answersOpen}
           onOpenChange={reply.onAnswersOpenChange}
           trigger={
-            <Button variant="ghost">
+            <Button variant="ghost" disabled={reply.pending}>
               <FileText aria-hidden="true" className="size-4" />
               {t('savedAnswer')}
             </Button>
@@ -244,6 +245,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
                   <span className="min-w-0 flex-1 truncate text-body text-text">{answer.title}</span>
                   <Button
                     variant="secondary"
+                    disabled={reply.pending}
                     aria-label={ts('answers.useNamed', { title: answer.title })}
                     onClick={() => reply.onPickAnswer(answer.text)}
                   >

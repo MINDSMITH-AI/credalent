@@ -147,6 +147,8 @@ export type { PublicFooterProps } from './PublicFooter.tsx';
 // AIV-P1-504: Credalent Blue structure (tile, note, assistant strip, empty state, steps, chain, ink panel, link)
 export { Tile } from './Tile.tsx';
 export type { TileProps, TileTone } from './Tile.tsx';
+export { MessageBubble } from './MessageBubble.tsx';
+export type { MessageBubbleProps } from './MessageBubble.tsx';
 export { Note } from './Note.tsx';
 export type { NoteProps, NoteTone } from './Note.tsx';
 export { Agent, AgentPreferenceProvider } from './Agent.tsx';
@@ -178,8 +180,6 @@ export type { PanelProps } from './Panel.tsx';
 export { Link } from './Link.tsx';
 
 // AIV-P1-694: the trail above a page title
-export { MessageBubble } from './MessageBubble.tsx';
-export type { MessageBubbleProps } from './MessageBubble.tsx';
 export { Breadcrumb } from './Breadcrumb.tsx';
 export type { BreadcrumbProps } from './Breadcrumb.tsx';
 
