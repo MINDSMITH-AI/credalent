@@ -359,7 +359,7 @@ export function jobStore(tx: Tx): JobStore {
           and(
             jobWhere(workspaceId),
             or(
-              eq(rubricVersion.status, 'awaiting_approval'),
+              and(eq(rubricVersion.status, 'awaiting_approval'), ne(job.stage, 'closed')),
               and(eq(rubricVersion.status, 'approved'), gte(rubricVersion.approvedAt, approvedSince)),
             ),
           ),
@@ -377,7 +377,9 @@ export function jobStore(tx: Tx): JobStore {
         })
         .from(rubricVersion)
         .innerJoin(job, and(eq(job.workspaceId, rubricVersion.workspaceId), eq(job.id, rubricVersion.jobId)))
-        .where(and(jobWhere(workspaceId), inArray(rubricVersion.status, ['draft', 'returned'])))
+        .where(
+          and(jobWhere(workspaceId), ne(job.stage, 'closed'), inArray(rubricVersion.status, ['draft', 'returned'])),
+        )
         .orderBy(asc(job.createdAt), asc(job.id));
       return rows.flatMap(({ status, ...row }) =>
         status === 'draft' || status === 'returned' ? [{ ...row, status }] : [],

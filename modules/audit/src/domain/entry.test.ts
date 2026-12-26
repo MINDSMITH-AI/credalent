@@ -14,6 +14,12 @@ import {
 const CANDIDATE = { type: 'candidate', id: '0190d4a2-0000-7000-8000-00000000d001' };
 const entry = (action: Action, extra: Partial<NewEntry> = {}): NewEntry => ({ action, subject: CANDIDATE, ...extra });
 const merged = (before: Values, after: Values) => entry('candidate.merged', { before, after });
+const reopened = (applicationsCloseOn: string | null): NewEntry => ({
+  action: 'job.reopened',
+  subject: { type: 'job', id: CANDIDATE.id },
+  note: 'Offer declined',
+  after: { stage: 'round_1', applicationsCloseOn },
+});
 const dates = (before: Values, after: Values) =>
   entry('job.application_dates_changed', { subject: { type: 'job', id: CANDIDATE.id }, before, after });
 
@@ -161,6 +167,11 @@ describe('Scenario: No raw personal data in before and after', () => {
       { ...none, note: '+971 50 123 4567' },
     ])
       expect(() => assertValidEntry(dates(none, after))).toThrow(new AuditError('personal_data'));
+  });
+
+  it('AIV-P1-725: a reopened job records its close day as a day, and nothing else in it', () => {
+    for (const day of ['2027-01-31', null]) expect(() => assertValidEntry(reopened(day))).not.toThrow();
+    expect(() => assertValidEntry(reopened('+971 50 123 4567'))).toThrow(new AuditError('personal_data'));
   });
 
   it('an email address in before is refused', () => {

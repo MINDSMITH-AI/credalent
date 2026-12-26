@@ -7,12 +7,14 @@ import * as actions from '../services/closeJob.ts';
  * "Close job" or "Reopen job" in the job header (AIV-P1-206): the required reason, then Confirm, the only thing that
  * writes. A confirm with no reason says so and writes nothing; a failed save keeps the reason so it can be tried again.
  * Until the person edits it, the reason is the current `defaultReason` (AIV-P1-290); cleared, it starts from the default
- * again when the dialog reopens.
+ * again when the dialog reopens. Reopening also asks for the day applications close (AIV-P1-725), starting from `closeDay`;
+ * a refused day says why beside the field and changes nothing.
  */
 export function useCloseJobController(
   jobId: string,
   reopen: boolean,
   defaultReason = '',
+  closeDay = '',
   services = actions,
 ): CloseJobView {
   const router = useRouter();
@@ -22,6 +24,8 @@ export function useCloseJobController(
   const reason = typed ?? defaultReason;
   const [reasonError, setReasonError] = useState(false);
   const [atLimit, setAtLimit] = useState(false);
+  const [closeOn, setCloseOn] = useState(closeDay);
+  const [dayError, setDayError] = useState<CloseJobView['dayError']>(null);
 
   return {
     open,
@@ -29,20 +33,35 @@ export function useCloseJobController(
       setOpen(next);
       setReasonError(false);
       setAtLimit(false);
+      setDayError(null);
+      if (next) setCloseOn(closeDay);
       if (next && !typed?.trim()) setTyped(null);
     },
     reason,
     onReasonChange: setTyped,
     reasonError,
+    closeOn,
+    onCloseOnChange: setCloseOn,
+    dayError,
     atLimit,
     async onConfirm() {
       if (!closeJobSchema.shape.reason.safeParse(reason).success) {
         setReasonError(true);
         return false;
       }
-      const result = await services.closeJob({ jobId, reopen, reason });
+      setDayError(null);
+      const result = await services.closeJob({
+        jobId,
+        reopen,
+        reason,
+        ...(reopen && { applicationsCloseOn: closeOn }),
+      });
       // Rejecting shows the card's "nothing was changed" message and keeps the dialog open.
       if (!result.ok) {
+        if (result.error === 'dayPast' || result.error === 'daysOrder') {
+          setDayError(result.error);
+          return false;
+        }
         setAtLimit('feature' in result);
         throw new Error(result.error);
       }

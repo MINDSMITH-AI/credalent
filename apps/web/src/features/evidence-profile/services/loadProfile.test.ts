@@ -296,8 +296,16 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     unscored();
     fake.statuses.mockResolvedValue([{ ...reading, cv: { ...reading.cv, status: 'failed' } }]);
     expect(await loadProfile(SARA, JOB)).toMatchObject({
-      cv: { state: 'failed', retry: { kind: 'cv', sourceId: 's-cv' } },
+      cv: { state: 'failed', retry: { kind: 'cv', sourceId: 's-cv', jobId: JOB } },
     });
+  });
+
+  // SAFETY: mutation check: dropped `found.stage !== 'closed'` from viewOf -> this test failed (a retry was offered)
+  it('AIV-P1-725: on a closed job the same CV offers no "Try again"', async () => {
+    unscored();
+    fake.job.mockResolvedValueOnce({ id: JOB, title: 'Senior AI Engineer', clientId: null, stage: 'closed' });
+    fake.statuses.mockResolvedValue([{ ...reading, cv: { ...reading.cv, status: 'failed' } }]);
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ cv: { state: 'failed', retry: null } });
   });
 
   it.each(['hiring_owner', 'interviewer'])(
