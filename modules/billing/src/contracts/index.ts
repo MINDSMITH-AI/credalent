@@ -25,6 +25,7 @@ import type { VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
 export type { Entitlements, PlusFeature } from '../domain/subscription.ts';
+export { PLUS_FEATURES, PLUS_PRICE } from '../domain/subscription.ts';
 export type { MonthUsage } from '../application/usage.ts';
 export type { MeteredFeature } from '../domain/meter.ts';
 export { FEATURE_GROUPS, FEATURE_KEY, FEATURE_TYPES, FeatureError, MIN_REASON_LENGTH } from '../domain/feature.ts';

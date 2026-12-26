@@ -1,0 +1,109 @@
+// The CPlans artboard (AIV-P4-003). Deviations:
+// - The rule that holds on both plans is bold, not highlighted: the highlighter marks cited evidence only, and this page
+//   is not in DESIGN.md's frozen list of exceptions.
+// - "Plus helps you present what is true; it cannot add what is not." is one sentence, as the ticket words it.
+// - The headline, text sizes and buttons use the app's type scale and 44 px controls, not the artboard's clamp and 40 px.
+// - The table wraps at phone width instead of scrolling sideways at 640 px, so nothing is off screen.
+// - A Plus member gets "Your plan" and neither button: the artboard draws the signed-out page only.
+// - The header and footer are the candidate shell's (no Portfolio link until that page exists).
+import { useTranslations } from '@credalent/i18n/react';
+import { buttonClassName, Card, CheckIcon, Chip } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
+import { PLAN_ROWS, PLUS_CHECKOUT, type PlanCell, type PlanState } from '../domain/plans.ts';
+
+export type PlansProps = {
+  state: PlanState;
+  /** Formatted on the server from billing's price, so the page and the payment never disagree. */
+  freePrice: string;
+  plusPrice: string;
+};
+
+const cell = 'border-t border-border px-2 py-4 align-top sm:px-3';
+const plusColumn = 'bg-surface-subtle pe-3 sm:pe-5';
+const bold = (chunks: ReactNode) => <strong className="text-text">{chunks}</strong>;
+const PROMISES = ['invents', 'control', 'claims'] as const;
+
+export function Plans({ state, freePrice, plusPrice }: PlansProps) {
+  const t = useTranslations('candidate.plans');
+  const value = (kind: PlanCell, words: 'free' | 'plus') =>
+    kind === 'included' ? (
+      <>
+        <CheckIcon className="size-4.5 text-ok-text" />
+        <span className="sr-only">{t('included')}</span>
+      </>
+    ) : kind === 'none' ? (
+      <span className="text-meta text-text-2">{t('notIncluded')}</span>
+    ) : (
+      t(`cvCheck.${words}`)
+    );
+  return (
+    <>
+      <div className="flex max-w-190 flex-col gap-2.5">
+        <h1 className="font-display text-title text-balance text-text">{t('title')}</h1>
+        <p className="text-lead text-text-2">{t.rich('rule', { rule: bold })}</p>
+      </div>
+      <Card as="section" flush aria-label={t('tableLabel')}>
+        <table className="w-full border-collapse text-start text-body text-text">
+          <caption className="sr-only">{t('tableLabel')}</caption>
+          <thead>
+            <tr>
+              <th scope="col" className="w-1/2">
+                <span className="sr-only">{t('feature')}</span>
+              </th>
+              <th scope="col" className="px-2 py-5 text-start align-top sm:px-3">
+                <span className="block font-display text-section">{t('free')}</span>
+                <span className="block font-normal tabular-nums">{freePrice}</span>
+              </th>
+              <th scope="col" className={`px-2 py-5 text-start align-top sm:px-3 ${plusColumn}`}>
+                <span className="block font-display text-section">{t('plus')}</span>
+                <span className="block font-normal tabular-nums">{t('plusPrice', { price: plusPrice })}</span>
+                {state === 'plus' && (
+                  <Chip tone="ok" icon={<CheckIcon />} className="mt-2">
+                    {t('yourPlan')}
+                  </Chip>
+                )}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {PLAN_ROWS.map(({ key, free, plus }) => (
+              <tr key={key}>
+                <th scope="row" className={`${cell} ps-3 text-start sm:ps-5`}>
+                  <span className="block">{t(`rows.${key}.name`)}</span>
+                  <span className="block text-meta font-normal text-text-2">{t(`rows.${key}.line`)}</span>
+                </th>
+                <td className={cell}>{value(free, 'free')}</td>
+                <td className={`${cell} ${plusColumn}`}>{value(plus, 'plus')}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {state !== 'plus' && (
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-4">
+            <Link href="/jobs" className={buttonClassName('secondary')}>
+              {t('stayFree')}
+            </Link>
+            {/* shortcut: checkout is not a typed route until AIV-P4-004 builds it; drop the cast then. */}
+            <Link
+              href={(state === 'free' ? PLUS_CHECKOUT : signUpHref(PLUS_CHECKOUT)) as Route}
+              className={buttonClassName('primary')}
+            >
+              {t('startPlus', { price: plusPrice })}
+            </Link>
+          </div>
+        )}
+      </Card>
+      <section className="grid gap-x-10 gap-y-6 md:grid-cols-3">
+        {PROMISES.map((key) => (
+          <div key={key} className="flex flex-col gap-2 border-t-2 border-text pt-3">
+            <h2 className="text-card text-text">{t(`promises.${key}.title`)}</h2>
+            <p className="text-lead text-text-2">{t(`promises.${key}.body`)}</p>
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}

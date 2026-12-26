@@ -5,7 +5,7 @@ import { Dialog, Card, CardHead } from '@credalent/ui';
 import { ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { cvCheckHref } from '@/features/candidate-shell/domain/links.ts';
+import { cvCheckHref, plansHref } from '@/features/candidate-shell/domain/links.ts';
 import { JobCard, JobSearch, type JobCardData } from '@/features/public-jobs/index.ts';
 import { Benefits, Hero, HowItWorks, TrustAndPilot, type Selection } from '@/features/marketing-home/index.ts';
 import { column, more } from '@/features/marketing-home/domain/layout.ts';
@@ -182,7 +182,10 @@ export function CandidateHome({ newJobs, signedIn, ...selection }: CandidateHome
         </Card>
 
         <p className="mt-4 text-body text-text-2">
-          {home('plusBody')} {home('payRule')}
+          {home('plusBody')} {home('payRule')}{' '}
+          <Link href={plansHref} className="text-text underline underline-offset-4">
+            {home('plusLink')}
+          </Link>
         </p>
       </div>
       <TrustAndPilot

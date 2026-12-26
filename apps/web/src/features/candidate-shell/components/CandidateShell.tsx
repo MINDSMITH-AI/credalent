@@ -8,7 +8,7 @@ import { policyLinks } from '@/features/marketing-home/domain/links.ts';
 import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
 import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
 
-// Deviation from the artboards: no Plans or Portfolio links until those pages exist (AIV-P1-095).
+// Deviation from the artboards: no Portfolio link until that page exists (AIV-P1-095).
 // Deviation from the artboards: signed in, My applications is a text link and an Account menu holds My applications and
 // Sign out (AIV-P1-335); signed out shows Jobs, a "Sign in" link (AIV-P1-348 A-03) and a Create account button.
 // Deviation from the artboards: the footer no longer carries the pay rule; it moved to the Plus band on the home page and
