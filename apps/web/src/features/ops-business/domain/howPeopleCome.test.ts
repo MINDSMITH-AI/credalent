@@ -59,6 +59,15 @@ describe('how people come', () => {
     expect(daysToPay).toBe(0);
   });
 
+  it('gives no source a price while a new company has no source recorded', () => {
+    const strangers = fullBook.companies
+      .filter((c) => c.source === 'search')
+      .map((c) => ({ ...c, id: 'x', source: null }));
+    const { sources } = howPeopleComeView({ ...fullBook, companies: [...fullBook.companies, ...strangers] });
+    expect(sources).toMatchObject({ unknown: 1, dearest: null });
+    expect(sources.rows.map((r) => r.perCustomerMinor)).toEqual(sources.rows.map(() => null));
+  });
+
   // SAFETY: mutation check: removed book.money from the spend, and removed !pilot from sales -> this test failed both times
   it('gives no spend to a reader who may not see money, and no price or sale in the pilot', () => {
     expect(howPeopleComeView({ ...fullBook, money: false }).sources).toMatchObject({

@@ -5296,6 +5296,7 @@
         "noVisits": "No visits are counted for this month yet.",
         "noSpend": "No marketing spend is entered for {month}.",
         "unknown": "{count, plural, one {# new paying company has} other {# new paying companies have}} no source recorded.",
+        "noPrice": "So the cost of a new company by source is not yet available.",
         "dearest": "{source} costs the most for each new company.",
         "trialsRunning": "Trials running now",
         "nextEnds": "the next ends {day}",
@@ -5348,7 +5349,7 @@
           "lostCompanies": "Companies that leave"
         },
         "reason": "Reason",
-        "reasonHelp": "At least 10 characters. It is kept in the audit log.",
+        "reasonHelp": "At least 10 characters. It goes in the audit log, which others on the team read, so write no amounts here.",
         "confirm": "Save goals",
         "saving": "Saving…",
         "cancel": "Cancel",

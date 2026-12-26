@@ -104,6 +104,7 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
     !sources.showVisits && t('people.noVisits'),
     sources.money && !sources.showSpend && t('people.noSpend', { month }),
     sources.unknown > 0 && t('people.unknown', { count: sources.unknown }),
+    sources.unknown > 0 && sources.showSpend && t('people.noPrice'),
     sources.dearest && t('people.dearest', { source: t(`people.sources.${sources.dearest}`) }),
   ].filter((note): note is string => Boolean(note));
 

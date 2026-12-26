@@ -75,6 +75,8 @@ export function howPeopleComeView(book: Book) {
   const paid = payingOn(book, closingDay(addMonths(month, -1), today));
   const paying = payingOn(book, today);
   const newCompanies: Company[] = sold ? book.companies.filter((c) => paying.has(c.id) && !paid.has(c.id)) : [];
+  // One new company from nowhere known could belong to any source, so no source has a price until all are recorded.
+  const unknown = newCompanies.filter((c) => c.source === null).length;
   const spend = book.money && !pilot ? (book.months.find((m) => m.month === month)?.spend ?? null) : null;
   const rows = SOURCE_ROWS.map(([id, words]) => {
     const is = (source: Source | null) => (words as readonly (Source | null)[]).includes(source);
@@ -87,7 +89,7 @@ export function howPeopleComeView(book: Book) {
       visits: total(from.map((row) => row.visits)),
       customers,
       spentMinor,
-      perCustomerMinor: spentMinor !== null && customers ? Math.round(spentMinor / customers) : null,
+      perCustomerMinor: spentMinor !== null && customers && !unknown ? Math.round(spentMinor / customers) : null,
     };
   });
   const priced = rows.filter((row) => row.perCustomerMinor !== null);
@@ -116,7 +118,7 @@ export function howPeopleComeView(book: Book) {
       showSpend: spend !== null,
       spentMinor: spend ? total(Object.values(spend)) : null,
       /** New paying companies with no source recorded: in no row. */
-      unknown: newCompanies.filter((c) => c.source === null).length,
+      unknown,
       dearest: dearest?.id ?? null,
       /** Whether spend is hidden from this reader rather than missing. */
       money: book.money && !pilot,
