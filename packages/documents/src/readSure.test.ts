@@ -52,6 +52,12 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     expect(await readSureIn(cv({ raw: gap }))).not.toBeNull();
   });
 
+  it('is sure of a long list of round bullets, each drawn as many short curves', async () => {
+    const curves = '4 0 4 4 4 4 c 4 4 0 4 0 4 c 0 4 0 0 0 0 c '.repeat(6);
+    const bullets = Array.from({ length: 60 }, (_, i) => `q 1 0 0 1 48 ${20 + i * 10} cm 0 0 m ${curves} f Q`);
+    expect(await readSureIn(cv({ raw: bullets.join('\n') }))).not.toBeNull();
+  });
+
   const side = ['Skills', 'Python', 'Kubernetes', 'Docker'];
 
   // SAFETY: mutation check: isSure ignoring doc.doubt -> every hidden, covered and Word-style row below failed

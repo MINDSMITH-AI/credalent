@@ -13,6 +13,8 @@ const MIN_CHARACTER_WIDTH = 0.15;
 /** More filled shapes, or numbers to draw them, than bullets and rules need: text drawn as outlines. */
 const MAX_FILLS = 100;
 const MAX_FILL_NUMBERS = 4000;
+/** A bullet is as wide as it is high and no larger than this; a page of them is one shape again and again. */
+const MAX_BULLET_POINTS = 6;
 /** More shapes than this are not compared with the text. */
 const MAX_PAINTED = 1000;
 /** A larger image can hold text: a photo of a person is smaller. In points: 2.5 by 2.5 inches. */
@@ -103,6 +105,7 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
   let clipping = false;
   let fills = 0;
   let drawn = 0;
+  const bullets = new Set<string>();
   for (const [i, fn] of fnArray.entries()) {
     const args = (argsArray[i] ?? []) as unknown[];
     const name = names.get(fn) ?? '';
@@ -148,7 +151,11 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
           });
         continue;
       }
-      drawn += (args[1] as ArrayLike<number>[])[0]?.length ?? 0;
+      const numbers = (args[1] as ArrayLike<number>[])[0]?.length ?? 0;
+      const [wide, high] = [box.x1 - box.x0, box.y1 - box.y0];
+      const bullet = `${numbers} ${wide.toFixed(1)}`;
+      if (!bullets.has(bullet)) drawn += numbers;
+      if (wide <= MAX_BULLET_POINTS && Math.abs(wide - high) < 0.1) bullets.add(bullet);
       if (++fills > MAX_FILLS || drawn > MAX_FILL_NUMBERS) return true;
       // White laid down before any text is the page's own background.
       if (shown || !state.white) painted.push(box);
