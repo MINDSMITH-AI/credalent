@@ -21,6 +21,8 @@ export type PlusPlan = {
   until: Date | null;
   /** Paid through Stripe; false for a complimentary Plus and before the first payment. */
   paid: boolean;
+  /** A payment page was opened and is not settled: it may still take a payment. */
+  pageOpen: boolean;
 };
 
 /** Null when the session's account is not the one asked about: nothing of another candidate's plan is read. */
@@ -36,6 +38,7 @@ export const billingUseCases = ({ inAccount, now }: Ports) => ({
       status: row?.status ?? null,
       until: row?.currentPeriodEnd ?? null,
       paid: Boolean(row?.stripeSubscriptionId),
+      pageOpen: Boolean(row?.checkoutId),
     };
   },
 });

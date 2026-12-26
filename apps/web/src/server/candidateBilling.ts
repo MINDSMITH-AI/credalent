@@ -4,6 +4,7 @@ import { createBilling } from '@credalent/billing/composition';
 import { defaultLocale, defaultTimeZone, formatMoney, getTranslations } from '@credalent/i18n';
 import { getCandidateSessionUserId } from './candidateAuth';
 import { getDb } from './db';
+import { getPlusPayments } from './plusPayments';
 import { unauthorizedJson } from './unauthorizedJson';
 
 // Whether the signed-in candidate has Plus (AIV-P4-001), for candidate pages, route handlers and server actions only. The
@@ -32,3 +33,15 @@ export const getPlusPlan = (userId: string): Promise<PlusPlan> => getBilling().p
 
 /** What a month of Plus costs, as every page shows it. */
 export const plusPrice = (): string => formatMoney(PLUS_PRICE, defaultLocale);
+
+/**
+ * Before the account is deleted (AIV-P4-006): stops everything that could charge it, or throws, and then nothing is
+ * deleted. SAFETY: with Stripe's keys gone it cannot be stopped, so an account Stripe may still charge is not deleted.
+ */
+export async function closeMyPlus(userId: string): Promise<void> {
+  const stripe = getPlusPayments();
+  if (stripe) return stripe.close(userId);
+  const { status, paid, pageOpen } = await getPlusPlan(userId);
+  if (pageOpen || (paid && (status === 'active' || status === 'past_due')))
+    throw new Error('Plus cannot be stopped: Stripe is not set up');
+}

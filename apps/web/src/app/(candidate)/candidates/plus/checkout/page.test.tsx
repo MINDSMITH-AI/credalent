@@ -27,7 +27,13 @@ vi.mock('@/server/plusPayments', () => ({ getPlusPayments: () => ({}) }));
 vi.mock('./CheckoutView.tsx', () => ({ CheckoutView: () => null }));
 
 const SARA = '0190d4a2-0000-7000-8000-00000000c501';
-const member: PlusPlan = { plus: true, status: 'active', until: new Date('2026-12-18T00:00:00.000Z'), paid: true };
+const member: PlusPlan = {
+  plus: true,
+  status: 'active',
+  until: new Date('2026-12-18T00:00:00.000Z'),
+  paid: true,
+  pageOpen: false,
+};
 const open = (query: Record<string, string> = {}) =>
   PlusCheckoutPage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) });
 
@@ -35,7 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.userId = SARA;
   h.signedUp = true;
-  h.plan = { plus: false, status: null, until: null, paid: false } satisfies PlusPlan;
+  h.plan = { plus: false, status: null, until: null, paid: false, pageOpen: false } satisfies PlusPlan;
 });
 
 describe('/candidates/plus/checkout', () => {

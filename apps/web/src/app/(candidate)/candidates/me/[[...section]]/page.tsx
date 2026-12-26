@@ -2,6 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { myPlan } from '@/features/candidate-plus/domain/plan.ts';
 import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { getPlusPlan } from '@/server/candidateBilling';
@@ -30,11 +31,13 @@ export default async function MyApplicationsPage({ params, searchParams }: PageP
   const verifiedEmail = await identityEmail(userId);
   if (verifiedEmail) await claimGuestApplications(userId, verifiedEmail);
   const { fullName } = await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx));
+  const plan = await getPlusPlan(userId);
   return (
     <MyApplicationsView
       firstName={fullName?.split(' ')[0] ?? ''}
       applications={await getMyApplications(userId)}
-      alreadyPlus={(await searchParams)['plus'] === 'already' && (await getPlusPlan(userId)).plus}
+      alreadyPlus={(await searchParams)['plus'] === 'already' && plan.plus}
+      plan={myPlan(plan)}
     />
   );
 }
