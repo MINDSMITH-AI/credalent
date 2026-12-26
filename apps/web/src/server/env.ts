@@ -108,6 +108,10 @@ const webEnvSchema = z
       .string()
       .regex(/^[A-Za-z0-9+/]{43}=$/)
       .optional(),
+    // Candidate Plus (AIV-P4-004, docs/runbooks/plus-payments.md): Stripe's secret key and the webhook endpoint's signing
+    // secret (Key Vault stripe-secret-key and stripe-webhook-secret). Without both, Plus cannot be bought.
+    STRIPE_SECRET_KEY: z.string().min(1).optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from
     // localhost through the SSRF guard. Local only.

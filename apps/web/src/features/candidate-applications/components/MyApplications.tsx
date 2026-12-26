@@ -1,14 +1,16 @@
 import { inProgress, type MyApplication } from '@credalent/candidate-accounts';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, PageHeader } from '@credalent/ui';
+import { buttonClassName, Card, PageHeader, SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { WithdrawModel } from '../domain/withdraw.ts';
 import { WithdrawApplication } from './WithdrawApplication.tsx';
 
 // My applications, the free part of the CDash artboard (docs/01-design/artboards/CDash.dc.html).
 // Deviations:
-// - no Plus tag, "Manage subscription", gap report, portfolio, tailored CVs, interview preparation or matches: Plus
+// - the Plus tag and "Manage subscription" are PlusSummary's line (AIV-P4-006), under the title;
+// - no gap report, portfolio, tailored CVs, interview preparation or matches: Plus
 //   (AIV-P4-009, AIV-P4-013 to AIV-P4-015); the list therefore takes the full width;
 // - the request card names the competencies asked about, not the artboard's per-item titles, which a request does not
 //   store (as on the portal), and drops "About two minutes" (packages/i18n/test/copy.test.ts);
@@ -18,9 +20,17 @@ import { WithdrawApplication } from './WithdrawApplication.tsx';
 // - "Withdraw application" on each application in progress, and "Delete my account and data" under the list
 //   (AIV-P3-014): the artboard draws neither, nor a settings page to put the second on.
 
-export type MyApplicationsProps = { firstName: string; applications: MyApplication[]; withdraw: WithdrawModel };
+export type MyApplicationsProps = {
+  firstName: string;
+  applications: MyApplication[];
+  withdraw: WithdrawModel;
+  /** Sent here from the payment page: a Plus member has nothing to buy (AIV-P4-004). */
+  alreadyPlus?: boolean;
+  /** The candidate's Plus line (AIV-P4-006), under the title. */
+  plus?: ReactNode;
+};
 
-export function MyApplications({ firstName, applications, withdraw }: MyApplicationsProps) {
+export function MyApplications({ firstName, applications, withdraw, alreadyPlus = false, plus }: MyApplicationsProps) {
   const t = useTranslations('candidate');
   const format = useFormatter();
   // A closed application asks for nothing more, even with its request still open.
@@ -40,6 +50,8 @@ export function MyApplications({ firstName, applications, withdraw }: MyApplicat
           })
         }
       />
+      <SuccessBanner>{alreadyPlus && t('plus.already')}</SuccessBanner>
+      {plus}
       {waiting.map(({ id, title, request }, i) => (
         <Card
           as="section"
