@@ -3,7 +3,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
-import { enqueue } from '@credalent/db/outbox';
+import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -24,15 +24,26 @@ import {
   type SendPorts,
 } from './application/emails.ts';
 import {
+  addNotification,
+  notificationFeed,
+  recipientsOf,
+  type NewNotification,
+  type RecipientReads,
+  type WaitingReads,
+} from './application/inbox.ts';
+import {
   EmailNotDeliveredV1,
   EmailQueuedV1,
   type EmailNotDelivered,
   type MessageStatus,
+  type NotificationFeed,
   type NotificationsContract,
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
 import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import { daysBefore, KEPT_DAYS, noticeFor, SCORECARD_DUE_DAYS, type Happened } from './domain/inbox.ts';
+import { notificationStore } from './infrastructure/inboxStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -41,6 +52,7 @@ import { inbox, message, outbox } from './infrastructure/schema.ts';
 import { createSealer } from './infrastructure/seal.ts';
 
 export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
+export type { NewNotification, RecipientReads, WaitingReads } from './application/inbox.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 export type { RecheckReads } from './application/emails.ts';
@@ -562,4 +574,215 @@ export async function handleEventGrid(
   for (const report of parsed.reports)
     updated += await db.transaction((tx) => applyDeliveryReport(tx, report, publishNotDelivered(now)));
   return { updated };
+}
+
+// The in-app notifications (AIV-P2-179): the bell's contract, the worker's handlers and sweeps.
+
+/** The bell's and the page's reads and writes, on the request's context. The app passes the four module contracts. */
+export const createNotificationFeed = ({
+  workspaces,
+  now = () => new Date(),
+  ...reads
+}: WaitingReads & { workspaces: Pick<WorkspacesContract, 'authorize'>; now?: () => Date }): NotificationFeed =>
+  notificationFeed({
+    ...reads,
+    storeFor: notificationStore,
+    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    now,
+  });
+
+/**
+ * One notification for the given members, in the caller's workspace transaction (a support reply, an operator's
+ * message): grouped with the member's open row of the same `groupKey`. Not authorised itself: the caller chose the
+ * members, and every read checks their role and job grant again.
+ */
+export const storeNotification = (ctx: { tx: Tx; workspaceId: string }, input: NewNotification): Promise<void> =>
+  addNotification(notificationStore(ctx.tx), ctx.workspaceId, input);
+
+/** Records what happened for the people it concerns, in the workspace's transaction. */
+async function record(reads: RecipientReads, tx: Tx, workspaceId: string, happened: Happened, at: Date) {
+  const notice = noticeFor(happened);
+  const userIds = await recipientsOf(reads, tx, workspaceId, notice);
+  const { to: _to, ...row } = notice;
+  await storeNotification({ tx, workspaceId }, { ...row, userIds, at });
+}
+
+/** What the handlers read, as the system, from the modules that own it. A record no longer there gives null. */
+export type InboxReads = RecipientReads & {
+  request(
+    tx: Tx,
+    workspaceId: string,
+    requestId: string,
+  ): Promise<{ requestedBy: string; jobId: string; candidateId: string } | null>;
+  arrival(
+    tx: Tx,
+    workspaceId: string,
+    sourceId: string,
+  ): Promise<{ jobId: string; personId: string; addedBy: string | null } | null>;
+  interview(
+    tx: Tx,
+    workspaceId: string,
+    interviewId: string,
+  ): Promise<{ jobId: string; candidateId: string; interviewerUserId: string } | null>;
+  timeOffer(
+    tx: Tx,
+    workspaceId: string,
+    offerId: string,
+  ): Promise<{ jobId: string; candidateId: string; offeredBy: string } | null>;
+};
+
+const returned = (jobId: string, candidateId: string | null, sentBy: string | null, onDesk: boolean): Happened => ({
+  event: 'email_returned',
+  jobId,
+  candidateId,
+  sentBy,
+  onDesk,
+});
+
+/**
+ * The worker's handlers, one per event, each beside the event's other handlers on the queue its type already goes to
+ * (`apps/backend/worker/src/main.ts`), once per message id (`notifications.inbox`). The events of other modules come
+ * from the worker's composition root, so this module needs no package edge to them.
+ */
+export function createInboxHandlers(config: {
+  events: {
+    requestAnswered: EventDefinition<{ requestId: string }>;
+    rubricSubmitted: EventDefinition<{ jobId: string }>;
+    rubricApproved: EventDefinition<{ jobId: string }>;
+    applicationReceived: EventDefinition<{ sourceId: string }>;
+    interviewScheduled: EventDefinition<{ interviewId: string }>;
+  };
+  reads: InboxReads;
+  now?: () => Date;
+}) {
+  const { events, reads } = config;
+  const now = config.now ?? (() => new Date());
+  const handler = <P>(
+    name: string,
+    event: EventDefinition<P>,
+    happened: (tx: Tx, workspaceId: string, payload: P) => Promise<Happened | null>,
+  ) =>
+    ({
+      event,
+      inbox,
+      consumer: `notifications.inbox.${name}`,
+      async handle(tx, payload, { workspaceId }) {
+        const found = await happened(tx, workspaceId, payload);
+        if (found) await record(reads, tx, workspaceId, found, now());
+      },
+    }) satisfies Handler<P>;
+
+  return [
+    handler('proof-sent', events.requestAnswered, async (tx, w, { requestId }) => {
+      const found = await reads.request(tx, w, requestId);
+      return (
+        found && { event: 'proof_sent', jobId: found.jobId, candidateId: found.candidateId, askedBy: found.requestedBy }
+      );
+    }),
+    handler('guide-sent', events.rubricSubmitted, async (_tx, _w, { jobId }) => ({ event: 'guide_sent', jobId })),
+    handler('guide-approved', events.rubricApproved, async (_tx, _w, { jobId }) => ({
+      event: 'guide_approved',
+      jobId,
+    })),
+    handler('cv-arrived', events.applicationReceived, async (tx, w, { sourceId }) => {
+      const found = await reads.arrival(tx, w, sourceId);
+      // A link a member added by hand is not a CV that came in.
+      return found && !found.addedBy ? { event: 'cv_arrived', jobId: found.jobId, candidateId: found.personId } : null;
+    }),
+    handler('interview-booked', events.interviewScheduled, async (tx, w, { interviewId }) => {
+      const found = await reads.interview(tx, w, interviewId);
+      return (
+        found && {
+          event: 'interview_booked',
+          jobId: found.jobId,
+          candidateId: found.candidateId,
+          interviewId,
+          interviewer: found.interviewerUserId,
+        }
+      );
+    }),
+    handler('email-returned', EmailNotDeliveredV1, async (tx, w, { messageId, causedBy, template }) => {
+      if (template === 'evidence-request' || template === 'evidence-request-reminder') {
+        const found = await reads.request(tx, w, causedBy);
+        return found && returned(found.jobId, found.candidateId, found.requestedBy, true);
+      }
+      if (template === 'interview-times') {
+        const found = await reads.timeOffer(tx, w, causedBy);
+        return found && returned(found.jobId, found.candidateId, found.offeredBy, true);
+      }
+      // shortcut: any other email is told only when its row names its job (decision emails, recruiter messages); an
+      // interview invitation or a client's pack link names none. Give those sends a `jobId` if recruiters miss them.
+      const [row] = await tx
+        .select({ jobId: message.jobId, candidateId: message.candidateId })
+        .from(message)
+        .where(eq(message.id, messageId));
+      return row?.jobId ? returned(row.jobId, row.candidateId, null, false) : null;
+    }),
+  ];
+}
+
+/** One workspace's work at a time, under its RLS; one failure never stops the others, the next pass tries again. */
+async function eachWorkspace(
+  config: { db: Db; workspaceIds(): Promise<string[]> },
+  what: string,
+  work: (tx: Tx, workspaceId: string) => Promise<number>,
+) {
+  const ids = await config.workspaceIds();
+  let done = 0;
+  for (const workspaceId of ids)
+    try {
+      done += await withWorkspace(config.db, workspaceId, (tx) => work(tx, workspaceId));
+    } catch (error) {
+      log.error(
+        { area: 'notifications', workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+        `${what} failed for a workspace`,
+      );
+    }
+  return { workspaces: ids.length, done };
+}
+
+/**
+ * "A scorecard is due": the worker's sweep over interviews whose time has passed with no scorecard, each told once per
+ * time (a moved interview again). `due` is the interviews composition's `readDueScorecardsAsSystem`. Counts only.
+ */
+export function createScorecardDueSweep(config: {
+  db: Db;
+  reads: RecipientReads;
+  due(
+    tx: Tx,
+    workspaceId: string,
+    from: Date,
+    to: Date,
+  ): Promise<
+    { interviewId: string; jobId: string; candidateId: string; interviewerUserId: string; scheduledAt: Date }[]
+  >;
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+}) {
+  const now = config.now ?? (() => new Date());
+  return () =>
+    eachWorkspace(config, 'scorecard due sweep', async (tx, workspaceId) => {
+      const at = now();
+      const store = notificationStore(tx);
+      let told = 0;
+      for (const due of await config.due(tx, workspaceId, daysBefore(at, SCORECARD_DUE_DAYS), at)) {
+        const notice = noticeFor({ event: 'scorecard_due', interviewer: due.interviewerUserId, ...due });
+        const { to: _to, ...row } = notice;
+        for (const userId of await recipientsOf(config.reads, tx, workspaceId, notice)) {
+          if (await store.hasGroup(workspaceId, userId, notice.groupKey)) continue;
+          await addNotification(store, workspaceId, { ...row, userIds: [userId], at });
+          told++;
+        }
+      }
+      return told;
+    });
+}
+
+/** Deletes rows 90 days after their last change (ADR-028 point 7), every workspace in its own transaction. */
+export function createNotificationPurge(config: { db: Db; workspaceIds(): Promise<string[]>; now?: () => Date }) {
+  const now = config.now ?? (() => new Date());
+  return () =>
+    eachWorkspace(config, 'notification purge', (tx, workspaceId) =>
+      notificationStore(tx).purge(workspaceId, daysBefore(now(), KEPT_DAYS)),
+    );
 }
