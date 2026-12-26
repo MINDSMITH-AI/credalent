@@ -18,7 +18,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { CallToolResult, ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { z as zod, type z } from 'zod';
 import { firstRun, firstRunText, type FirstRun } from '@/features/mcp/domain/firstRun';
-import { clientOf, type McpClient } from '@/features/mcp/domain/tools';
+import { clientLabel, clientOf, type McpClient } from '@/features/mcp/domain/tools';
 import { confirmPath } from '@/features/mcp-confirm/domain/confirmPath';
 import type { FeatureLock } from '@/features/shell/domain/featureLock';
 import { env } from './env';
@@ -430,7 +430,7 @@ export function mcpWriteTool<I extends z.ZodObject, O extends z.ZodObject>(
             {
               action: 'connector.tool_called',
               subject: about.subject,
-              note: t('mcp.confirm.auditPreview', { client }),
+              note: t('mcp.confirm.auditPreview', { client: clientLabel(t, client) }),
               after: { tool: options.name, client, phase: 'preview', ...about.after },
             },
           );

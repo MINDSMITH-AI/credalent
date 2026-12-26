@@ -457,6 +457,14 @@ describe('get_candidate_evidence', () => {
     expect((await limitsFor(CV_ROLE_LIMIT)).limits).toEqual([CV_ROLE_LIMIT]);
   });
 
+  it.each([
+    ['a reference', "One person's account, noted by the recruiter; it does not show the work itself."],
+    ['a scorecard note', 'One interviewer saw this in the interview. Not checked by a second source.'],
+    ['a portal note', 'The candidate’s own account: there is nothing to inspect behind it yet.'],
+  ])('Scenario Outline: The limit of %s reaches the chat word for word (AIV-P1-745)', async (_source, limit) => {
+    expect((await limitsFor(limit)).limits).toEqual([limit]);
+  });
+
   // SAFETY: mutation check: marked every cited item `backed` (ignored `highlighted`) -> this test failed
   it('Scenario: Claims are labelled and count zero', async () => {
     const result = await getCandidateEvidence.call(caller, { candidateId: SARA, jobId: SENIOR_AI });
