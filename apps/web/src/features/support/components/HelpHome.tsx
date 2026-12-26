@@ -2,14 +2,32 @@
 
 import { defaultLocale, formatDate, zoneLabel } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Accordion, buttonClassName, Card, DataTable, Input, Pager, type DataTableColumn } from '@credalent/ui';
+import {
+  Accordion,
+  Button,
+  buttonClassName,
+  Card,
+  DataTable,
+  Input,
+  Note,
+  Pager,
+  type DataTableColumn,
+} from '@credalent/ui';
+import { Bell, Check } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { ANSWERS, searchAnswers, SUPPORT_ZONE, type RequestRow } from '../domain/help.ts';
+import {
+  ANSWERS,
+  searchAnswers,
+  SUPPORT_ZONE,
+  type FollowView,
+  type KnownProblem,
+  type RequestRow,
+} from '../domain/help.ts';
 import { StatusChip } from './StatusChip.tsx';
 
 // AIV-P2-185: docs/01-design/artboards/R-Help.dc.html. Deviations:
-// - no known-problem banner or "Tell me when it is fixed": AIV-P2-189;
+// - the known-problem banner shows the operator's own words, with no second bold sentence (AIV-P2-189);
 // - no "We usually answer in 2 hours": no answer time is measured yet (AGENTS.md 1.7); the hours say Gulf time;
 // - the answers open in place (the ticket), where the artboard draws links, and say what the product does today;
 // - "New request" is secondary: "Ask us" is the view's one primary button (DESIGN.md);
@@ -59,9 +77,22 @@ export type HelpHomeProps = {
   /** From 1. */
   page: number;
   pageSize: number;
+  problems: KnownProblem[];
+  follow: FollowView;
 };
 
-export function HelpHome({ firstName, admin, query, onQueryChange, rows, total, page, pageSize }: HelpHomeProps) {
+export function HelpHome({
+  firstName,
+  admin,
+  query,
+  onQueryChange,
+  rows,
+  total,
+  page,
+  pageSize,
+  problems,
+  follow,
+}: HelpHomeProps) {
   const t = useTranslations('help');
   const tp = useTranslations('pager');
   const tc = useTranslations('tableCards');
@@ -76,6 +107,30 @@ export function HelpHome({ firstName, admin, query, onQueryChange, rows, total, 
   );
   return (
     <div className="flex flex-col gap-6">
+      {problems.map((problem) => (
+        <Note key={problem.id} tone="warn" lead={problem.title} className="max-w-none [&>span]:flex-1">
+          <span className="block wrap-anywhere">{problem.text}</span>
+          <Button
+            variant="secondary"
+            size="compact"
+            className="mt-2"
+            aria-disabled={follow.following(problem) || follow.pending}
+            onClick={() => !follow.following(problem) && follow.onFollow(problem.id)}
+          >
+            {follow.following(problem) ? (
+              <Check aria-hidden="true" className="size-4" />
+            ) : (
+              <Bell aria-hidden="true" className="size-4" />
+            )}
+            {t(follow.following(problem) ? 'problem.following' : 'problem.tell')}
+          </Button>
+        </Note>
+      ))}
+      {follow.failed && (
+        <p role="alert" className="text-body font-bold text-err-text">
+          {t('problem.failed')}
+        </p>
+      )}
       <Card tone="panel">
         <div className="flex flex-col items-center gap-4 px-4 py-8 text-center">
           <h1 className="font-display text-title text-on-panel">

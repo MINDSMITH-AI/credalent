@@ -3253,7 +3253,10 @@
           "request_assigned": "Support request passed to a person",
           "request_viewed": "Support request read",
           "answer_saved": "Saved support answer",
-          "answer_removed": "Removed saved support answer"
+          "answer_removed": "Removed saved support answer",
+          "request_grouped": "Support request put in a known problem",
+          "problem_opened": "Opened a known problem",
+          "problem_fixed": "Marked a known problem as fixed"
         },
         "ops": {
           "console_opened": "Console opened",
@@ -4054,7 +4057,9 @@
         "not_closed": "Nothing changed: it is not closed.",
         "not_a_member": "No active member of that workspace has this email.",
         "not_operator": "That person is not on the platform team. Nothing changed.",
-        "failed": "That did not work. Try again."
+        "failed": "That did not work. Try again.",
+        "not_in_problem": "That request is no longer part of this problem. Nothing was sent to it.",
+        "problem_fixed": "This problem is already marked as fixed. Nothing changed."
       },
       "request": {
         "pageTitle": "Support request",
@@ -4111,6 +4116,54 @@
             "great": "Great"
           }
         }
+      },
+      "problem": {
+        "new": "New problem",
+        "dialogTitle": "New known problem",
+        "name": "Name the problem",
+        "subject": "About",
+        "text": "What members read",
+        "public": "Every member of every workspace sees this. Do not name a customer or a candidate.",
+        "open": "Open the problem",
+        "opened": "The problem is open. Members see it on Help.",
+        "band": "One problem, {count, plural, =0 {no requests} one {# request} other {# requests}}: {title}",
+        "started": "Started {at, time, clock} {zone}. {text}",
+        "answerOnce": "Answer once, and everyone hears.",
+        "untold": "Fixed. {count, plural, one {# workspace is} other {# workspaces are}} still to be told.",
+        "see": "See the problem",
+        "answerAll": "Answer all {count}",
+        "part": "Part of a problem",
+        "since": "{count, plural, one {# request} other {# requests}}, since {at, time, clock} {zone}",
+        "choose": "Choose a problem",
+        "add": "Add to the problem",
+        "remove": "Remove from the problem",
+        "pageTitle": "Known problem",
+        "fixedChip": "Fixed",
+        "openChip": "Open",
+        "description": "Started {at, date, fullDate} {at, time, clock} {zone}",
+        "requests": "Requests",
+        "none": "No requests yet. Add one from its page.",
+        "row": "{number} · {company}",
+        "answerTitle": "Answer everyone",
+        "answer": "Your answer",
+        "answerHelp": "Each request gets it as a reply from the team, and waits for them.",
+        "nothingToAnswer": "No request of this problem is open.",
+        "preview": "Answer {count, plural, one {# request} other {# requests}}?",
+        "previewTo": "To {numbers}:",
+        "confirm": "Send to {count}",
+        "sending": "Sending…",
+        "sendFailed": "That did not work. Nobody is answered twice if you try again.",
+        "answered": "{count, plural, =0 {No request} one {# request} other {# requests}} answered.",
+        "refused": "Not answered: {list}.",
+        "refusedItem": "{number} ({reason, select, closed {closed meanwhile} not_in_problem {no longer part of this problem} not_found {gone} other {failed, send again}})",
+        "fix": "Mark as fixed",
+        "fixTitle": "Mark as fixed?",
+        "fixBody": "Everyone who follows it hears once through their bell, and the banner goes.",
+        "fixing": "Saving…",
+        "fixFailed": "That did not work for everyone. Try again: nobody is told twice.",
+        "tell": "Tell the rest",
+        "tellTitle": "Tell the rest?",
+        "tellBody": "Only those not told yet hear."
       }
     }
   },
@@ -10810,6 +10863,14 @@
         "who": "Who can see it",
         "youAndAdmins": "You and your admins"
       }
+    },
+    "problem": {
+      "tell": "Tell me when it is fixed",
+      "following": "We will tell you",
+      "failed": "That did not work. Try again.",
+      "known": "We already know about this.",
+      "knownBody": "{title}, since {at, time, clock} {zone}. Follow it, and you hear when it is fixed.",
+      "follow": "Follow it"
     }
   },
   "bell": {
@@ -10897,6 +10958,11 @@
         "title": "Support replied to you",
         "line": "Open it to read the answer.",
         "action": "Read it"
+      },
+      "problem_fixed": {
+        "title": "A problem you follow is fixed",
+        "line": "It should work again. Ask us if it does not.",
+        "action": "Open help"
       }
     }
   }

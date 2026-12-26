@@ -7,7 +7,14 @@ import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
 import { getSupport } from '@/server/support';
 import { inActiveWorkspace } from '@/server/workspace';
-import { helperName, requestIdSchema, standing, type RequestDetail, type RequestRow } from '../domain/help.ts';
+import {
+  helperName,
+  requestIdSchema,
+  standing,
+  type KnownProblem,
+  type RequestDetail,
+  type RequestRow,
+} from '../domain/help.ts';
 
 /** The member's own requests, an admin's the whole workspace's, 10 a page. */
 export async function loadRequests(page: number) {
@@ -24,6 +31,21 @@ export async function loadRequests(page: number) {
     return { rows, total: list.total, page: list.page, pageSize: list.pageSize, admin };
   });
   return found?.value ?? null;
+}
+
+/** The open known problems (AIV-P2-189), each with whether this member already follows it. */
+export async function loadProblems(): Promise<KnownProblem[]> {
+  const found = await inActiveWorkspace(async (ctx) =>
+    (await getSupport().openProblems(ctx)).map(({ id, title, text, subject, startedAt, following }) => ({
+      id,
+      title,
+      text,
+      subject,
+      startedAt,
+      following,
+    })),
+  );
+  return found?.value ?? [];
 }
 
 /** The job's title, only for a member who may open that job: the id in the context came from a browser. */

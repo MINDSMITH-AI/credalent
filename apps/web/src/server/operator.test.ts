@@ -38,7 +38,12 @@ import {
   startWorkspaceSubscription,
   assignSupportRequest,
   createSupportRequestFor,
+  answerSupportProblem,
+  fixSupportProblem,
+  groupSupportRequest,
+  openSupportProblem,
   supportOpenCount,
+  supportProblem,
   supportQueue,
   supportRequest,
 } from './operator';
@@ -86,6 +91,12 @@ const supportConsole = vi.hoisted(() => ({
   assignRequest: vi.fn(),
   createForCustomer: vi.fn(),
   getRequestAsTeam: vi.fn(),
+  getProblem: vi.fn(),
+  listProblems: vi.fn(),
+  openProblem: vi.fn(),
+  groupRequest: vi.fn(),
+  answerProblem: vi.fn(),
+  fixProblem: vi.fn(),
 }));
 vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
 const findUsersByEmails = vi.fn(async (emails: string[]) =>
@@ -974,10 +985,13 @@ describe('support', () => {
     });
     supportConsole.openCounts.mockResolvedValue({ [PIA]: 2 });
     supportConsole.todayFigures.mockResolvedValue({});
+    supportConsole.listProblems.mockResolvedValue([]);
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from supportQueue, assignSupportRequest,
   // createSupportRequestFor and supportOpenCount in turn -> this test failed each time
+  // SAFETY: mutation check: removed `await platformOperator()` from supportProblem, openSupportProblem,
+  // groupSupportRequest, answerSupportProblem and fixSupportProblem in turn -> this test failed each time
   it('a non-operator gets 403 and the contract is not called', async () => {
     session.mockResolvedValue(ALEX);
     for (const act of [
@@ -994,6 +1008,11 @@ describe('support', () => {
           text: 'Synthetic.',
         }),
       () => supportOpenCount(),
+      () => supportProblem(REQUEST),
+      () => openSupportProblem({ id: REQUEST, title: 'Synthetic', text: 'Synthetic.', subject: 'broken' }),
+      () => groupSupportRequest(REQUEST, REQUEST),
+      () => answerSupportProblem(REQUEST, { text: 'Synthetic.', requestIds: [REQUEST] }),
+      () => fixSupportProblem(REQUEST),
     ])
       await expect(act()).rejects.toThrow('403');
     for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();

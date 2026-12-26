@@ -5,9 +5,13 @@ import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
+  answerSupportProblem,
   assignSupportRequest,
   createSupportRequestFor,
+  fixSupportProblem,
+  groupSupportRequest,
   noteOnSupportRequest,
+  openSupportProblem,
   platformOperator,
   removeSupportAnswer,
   replyToSupportRequest,
@@ -16,7 +20,18 @@ import {
   supportWorkspaces,
   takeSupportRequest,
 } from '@/server/operator';
-import { assignSchema, customerRequestSchema, type CustomerRequest, type SupportResult } from '../domain/support.ts';
+import {
+  answerProblemSchema,
+  assignSchema,
+  customerRequestSchema,
+  groupSchema,
+  problemInputSchema,
+  type AnswerProblemInput,
+  type AnswerResult,
+  type CustomerRequest,
+  type ProblemInput,
+  type SupportResult,
+} from '../domain/support.ts';
 
 // Every change on /ops/support (AIV-P2-187, AIV-P2-188). Operators only: anyone else gets a 403 and nothing changes.
 // The operator comes from the session, never from the caller, and every input is checked here again.
@@ -100,4 +115,40 @@ export async function removeAnswer(answerId: string): Promise<SupportResult> {
 export async function listCustomerWorkspaces(): Promise<{ id: string; name: string }[]> {
   await platformOperator();
   return supportWorkspaces();
+}
+
+export async function openProblem(input: ProblemInput): Promise<SupportResult> {
+  await platformOperator();
+  const parsed = problemInputSchema.safeParse(input);
+  if (!parsed.success) return { error: 'invalid_input' };
+  return change(() => openSupportProblem(parsed.data));
+}
+
+export async function groupRequest(input: z.infer<typeof groupSchema>): Promise<SupportResult> {
+  await platformOperator();
+  const parsed = groupSchema.safeParse(input);
+  if (!parsed.success) return { error: 'invalid_input' };
+  return change(() => groupSupportRequest(parsed.data.requestId, parsed.data.problemId));
+}
+
+export async function answerProblem(input: AnswerProblemInput): Promise<AnswerResult> {
+  await platformOperator();
+  const parsed = answerProblemSchema.safeParse(input);
+  if (!parsed.success) return { error: 'invalid_input' };
+  const { problemId, ...answer } = parsed.data;
+  let outcome: Pick<AnswerResult, 'answered' | 'refused'> = {};
+  const result = await change(async () => {
+    outcome = await answerSupportProblem(problemId, answer);
+  });
+  return { ...result, ...outcome };
+}
+
+export async function fixProblem(problemId: string): Promise<SupportResult> {
+  await platformOperator();
+  return change(async () => {
+    const { failed } = await fixSupportProblem(z.uuid().parse(problemId));
+    // Some followers are not told yet: the page is read again and offers to tell the rest.
+    if (failed) revalidatePath('/ops', 'layout');
+    return failed ? { error: 'failed' as const } : {};
+  });
 }

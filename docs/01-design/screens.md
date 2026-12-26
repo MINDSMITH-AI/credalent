@@ -214,7 +214,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 
 ### Notifications and support (canvas rows 7, 8 and 10, 26 Dec 2026)
 
-The owner's design for a notification center and support requests. **Built so far: 10.3 to 10.5 (help and my requests, AIV-P2-185 and AIV-P2-186); the rest is not built, and its routes are proposed.** The menu entries these boards draw ("Help and support" for recruiters, "Support" and "Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
+The owner's design for a notification center and support requests. **Built so far: 10.3 to 10.5 (help and my requests, AIV-P2-185 and AIV-P2-186); the known-problem parts of 8.4, 8.5, 10.3 and 10.4 are built too (AIV-P2-189, with `/ops/support/problems/[problemId]`, which no board draws); routes of boards not built are proposed.** The menu entries these boards draw ("Help and support" for recruiters, "Support" and "Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
 
 | Artboard file                                              | Title                               | Proposed route                              |
 | ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
