@@ -78,7 +78,7 @@ const versions = (jobId: string) =>
 /** RubricApproved.v1 rows in the jobs outbox for the job, read as the migrator (no row-level security on it). */
 const approvedEvents = async (jobId: string) => [
   ...(await admin.execute<{ type: string; payload: Record<string, unknown>; workspace_id: string }>(
-    sql`select type, payload, workspace_id from jobs.outbox where payload->>'jobId' = ${jobId} order by id`,
+    sql`select type, payload, workspace_id from jobs.outbox where type = 'RubricApproved.v1' and payload->>'jobId' = ${jobId} order by id`,
   )),
 ];
 

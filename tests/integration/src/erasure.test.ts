@@ -209,6 +209,10 @@ beforeAll(async () => {
     await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed, status,
       caused_by, created_at, candidate_id) values (gen_random_uuid(), ${ws}, 'recruiter-message', 'h', 'sealed', 'sent',
       gen_random_uuid(), ${NOW.toISOString()}::timestamptz, ${person})`);
+    await admin.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject, group_key,
+      count, candidate_id, created_at, updated_at) values (gen_random_uuid(), ${ws}, ${adminUser}, 'good_to_know',
+      'cv_received', ${`cv:${person}`}, 1, ${person}, ${NOW.toISOString()}::timestamptz,
+      ${NOW.toISOString()}::timestamptz)`);
     await withWorkspace(app, ws, (tx) =>
       audit.record(
         { tx, workspaceId: ws, actor: { type: 'user', id: adminUser } },
@@ -272,6 +276,7 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       'interviews.interview.candidate_id',
       'decisions.pack_member.candidate_id',
       'notifications.message.candidate_id',
+      'notifications.notification.candidate_id',
       'audit.note.person_id',
       'candidates.person_identifier.person_id',
       'candidates.person',

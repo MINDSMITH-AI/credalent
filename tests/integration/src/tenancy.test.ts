@@ -1033,6 +1033,10 @@ async function seed(
       stuck: 'no_hurry',
     });
     await support.reply(ctx, help.id, { key: crypto.randomUUID(), text: 'Synthetic reply.' });
+    // An in-app notification (notifications.notification, AIV-P2-179).
+    await ctx.tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject,
+        group_key, count, created_at, updated_at)
+      values (gen_random_uuid(), ${workspaceId}, ${creator}, 'good_to_know', 'cv_received', 'cv', 1, now(), now())`);
     // A pending upload (files.file, AIV-P0-016; the blob store is not reached past the SAS) and its settled event
     // (files.outbox, written by the scan handler in production).
     const { fileId } = await createFiles({

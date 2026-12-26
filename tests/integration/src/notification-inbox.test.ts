@@ -1,0 +1,507 @@
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAudit } from '@credalent/audit/composition';
+import { createDb, newEnvelope, withWorkspace, type Db, type Envelope, type EventDefinition } from '@credalent/db';
+import { createConsumer } from '@credalent/db/consumer';
+import { EvidenceRequestAnsweredV1 } from '@credalent/evidence';
+import { createEvidence, readRequestAsSystem } from '@credalent/evidence/composition';
+import { ApplicationReceivedV1 } from '@credalent/intake';
+import { applicationStages, findApplication, readApplicationSourceAsSystem } from '@credalent/intake/composition';
+import { InterviewScheduledV1 } from '@credalent/interviews';
+import {
+  createInterviews,
+  readDueScorecardsAsSystem,
+  readInterviewAsSystem,
+  readTimeOfferAsSystem,
+} from '@credalent/interviews/composition';
+import { RubricApprovedV1, RubricSubmittedV1, type JobsContract } from '@credalent/jobs';
+import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
+import { EmailNotDeliveredV1, type NotificationFeed } from '@credalent/notifications';
+import {
+  createInboxHandlers,
+  createNotificationFeed,
+  createNotificationPurge,
+  createScorecardDueSweep,
+  personErasure,
+  storeNotification,
+} from '@credalent/notifications/composition';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { canSeeJobAsSystem, createWorkspaces, recruitersAsSystem } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+// AIV-P2-179 against real PostgreSQL as the non-owner aivera_app role (ADR-005, ADR-028): the worker's notification
+// handlers on the real consumer, wired as apps/backend/worker wires them, and the bell's contract over the real jobs,
+// evidence and interviews modules. No email is sent or queued anywhere here (OUTBOUND is off). Synthetic cast only
+// (docs/00-product/personas.md): Gulf Talent Partners, with Layla Haddad, Huda Client (hiring owner, Falcon Pay's jobs
+// only) and Sara Al Qahtani as the candidate.
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
+
+const AYESHA = '0190d4a2-0000-7000-8000-0000000017a1'; // admin
+const LAYLA = '0190d4a2-0000-7000-8000-0000000017a2'; // recruiter
+const HUDA = '0190d4a2-0000-7000-8000-0000000017a3'; // hiring owner, granted Falcon Pay's jobs only
+const LINA = '0190d4a2-0000-7000-8000-0000000017a4'; // interviewer, granted the Falcon Pay job
+const SARA = '0190d4a2-0000-7000-8000-0000000017c1'; // candidate
+
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let workspaces: WorkspacesContract;
+let jobs: JobsContract;
+let feed: NotificationFeed;
+let deliver: (envelope: Envelope) => Promise<string[]>;
+let ws: string;
+let other: string;
+let falcon: string;
+let elsewhere: string;
+let client: string;
+let clock = new Date('2026-11-16T06:00:00.000Z');
+const now = () => clock;
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+const as = <T>(userId: string, fn: (ctx: WorkspaceContext) => Promise<T>, workspaceId = ws) =>
+  workspaces.withWorkspace({ userId }, workspaceId, fn);
+const send = async <P>(event: EventDefinition<P>, payload: P) => {
+  const envelope = newEnvelope(event, { workspaceId: ws, payload, occurredAt: clock });
+  expect(await deliver(envelope)).toEqual(['complete']);
+  return envelope;
+};
+
+type Row = {
+  user_id: string;
+  subject: string;
+  kind: string;
+  count: number;
+  job_id: string | null;
+  candidate_id: string | null;
+};
+const rows = async (subject: string) => [
+  ...(await admin.execute<Row>(sql`select user_id, subject, kind, count, job_id, candidate_id
+    from notifications.notification where subject = ${subject} order by user_id`)),
+];
+const told = async (subject: string) => (await rows(subject)).map((r) => [r.user_id, r.kind, r.count, r.job_id]);
+
+/** An evidence request as its send, answer or bounce leaves it. */
+async function request(over: { job?: string; candidate?: string; status?: string; bounced?: boolean } = {}) {
+  const id = randomUUID();
+  const at = clock.toISOString();
+  await admin.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by, message,
+      status, sent_at, created_at, delivery_failed_at, delivery_failure)
+    values (${id}, ${ws}, ${over.candidate ?? randomUUID()}, ${over.job ?? falcon}, ${LAYLA}, 'Synthetic ask.',
+      ${over.status ?? 'answered'}, ${at}, ${at}, ${over.bounced ? at : null}, ${over.bounced ? 'bounced' : null})`);
+  return id;
+}
+
+async function arrival(job = falcon, candidate: string = randomUUID(), addedBy: string | null = null) {
+  const application = randomUUID();
+  const source = randomUUID();
+  const at = clock.toISOString();
+  await admin.execute(sql`insert into intake.application (id, workspace_id, person_id, job_id, stage, received_at)
+    values (${application}, ${ws}, ${candidate}, ${job}, 'new', ${at})`);
+  await admin.execute(sql`insert into intake.application_source (id, workspace_id, application_id, source, received_at,
+      file_ids, links, added_by)
+    values (${source}, ${ws}, ${application}, 'recruiter', ${at}, '{}', '{}', ${addedBy})`);
+  return { applicationId: application, sourceId: source };
+}
+
+async function interview(interviewer: string, at: Date, job = falcon, candidate = SARA) {
+  const id = randomUUID();
+  await admin.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id,
+      round, interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
+    values (${id}, ${ws}, ${randomUUID()}, ${job}, ${candidate}, 1, ${interviewer}, ${at.toISOString()}, 'scheduled',
+      ${randomUUID()}, '{}', ${AYESHA}, ${at.toISOString()})`);
+  return id;
+}
+
+const sweep = () =>
+  createScorecardDueSweep({
+    db: app,
+    reads: { recruiters: recruitersAsSystem, canSee: canSeeJobAsSystem, job: readJobAsSystem },
+    due: readDueScorecardsAsSystem,
+    workspaceIds: async () => [ws],
+    now,
+  })();
+
+beforeAll(async () => {
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  execFileSync(process.execPath, [dbCli, 'migrate'], {
+    env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
+  });
+  app = createDb(urlFor('aivera_app'), { max: 3 });
+  const audit = createAudit(app, now);
+  workspaces = createWorkspaces(app, audit);
+  jobs = createJobs(workspaces, audit, now);
+  const create = async (name: string) =>
+    (
+      await workspaces.createWorkspace({
+        name,
+        company: name,
+        hiringFocus: 'AI',
+        synthetic: true,
+        creatorUserId: AYESHA,
+      })
+    ).id;
+  ws = await create('Gulf Talent Partners');
+  other = await create('Meridian Talent');
+  for (const [user, role] of [
+    [LAYLA, 'recruiter'],
+    [HUDA, 'hiring_owner'],
+    [LINA, 'interviewer'],
+  ])
+    await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+      values (${ws}, ${user}, ${role}, 'active')`);
+  const job = async (title: string) =>
+    (
+      await as(AYESHA, (ctx) =>
+        jobs.createJob(ctx, {
+          title,
+          jobType: 'software_engineering',
+          description: `${title}, synthetic.`,
+          synthetic: true,
+        }),
+      )
+    ).id;
+  falcon = await job('Staff Backend Engineer');
+  elsewhere = await job('Senior AI Engineer');
+  client = randomUUID();
+  await admin.execute(
+    sql`insert into workspaces.client (id, workspace_id, name) values (${client}, ${ws}, 'Falcon Pay')`,
+  );
+  await admin.execute(
+    sql`update jobs.job set client_id = ${client}, hiring_owner_user_id = ${HUDA} where id = ${falcon}`,
+  );
+  await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, client_id, granted_by)
+    values (${randomUUID()}, ${ws}, ${HUDA}, ${client}, ${AYESHA})`);
+  await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+    values (${randomUUID()}, ${ws}, ${LINA}, ${falcon}, ${AYESHA})`);
+
+  feed = createNotificationFeed({
+    workspaces,
+    jobs,
+    evidence: createEvidence(workspaces, audit, now),
+    interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
+      applicationStages,
+    } as never),
+    now,
+  });
+  const handlers = createInboxHandlers({
+    events: {
+      requestAnswered: EvidenceRequestAnsweredV1,
+      rubricSubmitted: RubricSubmittedV1,
+      rubricApproved: RubricApprovedV1,
+      applicationReceived: ApplicationReceivedV1,
+      interviewScheduled: InterviewScheduledV1,
+    },
+    reads: {
+      recruiters: recruitersAsSystem,
+      canSee: canSeeJobAsSystem,
+      job: readJobAsSystem,
+      request: readRequestAsSystem,
+      arrival: readApplicationSourceAsSystem,
+      interview: readInterviewAsSystem,
+      timeOffer: readTimeOfferAsSystem,
+    },
+    now,
+  });
+  const consumer = createConsumer({
+    db: app,
+    queue: 'evidence',
+    handlers: handlers as Parameters<typeof createConsumer>[0]['handlers'],
+    now,
+  });
+  deliver = async (body) => {
+    const settled: string[] = [];
+    await consumer.handle({
+      body,
+      deliveryCount: 1,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
+      deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+    });
+    return settled;
+  };
+}, 180_000);
+
+afterAll(async () => {
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+beforeEach(async () => {
+  clock = new Date('2026-11-16T06:00:00.000Z');
+  await admin.execute(sql`delete from notifications.notification`);
+  await admin.execute(sql`delete from interviews.interview`);
+  await admin.execute(sql`delete from evidence.request`);
+});
+
+describe('Scenario Outline: One event reaches the right people', () => {
+  it('a proof sent: the recruiter who asked, Needs you', async () => {
+    const requestId = await request({ candidate: SARA });
+    await send(EvidenceRequestAnsweredV1, { requestId, candidateId: SARA, jobId: falcon });
+    expect(await rows('proof_answered')).toEqual([
+      { user_id: LAYLA, subject: 'proof_answered', kind: 'needs_you', count: 1, job_id: falcon, candidate_id: SARA },
+    ]);
+  });
+
+  it('a guide sent for a yes reaches the hiring owner, and approved reaches the recruiters', async () => {
+    const competencies = [60, 40].map((weightPercent, i) => ({
+      name: `Competency ${i + 1}`,
+      evidenceExpected: 'A repository',
+      weightPercent,
+      levelNeeded: 4,
+      type: 'mandatory' as const,
+      origin: 'from_description' as const,
+    }));
+    const version = await as(LAYLA, (ctx) =>
+      jobs.saveRubric(ctx, falcon, { successStatement: 'Ships.', competencies }),
+    );
+    await as(LAYLA, (ctx) => jobs.submitRubric(ctx, version.id));
+    const [sent] = await admin.execute<{ payload: { jobId: string; rubricVersionId: string } }>(
+      sql`select payload from jobs.outbox where type = ${RubricSubmittedV1.type}`,
+    );
+    expect(sent?.payload).toEqual({ jobId: falcon, rubricVersionId: version.id });
+    await send(RubricSubmittedV1, sent?.payload ?? { jobId: '', rubricVersionId: '' });
+    expect(await told('guide_to_approve')).toEqual([[HUDA, 'needs_you', 1, falcon]]);
+    expect(await as(HUDA, (ctx) => feed.count(ctx))).toBe(1);
+
+    await as(HUDA, (ctx) => jobs.approveRubric(ctx, version.id, 'Synthetic: approved.'));
+    // Approved from the job page, so what waited on her closes.
+    expect(await as(HUDA, (ctx) => feed.count(ctx))).toBe(0);
+    await send(RubricApprovedV1, { jobId: falcon, rubricVersionId: version.id, supersededVersionId: null });
+    expect(await told('guide_approved')).toEqual([
+      [AYESHA, 'needs_you', 1, falcon],
+      [LAYLA, 'needs_you', 1, falcon],
+    ]);
+  });
+
+  it('a new CV: the recruiters, Good to know; a link added by hand tells nobody', async () => {
+    await send(ApplicationReceivedV1, await arrival(falcon, randomUUID(), LAYLA));
+    expect(await rows('cv_received')).toEqual([]);
+    await send(ApplicationReceivedV1, await arrival());
+    expect(await told('cv_received')).toEqual([
+      [AYESHA, 'good_to_know', 1, falcon],
+      [LAYLA, 'good_to_know', 1, falcon],
+    ]);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(0);
+  });
+
+  it('a scorecard due today: the interviewer, Needs you, told once', async () => {
+    await interview(LINA, clock);
+    clock = new Date(clock.getTime() + 3_600_000);
+    await sweep();
+    await sweep();
+    expect(await told('scorecard_due')).toEqual([[LINA, 'needs_you', 1, falcon]]);
+    expect(await as(LINA, (ctx) => feed.count(ctx))).toBe(1);
+  });
+
+  it('an email that comes back: the recruiter, Needs you', async () => {
+    const causedBy = await request({ status: 'sent', bounced: true });
+    await send(EmailNotDeliveredV1, {
+      messageId: randomUUID(),
+      causedBy,
+      template: 'evidence-request',
+      status: 'bounced',
+    });
+    expect(await told('email_not_delivered')).toEqual([[LAYLA, 'needs_you', 1, falcon]]);
+  });
+
+  it('an interview booked: the interviewer, Good to know', async () => {
+    const interviewId = await interview(LINA, new Date(clock.getTime() + 86_400_000));
+    await send(InterviewScheduledV1, { interviewId, applicationId: randomUUID() });
+    expect(await told('interview_booked')).toEqual([[LINA, 'good_to_know', 1, falcon]]);
+  });
+});
+
+describe('Scenario: Many become one', () => {
+  it('12 new CVs on one job within an hour: one each, count 12, naming nobody', async () => {
+    for (let i = 0; i < 12; i++) await send(ApplicationReceivedV1, await arrival());
+    expect(await rows('cv_received')).toMatchObject([
+      { user_id: AYESHA, count: 12, candidate_id: null },
+      { user_id: LAYLA, count: 12, candidate_id: null },
+    ]);
+  });
+
+  it('ten bounced emails give one for the job, and several proofs give one', async () => {
+    for (let i = 0; i < 10; i++)
+      await send(EmailNotDeliveredV1, {
+        messageId: randomUUID(),
+        causedBy: await request({ status: 'sent', bounced: true }),
+        template: 'evidence-request',
+        status: 'bounced',
+      });
+    for (let i = 0; i < 3; i++) {
+      const requestId = await request();
+      await send(EvidenceRequestAnsweredV1, { requestId, candidateId: randomUUID(), jobId: falcon });
+    }
+    expect(await told('email_not_delivered')).toEqual([[LAYLA, 'needs_you', 10, falcon]]);
+    expect(await told('proof_answered')).toEqual([[LAYLA, 'needs_you', 3, falcon]]);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(2);
+  });
+});
+
+describe('Scenario: A repeated delivery changes nothing', () => {
+  it('the same event twice leaves one notification with its count unchanged', async () => {
+    const envelope = await send(ApplicationReceivedV1, await arrival());
+    expect(await deliver(envelope)).toEqual(['complete']);
+    expect((await rows('cv_received')).map((r) => r.count)).toEqual([1, 1]);
+  });
+});
+
+describe('Scenario: It closes when the work is done elsewhere', () => {
+  it("Layla's scorecard is submitted from the Interviews page: closed, and no longer counted", async () => {
+    const id = await interview(LAYLA, clock);
+    clock = new Date(clock.getTime() + 3_600_000);
+    await sweep();
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(1);
+    // What the submit stores (AIV-P2-006, submit-scorecard.test.ts).
+    await admin.execute(sql`update interviews.interview set status = 'completed' where id = ${id}`);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(0);
+    const { rows: listed } = await as(LAYLA, (ctx) => feed.list(ctx));
+    expect(listed).toMatchObject([{ subject: 'scorecard_due', closedAt: clock }]);
+    expect((await as(LAYLA, (ctx) => feed.list(ctx, { tab: 'needs_you' }))).total).toBe(0);
+    // It is not told again.
+    await sweep();
+    expect(await rows('scorecard_due')).toHaveLength(1);
+  });
+
+  it('a proof closes with its request and a bounce once sent again, not before', async () => {
+    const answered = await request();
+    await send(EvidenceRequestAnsweredV1, { requestId: answered, candidateId: SARA, jobId: falcon });
+    const bounced = await request({ status: 'sent', bounced: true });
+    await send(EmailNotDeliveredV1, {
+      messageId: randomUUID(),
+      causedBy: bounced,
+      template: 'evidence-request',
+      status: 'bounced',
+    });
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(2);
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${answered}`);
+    await admin.execute(
+      sql`update evidence.request set delivery_failed_at = null, delivery_failure = null where id = ${bounced}`,
+    );
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(0);
+  });
+});
+
+const store = (userId: string, groupKey: string, at = clock) =>
+  withWorkspace(app, ws, (tx) =>
+    storeNotification({ tx, workspaceId: ws }, { userIds: [userId], subject: 'support_reply', groupKey, at }),
+  );
+const readAll = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, async (tx) => [
+    ...(await tx.execute(sql`select id from notifications.notification`)),
+  ]);
+
+describe('The list a member reads and writes', () => {
+  it('is 10 a page newest first, by tab; seen, cleared and put back', async () => {
+    for (let i = 0; i < 12; i++) await store(LAYLA, `support:${i}`, new Date(clock.getTime() + i));
+    await as(LAYLA, async (ctx) => {
+      const first = await feed.list(ctx);
+      expect([first.total, first.rows.length]).toEqual([12, 10]);
+      expect((await feed.list(ctx, { page: 2 })).rows).toHaveLength(2);
+      expect((await feed.list(ctx, { tab: 'good_to_know' })).total).toBe(0);
+      const id = first.rows[0]?.id ?? '';
+      await feed.markSeen(ctx, id);
+      expect((await feed.list(ctx)).rows[0]?.seenAt).toEqual(clock);
+      await feed.clear(ctx, id);
+      expect(await feed.count(ctx)).toBe(11);
+      await feed.undoClear(ctx, id);
+      expect(await feed.count(ctx)).toBe(12);
+      await feed.markAllSeen(ctx);
+      expect((await feed.list(ctx)).rows.every((r) => r.seenAt)).toBe(true);
+      // Seen things still wait.
+      expect(await feed.count(ctx)).toBe(12);
+    });
+  });
+
+  it('undo after something new in the group joins the two', async () => {
+    await store(LAYLA, 'support:a');
+    const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';
+    await as(LAYLA, (ctx) => feed.clear(ctx, id));
+    await store(LAYLA, 'support:a');
+    await as(LAYLA, (ctx) => feed.undoClear(ctx, id));
+    expect((await as(LAYLA, (ctx) => feed.list(ctx))).rows).toMatchObject([{ count: 2 }]);
+  });
+
+  it("a crafted write to another member's row is refused and changes nothing", async () => {
+    await store(LAYLA, 'support:a');
+    const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';
+    for (const write of [feed.clear, feed.undoClear, feed.markSeen])
+      for (const user of [HUDA, AYESHA])
+        await expect(as(user, (ctx) => write(ctx, id))).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(as(LAYLA, (ctx) => feed.clear(ctx, 'not-an-id'))).rejects.toBeInstanceOf(ForbiddenError);
+    const [row] = await admin.execute(sql`select seen_at, cleared_at from notifications.notification where id = ${id}`);
+    expect(row).toEqual({ seen_at: null, cleared_at: null });
+  });
+
+  it('is deleted 90 days after its last change', async () => {
+    await store(LAYLA, 'support:old', new Date(clock.getTime() - 91 * 86_400_000));
+    await store(LAYLA, 'support:new', new Date(clock.getTime() - 89 * 86_400_000));
+    await createNotificationPurge({ db: app, workspaceIds: async () => [ws], now })();
+    const left = await admin.execute<{ group_key: string }>(sql`select group_key from notifications.notification`);
+    expect([...left]).toEqual([{ group_key: 'support:new' }]);
+  });
+});
+
+describe('Scenario: Grants and workspaces are honoured', () => {
+  it('Huda has nothing about another job, and a removed grant hides the older notification', async () => {
+    for (const job of [falcon, elsewhere])
+      await withWorkspace(app, ws, (tx) =>
+        storeNotification(
+          { tx, workspaceId: ws },
+          { userIds: [HUDA], subject: 'support_reply', groupKey: `support:${job}`, jobId: job, at: clock },
+        ),
+      );
+    // Stored for her by mistake, the other job's is still never read.
+    const jobsSeen = async () => (await as(HUDA, (ctx) => feed.list(ctx))).rows.map((r) => r.jobId);
+    expect(await jobsSeen()).toEqual([falcon]);
+    const id = (await as(HUDA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';
+    await admin.execute(sql`delete from workspaces.job_grant where user_id = ${HUDA}`);
+    try {
+      // SAFETY: mutation check: replaced `seen.keys()` with `ids` in `scopeOf` -> this test failed
+      expect(await jobsSeen()).toEqual([]);
+      expect(await as(HUDA, (ctx) => feed.count(ctx))).toBe(0);
+      await expect(as(HUDA, (ctx) => feed.clear(ctx, id))).rejects.toBeInstanceOf(ForbiddenError);
+    } finally {
+      await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, client_id, granted_by)
+        values (${randomUUID()}, ${ws}, ${HUDA}, ${client}, ${AYESHA})`);
+    }
+  });
+
+  // SAFETY: mutation check: dropped `notification_tenant_isolation` in the migration, and separately disabled row-level
+  // security on the table -> this test failed each time
+  it('a read inside another workspace with no filter returns no row', async () => {
+    await send(ApplicationReceivedV1, await arrival());
+    expect(await readAll(ws)).toHaveLength(2);
+    expect(await readAll(other)).toEqual([]);
+  });
+});
+
+describe('Scenario: Erasure and no email', () => {
+  it('stores with sending off, and erasing her removes every row holding her id', async () => {
+    await send(ApplicationReceivedV1, await arrival(falcon, SARA));
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    expect((await rows('cv_received')).filter((r) => r.candidate_id === SARA)).toHaveLength(2);
+    const [queued] = await admin.execute<{ messages: number }>(
+      sql`select count(*)::int as messages from notifications.message`,
+    );
+    expect(queued?.messages).toBe(0);
+    await withWorkspace(app, ws, (tx) => personErasure.erase(tx, ws, SARA));
+    const left = await rows('cv_received');
+    expect(left.map((r) => r.job_id)).toEqual([elsewhere, elsewhere]);
+    const [all] = await admin.execute<{ text: string }>(
+      sql`select coalesce(string_agg(n::text, ' '), '') as text from notifications.notification n`,
+    );
+    expect(all?.text).not.toContain(SARA);
+  });
+});
