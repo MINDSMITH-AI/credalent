@@ -1,8 +1,12 @@
 // node --test (pr.yml): the deployed config's rules (AIV-P1-123). The sign-in project types the recruiter's password, so
 // it records nothing; every project records nothing (the uploaded HTML report would carry a trace's session cookie), the sign-in never retries, and the deployed runs retry once (the flake policy in docs/runbooks/pilot-gate-run.md).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { stripVTControlCharacters } from 'node:util';
+import { strFromU8, unzipSync } from 'fflate';
 
 process.env.E2E_BASE_URL = 'https://example.invalid';
 const { default: config } = await import('./playwright.deployed.config.ts');
@@ -40,6 +44,123 @@ test('every workflow that uploads a deployed report first deletes its page snaps
     assert.ok(drop > 0 && drop < yml.indexOf('path: tests/e2e/playwright-report'), file);
   }
 });
+
+// SAFETY: mutation check: moved the reporter to last -> this test failed
+test('the reporter that hides the sign-in values is the first one', () => {
+  assert.match(config.reporter?.[0]?.[0] ?? '', /hide-sign-in-values\.ts$/);
+});
+
+/** Without colour codes and backslashes, so a coloured or escaped value is found too. */
+const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u001b')).replaceAll('\\', '');
+
+// The deployed config's own reporters over a dummy sign-in that passes and one that fails (AIV-P1-748). No browser: the request's
+// subtitle and error carry its URL as a page's do, and the steps have the title Playwright gives a fill.
+// SAFETY: mutation check: removed the reporter from playwright.deployed.config.ts -> this test failed
+// SAFETY: mutation check: dropped its step title, step subtitle, onStepEnd, its result errors, its attachments filter, then its
+// URL query rule -> this test failed each time
+// SAFETY: mutation check: dropped the colour codes, the JSON-escaped form, the subtitle's query rule, the step params, then made the
+// subtitle rule match any "?" -> this test failed each time
+const typedNowhere = (colour) => {
+  const email = 'recruiter@example.com';
+  const password = 'Dummy+"(pass)/word$1';
+  const dir = mkdtempSync(join(import.meta.dirname, '.deployed-report-'));
+  try {
+    writeFileSync(
+      join(dir, 'playwright.config.ts'),
+      `import config from '../playwright.deployed.config.ts';
+// The blob reporter is not deployed: it writes each step's params as it is handed them.
+const reporter = [...config.reporter, ['blob', { outputFile: 'blob.zip' }]];
+// On a pull request Playwright adds the branch's diff to the report, and that diff holds this test's made-up values.
+const captureGitInfo = { commit: false, diff: false };
+export default { ...config, captureGitInfo, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
+    );
+    writeFileSync(
+      join(dir, 'sign-in.spec.ts'),
+      `import { expect, test } from '@playwright/test';
+const { E2E_RECRUITER_EMAIL: email = '', E2E_RECRUITER_PASSWORD: password = '' } = process.env;
+const url = 'http://127.0.0.1:1/authorize?login_' + 'hint=' + encodeURIComponent(email);
+const long = url.replace('login', 'state=' + 'x'.repeat(145) + '&login');
+const split = email.slice(0, 7) + '\\u001b[7m' + email.slice(7) + '\\u001b[27m';
+const escaped = JSON.stringify(password).slice(1, -1);
+for (const fails of [false, true])
+  test(fails ? 'fails' : 'passes', async ({ request }) => {
+    await request.get(url).catch(() => undefined);
+    await request.get(long).catch(() => undefined);
+    await test.step('Is it kept? yes', () => {}, { subtitle: "getByText('a/b?c')", params: { value: password } });
+    await test.step('Fill "' + email + '"', () => {});
+    await test.step('Fill "' + password + '"', () => {
+      if (!fails) return;
+      expect.soft(email).toBe('recruitXr@example.com'); // with colours on, codes stand inside the address
+      throw new Error(
+          ['typed', password, 'encoded', encodeURIComponent(password), 'case', email.toUpperCase(), 'at', url]
+            .concat(['split', split, 'escaped', escaped, 'kept? yes'])
+            .join(' '),
+        );
+    });
+  });`,
+    );
+    const cli = join(import.meta.dirname, 'node_modules/@playwright/test/cli.js');
+    const run = spawnSync(process.execPath, [cli, 'test', '-c', dir], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        FORCE_COLOR: colour,
+        E2E_RECRUITER_EMAIL: email,
+        E2E_RECRUITER_PASSWORD: password,
+        PLAYWRIGHT_HTML_OUTPUT_DIR: join(dir, 'playwright-report'),
+      },
+    });
+    // The report's data is a zip inside index.html, which a search of the page's text would miss.
+    const html = readFileSync(join(dir, 'playwright-report/index.html'), 'utf8');
+    const zip = /data:application\/zip;base64,([^<"]+)/.exec(html)?.[1] ?? '';
+    const files = Object.values(unzipSync(Buffer.from(zip, 'base64'))).map((file) => strFromU8(file));
+    const outputs = {
+      'job log': run.stdout + run.stderr,
+      'results.json': readFileSync(join(dir, 'results.json'), 'utf8'),
+      report: [html, ...files].join('\n'),
+      'blob report': strFromU8(unzipSync(readFileSync(join(dir, 'blob.zip')))['report.jsonl']),
+    };
+    for (const [name, output] of Object.entries(outputs)) {
+      const text = plain(output);
+      for (const form of [email, password, encodeURIComponent(email), encodeURIComponent(password), 'login_hint='])
+        assert.ok(!text.toLowerCase().includes(form.toLowerCase()), `${name} holds ${form}`);
+      const error =
+        'typed <hidden> encoded <hidden> case <hidden> at http://127.0.0.1:1/authorize?<hidden> ' +
+        'split <hidden> escaped <hidden> kept? yes';
+      assert.ok(text.includes(error), `${name} does not show the error with its values hidden`);
+    }
+    assert.ok(!existsSync(join(dir, 'playwright-report/data')), 'the report holds a page snapshot');
+    // Still readable: both runs list their steps, and the failed step is marked.
+    const tests = files.flatMap((file) => JSON.parse(file).tests ?? []);
+    const steps = (title) =>
+      tests
+        .find((t) => t.title === title && t.results[0].steps)
+        ?.results[0].steps.filter((step) => step.title.startsWith('Fill'))
+        .map((step) => [step.title, Boolean(step.error)]);
+    // Only a page's query goes: a "?" in a title or a locator stays.
+    const named = tests.flatMap((t) => t.results[0].steps ?? []).map((step) => `${step.title} | ${step.subtitle}`);
+    for (const kept of ["Is it kept? yes | getByText('a/b?c')", 'GET | 127.0.0.1:1/authorize?<hidden>'])
+      assert.ok(named.includes(kept), `the report lost ${kept}: ${named}`);
+    const fill = 'Fill "<hidden>"';
+    assert.deepEqual(steps('passes'), [
+      [fill, false],
+      [fill, false],
+    ]);
+    assert.deepEqual(steps('fails'), [
+      [fill, false],
+      [fill, true],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+// Colours are set for the run itself, so a terminal and CI test the same thing.
+for (const [name, colour] of [
+  ['off', '0'],
+  ['on', '1'],
+])
+  test(`the address and password typed at sign-in reach neither the report, results.json nor the job log, colours ${name}`, () =>
+    typedNowhere(colour));
 
 // SAFETY: mutation check: dropped full-e2e from promotable's needs -> this test failed
 test('a release is promotable only when the full suite passed, and dev does not wait for it', () => {
