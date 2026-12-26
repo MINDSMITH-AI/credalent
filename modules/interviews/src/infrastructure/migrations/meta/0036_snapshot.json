@@ -1,6 +1,6 @@
 {
-  "id": "7626329c-4e41-4e9d-97d7-dfb3e068993d",
-  "prevId": "a9941296-2f65-4a06-a0ec-9b534df7c477",
+  "id": "1f7c242b-1bbc-43e6-9d7e-e301bcefe484",
+  "prevId": "da79b2d5-5014-4d9b-95aa-7acf2351d747",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -81,27 +81,27 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "candidate_consents_interview_fk": {
           "name": "candidate_consents_interview_fk",
           "tableFrom": "candidate_consents",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -216,9 +216,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "candidate_links_one_open_per_round": {
           "name": "candidate_links_one_open_per_round",
@@ -243,38 +243,38 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"interviews\".\"candidate_links\".\"revoked_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "candidate_links_interview_fk": {
           "name": "candidate_links_interview_fk",
           "tableFrom": "candidate_links",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "candidate_links_token_hash_key": {
           "name": "candidate_links_token_hash_key",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -356,18 +356,18 @@
         "guides_interview_fk": {
           "name": "guides_interview_fk",
           "tableFrom": "guides",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -591,9 +591,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -601,11 +601,11 @@
       "uniqueConstraints": {
         "interview_workspace_id_key": {
           "name": "interview_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -784,6 +784,12 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "code": {
+          "name": "code",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -810,45 +816,45 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "live_task_attempt_interview_fk": {
           "name": "live_task_attempt_interview_fk",
           "tableFrom": "live_task_attempt",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "live_task_attempt_token_hash_key": {
           "name": "live_task_attempt_token_hash_key",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "live_task_attempt_workspace_id_key": {
           "name": "live_task_attempt_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -999,9 +1005,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1103,30 +1109,30 @@
         "live_task_prompt_attempt_fk": {
           "name": "live_task_prompt_attempt_fk",
           "tableFrom": "live_task_prompt",
+          "tableTo": "live_task_attempt",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "attempt_id"
           ],
-          "tableTo": "live_task_attempt",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "live_task_prompt_sequence_key": {
           "name": "live_task_prompt_sequence_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "attempt_id",
             "sequence"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1246,38 +1252,38 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "meeting_summaries_interview_fk": {
           "name": "meeting_summaries_interview_fk",
           "tableFrom": "meeting_summaries",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "meeting_summaries_workspace_id_key": {
           "name": "meeting_summaries_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1386,10 +1392,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"interviews\".\"outbox\".\"sent_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1397,11 +1403,11 @@
       "uniqueConstraints": {
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "dedupe_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1509,9 +1515,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "pending_interviewers_interview_idx": {
           "name": "pending_interviewers_interview_idx",
@@ -1530,40 +1536,40 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "pending_interviewers_interview_fk": {
           "name": "pending_interviewers_interview_fk",
           "tableFrom": "pending_interviewers",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "pending_interviewers_round_invitation_key": {
           "name": "pending_interviewers_round_invitation_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "application_id",
             "round",
             "invitation_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1628,11 +1634,11 @@
       "uniqueConstraints": {
         "round_plans_job_key": {
           "name": "round_plans_job_key",
+          "nullsNotDistinct": true,
           "columns": [
             "workspace_id",
             "job_id"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {
@@ -1701,18 +1707,18 @@
         "scorecard_drafts_interview_fk": {
           "name": "scorecard_drafts_interview_fk",
           "tableFrom": "scorecard_drafts",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1819,18 +1825,18 @@
         "summary_proposals_summary_fk": {
           "name": "summary_proposals_summary_fk",
           "tableFrom": "summary_proposals",
+          "tableTo": "meeting_summaries",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "summary_id"
           ],
-          "tableTo": "meeting_summaries",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1987,18 +1993,18 @@
         "teams_fetches_interview_fk": {
           "name": "teams_fetches_interview_fk",
           "tableFrom": "teams_fetches",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2120,44 +2126,44 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "time_offers_interview_fk": {
           "name": "time_offers_interview_fk",
           "tableFrom": "time_offers",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "time_offers_id_key": {
           "name": "time_offers_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "time_offers_token_hash_key": {
           "name": "time_offers_token_hash_key",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2255,18 +2261,18 @@
         "transcript_lines_transcript_fk": {
           "name": "transcript_lines_transcript_fk",
           "tableFrom": "transcript_lines",
+          "tableTo": "transcripts",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "transcript_id"
           ],
-          "tableTo": "transcripts",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2390,10 +2396,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"interviews\".\"transcripts\".\"external_id\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "transcripts_interview_idx": {
           "name": "transcripts_interview_idx",
@@ -2418,9 +2424,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "transcripts_purge_idx": {
           "name": "transcripts_purge_idx",
@@ -2439,39 +2445,39 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"interviews\".\"transcripts\".\"purged_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "transcripts_interview_fk": {
           "name": "transcripts_interview_fk",
           "tableFrom": "transcripts",
+          "tableTo": "interview",
+          "schemaTo": "interviews",
           "columnsFrom": [
             "workspace_id",
             "interview_id"
           ],
-          "tableTo": "interview",
-          "schemaTo": "interviews",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "transcripts_workspace_id_key": {
           "name": "transcripts_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2499,10 +2505,10 @@
   "schemas": {
     "interviews": "interviews"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

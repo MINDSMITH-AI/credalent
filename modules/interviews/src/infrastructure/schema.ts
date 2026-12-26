@@ -19,7 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { AI_POLICIES, GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
 import { STATUSES } from '../domain/interview.ts';
-import { ANSWER_FORMATS, ATTEMPT_STATUSES } from '../domain/liveTask.ts';
+import { ANSWER_FORMATS, ATTEMPT_STATUSES, type OwnCode } from '../domain/liveTask.ts';
 import { OFFER_CHANNELS, OFFER_TIMES_MAX } from '../domain/offer.ts';
 import { MAX_ROUNDS, ROUND_FORMATS, type RoundPlan } from '../domain/roundPlan.ts';
 import { RECOMMENDATIONS, type ScorecardDraft } from '../domain/scorecard.ts';
@@ -564,6 +564,8 @@ export const liveTaskAttempt = interviews
       // AIV-P2-102: sent to the candidate's interview page, and a multiple-choice warm-up's options.
       sentToPage: boolean('sent_to_page').notNull().default(false),
       options: jsonb().$type<string[]>(),
+      // AIV-P2-103: the candidate's own lines the task asks about, copied from the stored evidence. Personal data.
+      code: jsonb().$type<OwnCode>(),
     },
     (t) => [
       unique('live_task_attempt_token_hash_key').on(t.tokenHash),

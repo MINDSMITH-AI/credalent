@@ -29,6 +29,7 @@ import type {
   AssistResult,
   LibraryTaskView,
   LiveTaskView,
+  OwnCodeFile,
   RevealedTask,
   SentTask,
   SaveToLibraryInput,
@@ -79,6 +80,7 @@ export type {
   AssistResult,
   LibraryTaskView,
   LiveTaskView,
+  OwnCodeFile,
   RevealedTask,
   SentTask,
   SaveToLibraryInput,
@@ -429,6 +431,12 @@ export interface InterviewsContract {
    * reaches (a job-scoped member: granted ones). Who as `revealLiveTask`.
    */
   listTaskLibrary(ctx: WorkspaceContext, interviewId: string): Promise<LibraryTaskView[]>;
+  /**
+   * The lines of the candidate's own files the evidence cites for the interview's competencies (AIV-P2-103), at most 200
+   * each, from repositories credited to them, with the question to ask. Send one with source `explain_own_code`; an
+   * evidence item that is not in this list is `task_not_found`. Who as `revealLiveTask`.
+   */
+  listOwnCode(ctx: WorkspaceContext, interviewId: string): Promise<OwnCodeFile[]>;
   /** Saves the guide's task on a competency of the interview to the library, with the preview's title, policy and minutes. */
   saveTaskToLibrary(ctx: WorkspaceContext, interviewId: string, input: SaveToLibraryInput): Promise<{ taskId: string }>;
   /** "Give 10 more minutes": the time box and the link move on together. `task_closed` once it takes no answers. */

@@ -12,6 +12,7 @@ const page: TaskPage = {
   title: 'Fix the decline mix',
   scenario: 'Synthetic scenario.',
   options: null,
+  code: null,
   aiPolicy: 'allowed_with_disclosure',
   minutes: 10,
   extraMinutes: 0,

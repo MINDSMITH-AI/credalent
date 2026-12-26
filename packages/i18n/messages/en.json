@@ -9342,6 +9342,11 @@
     "suggestedExtra": "Suggested time: {minutes} minutes (includes extra time)",
     "loading": "Opening the task…",
     "sentHeading": "Your interviewer sent a task",
+    "code": {
+      "lines": "{path} · lines {start}–{end}",
+      "line": "{path} · line {start}",
+      "optional": "Optional: you can explain it aloud in the call instead."
+    },
     "options": "Choose one answer",
     "warmUp": "A warm-up question. It is not counted in your assessment.",
     "timeLeft": "Time left",
@@ -9384,6 +9389,12 @@
     "pick": "Pick from library",
     "libraryTitle": "Library tasks for this interview",
     "libraryEmpty": "No library task matches the competencies of this interview yet.",
+    "ownCode": {
+      "title": "Explain your own code",
+      "listTitle": "The candidate’s own files their evidence cites",
+      "empty": "The evidence for this interview cites no lines from a repository credited to the candidate.",
+      "question": "Walk me through this code: what does it do, and why did you write it this way?"
+    },
     "useTask": "Use {title}",
     "previewTitle": "What the candidate will see",
     "titleLabel": "Task title",
@@ -9434,7 +9445,7 @@
       "no_task_consent": "The candidate did not agree to live tasks.",
       "page_not_open": "Send a task once the candidate has opened their interview page.",
       "warm_up_only": "Send a written task on this competency first. A warm-up is never its only task.",
-      "task_not_found": "This task is no longer in the guide or the library.",
+      "task_not_found": "This task is no longer in the guide, the library or the evidence.",
       "task_closed": "This task is no longer open.",
       "failed": "That did not work. Try again.",
       "variant_failed": "Could not make a variant. Use the original or try again.",

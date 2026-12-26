@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -14,11 +15,11 @@ import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/
 import type { IntakeContract } from '@credalent/intake';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type ScorecardDraft } from '@credalent/interviews';
-import { createInterviews } from '@credalent/interviews/composition';
+import { createInterviews, createPageTasks } from '@credalent/interviews/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
-import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -38,6 +39,7 @@ const FAISAL = id(0xa4); // a hiring owner with no grant on the job
 const RANIA = id(0xa5); // a recruiter, not an admin (AIV-P1-471)
 const NOW = new Date('2026-11-26T09:00:00.000Z');
 const NOTE = 'Walked through the 200-question set he built';
+const QUESTION = 'Why does the grader compare the answers this way?';
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -83,6 +85,9 @@ const wire = (apply: AssessmentContract['applyScoreChange'], clock = () => NOW) 
     // No questions were suggested for Daniel, so each competency shows the interviewer's own (apps/web reads the
     // assessment's stored set; the rebuild on it is unit-tested in modules/interviews).
     suggestedQuestions: async () => new Map(),
+    // The candidate's own cited lines (AIV-P2-103); the suggested question is unit-tested in apps/web.
+    ownCode: async (ctx, candidateId, jobId) =>
+      (await evidence.listCreditedCode(ctx, candidateId, jobId)).map((file) => ({ ...file, question: QUESTION })),
   });
 
 let next = 0x1000;
@@ -761,5 +766,170 @@ describe('Scenario: Only the interviewer, on a job they reach, submits', () => {
     const before = await written(d.candidateId, d.interviewId);
     await expect(submit(d.interviewId, previewId, AYESHA, w2)).rejects.toThrow('Interview not found');
     expect(await written(d.candidateId, d.interviewId)).toEqual(before);
+  });
+});
+
+// AIV-P2-103: the candidate explains lines of their own file that their evidence cites.
+const PATH = 'eval/grader.py';
+const CODE = Array.from({ length: 53 }, (_, i) => `synthetic_line_${40 + i} = True`).join('\n');
+/** A read repository and an AI reading of it citing `PATH` lines 40 to 92 (the ticket's range; the worker keeps 20). */
+const cited = async (workspaceId: string, candidateId: string, authored = 36) => {
+  const [sourceId, itemId] = [crypto.randomUUID(), crypto.randomUUID()];
+  const url = `https://github.com/daniel-credalent-example/eval-harness-${next++}`;
+  await admin.execute(sql`insert into evidence.source
+    (id, workspace_id, candidate_id, kind, label, url, captured_at, checked_at, check_method, synthetic, created_at)
+    values (${sourceId}, ${workspaceId}, ${candidateId}, 'repository', 'eval-harness', ${url}, now(), now(), 'Commit history', true, now())`);
+  await admin.execute(sql`insert into evidence.repository_read
+    (workspace_id, source_id, candidate_id, url, emails, status, total_commits, authored_commits, generated_only_commits, generated_checked)
+    values (${workspaceId}, ${sourceId}, ${candidateId}, ${url}, '{}', 'read', 40, ${authored}, 0, 0)`);
+  await admin.execute(sql`insert into evidence.item
+    (id, workspace_id, source_id, candidate_id, excerpt, provenance, strength, limit_statement, synthetic, created_at)
+    values (${itemId}, ${workspaceId}, ${sourceId}, ${candidateId}, 'Level 3 of 5, read from eval/grader.py lines 40–92',
+      'submitted', 'medium', 'An AI reading of the code, not a verified result.', true, now())`);
+  const findings = [
+    { anchorLevel: 3, observation: 'Grades answers', path: PATH, startLine: 40, endLine: 92, excerpt: CODE },
+  ];
+  await admin.execute(sql`insert into evidence.code_reading
+    (workspace_id, candidate_id, job_id, competency_id, source_id, status, commit_sha, level, purpose, "limit", findings,
+     files_read, files_eligible, item_id, updated_at)
+    values (${workspaceId}, ${candidateId}, ${sae}, ${RETRIEVAL}, ${sourceId}, 'read', 'a1b2c3d', 3, 'production',
+      'One file.', ${JSON.stringify(findings)}::jsonb, 1, 1, ${itemId}, now())`);
+  return itemId;
+};
+const started = async (over?: Parameters<typeof daniel>[0]) => {
+  const d = await daniel(over);
+  await as(LINA, w1, (ctx) => interviews.startInterview(ctx, d.interviewId));
+  return d;
+};
+/** The candidate's interview page: its link, their yes to live tasks, and its first ask, so a task may be sent to it. */
+const openPage = async (interviewId: string) => {
+  const token = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll('-', '').slice(0, 43);
+  await admin.execute(sql`insert into interviews.candidate_links
+    (id, workspace_id, interview_id, application_id, round, token_hash, created_at, expires_at)
+    select gen_random_uuid(), workspace_id, id, application_id, round, ${createHash('sha256').update(token).digest('hex')},
+      ${NOW.toISOString()}::timestamptz, ${NOW.toISOString()}::timestamptz + interval '1 day'
+    from interviews.interview where id = ${interviewId}`);
+  await admin.execute(sql`insert into interviews.candidate_consents
+    (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+    values (gen_random_uuid(), ${w1}, ${interviewId}, false, true, false, 'interview-consent@1', now())`);
+  const pages = createPageTasks({
+    db: app,
+    readJob: readJobAsSystem,
+    workspaceActive: workspaceActiveAsSystem,
+    now: () => NOW,
+  });
+  expect(await pages.pollTask(token)).toEqual({ page: null });
+  return { token, pages };
+};
+const explain = (interviewId: string, itemId: string, over: { question?: string; options?: string[] } = {}) =>
+  as(LINA, w1, (ctx) =>
+    interviews.sendLiveTask(ctx, interviewId, {
+      source: { kind: 'explain_own_code', itemId, finding: 0, question: over.question ?? QUESTION },
+      ...(over.options && { options: over.options }),
+      title: 'Explain your own code',
+      aiPolicy: 'not_allowed',
+      minutes: 5,
+    }),
+  );
+const offered = (interviewId: string, userId = LINA) =>
+  as(userId, w1, (ctx) => interviews.listOwnCode(ctx, interviewId));
+const sentOn = async (interviewId: string) =>
+  admin.execute<{ id: string; code: { itemId: string; excerpt: string } | null }>(
+    sql`select id, code from interviews.live_task_attempt where interview_id = ${interviewId}`,
+  );
+
+describe('Explain your own code (AIV-P2-103)', () => {
+  it('Scenario: Send a file from the candidate’s own evidence, and the explanation is linked to the exact code, at most Medium', async () => {
+    const d = await started();
+    const itemId = await cited(w1, d.candidateId);
+    expect(await offered(d.interviewId)).toEqual([
+      {
+        itemId,
+        finding: 0,
+        competencyId: RETRIEVAL,
+        path: PATH,
+        startLine: 40,
+        endLine: 92,
+        excerpt: CODE,
+        question: QUESTION,
+      },
+    ]);
+    const { token, pages } = await openPage(d.interviewId);
+    const { attemptId } = await explain(d.interviewId, itemId);
+    // SAFETY: mutation check: pageOf returned attempt.code as stored (before the time box, with its item id) -> this test failed
+    expect((await pages.pollTask(token))?.page?.code).toBeNull();
+    const page = await pages.startTask(token);
+    expect(page).toMatchObject({ scenario: QUESTION, options: null });
+    expect(page?.code).toEqual({ path: PATH, startLine: 40, endLine: 92, excerpt: CODE });
+    expect(JSON.stringify(page)).not.toMatch(/github|eval-harness|credalent-example/i);
+    expect(JSON.stringify(page)).not.toContain(itemId);
+    // The answer box is optional: nothing written still counts as explained in the call.
+    expect(await pages.saveAnswer(token, { answer: '', format: 'text', disclosure: '' }, true)).toBe('sent');
+    expect(await sentOn(d.interviewId)).toMatchObject([{ id: attemptId, code: { itemId, excerpt: CODE } }]);
+    const [view] = await as(LINA, w1, (ctx) => interviews.getLiveTasks(ctx, d.interviewId));
+    expect(view?.code).toEqual({ path: PATH, startLine: 40, endLine: 92 });
+
+    await submit(d.interviewId, await prepared(d.interviewId, rated()));
+    const items = await admin.execute<{ excerpt: string; strength: string; provenance: string }>(sql`
+      select i.excerpt, i.strength, i.provenance from evidence.item i join evidence.source s on s.id = i.source_id
+       where s.candidate_id = ${d.candidateId} and s.kind = 'interview_note'`);
+    // One note, the interviewer's word: Medium, never "Independently corroborated", and no code in its text.
+    expect(items).toMatchObject([{ strength: 'medium', provenance: 'submitted' }]);
+    expect(items[0]?.excerpt).toContain("About the candidate's own code: eval/grader.py, lines 40–92.");
+    expect(items[0]?.excerpt).not.toContain('synthetic_line_');
+  });
+
+  // SAFETY: mutation check: dropped the 'unmatched' check from creditedCode -> this test failed (the file was offered)
+  it('Scenario: Only credited files are offered: none of an unmatched repository, nor for a competency not in the interview', async () => {
+    const d = await started();
+    const itemId = await cited(w1, d.candidateId, 0);
+    await openPage(d.interviewId);
+    expect(await offered(d.interviewId)).toEqual([]);
+    await expect(explain(d.interviewId, itemId)).rejects.toMatchObject({ code: 'task_not_found' });
+    const cost = await started({ competencyIds: [COST] });
+    await cited(w1, cost.candidateId);
+    expect(await offered(cost.interviewId)).toEqual([]);
+    expect(await sentOn(d.interviewId)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: dropped the candidate filter from the code readings and the repository reads (every candidate
+  // on the job listed) -> this test failed (the other candidate's file was sent)
+  it('Scenario: Another candidate’s file is refused, and no attempt is stored', async () => {
+    const d = await started();
+    await cited(w1, d.candidateId);
+    const other = await started();
+    const theirs = await cited(w1, other.candidateId);
+    await openPage(d.interviewId);
+    await expect(explain(d.interviewId, theirs)).rejects.toMatchObject({ code: 'task_not_found' });
+    expect(await sentOn(d.interviewId)).toEqual([]);
+  });
+
+  it('another workspace’s file is refused, and with the repository filter removed row-level security alone hides it', async () => {
+    const d = await started();
+    const theirs = await cited(w2, d.candidateId);
+    await openPage(d.interviewId);
+    await expect(explain(d.interviewId, theirs)).rejects.toMatchObject({ code: 'task_not_found' });
+    expect(await sentOn(d.interviewId)).toEqual([]);
+    const seen = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, (tx) =>
+        tx.execute(sql`select 1 from evidence.code_reading where item_id = ${theirs}`),
+      );
+    expect(await seen(w1)).toHaveLength(0);
+    expect(await seen(w2)).toHaveLength(1);
+  });
+
+  it('a question that changed since the preview, or a multiple-choice warm-up, is refused, and no attempt is stored', async () => {
+    const d = await started();
+    const itemId = await cited(w1, d.candidateId);
+    await openPage(d.interviewId);
+    for (const over of [{ question: 'An older question?' }, { options: ['Yes', 'No'] }])
+      await expect(explain(d.interviewId, itemId, over)).rejects.toMatchObject({ code: 'task_not_found' });
+    expect(await sentOn(d.interviewId)).toEqual([]);
+  });
+
+  it('only who holds the scorecard reads the files', async () => {
+    const d = await started();
+    await cited(w1, d.candidateId);
+    await expect(offered(d.interviewId, NOOR)).rejects.toBeInstanceOf(ForbiddenError);
   });
 });

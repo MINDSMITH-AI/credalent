@@ -1,5 +1,5 @@
 {
-  "id": "a9941296-2f65-4a06-a0ec-9b534df7c477",
+  "id": "da79b2d5-5014-4d9b-95aa-7acf2351d747",
   "prevId": "7d7cc3cc-2a93-4ed6-8cec-f844c2db0ae2",
   "version": "7",
   "dialect": "postgresql",
@@ -781,6 +781,12 @@
         },
         "options": {
           "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "code": {
+          "name": "code",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1953,84 +1959,6 @@
       "checkConstraints": {},
       "isRLSEnabled": true
     },
-    "interviews.teams_fetches": {
-      "name": "teams_fetches",
-      "schema": "interviews",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "interview_id": {
-          "name": "interview_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "teams_fetches_interview_fk": {
-          "name": "teams_fetches_interview_fk",
-          "tableFrom": "teams_fetches",
-          "tableTo": "interview",
-          "schemaTo": "interviews",
-          "columnsFrom": [
-            "workspace_id",
-            "interview_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "teams_fetches_workspace_id_interview_id_pk": {
-          "name": "teams_fetches_workspace_id_interview_id_pk",
-          "columns": [
-            "workspace_id",
-            "interview_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {
-        "teams_fetches_tenant_isolation": {
-          "name": "teams_fetches_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"interviews\".\"teams_fetches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"interviews\".\"teams_fetches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "teams_fetches_status_check": {
-          "name": "teams_fetches_status_check",
-          "value": "\"interviews\".\"teams_fetches\".\"status\" in ('waiting', 'received', 'no_consent', 'not_allowed', 'no_transcript', 'access_removed', 'not_shared', 'expired', 'too_long', 'failed')"
-        }
-      },
-      "isRLSEnabled": true
-    },
     "interviews.time_offers": {
       "name": "time_offers",
       "schema": "interviews",
@@ -2237,12 +2165,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "speaker": {
-          "name": "speaker",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "text": {
           "name": "text",
           "type": "text",
@@ -2335,12 +2257,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -2367,34 +2283,6 @@
         }
       },
       "indexes": {
-        "transcripts_external_key": {
-          "name": "transcripts_external_key",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "interview_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "external_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"interviews\".\"transcripts\".\"external_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "transcripts_interview_idx": {
           "name": "transcripts_interview_idx",
           "columns": [
