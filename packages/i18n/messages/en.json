@@ -4501,7 +4501,8 @@
         "held": "Held",
         "sending": "Sending",
         "sent": "Sent",
-        "ended": "Ended"
+        "ended": "Ended",
+        "gave_up": "Gave up"
       },
       "detail": "{body} Shown in: {where}. To: {to}. {scope}.",
       "edit": "Edit",
@@ -4520,7 +4521,8 @@
         "observed": "Observed",
         "notAvailable": "Not yet available",
         "percent": "{value, number, percent}",
-        "tooFew": "Too few to show"
+        "tooFew": "Too few to show",
+        "smallLeftOut": "Seen and led to action count messages that reached 5 people or more."
       },
       "kind": {
         "good_to_know": "Good to know",
@@ -4609,7 +4611,8 @@
         "confirmLater": "Plan this for {at, date, fullDate}, {at, time, clock} {zone}?",
         "candidatesUnavailable": "{role}: not available yet. A send to them cannot be counted or agreed by a second person until that is built.",
         "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
-        "emailReason": "You get this because you use Credalent. Change what we send you."
+        "emailReason": "You get this because you use Credalent. Change what we send you.",
+        "brand": "Credalent"
       },
       "rules": {
         "title": "Automatic notifications",
@@ -4625,7 +4628,6 @@
           "tell": "Tell",
           "kind": "Kind",
           "limit": "So it is not too much",
-          "words": "Words",
           "on": "On"
         },
         "edit": "Edit text",
@@ -4736,7 +4738,7 @@
       "tooFew": "Too few to show",
       "seenBar": "Seen",
       "audience": "{roles} · {scope}",
-      "heldNote": "A held message has grown past 500 people, so it was not sent. Change who it is for, or end it.",
+      "heldNote": "A held message would pass 500 people, so it is not being sent. Change who it is for, or end it.",
       "kindNote": {
         "good_to_know": "Waits until they look.",
         "needs_you": "Email at 09:00 if not seen.",

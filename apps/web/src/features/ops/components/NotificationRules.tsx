@@ -73,16 +73,25 @@ function On({ row }: { row: Row }) {
   );
 }
 
+function Actions({ row }: { row: Row }) {
+  return (
+    <span className="flex items-center justify-end gap-4">
+      <Words row={row} />
+      <On row={row} />
+    </span>
+  );
+}
+
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & {
-  id: 'when' | 'tell' | 'kind' | 'limit' | 'words' | 'on';
+  id: 'when' | 'tell' | 'kind' | 'limit' | 'on';
 })[] = [
   { id: 'when', cell: (row) => <Name row={row} /> },
   { id: 'tell', nowrap: true, cell: (row) => <Tell row={row} /> },
   { id: 'kind', nowrap: true, cell: (row) => <Kind row={row} /> },
   { id: 'limit', cell: (row) => <Limit row={row} /> },
-  { id: 'words', nowrap: true, cell: (row) => <Words row={row} /> },
-  { id: 'on', nowrap: true, actions: true, cell: (row) => <On row={row} /> },
+  // "Edit text" and the switch share the last column, as drawn.
+  { id: 'on', nowrap: true, actions: true, cell: (row) => <Actions row={row} /> },
 ];
 
 type Props = { rules: RuleRowView[]; mayChange: boolean; actions: RulesActions };

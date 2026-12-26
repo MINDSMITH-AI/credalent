@@ -29,6 +29,7 @@ import {
   type MemberTemplate,
   type NotificationFeed,
   type QueueEmailInput,
+  statusOf as messageStatus,
 } from '@credalent/notifications';
 import {
   createEmailHandler,
@@ -1643,8 +1644,6 @@ describe('operator messages', () => {
     };
     // Counting for the limit fails too, for the first message only.
     expect(await fanOut(failing)).toEqual({ sent: 0, failed: 1 });
-    await admin.execute(sql`insert into notifications.broadcast_recipient (broadcast_id, user_id)
-      values (${first}, ${randomUUID()})`);
     const second = await operator().messages.create(PIA, message({ title: 'Second' }));
     let calls = 0;
     expect(
@@ -1679,6 +1678,61 @@ describe('operator messages', () => {
       await admin.execute(sql`delete from workspaces.member
         where user_id::text like '0190d4a2-0000-7000-8000-5%'`);
       clock = new Date('2026-11-16T06:00:00.000Z');
+    }
+  });
+
+  // SAFETY: mutation check: removed the hold in deliver -> this test failed
+  it('a workspace the count could not read cannot take it past 500', async () => {
+    const id = await operator().messages.create(PIA, message({ roles: ['recruiter'] }));
+    await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+      select ${ws}, ('0190d4a2-0000-7000-8000-5' || lpad(n::text, 11, '0'))::uuid, 'recruiter', 'active'
+      from generate_series(1, 501) as n`);
+    try {
+      const reads = messageReads();
+      let calls = 0;
+      const flaky = {
+        ...reads,
+        members: (async (tx, workspaceId, roles) => {
+          if (workspaceId === ws && ++calls === 1) throw new Error('Synthetic failure');
+          return reads.members(tx, workspaceId, roles);
+        }) as typeof reads.members,
+      };
+      expect(await fanOut(flaky)).toEqual({ sent: 0, failed: 0 });
+      expect(await told2()).toBe(0);
+      const { rows: all, held } = await operator().messages.list();
+      expect([held, all.map((b) => [b.id, b.heldAt !== null, b.finishedAt])]).toEqual([true, [[id, true, null]]]);
+    } finally {
+      await admin.execute(sql`delete from workspaces.member where user_id::text like '0190d4a2-0000-7000-8000-5%'`);
+    }
+  });
+
+  // SAFETY: mutation check: removed the give-up update -> this test failed
+  it('a message unfinished for 90 days is given up, never sent again, and only then forgets who was told', async () => {
+    const id = await operator().messages.create(PIA, message());
+    const reads = messageReads();
+    const failing = {
+      ...reads,
+      members: (async (tx, workspaceId, roles) => {
+        if (workspaceId === other) throw new Error('Synthetic failure');
+        return reads.members(tx, workspaceId, roles);
+      }) as typeof reads.members,
+    };
+    await fanOut(failing);
+    const later = new Date(clock.getTime() + 91 * 86_400_000);
+    const purge = () => createNotificationPurge({ db: app, workspaceIds: async () => [], now: () => later })();
+    // Still going: who it has told is kept.
+    await purge();
+    expect(await recipientCount()).toBeGreaterThan(0);
+    const start = clock;
+    clock = later;
+    try {
+      expect(await fanOut()).toEqual({ sent: 0, failed: 0 });
+      const found = await operator().messages.get(id);
+      expect(found && messageStatus(found, clock)).toBe('gave_up');
+      await purge();
+      expect(await recipientCount()).toBe(0);
+    } finally {
+      clock = start;
     }
   });
 
@@ -1764,7 +1818,10 @@ describe('operator messages', () => {
       seenCount: 2,
       pressedCount: 1,
     });
-    expect(await operator().messages.week()).toEqual({ messages: 1, sent: people, seen: 2, pressed: 1 });
+    // Under five people: its figures are in no total, so they cannot be worked out from it.
+    expect(await operator().messages.week()).toEqual({ messages: 1, sent: people, counted: 0, seen: 0, pressed: 0 });
+    await admin.execute(sql`update notifications.broadcast set sent_count = 5 where id = ${id}`);
+    expect(await operator().messages.week()).toMatchObject({ counted: 5, seen: 2, pressed: 1 });
     expect((await operator().messages.list({ filter: 'live' })).total).toBe(1);
     // Counts only: no member's id leaves through the console's reads (ADR-028).
     expect(JSON.stringify(await operator().messages.list())).not.toContain(LAYLA);

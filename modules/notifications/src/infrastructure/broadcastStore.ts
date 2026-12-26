@@ -1,6 +1,6 @@
 // The platform rows of operator messages and automatic rules, over any transaction (they have no row-level security).
 import type { Tx } from '@credalent/db';
-import { eq, inArray, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import type { RuleKey } from '../domain/rules.ts';
 import { broadcast, broadcastRecipient, rule, wording } from './schema.ts';
 
@@ -50,11 +50,13 @@ export async function countUp(tx: Tx, column: 'seenCount' | 'pressedCount', ids:
 
 /** Drops who was told for every message that went before `before`. */
 export const forgetRecipients = (tx: Tx, before: Date) =>
-  tx
-    .delete(broadcastRecipient)
-    .where(
-      inArray(
-        broadcastRecipient.broadcastId,
-        tx.select({ id: broadcast.id }).from(broadcast).where(lt(broadcast.sendAt, before)),
-      ),
-    );
+  tx.delete(broadcastRecipient).where(
+    inArray(
+      broadcastRecipient.broadcastId,
+      // Only a message that can send no more: one still going keeps who it has told.
+      tx
+        .select({ id: broadcast.id })
+        .from(broadcast)
+        .where(and(lt(broadcast.sendAt, before), or(isNotNull(broadcast.finishedAt), isNotNull(broadcast.endedAt)))),
+    ),
+  );

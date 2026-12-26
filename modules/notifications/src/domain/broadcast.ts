@@ -2,6 +2,7 @@
 // Pure. The words are operator text: never in a log, telemetry or URL.
 import { z } from 'zod';
 import { NOTIFICATION_KINDS } from './inbox.ts';
+import { daysBefore, KEPT_DAYS } from './inbox.ts';
 
 export const AUDIENCE_ROLES = ['admin', 'recruiter', 'hiring_owner', 'candidate'] as const;
 export type AudienceRole = (typeof AUDIENCE_ROLES)[number];
@@ -104,12 +105,13 @@ export function assertSendable(recipients: number): void {
   if (recipients > SECOND_PERSON_OVER) throw new BroadcastError('needs_second_person');
 }
 
-export type BroadcastStatus = 'planned' | 'held' | 'sending' | 'sent' | 'ended';
+export type BroadcastStatus = 'planned' | 'held' | 'sending' | 'sent' | 'ended' | 'gave_up';
 export const statusOf = (
   b: { sendAt: Date; startedAt: Date | null; finishedAt: Date | null; endedAt: Date | null; heldAt: Date | null },
   now: Date,
 ): BroadcastStatus => {
-  if (b.endedAt) return 'ended';
+  // The worker ends what it could not finish in the days a notification is kept.
+  if (b.endedAt) return !b.finishedAt && b.sendAt <= daysBefore(b.endedAt, KEPT_DAYS) ? 'gave_up' : 'ended';
   if (b.finishedAt) return 'sent';
   if (b.heldAt) return 'held';
   return b.startedAt || b.sendAt <= now ? 'sending' : 'planned';

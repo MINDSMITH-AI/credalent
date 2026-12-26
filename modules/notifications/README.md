@@ -36,10 +36,10 @@ The only place that sends email (AIV-P0-017). Candidates are contacted only when
 ## Operator messages and automatic rules (AIV-P2-190 to AIV-P2-192)
 
 - `createMessageConsole` (the operator console) and `createMessageSweep` (the worker) over the platform tables `broadcast`, `broadcast_recipient`, `rule` and `wording`: platform text, audience choices and counts, never a tenant's data.
-- The fan-out tells each person once, however many workspaces they are in: the recipient row is written in the transaction that writes their notification, so a retry or a crash never doubles. `broadcast_recipient` holds ids only, never leaves through a read, and goes with the notifications' 90 days.
-- One operator may reach 500 people (`SECOND_PERSON_OVER`), counted once each; a planned message that has grown past it is held. Candidates cannot be picked (`CANDIDATES_OPEN`, #1950).
+- The fan-out tells each person once, however many workspaces they are in, with the row in the first workspace delivered (someone in two sees it only there, a `shortcut:`): the recipient row is written in the transaction that writes their notification, so a retry or a crash never doubles. `broadcast_recipient` holds ids only, never leaves through a read, and goes with the notifications' 90 days.
+- One operator may reach 500 people (`SECOND_PERSON_OVER`), counted once each; a planned message that has grown past it is held, also part way, when a workspace the first count could not read would take it past. One unfinished after 90 days is given up and shown as "Gave up". The week's seen and pressed count only messages that reached 5 or more. Candidates cannot be picked (`CANDIDATES_OPEN`, #1950).
 - A message ended stops the rest of the fan-out and takes away what nobody has read; an email already queued cannot be recalled. "Act now" is shown and emailed whatever the member turned off.
-- A rule turned off stores and emails nothing new; turned on again it sends no backlog. Security, support and returned-email rules are locked. Changing one needs `news.act_now`.
+- A rule turned off stores and emails nothing new; turned on again it sends no backlog. A candidate's list gains nothing dated before it was turned on again; what still waits for them is listed. Security, support and returned-email rules are locked. Changing one needs `news.act_now`.
 
 ## A candidate's notifications (AIV-P2-193)
 

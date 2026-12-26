@@ -4,7 +4,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
-import { and, count, desc, eq, gt, gte, isNotNull, isNull, lte, or, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lte, or, sql, sum } from 'drizzle-orm';
 import {
   assertAudience,
   assertSendable,
@@ -13,11 +13,13 @@ import {
   rolesReached,
   sendTime,
   SECOND_PERSON_OVER,
+  SMALL_AUDIENCE,
   statusOf,
   type Audience,
   type AudienceRole,
   type ComposeInput,
 } from '../domain/broadcast.ts';
+import { daysBefore, KEPT_DAYS } from '../domain/inbox.ts';
 import { RULE_KEYS, ruleAt, RuleError, ruleChangeSchema, wordsProblem, type RuleKey } from '../domain/rules.ts';
 import { readWords } from '../infrastructure/broadcastStore.ts';
 import { notificationStore } from '../infrastructure/inboxStore.ts';
@@ -52,14 +54,27 @@ async function targets(reads: BroadcastReads, { scope, problemId, workspaceIds }
   return [...new Set(workspaceIds)].filter((id) => known.has(id));
 }
 
-/** How many people it reaches: a member of two workspaces is one. */
-async function recipients(reads: BroadcastReads, audience: Audience): Promise<number> {
+/**
+ * How many people it reaches: a member of two workspaces is one. With `unread`, a workspace that cannot be read is
+ * reported there and left out of the count instead of failing it.
+ */
+async function recipients(
+  reads: BroadcastReads,
+  audience: Audience,
+  unread?: (workspaceId: string, error: unknown) => void,
+): Promise<number> {
   const forMembers = memberRoles(rolesReached(audience));
   if (!forMembers.length) return 0;
   const people = new Set<string>();
-  for (const workspaceId of await targets(reads, audience))
-    for (const member of await reads.inWorkspace(workspaceId, (tx) => reads.members(tx, workspaceId, forMembers)))
-      people.add(member.userId);
+  for (const workspaceId of await targets(reads, audience)) {
+    try {
+      const members = await reads.inWorkspace(workspaceId, (tx) => reads.members(tx, workspaceId, forMembers));
+      for (const member of members) people.add(member.userId);
+    } catch (error) {
+      if (!unread) throw error;
+      unread(workspaceId, error);
+    }
+  }
   return people.size;
 }
 
@@ -199,20 +214,30 @@ export function broadcastConsole(ports: {
           .orderBy(desc(broadcast.sendAt), desc(broadcast.id))
           .offset((page - 1) * LIST_PAGE_SIZE)
           .limit(LIST_PAGE_SIZE);
-        return { rows, total: total?.n ?? 0 };
+        // Said on every page, wherever the held row is.
+        const [held] = await tx
+          .select({ n: count() })
+          .from(broadcast)
+          .where(and(isNotNull(broadcast.heldAt), isNull(broadcast.endedAt)));
+        return { rows, total: total?.n ?? 0, held: (held?.n ?? 0) > 0 };
       });
     },
 
-    /** The last seven days of hand-written messages. */
+    /**
+     * The last seven days of hand-written messages. Seen and pressed count only those told to `SMALL_AUDIENCE` or more
+     * (`counted` people), so a smaller one's figures cannot be worked out from the total.
+     */
     async week() {
       const at = now();
+      const enough = gte(broadcast.sentCount, SMALL_AUDIENCE);
       const [found] = await inTx((tx) =>
         tx
           .select({
             messages: count(),
             sent: sum(broadcast.sentCount).mapWith(Number),
-            seen: sum(broadcast.seenCount).mapWith(Number),
-            pressed: sum(broadcast.pressedCount).mapWith(Number),
+            counted: sql<number>`coalesce(sum(${broadcast.sentCount}) filter (where ${enough}), 0)`.mapWith(Number),
+            seen: sql<number>`coalesce(sum(${broadcast.seenCount}) filter (where ${enough}), 0)`.mapWith(Number),
+            pressed: sql<number>`coalesce(sum(${broadcast.pressedCount}) filter (where ${enough}), 0)`.mapWith(Number),
           })
           .from(broadcast)
           .where(and(gte(broadcast.sendAt, new Date(at.getTime() - 7 * 86_400_000)), lte(broadcast.sendAt, at))),
@@ -220,6 +245,7 @@ export function broadcastConsole(ports: {
       return {
         messages: found?.messages ?? 0,
         sent: found?.sent ?? 0,
+        counted: found?.counted ?? 0,
         seen: found?.seen ?? 0,
         pressed: found?.pressed ?? 0,
       };
@@ -233,6 +259,13 @@ export function broadcastConsole(ports: {
  * that fails leaves the message unfinished and is tried again without holding back the rest or the other messages; one
  * ended on the way stops the rest.
  */
+/** Stops it before the next person: past what one operator may send. */
+const hold = (tx: Tx, id: string, at: Date) =>
+  tx.update(broadcast).set({ heldAt: at, startedAt: null }).where(eq(broadcast.id, id));
+
+const logUnreached = (message: string) => (workspaceId: string, error: unknown) =>
+  log.warn({ area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name }, message);
+
 export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; reads: BroadcastReads; now(): Date }) {
   async function deliver(id: string, workspaceId: string): Promise<boolean> {
     return reads.inWorkspace(workspaceId, async (tx) => {
@@ -243,6 +276,22 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
       // In one order, so two writers never wait on each other in a circle.
       const userIds = [...new Set(members.map((m) => m.userId))].toSorted();
       if (!userIds.length) return true;
+      // Counted again with who was really told: a workspace the first count could not read must not take it past 500.
+      const [told] = await tx
+        .select({ n: count() })
+        .from(broadcastRecipient)
+        .where(eq(broadcastRecipient.broadcastId, id));
+      const known = await tx
+        .select({ n: count() })
+        .from(broadcastRecipient)
+        .where(and(eq(broadcastRecipient.broadcastId, id), inArray(broadcastRecipient.userId, userIds)));
+      // SAFETY: mutation check: removed this hold -> "a workspace the count could not read cannot take it past 500" failed
+      if ((told?.n ?? 0) + userIds.length - (known[0]?.n ?? 0) > SECOND_PERSON_OVER) {
+        await hold(tx, id, now());
+        return false;
+      }
+      // shortcut: once per person, with the row in the first workspace delivered, so someone in two sees it only there;
+      // when a member asks for it in both, keep one recipient row and add a notification per workspace.
       const unTold = await tx
         .insert(broadcastRecipient)
         .values(userIds.map((userId) => ({ broadcastId: id, userId })))
@@ -270,8 +319,9 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
       tx.select().from(broadcastRecipient).where(eq(broadcastRecipient.broadcastId, b.id)).limit(1),
     );
     // SAFETY: mutation check: returned false -> "a planned send that has grown past 500 is held" failed
-    if (first || (await recipients(reads, b)) <= SECOND_PERSON_OVER) return false;
-    await inTx((tx) => tx.update(broadcast).set({ heldAt: now(), startedAt: null }).where(eq(broadcast.id, b.id)));
+    if (first || (await recipients(reads, b, logUnreached('workspace not counted'))) <= SECOND_PERSON_OVER)
+      return false;
+    await inTx((tx) => hold(tx, b.id, now()));
     return true;
   }
 
@@ -303,20 +353,38 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
         if (!(await deliver(id, workspaceId))) break;
       } catch (error) {
         failed++;
-        log.warn(
-          { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
-          'message not delivered to a workspace',
-        );
+        logUnreached('message not delivered to a workspace')(workspaceId, error);
       }
     }
     swept.failed += failed;
     if (failed) return;
-    await inTx((tx) => tx.update(broadcast).set({ finishedAt: now() }).where(eq(broadcast.id, id)));
-    swept.sent++;
+    // Not where it stopped part way: held or ended.
+    const done = await inTx((tx) =>
+      tx
+        .update(broadcast)
+        .set({ finishedAt: now() })
+        .where(and(eq(broadcast.id, id), isNull(broadcast.heldAt), isNull(broadcast.endedAt)))
+        .returning({ id: broadcast.id }),
+    );
+    swept.sent += done.length;
   }
 
   return async function sweep(): Promise<{ sent: number; failed: number }> {
     const swept = { sent: 0, failed: 0 };
+    // Unfinished this long, held included, it is given up: who was told is forgotten from then, and nobody is told twice.
+    // SAFETY: mutation check: removed this update -> "a message unfinished for 90 days is given up, never sent again" failed
+    await inTx((tx) =>
+      tx
+        .update(broadcast)
+        .set({ endedAt: now() })
+        .where(
+          and(
+            isNull(broadcast.finishedAt),
+            isNull(broadcast.endedAt),
+            lte(broadcast.sendAt, daysBefore(now(), KEPT_DAYS)),
+          ),
+        ),
+    );
     const due = await inTx((tx) =>
       tx
         .select({ id: broadcast.id })

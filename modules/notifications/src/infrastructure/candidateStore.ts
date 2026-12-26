@@ -28,7 +28,7 @@ export function candidateStore(tx: Tx): CandidateStore {
     },
     async rule(subject) {
       const key = ruleOfCandidate(subject);
-      return key ? readRule(tx, key) : { enabled: true, wordingId: null };
+      return key ? readRule(tx, key) : { enabled: true, wordingId: null, enabledAt: null };
     },
     async insert(accountId, { key, subject, kind, applicationId, refId, version }, at, wordingId) {
       await tx.insert(candidateInboxIndex).values({ accountId }).onConflictDoNothing();

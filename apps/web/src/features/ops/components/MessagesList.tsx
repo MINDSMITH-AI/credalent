@@ -23,7 +23,18 @@ import {
   type ChipTone,
   type DataTableColumn,
 } from '@credalent/ui';
-import { Bell, Check, CircleStop, Clock, Mail, PanelTop, PauseCircle, Send, type LucideIcon } from 'lucide-react';
+import {
+  Bell,
+  Check,
+  CircleStop,
+  Clock,
+  Mail,
+  PanelTop,
+  PauseCircle,
+  Send,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
@@ -41,7 +52,7 @@ const PAGE = 10;
 function Figures({ week }: { week: MessagesView['week'] }) {
   const t = useTranslations('ops.messages.figures');
   const share = (part: number | null) =>
-    week.sent && part !== null ? t('percent', { value: part / week.sent }) : null;
+    week.counted && part !== null ? t('percent', { value: part / week.counted }) : null;
   const figures = [
     ['sent', week.messages ? t('sentValue', { people: week.sent, messages: week.messages }) : null],
     ['seen', share(week.seen)],
@@ -51,25 +62,28 @@ function Figures({ week }: { week: MessagesView['week'] }) {
   // A share of fewer than five people would point at them.
   const withheld = (id: string) => (id === 'seen' || id === 'action') && week.sent > 0 && week.seen === null;
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {figures.map(([id, value]) => (
-        <li key={id}>
-          <Card>
-            <p className="text-meta text-text-2">{t(id)}</p>
-            <div className="flex flex-col gap-1">
-              {value === null ? (
-                <ValueBasis basis="not-available" label={t(withheld(id) ? 'tooFew' : 'notAvailable')} />
-              ) : (
-                <>
-                  <span className="text-section font-bold text-text">{value}</span>
-                  <ValueBasis basis="observed" label={t('observed')} />
-                </>
-              )}
-            </div>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-2">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {figures.map(([id, value]) => (
+          <li key={id}>
+            <Card>
+              <p className="text-meta text-text-2">{t(id)}</p>
+              <div className="flex flex-col gap-1">
+                {value === null ? (
+                  <ValueBasis basis="not-available" label={t(withheld(id) ? 'tooFew' : 'notAvailable')} />
+                ) : (
+                  <>
+                    <span className="text-section font-bold text-text">{value}</span>
+                    <ValueBasis basis="observed" label={t('observed')} />
+                  </>
+                )}
+              </div>
+            </Card>
+          </li>
+        ))}
+      </ul>
+      <p className="text-meta text-text-2">{t('smallLeftOut')}</p>
+    </div>
   );
 }
 
@@ -81,6 +95,7 @@ const STATES: Record<MessageRowView['status'], [LucideIcon, ChipTone]> = {
   sending: [Send, 'info'],
   sent: [Check, 'ok'],
   ended: [CircleStop, 'neutral'],
+  gave_up: [TriangleAlert, 'err'],
 };
 
 function Result({ row }: { row: Row }) {
@@ -120,12 +135,12 @@ function RowActions({ row }: { row: Row }) {
           {t('edit')}
         </Link>
       )}
-      {row.status !== 'ended' && (
+      {row.status !== 'ended' && row.status !== 'gave_up' && (
         <Button variant="secondary" aria-label={t('endNamed', { title: row.title })} onClick={() => row.onEnd(row)}>
           {t('end')}
         </Button>
       )}
-      {(row.status === 'sent' || row.status === 'ended') && (
+      {['sent', 'ended', 'gave_up'].includes(row.status) && (
         <Link href={composeHref('from', row.id) as Route} className={buttonClassName('secondary')}>
           {t('again')}
         </Link>
@@ -195,7 +210,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
   const t = useTranslations('ops.messages');
   const tp = useTranslations('pager');
   const tc = useTranslations('tableCards');
-  const { rows, filter, page, total, week } = view;
+  const { rows, filter, page, total, week, held } = view;
   const pages = Math.ceil(total / PAGE);
 
   const columns: DataTableColumn<Row>[] = cells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`) }));
@@ -203,7 +218,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
   return (
     <div className="flex flex-col gap-5">
       <Figures week={week} />
-      {rows.some((row) => row.status === 'held') && <Note tone="warn" lead={t('heldNote')} />}
+      {held && <Note tone="warn" lead={t('heldNote')} />}
       {actions.error && <Note as="output" tone="err" lead={t(`errors.${actions.error}`)} />}
       <FilterTabs
         label={t('filterLabel')}

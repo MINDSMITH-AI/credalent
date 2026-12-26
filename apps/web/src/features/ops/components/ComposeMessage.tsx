@@ -23,6 +23,7 @@ import {
 } from '@credalent/notifications';
 import {
   Button,
+  buttonClassName,
   Card,
   CardRadioGroup,
   Checkbox,
@@ -34,7 +35,9 @@ import {
   SegmentedControl,
   Select,
   Textarea,
+  Tile,
 } from '@credalent/ui';
+import { Bell, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 import { needsSecondPerson, type ComposeFacts, type ComposeView } from '../domain/messages.ts';
 
@@ -331,6 +334,38 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
 }
 
 /** What they will see: the bell, the banner for "act now", and the email where the kind has one. */
+/** The bell's own panel, drawn: the header with its count, the row's tile and "Now", and the button (not one here). */
+function BellPreview({ title, body, button }: { title: string; body: string; button: string }) {
+  const t = useTranslations('ops.messages.compose');
+  return (
+    <section aria-label={t('place.bell')} className="flex flex-col gap-2">
+      <h3 className="text-meta font-bold text-text-2">{t('place.bell')}</h3>
+      <div className="overflow-hidden rounded-control border border-border bg-surface">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+          <b className="flex-1 text-body text-text">{t('brand')}</b>
+          <span aria-hidden="true" className="relative p-1.5">
+            <Bell className="size-5 text-text" />
+            <span className="absolute end-0 top-0 grid size-4.5 place-items-center rounded-full bg-err-text text-meta font-bold text-surface">
+              {1}
+            </span>
+          </span>
+        </div>
+        <div className="flex items-start gap-3 bg-brand-subtle p-4">
+          <Tile className="bg-surface">
+            <Megaphone className="size-4.5" />
+          </Tile>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+            <p className="text-body font-bold break-words text-text">{title}</p>
+            <p className="text-body break-words text-text-2">{body}</p>
+            <span className={buttonClassName('primary')}>{button}</span>
+          </div>
+          <span className="text-meta text-text-2">{t('now')}</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function Preview({ view }: { view: ComposeView }) {
   const t = useTranslations('ops.messages.compose');
   const { kind, title, body, button } = view.form;
@@ -347,7 +382,8 @@ function Preview({ view }: { view: ComposeView }) {
   return (
     <Card as="aside" level={2} title={t('preview')}>
       <div className="flex flex-col gap-3">
-        {places.map((place) => (
+        {places.includes('bell') && <BellPreview {...shown} />}
+        {places.slice(1).map((place) => (
           <section key={place} aria-label={t(`place.${place}`)} className="rounded-control border border-border p-3">
             <h3 className="text-meta font-bold text-text-2">{t(`place.${place}`)}</h3>
             {place === 'email' && <p className="text-meta text-text-2">{t('from')}</p>}

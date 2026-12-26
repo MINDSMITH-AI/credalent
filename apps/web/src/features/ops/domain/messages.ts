@@ -36,7 +36,10 @@ export type MessagesView = {
   filter: MessageFilter;
   page: number;
   total: number;
-  week: { messages: number; sent: number; seen: number | null; pressed: number | null };
+  /** `counted`: the people of the messages whose seen and pressed are summed (the small ones are left out). */
+  week: { messages: number; sent: number; counted: number; seen: number | null; pressed: number | null };
+  /** A held message is waiting, on this page or another. */
+  held: boolean;
 };
 
 export const MESSAGE_FILTERS = ['all', 'live', 'planned', 'sent'] as const;
@@ -131,6 +134,7 @@ export function audienceCount(facts: ComposeFacts, form: ComposeForm): number {
 export type SavedMessage = Omit<ComposeForm, 'when' | 'day' | 'time' | 'problemId'> & {
   problemId: string | null;
   sendAt: Date;
+  status: BroadcastStatus;
 };
 
 /**
@@ -156,7 +160,10 @@ export function formFrom(
     body: m.body,
     button: m.button,
     target: targetsFor(roles).includes(m.target) ? m.target : 'notifications',
-    ...(how === 'edit' ? { when: 'later', ...gulfFields(m.sendAt) } : { when: 'now', day: '', time: '' }),
+    // A held one's time has passed: it goes now unless a new one is chosen.
+    ...(how === 'edit' && m.status !== 'held'
+      ? { when: 'later', ...gulfFields(m.sendAt) }
+      : { when: 'now', day: '', time: '' }),
   };
 }
 

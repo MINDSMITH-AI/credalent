@@ -28,10 +28,10 @@ const mine = (workspaceId: string, userId: string) => and(eq(n.workspaceId, work
 const notEnded = sql`not (${n.subject} = 'operator_message' and ${n.seenAt} is null and exists (
   select 1 from ${broadcast} where ${broadcast.id} = ${n.refId} and ${broadcast.endedAt} is not null))`;
 
-// SAFETY: mutation check: removed the `or(job ...)` condition -> "Huda has nothing about another job ..." failed
 // "Act now" from an operator comes through also where the member turned news off in the app (ADR-028).
 const actNow = and(eq(n.subject, 'operator_message'), eq(n.kind, 'act_now'));
 
+// SAFETY: mutation check: removed the `or(job ...)` condition -> "Huda has nothing about another job ..." failed
 const visible = ({ workspaceId, userId, subjects, jobIds }: Parameters<NotificationStore['page']>[0]) =>
   and(
     mine(workspaceId, userId),

@@ -104,6 +104,7 @@ describe('write a message', () => {
       workspaceIds: ['a'],
       kind: 'act_now' as const,
       sendAt: new Date('2026-11-16T06:00:00Z'),
+      status: 'sent' as const,
     };
     const form = formFrom(sent, 'from', { mayActNow: true, chooseWorkspaces: true });
     expect(form).toMatchObject({ title: 'New page', body: 'It moves on Sunday.', workspaceIds: ['a'], when: 'now' });
@@ -117,6 +118,11 @@ describe('write a message', () => {
       when: 'later',
       day: '2026-11-16',
       time: '10:00',
+    });
+    // A held one's time has passed: it is offered to go now.
+    expect(formFrom({ ...sent, status: 'held' }, 'edit', { mayActNow: true, chooseWorkspaces: true })).toMatchObject({
+      when: 'now',
+      day: '',
     });
   });
 
@@ -168,7 +174,8 @@ const list = (rows: MessageRowView[]): MessagesView => ({
   filter: 'all',
   page: 1,
   total: rows.length,
-  week: { messages: 1, sent: 60, seen: 58, pressed: 4 },
+  held: false,
+  week: { messages: 1, sent: 60, counted: 60, seen: 58, pressed: 4 },
 });
 
 describe('the sent messages', () => {
@@ -189,7 +196,7 @@ describe('the sent messages', () => {
   });
 
   it('says when there is nothing, and what is not available yet', () => {
-    const week = { messages: 0, sent: 0, seen: 0, pressed: 0 };
+    const week = { messages: 0, sent: 0, counted: 0, seen: 0, pressed: 0 };
     show(<MessagesList view={{ ...list([]), week }} actions={listActions()} />);
     expect(screen.getByText(/No messages yet/i)).toBeTruthy();
     expect(screen.getAllByText(/not yet available/i)).toHaveLength(4);
@@ -203,7 +210,7 @@ describe('the sent messages', () => {
     ];
     show(
       <MessagesList
-        view={{ ...list(rows), week: { messages: 1, sent: 1, seen: null, pressed: null } }}
+        view={{ ...list(rows), held: true, week: { messages: 1, sent: 1, counted: 0, seen: null, pressed: null } }}
         actions={listActions()}
       />,
     );
@@ -212,7 +219,7 @@ describe('the sent messages', () => {
     expect(screen.getAllByRole('button', { name: /End .*New page/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /End .*Old/ })).toBeNull();
     expect(screen.getAllByText('Ended').length).toBeGreaterThan(0);
-    expect(screen.getByText(/grown past 500/)).toBeTruthy();
+    expect(screen.getByText(/would pass 500/)).toBeTruthy();
   });
 });
 
