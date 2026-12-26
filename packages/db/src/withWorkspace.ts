@@ -33,3 +33,17 @@ export async function withCandidateAccount<T>(db: Db, accountId: string, work: (
   if (!UUID.test(accountId)) throw new Error('withCandidateAccount needs a candidate account id (uuid)');
   return withSetting(db, 'app.candidate_account_id', accountId, work);
 }
+
+/**
+ * Moves an open transaction into one workspace's scope, for a candidate's write that must commit with their account's
+ * rows (AIV-P2-193). `workspaceId` comes from the account's own link, never from input.
+ */
+export async function scopeToWorkspace(tx: Tx, workspaceId: string): Promise<void> {
+  if (!UUID.test(workspaceId)) throw new Error('scopeToWorkspace needs a workspace id (uuid)');
+  await tx.execute(sql`select set_config('app.workspace_id', ${workspaceId}, true)`);
+}
+
+/** Transactions that pass the same `key` take turns until each commits. */
+export async function lockInTransaction(tx: Tx, key: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+}

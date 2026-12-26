@@ -120,7 +120,10 @@ export interface CandidateAccountsContract {
    * link; a second call finds none. `verifiedEmail` is the identity user's own, which identity stores only once
    * verified (ADR-009 point 4), never a typed one. The workspace learns nothing.
    */
-  linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string): Promise<void>;
+  linkGuestApplications(
+    ctx: CandidateAccountContext,
+    verifiedEmail: string,
+  ): Promise<{ workspaceId: string; workspaceCandidateId: string }[]>;
   /**
    * The jobs this account shared an application with: each open consent's job with the candidate record that consent's
    * own link names (My applications, AIV-P3-012). Opaque ids, for the server only.

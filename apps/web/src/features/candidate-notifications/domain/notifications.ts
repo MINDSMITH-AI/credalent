@@ -1,8 +1,6 @@
 // The candidate's notifications page (AIV-P2-193): what a row shows, the email switches and the question box. Pure.
 import { z } from 'zod';
 
-export const NOTIFICATIONS_HREF = '/candidates/me/notifications';
-
 export type NotificationItem = {
   id: string;
   subject: 'received' | 'proof_asked' | 'interview' | 'news' | 'answer';

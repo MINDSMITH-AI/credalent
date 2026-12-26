@@ -6,7 +6,6 @@ import {
   confirmLinkCode,
   deleteMyAccount,
   findMyRequest,
-  listMyApplications,
   readLinkedApplications,
   withdrawMyApplication,
   type LinkPorts,
@@ -28,11 +27,13 @@ import { credalentSender } from '@credalent/notifications';
 import { readApplicationStageAsSystem, withdrawApplicationAsSystem } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import { readListingAsSystem } from '@credalent/jobs/composition';
+import { cache } from 'react';
 import { getCandidateAccounts } from './candidateAccounts';
 import { getDb } from './db';
 import { getNotifications } from './notifications';
 import { getPortal } from './portal';
 import { eraseMyNotifications } from './candidateErasure';
+import { muteNewLink } from './candidateMutes';
 
 const ports = (): MyApplicationsPorts => ({
   accounts: getCandidateAccounts(),
@@ -44,12 +45,17 @@ const ports = (): MyApplicationsPorts => ({
   listing: readListingAsSystem,
 });
 
-/** The signed-in candidate's own applications (AIV-P3-012); `userId` comes from the candidate session only. */
-export const getMyApplications = (userId: string): Promise<MyApplication[]> => listMyApplications(ports(), userId);
+/**
+ * The signed-in candidate's own applications (AIV-P3-012), with the ids and times their notifications are built from
+ * (AIV-P2-193). `userId` comes from the candidate session only. Read once a request: the header's bell and My
+ * applications share it.
+ */
+export const getLinkedApplications = cache((userId: string) =>
+  readLinkedApplications({ ...ports(), decidedAt: latestDecisionAtAsSystem }, userId),
+);
 
-/** The same applications with the ids and times the candidate's notifications are built from (AIV-P2-193). */
-export const getLinkedApplications = (userId: string) =>
-  readLinkedApplications({ ...ports(), decidedAt: latestDecisionAtAsSystem }, userId);
+export const getMyApplications = async (userId: string): Promise<MyApplication[]> =>
+  (await getLinkedApplications(userId)).map(({ view }) => view);
 
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
 export const getMyRequest = (userId: string, requestId: string): Promise<PortalKey | null> =>
@@ -74,14 +80,14 @@ export const withdrawMine = (userId: string, applicationId: string) =>
  */
 export const deleteMine = async (userId: string, verifiedEmail: string): Promise<void> => {
   const audit = createAudit(getDb());
-  // Their notifications, choices, questions and answer emails first (AIV-P2-193, AIV-P2-194): the account goes last.
-  await eraseMyNotifications(userId);
   const { skipped } = await deleteMyAccount(
     {
       accounts: getCandidateAccounts(),
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
       emailOnFile: personHasEmailAsSystem,
+      // Their notifications, choices, questions and answer emails (AIV-P2-193, AIV-P2-194).
+      eraseAccountData: eraseMyNotifications,
       startErasure: async (tx, workspaceId, personId) => {
         const now = new Date();
         await recordDeletionRequest(tx, workspaceId, personId, audit, now, 'candidate site');
@@ -128,6 +134,7 @@ export const linkPorts = (tx: Tx): LinkPorts => ({
   emailOnFile: personHasEmailAsSystem,
   sendCode: linkCodeSender(),
   audit: createAudit(getDb()),
+  linked: muteNewLink,
 });
 
 /** The code the signed-in candidate typed (AIV-P1-409); `userId` comes from the candidate session only. */
@@ -138,6 +145,7 @@ export const confirmMyLinkCode = (userId: string, code: string) =>
       accountsIn: (tx) => candidateAccountsIn(tx),
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
+      linked: muteNewLink,
       audit: createAudit(getDb()),
     },
     userId,

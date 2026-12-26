@@ -153,7 +153,7 @@ export function accountsUseCases(ports: Ports) {
       return store.insertLink({ id: newId(), accountId: ctx.accountId, ...input, createdAt: now() });
     },
 
-    async linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string): Promise<void> {
+    async linkGuestApplications(ctx: CandidateAccountContext, verifiedEmail: string) {
       const key = guestKey(verifiedEmail);
       const waiting = await scopedIn(ctx.tx, key, (tx) => storeFor(tx).takeGuestApplications(key));
       const store = storeFor(ctx.tx);
@@ -180,6 +180,7 @@ export function accountsUseCases(ports: Ports) {
           createdAt: now(),
         });
       }
+      return waiting.map(({ workspaceId, workspaceCandidateId }) => ({ workspaceId, workspaceCandidateId }));
     },
 
     listMyApplicationTargets(ctx: CandidateAccountContext): Promise<ApplicationTarget[]> {
