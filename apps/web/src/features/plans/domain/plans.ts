@@ -11,7 +11,7 @@ type PlanRow = { key: PlusFeature | 'browse' | 'status'; free: PlanCell; plus: P
 const both = (key: PlanRow['key']): PlanRow => ({ key, free: 'included', plus: 'included' });
 const plusOnly = (key: PlusFeature): PlanRow => ({ key, free: 'none', plus: 'included' });
 
-/** In the artboard's order. plans.test.tsx fails when a Plus feature has no row. */
+/** In the artboard's order. Plans.test.tsx fails when a Plus feature has no row. */
 export const PLAN_ROWS: readonly PlanRow[] = [
   both('browse'),
   both('status'),

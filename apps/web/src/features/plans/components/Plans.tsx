@@ -1,13 +1,13 @@
 // The CPlans artboard (AIV-P4-003). Deviations:
 // - The rule that holds on both plans is bold, not highlighted: the highlighter marks cited evidence only, and this page
 //   is not in DESIGN.md's frozen list of exceptions.
-// - "Plus helps you present what is true; it cannot add what is not." is one sentence, as the ticket words it.
+// - The third promise says "a claim with nothing behind it", not "unproven statements": the product copy rule.
 // - The headline, text sizes and buttons use the app's type scale and 44 px controls, not the artboard's clamp and 40 px.
 // - The table wraps at phone width instead of scrolling sideways at 640 px, so nothing is off screen.
 // - A Plus member gets "Your plan" and neither button: the artboard draws the signed-out page only.
 // - The header and footer are the candidate shell's (no Portfolio link until that page exists).
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, CheckIcon, Chip } from '@credalent/ui';
+import { buttonClassName, Card, CheckIcon } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -45,7 +45,7 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
         <h1 className="font-display text-title text-balance text-text">{t('title')}</h1>
         <p className="text-lead text-text-2">{t.rich('rule', { rule: bold })}</p>
       </div>
-      <Card as="section" flush aria-label={t('tableLabel')}>
+      <Card as="section" flush>
         <table className="w-full table-fixed border-collapse text-start text-body text-text">
           <caption className="sr-only">{t('tableLabel')}</caption>
           <thead>
@@ -60,10 +60,12 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
               <th scope="col" className={`px-2 py-5 text-start align-top sm:px-3 ${plusColumn}`}>
                 <span className="block font-display text-section">{t('plus')}</span>
                 <span className="block font-normal tabular-nums">{t('plusPrice', { price: plusPrice })}</span>
+                {/* Not a Chip: it never wraps, and this column is narrow on a phone. */}
                 {state === 'plus' && (
-                  <Chip tone="ok" icon={<CheckIcon />} className="mt-2">
-                    {t('yourPlan')}
-                  </Chip>
+                  <span className="mt-2 flex items-start gap-1.5 text-meta text-ok-text">
+                    <CheckIcon className="mt-0.5 size-3.5 shrink-0" />
+                    <strong>{t('yourPlan')}</strong>
+                  </span>
                 )}
               </th>
             </tr>

@@ -302,7 +302,7 @@
     "plans": {
       "pageTitle": "Plans",
       "title": "Free to apply. Plus if you want help showing your work.",
-      "rule": "One rule holds on both plans: <rule>paying never changes how recruiters rank you</rule>. Plus helps you present what is true; it cannot add what is not.",
+      "rule": "One rule holds on both plans: <rule>paying never changes how recruiters rank you</rule>. Plus helps you present what is true. It cannot add what is not.",
       "tableLabel": "What Free and Plus include",
       "feature": "Feature",
       "free": "Free",
@@ -370,7 +370,7 @@
         },
         "claims": {
           "title": "Recruiters see claims as claims",
-          "body": "Whatever plan you are on, unproven statements are labelled the same way."
+          "body": "Whatever plan you are on, a claim with nothing behind it is labelled the same way."
         }
       }
     },

@@ -36,7 +36,7 @@ describe('the Plans page (AIV-P4-003)', () => {
       'Free to apply. Plus if you want help showing your work.',
     );
     expect(document.body.textContent).toContain(
-      'One rule holds on both plans: paying never changes how recruiters rank you. Plus helps you present what is true; it cannot add what is not.',
+      'One rule holds on both plans: paying never changes how recruiters rank you. Plus helps you present what is true. It cannot add what is not.',
     );
   });
 
@@ -81,7 +81,7 @@ describe('the Plans page (AIV-P4-003)', () => {
 
   it.each(['visitor', 'free', 'plus'] as const)('has no axe violations for a %s', async (state) => {
     const { baseElement } = show(state);
-    // Contrast needs real styles: the dark-sweep e2e spec and the journey's axe pass cover it.
+    // Contrast needs real styles: the dark-sweep e2e spec covers it in dark.
     const results = await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } });
     expect(results.violations).toEqual([]);
   });
