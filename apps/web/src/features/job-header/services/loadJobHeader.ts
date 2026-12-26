@@ -1,5 +1,5 @@
 import 'server-only';
-import { ForbiddenError } from '@credalent/workspaces';
+import { isAdmin, recruits, ForbiddenError } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -24,16 +24,16 @@ export async function loadJobHeader(id: string) {
     const header = await getJobs().getJobHeader(ctx, id);
     // The picker is the admin's alone (`job.change_owner`); their members are read here, in the same transaction.
     const members =
-      header && ctx.role === 'admin'
+      header && isAdmin(ctx.role)
         ? (await getWorkspaces().listMembers(ctx)).filter((m) => m.status === 'active' && m.role === 'hiring_owner')
         : null;
     // "Hiring owner: invited Huda Client, not yet accepted" (AIV-P1-280): the newest open invitation for this job's
     // hiring owner while it has none, for admins and recruiters, who invite.
     const [invited] =
-      header && !header.job.hiringOwnerUserId && (ctx.role === 'admin' || ctx.role === 'recruiter')
+      header && !header.job.hiringOwnerUserId && recruits(ctx.role)
         ? await getWorkspaces().listJobInvitations(ctx, id)
         : [];
-    const jobScoped = ctx.role !== 'admin' && ctx.role !== 'recruiter';
+    const jobScoped = !recruits(ctx.role);
     // A hire is recorded on a decided pack: the close confirm's default reason says so (AIV-P1-290). Only admins and
     // recruiters close a job, and a closed job offers reopen, so only an open job's admins and recruiters read it.
     // shortcut: reads each decided pack in full to learn whether a hire is recorded; add a hire flag to listPacks'

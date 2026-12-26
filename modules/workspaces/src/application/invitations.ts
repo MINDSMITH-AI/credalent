@@ -9,8 +9,10 @@ import {
   type InvitationState,
 } from '../domain/invitation.ts';
 import {
+  ForbiddenError,
   grantsCover,
   JOB_SCOPED_ROLES,
+  recruits,
   WorkspacePausedError,
   type Action,
   type JobResource,
@@ -19,6 +21,7 @@ import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
 import type { WorkspaceContext } from './context.ts';
+import { endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 /** Job ids are opaque jobs-module ids; the caller checks them against the jobs the workspace has. */
@@ -84,6 +87,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     alongside?: (invitation: Invitation, token: string) => Promise<void>,
     owner?: { jobId: string; note: string },
   ): Promise<{ invitation: Invitation; token: string }> {
+    // SAFETY: nobody is invited as the owner (ADR-029 point 10); `invitation_role_check` refuses it too.
+    if (input.role === 'owner') throw new ForbiddenError();
     const access = { jobIds: unique(input.jobIds), clientIds: unique(input.clientIds) };
     assertAccessFitsRole(input.role, access);
     const store = storeFor(ctx.tx);
@@ -223,8 +228,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     },
 
     /**
-     * Seats taken, for the members limit (AIV-P5-070): active members and open invitations. A count only, so it
-     * authorises nothing: the caller has authorised the invitation it is about to make.
+     * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the active owner, admins and recruiters, and
+     * the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
+     * nothing: the caller has authorised the invitation it is about to make.
      */
     async seatsUsed(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number> {
       const store = storeFor(ctx.tx);
@@ -234,8 +240,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       // shortcut: inviting an address that already holds an open invitation is refused at the limit though it adds no
       // seat; compare addresses if admins hit it.
       return (
-        members.filter((m) => m.status === 'active').length +
-        invitations.filter((i) => invitationState(i, at) === 'open').length
+        members.filter((m) => m.status === 'active' && recruits(m.role)).length +
+        invitations.filter((i) => recruits(i.role) && invitationState(i, at) === 'open').length
       );
     },
 
@@ -294,12 +300,15 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         if (invitation.email !== user.email.trim().toLowerCase()) throw new WorkspaceError('invitation_email');
         if ((await store.findMember(workspaceId, user.userId))?.status === 'active')
           throw new WorkspaceError('already_member');
-        await store.activateMember({
-          workspaceId,
-          userId: user.userId,
-          role: invitation.role,
-          title: invitation.title,
-        });
+        // A workspace with no owner gives it to the first admin who joins (ADR-029 point 10). The workspace row is
+        // locked first, so two admins joining at once cannot both find no owner.
+        let role: Role = invitation.role;
+        if (role === 'admin') {
+          await store.lockWorkspace(workspaceId);
+          const members = await store.listMembers(workspaceId);
+          if (!members.some((m) => m.role === 'owner' && m.status === 'active')) role = 'owner';
+        }
+        await store.activateMember({ workspaceId, userId: user.userId, role, title: invitation.title });
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
         for (const clientId of invitation.clientIds)
@@ -326,20 +335,17 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         await store.setActiveWorkspace(user.userId, workspaceId);
         if (alongside) {
           // As every request of the new member runs: their role, and their job scope from the grants just made.
-          const scoped = JOB_SCOPED_ROLES.includes(invitation.role);
+          const scoped = JOB_SCOPED_ROLES.includes(role);
           await store.setJobScope(
             scoped ? 'granted' : 'all',
             scoped ? await store.listGrants(workspaceId, user.userId) : [],
           );
-          await alongside(
-            { userId: user.userId, workspaceId, role: invitation.role, status: 'active', tx },
-            invitation,
-          );
+          await alongside({ userId: user.userId, workspaceId, role, status: 'active', tx }, invitation);
         }
         await store.audit(workspaceId, user.userId, {
           action: 'invitation.accepted',
           subject: { type: 'invitation', id: invitation.id },
-          after: { userId: user.userId, role: invitation.role, grants: targets.length },
+          after: { userId: user.userId, role, grants: targets.length },
         });
         return { workspaceId };
       });
@@ -363,13 +369,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
 
     /**
      * Admins. The member loses access on their next request, their job grants go and their active workspace stops
-     * pointing here; the last admin stays.
+     * pointing here; the owner is never removed (ADR-029 point 10).
      */
     async removeMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
       await authorize(ctx, 'member.invite');
       const store = storeFor(ctx.tx);
       const members = await store.lockMembers(ctx.workspaceId);
-      // Removing someone is them stopping being an admin, among other things: the same last-admin rule.
+      // Removing someone is them stopping being an admin, among other things: the same rule, so never the owner.
       assertCanChangeRole(members, ctx.userId, userId, 'recruiter');
       for (const grant of await store.deleteGrantsOf(ctx.workspaceId, userId))
         await store.audit(ctx.workspaceId, ctx.userId, {
@@ -379,6 +385,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         });
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
+      await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.removed',
         subject: { type: 'member', id: userId },

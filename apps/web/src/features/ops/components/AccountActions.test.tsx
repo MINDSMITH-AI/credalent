@@ -124,7 +124,7 @@ describe('Change plan or seats', () => {
   it('says how many seats are in use when too few are asked for', () => {
     show(<ChangePlan {...plan({ refusal: { error: 'seats_in_use', seats: 5 } })} />);
     expect(screen.getByRole('alert').textContent).toBe(
-      '5 seats are used by members and open invitations. Choose at least 5, or the workspace admin removes members or revokes invitations first.',
+      '5 seats are used by the owner, admins, recruiters and the open invitations for those roles. Hiring owners and interviewers use none. Choose at least 5, or the workspace admin removes people or revokes invitations first.',
     );
   });
 

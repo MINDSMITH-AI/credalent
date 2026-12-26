@@ -30,6 +30,7 @@ import { enabledFlags } from '@/server/flags';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
 import { RecruiterShell } from './RecruiterShell.tsx';
+import { isAdmin } from '@credalent/workspaces';
 
 // Each section page sets its own title ("Inbox · Credalent", WCAG 2.4.2).
 export async function generateMetadata(): Promise<Metadata> {
@@ -116,7 +117,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       const until = await getSupportAccess().member.grantedUntil(ctx);
       return {
         zone: await workspaceTimeZone(ctx),
-        supportAccess: until && { until, manage: ctx.role === 'admin' },
+        supportAccess: until && { until, manage: isAdmin(ctx.role) },
         banner: await loadBanner(ctx),
       };
     }),

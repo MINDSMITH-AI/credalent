@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ZodType } from 'zod';
 import { initialInviteState, initialManageState } from '../domain/members.ts';
-import { copyInviteLinkAgain, inviteToJob, inviteMember, manageMember } from './memberActions.ts';
+import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, inviteMember, manageMember } from './memberActions.ts';
 
 // AIV-P2-060: removing a member also takes them off the jobs they own, in the removal's transaction and before it, so
 // no scoring guide email reaches them. The database side is tests/integration/src/workspaces.test.ts. Synthetic cast.
@@ -21,15 +21,25 @@ const jobs = {
   getJob: vi.fn(async (_ctx: unknown, jobId: string) => (jobId === QA ? { id: QA } : null)),
 };
 // The invitation a new link is asked for: open unless a test expires it.
-let listed: { id: string; acceptedAt: null; revokedAt: null; expiresAt: Date }[] = [];
-const invitationUntil = (expiresAt: Date) => [{ id: HEAD, acceptedAt: null, revokedAt: null, expiresAt }];
+let listed: { id: string; role: string; acceptedAt: null; revokedAt: null; expiresAt: Date }[] = [];
+const invitationUntil = (expiresAt: Date, role = 'recruiter') => [
+  { id: HEAD, role, acceptedAt: null, revokedAt: null, expiresAt },
+];
 const workspaces = {
   authorize: vi.fn(async (_ctx: unknown, action: string) => {
     calls.push(`authorize ${action}`);
   }),
-  changeRole: vi.fn(async (input: { targetUserId: string; role: string }) => {
-    calls.push(`role ${input.targetUserId} ${input.role}`);
-  }),
+  // As the module: a change that takes a place asks `takesPlace` in its transaction, before the role is written.
+  changeRole: vi.fn(
+    async (input: { targetUserId: string; role: string }, takesPlace?: (c: unknown) => Promise<void>) => {
+      if (takesPlaceAsked) await takesPlace?.(ctx);
+      calls.push(`role ${input.targetUserId} ${input.role}`);
+    },
+  ),
+  askHandOver: vi.fn(async (_ctx: unknown, userId: string) => void calls.push(`ask ${userId}`)),
+  endHandOver: vi.fn(async () => void calls.push('end')),
+  acceptHandOver: vi.fn(async () => void calls.push('accept')),
+  undoHandOver: vi.fn(async () => void calls.push('undo')),
   removeMember: vi.fn(async (_ctx: unknown, userId: string) => {
     calls.push(`remove ${userId}`);
   }),
@@ -54,6 +64,7 @@ const QA = '0190d4a2-0000-7000-9000-000000001281'; // Senior QA Automation Engin
 const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
 let refused = false;
+let takesPlaceAsked = false;
 
 // The plan has every feature here; the guards have their own tests (server/features.test.ts).
 const featureLock = vi.fn(async (..._args: unknown[]): Promise<object | null> => null);
@@ -115,9 +126,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
   listed = invitationUntil(new Date(Date.now() + 86_400_000));
-  featureLock.mockClear();
+  featureLock.mockReset();
   logged.length = 0;
   refused = false;
+  takesPlaceAsked = false;
 });
 
 describe('Scenario: A removed hiring owner is not emailed', () => {
@@ -319,12 +331,10 @@ describe('Scenario: Changing a role', () => {
   it('authorises the admin, then changes the role of the member named, in the workspace the server holds', async () => {
     expect(await role()).toEqual({ error: null, done: 1, link: null });
     expect(calls).toEqual(['authorize member.invite', `role ${HEAD} recruiter`]);
-    expect(workspaces.changeRole).toHaveBeenCalledWith({
-      workspaceId: 'w1',
-      actorUserId: 'admin',
-      targetUserId: HEAD,
-      role: 'recruiter',
-    });
+    expect(workspaces.changeRole).toHaveBeenCalledWith(
+      { workspaceId: 'w1', actorUserId: 'admin', targetUserId: HEAD, role: 'recruiter' },
+      expect.any(Function),
+    );
   });
 
   it('a member who no longer schedules interviews loses their Microsoft Teams connection, after the change (AIV-P1-198)', async () => {
@@ -340,14 +350,110 @@ describe('Scenario: Changing a role', () => {
   });
 });
 
-describe('a new link for an expired invitation takes a seat again (AIV-P5-070)', () => {
-  const atLimit = { error: 'quota_reached', feature: 'core.members' };
+const atLimit = { error: 'quota_reached', feature: 'core.members' };
+
+// AIV-P2-207 (ADR-029 point 12): only the owner, admins and recruiters use a place.
+describe('Scenario: At the limit, free roles still join', () => {
+  const job = { id: 'aaaaaaaa-0000-4000-8000-000000000001', hiringOwnerUserId: null };
+  const inviteAs = (as: string) => {
+    const form = new FormData();
+    form.set('email', 'priya@example.com');
+    form.set('role', as);
+    if (as === 'hiring_owner' || as === 'interviewer') form.append('jobIds', job.id);
+    return inviteMember(initialInviteState, form);
+  };
+  beforeEach(() => {
+    jobs.listJobs.mockResolvedValue([job]);
+    featureLock.mockResolvedValue(atLimit);
+  });
+
+  // SAFETY: mutation check: made placeLock ask the limit for every role -> the two free rows failed (refused)
+  // SAFETY: mutation check: made placeLock answer null for every role -> the two paying rows failed (invited)
+  it.each([
+    ['interviewer', true],
+    ['hiring_owner', true],
+    ['recruiter', false],
+    ['admin', false],
+  ])('at the limit a %s is invited: %s', async (as, invited) => {
+    const state = await inviteAs(as);
+    if (invited) expect(state).toMatchObject({ error: null, invited: { email: 'priya@example.com' } });
+    else expect(state).toMatchObject({ ...atLimit, invited: null });
+    expect(workspaces.inviteMember).toHaveBeenCalledTimes(invited ? 1 : 0);
+    expect(featureLock).toHaveBeenCalledTimes(invited ? 0 : 1);
+  });
+
+  it('a hiring owner or guest interviewer invited to one job is free too', async () => {
+    const input = { jobId: QA, name: 'Huda Client', email: 'huda@example.com', reason: 'Signs off the hire' };
+    for (const as of ['hiring_owner', 'interviewer'] as const)
+      expect(await inviteToJob({ ...input, role: as })).toMatchObject({ ok: true });
+    expect(featureLock).not.toHaveBeenCalled();
+  });
+
+  it('nobody is invited as the owner: the form is refused before anything is asked', async () => {
+    expect(await inviteAs('owner')).toMatchObject({ error: 'failed', invited: null });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('Scenario: A role change can need a place', () => {
+  // SAFETY: mutation check: dropped the takesPlace callback from manageMember's changeRole call -> this test failed
+  // (the role was changed at the limit)
+  it('at the limit the change is refused, with the limit as the reason, and the role stays', async () => {
+    takesPlaceAsked = true;
+    featureLock.mockResolvedValueOnce(atLimit);
+    expect(await role('recruiter')).toEqual({ ...atLimit, done: 0, link: null });
+    expect(calls).toEqual(['authorize member.invite']);
+    expect(featureLock).toHaveBeenCalledWith(ctx, 'core.members');
+  });
+
+  it('with a place left the role changes', async () => {
+    takesPlaceAsked = true;
+    expect(await role('recruiter')).toEqual({ error: null, done: 1, link: null });
+    expect(calls.at(-1)).toBe(`role ${HEAD} recruiter`);
+  });
+
+  it('a change to a free role never asks the limit, even when the module asks for a place', async () => {
+    takesPlaceAsked = true;
+    featureLock.mockResolvedValueOnce(atLimit);
+    expect(await role('interviewer')).toMatchObject({ error: null, done: 1 });
+    expect(featureLock).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-206: each step goes to its own use case, which authorises it; a refusal is the 403 page.
+describe('Scenario: Hand over', () => {
+  it.each([
+    [{ intent: 'ask', userId: HEAD } as const, `ask ${HEAD}`],
+    [{ intent: 'end' } as const, 'end'],
+    [{ intent: 'accept' } as const, 'accept'],
+    [{ intent: 'undo' } as const, 'undo'],
+  ])('%o', async (input, call) => {
+    expect(await handOverWorkspace(input)).toEqual({ ok: true });
+    expect(calls).toEqual(['authorize owner.hand_over_answer', call]);
+  });
+
+  it('handing over to nobody is refused before anything is asked', async () => {
+    expect(await handOverWorkspace({ intent: 'ask' } as never)).toEqual({ ok: false });
+    expect(calls).toEqual([]);
+  });
+
+  it('a refused step is sent to /no-access', async () => {
+    workspaces.acceptHandOver.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }),
+    );
+    await expect(handOverWorkspace({ intent: 'accept' })).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
+    });
+  });
+});
+
+describe('a new link for an expired invitation takes a place again (AIV-P5-070)', () => {
   beforeEach(() => {
     listed = invitationUntil(new Date(Date.now() - 1000));
     featureLock.mockResolvedValueOnce(atLimit);
   });
 
-  // SAFETY: mutation check: removed reissueLock from manageMember and copyAgain -> both tests here failed
+  // SAFETY: mutation check: removed reissueLock from manageMember -> this test failed
   it('"Make a new link" is refused at the limit and reissues nothing', async () => {
     const form = new FormData();
     form.set('intent', 'reissue');
@@ -357,8 +463,11 @@ describe('a new link for an expired invitation takes a seat again (AIV-P5-070)',
     expect(featureLock).toHaveBeenCalledWith(ctx, 'core.members');
   });
 
-  it("'Copy the link again' is refused at the limit and reissues nothing", async () => {
-    expect(await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD })).toEqual({ ok: false, ...atLimit });
-    expect(calls).toEqual(['authorize job.invite']);
+  // AIV-P2-207: a job's hiring-owner invitation is free, so its new link is made at the limit too.
+  it("'Copy the link again' for a hiring owner is made at the limit: the role uses no place", async () => {
+    listed = invitationUntil(new Date(Date.now() - 1000), 'hiring_owner');
+    expect(await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD })).toMatchObject({ ok: true });
+    expect(calls).toEqual(['authorize job.invite', `reissue ${HEAD} for ${QA}`]);
+    expect(featureLock).not.toHaveBeenCalled();
   });
 });

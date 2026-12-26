@@ -1,7 +1,8 @@
 import type { AuditContract } from '@credalent/audit';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import type { SupportAccessStore } from '../application/supportAccess.ts';
+import { JOB_SCOPED_ROLES } from '../domain/permissions.ts';
 import type { WorkspaceStore } from '../application/workspaces.ts';
 import {
   AI_DAILY_TOKEN_BUDGET,
@@ -20,6 +21,7 @@ import {
   client,
   connectorConfirmation,
   directory,
+  handOver,
   invitation,
   jobGrant,
   member,
@@ -162,6 +164,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(branding).where(eq(branding.workspaceId, workspaceId));
       await tx.delete(supportAccess).where(accessOf(workspaceId));
       await tx.delete(connectorConfirmation).where(eq(connectorConfirmation.workspaceId, workspaceId));
+      await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
       await tx.delete(jobGrant).where(eq(jobGrant.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
       await tx.delete(client).where(eq(client.workspaceId, workspaceId));
@@ -371,6 +374,27 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
           set: { role: values.role, title: values.title, status: 'active' },
         });
     },
+    async readHandOver(workspaceId) {
+      const [row] = await tx
+        .select({
+          fromUserId: handOver.fromUserId,
+          toUserId: handOver.toUserId,
+          status: handOver.status,
+          acceptedAt: handOver.acceptedAt,
+        })
+        .from(handOver)
+        .where(eq(handOver.workspaceId, workspaceId));
+      return row ?? null;
+    },
+    async writeHandOver(workspaceId, values) {
+      await tx
+        .insert(handOver)
+        .values({ workspaceId, ...values })
+        .onConflictDoUpdate({ target: handOver.workspaceId, set: values });
+    },
+    async deleteHandOver(workspaceId) {
+      await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
+    },
     async updateMemberStatus(workspaceId, userId, status) {
       await tx
         .update(member)
@@ -573,22 +597,22 @@ export function supportAccessStore(tx: Tx): SupportAccessStore {
   };
 }
 
-/** The workspace's active admins, over its scoped transaction. */
+/** The workspace's active owner and admins (ADR-029 point 9), over its scoped transaction. */
 export async function readAdmins(tx: Tx, workspaceId: string): Promise<string[]> {
   const rows = await tx
     .select({ userId: member.userId })
     .from(member)
-    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), eq(member.role, 'admin')))
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), inArray(member.role, ['owner', 'admin'])))
     .orderBy(asc(member.createdAt), asc(member.userId));
   return rows.map((r) => r.userId);
 }
 
-/** The workspace's active admins and recruiters, over its scoped transaction. */
+/** The workspace's active owner, admins and recruiters, over its scoped transaction. */
 export async function readRecruiters(tx: Tx, workspaceId: string): Promise<string[]> {
   const rows = await tx
     .select({ userId: member.userId })
     .from(member)
-    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), inArray(member.role, ['admin', 'recruiter'])));
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), notInArray(member.role, [...JOB_SCOPED_ROLES])));
   return rows.map((r) => r.userId);
 }
 
@@ -602,12 +626,12 @@ export async function readMembersByRole<R extends Role>(tx: Tx, workspaceId: str
   return rows as { userId: string; role: R }[];
 }
 
-/** The workspace's first admin, its creator (createWorkspace adds them first), over its own scoped transaction. */
+/** The workspace's first owner or admin, its creator (createWorkspace adds them first), over its own scoped transaction. */
 export async function readCreator(tx: Tx, workspaceId: string): Promise<string | null> {
   const [found] = await tx
     .select({ userId: member.userId })
     .from(member)
-    .where(and(inWorkspace(workspaceId), eq(member.role, 'admin')))
+    .where(and(inWorkspace(workspaceId), inArray(member.role, ['owner', 'admin'])))
     .orderBy(asc(member.createdAt), asc(member.userId))
     .limit(1);
   return found?.userId ?? null;

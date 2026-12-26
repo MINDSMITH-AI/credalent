@@ -4,6 +4,7 @@ import type { SupportSection } from '@credalent/workspaces';
 
 /** The codes the reads hold, each with its words under `ops.supportSetup.values`. */
 export type ValueCode =
+  | 'owner'
   | 'admin'
   | 'recruiter'
   | 'hiring_owner'

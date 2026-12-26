@@ -4,7 +4,7 @@ import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidate
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
 import { log } from '@credalent/observability';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { isAdmin, recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
 import { getIdentity } from '@/server/auth';
@@ -30,7 +30,7 @@ import { bulkActionsFor } from '../domain/selection.ts';
  */
 async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
-  if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return found;
+  if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
@@ -63,7 +63,7 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
     };
   };
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
-    const undoable = ctx.role === 'admin' ? report.merged.findLast((m) => m.undoable) : undefined;
+    const undoable = isAdmin(ctx.role) ? report.merged.findLast((m) => m.undoable) : undefined;
     if (report.possible.length === 0 && report.merged.length === 0) continue;
     const possible = [];
     // shortcut: one preview (a few reads) per possible duplicate of each row; read them together if a ranking with
@@ -93,7 +93,7 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
 }
 
 /** Admins and recruiters: who may retry a CV or re-assess a candidate, as evidence authorises it. */
-const mayAct = (ctx: WorkspaceContext) => ctx.role === 'admin' || ctx.role === 'recruiter';
+const mayAct = (ctx: WorkspaceContext) => recruits(ctx.role);
 
 /**
  * Each applicant's CV state for the job (AIV-P1-165 §7), and for an admin or recruiter the CV's file name while no name

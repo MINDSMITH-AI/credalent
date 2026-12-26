@@ -1,6 +1,7 @@
 import { initials as personInitials } from '@credalent/ui/initials';
 import type { Role, WorkspaceStatus } from '@credalent/workspaces';
 import type { Capability } from './navigation.ts';
+import { recruits } from '@credalent/workspaces';
 
 export type Member = {
   name: string;
@@ -42,7 +43,7 @@ export function shellMember({
   status: WorkspaceStatus;
   trialEnded?: boolean;
 }): Member {
-  const capabilities: Capability[] = role === 'admin' || role === 'recruiter' ? ['member', 'recruiter'] : ['member'];
+  const capabilities: Capability[] = recruits(role) ? ['member', 'recruiter'] : ['member'];
   return {
     name,
     initials: personInitials(name),

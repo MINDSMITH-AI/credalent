@@ -50,85 +50,90 @@ const attempt = (role: Role, action: Action, resource?: JobResource, status: Wor
     );
 
 // Every action × every role, on a job the member is granted, a job they are not, and no job: Y allowed, - 403.
-//                      admin  recruiter hiring_owner interviewer
-const MATRIX: Record<Action, [string, string, string, string]> = {
-  'job.create': ['YYY', 'YYY', '---', '---'],
-  'job.list': ['YYY', 'YYY', 'YYY', 'YYY'],
-  'job.view': ['YYY', 'YYY', 'Y--', 'Y--'],
-  'rubric.edit': ['YYY', 'YYY', '---', '---'],
-  'job.publish': ['YYY', 'YYY', '---', '---'],
-  'workspace.settings': ['YYY', '---', '---', '---'],
+//                      owner  admin  recruiter hiring_owner interviewer
+const MATRIX: Record<Action, [string, string, string, string, string]> = {
+  'job.create': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'job.list': ['YYY', 'YYY', 'YYY', 'YYY', 'YYY'],
+  'job.view': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
+  'rubric.edit': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'job.publish': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'workspace.settings': ['YYY', 'YYY', '---', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to api_key.view -> this matrix failed (AIV-P2-171)
-  'api_key.view': ['YYY', 'YYY', '---', '---'],
-  'client.manage': ['YYY', 'YYY', '---', '---'],
-  'job_access.manage': ['YYY', '---', '---', '---'],
-  'job_access.view': ['YYY', 'YYY', '---', '---'],
+  'api_key.view': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'client.manage': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'job_access.manage': ['YYY', 'YYY', '---', '---', '---'],
+  'job_access.view': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added recruiter to job.change_owner -> this matrix failed (AIV-P1-097)
-  'job.change_owner': ['YYY', '---', '---', '---'],
-  'job.assign_owner': ['YYY', 'YYY', '---', '---'],
-  'member.invite': ['YYY', '---', '---', '---'],
+  'job.change_owner': ['YYY', 'YYY', '---', '---', '---'],
+  'job.assign_owner': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'member.invite': ['YYY', 'YYY', '---', '---', '---'],
   // SAFETY: mutation check: added interviewer to job.invite -> this matrix failed (AIV-P1-280)
-  'job.invite': ['YYY', 'YYY', '---', '---'],
+  'job.invite': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added interviewer to job.accept_owner -> this matrix failed (AIV-P1-297)
-  'job.accept_owner': ['YYY', '---', 'Y--', '---'],
-  'rubric.approve': ['YYY', 'YYY', 'Y--', '---'],
-  'job.change_stage': ['YYY', 'YYY', '---', '---'],
+  'job.accept_owner': ['YYY', 'YYY', '---', 'Y--', '---'],
+  'rubric.approve': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
+  'job.change_stage': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to job.edit_details -> this matrix failed (AIV-P1-207)
-  'job.edit_details': ['YYY', 'YYY', '---', '---'],
-  'candidate.create': ['YYY', 'YYY', '---', '---'],
-  'candidate.view': ['YYY', 'YYY', 'Y--', 'Y--'],
-  'candidate.duplicates': ['YYY', 'YYY', '---', '---'],
+  'job.edit_details': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'candidate.create': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'candidate.view': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
+  'candidate.duplicates': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added interviewer to candidate.merge -> this matrix failed (AIV-P1-018)
-  'candidate.merge': ['YYY', 'YYY', '---', '---'],
-  'candidate.unmerge': ['YYY', '---', '---', '---'],
+  'candidate.merge': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'candidate.unmerge': ['YYY', 'YYY', '---', '---', '---'],
   // SAFETY: mutation check: added interviewer to candidate.rename -> this matrix failed (AIV-P1-165)
-  'candidate.rename': ['YYY', 'YYY', '---', '---'],
+  'candidate.rename': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to candidate.archive -> this matrix failed (AIV-P2-140)
-  'candidate.archive': ['YYY', 'YYY', '---', '---'],
+  'candidate.archive': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added recruiter to candidate.erase -> this matrix failed (AIV-P1-406)
-  'candidate.erase': ['YYY', '---', '---', '---'],
-  'candidate.note': ['YYY', 'YYY', 'Y--', 'Y--'],
+  'candidate.erase': ['YYY', 'YYY', '---', '---', '---'],
+  'candidate.note': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added interviewer to ai_feedback.record -> this matrix failed (AIV-P1-126)
-  'ai_feedback.record': ['YYY', 'YYY', 'Y--', '---'],
+  'ai_feedback.record': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
   // SAFETY: mutation check: added interviewer to calibration.record -> this matrix failed (AIV-P2-070)
-  'calibration.record': ['YYY', 'YYY', 'Y--', '---'],
-  'calibration.view': ['YYY', 'YYY', 'Y--', '---'],
-  'scorecard.submit': ['YYY', 'YYY', 'Y--', 'Y--'],
+  'calibration.record': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
+  'calibration.view': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
+  'scorecard.submit': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added interviewer to interview.schedule -> this matrix failed (AIV-P2-001)
-  'interview.schedule': ['YYY', 'YYY', '---', '---'],
-  'application.triage': ['YYY', 'YYY', '---', '---'],
-  'interview.view': ['YYY', 'YYY', 'Y--', 'Y--'],
-  'interview.conduct': ['YYY', 'YYY', 'Y--', 'Y--'],
+  'interview.schedule': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'application.triage': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'interview.view': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
+  'interview.conduct': ['YYY', 'YYY', 'YYY', 'Y--', 'Y--'],
   // SAFETY: mutation check: added hiring_owner to pack.prepare -> this matrix failed (AIV-P2-009)
-  'pack.prepare': ['YYY', 'YYY', '---', '---'],
-  'pack.view': ['YYY', 'YYY', 'Y--', '---'],
-  'evidence.matrix': ['YYY', 'YYY', 'Y--', '---'],
-  'evidence_request.view': ['YYY', 'YYY', '---', '---'],
+  'pack.prepare': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'pack.view': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
+  'evidence.matrix': ['YYY', 'YYY', 'YYY', 'Y--', '---'],
+  'evidence_request.view': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: re-added hiring_owner to decision.record -> this matrix failed (AIV-P1-217)
-  'decision.record': ['YYY', 'YYY', '---', '---'],
+  'decision.record': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner and interviewer to candidate.message -> this matrix failed (AIV-P2-073)
-  'candidate.message': ['YYY', 'YYY', '---', '---'],
-  'audit.export': ['YYY', 'YYY', '---', '---'],
+  'candidate.message': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'audit.export': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner and interviewer to ranking.export -> this matrix failed (AIV-P1-209)
-  'ranking.export': ['YYY', 'YYY', '---', '---'],
+  'ranking.export': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to insights.view -> this matrix failed (AIV-P2-024)
-  'insights.view': ['YYY', 'YYY', '---', '---'],
-  'insights.baseline': ['YYY', 'YYY', '---', '---'],
+  'insights.view': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'insights.baseline': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added hiring_owner to library.read -> this matrix failed (AIV-P1-559)
-  'library.read': ['YYY', 'YYY', '---', '---'],
+  'library.read': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added recruiter to library.manage -> this matrix failed (AIV-P1-559)
-  'library.manage': ['YYY', '---', '---', '---'],
+  'library.manage': ['YYY', 'YYY', '---', '---', '---'],
   // SAFETY: mutation check: re-added hiring_owner and interviewer to application.add_link -> this matrix failed (AIV-P1-469)
-  'application.add_link': ['YYY', 'YYY', '---', '---'],
-  'file.upload': ['YYY', 'YYY', '---', '---'],
+  'application.add_link': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'file.upload': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: re-added hiring_owner and interviewer to file.download -> this matrix failed (AIV-P1-091)
-  'file.download': ['YYY', 'YYY', '---', '---'],
+  'file.download': ['YYY', 'YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added interviewer to assistant.ask -> this matrix failed (AIV-P2-030)
-  'assistant.ask': ['YYY', 'YYY', '---', '---'],
-  'support_access.approve': ['YYY', '---', '---', '---'],
-  'support_access.stop': ['YYY', '---', '---', '---'],
-  'support.request': ['YYY', 'YYY', 'YYY', 'YYY'],
-  'member.self': ['YYY', 'YYY', 'YYY', 'YYY'],
+  'assistant.ask': ['YYY', 'YYY', 'YYY', '---', '---'],
+  'support_access.approve': ['YYY', 'YYY', '---', '---', '---'],
+  'support_access.stop': ['YYY', 'YYY', '---', '---', '---'],
+  'support.request': ['YYY', 'YYY', 'YYY', 'YYY', 'YYY'],
+  'member.self': ['YYY', 'YYY', 'YYY', 'YYY', 'YYY'],
+  // AIV-P2-206 (ADR-029 point 9): the owner's alone; an admin may only answer a hand-over.
+  // SAFETY: mutation check: added admin to workspace.plan and owner.hand_over -> this matrix failed
+  'workspace.plan': ['YYY', '---', '---', '---', '---'],
+  'owner.hand_over': ['YYY', '---', '---', '---', '---'],
+  'owner.hand_over_answer': ['YYY', 'YYY', '---', '---', '---'],
 };
 
 describe('authorize: the permission map', () => {
@@ -195,11 +200,12 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'support_access.stop',
     'support.request',
     'member.self',
+    'workspace.plan',
   ];
 
   // SAFETY: mutation check: removed the allowedWhile check from authorize -> this test failed (writes allowed)
-  it.each(Object.keys(PERMISSIONS) as Action[])('%s as admin while suspended', async (action) => {
-    expect(await attempt('admin', action, J1, 'suspended')).toBe(reads.includes(action) ? 'allowed' : 'paused');
+  it.each(Object.keys(PERMISSIONS) as Action[])('%s as owner while suspended', async (action) => {
+    expect(await attempt('owner', action, J1, 'suspended')).toBe(reads.includes(action) ? 'allowed' : 'paused');
   });
 
   it('a role refusal still comes first, as a plain 403', async () => {
@@ -275,9 +281,9 @@ describe('listMyWorkspaces', () => {
   });
 });
 
-const asAdmin = (secondFactor: boolean | undefined, action: Action) =>
+const asAdmin = (secondFactor: boolean | undefined, action: Action, role: Role = 'admin') =>
   useCases()
-    .authorize({ ...ctx('admin'), ...(secondFactor !== undefined && { secondFactor }) }, action)
+    .authorize({ ...ctx(role), ...(secondFactor !== undefined && { secondFactor }) }, action)
     .then(
       () => 'allowed',
       (error: unknown) => (error instanceof SecondFactorRequiredError ? 'second factor' : 'other'),
@@ -289,6 +295,17 @@ describe('authorize: admin-only actions need a second factor', () => {
   it('refuses an admin-only action from a session without one', async () => {
     expect(await asAdmin(false, 'workspace.settings')).toBe('second factor');
     expect(await asAdmin(false, 'member.invite')).toBe('second factor');
+  });
+
+  // AIV-P2-206: the owner holds every admin action, so "only admins" now means "only the owner and admins".
+  // SAFETY: mutation check: adminOnly back to `role === 'admin'` -> this test failed (the owner's and the admin's
+  // admin-only actions ran without a second factor)
+  it('still refuses the owner, and an admin, once the owner holds every admin action', async () => {
+    for (const action of ['workspace.settings', 'member.invite', 'owner.hand_over', 'workspace.plan'] as const)
+      expect(await asAdmin(false, action, 'owner')).toBe('second factor');
+    expect(await asAdmin(false, 'owner.hand_over_answer')).toBe('second factor');
+    expect(await asAdmin(true, 'owner.hand_over', 'owner')).toBe('allowed');
+    expect(await asAdmin(false, 'job.create', 'owner')).toBe('allowed');
   });
 
   it('allows it with one, and leaves shared actions and callers with no session as they were', async () => {

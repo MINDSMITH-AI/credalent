@@ -2,7 +2,7 @@
 // reads "not found". Each write is audited, last in the transaction, with ids only.
 import type { AuditContract, NewEntry } from '@credalent/audit';
 import { uuidv7 } from '@credalent/db/uuidv7';
-import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { isAdmin, ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { z } from 'zod';
 import {
   createSchema,
@@ -38,7 +38,7 @@ export function memberUseCases({ authorize, storeFor, problemsFor, audit, now }:
   async function mine(ctx: WorkspaceContext, requestId: string, lock?: 'lock') {
     await authorize(ctx, 'support.request');
     const found = await storeFor(ctx).find(requestId, lock);
-    if (!found || (ctx.role !== 'admin' && found.askerUserId !== ctx.userId)) throw new SupportError('not_found');
+    if (!found || (!isAdmin(ctx.role) && found.askerUserId !== ctx.userId)) throw new SupportError('not_found');
     return found;
   }
 
@@ -103,7 +103,7 @@ export function memberUseCases({ authorize, storeFor, problemsFor, audit, now }:
 
     async list(ctx: WorkspaceContext, { scope, page }: { scope: 'mine' | 'workspace'; page?: number }) {
       await authorize(ctx, 'support.request');
-      if (scope === 'workspace' && ctx.role !== 'admin') throw new ForbiddenError();
+      if (scope === 'workspace' && !isAdmin(ctx.role)) throw new ForbiddenError();
       const at = parse(pageSchema, page);
       const found = await storeFor(ctx).list(scope === 'workspace' ? null : ctx.userId, at);
       return { ...found, page: at, pageSize: PAGE_SIZE };

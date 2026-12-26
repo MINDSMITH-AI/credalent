@@ -584,6 +584,9 @@ async function seed(
     // A CV upload link (intake.upload_links, AIV-P1-231) and a connector write's preview
     // (workspaces.connector_confirmations, AIV-P1-230), as the MCP tools issue them.
     await intake.issueUploadLink(ctx, job.id);
+    // The owner's request to hand the workspace over (workspaces.hand_over, AIV-P2-206), as stored.
+    await ctx.tx.execute(sql`insert into workspaces.hand_over (workspace_id, from_user_id, to_user_id, status)
+      values (${workspaceId}, ${ctx.userId}, ${ctx.userId}, 'asked')`);
     // A CV intake channel and an arrival by it (intake.channel_switches and .channel_arrivals, AIV-P2-167), as stored.
     await ctx.tx.execute(sql`insert into intake.channel_switches (workspace_id, job_id, channel, enabled,
         confirmed_by, confirmed_at, wording_key, wording_version)

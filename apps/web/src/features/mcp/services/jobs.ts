@@ -3,7 +3,7 @@ import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { jobTypeChoices, jobTypeLabel, offeredJobTypes, rebalanceWeights, type Job } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { recruits, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { after } from 'next/server';
 import { getAssessment } from '@/server/assessment';
 import { getCatalogue, getCompetencyDrafting, getJobs } from '@/server/jobs';
@@ -40,7 +40,7 @@ export const listJobs = mcpTool(
     );
     // Only admins and recruiters may list clients (`client.manage`), as on the Jobs list: the others see no client
     // names. Archived clients too, so their jobs keep the name.
-    const clients = ctx.role === 'admin' || ctx.role === 'recruiter' ? await getWorkspaces().listClients(ctx) : [];
+    const clients = recruits(ctx.role) ? await getWorkspaces().listClients(ctx) : [];
     const clientName = new Map(clients.map((c) => [c.id, c.name]));
     const listed = jobs.map((job) => ({
       ...job,

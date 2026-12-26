@@ -6,12 +6,13 @@ import { inActiveWorkspace } from '@/server/workspace';
 import { historyInput } from '../domain/history.ts';
 import { citation } from '../domain/evidenceCards.ts';
 import { isReferable, type ReferenceFormData } from '../domain/references.ts';
+import { recruits } from '@credalent/workspaces';
 
 export async function loadReference(candidateId: string, jobId: unknown): Promise<ReferenceFormData> {
   const parsed = historyInput.safeParse({ candidateId, jobId });
   if (!parsed.success) notFound();
   const result = await inActiveWorkspace(async (ctx) => {
-    if (ctx.role !== 'admin' && ctx.role !== 'recruiter') forbidden();
+    if (!recruits(ctx.role)) forbidden();
     const job = parsed.data.jobId;
     const application = (await getIntake().listApplicationsForJob(ctx, job)).find((a) => a.personId === candidateId);
     if (!application) notFound();

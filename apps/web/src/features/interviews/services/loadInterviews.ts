@@ -25,6 +25,7 @@ import {
 import type { InterviewerOption } from '../domain/schedule.ts';
 import type { ReminderState } from '../domain/reminder.ts';
 import type { OfferState } from '../domain/timeOffer.ts';
+import { recruits } from '@credalent/workspaces';
 
 /**
  * Interviews as list rows: each one's candidate, job, interviewer and competencies by name. Call it only with interviews
@@ -168,7 +169,7 @@ async function calendarFacts(
   const rankings =
     ctx.role === 'interviewer' ? {} : await getAssessment().listRankings(ctx, [...new Set(rows.map((r) => r.jobId))]);
   const clientOf = new Map<string, { ownerId: string | null; client: string | null }>();
-  if (ctx.role === 'admin' || ctx.role === 'recruiter') {
+  if (recruits(ctx.role)) {
     const clients = new Map((await getWorkspaces().listClients(ctx)).map((c) => [c.id, c.name]));
     for (const { id, clientId, hiringOwnerUserId: ownerId } of await getJobs().listJobs(ctx))
       if (clientId) clientOf.set(id, { ownerId, client: clients.get(clientId) ?? null });
@@ -270,7 +271,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
             open.filter((i) => i.scheduledAt).map((i) => i.id),
           ),
     );
-    const schedules = ctx.role === 'admin' || ctx.role === 'recruiter';
+    const schedules = recruits(ctx.role);
     // Who may be put on the open interviews' rounds, and the guests already waiting on them.
     const choices = schedules
       ? await interviewerOptions(
@@ -296,8 +297,8 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       linkOpen: linked.has(r.id),
     }));
     const held = await toInterviewRows(ctx, completed, now);
-    const joins = ctx.role === 'admin' || ctx.role === 'recruiter' ? await ownerJoins(ctx, waiting) : new Map();
-    const plans = ctx.role === 'admin' || ctx.role === 'recruiter' ? await nextRoundPlans(ctx, completed) : new Map();
+    const joins = recruits(ctx.role) ? await ownerJoins(ctx, waiting) : new Map();
+    const plans = recruits(ctx.role) ? await nextRoundPlans(ctx, completed) : new Map();
     const cancelled = await toInterviewRows(ctx, await list('cancelled'), now);
     const all = [...ongoing, ...held];
     const facts = jobId ? (row: InterviewRow) => row : await calendarFacts(ctx, [...all, ...cancelled]);

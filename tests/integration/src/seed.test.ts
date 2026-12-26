@@ -255,7 +255,7 @@ describe('Scenario: Seeding a fresh database', () => {
     workspaceId = await seedDemo(app, { appEnv: 'local', now: NOW });
   }, 60_000);
 
-  it('creates a synthetic workspace with the recruiter as admin and 5 hiring owners', async () => {
+  it('creates a synthetic workspace with the recruiter as owner and 5 hiring owners', async () => {
     const [ws] = await admin.execute<{ name: string; synthetic: boolean }>(
       sql`select name, synthetic from workspaces.workspace where id = ${workspaceId}`,
     );
@@ -265,7 +265,6 @@ describe('Scenario: Seeding a fresh database', () => {
       where m.workspace_id = ${workspaceId} order by m.role, u.email`);
     // AIV-P2-002: each hiring owner carries their title (personas.md), which the Interviews list names them by.
     expect([...members]).toEqual([
-      { role: 'admin', email: 'ap@example.com', status: 'active', title: null },
       ...[
         ['cpo.payments', 'CPO, Payments'],
         ['design.director', 'Design Director'],
@@ -273,6 +272,8 @@ describe('Scenario: Seeding a fresh database', () => {
         ['head.quality', 'Head of Quality'],
         ['vp.engineering', 'VP Engineering'],
       ].map(([k, title]) => ({ role: 'hiring_owner', email: `${k}@example.com`, status: 'active', title })),
+      // AIV-P2-206: the workspace's creator is its owner (ADR-029 point 10).
+      { role: 'owner', email: 'ap@example.com', status: 'active', title: null },
     ]);
   });
 

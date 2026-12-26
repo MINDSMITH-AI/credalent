@@ -1,5 +1,5 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ROLES } from '@credalent/workspaces';
+import { ASSIGNABLE_ROLES } from '@credalent/workspaces';
 import { Button, DataTable, Dialog, DialogFooter, RowActions, Select, type DataTableColumn } from '@credalent/ui';
 import { Briefcase, Link2, Pencil, Trash2, X } from 'lucide-react';
 import {
@@ -114,6 +114,8 @@ function MemberActions({ row, action, pending, open }: MemberActionsProps) {
         ]}
       />
     );
+  // The owner's role and membership change only by a hand-over (ADR-029 point 10); the server refuses them too.
+  if (row.role === 'owner') return null;
   return (
     <RowActions
       actions={[
@@ -224,7 +226,7 @@ export function MembersTable(props: MembersTableProps) {
             <Hidden name="intent" value="role" />
             <Hidden name="userId" value={open.id} />
             <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { person: open.label })}>
-              {ROLES.map((r) => (
+              {ASSIGNABLE_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {t(`roles.${r}`)}
                 </option>

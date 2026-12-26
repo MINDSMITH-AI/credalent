@@ -1,5 +1,6 @@
 import { MAX_COMPARE, MIN_COMPARE } from '@/features/compare/domain/compare.ts';
 import type { CandidateRow } from './ranking.ts';
+import { recruits, type Role } from '@credalent/workspaces';
 
 // AIV-P1-036: selecting candidates on the ranking and the bulk actions on them.
 
@@ -28,10 +29,8 @@ export const MAX_REQUEST = 10;
  * The bulk actions a member may use: admins and recruiters only, never an interviewer or a hiring owner (AGENTS.md
  * 1.3). The server decides this; with none, the page offers no selection.
  */
-export const bulkActionsFor = (role: string, flags: ReadonlySet<string>): BulkActionId[] =>
-  role === 'admin' || role === 'recruiter'
-    ? BULK_ACTIONS.filter(({ flag }) => flag === null || flags.has(flag)).map(({ id }) => id)
-    : [];
+export const bulkActionsFor = (role: Role, flags: ReadonlySet<string>): BulkActionId[] =>
+  recruits(role) ? BULK_ACTIONS.filter(({ flag }) => flag === null || flags.has(flag)).map(({ id }) => id) : [];
 
 /**
  * The `selected` value, in the URL and in the ranking's state: comma-separated application ids. Only ids of this job's

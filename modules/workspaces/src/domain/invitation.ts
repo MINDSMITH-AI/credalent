@@ -1,5 +1,5 @@
 import { JOB_SCOPED_ROLES } from './permissions.ts';
-import { WorkspaceError, type Role } from './workspace.ts';
+import { WorkspaceError, type AssignableRole, type Role } from './workspace.ts';
 
 // An invitation to join a workspace with a role (AIV-P1-003, ADR-009). Hiring owners and interviewers are invited to
 // named jobs or to all of a client's jobs; admins and recruiters get the whole workspace.
@@ -13,7 +13,8 @@ export type Invitation = {
   email: string;
   /** The invitee's name as the inviter typed it, such as "Huda Client" (AIV-P1-280); null when none was given. */
   name: string | null;
-  role: Role;
+  /** Never `owner` (ADR-029 point 10). */
+  role: AssignableRole;
   /** The job title shown in the app, such as "CPO, Payments"; null when none was given. */
   title: string | null;
   jobIds: string[];

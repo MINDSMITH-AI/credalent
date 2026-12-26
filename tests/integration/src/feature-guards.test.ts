@@ -62,6 +62,7 @@ vi.mock('../../../apps/web/node_modules/next/navigation.js', () => {
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const PIA = '0190d4a2-0000-7000-8000-000000000009';
+const YARA = '0190d4a2-0000-7000-8000-00000000000a';
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -82,10 +83,11 @@ const as = (userId: string) => {
 const rows = async (query: ReturnType<typeof sql>) => (await admin.execute<{ n: number }>(query))[0]?.n;
 const audited = () => rows(sql`select count(*)::int as n from audit.entry`);
 
-const invite = async (email: string) => {
+const invite = async (email: string, role = 'recruiter', jobId?: string) => {
   const { inviteMember } = await load('features/members/services/memberActions.ts');
   const form = new FormData();
-  for (const [key, value] of Object.entries({ email, role: 'recruiter', name: '', title: '' })) form.set(key, value);
+  for (const [key, value] of Object.entries({ email, role, name: '', title: '' })) form.set(key, value);
+  if (jobId) form.append('jobIds', jobId);
   return inviteMember({ error: null, invited: null, values: { email: '', name: '', title: '' } }, form);
 };
 
@@ -163,8 +165,10 @@ beforeAll(async () => {
   ws.sample = await workspace('Sample Logistics LLC', ids.sana);
   // One member on a plan of two: exactly one seat left.
   ws.race = await workspace('Falcon Pay', ids.omar);
+  // Gulf's three places are taken (AIV-P2-207): Alex the owner, Zaid, and an admin. Lina the interviewer uses none.
   await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
-    (${ws.gulf}, ${ids.zaid}, 'recruiter', 'active'), (${ws.gulf}, ${ids.lina}, 'interviewer', 'active')`);
+    (${ws.gulf}, ${ids.zaid}, 'recruiter', 'active'), (${ws.gulf}, ${ids.lina}, 'interviewer', 'active'),
+    (${ws.gulf}, ${YARA}, 'admin', 'active')`);
   const job = (workspaceId: string, userId: string, title: string) =>
     workspaces.withWorkspace({ userId }, workspaceId, async (ctx) =>
       jobs.createJob(ctx, { title, jobType: 'software_engineering', description: 'Synthetic.', synthetic: true }),
@@ -288,7 +292,7 @@ describe('A call without the feature answers with the reason and the key, and wr
 
 describe('Limits are counted from stored rows and take nothing away', () => {
   // SAFETY: mutation check: removed the featureLock call from inviteMember -> this test failed (an invitation was stored)
-  it('at 3 of 3 members nobody is invited and the members keep access', async () => {
+  it('at 3 of 3 places no recruiter is invited and the members keep access', async () => {
     as(ids.alex);
     expect(await invite('priya.invited@example.com')).toMatchObject({
       error: 'quota_reached',
@@ -302,9 +306,53 @@ describe('Limits are counted from stored rows and take nothing away', () => {
       await rows(
         sql`select count(*)::int as n from workspaces.member where workspace_id = ${ws.gulf} and status = 'active'`,
       ),
-    ).toBe(3);
+    ).toBe(4);
     as(ids.sana);
     expect(await invite('omar.invited@example.com')).toMatchObject({ error: null });
+  });
+
+  // AIV-P2-207 (ADR-029 point 12): hiring owners and interviewers are free, so they join at the limit; a role change
+  // that needs a place is refused there. The free invitations are revoked after, so later tests count as before.
+  // SAFETY: mutation check: made placeLock ask the limit for every role -> this test failed (the interviewer was refused)
+  it('at 3 of 3 places an interviewer and a hiring owner are still invited', async () => {
+    as(ids.alex);
+    for (const [email, role] of [
+      ['lina.guest@example.com', 'interviewer'],
+      ['huda.owner@example.com', 'hiring_owner'],
+    ] as const)
+      expect(await invite(email, role, openJob)).toMatchObject({ error: null, invited: { email } });
+    expect(
+      await admin.execute(sql`select role from workspaces.invitation where workspace_id = ${ws.gulf} order by role`),
+    ).toEqual([{ role: 'hiring_owner' }, { role: 'interviewer' }]);
+    // Free people do not move the count: a recruiter is still refused at 3 of 3.
+    expect(await invite('priya.invited@example.com')).toMatchObject({ error: 'quota_reached', invited: null });
+    await admin.execute(sql`delete from workspaces.invitation where workspace_id = ${ws.gulf}`);
+  });
+
+  // SAFETY: mutation check: dropped the takesPlace callback from manageMember's changeRole call -> this test failed
+  // (Lina became a recruiter at 3 of 3)
+  it('at 3 of 3 places an interviewer is not made a recruiter: the role stays and nothing is audited', async () => {
+    const { manageMember } = await load('features/members/services/memberActions.ts');
+    as(ids.alex);
+    const before = await audited();
+    const change = (role: string) => {
+      const form = new FormData();
+      for (const [key, value] of Object.entries({ intent: 'role', userId: ids.lina, role })) form.set(key, value);
+      return manageMember({ error: null, done: 0, link: null }, form);
+    };
+    expect(await change('recruiter')).toEqual({ error: 'quota_reached', feature: 'core.members', done: 0, link: null });
+    const roleOf = async () =>
+      (
+        await admin.execute<{ role: string }>(
+          sql`select role from workspaces.member where workspace_id = ${ws.gulf} and user_id = ${ids.lina}`,
+        )
+      )[0]?.role;
+    expect(await roleOf()).toBe('interviewer');
+    expect(await audited()).toBe(before);
+    // Between two free roles no place is needed, so the change is made.
+    expect(await change('hiring_owner')).toMatchObject({ error: null, done: 1 });
+    expect(await roleOf()).toBe('hiring_owner');
+    expect(await change('interviewer')).toMatchObject({ error: null, done: 1 });
   });
 
   // SAFETY: mutation check: removed the lock return from the reopen branch -> this test failed (the job reopened)
@@ -581,8 +629,8 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
     expect(await loadClientShare(token)).toMatchObject({ status: 'open' });
   });
 
-  // SAFETY: mutation check: removed the lock return from inviteToJob -> this test failed
-  it('adding a job and inviting a hiring owner answer the lock', async () => {
+  // AIV-P2-207: a job's hiring owner uses no place, so the members limit no longer refuses that invitation.
+  it('adding a job answers the lock; inviting its hiring owner does not, at 3 of 3 places', async () => {
     const { addJob } = await load('features/job-new/services/addJob.ts');
     const { inviteToJob } = await load('features/members/services/memberActions.ts');
     as(ids.alex);
@@ -619,8 +667,13 @@ describe('refusals write nothing, and the quota takes nothing away (AIV-P5-043, 
         email: 'huda@example.com',
         reason: 'Signs off the hire',
       }),
-    ).toEqual({ ok: false, error: 'quota_reached', feature: 'core.members' });
-    expect(await stored()).toEqual(before);
+    ).toMatchObject({ ok: true });
+    expect(await stored()).toEqual({
+      ...before,
+      audit: Number(before?.audit) + 1,
+      invitations: Number(before?.invitations) + 1,
+    });
+    await admin.execute(sql`delete from workspaces.invitation where workspace_id = ${ws.gulf}`);
   });
 
   // SAFETY: mutation check: removed the lock from retryCv -> this test failed

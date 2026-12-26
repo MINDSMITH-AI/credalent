@@ -1071,7 +1071,8 @@ const subscriptionConsole = (): SubscriptionConsole =>
   (subscriptions ??= createConsoleSubscriptions({
     workspaceExists: async (id) => (await opsReads().workspaces.getSummary(id)) !== null,
     accountExists: async (id) => (await getIdentity().getUser(id)) !== null,
-    // The one count of seats taken, as the members limit reads it: active members and open invitations (AIV-P5-070).
+    // The one count of places taken, as the members limit reads it (AIV-P5-070): the active owner, admins and recruiters
+    // and the open invitations for those roles (AIV-P2-207, ADR-029 point 12).
     seatsInUse: (id) => withWorkspace(getDb(), id, (tx) => getWorkspaces().seatsUsed({ tx, workspaceId: id })),
   }));
 

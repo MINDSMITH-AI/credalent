@@ -1,5 +1,5 @@
 import 'server-only';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { getAssessment } from '@/server/assessment';
 import { getDecisions } from '@/server/decisions';
 import { getIntake } from '@/server/intake';
@@ -49,7 +49,7 @@ export async function loadJobFacts(ctx: WorkspaceContext, jobIds: readonly strin
       ...evidenceFound(rows),
       imported: imported.get(id) ?? 0,
       round: latestRound(interviews.get(id) ?? []),
-      interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId, ctx.role === 'admin'),
+      interviews: interviewCounts(interviews.get(id) ?? [], ctx.userId, isAdmin(ctx.role)),
       packReady: jobPacks.some((p) => p.status === 'ready'),
       decided: allSharedDecided(jobPacks),
     });

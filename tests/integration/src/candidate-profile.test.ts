@@ -15,7 +15,13 @@ import type { IntakeContract } from '@credalent/intake';
 import { createApplicationReads, createCandidateJobResolver, createIntake } from '@credalent/intake/composition';
 import type { Competency, JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
-import { ForbiddenError, type Role, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  recruits,
+  type Role,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -78,7 +84,7 @@ const readProfile = async (userId: string, workspaceId: string, candidateId: str
 const readProfileInOneTransaction = (userId: string, workspaceId: string, candidateId: string, jobId: string) =>
   as(userId, workspaceId, async (ctx) => {
     const found = await jobs.getJob(ctx, jobId);
-    if (!found) return ctx.role === 'admin' || ctx.role === 'recruiter' ? 'notFound' : 'forbidden';
+    if (!found) return recruits(ctx.role) ? 'notFound' : 'forbidden';
     const applicant = (await intake.listApplicationsForJob(ctx, jobId)).find((a) => a.personId === candidateId);
     if (!applicant) return 'notFound';
     const base = { jobTitle: found.title, name: applicant.displayName, stage: applicant.stage };
