@@ -6257,7 +6257,6 @@
     "accept": {
       "title": "Join a workspace",
       "body": "{workspace} invited you to Credalent as {role}.",
-      "signIn": "Sign in or create an account",
       "join": "Join {workspace}",
       "otherEmail": "This invitation was sent to another email address. Sign out, then open the link again and sign in with the address it was sent to.",
       "alreadyMember": "You are already a member of this workspace.",
@@ -6316,6 +6315,50 @@
       "recruiter": "Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.",
       "hiring_owner": "Only the jobs they are given: approve the scoring guides sent to them, interview, and review decision packs.",
       "interviewer": "Only the candidates they interview: submit scorecards. No rankings or other scores."
+    }
+  },
+  "join": {
+    "step": "Step {step} of 3",
+    "email": "Continue with email",
+    "notExpecting": "Not expecting this? Close the page. Nothing happens.",
+    "name": "Your name",
+    "nameTooLong": "Shorten your name to {max} characters or fewer.",
+    "limitedTitle": "Too many requests",
+    "limited": "Try again in a minute.",
+    "panelLabel": "What you can do",
+    "welcome": {
+      "title": "You are in, {name}",
+      "titleNoName": "You are in",
+      "lead": "{count, plural, one {One small thing} =2 {Two small things} other {Three small things}} to start with.",
+      "jobs": "{count, plural, =0 {Look at your jobs} one {Look at your job} other {Look at your # jobs}}",
+      "score": "See how a score is made",
+      "scoreHint": "One minute",
+      "notify": "Choose how we tell you things",
+      "notifyHint": "Bell or email"
+    },
+    "can": {
+      "title": {
+        "owner": "As the owner you can",
+        "admin": "As a workspace admin you can",
+        "recruiter": "As a recruiter you can",
+        "hiring_owner": "As a hiring owner you can",
+        "interviewer": "As an interviewer you can",
+        "member": "You are a member of {workspace}"
+      },
+      "lines": {
+        "createJobs": "Create jobs and add CVs",
+        "people": "Add and remove people",
+        "settings": "Set branding and privacy",
+        "evidence": "Request evidence and schedule interviews",
+        "decide": "Approve scoring guides and record decisions",
+        "approveSent": "Approve the scoring guides sent to you",
+        "interview": "Interview and fill in scorecards",
+        "notes": "Add notes on the candidates of your jobs",
+        "interviewGiven": "Interview the candidates you are given",
+        "scorecards": "Fill in your scorecards",
+        "notesGiven": "Add notes on the candidates you interview"
+      },
+      "decide": "You decide. Credalent only suggests, and never rejects anyone."
     }
   },
   "desk": {

@@ -74,11 +74,16 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
 }) => {
   await page.goto(`/invite?token=${encodeURIComponent(token())}`);
   await expect(page.getByText('Harbour Talent invited you to Credalent as Hiring owner.')).toBeVisible();
-  await page.getByRole('link', { name: 'Sign in or create an account' }).click();
+  await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await signIn(page, { email: 'faisal@example.com' });
   await page.getByRole('button', { name: 'Join Harbour Talent' }).click();
-  await expect(page).toHaveURL(/\/app$/);
+  // AIV-P2-217: the welcome step, whose address carries nothing, then the jobs he was given.
+  await expect(page).toHaveURL(/\/invite\/welcome$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'You are in, faisal' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'As a hiring owner you can' })).toBeVisible();
+  await page.getByRole('link', { name: /^Look at your/ }).click();
+  await expect(page).toHaveURL(/\/app\/jobs$/);
   // Used now: the same link does nothing.
   await page.goto(`/invite?token=${encodeURIComponent(token())}`);
   await expect(page.getByText(INVALID)).toBeVisible();

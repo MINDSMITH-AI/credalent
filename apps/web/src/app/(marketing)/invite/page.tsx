@@ -1,38 +1,48 @@
+import { DISPLAY_NAME_MAX } from '@credalent/identity';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { buttonClassName } from '@credalent/ui';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
-import { AcceptInvitation } from '@/features/members/components/AcceptInvitation.tsx';
+import { JoinPage } from '@/features/join/components/JoinPage.tsx';
+import { SignInStep } from '@/features/join/components/JoinSteps.tsx';
+import { inviteAllowed } from '@/features/join/services/limit.ts';
 import { acceptView, invitationToken, inviteQuery } from '@/features/members/domain/accept.ts';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
-import { getIdentity, getSessionUserId } from '@/server/auth';
+import { startSignIn } from '@/features/sign-in/services/startSignIn.ts';
+import { getIdentity, getSessionUserId, googleConfigured } from '@/server/auth';
 import { getWorkspaces } from '@/server/workspace';
 import { Join } from './Join.tsx';
+import { joinPanel } from './panel.ts';
 
-// One lookup for the tab title and the page (AIV-P1-346: an invalid invitation says so in the tab).
+// One lookup for the tab title and the page (AIV-P1-346: an invalid invitation says so in the tab). The page is public,
+// so each address has a budget of lookups (AIV-P2-217); past it nothing is read.
 const lookup = cache(async (raw: unknown) => {
   const token = invitationToken.safeParse(raw);
-  return { token, found: token.success ? await getWorkspaces().findInvitation(token.data) : null };
+  const limited = !(await inviteAllowed());
+  return { token, limited, found: token.success && !limited ? await getWorkspaces().findInvitation(token.data) : null };
 });
 
 export async function generateMetadata({ searchParams }: PageProps<'/invite'>): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const { found } = await lookup((await searchParams).token);
+  const { found, limited } = await lookup((await searchParams).token);
+  if (limited) return { title: t('join.limitedTitle') };
   // shortcut: the title tests only that the invitation exists; an own-email mismatch still reads "Join a workspace".
   return { title: found ? t('members.accept.title') : t('members.accept.invalidTitle') };
 }
 
-// Public: an invitation link (AIV-P1-003). The token travels in the query string, which telemetry strips. Reading it
-// shows only the workspace's name and the invited role; joining needs a session whose verified email is the invited one.
+// Public: an invitation link (AIV-P1-003), steps one and two of joining (AIV-P2-217, R-Join; JoinPage.tsx lists the
+// deviations). The token travels in the query string, which telemetry strips. Reading it shows only the workspace's
+// name and the invited role; joining needs a session whose verified email is the invited one.
 export default async function InvitePage({ searchParams }: PageProps<'/invite'>) {
-  const { token, found } = await lookup((await searchParams).token);
-  const userId = await getSessionUserId();
-  const email = userId ? ((await getIdentity().getUser(userId))?.email ?? null) : null;
-  const view = acceptView(found && { state: found.state, email: found.invitation.email }, email);
+  const { token, found, limited } = await lookup((await searchParams).token);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  if (limited) return <StatusPage title={t('join.limitedTitle')} body={t('join.limited')} />;
+  const userId = await getSessionUserId();
+  const user = userId ? await getIdentity().getUser(userId) : null;
+  const view = acceptView(found && { state: found.state, email: found.invitation.email }, user?.email ?? null);
   if (!found || !token.success || view === 'invalid')
     return (
       <StatusPage title={t('members.accept.invalidTitle')} body={t('members.accept.invalid')}>
@@ -44,44 +54,54 @@ export default async function InvitePage({ searchParams }: PageProps<'/invite'>)
         </Link>
       </StatusPage>
     );
-  const invited = t('members.accept.body', {
-    workspace: found.workspaceName,
-    role: t(`members.roles.${found.invitation.role}`),
-  });
+  const { invitation, workspaceName: workspace } = found;
+  const next = `/invite${inviteQuery(token.data)}`;
+  const frame = {
+    wordmark: t('shell.wordmark'),
+    title: t('members.accept.join', { workspace }),
+    panel: joinPanel(t, invitation.role, workspace),
+  };
+  const invited = t('members.accept.body', { workspace, role: t(`members.roles.${invitation.role}`) });
   if (view === 'signIn')
     return (
-      <AcceptInvitation title={t('members.accept.title')} body={invited}>
-        <Link
-          href={signInPath('/invite', inviteQuery(token.data)) as Route}
-          className={`${buttonClassName('primary')} self-start`}
-        >
-          {t('members.accept.signIn')}
-        </Link>
-      </AcceptInvitation>
+      <JoinPage {...frame} step={1} stepLabel={t('join.step', { step: 1 })} lead={invited}>
+        <SignInStep
+          emailHref={signInPath('/invite', inviteQuery(token.data))}
+          google={googleConfigured() ? { action: startSignIn, next } : null}
+          labels={{ email: t('join.email'), google: t('signIn.google'), notExpecting: t('join.notExpecting') }}
+        />
+      </JoinPage>
     );
   if (view === 'otherEmail')
     return (
-      <AcceptInvitation title={t('members.accept.title')} body={t('members.accept.otherEmail')}>
-        <form action={signOut}>
-          <button type="submit" className={buttonClassName('primary')}>
+      <JoinPage {...frame} step={1} stepLabel={t('join.step', { step: 1 })} lead={t('members.accept.otherEmail')}>
+        <form action={signOut} className="flex flex-col">
+          <button type="submit" className={buttonClassName('primary', 'large')}>
             {t('access.signOut')}
           </button>
         </form>
-      </AcceptInvitation>
+      </JoinPage>
     );
   return (
-    <AcceptInvitation title={t('members.accept.title')} body={invited}>
+    <JoinPage {...frame} step={2} stepLabel={t('join.step', { step: 2 })} lead={invited}>
       <Join
         token={token.data}
-        label={t('members.accept.join', { workspace: found.workspaceName })}
+        label={frame.title}
+        // Asked only of an account with no name; the inviter's typed name, if any, is the suggestion.
+        name={
+          user?.displayName
+            ? null
+            : { label: t('join.name'), suggested: invitation.name ?? '', maxLength: DISPLAY_NAME_MAX }
+        }
         errors={{
           invalid: t('members.accept.invalid'),
           otherEmail: t('members.accept.otherEmail'),
           alreadyMember: t('members.accept.alreadyMember'),
           paused: t('access.pausedTitle'),
           failed: t('members.accept.failed'),
+          name: t('join.nameTooLong', { max: DISPLAY_NAME_MAX }),
         }}
       />
-    </AcceptInvitation>
+    </JoinPage>
   );
 }
