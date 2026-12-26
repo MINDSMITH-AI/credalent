@@ -1,3 +1,4 @@
+import { WorkspaceError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { acceptInvitation } from './acceptInvitation.ts';
 
@@ -11,7 +12,7 @@ const fake = vi.hoisted(() => ({
   invitation: {} as Record<string, unknown>,
   user: vi.fn(async (): Promise<{ email: string } | null> => ({ email: 'huda@example.com' })),
   setName: vi.fn(async () => {}),
-  accept: vi.fn(),
+  accept: vi.fn((_user: unknown) => {}),
   assign: vi.fn(async () => true),
   versions: vi.fn(async () => [{ id: 'v1', status: 'awaiting_approval' }]),
   queue: vi.fn(async () => {}),
@@ -20,8 +21,8 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({
-    acceptInvitation: async (_user: unknown, _token: string, alongside?: (c: unknown, i: unknown) => Promise<void>) => {
-      fake.accept();
+    acceptInvitation: async (user: unknown, _token: string, alongside?: (c: unknown, i: unknown) => Promise<void>) => {
+      fake.accept(user);
       await alongside?.(ctx, fake.invitation);
       return { workspaceId: 'w1' };
     },
@@ -48,9 +49,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-const join = () => {
+const join = (fields: Record<string, string> = {}) => {
   const form = new FormData();
   form.set('token', TOKEN);
+  for (const [name, value] of Object.entries(fields)) form.set(name, value);
   return acceptInvitation({ error: null }, form);
 };
 const invitation = (changes: Record<string, unknown>) => ({
@@ -85,6 +87,53 @@ describe('accepting an invitation', () => {
     fake.invitation = invitation({ name: null });
     await expect(join()).rejects.toThrow('NEXT_REDIRECT');
     expect(fake.setName).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-217: "Your name" on the join page.
+  // SAFETY: mutation check: dropped onlyIfEmpty from the loop in onAccepted -> this test failed (a typed name could replace the person's own)
+  it("the name the person typed is saved first, in the acceptance's transaction, and never replaces their own", async () => {
+    fake.invitation = invitation({ name: 'Huda Client' });
+    await expect(join({ name: '  Huda Al Farsi ' })).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.setName.mock.calls).toEqual([
+      ['u-huda', 'Huda Al Farsi', { tx: ctx.tx, onlyIfEmpty: true }],
+      ['u-huda', 'Huda Client', { tx: ctx.tx, onlyIfEmpty: true }],
+    ]);
+  });
+
+  it('a blank name sets none, and a name over the limit is refused before anyone joins', async () => {
+    fake.invitation = invitation({ name: null });
+    await expect(join({ name: '   ' })).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.setName).not.toHaveBeenCalled();
+    fake.accept.mockClear();
+    expect(await join({ name: 'a'.repeat(121) })).toEqual({ error: 'name' });
+    expect(fake.accept).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-217: step three's address carries no token, name or email.
+  it('a new member lands on the welcome step', async () => {
+    fake.invitation = invitation({});
+    await expect(join({ name: 'Huda Al Farsi' })).rejects.toThrow(/^NEXT_REDIRECT;\/invite\/welcome$/);
+  });
+
+  // The module refuses an email that is not the invited one (tests/integration/src/workspaces.test.ts); the action
+  // must hand it the session's verified email, never one a form carries.
+  // SAFETY: mutation check: passed `form.get('email') ?? user.email` to acceptInvitation -> this test failed
+  it("the email that must match the invitation is the signed-in user's own, never the form's", async () => {
+    fake.invitation = invitation({});
+    await expect(join({ email: 'ayesha@example.com' })).rejects.toThrow('NEXT_REDIRECT');
+    expect(fake.accept).toHaveBeenCalledExactlyOnceWith({ userId: 'u-huda', email: 'huda@example.com' });
+  });
+
+  // Scenario: Join twice. The module accepts a link once (tests/integration/src/workspaces.test.ts, "used"); the
+  // second post is told so and runs nothing alongside.
+  it('a second post of a used link reads "no longer valid" and changes nothing', async () => {
+    fake.invitation = invitation({});
+    await expect(join()).rejects.toThrow('NEXT_REDIRECT');
+    fake.accept.mockImplementationOnce(() => {
+      throw new WorkspaceError('invitation_invalid');
+    });
+    expect(await join()).toEqual({ error: 'invalid' });
+    expect(fake.assign).toHaveBeenCalledOnce();
   });
 
   it('a job that kept its owner sends no approval request', async () => {

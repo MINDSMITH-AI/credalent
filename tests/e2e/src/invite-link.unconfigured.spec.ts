@@ -87,7 +87,9 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
   await signIn(invitee, { email });
   await invitee.goto(second);
   await invitee.getByRole('button', { name: 'Join Demo Hiring Co' }).click();
-  await expect(invitee).toHaveURL(/\/app$/);
+  // AIV-P2-217: a new member lands on the welcome step.
+  await expect(invitee).toHaveURL(/\/invite\/welcome$/);
+  await expect(invitee.getByRole('heading', { level: 1, name: /^You are in/ })).toBeVisible();
   await invitee.goto(second);
   await expect(invitee.getByText(INVALID)).toBeVisible();
   await invitee.close();
