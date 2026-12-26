@@ -18,12 +18,13 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const renderSite = (signedIn: boolean, children = <p>Page body</p>) =>
+const renderSite = (signedIn: boolean, children = <p>Page body</p>, needsYou: number | null = null) =>
   render(
     <CandidateSite
       intl={intl}
       signedIn={signedIn}
       signOutAction={signOut}
+      needsYou={needsYou}
       copyright="© 2026 Credalent"
       themeControl={null}
     >
@@ -41,6 +42,18 @@ describe('CandidateSite', () => {
     renderSite(signedIn, <HomeView newJobs={[]} />);
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: label }).getAttribute('href')).toBe(destination);
+  });
+
+  it('AIV-P2-193: a signed-in header has the bell, with how many need the candidate; signed out has none', () => {
+    renderSite(true, <p />, 2);
+    const bell = header().getByRole('link', { name: 'Notifications, 2 new' });
+    expect(bell.getAttribute('href')).toBe('/candidates/me/notifications');
+    cleanup();
+    renderSite(true);
+    expect(header().getByRole('link', { name: 'Notifications' })).toBeTruthy();
+    cleanup();
+    renderSite(false);
+    expect(header().queryByRole('link', { name: /Notifications/ })).toBeNull();
   });
 
   it('Scenario: Signed-out candidate: Jobs, Sign in and Create account, and no account menu', () => {
@@ -72,6 +85,7 @@ describe('CandidateSite', () => {
       'How it works',
       'FAQs',
       'For recruiters',
+      'Notifications',
     ]);
     expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();

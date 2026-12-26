@@ -32,6 +32,7 @@ const config: NextConfig = {
     '@credalent/audit',
     '@credalent/assessment',
     '@credalent/notifications',
+    '@credalent/support',
     '@credalent/files',
     '@credalent/observability',
   ],

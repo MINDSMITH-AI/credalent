@@ -30,6 +30,7 @@ export {
   emailsByCause,
   emailsForCandidate,
   messageStatuses,
+  mirrorEmailChoices,
   statusesByCause,
   type CandidateEmail,
 } from '@credalent/notifications/composition';

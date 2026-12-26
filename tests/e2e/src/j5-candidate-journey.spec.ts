@@ -167,8 +167,18 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
       );
     }, EMPLOYER);
 
+    // AIV-P2-193: the request is on the notifications list, under "Needs you", with its one button.
     await page.goto('/candidates/me');
-    await page.getByRole('link', { name: `Add evidence: ${JOB}` }).click();
+    await page.getByRole('banner').getByRole('link', { name: 'Notifications, 1 new' }).click();
+    const needsYou = page.getByRole('region', { name: 'Needs you' });
+    await expect(needsYou.getByRole('listitem')).toContainText('asks for one thing');
+    await expectAccessible(page);
+    // AIV-P2-194: a question, sent once and stored under the account.
+    await page.getByRole('button', { name: 'Ask a question' }).click();
+    await page.getByLabel('Your question').fill(`Synthetic: can I send a link? ${name}`);
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(page.getByText('Sent. The answer will show here.')).toBeVisible();
+    await needsYou.getByRole('link', { name: /^Share it/ }).click();
     await expect(page.getByRole('heading', { level: 1, name: /show us/ })).toBeVisible();
     for (const box of await page.getByRole('checkbox', { name: /^I cannot share this/ }).all()) await box.check();
     await page.getByRole('button', { name: 'Send to the hiring team' }).click();
@@ -202,10 +212,16 @@ test('J5: find a job, apply with a free account, answer an evidence request, wit
             from intake.application a join jobs.job j on j.id = a.job_id
             join candidates.person p on p.id = a.person_id where p.display_name = ${name}`)
         ).map((row) => `${row.title}: ${row.stage}`),
+        // AIV-P2-194: her question is in the console's one list, under an account and no workspace.
+        questions: [
+          ...(await ctx.tx.execute(sql`select 1 from support.request_index
+            where candidate_account_id is not null and workspace_id is null`)),
+        ].length,
       }),
       EMPLOYER,
     );
     expect(left.requests).toEqual(['answered']);
+    expect(left.questions).toBeGreaterThan(0);
     expect(left.stages).toContain(`${OTHER_JOB}: withdrawn`);
   });
 

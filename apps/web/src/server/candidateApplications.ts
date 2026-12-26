@@ -7,6 +7,7 @@ import {
   deleteMyAccount,
   findMyRequest,
   listMyApplications,
+  readLinkedApplications,
   withdrawMyApplication,
   type LinkPorts,
   type MyApplicationsPorts,
@@ -19,6 +20,7 @@ import {
   survivingPersonAsSystem,
 } from '@credalent/candidates/composition';
 import type { Tx } from '@credalent/db/client';
+import { latestDecisionAtAsSystem } from '@credalent/decisions/composition';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { log } from '@credalent/observability';
 import type { PortalKey } from '@credalent/evidence';
@@ -30,6 +32,7 @@ import { getCandidateAccounts } from './candidateAccounts';
 import { getDb } from './db';
 import { getNotifications } from './notifications';
 import { getPortal } from './portal';
+import { eraseMyNotifications } from './candidateErasure';
 
 const ports = (): MyApplicationsPorts => ({
   accounts: getCandidateAccounts(),
@@ -43,6 +46,10 @@ const ports = (): MyApplicationsPorts => ({
 
 /** The signed-in candidate's own applications (AIV-P3-012); `userId` comes from the candidate session only. */
 export const getMyApplications = (userId: string): Promise<MyApplication[]> => listMyApplications(ports(), userId);
+
+/** The same applications with the ids and times the candidate's notifications are built from (AIV-P2-193). */
+export const getLinkedApplications = (userId: string) =>
+  readLinkedApplications({ ...ports(), decidedAt: latestDecisionAtAsSystem }, userId);
 
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
 export const getMyRequest = (userId: string, requestId: string): Promise<PortalKey | null> =>
@@ -67,6 +74,8 @@ export const withdrawMine = (userId: string, applicationId: string) =>
  */
 export const deleteMine = async (userId: string, verifiedEmail: string): Promise<void> => {
   const audit = createAudit(getDb());
+  // Their notifications, choices, questions and answer emails first (AIV-P2-193, AIV-P2-194): the account goes last.
+  await eraseMyNotifications(userId);
   const { skipped } = await deleteMyAccount(
     {
       accounts: getCandidateAccounts(),
