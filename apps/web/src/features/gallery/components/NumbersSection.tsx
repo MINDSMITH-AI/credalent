@@ -1,7 +1,8 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Card, Hbar, Mix, Pipeline, Ring, ScoreKey, Stat, Vbar } from '@credalent/ui';
+import { Card, Hbar, LineChart, Mix, PeriodBars, Pipeline, Ring, ScoreKey, Stat, Vbar, Waterfall } from '@credalent/ui';
+import { useState } from 'react';
 import { sample } from '../domain/sample.ts';
 import { Section, State } from './Section.tsx';
 
@@ -9,10 +10,21 @@ const n = sample.numbers;
 // Vbar draws at most four bars (past values, the current one, then a target).
 const applied = [52, 61, 58, 70, 66, 24, 88].slice(-4);
 const counts = ['184', '96', '22', '9'];
+const months = n.months.map((label) => ({ key: label, label }));
+const whole = new Intl.NumberFormat('en');
+const aed = (value: number) => `AED ${whole.format(value)}`;
+const profit = n.sales.map((value, i) => (value === null ? null : value - (n.costs[i] ?? 0)));
+const moneyIn = 178_000;
+const moneySteps = [
+  { key: 'in', label: n.moneyIn, value: moneyIn, kind: 'total' as const },
+  ...n.moneyOut.map((label, i) => ({ key: label, label, value: n.spent[i] ?? 0, kind: 'change' as const })),
+  { key: 'left', label: n.left, value: n.spent.reduce((sum, v) => sum + v, moneyIn), kind: 'total' as const },
+];
 
 /** AIV-P1-503: the Credalent Blue numeric components, on synthetic figures. */
 export function NumbersSection() {
   const t = useTranslations();
+  const [month, setMonth] = useState('Dec');
   const ring = {
     value: 68,
     upTo: 84,
@@ -85,6 +97,34 @@ export function NumbersSection() {
         <Card className="max-w-lg">
           <Pipeline stages={stages} current={1} mini />
         </Card>
+      </State>
+      {/* AIV-P2-222: the business dashboard's month charts. */}
+      <State title={n.lineChart}>
+        <LineChart
+          label={n.lineChart}
+          periods={months}
+          series={[
+            { name: n.salesName, tone: 'action', values: [...n.sales] },
+            { name: n.costsName, tone: 'neutral', dashed: true, values: [...n.costs] },
+          ]}
+          format={aed}
+          selected={month}
+          onSelect={setMonth}
+          numbersLabel={n.showNumbers}
+        />
+      </State>
+      <State title={n.periodBars}>
+        <PeriodBars
+          label={n.periodBars}
+          bars={months.map((period, i) => ({ ...period, value: profit[i] ?? null }))}
+          format={aed}
+          missing={n.notAvailable}
+          selected={month}
+          onSelect={setMonth}
+        />
+      </State>
+      <State title={n.waterfall}>
+        <Waterfall label={n.waterfall} steps={moneySteps} format={aed} />
       </State>
     </Section>
   );
