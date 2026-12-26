@@ -1,19 +1,11 @@
-import { ArrowUpRight, Bell } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import { column, navLink } from '@/features/marketing-home/domain/layout.ts';
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Logo, PublicFooter, PublicHeader, PageContainer } from '@credalent/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { policyLinks } from '@/features/marketing-home/domain/links.ts';
-import {
-  accountLink,
-  footerLinks,
-  headerLinks,
-  isCurrent,
-  myApplicationsLink,
-  notificationsHref,
-  signInLink,
-} from '../domain/links.ts';
+import { accountLink, footerLinks, headerLinks, isCurrent, myApplicationsLink, signInLink } from '../domain/links.ts';
 import { AccountMenu, type AccountMenuProps } from './AccountMenu.tsx';
 
 // Deviation from the artboards: no Plans or Portfolio links until those pages exist (AIV-P1-095).
@@ -36,8 +28,8 @@ export type CandidateShellProps = {
   copyright: string;
   /** The footer's theme switch (a server-rendered element, as it reads the theme cookie). */
   themeControl: ReactNode;
-  /** The signed-in candidate's open "Needs you" rows; null when they could not be read. */
-  needsYou?: number | null;
+  /** Signed in: the bell (a server-rendered element, NotificationsBell.tsx). */
+  bell?: ReactNode;
   children: ReactNode;
 };
 
@@ -49,7 +41,7 @@ export function CandidateShell({
   accountMenu,
   copyright,
   themeControl,
-  needsYou,
+  bell,
   children,
 }: CandidateShellProps) {
   const t = useTranslations('candidate.shell');
@@ -109,26 +101,7 @@ export function CandidateShell({
             {t(signInLink.key)}
           </Link>
         )}
-        {signedIn && (
-          <Link
-            href={notificationsHref}
-            aria-label={needsYou ? t('notificationsNew', { count: needsYou }) : t('notifications')}
-            aria-current={current(notificationsHref)}
-            className="relative inline-flex min-h-11 min-w-11 items-center justify-center gap-2 self-start rounded-control text-text hover:bg-surface-subtle aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text lg:self-auto"
-          >
-            <Bell aria-hidden size={20} />
-            {/* In the phone menu the bell has its word, as the other entries do. */}
-            <span className="text-label lg:hidden">{t('notifications')}</span>
-            {!!needsYou && (
-              <span
-                aria-hidden
-                className="min-w-4.5 rounded-full bg-err-text px-1 text-center text-meta leading-4.5 font-bold text-surface lg:absolute lg:end-0.5 lg:top-0.5"
-              >
-                {needsYou}
-              </span>
-            )}
-          </Link>
-        )}
+        {bell}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         {signedIn ? (
           <AccountMenu menu={accountMenu} signOutAction={signOutAction} />
