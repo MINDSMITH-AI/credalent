@@ -133,6 +133,7 @@ export default defineConfig({
   // the specs that make their own workspace: that is what lets a run use two workers or more (AIV-P1-729). Locally
   // Playwright's default (half the cores) applies. CI runs one worker unless E2E_WORKERS says more: two workers were
   // killed for memory on the 10 GB runner VM (run 51548860406), and passed twice on a 32 GB Mac in 17.9 minutes.
+  // The full run is pinned to one in e2e.yml: two were killed on GitHub's runner too (run 51873832897, AIV-P1-740).
   ...(unordered ? { workers: 1 } : ci && { workers: Number(process.env['E2E_WORKERS'] ?? 1) }),
   reporter: ci
     ? [['github'], ['html', { open: 'never' }], ['json', { outputFile: 'timings/report.json' }]]
