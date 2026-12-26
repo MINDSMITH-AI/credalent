@@ -89,7 +89,7 @@ import type { MeetingLinkView } from '../domain/meetingLink.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { MeetingLinkDialog } from './MeetingLinkDialog.tsx';
 import { PanelDialog } from './PanelDialog.tsx';
-import { ScheduleDialog } from './ScheduleDialog.tsx';
+import { ScheduleDialog, TeamsProblemNote } from './ScheduleDialog.tsx';
 
 export type InterviewsListView =
   | { status: 'loading' }
@@ -306,6 +306,7 @@ export function InterviewsList({
               )}
           </SuccessBanner>
         )}
+        {schedule?.done && <TeamsProblemNote view={schedule} />}
         {meetingLink && <SuccessBanner>{meetingLink.done && t(`meetingLink.done.${meetingLink.done}`)}</SuccessBanner>}
       </div>
       <RowActions

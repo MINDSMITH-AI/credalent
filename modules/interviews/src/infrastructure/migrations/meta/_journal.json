@@ -232,6 +232,20 @@
       "when": 1797547321942,
       "tag": "0032_purple_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798231206378,
+      "tag": "0033_new_bucky",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798231223893,
+      "tag": "0034_force_rls_teams_connections",
+      "breakpoints": true
     }
   ]
 }

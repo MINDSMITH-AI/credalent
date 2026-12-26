@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   shares: vi.fn(async (): Promise<unknown[]> => []),
   jobs: vi.fn(async (): Promise<unknown[]> => []),
   rankings: vi.fn(async (): Promise<object> => ({})),
+  teams: vi.fn(() => ({ available: false, connection: null as object | null })),
   consents: vi.fn(async (): Promise<object> => ({})),
   jobInterviewers: vi.fn(async (): Promise<{ members: unknown[]; guests: unknown[] }> => ({ members: [], guests: [] })),
 }));
@@ -32,6 +33,12 @@ vi.mock('@/server/workspace', () => ({
     getSettings: async () => ({ workWeek: 'mon_fri' }),
   }),
   workspaceTimeZone: async () => 'Asia/Dubai',
+}));
+vi.mock('@/server/teams', () => ({
+  getTeams: () => ({
+    available: fake.teams().available,
+    getTeamsConnection: async () => fake.teams().connection,
+  }),
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
@@ -187,6 +194,7 @@ describe('loadInterviews', () => {
         job: 'Senior AI Engineer',
         round: 1,
         roundName: null,
+        roundFormat: null,
         interviewer: null,
         interviewerUserId: ME,
         scheduledAt: '2026-11-18T10:00:00.000Z',
@@ -217,6 +225,7 @@ describe('loadInterviews', () => {
         job: 'Senior AI Engineer',
         round: 1,
         roundName: null,
+        roundFormat: null,
         interviewer: 'CPO, Payments',
         interviewerUserId: CPO,
         scheduledAt: '2026-11-16T07:00:00.000Z',

@@ -276,7 +276,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
     "worth": 20,
   },
   "interviews": {
-    "all": "b6f04d709152e51e",
+    "all": "25025684a8a2cdd7",
     "cancelled": 0,
     "completed": 15,
     "first": [
@@ -311,6 +311,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "panel": null,
         "plannedAt": "2026-11-20T03:10:00.000Z",
         "round": 1,
+        "roundFormat": null,
         "roundName": null,
         "scheduledAt": "2026-12-20T03:10:00.000Z",
         "status": "scheduled",
@@ -348,6 +349,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "panel": null,
         "plannedAt": "2026-11-20T03:40:00.000Z",
         "round": 1,
+        "roundFormat": null,
         "roundName": null,
         "scheduledAt": "2026-12-20T03:40:00.000Z",
         "status": "scheduled",
@@ -385,6 +387,7 @@ exports[`AIV-P1-574: the pages read in batches > Scenario: Every page shows the 
         "panel": null,
         "plannedAt": "2026-11-20T04:10:00.000Z",
         "round": 1,
+        "roundFormat": null,
         "roundName": null,
         "scheduledAt": "2026-12-20T04:10:00.000Z",
         "status": "scheduled",
