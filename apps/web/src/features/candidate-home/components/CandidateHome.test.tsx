@@ -126,11 +126,11 @@ describe('CandidateHome (AIV-P3-003)', () => {
     expect(screen.getByText(/is not open yet\./)).toBeDefined();
   });
 
-  it('the Plus teaser shows no price, links nowhere until Plans is built, and promises no rank', () => {
+  it('the Plus teaser shows no price, links to Plans, and promises no rank', () => {
     renderHome();
     expect(screen.getByText(/is not open yet\. Paying never changes how recruiters rank you\.$/)).toBeDefined();
     expect(screen.getByText(/is not open yet\./).textContent).not.toMatch(/AED/);
-    expect(screen.queryByRole('link', { name: 'See what Plus adds' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Compare Free and Plus' })).toHaveProperty('pathname', '/candidates/plans');
     expect(document.body.textContent).not.toMatch(/rank higher|top of the list|boost/i);
   });
 });
