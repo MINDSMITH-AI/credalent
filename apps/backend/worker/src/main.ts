@@ -243,6 +243,7 @@ const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
+const { PlanChangedV1 } = await import('@credalent/billing');
 const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, UNHANDLED_QUEUE } =
   await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
@@ -275,6 +276,7 @@ const OUTBOXES = [
   ...(fileReading ? ['files'] : []),
   // Last, so a fault in one schema never holds back the recruiter outboxes above it.
   'candidate_accounts',
+  'billing',
 ];
 // Evidence mapping (AIV-P1-027) consumes evidence and rubric changes when the worker has a model and the evidence queue
 // has its consumer (the GitHub App or file reading, below), and its EvidenceMapped.v1 is scored on `assessment`;
@@ -299,6 +301,9 @@ const QUEUES: Record<string, string> = {
   // it is completed on arrival; its row stays in candidate_accounts.outbox. A consumer of its own maps it to its queue.
   // The type is a literal: the worker is a recruiter app and may not import candidate-accounts (ADR-009).
   'ConsentWithdrawn.v1': UNHANDLED_QUEUE,
+  // shortcut: nothing consumes a changed Plus yet (AIV-P4-005), so it is completed on arrival; the portfolio address
+  // hold (AIV-P4-007) maps it to its own queue.
+  [PlanChangedV1.type]: UNHANDLED_QUEUE,
   [RubricApprovedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   [EvidenceRecordedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   // A person picked a held application (AIV-P2-160): kept reads are queued, and it is mapped or scored.

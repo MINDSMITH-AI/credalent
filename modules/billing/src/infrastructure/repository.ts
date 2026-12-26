@@ -14,6 +14,8 @@ export const subscriptionStore = (tx: Tx): SubscriptionStore => ({
         currentPeriodEnd: subscription.currentPeriodEnd,
         stripeCustomerId: subscription.stripeCustomerId,
         stripeSubscriptionId: subscription.stripeSubscriptionId,
+        checkoutId: subscription.checkoutId,
+        checkoutSessionId: subscription.checkoutSessionId,
       })
       .from(subscription)
       .where(eq(subscription.candidateAccountId, candidateAccountId));

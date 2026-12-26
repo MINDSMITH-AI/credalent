@@ -1,19 +1,21 @@
 import 'server-only';
-import type { BillingContract, PlusFeature } from '@credalent/billing';
+import { PLUS_PRICE, type BillingContract, type PlusFeature, type PlusPlan } from '@credalent/billing';
 import { createBilling } from '@credalent/billing/composition';
-import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { defaultLocale, defaultTimeZone, formatMoney, getTranslations } from '@credalent/i18n';
 import { getCandidateSessionUserId } from './candidateAuth';
 import { getDb } from './db';
 import { unauthorizedJson } from './unauthorizedJson';
 
-// Whether the signed-in candidate has Plus (AIV-P4-001), for candidate route handlers and server actions only. The
+// Whether the signed-in candidate has Plus (AIV-P4-001), for candidate pages, route handlers and server actions only. The
 // account id is always the candidate session's, never client input. Recruiter code never reads it (AGENTS.md 1.8).
 
 let billing: BillingContract | undefined;
 const getBilling = (): BillingContract => (billing ??= createBilling(getDb()));
 
 /** The plan of the signed-in candidate, for the Plans page (AIV-P4-003); `visitor` with no candidate session. */
-export async function myPlan(entitlements: BillingContract = getBilling()): Promise<'visitor' | 'free' | 'plus'> {
+export async function myPlan(
+  entitlements: Pick<BillingContract, 'getEntitlements'> = getBilling(),
+): Promise<'visitor' | 'free' | 'plus'> {
   const accountId = await getCandidateSessionUserId();
   if (!accountId) return 'visitor';
   return (await entitlements.getEntitlements(accountId, accountId))?.plan ?? 'free';
@@ -25,7 +27,7 @@ export async function myPlan(entitlements: BillingContract = getBilling()): Prom
  */
 export async function requirePlus(
   feature: PlusFeature,
-  entitlements: BillingContract = getBilling(),
+  entitlements: Pick<BillingContract, 'getEntitlements'> = getBilling(),
 ): Promise<Response | null> {
   const accountId = await getCandidateSessionUserId();
   if (!accountId) return unauthorizedJson();
@@ -33,3 +35,9 @@ export async function requirePlus(
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return Response.json({ error: t('candidate.plus.required') }, { status: 403 });
 }
+
+/** The signed-in candidate's own subscription (AIV-P4-004); `userId` from the candidate session only. */
+export const getPlusPlan = (userId: string): Promise<PlusPlan> => getBilling().plusPlan(userId);
+
+/** What a month of Plus costs, as every page shows it. */
+export const plusPrice = (): string => formatMoney(PLUS_PRICE, defaultLocale);
