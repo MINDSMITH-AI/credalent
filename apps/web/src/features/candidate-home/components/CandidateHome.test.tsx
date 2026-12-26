@@ -123,13 +123,15 @@ describe('CandidateHome (AIV-P3-003)', () => {
     renderHome(null);
     expect(newSection().getByRole('alert').textContent).toBe('We could not load jobs. Try again.');
     expect(screen.getByRole('heading', { level: 1 })).toBeDefined();
-    expect(screen.getByText(/is not open yet\./)).toBeDefined();
+    expect(screen.getByText(/You never need it to apply\./)).toBeDefined();
   });
 
   it('the Plus teaser shows no price, links nowhere until Plans is built, and promises no rank', () => {
     renderHome();
-    expect(screen.getByText(/is not open yet\. Paying never changes how recruiters rank you\.$/)).toBeDefined();
-    expect(screen.getByText(/is not open yet\./).textContent).not.toMatch(/AED/);
+    expect(
+      screen.getByText(/You never need it to apply\. Paying never changes how recruiters rank you\.$/),
+    ).toBeDefined();
+    expect(screen.getByText(/You never need it to apply\./).textContent).not.toMatch(/AED/);
     expect(screen.queryByRole('link', { name: 'See what Plus adds' })).toBeNull();
     expect(document.body.textContent).not.toMatch(/rank higher|top of the list|boost/i);
   });
