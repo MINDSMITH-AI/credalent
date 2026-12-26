@@ -24,6 +24,18 @@ import { interviewersFor, type ScheduleView } from '../domain/schedule.ts';
 import { InterviewLinkPanel } from './InterviewLinkPanel.tsx';
 import { InvitationPreview } from './InvitationPreview.tsx';
 
+/** The time is saved but Teams made no meeting (AIV-P1-198): in the dialog while it stays open, then above the list. */
+export function TeamsProblemNote({ view }: { view: Pick<ScheduleView, 'teamsProblem'> }) {
+  const t = useTranslations('interviews.schedule');
+  return (
+    view.teamsProblem && (
+      <div role="alert" className="mb-4">
+        <Note tone="warn" lead={t(`teams.${view.teamsProblem}`)} />
+      </div>
+    )
+  );
+}
+
 export function ScheduleDialog({
   view,
   guest,
@@ -120,6 +132,7 @@ export function ScheduleDialog({
           )}
         </div>
       )}
+      {row && view.invitation && <TeamsProblemNote view={view} />}
       {row && view.invitation && !view.created && <InvitationPreview view={view} draft={view.invitation} />}
       {row && view.created && <InterviewLinkPanel view={view} />}
       {row && !view.invitation && (
@@ -220,6 +233,19 @@ export function ScheduleDialog({
               </p>
             </div>
           )}
+          {view.createMeeting !== null && (
+            <div>
+              <Checkbox
+                label={t('schedule.createMeeting')}
+                checked={view.createMeeting}
+                onChange={(event) => view.onCreateMeetingChange(event.target.checked)}
+                aria-describedby={`${id}-teams-help`}
+              />
+              <p id={`${id}-teams-help`} className="text-meta text-text-2">
+                {t('schedule.createMeetingHelp')}
+              </p>
+            </div>
+          )}
           {view.canInvite && (
             <p className="text-meta text-text-2">
               {t(`schedule.${moving ? 'moveNoContactYet' : 'noContactYet'}`, { count: view.interviewerCount })}
@@ -237,7 +263,7 @@ export function ScheduleDialog({
               <div role="alert" className="flex w-full flex-col gap-2">
                 {view.clashes.map(({ interviewerUserId, at }) => (
                   <Note
-                    key={interviewerUserId}
+                    key={`${interviewerUserId} ${at}`}
                     tone="warn"
                     lead={t('schedule.clash', {
                       interviewer: nameOf(interviewerUserId),

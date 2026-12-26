@@ -1247,6 +1247,25 @@ describe('Feature: A mapping that fails permanently shows "could not assess" wit
     expect((await failedFor(w1, omar))[0]?.mappingFailed).toBeNull();
   });
 
+  // SAFETY: mutation check: removed the `if (!job)` refusal from retryMapping -> this test failed (it cleared the failure)
+  it('Scenario: a retry on a job that cannot be read is refused, keeping the failure and queueing nothing (AIV-P1-725)', async () => {
+    const rana = await newCandidate('Rana Khoury', 'rana.khoury.retry@example.com');
+    await admin.execute(sql`insert into evidence.mapping_failure (workspace_id, candidate_id, job_id, failed_at)
+      values (${w1}, ${rana}, ${JOB}, ${NOW.toISOString()})`);
+    // As intake's resolver answers for an application a duplicate merge emptied.
+    const unresolved = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      async () => null,
+    );
+    await expect(as(ALEX, w1, (ctx) => unresolved.retryMapping(ctx, rana, JOB))).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    expect((await failedFor(w1, rana))[0]?.mappingFailed).toBe('failed');
+    expect(await mappingRequests(rana)).toHaveLength(0);
+  });
+
   // SAFETY: mutation check: authorized retryMapping with 'candidate.view' -> this test failed (the interviewer retried)
   it('Scenario: an interviewer granted the job cannot retry, and nothing is queued', async () => {
     approved = { [JOB]: V2 };

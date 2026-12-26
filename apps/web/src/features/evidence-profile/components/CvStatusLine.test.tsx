@@ -42,7 +42,7 @@ describe('CvStatusLine (AIV-P1-468)', () => {
   });
 
   it('a failed read keeps "Try again"', () => {
-    show({ state: 'failed', retry: { kind: 'cv', sourceId: 's1' } }, retry());
+    show({ state: 'failed', retry: { kind: 'cv', sourceId: 's1', jobId: 'j1' } }, retry());
     expect(screen.getByRole('button', { name: 'Try again for Daniel Novak' }).querySelector('svg')).toBeTruthy();
   });
 });

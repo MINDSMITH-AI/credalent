@@ -1,6 +1,7 @@
+import { useTranslations } from '@credalent/i18n/react';
 import { useEffect, useRef, useState } from 'react';
 import { candidateView, requestReply, type CandidateView, type RequestReply } from '../domain/candidate.ts';
-import type { HostStatus } from '../domain/hostMessage.ts';
+import { failureOf, type HostStatus } from '../domain/hostMessage.ts';
 import { connectToHost, type Host, type Theme } from '../services/bridge.ts';
 
 /**
@@ -19,17 +20,18 @@ export function useCandidateController() {
   const [reply, setReply] = useState<RequestReply | null>(null);
   const [failed, setFailed] = useState(false);
   const host = useRef<Host | null>(null);
+  const refusal = useTranslations()('access.forbidden');
 
   useEffect(() => {
     host.current ??= connectToHost({
       onToolResult: (result) => {
         const shown = result.isError ? null : candidateView(result.structuredContent);
         setView(shown);
-        setStatus(shown ? 'ready' : 'error');
+        setStatus(shown ? 'ready' : failureOf(result, refusal));
       },
       onTheme: setTheme,
     });
-  }, []);
+  }, [refusal]);
   useEffect(() => {
     document.documentElement.dataset['theme'] = theme;
   }, [theme]);

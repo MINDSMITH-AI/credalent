@@ -1,7 +1,7 @@
 import { recording } from '@/features/decision-pack/domain/pack.ts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
+import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { getDecisions } from '@/server/decisions';
@@ -27,6 +27,16 @@ const idsParam = z
   .transform((value) => [...new Set(value.split(',').filter(Boolean))])
   .pipe(z.array(z.uuid()).min(1).max(50));
 
+type Query = { pack?: unknown; selected?: unknown };
+type Applicant = Awaited<ReturnType<ReturnType<typeof getIntake>['listApplicationsForJob']>>[number];
+type Opened = {
+  job: NonNullable<Awaited<ReturnType<ReturnType<typeof getJobs>['getJob']>>>;
+  applicants: Applicant[];
+  chosen: Applicant[] | undefined;
+  /** The pack the address names; null when it names none. */
+  named: Awaited<ReturnType<ReturnType<typeof getDecisions>['getPack']>>;
+};
+
 /**
  * Message candidates for a job (AIV-P2-073, AIV-P2-074): the decided pack's people by recorded decision (`?pack=`, else
  * the job's newest decided pack) and the people selected in the ranking (`?selected=`, application ids). Admins and
@@ -34,31 +44,11 @@ const idsParam = z
  * does not have, a malformed address, a pack of another job, or a selected id that is not an application of this job;
  * null with no workspace. Writes nothing; no address leaves the server, only whether one is on record.
  */
-export async function loadMessage(
-  jobId: string,
-  query: { pack?: unknown; selected?: unknown },
-): Promise<MessagePage | 'notFound' | 'forbidden' | null> {
-  const selectedIds = query.selected === undefined ? null : idsParam.safeParse(query.selected);
-  const packParam = query.pack === undefined ? null : z.uuid().safeParse(query.pack);
-  if (!z.uuid().safeParse(jobId).success || selectedIds?.success === false || packParam?.success === false)
-    return 'notFound';
-  const result = await inActiveWorkspace(async (ctx): Promise<MessagePage | 'notFound' | 'forbidden'> => {
-    const job = await getJobs().getJob(ctx, jobId);
-    // Row-level security hides an ungranted job, so a job-scoped member learns nothing about a job they cannot see.
-    if (!job) return JOB_SCOPED_ROLES.includes(ctx.role) ? 'forbidden' : 'notFound';
-    // Refused here renders the 403 page (`inActiveWorkspace`): interviewers and hiring owners get no Message.
-    await getWorkspaces().authorize(ctx, 'candidate.message', { jobId: job.id, clientId: job.clientId });
-    const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
+export const loadMessage = (jobId: string, query: Query): Promise<MessagePage | 'notFound' | 'forbidden' | null> =>
+  withMessage(jobId, query, async (ctx, { job, applicants, chosen, named }): Promise<MessagePage> => {
+    const newest = named ?? (await getDecisions().listPacks(ctx, job.id)).find((p) => p.status === 'decided');
+    const pack = named ?? (newest ? await getDecisions().getPack(ctx, newest.id) : null);
     const byPerson = new Map(applicants.map((a) => [a.personId, a]));
-    const byApplication = new Map(applicants.map((a) => [a.applicationId, a]));
-    const chosen = selectedIds?.data?.map((id) => byApplication.get(id));
-    // SAFETY: someone who is not an applicant of this job is never read.
-    if (chosen?.some((a) => !a)) return 'notFound';
-
-    const packId =
-      packParam?.data ?? (await getDecisions().listPacks(ctx, job.id)).find((p) => p.status === 'decided')?.id;
-    const pack = packId ? await getDecisions().getPack(ctx, packId) : null;
-    if (packParam && pack?.jobId !== job.id) return 'notFound';
     const decided = pack?.status === 'decided' ? pack : null;
     const sent = decided ? await emailsByCause(ctx, decided.id, DECISION_TEMPLATES) : new Map();
     const t = await translator();
@@ -81,7 +71,7 @@ export async function loadMessage(
       }
       return rows;
     };
-    const selection = chosen ? await Promise.all(chosen.flatMap((a) => (a ? [recipient(a, null)] : []))) : null;
+    const selection = chosen ? await Promise.all(chosen.map((a) => recipient(a, null))) : null;
     const decisions = decided && {
       packId: decided.id,
       recordedBy: await recorderOf(recording(decided.decisions)?.decidedBy),
@@ -115,8 +105,38 @@ export async function loadMessage(
         own: { subject: '', text: '' },
       },
       sendId: randomUUID(),
-      rankingHref: `${jobPageHref(job.id, 'candidates')}${chosen?.length ? `?selected=${chosen.map((a) => a?.applicationId).join(',')}` : ''}`,
+      rankingHref: `${jobPageHref(job.id, 'candidates')}${chosen?.length ? `?selected=${chosen.map((a) => a.applicationId).join(',')}` : ''}`,
     };
+  });
+
+/** `loadMessage`'s 404 and 403 alone, for the page's title: Next runs it for every prefetched link (AIV-P1-709). */
+export const loadMessageAccess = (jobId: string, query: Query): Promise<'ok' | 'notFound' | 'forbidden' | null> =>
+  withMessage(jobId, query, async () => 'ok' as const);
+
+/** Opens the page for the member as `loadMessage` describes, then `read`s it in the same context. */
+async function withMessage<T>(
+  jobId: string,
+  query: Query,
+  read: (ctx: WorkspaceContext, opened: Opened) => Promise<T>,
+): Promise<T | 'notFound' | 'forbidden' | null> {
+  const selectedIds = query.selected === undefined ? null : idsParam.safeParse(query.selected);
+  const packParam = query.pack === undefined ? null : z.uuid().safeParse(query.pack);
+  if (!z.uuid().safeParse(jobId).success || selectedIds?.success === false || packParam?.success === false)
+    return 'notFound';
+  const result = await inActiveWorkspace(async (ctx): Promise<T | 'notFound' | 'forbidden'> => {
+    const job = await getJobs().getJob(ctx, jobId);
+    // Row-level security hides an ungranted job, so a job-scoped member learns nothing about a job they cannot see.
+    if (!job) return JOB_SCOPED_ROLES.includes(ctx.role) ? 'forbidden' : 'notFound';
+    // Refused here renders the 403 page (`inActiveWorkspace`): interviewers and hiring owners get no Message.
+    await getWorkspaces().authorize(ctx, 'candidate.message', { jobId: job.id, clientId: job.clientId });
+    const applicants = await getIntake().listApplicationsForJob(ctx, job.id);
+    const byApplication = new Map(applicants.map((a) => [a.applicationId, a]));
+    const chosen = selectedIds?.data?.flatMap((id) => byApplication.get(id) ?? []);
+    // SAFETY: someone who is not an applicant of this job is never read.
+    if (chosen?.length !== selectedIds?.data?.length) return 'notFound';
+    const named = packParam ? await getDecisions().getPack(ctx, packParam.data) : null;
+    if (packParam && named?.jobId !== job.id) return 'notFound';
+    return read(ctx, { job, applicants, chosen, named });
   });
   return result && result.value;
 }

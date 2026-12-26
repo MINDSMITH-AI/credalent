@@ -29,6 +29,7 @@ const ORIGIN = 'https://app.credalent.example';
 const NOTHING_CHANGES = 'Nothing changes until you confirm.';
 const UNCONFIRMED = 'This preview has expired or changed. Ask me to prepare it again.';
 const REFUSED = 'You do not have access to this. Ask your workspace admin.';
+const RAMIS = [{ interviewerUserId: RAMI, clashAt: new Date('2026-12-08T06:30:00Z') }];
 const CLASH = 'Rami Panel has another interview at 10:30. Schedule anyway?';
 
 const ctx = { userId: AYESHA, workspaceId: MERIDIAN, role: 'recruiter' as string, tx: {} };
@@ -40,7 +41,8 @@ const caller = {
   scope: 'write' as const,
   client: 'Claude' as const,
 };
-const schedule = (args: object) => scheduleInterview.call(caller, args);
+const REASON = 'Round 1 with Rami Panel, as agreed';
+const schedule = (args: object) => scheduleInterview.call(caller, { reason: REASON, ...args });
 const links = () => getInterviewLinks.call(caller, { jobId: JOB });
 const choose = (args: object) => chooseForInterview.call(caller, args);
 const invite = (args: object) => sendInterviewInvitation.call(caller, args);
@@ -230,7 +232,7 @@ beforeEach(() => {
     },
   );
   interviews.getInterview.mockResolvedValue(toSchedule());
-  interviews.checkSchedule.mockResolvedValue({ clashAt: null });
+  interviews.checkSchedule.mockResolvedValue({ clashes: [] });
   interviews.scheduleInterview.mockImplementation(async () => {
     writes.push('scheduled');
     return { status: 'scheduled' };
@@ -247,7 +249,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
   it('AIV-P1-449: the slot reads in the workspace’s own zone', async () => {
     zone.current = 'Europe/London';
     // Another caller, so this call does not use up one of Ayesha's 60 a minute.
-    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, input);
+    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, { reason: REASON, ...input });
     expect(text(result)).toContain('Tue 8 Dec, 06:00 London time, with Rami Panel');
     zone.current = 'Asia/Dubai';
   });
@@ -259,6 +261,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       [
         'Schedule Sara Al Qahtani’s Round 1:',
         'Tue 8 Dec, 10:00 Gulf time, with Rami Panel on Microsoft Teams',
+        `Reason: ${REASON}`,
         NOTHING_CHANGES,
       ].join('\n'),
     );
@@ -273,7 +276,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
       interviewId: INTERVIEW,
       scheduledAt: new Date(AT),
       interviewerUserId: RAMI,
-      keepClash: false,
+      keepClashes: [],
       meetingUrl: TEAMS,
     });
     expect(text(done)).toContain(`Send the invitation in Credalent: ${ORIGIN}/app/interviews/${INTERVIEW}`);
@@ -283,11 +286,12 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'connector.tool_called',
       subject: { type: 'candidate', id: SARA },
-      note: 'Confirmed in Claude',
+      // SAFETY: mutation check: auditTool stored the fixed "Confirmed in {client}" again -> this test failed
+      note: REASON,
       after: { tool: 'schedule_interview', client: 'Claude', jobId: JOB },
     });
     // The preview's entry is about the candidate it showed and the job, so the job's trail finds it; ids only, no name.
-    // SAFETY: mutation check: dropped previewAudit from schedule_interview (workspace subject, no job id) -> this failed
+    // SAFETY: mutation check: previewAudit answered a workspace subject with no job id -> this failed
     expect(fake.record).toHaveBeenNthCalledWith(1, expect.anything(), {
       action: 'connector.tool_called',
       subject: { type: 'candidate', id: SARA },
@@ -296,10 +300,22 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     });
   });
 
+  it.each([
+    ['empty', ''],
+    ['only spaces', '   '],
+  ])('AIV-P1-547: a reason that is %s is refused and nothing is written', async (_case, reason) => {
+    // Another caller, so these calls do not use up Ayesha's 60 a minute.
+    const result = await scheduleInterview.call({ ...caller, userId: NOOR }, { ...input, reason });
+    expect(text(result)).toBe('Say why you are scheduling this interview.');
+    expect(confirmations.size).toBe(0);
+    expect(fake.record).not.toHaveBeenCalled();
+    expect(interviews.scheduleInterview).not.toHaveBeenCalled();
+  });
+
   it('Scenario: A clash is shown and needs an explicit choice', async () => {
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
-    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClash: boolean }) =>
-      args.keepClash ? { status: 'scheduled' } : { status: 'clash', clashAt: new Date('2026-12-08T06:30:00Z') },
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
+    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClashes: unknown[] }) =>
+      args.keepClashes.length ? { status: 'scheduled' } : { status: 'clash', clashes: RAMIS },
     );
     const preview = await schedule(input);
     expect(text(preview)).toContain(CLASH);
@@ -311,7 +327,7 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     await schedule({ ...input, keepClash: true, confirmationId: confirmationOf(kept) });
     expect(interviews.scheduleInterview).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ keepClash: true }),
+      expect.objectContaining({ keepClashes: RAMIS }),
     );
   });
 
@@ -321,14 +337,14 @@ describe('Feature: Schedule an interview from the assistant after a preview with
     await schedule({ ...input, keepClash: true, confirmationId: confirmationOf(preview) });
     expect(interviews.scheduleInterview).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ keepClash: false }),
+      expect.objectContaining({ keepClashes: [] }),
     );
   });
 
   // SAFETY: mutation check: `confirms` returned the input alone -> this test failed
   it('a clash that appears after the preview makes the confirm stale, and nothing is scheduled', async () => {
     const preview = await schedule(input);
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
     expect(text(await schedule({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
   });
@@ -463,9 +479,9 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
   });
 
   it('Scenario: With a time, the clash check comes first, and a clash rolls the choice back', async () => {
-    interviews.checkSchedule.mockResolvedValue({ clashAt: new Date('2026-12-08T06:30:00Z') });
-    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClash: boolean }) => {
-      if (!args.keepClash) return { status: 'clash', clashAt: new Date('2026-12-08T06:30:00Z') };
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
+    interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClashes: unknown[] }) => {
+      if (!args.keepClashes.length) return { status: 'clash', clashes: RAMIS };
       writes.push('scheduled');
       return { status: 'scheduled' };
     });
@@ -489,7 +505,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
       interviewId: INTERVIEW,
       scheduledAt: new Date(AT),
       interviewerUserId: RAMI,
-      keepClash: true,
+      keepClashes: RAMIS,
     });
     expect(writes.slice(-2)).toEqual(['scheduled', 'stage_changed']);
   });

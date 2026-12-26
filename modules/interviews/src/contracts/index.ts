@@ -1,13 +1,12 @@
 // The only public surface of @credalent/interviews (ADR-002).
 import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type {
   CreateInterviewInput,
   InterviewFilter,
   RescheduleInterviewInput,
-  RescheduleResult,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -43,21 +42,23 @@ import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
 import type { GuideStatus } from '../domain/guide.ts';
 import type { MeetingSummaryView, ScorePreview } from '../application/summary.ts';
+import type { ConnectOutcome, MeetingAttempt } from '../application/teams.ts';
 import type { TranscriptView } from '../application/transcripts.ts';
-import type { InterviewView } from '../domain/interview.ts';
+import type { Clash, InterviewView } from '../domain/interview.ts';
 import type { RoundPlan } from '../domain/roundPlan.ts';
 import type { Recommendation, ScorecardDraft, ScorecardRatings } from '../domain/scorecard.ts';
 
 export {
   effectiveStatus,
   InterviewError,
+  KEPT_CLASHES_MAX,
   submittedEarly,
   PANEL_MAX,
   PANEL_REASON_MAX,
   scorecardDueDays,
 } from '../domain/interview.ts';
 export { STATUSES as INTERVIEW_STATUSES } from '../domain/interview.ts';
-export type { Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
+export type { Clash, Interview, InterviewErrorCode, InterviewStatus, InterviewView } from '../domain/interview.ts';
 export type {
   CheckTimesInput,
   CheckTimesResult,
@@ -114,6 +115,8 @@ export {
   type RoundPlan,
 } from '../domain/roundPlan.ts';
 export type { MeetingSummaryView, ScorePreview } from '../application/summary.ts';
+export type { ConnectOutcome, MeetingAttempt } from '../application/teams.ts';
+export { CONNECT_MINUTES } from '../domain/teams.ts';
 export type { TranscriptView } from '../application/transcripts.ts';
 export {
   clock,
@@ -139,7 +142,6 @@ export type {
   CreateInterviewInput,
   InterviewFilter,
   RescheduleInterviewInput,
-  RescheduleResult,
   RoundPlanView,
   ScheduleInterviewInput,
   ScheduleResult,
@@ -325,8 +327,8 @@ export interface InterviewsContract {
   planNextRound(ctx: WorkspaceContext, interviewId: string): Promise<{ interviewId: string }>;
   /**
    * Gives a `to_schedule` interview its time and interviewer, and writes `InterviewScheduled.v1` (AIV-P2-007). Contacts
-   * nobody. When the interviewer has another scheduled or running interview within the hour it returns `clash` and
-   * writes nothing, unless `keepClash`. Admins and recruiters on the job (`interview.schedule`; `ForbiddenError`
+   * nobody. When the interviewer, or one of the `panel`, has another scheduled or running interview within the hour it returns `clash` with
+   * them all and writes nothing, unless `keepClashes` has each of them (AIV-P1-313: the ones the person was shown). Admins and recruiters on the job (`interview.schedule`; `ForbiddenError`
    * otherwise). With `meetingUrl` it also stores the link, as `setMeetingLink` does, in the same transaction. Throws
    * `InterviewError` `interview_not_found`, `not_schedulable` (it has a time, or started or ended),
    * `time_in_past` (not after the clock's now), `interviewer_not_on_job`, `interviewer_has_draft` (a new interviewer
@@ -345,7 +347,7 @@ export interface InterviewsContract {
    * Moves a booked interview that has not started to a new time (AIV-P1-310), with every interviewer of its round at that
    * time, or none. Contacts nobody; `alongside` runs in the transaction with the moved interviews' ids (each interviewer's
    * updated calendar file), before one `interview.rescheduled` audit entry per interview with its old and new time. A
-   * clash is answered as in `scheduleInterview`, with every interviewer who has one (`clashes`). Admins and recruiters on the job (`ForbiddenError` otherwise). Throws
+   * clash is answered as in `scheduleInterview`, for every interviewer of the round. Admins and recruiters on the job (`ForbiddenError` otherwise). Throws
    * `interview_not_found`, `not_schedulable` (no time yet, started, due, completed or cancelled, or one of the round's
    * is), `status_move` (its time is no longer `from`, or one of the round's started meanwhile), `time_in_past`,
    * `same_time`, `interviewer_not_on_job` (the error's `interviewerUserId` says who).
@@ -354,7 +356,7 @@ export interface InterviewsContract {
     ctx: WorkspaceContext,
     input: RescheduleInterviewInput,
     alongside?: (interviewIds: string[]) => Promise<void>,
-  ): Promise<RescheduleResult>;
+  ): Promise<ScheduleResult>;
   /**
    * Offers the candidate one to three times for an interview with no time yet, to choose one by a signed link
    * (AIV-P1-312). Books nothing. It replaces the interview's earlier offer, whose link then opens nothing. The token is
@@ -481,14 +483,14 @@ export interface InterviewsContract {
   /**
    * What `scheduleInterview` would say about a time and interviewer, writing nothing (AIV-P1-236): for a stored
    * interview, or for a job's interview not created yet (choosing a candidate with a time, AIV-P1-247). The same rule
-   * and the same refusals, plus `job_not_found` for a job the context cannot see; `clashAt` is the interviewer's other
-   * interview within the hour, or null.
+   * and the same refusals, plus `job_not_found` for a job the context cannot see; `clashes` are the other
+   * interviews within the hour, of the interviewer and the `panel`.
    */
   checkSchedule(
     ctx: WorkspaceContext,
     at: { interviewId: string } | { jobId: string },
     slot: ScheduleSlot,
-  ): Promise<{ clashAt: Date | null }>;
+  ): Promise<{ clashes: Clash[] }>;
   /**
    * Sets, changes or (with null) removes the interview's meeting link (AIV-P1-197, ADR-019): an https Teams, Google
    * Meet or Zoom link, audited as `interview.meeting_link_set` or `interview.meeting_link_removed` with the tool's name,
@@ -651,3 +653,48 @@ export interface InterviewsContract {
    */
   purgeSyntheticInterviews(ctx: WorkspaceContext): Promise<void>;
 }
+
+/**
+ * A member's own Microsoft Teams (AIV-P1-198, ADR-020), for admins and recruiters (`ForbiddenError` otherwise). Built by
+ * `createTeamsConnections`. The commands that ask Microsoft take the app's workspace steps, so no transaction is open
+ * meanwhile. No answer, error or log carries a token, a code, the state or a join link, but the join link to its caller.
+ */
+export type TeamsConnections = {
+  /** Whether the app has its Microsoft settings; without them nothing can be connected or created. */
+  available: boolean;
+  /** The member's connection in this workspace, or null. */
+  getTeamsConnection(ctx: WorkspaceContext): Promise<{ organisation: string | null } | null>;
+  /**
+   * Where "Connect Microsoft Teams" sends the browser, and the PKCE verifier that browser alone keeps until it returns
+   * (`CONNECT_MINUTES`); null when not `available`.
+   */
+  startTeamsConnect(ctx: WorkspaceContext): Promise<{ url: string; verifier: string } | null>;
+  /**
+   * Microsoft's answer to the browser that started it: `connected` (stored sealed, audited `teams.connected`),
+   * `admin_consent` (the organisation's admin must approve the app first), `expired` (not this member, workspace or
+   * browser, or too late) or `failed`; nothing is stored but on `connected`.
+   */
+  finishTeamsConnect(
+    inWorkspace: InWorkspace,
+    answer: {
+      state: string;
+      verifier: string;
+      code?: string | undefined;
+      error?: string | undefined;
+      description?: string | undefined;
+    },
+  ): Promise<ConnectOutcome>;
+  /** Deletes the member's connection, audited `teams.disconnected`; the meetings it created stay. */
+  disconnectTeams(ctx: WorkspaceContext): Promise<void>;
+  /** The same for a member who leaves the workspace or whose new role schedules nothing, by the caller who authorised that. */
+  endTeamsConnection(ctx: WorkspaceContext, userId: string, reason: 'membership_ended' | 'role_changed'): Promise<void>;
+  /**
+   * The Teams meeting of a video round about to be scheduled, in the scheduling member's own calendar with nobody invited:
+   * its `joinUrl`, or why there is none (`reconnect`: no connection, or Microsoft ended it, which deletes it). Neither
+   * for a clash not kept, or an interview that is no video call: `scheduleInterview` then answers. Throws as it does.
+   */
+  createTeamsMeeting(
+    inWorkspace: InWorkspace,
+    slot: Pick<ScheduleInterviewInput, 'interviewId' | 'scheduledAt' | 'interviewerUserId' | 'panel' | 'keepClashes'>,
+  ): Promise<MeetingAttempt>;
+};

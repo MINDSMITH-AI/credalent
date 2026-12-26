@@ -118,6 +118,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'stage-chart',
   'start',
   't',
+  'teams',
   'templates',
   'token',
   'upload',

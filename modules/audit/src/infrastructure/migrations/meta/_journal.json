@@ -736,6 +736,13 @@
       "when": 1798185867935,
       "tag": "0104_clumsy_spectrum",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798231179997,
+      "tag": "0105_glorious_archangel",
+      "breakpoints": true
     }
   ]
 }
