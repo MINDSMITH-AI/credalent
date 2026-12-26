@@ -120,6 +120,7 @@ describe('Recruiter app shell', () => {
       'Candidates',
       'Decision packs',
       'Value dashboard',
+      'Help and support',
       'Settings',
     ]);
     expect(within(sidebar()).getByRole('link', { name: 'My desk' }).getAttribute('aria-current')).toBe('page');
@@ -157,7 +158,7 @@ describe('Recruiter app shell', () => {
         .filter((link) => link.textContent !== 'Credalent'),
       within(sidebar()).getByRole('button', { name: 'Sign out' }),
     ];
-    expect(items).toHaveLength(9);
+    expect(items).toHaveLength(10);
     for (const item of items) {
       const icons = item.querySelectorAll('svg');
       expect(icons, item.textContent ?? '').toHaveLength(1);
@@ -193,6 +194,7 @@ describe('Recruiter app shell', () => {
       'Candidates',
       'Decision packs',
       'Value dashboard',
+      'Help and support',
       'Clients',
       'Dune Logistics',
       'Falcon Pay',

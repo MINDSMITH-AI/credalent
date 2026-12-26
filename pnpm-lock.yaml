@@ -187,6 +187,9 @@ importers:
       '@credalent/ops':
         specifier: workspace:*
         version: link:../../modules/ops
+      '@credalent/support':
+        specifier: workspace:*
+        version: link:../../modules/support
       '@credalent/tokens':
         specifier: workspace:*
         version: link:../../packages/tokens
@@ -1388,6 +1391,9 @@ importers:
       '@credalent/seed':
         specifier: workspace:*
         version: link:../../tools/seed
+      '@credalent/support':
+        specifier: workspace:*
+        version: link:../../modules/support
       '@credalent/workspaces':
         specifier: workspace:*
         version: link:../../modules/workspaces

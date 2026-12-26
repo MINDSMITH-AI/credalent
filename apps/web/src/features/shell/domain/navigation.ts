@@ -29,6 +29,8 @@ export const navigation = [
   { id: 'candidates', path: '/app/candidates', capability: 'recruiter', flag: null },
   { id: 'packs', path: '/app/packs', capability: 'recruiter', flag: null },
   { id: 'value', path: '/app/value', capability: 'recruiter', flag: null },
+  // AIV-P2-185: every role asks for help; an admin also sees the workspace's requests.
+  { id: 'help', path: '/app/help', capability: 'member', flag: null },
   // AIV-P1-052: every recruiter reads; only an admin saves.
   { id: 'settings', path: '/app/settings', capability: 'recruiter', flag: null, foot: true, lock: 'secondFactor' },
   // AIV-P1-228: every member's own account page, with the assistants connected as them.

@@ -33,6 +33,7 @@ const config: NextConfig = {
     '@credalent/assessment',
     '@credalent/notifications',
     '@credalent/files',
+    '@credalent/support',
     '@credalent/observability',
   ],
   // The distro patches Node modules at runtime and reads files next to itself; bundled, it never starts (AIV-P0-018).

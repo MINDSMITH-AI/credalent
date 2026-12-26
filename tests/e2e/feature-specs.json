@@ -73,6 +73,7 @@
   "sheet-import": ["sheet-import"],
   "shell": ["workspace-switcher"],
   "sign-in": ["sign-", "second-factor", "sessions"],
+  "support": ["help"],
   "status-page": ["error-pages"],
   "teams-connection": [],
   "workspace-library": ["workspace-library"],
