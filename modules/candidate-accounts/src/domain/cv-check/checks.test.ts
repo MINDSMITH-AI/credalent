@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hasColumns, hasPhone, parseChecks } from './checks.ts';
+import { hasPhone, parseChecks } from './checks.ts';
 import { findSections } from './headings.ts';
 import { checkExtraction, datesInOrder } from './rows.ts';
 import type { CheckId, CheckStatus, CvExtraction, TextBox } from './types.ts';
@@ -30,10 +30,11 @@ const doc = (over: Partial<CvExtraction> = {}): CvExtraction => ({
   tables: 0,
   textBoxText: '',
   marginText: '',
+  doubt: false,
   ...over,
 });
 const status = (over: Partial<CvExtraction>, id: CheckId) => parseChecks(doc(over)).find((c) => c.id === id)?.status;
-const page = (images: number, boxes: TextBox[] = []) => ({ width: 600, height: 800, boxes, images });
+const page = (images: number, boxes: TextBox[] = []) => ({ width: 600, height: 800, boxes, images, columns: false });
 
 describe('the parse checks at their thresholds (AIV-P3-010)', () => {
   it.each([
@@ -88,13 +89,8 @@ describe('the parse checks at their thresholds (AIV-P3-010)', () => {
     expect(status({ pages: [page(0, [head]), page(0)] }, 'header_footer_content')).toBe('pass');
   });
 
-  it('finds a gutter between two columns, but not dates aligned on the right', () => {
-    const left = [box(40, 200, 100), box(40, 180, 130), box(40, 190, 160), box(40, 150, 190)];
-    const sidebar = [box(320, 500, 100), box(320, 420, 130), box(320, 470, 160), box(320, 440, 190)];
-    const dates = [box(500, 560, 100), box(510, 560, 130), box(505, 559, 160)];
-    expect(hasColumns(page(0, [...left, ...sidebar]))).toBe(true);
-    expect(hasColumns(page(0, [...left, ...dates]))).toBe(false);
-    expect(hasColumns(page(0, [...left, box(40, 560, 220), ...sidebar.slice(0, 2)]))).toBe(false);
+  it('fails on a page with columns', () => {
+    expect(status({ pages: [page(0), { ...page(0), columns: true }] }, 'multi_column')).toBe('fail');
   });
 
   it('does not take date parts for a phone number', () => {

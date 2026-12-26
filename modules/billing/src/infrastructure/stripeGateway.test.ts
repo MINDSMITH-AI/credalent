@@ -166,4 +166,43 @@ describe('the calls to Stripe', () => {
     expect(await stripe.unpaidInvoice('sub_1')).toEqual(answer);
     expect(asked[0]).toContain('payment_settings[save_default_payment_method]=on_subscription');
   });
+
+  // SAFETY: mutation check: dropped the voiding and the draft's update from `end` -> the open and draft cases failed
+  it.each([
+    ['active', 'paid', [`DELETE ${SUB}`]],
+    ['active', 'draft', [`DELETE ${SUB}`, 'POST /v1/invoices/in_1 auto_advance=false']],
+    ['past_due', 'open', [`DELETE ${SUB}`, 'POST /v1/invoices/in_1/void']],
+    ['canceled', 'open', ['POST /v1/invoices/in_1/void']],
+    ['canceled', 'void', []],
+  ])('ends a subscription that is %s, its last invoice %s', async (status, invoice, changes) => {
+    const latest_invoice = { id: 'in_1', status: invoice };
+    const { stripe, asked } = overHttp({
+      [`GET ${SUB}`]: stripeSubscription({ status, latest_invoice }),
+      [`DELETE ${SUB}`]: stripeSubscription({ status: 'canceled', ended_at: 1_500, latest_invoice }),
+      'POST /v1/invoices/in_1': { id: 'in_1' },
+      'POST /v1/invoices/in_1/void': { id: 'in_1' },
+    });
+    expect((await stripe.end('sub_1')).status).toBe('canceled');
+    expect(asked.slice(1).map((a) => a.replace(/ expand.*/, ''))).toEqual(changes);
+  });
+
+  it.each([
+    ['open', null, null, ['POST /v1/checkout/sessions/cs_1/expire']],
+    ['expired', null, null, []],
+    ['complete', 'sub_1', 'sub_1', []],
+  ])('closes a payment page that is %s', async (status, subscription, sold, changes) => {
+    const { stripe, asked } = overHttp({
+      'GET /v1/checkout/sessions/cs_1': { id: 'cs_1', status, subscription },
+      'POST /v1/checkout/sessions/cs_1/expire': { id: 'cs_1' },
+    });
+    expect(await stripe.closeCheckout('cs_1')).toBe(sold);
+    expect(asked.slice(1)).toEqual(changes);
+  });
+
+  it('a page paid just before it could be closed is an error, never closed', async () => {
+    const { stripe } = overHttp({
+      'GET /v1/checkout/sessions/cs_1': { id: 'cs_1', status: 'open', subscription: null },
+    });
+    await expect(stripe.closeCheckout('cs_1')).rejects.toThrow();
+  });
 });

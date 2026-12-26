@@ -145,6 +145,8 @@ export const PERSONAL_DATA_FIELDS = [
   'checkMethod',
   'excerpt',
   'excerptSpan',
+  // A CV's whole text, kept so the same file is read once (AIV-P1-754).
+  'read',
   // A CV role's dates and where they are written (AIV-P1-251).
   'dateExcerpt',
   'dateExcerptSpan',
