@@ -427,4 +427,9 @@ describe('what ChatGPT or Claude did on the job (ADR-021 point 5, AIV-P1-532)', 
     expect(read?.[8]).toBe('Used from Claude: Show a job’s ranking');
     expect(preview?.[8]).toBe('Used from ChatGPT: Request evidence from a candidate, only prepared a change');
   });
+
+  it('calls a client it cannot name "your assistant", never its stored "other"', () => {
+    const [row] = rows([used({ jobId: JOB, tool: 'get_ranking', client: 'other' })]);
+    expect(row?.[8]).toBe('Used from your assistant: Show a job’s ranking');
+  });
 });

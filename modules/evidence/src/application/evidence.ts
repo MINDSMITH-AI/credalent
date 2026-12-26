@@ -17,9 +17,16 @@ import {
   type EvidenceSource,
   type SourceDescription,
   isCandidatesWord,
+  SCORECARD_NOTE_LIMIT,
 } from '../domain/evidence.ts';
 import { matchMentions, noRelatedSkills, type CvMentions, type MustHaveTerms } from '../domain/mentions.ts';
-import { referenceLinks, referenceSchema, type StructuredReference, type ReferenceView } from '../domain/reference.ts';
+import {
+  REFERENCE_LIMIT,
+  referenceLinks,
+  referenceSchema,
+  type StructuredReference,
+  type ReferenceView,
+} from '../domain/reference.ts';
 import { referenceTargets, referenceViews } from './references.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
 import type { LinkVia } from '../domain/link.ts';
@@ -255,8 +262,6 @@ export async function flagCrossApplicantCopies(
     logFlagged({ flagId: f.id, sourceId: f.sourceId, otherSourceId: f.otherSourceId, similarity: f.similarity });
 }
 
-export const REFERENCE_LIMIT = "One person's account, noted by the recruiter; it does not show the work itself.";
-
 /** What a person confirmed from an interviewer's meeting summary (AIV-P1-115): one item per changed competency. */
 export type RecordInterviewSummaryInput = {
   candidateId: string;
@@ -282,9 +287,6 @@ export type RecordInterviewSummaryInput = {
   }[];
   synthetic: boolean;
 };
-
-/** A scorecard's Clearly or Strongly shown (owner decision of 12 Dec 2026, AIV-P1-472): "shown in interview". */
-export const SCORECARD_NOTE_LIMIT = 'One interviewer saw this in the interview. Not checked by a second source.';
 
 // shortcut: recording and linking are open to admins and recruiters (`candidate.create`). Hiring owners and
 // interviewers read through a job: `listEvidenceForCandidate`, `listComparisons` and `getEvidenceMapping` authorise

@@ -601,6 +601,35 @@ async function journey(client: Client, page: Page, workspaceId: string, adminId:
   expect(after.interviews).toEqual([expect.stringMatching(/^scheduled \d{4}-/)]);
   expect(after.requests).toEqual(['sent']);
   expect(after.messages.toSorted()).toEqual(['evidence-request', 'interview-invitation']);
+
+  // Scenario: Connector rows are on the job's audit export and name the candidate like every other row (AIV-P1-745).
+  // The stand-in client is none Credalent can name, so it reads "your assistant"; "Claude" and the stored ids only are
+  // tests/integration/src/audit-trail-pilot.test.ts.
+  const used = async (id: string) => {
+    const response = await page.request.get(`/app/jobs/${id}/audit/export`);
+    expect(response.status()).toBe(200);
+    return (await response.text()).split('\r\n').filter((row) => row.includes('Used from'));
+  };
+  const rows = await used(jobId);
+  for (const [tool, about] of [
+    ['Show a job’s ranking', 'Job'],
+    ['Show a candidate’s evidence', CANDIDATES[0]],
+  ]) {
+    const row = rows.find((r) => r.includes(`"Used from your assistant: ${tool}"`));
+    expect(row).toContain(`"${about}"`);
+    expect(row).toContain('"Ayesha Perera"');
+    // The local time column, in the workspace's zone.
+    expect(row).toMatch(/"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}"/);
+  }
+  const other = await asAdmin(workspaceId, adminId, ({ jobs }, ctx) =>
+    jobs.createJob(ctx, {
+      title: 'QA Automation Engineer',
+      jobType: 'ai_llm_engineering',
+      description: 'Synthetic.',
+      synthetic: true,
+    }),
+  );
+  expect(await used(other.id)).toEqual([]);
 }
 
 test.describe('Host requirements', () => {
