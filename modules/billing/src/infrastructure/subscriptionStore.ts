@@ -1,5 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
+import { lockInTransaction } from '@credalent/db/with-workspace';
 import { and, asc, count, desc, eq, gt, inArray, isNull, lte, or, sql } from 'drizzle-orm';
 import type {
   ComplimentaryStore,
@@ -218,26 +219,27 @@ export async function findSubscriptionExtras(
   };
 }
 
+/** Every writer of one candidate's subscription (an operator, a payment page, a Stripe event) takes its turn. */
+export const lockCandidateSubscription = (tx: Tx, candidateAccountId: string): Promise<void> =>
+  lockInTransaction(tx, `billing.complimentary:${candidateAccountId}`);
+
 /** A candidate's subscription over an account-scoped transaction: the account filter and row-level security both apply. */
 export function complimentaryStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): ComplimentaryStore {
   return {
-    async lock(candidateAccountId) {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`billing.complimentary:${candidateAccountId}`}, 0))`,
-      );
-    },
+    lock: (candidateAccountId) => lockCandidateSubscription(tx, candidateAccountId),
     get: (candidateAccountId) => subscriptionStore(tx).get(candidateAccountId),
     async grantPlusUntil(candidateAccountId, endsAt, now) {
-      // shortcut: the Stripe webhook writer (AIV-P4-005) must take this same per-account lock, and a complimentary row keeps
-      // an old `stripe_subscription_id`, so a late Stripe event for it could flip the row; give a complimentary Plus its own
-      // marker (or clear the old ids) when that writer exists.
       // `cancel_at_period_end` is Plus until the period ends and Free after, which is what a complimentary Plus is
-      // (entitlementsAt). An existing row keeps its Stripe ids: only the plan, the status and the end change, and the new
-      // row has none because no payment is behind it.
+      // (entitlementsAt). The old Stripe subscription's id goes, so a late event for it matches nothing here and cannot
+      // flip the row (AIV-P4-005). The customer id stays for a later payment, and so does a payment page that is open: a
+      // payment made there is the candidate's own and is recorded.
+      // shortcut: that payment replaces the complimentary end day, so a candidate who pays in an old tab and then cancels
+      // loses the rest of it; expire the page at Stripe on a grant when the console can reach the payment gateway.
       const values = {
         plan: 'plus',
         status: 'cancel_at_period_end',
         currentPeriodEnd: endsAt,
+        stripeSubscriptionId: null,
         updatedAt: now,
       } as const;
       await tx

@@ -39,6 +39,10 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   await expect.poll(async () => (await cookie(context, OPENED_COOKIE))?.value).toMatch(/^[0-9a-f-]{36}$/);
   expect(await cookie(context, OPENED_COOKIE)).toMatchObject({ httpOnly: true, secure: true, path: '/' });
   await expectAccessible(page);
+  // AIV-P2-201, one step: Team lists the operator team, her own row marked, from the stored team and identity rows.
+  await nav.getByRole('link', { name: 'Team' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'The platform team' })).toContainText('pia.platform (you)');
   expect(
     urls
       .filter((url) => new URL(url).origin !== TENANT_ORIGIN)

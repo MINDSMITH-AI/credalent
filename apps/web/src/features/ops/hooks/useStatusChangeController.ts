@@ -12,12 +12,14 @@ import { changeWorkspaceStatus } from '../services/changeWorkspaceStatus.ts';
 export function useStatusChangeController(
   workspace: { id: string; name: string },
   change: StatusChange,
+  asks = false,
 ): StatusChangeView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<StatusChangeView['done']>(null);
   return {
+    asks,
     name: workspace.name,
     change,
     open,
@@ -30,9 +32,9 @@ export function useStatusChangeController(
     needsReason: STATUS_CHANGES[change].reason,
     canConfirm: canConfirmChange(change, reason),
     onConfirm: async () => {
-      await changeWorkspaceStatus({ workspaceId: workspace.id, change, reason });
+      const { waiting } = await changeWorkspaceStatus({ workspaceId: workspace.id, change, reason });
       setOpen(false);
-      setDone(change);
+      setDone(waiting ? 'waiting' : change);
       router.refresh();
     },
     done,

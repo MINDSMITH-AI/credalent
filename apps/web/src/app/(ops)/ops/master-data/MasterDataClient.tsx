@@ -24,6 +24,7 @@ type Props = {
   draft: DraftModel;
   evalView: EvalView;
   runs?: EvalRunRow[] | undefined;
+  readOnly?: boolean;
 };
 type ListProps = { draft: DraftModel; view: EditorViewModel };
 
@@ -79,8 +80,8 @@ function Evaluations({
 }
 
 /** One master data list page: the live version, each state change applied at once. */
-export function MasterDataClient({ section, draft, evalView, runs }: Props) {
-  const view = useCatalogueEditorController(draft);
+export function MasterDataClient({ section, draft, evalView, runs, readOnly }: Props) {
+  const view = useCatalogueEditorController(draft, undefined, readOnly);
   const pack = section.name === 'pack' ? draft.packs.find((p) => p.key === section.key) : undefined;
   if (section.name === 'evaluations') return <Evaluations draft={draft} evalView={evalView} runs={runs} view={view} />;
   return (

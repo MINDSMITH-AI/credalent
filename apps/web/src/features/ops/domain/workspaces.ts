@@ -153,6 +153,8 @@ export type OperatorActionRow = {
 
 /** The status change card's view model. */
 export type StatusChangeView = {
+  /** The operator's role needs a second person for this change: Confirm only asks, and says so. */
+  asks?: boolean;
   name: string;
   change: StatusChange;
   open: boolean;
@@ -163,6 +165,6 @@ export type StatusChangeView = {
   needsReason: boolean;
   canConfirm: boolean;
   onConfirm: () => Promise<void>;
-  /** The change just confirmed, for the success message; null before any. */
-  done: StatusChange | null;
+  /** The change just confirmed, for the success message, or `waiting` when a second person must agree first; null before any. */
+  done: StatusChange | 'waiting' | null;
 };

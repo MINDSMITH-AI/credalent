@@ -292,7 +292,7 @@ describe('the golden set', () => {
         if (c.sources.some((s) => s.kind === 'cv' || s.kind === 'repo'))
           expect(c.people, `${task}/${c.id}`).not.toEqual([]);
         for (const person of c.people)
-          expect(personas, `${task}/${c.id}: ${person}`).toMatch(new RegExp(`\\b${person}\\b`));
+          expect(personas, `${task}/${c.id}: ${person}`).toMatch(new RegExp(`(?<!\\p{L})${person}(?!\\p{L})`, 'u'));
         // The prompt version, the judge prompt and the suggestion judge are ids from code (`task@3`), not addresses.
         const suggestions = c.recorded.suggestions && { ...c.recorded.suggestions, judge: undefined };
         const text = JSON.stringify({
@@ -555,9 +555,9 @@ describe('the golden set', () => {
     expect(report.passed).toBe(false);
   });
 
-  it('AIV-P1-025, AIV-P1-172: twenty-two CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
+  it('AIV-P1-025, AIV-P1-172, AIV-P1-755: twenty-three CVs, every recorded parse valid against the product schema, and the runner passes the gates', async () => {
     const cases = golden.get('evidence.parseCv') ?? [];
-    expect(cases).toHaveLength(22);
+    expect(cases).toHaveLength(23);
     for (const c of cases) expect(parseCvSchema.safeParse(c.recorded.output).error, c.id).toBeUndefined();
     const runner = runners['evidence.parseCv'];
     if (!runner) throw new Error('no runner for evidence.parseCv');

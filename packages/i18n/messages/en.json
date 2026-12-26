@@ -62,7 +62,7 @@
       },
       "processors": {
         "title": "Who processes it for us",
-        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above."
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above. If you buy Plus, you pay on Stripe’s own page: Stripe receives the email and card details you type there, and Credalent sends it only an account number."
       }
     },
     "terms": {
@@ -299,8 +299,154 @@
     }
   },
   "candidate": {
+    "plans": {
+      "pageTitle": "Plans",
+      "title": "Free to apply. Plus if you want help showing your work.",
+      "rule": "One rule holds on both plans: <rule>paying never changes how recruiters rank you</rule>. Plus helps you present what is true. It cannot add what is not.",
+      "tableLabel": "What Free and Plus include",
+      "feature": "Feature",
+      "free": "Free",
+      "plus": "Plus",
+      "plusPrice": "{price} a month, cancel any time",
+      "yourPlan": "Your plan",
+      "included": "Included",
+      "notIncluded": "Not included",
+      "stayFree": "Stay on Free",
+      "startPlus": "Start Plus, {price} a month",
+      "cvCheck": {
+        "free": "1 job at a time",
+        "plus": "Unlimited, any job"
+      },
+      "rows": {
+        "browse": {
+          "name": "Browse and apply",
+          "line": "Every job, with what it needs shown up front."
+        },
+        "status": {
+          "name": "Application status",
+          "line": "Stage by stage, with evidence requests in one place."
+        },
+        "unlimited_cv_checks": {
+          "name": "CV check",
+          "line": "Readability, and a match against a job."
+        },
+        "portfolio": {
+          "name": "Portfolio page at your own address",
+          "line": "yourname.credalent.example, first come first served."
+        },
+        "tailored_cv": {
+          "name": "CV tailored to each job",
+          "line": "Done for you, with every change shown."
+        },
+        "gap_report": {
+          "name": "Gap report before you apply",
+          "line": "Which competencies you meet, and what would close the rest."
+        },
+        "attach_from_portfolio": {
+          "name": "Add evidence once, reuse it",
+          "line": "Attach from your portfolio in one click."
+        },
+        "interview_prep": {
+          "name": "Interview preparation",
+          "line": "The questions your own gaps make likely."
+        },
+        "ranked_alerts": {
+          "name": "Job alerts ranked by fit",
+          "line": "Where your evidence matches best."
+        },
+        "feedback": {
+          "name": "Feedback if you are not taken forward",
+          "line": "Which competencies fell short, where the employer allows it."
+        }
+      },
+      "promises": {
+        "invents": {
+          "title": "Tailoring never invents",
+          "body": "Your CV is reordered and reworded. Nothing is added that is not in your original CV or your evidence."
+        },
+        "control": {
+          "title": "You control what is public",
+          "body": "Your portfolio is private until you publish it, and you choose each item shown."
+        },
+        "claims": {
+          "title": "Recruiters see claims as claims",
+          "body": "Whatever plan you are on, a claim with nothing behind it is labelled the same way."
+        }
+      }
+    },
     "plus": {
-      "required": "This is part of Plus"
+      "required": "This is part of Plus",
+      "already": "You are already on Plus",
+      "productName": "Credalent Plus",
+      "features": {
+        "portfolio": "Portfolio page at your own address",
+        "tailored_cv": "CV tailored to each job",
+        "gap_report": "Gap report before you apply",
+        "unlimited_cv_checks": "Unlimited CV checks",
+        "interview_prep": "Interview preparation from your own gaps",
+        "ranked_alerts": "Job alerts ranked by fit",
+        "feedback": "Feedback if you are not taken forward, where the employer allows it"
+      },
+      "checkout": {
+        "title": "Start Credalent Plus",
+        "breadcrumb": "Breadcrumb",
+        "crumb": "Start Plus",
+        "payment": "Payment",
+        "onStripe": "You pay on Stripe’s secure page. Credalent never sees or stores your card number.",
+        "pay": "Pay {price} and start Plus",
+        "opening": "Opening the payment page…",
+        "renews": "Renews at {price} each month until you cancel. Cancel any time from My applications. You keep Plus until the end of the paid month.",
+        "failed": "We could not open the payment page. Try again.",
+        "nothing_due": "Stripe has no payment open for you right now. Try again later.",
+        "order": "Your order",
+        "item": "Credalent Plus, monthly",
+        "rule": "Paying never changes how recruiters rank you.",
+        "unavailable": "Plus cannot be bought here yet.",
+        "unavailableHint": "Applying for jobs and following your applications is free.",
+        "confirming": "Confirming your payment",
+        "confirmingHint": "This page changes by itself when it is done. You will not be charged twice, and you can leave this page: Plus starts either way.",
+        "paid": "Payment received. You are on Credalent Plus.",
+        "paidHint": "See your plan, or cancel it, from My applications at any time.",
+        "toApplications": "Go to My applications",
+        "pastDue": "Your last Plus payment did not go through",
+        "pastDueHint": "Pay for this month with another card on Stripe’s secure page to carry on with Plus.",
+        "payUnpaid": "Pay with another card"
+      },
+      "manage": {
+        "title": "Manage plan",
+        "link": "Manage plan",
+        "badge": {
+          "pending": "Not started",
+          "renews": "Active",
+          "ending": "Ending",
+          "past_due": "Payment failed",
+          "ended": "Ended"
+        },
+        "pending": "Plus has not started yet",
+        "renews": "Plus renews on {until, date, fullDate}",
+        "ending": "Plus ends on {until, date, fullDate}",
+        "past_due": "Your last Plus payment did not go through",
+        "ended": "Plus ended on {until, date, fullDate}",
+        "partOfPlus": "This is part of Plus: the gap report, tailored CVs and interview preparation.",
+        "price": "Price",
+        "priceMonthly": "{price} a month",
+        "payUnpaid": "Pay with another card",
+        "start": "Start Plus",
+        "resume": "Resume Plus",
+        "resuming": "Resuming…",
+        "resumeFailed": "We could not resume Plus just now. Nothing has changed. Try again.",
+        "cancel": "Cancel Plus",
+        "cancelling": "Cancelling…",
+        "cancelFailed": "We could not cancel just now. Nothing has changed. Try again.",
+        "dialogTitle": "Cancel Plus?",
+        "keepUntil": "You keep Plus until {until, date, fullDate}",
+        "endsNow": "Your last payment did not go through, so Plus ends now. You will not be charged again.",
+        "keepApplications": "Your applications and all your evidence stay as they are.",
+        "loseTools": "After that you are on Free: no CV tailoring, gap reports or interview preparation.",
+        "alreadyStarted": "If your next month has just started, it is still charged and Plus lasts through it.",
+        "keep": "Keep Plus",
+        "close": "Close"
+      }
     },
     "notifications": {
       "title": "Notifications",
@@ -392,7 +538,8 @@
         "how": "How it works",
         "faq": "FAQs",
         "browse": "Browse jobs",
-        "cvCheck": "Free CV check"
+        "cvCheck": "Free CV check",
+        "plans": "Plans"
       },
       "account": "Account",
       "signIn": "Sign in",
@@ -400,6 +547,7 @@
       "myApplications": "My applications",
       "footer": {
         "jobs": "Jobs",
+        "plans": "Plans",
         "forRecruiters": "For recruiters"
       },
       "signOut": "Sign out",
@@ -604,7 +752,8 @@
       "newTitle": "New this week",
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
-      "plusBody": "Credalent Plus, with a portfolio page and a CV tailored to each job, is not open yet.",
+      "plusBody": "Credalent Plus is an optional paid plan for help showing your work. Its tools, such as a portfolio page and a CV tailored to each job, are still being built. You never need it to apply.",
+      "plusLink": "Compare Free and Plus",
       "payRule": "Paying never changes how recruiters rank you.",
       "eyebrow": "For candidates",
       "location": "DIFC, Dubai",
@@ -677,7 +826,7 @@
       "workType": "What kind of work do you do?",
       "workTypeHint": "Used to show you jobs that fit.",
       "choose": "Choose one",
-      "createWithPlus": "Create account and start Plus",
+      "createWithPlus": "Create account and start Plus, {price} a month",
       "perks": {
         "title": "What you get, free",
         "jobs": "Every job, with what it needs shown before you apply.",
@@ -752,7 +901,7 @@
     },
     "deleteAccount": {
       "title": "Your account",
-      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files.",
+      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files. If you pay for Plus, it is cancelled first: you are not charged again, and you lose the rest of the month you have paid for.",
       "open": "Delete my account and data",
       "dialogTitle": "Delete your account and data?",
       "dialogBody": "You will be signed out, and this cannot be undone.",
@@ -2196,6 +2345,247 @@
         "error": "We could not load master data. Try again."
       }
     },
+    "secondPerson": {
+      "title": "Waiting for a second person",
+      "empty": "Nothing is waiting for a second person.",
+      "error": "We could not load the requests. Try again.",
+      "retry": "Try again",
+      "columns": {
+        "what": "What will happen",
+        "askedBy": "Asked by",
+        "expires": "Open until",
+        "decision": "Decision"
+      },
+      "at": "{value, date, dayMonth}, {value, time, clock} {timeZone}",
+      "asked": "Asked",
+      "reason": "Reason",
+      "waiting": "Waiting for a second person",
+      "unknownPerson": "Someone no longer listed",
+      "unnamed": "one entry",
+      "inKit": "an entry in the kit {kit}",
+      "agree": "Agree",
+      "refuse": "Refuse",
+      "agreeLabel": "Agree: {what}",
+      "refuseLabel": "Refuse: {what}",
+      "agreeTitle": "Agree: {what}?",
+      "refuseTitle": "Refuse: {what}?",
+      "agreeConsequence": "This happens now, in the name of the person who asked. Both of you are named in the audit log.",
+      "refuseConsequence": "Nothing changes. The person who asked can ask again.",
+      "pending": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "what": {
+        "suspend": "Suspend the workspace {subject}",
+        "reactivate": "Reactivate the workspace {subject}",
+        "approve": "Approve the workspace {subject}",
+        "reject": "Do not approve the workspace {subject}",
+        "pack": "Publish master data: industry kit {subject}",
+        "competency": "Publish master data: kit competency {subject}",
+        "jobType": "Publish master data: job type {subject}",
+        "family": "Publish master data: job family {subject}",
+        "roleFamily": "Publish master data: the job type {subject} moves to the family {to}",
+        "skill": "Publish master data: skill {subject}",
+        "platformCompetency": "Publish master data: competency {subject}",
+        "skillAlias": "Publish master data: a proposed skill becomes another name for the skill {subject}",
+        "entryState": "Publish master data: {subject} moves to the state {to, select, draft {Draft} published {Live} deprecated {Deprecated} archived {Archived} other {not named}}",
+        "import": "Publish master data: an imported file",
+        "unknown": "A change this page cannot describe"
+      },
+      "preview": {
+        "title": "What will change",
+        "loading": "Reading what will change…",
+        "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
+        "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "failed": "We could not load what this would change. Try again."
+      },
+      "errors": {
+        "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
+        "not_usable": "This request can no longer be used: it expired, or someone already agreed to it or refused it. Nothing changed.",
+        "asker_gone": "The person who asked may no longer do this, so nothing changed. Refuse it, and someone else can ask again."
+      },
+      "masterData": "{count, plural, one {# master data change was} other {# master data changes were}} sent to a second person. Nothing is live until they agree.",
+      "ask": {
+        "publish": "Ask a second person to publish",
+        "saveDraft": "Ask a second person to save the draft",
+        "changeState": "Ask a second person to change the state",
+        "save": "Ask a second person to save",
+        "move": "Ask a second person to move the job type",
+        "merge": "Ask a second person to merge",
+        "import": "Ask a second person to import",
+        "agree": "Ask a second person to agree",
+        "asking": "Asking…"
+      },
+      "see": "See what is waiting"
+    },
+    "team": {
+      "title": "Team",
+      "subtitle": "The people who run Credalent. Customers are managed in their own workspace.",
+      "tabsLabel": "Team pages",
+      "people": "People",
+      "rolesTab": "Roles",
+      "filterLabel": "Filter the team",
+      "filters": {
+        "all": "All",
+        "owners": "Owners",
+        "admins": "Admins",
+        "sales_marketing": "Sales and marketing",
+        "support_quality": "Support and quality",
+        "invited": "Invited"
+      },
+      "caption": "The platform team",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "role": "Role",
+        "twoStep": "Two-step sign-in",
+        "lastActive": "Last active"
+      },
+      "you": "{name} (you)",
+      "noName": "No name yet",
+      "paused": "Paused",
+      "twoStep": {
+        "today": "On, last used today {value, time, clock} {timeZone}",
+        "yesterday": "On, last used yesterday {value, time, clock} {timeZone}",
+        "earlier": "On, last used {value, date, fullDate}",
+        "never": "Not used yet"
+      },
+      "lastActive": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}",
+        "never": "Not seen yet"
+      },
+      "empty": "Nobody on the team is in this group.",
+      "emptyInvited": "Nobody is waiting to join.",
+      "loading": "Loading the team…",
+      "error": "We could not load the team. Try again.",
+      "retry": "Try again",
+      "notesLabel": "Rules of this team",
+      "notes": {
+        "owners": {
+          "title": "Always two owners",
+          "body": "So nobody is locked out. A change that would leave fewer than two is refused."
+        },
+        "twoStep": {
+          "title": "Two steps to sign in",
+          "body": "Everyone on this team needs it. No exceptions."
+        },
+        "candidates": {
+          "title": "No candidates",
+          "body": "Nobody on this team can see a CV or a score."
+        }
+      },
+      "rolesPage": {
+        "title": "Roles",
+        "subtitle": "What each person can do. Pick the smallest one that works.",
+        "cardsLabel": "Who holds what",
+        "nobody": "Nobody yet",
+        "sideBySide": "Side by side",
+        "action": "What they can do",
+        "legendLabel": "What the marks mean",
+        "cells": {
+          "yes": "Yes",
+          "second_person": "Only when a second person agrees",
+          "no": "No"
+        },
+        "noCandidates": "No role can see candidates.",
+        "lookInside": "Support asks the workspace, gets 24 hours, read-only on its setup, and every page is logged."
+      },
+      "roles": {
+        "owner": {
+          "name": "Owner",
+          "does": "Runs Credalent. At least two people."
+        },
+        "admin": {
+          "name": "Admin",
+          "does": "Runs things day to day."
+        },
+        "sales": {
+          "name": "Sales",
+          "does": "Brings in new companies."
+        },
+        "marketing": {
+          "name": "Marketing",
+          "does": "Tells people what is new."
+        },
+        "support": {
+          "name": "Support",
+          "does": "Answers people who ask for help."
+        },
+        "quality": {
+          "name": "Quality",
+          "does": "Keeps skills and scoring right."
+        },
+        "view_only": {
+          "name": "View only",
+          "does": "Reads numbers. For managers and auditors."
+        }
+      },
+      "actions": {
+        "console": {
+          "open": "Open the console home"
+        },
+        "workspaces": {
+          "view": "See workspaces and usage",
+          "set_up": "Set up a new workspace, start a trial",
+          "approve": "Approve a new workspace",
+          "suspend": "Suspend a workspace",
+          "reactivate": "Reactivate a workspace"
+        },
+        "ai_limit": {
+          "change": "Change an AI limit"
+        },
+        "approval_mode": {
+          "switch": "Switch approval mode"
+        },
+        "listings": {
+          "moderate": "Moderate job listings"
+        },
+        "news": {
+          "write": "Write news for users",
+          "send_many": "Send news to more than 500 people",
+          "act_now": "Send “act now” messages"
+        },
+        "support": {
+          "answer": "Answer support requests"
+        },
+        "workspace": {
+          "look_inside": "Ask to look inside a workspace"
+        },
+        "master_data": {
+          "view": "Read master data",
+          "edit": "Edit skills and competencies",
+          "publish": "Publish master data"
+        },
+        "quality": {
+          "view": "Read scoring quality and evaluations",
+          "run": "Run the quality check"
+        },
+        "team": {
+          "manage": "See the team and add or remove people",
+          "owner": "Make or remove an owner"
+        },
+        "audit": {
+          "read": "Read the audit log"
+        },
+        "plans": {
+          "manage": "Plans and prices"
+        },
+        "subscription": {
+          "change": "Change a subscription"
+        },
+        "places": {
+          "give": "Give a company more places"
+        },
+        "trial": {
+          "extend": "Extend a trial"
+        },
+        "company": {
+          "people": "See a company’s people, help them sign in",
+          "owner": "Change a company’s owner"
+        }
+      }
+    },
     "nav": {
       "label": "Operations",
       "groups": {
@@ -2213,6 +2603,7 @@
       "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality",
+      "team": "Team",
       "plans": "Plans",
       "features": "Feature master",
       "support": "Support",
@@ -2341,6 +2732,7 @@
         "cancel": "Cancel",
         "close": "Close",
         "failed": "That did not go through.",
+        "waiting": "Waiting for a second person. Nothing changes until another owner or admin agrees.",
         "approve": {
           "open": "Approve",
           "openLabel": "Approve {name}",
@@ -2498,7 +2890,8 @@
           "importing": "Importing…",
           "cancel": "Cancel",
           "another": "Import another file",
-          "done": "Imported as version {version}: {added, number} added, {edited, number} changed, {retired, number} archived."
+          "done": "Imported as version {version}: {added, number} added, {edited, number} changed, {retired, number} archived.",
+          "waiting": "Waiting for a second person. Nothing is imported until another person who may publish master data agrees."
         },
         "preview": {
           "title": "What {name} changes",
@@ -3287,6 +3680,7 @@
         "operatorRole": "Role",
         "operatorPaused": "Paused",
         "operatorLastDay": "Last day",
+        "operatorAction": "Action",
         "on": "On",
         "off": "Off",
         "count": "{count, number}",
@@ -3358,6 +3752,11 @@
           "problem_opened": "Opened a known problem",
           "problem_fixed": "Marked a known problem as fixed"
         },
+        "approval": {
+          "asked": "Second person asked to agree",
+          "agreed": "Second person agreed",
+          "refused": "Second person refused"
+        },
         "operator": {
           "added": "Person added to the platform team",
           "changed": "Platform team member changed",
@@ -3411,7 +3810,8 @@
         "subscription": {
           "created": "Workspace subscription started",
           "ended": "Workspace subscription ended",
-          "complimentary_granted": "Complimentary Plus given to a candidate account"
+          "complimentary_granted": "Complimentary Plus given to a candidate account",
+          "plus_changed": "A candidate’s Plus changed after a Stripe payment event"
         },
         "skill_proposal": {
           "approved": "Proposed skill approved",
@@ -3986,7 +4386,7 @@
         "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
-        "already_plus": "This account already has Plus.",
+        "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",
         "ends_on_required": "Complimentary plans always have an end date.",
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
@@ -5818,6 +6218,7 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonQuestion": "You are receiving this because you asked us a question from your Credalent account.",
+      "reasonPlus": "You are receiving this because you pay for Credalent Plus.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
@@ -6005,6 +6406,14 @@
       "heading": "Your question has an answer",
       "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
       "button": "Read the answer"
+    },
+    "plusPaymentFailed": {
+      "subject": "We could not renew Credalent Plus",
+      "preheader": "Pay with another card to carry on with Plus.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your Plus payment did not go through",
+      "body": "Credalent could not take the payment for your next month of Plus. Plus stops at the end of the month you have paid for, and starts again as soon as a payment goes through. Update your card by paying with another one. Your applications and evidence are not affected.",
+      "button": "Pay with another card"
     },
     "supportAccessRequest": {
       "subject": "Credalent support asks to look at your workspace",

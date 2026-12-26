@@ -41,6 +41,13 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <path d="m14.5 14 1.2-4M17.5 14l1.2-4" strokeWidth="1.5" />
     </>
   ),
+  // Team: two people (lucide "users"); A-Team.dc.html draws the same shape.
+  team: (
+    <>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3.13a4 4 0 0 1 0 7.75M22 21v-2a4 4 0 0 0-3-3.87" />
+      <circle cx="9" cy="7" r="4" />
+    </>
+  ),
   plans: (
     <>
       <path d="m12 2 9 5v10l-9 5-9-5V7z" />

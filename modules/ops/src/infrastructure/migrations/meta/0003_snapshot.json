@@ -1,0 +1,285 @@
+{
+  "id": "f42d19f0-8327-446f-828a-b16a29311519",
+  "prevId": "028763b5-ccd1-4c61-a807-948e8678a57a",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "ops.approval_request": {
+      "name": "approval_request",
+      "schema": "ops",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input": {
+          "name": "input",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_hash": {
+          "name": "input_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asked_by": {
+          "name": "asked_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "asked_at": {
+          "name": "asked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decision": {
+          "name": "decision",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "approval_request_open_idx": {
+          "name": "approval_request_open_idx",
+          "columns": [
+            {
+              "expression": "action",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "input_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"ops\".\"approval_request\".\"decision\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "approval_request_two_people": {
+          "name": "approval_request_two_people",
+          "value": "\"ops\".\"approval_request\".\"decided_by\" is null or \"ops\".\"approval_request\".\"decided_by\" <> \"ops\".\"approval_request\".\"asked_by\""
+        },
+        "approval_request_decision_check": {
+          "name": "approval_request_decision_check",
+          "value": "\"ops\".\"approval_request\".\"decision\" in ('agreed', 'refused', 'expired')"
+        },
+        "approval_request_decided_whole": {
+          "name": "approval_request_decided_whole",
+          "value": "(\"ops\".\"approval_request\".\"decision\" is null) = (\"ops\".\"approval_request\".\"decided_at\" is null) and (\"ops\".\"approval_request\".\"decided_by\" is not null) = (\"ops\".\"approval_request\".\"decision\" is not null and \"ops\".\"approval_request\".\"decision\" <> 'expired')"
+        },
+        "approval_request_used_when_agreed": {
+          "name": "approval_request_used_when_agreed",
+          "value": "(\"ops\".\"approval_request\".\"used_at\" is not null) = (\"ops\".\"approval_request\".\"decision\" is not distinct from 'agreed')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ops.operator": {
+      "name": "operator",
+      "schema": "ops",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_config": {
+          "name": "from_config",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "paused": {
+          "name": "paused",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "last_day": {
+          "name": "last_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mfa_at": {
+          "name": "mfa_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "operator_email_unique": {
+          "name": "operator_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        },
+        "operator_user_id_unique": {
+          "name": "operator_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "operator_email_lower": {
+          "name": "operator_email_lower",
+          "value": "\"ops\".\"operator\".\"email\" = lower(\"ops\".\"operator\".\"email\")"
+        },
+        "operator_role_check": {
+          "name": "operator_role_check",
+          "value": "\"ops\".\"operator\".\"role\" in ('owner', 'admin', 'sales', 'marketing', 'support', 'quality', 'view_only')"
+        },
+        "operator_owner_no_last_day": {
+          "name": "operator_owner_no_last_day",
+          "value": "\"ops\".\"operator\".\"role\" <> 'owner' or \"ops\".\"operator\".\"last_day\" is null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ops.platform_setting": {
+      "name": "platform_setting",
+      "schema": "ops",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "boolean",
+          "primaryKey": true,
+          "notNull": true,
+          "default": true
+        },
+        "approval_required": {
+          "name": "approval_required",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "platform_setting_single_row": {
+          "name": "platform_setting_single_row",
+          "value": "\"ops\".\"platform_setting\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "ops": "ops"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

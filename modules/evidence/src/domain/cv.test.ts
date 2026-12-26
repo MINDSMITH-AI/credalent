@@ -12,6 +12,7 @@ import {
   looksLike,
   mergeNotes,
   nameFromCv,
+  namesFromCv,
   pageSpan,
   restoreDate,
   profileLogins,
@@ -631,6 +632,118 @@ describe('nameFromCv (AIV-P1-090)', () => {
     [['huda al mansoori backend engineer'], 'Huda Al Mansoori'],
   ])('%j -> %j', (lines, expected) => {
     expect(nameFromCv(lines.join('\n'))).toBe(expected);
+  });
+
+  // AIV-P1-755. SAFETY: mutation check: isGiven always true in arabicName.ts -> the "never the name" rows failed
+  const NAME = 'سارة القحطاني';
+  it.each([
+    [[NAME, 'مهندسة برمجيات'], NAME],
+    [['دبي، الإمارات', NAME], NAME],
+    [['سارة القحطاني مهندسة برمجيات أولى'], NAME],
+    [['سارة القحطاني، مهندسة برمجيات'], NAME],
+    [['السيرة الذاتية | سارة القحطاني'], NAME],
+    [['الاسم: سارة القحطاني', 'الخبرة العملية'], NAME],
+    [['الأسم - سارة القحطاني'], NAME],
+    [['اسم المتقدم: سارة القحطاني'], NAME],
+    [['اسمي سارة القحطاني'], NAME],
+    [['م. سارة القحطاني.'], NAME],
+    [['سارة القحطاني (مهندسة برمجيات)'], NAME],
+    [['سارة القحطاني (Sara Al Qahtani)'], NAME],
+    [['سارة القحطاني Sara Al Qahtani'], NAME],
+    [['المهندسة سارة القحطاني', 'دبي'], NAME],
+    [['السيرة الذاتية: سارة القحطاني'], NAME],
+    [['Sara Al Qahtani | سارة القحطاني'], 'Sara Al Qahtani'],
+    [['سارة القحطاني | Sara Al Qahtani'], NAME],
+    [['Curriculum Vitae', 'Languages: Arabic, حسن جدا', 'Sara Al Qahtani'], 'Sara Al Qahtani'],
+    [['\u200fسارة القحطاني\u200f'], NAME],
+    [['الاسم: غريبة الاسم'], 'غريبة الاسم'],
+    [['السيرة الذاتية', 'Sara Al Qahtani', 'دبي'], 'Sara Al Qahtani'],
+  ])('%j -> %j', (lines, expected) => {
+    expect(nameFromCv(lines.join('\n'))).toBe(expected);
+  });
+  // SAFETY: mutation check: namesFromCv returning only nameFromCv -> these rows failed
+  it.each([
+    ['Sara Al Qahtani | سارة القحطاني'],
+    ['سارة القحطاني | Sara Al Qahtani'],
+    ['سارة القحطاني\nمهندسة برمجيات\nSara Al Qahtani'],
+    ['Sara Al Qahtani\nAI Engineer\nسارة القحطاني'],
+    ['سارة القحطاني (Sara Al Qahtani)'],
+    ['سارة القحطاني Sara Al Qahtani'],
+    ['Sara Al Qahtani (سارة القحطاني)'],
+    ['سارة القحطاني\nName: Sara Al Qahtani'],
+    ['سارة القحطاني\nEmail: sara@example.com | Sara Al Qahtani'],
+  ])('%j gives both names to hide', (header) => {
+    expect(namesFromCv(header).toSorted()).toEqual(['Sara Al Qahtani', NAME]);
+  });
+  it('hides both names of a bilingual header, whatever stands between and above them', () => {
+    const LATIN = 'Sara Al Qahtani';
+    const between = [
+      ' ',
+      ' | ',
+      '|',
+      '/',
+      ' / ',
+      ' - ',
+      ' – ',
+      ', ',
+      '، ',
+      '؛ ',
+      '\t',
+      '   ',
+      ' • ',
+      ' · ',
+      ' (',
+      ': ',
+      '; ',
+      ' ~ ',
+      '\n',
+      '\n“',
+      '\n• ',
+      '\n* ',
+      '\u200f ',
+      '\nدبي\n',
+      '\nBusiness Bay\n',
+      '\nName: ',
+      '\nx@example.com | ',
+    ];
+    const above = [
+      '',
+      'السيرة الذاتية\n',
+      'Curriculum Vitae\n',
+      'Business Bay\n',
+      'بسم الله الرحمن الرحيم\n',
+      '• ',
+      'الاسم: ',
+    ];
+    const missed = between
+      .flatMap((gap) => above.flatMap((top) => [`${top}${LATIN}${gap}${NAME}`, `${top}${NAME}${gap}${LATIN}`]))
+      .filter((header) => {
+        const names = namesFromCv(`${header}\nمهندسة برمجيات`);
+        return !names.includes(LATIN) || !names.includes(NAME);
+      });
+    expect(missed).toEqual([]);
+  });
+  it.each([
+    'سارة القحطاني\nsara al qahtani',
+    'سارة القحطاني\nSara\u200f Al Qahtani',
+    'سارة القحـطاني؛\nSara Al Qahtani',
+    'سارة القحطاني/مهندسة\nSara Al Qahtani',
+  ])('%j hides both names', (header) => {
+    expect(namesFromCv(header)).toEqual(expect.arrayContaining(['Sara Al Qahtani', NAME]));
+  });
+  it('a place or an employer above the Latin name does not take its place', () => {
+    expect(namesFromCv(`${NAME}\nBusiness Bay\nAl Noor Trading\nSara Al Qahtani`)).toContain('Sara Al Qahtani');
+  });
+  it.each(
+    [
+      'السيرة الذاتية;السِّيرة الذاتيّة;ﺍﻟﺴﻴﺮﺓ ﺍﻟﺬﺍﺗﻴﺔ;المعلومات الشخصية;بسم الله الرحمن الرحيم;السلام عليكم ورحمة الله',
+      'خطاب التقديم;الخطاب التعريفي;من أنا;المؤهل العلمي;العمل الحالي;كبير المهندسين;قائد الفريق التقني',
+      'خبير أمن المعلومات;ممرضة مسجلة;معلمة لغة عربية;فني شبكات;موظف استقبال;مندوب مبيعات;طبيب عام;مهندسة برمجيات',
+      'مكة المكرمة;المدينة المنورة;رأس الخيمة;تطوير الويب;الشارقة;حسن التعامل مع العملاء;حسن السيرة والسلوك;أمل أن أنضم إليكم;قادت فريقا من خمسة',
+    ].flatMap((row) => row.split(';')),
+  )('%s is never the name', (line) => {
+    expect(nameFromCv(`${line}\nالخبرة العملية`)).toBeNull();
+    expect(nameFromCv(`${line}\n${NAME}`)).toBe(NAME);
   });
 
   // AIV-P1-159: the dev batch's ten CVs, whose title line Document Intelligence read onto the name line.

@@ -1,9 +1,10 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
-import { approvedWorkspace, PIA } from './workspaces.ts';
+import { approvedWorkspace, PIA, secondPersonAgrees } from './workspaces.ts';
 
-// AIV-P2-037 (ADR-012): Pia Platform suspends and reactivates a workspace; its admin reads but cannot start work. Each
+// AIV-P2-037 (ADR-012): Pia Platform suspends and reactivates a workspace; its admin reads but cannot start work.
+// AIV-P2-200 (ADR-029 point 8): the suspension is only asked for until Theo Platform, a second Owner, agrees. Each
 // run's admin gets a new workspace that Pia approved (the Omar Agency persona, as a fresh synthetic address;
 // approvedWorkspace in workspaces.ts), so the seeded "Gulf Talent Partners", which other specs read in parallel, stays
 // active. The worker, AI and email parts of the ticket have no code to stop yet (no worker, no AI call, no email); the
@@ -51,12 +52,17 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
   await page.getByRole('button', { name: 'Suspend workspace' }).click();
   const dialog = page.getByRole('dialog', { name: `Suspend ${member.name}?` });
   await expect(dialog).toContainText(PREVIEW);
-  const confirm = dialog.getByRole('button', { name: 'Confirm' });
+  // Pia is an Owner, who may not suspend alone: the button says that it asks (AIV-P2-200).
+  const confirm = dialog.getByRole('button', { name: 'Ask a second person to agree' });
   // Scenario: A suspension is applied and audited
   await dialog.getByRole('textbox', { name: 'Reason' }).fill('Pilot ended on 30 Nov 2026');
   await confirm.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('status').filter({ hasText: 'Workspace suspended.' })).toBeVisible();
+  // Scenario: Ask, then agree (AIV-P2-200): Pia only asked, so the workspace stays active until Theo agrees.
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for a second person.' })).toBeVisible();
+  await expect(statusFact(page)).toHaveText('Active');
+  await secondPersonAgrees(browser, baseURL ?? '', `Suspend the workspace ${member.name}`);
+  await page.reload();
   await expect(statusFact(page)).toHaveText('Suspended');
   await expect(suspendedEntry(page)).toHaveText(
     /^Suspended on \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} \(Gulf time\): Pilot ended on 30 Nov 2026$/,

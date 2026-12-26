@@ -20,6 +20,7 @@ import {
   hiddenText,
   looksLike,
   nameFromCv,
+  namesFromCv,
   mergeNotes,
   pageSpan,
   profileLogins,
@@ -666,7 +667,14 @@ export async function parseCv(
   try {
     extraction =
       kept?.extraction ??
-      (await extract(workspaceId, source.candidateId, sourceId, layout.content, name ? [name] : [], applicant));
+      (await extract(
+        workspaceId,
+        source.candidateId,
+        sourceId,
+        layout.content,
+        namesFromCv(layout.content),
+        applicant,
+      ));
   } catch (error) {
     // The daily budget is spent: the handler schedules the parse for the next UTC day (AIV-P1-089).
     if (error instanceof BudgetExceeded) return end('waiting', null);

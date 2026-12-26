@@ -3,6 +3,7 @@
 // Every excerpt is the CV's own text, sliced from it by offset, so nothing here can add a word the CV does not have.
 // The date and skill repair passes are adapted from Resume-Matcher's `restore_dates_from_markdown` and
 // `restore_skills_from_markdown` (Apache-2.0, modified): THIRD_PARTY_NOTICES.md.
+import { arabicNamesIn } from './arabicName.ts';
 import type { UnusualContent } from '@credalent/ai';
 import type { EvidenceItem } from './evidence.ts';
 import { MAX_LINK_LENGTH } from './link.ts';
@@ -95,35 +96,73 @@ const beforeTitle = (line: string) => {
 // lower case of two to four words (AIV-P1-172); upgrade to
 // corroborating the name with the CV's email address, or a name-only pass, if pilot CVs show either.
 export function nameFromCv(text: string): string | null {
-  const lines = text
+  for (const [i, line] of headerOf(text).entries()) {
+    const latin = latinNamesIn(line, i === 0)[0];
+    const arabic = arabicNamesIn(line)[0];
+    // A line with both names gives the one it starts with, so a CV in English keeps its name in English.
+    const name = STARTS_IN_ARABIC.test(line) ? (arabic ?? latin) : (latin ?? arabic);
+    if (name) return name;
+  }
+  return null;
+}
+
+/**
+ * Every name the header of the CV may give the applicant, in both scripts: a bilingual CV has two, and none may reach
+ * the model (AIV-P1-755). Beside an Arabic name every Latin candidate counts, a place or an employer too, since either
+ * can stand above the name: a wrong one only hides more.
+ */
+export function namesFromCv(text: string): string[] {
+  const name = nameFromCv(text);
+  if (!name) return [];
+  const lines = headerOf(text);
+  const arabic = lines.map(arabicNamesIn);
+  if (!arabic.flat().length) return [name];
+  // In lower case only on or next to the line of the Arabic name: further off it is a sentence.
+  const beside = (i: number) => [i - 1, i, i + 1].some((at) => arabic[at]?.length);
+  return [...new Set([name, ...arabic.flat(), ...lines.flatMap((line, i) => latinNamesIn(line, beside(i), true))])];
+}
+
+const ARABIC = /\p{Script=Arabic}/u;
+const STARTS_IN_ARABIC = /^\P{L}*\p{Script=Arabic}/u;
+// shortcut: under an Arabic name, a Latin one with an email or a phone after a single space, "Resume of" before it or an
+// unspaced hyphen beside it is not found, and a short lower-case line beside the Arabic name is taken for one; widen
+// from pilot CVs.
+/** What parts a Latin name from the rest of a bilingual line: Arabic text, and whatever is not part of a word. */
+const NOT_LATIN_NAME = /\s+[–—-]\s+|\t|\s{2,}|\p{Script=Arabic}+|[^\p{L}\p{M}\p{N}\s.'’-]/u;
+
+/** The Latin names of one line: a line in English holds one at its start; a bilingual one is read piece by piece. */
+function latinNamesIn(line: string, lowerCase: boolean, everyPiece = ARABIC.test(line)): string[] {
+  const pieces = everyPiece ? line.replace(/\p{Cf}/gu, '').split(NOT_LATIN_NAME) : [line];
+  return pieces.map((piece) => latinNameIn(piece, lowerCase)).filter((name) => name !== null);
+}
+
+const headerOf = (text: string) =>
+  text
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean)
     .slice(0, NAME_LINES);
+
+function latinNameIn(raw: string, first: boolean): string | null {
+  const l = beforeTitle(
+    raw
+      .replace(/^[#*\s]+|\*+$/gu, '')
+      .replace(BRACKETED, '')
+      .trim()
+      .split(AFTER_NAME)[0] ?? '',
+  );
   // A line in lower case is taken only as the CV's first line ("huda al mansoori"): lower down it is more often a
   // sentence than a name (AIV-P1-172).
-  const cased = lines.map((raw, i) => {
-    const l = beforeTitle(
-      raw
-        .replace(/^[#*\s]+|\*+$/gu, '')
-        .replace(BRACKETED, '')
-        .trim()
-        .split(AFTER_NAME)[0] ?? '',
-    );
-    return i > 0 && l === l.toLowerCase() ? l : nameCase(l.split(/\s+/).join(' '));
-  });
-  const line = cased.find((l) => {
-    const words = l.split(/\s+/);
-    return (
-      words.length >= 2 &&
-      words.length <= 5 &&
-      !NOT_A_NAME.test(l) &&
-      NAME_WORD.test(words[0] ?? '') &&
-      NAME_WORD.test(words.at(-1) ?? '') &&
-      words.every((w) => NAME_WORD.test(w) || PARTICLE.test(w))
-    );
-  });
-  return line ?? null;
+  const line = !first && l === l.toLowerCase() ? l : nameCase(l.split(/\s+/).join(' '));
+  const words = line.split(/\s+/);
+  const isName =
+    words.length >= 2 &&
+    words.length <= 5 &&
+    !NOT_A_NAME.test(line) &&
+    NAME_WORD.test(words[0] ?? '') &&
+    NAME_WORD.test(words.at(-1) ?? '') &&
+    words.every((w) => NAME_WORD.test(w) || PARTICLE.test(w));
+  return isName ? line : null;
 }
 
 /** Why a note was raised: `detectUnusualContent`'s reasons and `hidden_text` (below). */
