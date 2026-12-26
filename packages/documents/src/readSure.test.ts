@@ -123,6 +123,14 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     ['a Word file with blacked-out text', docx(wordCv + run('<w:highlight w:val="black"/>'))],
     ['a Word file with solid shading', docx(wordCv + run('<w:shd w:val="solid" w:color="000000" w:fill="auto"/>'))],
     ['a Word file with text dropped off its line', docx(wordCv + run('<w:position w:val="-2000"/>'))],
+    [
+      'a Word file with a line running off the page',
+      docx(wordCv + '<w:p><w:pPr><w:ind w:right="-12000"/></w:pPr></w:p>'),
+    ],
+    [
+      'a Word file with a tab off the page',
+      docx(wordCv + '<w:p><w:pPr><w:tabs><w:tab w:pos="30000"/></w:tabs></w:pPr></w:p>'),
+    ],
     ['a Word file with a black page', docx(`<w:background w:color="000000"/>${wordCv}`)],
     [
       'a Word file with text hanging off the page',

@@ -251,14 +251,15 @@ function hides(tag: string, attributes: Record<string, string>): boolean {
       return number('val') < -20 || (at('lineRule') === 'exact' && number('line') < 80);
     case 'w:ind': {
       const left = number('left') + number('start');
+      const right = number('right') + number('end');
       // The margin is an inch; a first line hangs out of the paragraph by `hanging`.
       return (
-        left > 6000 ||
-        number('right') + number('end') > 6000 ||
-        number('firstLine') > 6000 ||
-        left - number('hanging') < -1000
+        left > 6000 || right > 6000 || right < -1000 || number('firstLine') > 6000 || left - number('hanging') < -1000
       );
     }
+    case 'w:tab':
+      // A stop past the page's right edge; dates stop near 10,000.
+      return number('pos') > 12_000;
     default:
       return false;
   }
