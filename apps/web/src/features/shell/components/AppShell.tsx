@@ -12,7 +12,7 @@
 // A-Notify.dc.html (AIV-P2-221). Deviations: pages that are not built are not listed (System health, Team, Privacy
 // requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
 // it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
-// the support count is plain text, as the recruiter's counts. No search box and no "Operator console" label in the bar.
+// the support count is plain text, as the recruiter's counts. No search box, bell or "Operator console" label in the bar.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
 // Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
