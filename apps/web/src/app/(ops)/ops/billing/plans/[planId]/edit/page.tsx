@@ -5,7 +5,7 @@ import { listFeatureMaster, listPlans, platformOperator } from '@/server/operato
 import { PlanFormClient } from '../../new/PlanFormClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.plans.edit.pageTitle') };
 }
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Edit a draft plan (AIV-P5-077): operators only; the /ops/billing layout makes it not found while the pilot runs. A plan
 // that is gone or already on sale is not found: its content never changes. The URL holds the plan's opaque id only.
 export default async function EditPlanPage({ params }: { params: Promise<{ planId: string }> }) {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const [{ planId }, plans, features] = await Promise.all([params, listPlans(), listFeatureMaster()]);
   const draft = plans.find((plan) => plan.id === planId && plan.status === 'draft');
   if (!draft) notFound();

@@ -1,6 +1,6 @@
 # Operator console
 
-The console at `/ops` is for the people who run Credalent. It is not for workspace admins. Who may open it, what it reads and how it is audited: [ADR-012](../adr/ADR-012-operator-console.md). Operators are the emails in `PLATFORM_OPERATOR_EMAILS`. If the setting is unset, empty or invalid, nobody gets in (fails closed).
+The console at `/ops` is for the people who run Credalent. It is not for workspace admins. Who may open it, what it reads and how it is audited: [ADR-012](../adr/ADR-012-operator-console.md). The team is kept in the database (`ops.operator`) with one role each: Owner, Admin, Sales, Marketing, Support, Quality or View only; what each role may do is the table in [ADR-029](../adr/ADR-029-team-model.md) point 6, and a page or action outside a person's role answers 403. The emails in `PLATFORM_OPERATOR_EMAILS` are the first Owners and the way back in: each is an Owner whatever the table says, and cannot be paused, demoted or removed from the console. If the setting is unset, empty or invalid, nobody gets in, even with people in the table (fails closed). A paused person, or one past their last day (a UTC day), is refused on their next request. There are always two Owners.
 
 **The emails go only into the Key Vault secret or your `.env.local`.** They never go in the repository, an issue, a PR, a log or CI output (AGENTS.md 1.1, 1.11). Tests use the synthetic Pia Platform and Theo Platform ([personas](../00-product/personas.md)).
 

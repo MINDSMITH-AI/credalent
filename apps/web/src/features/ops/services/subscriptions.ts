@@ -33,7 +33,7 @@ async function refusing<T>(work: () => Promise<T>): Promise<SubscriptionResult<T
  * start day (AIV-P5-028). Operators only: anyone else gets a 403. Nothing is written.
  */
 export async function previewSubscription(input: WorkspaceRequest): Promise<SubscriptionResult<FirstInvoice>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const fields = workspaceRequestSchema.parse(input);
   return refusing(() => previewWorkspaceSubscription(fields));
 }
@@ -43,7 +43,7 @@ export async function previewSubscription(input: WorkspaceRequest): Promise<Subs
  * made again from the plan. The operator's id is the session's, and the request key makes confirming twice create once.
  */
 export async function createSubscription(input: CreateWorkspaceRequest): Promise<SubscriptionResult<{ id: string }>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const { requestKey, ...fields } = createWorkspaceRequestSchema.parse(input);
   const result = await refusing(() => startWorkspaceSubscription(requestKey, fields));
   if (result.ok) revalidatePath('/ops/billing');
@@ -52,7 +52,7 @@ export async function createSubscription(input: CreateWorkspaceRequest): Promise
 
 /** Plus for a candidate account, free until its end date, with the reason kept in the audit log. */
 export async function grantComplimentary(input: ComplimentaryRequest): Promise<SubscriptionResult<null>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const fields = complimentaryRequestSchema.parse(input);
   const result = await refusing(() => giveComplimentaryPlus(fields).then(() => null));
   if (result.ok) revalidatePath('/ops/billing');

@@ -1,12 +1,14 @@
+import type { OperatorRole } from '@credalent/ops';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkspacePage from './page.tsx';
 
 // AIV-P2-036 (ADR-012 point 8): opening a workspace is recorded on the server before the page renders. Synthetic ids.
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 const GULF = '0190d4a2-0000-7000-8000-0000000000b2';
-const operator = vi.fn<() => Promise<{ userId: string }>>();
+const operator = vi.fn<() => Promise<{ userId: string; role: OperatorRole }>>();
 const getWorkspaceFacts = vi.fn(async (id: string) =>
-  id === GULF ? { id: GULF, name: 'Gulf Talent Partners' } : null,
+  id === GULF ? { id: GULF, name: 'Gulf Talent Partners', status: 'active', ai: null } : null,
 );
 const recordPlatform = vi.fn(async (_entry: unknown) => undefined);
 
@@ -27,7 +29,7 @@ const open = (id: string) => WorkspacePage({ params: Promise.resolve({ id }) } a
 
 beforeEach(() => {
   vi.clearAllMocks();
-  operator.mockResolvedValue({ userId: PIA });
+  operator.mockResolvedValue({ userId: PIA, role: 'owner' });
 });
 
 describe('the workspace detail page (server)', () => {
@@ -47,6 +49,20 @@ describe('the workspace detail page (server)', () => {
   ])('%s is a 404 and records nothing', async (_, id) => {
     await expect(open(id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
     expect(recordPlatform).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
+  it.each([
+    ['owner', true, true],
+    ['admin', true, true],
+    ['support', false, false],
+    ['view_only', false, false],
+  ] as const)('%s: "Suspend" offered %s, the AI limit form %s', async (role, suspend, limit) => {
+    operator.mockResolvedValue({ userId: PIA, role });
+    type Node = ReactElement<{ actions?: unknown; children?: ReactElement<{ canChange: boolean }> }>;
+    const [header, detail] = ((await open(GULF)) as ReactElement<{ children: [Node, Node] }>).props.children;
+    expect(Boolean(header.props.actions)).toBe(suspend);
+    expect(detail.props.children?.props.canChange).toBe(limit);
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from the detail page -> this test failed (facts read)

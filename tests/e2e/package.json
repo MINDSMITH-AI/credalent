@@ -31,6 +31,7 @@
     "@credalent/intake": "workspace:*",
     "@credalent/interviews": "workspace:*",
     "@credalent/jobs": "workspace:*",
+    "@credalent/ops": "workspace:*",
     "@credalent/seed": "workspace:*",
     "@credalent/support": "workspace:*",
     "@credalent/workspaces": "workspace:*",

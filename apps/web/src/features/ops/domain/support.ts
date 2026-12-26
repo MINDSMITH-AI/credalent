@@ -77,7 +77,8 @@ export type SupportDetail = SupportRow & {
   me: string;
   facts: {
     company: string | null;
-    plan: string | null;
+    /** Undefined when it may not be shown: the operator's role does not see plans, or the pilot runs. */
+    plan: string | null | undefined;
     trialEndsOn: string | null;
     members: number | null;
     requestsThisMonth: number;

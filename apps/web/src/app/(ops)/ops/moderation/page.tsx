@@ -5,7 +5,7 @@ import { moderationEmailsOn, moderationQueue, platformOperator } from '@/server/
 import { ModerationClient } from './ModerationClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('listings.moderate');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.moderation.title') };
 }
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Flagged public listings wait here for a person's decision (AIV-P5-026, #530). Loading and error: loading.tsx and
 // error.tsx beside this page.
 export default async function ModerationPage() {
-  await platformOperator();
+  await platformOperator('listings.moderate');
   const [t, queue, emailOn] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     moderationQueue(),

@@ -316,11 +316,14 @@ function Facts({ request }: { request: SupportDetail }) {
   const t = useTranslations('ops.support.request.facts');
   const ts = useTranslations('ops.support');
   const { company, plan, trialEndsOn, members, requestsThisMonth, lastRating } = request.facts;
+  const trial = trialEndsOn && t('trial', { date: new Date(`${trialEndsOn}T00:00:00Z`) });
+  // A plan that may not be shown has no line: "No plan" would be untrue.
+  const planText = plan ?? (trial || (plan === null && t('noPlan')));
   return (
     <Rows
       title={company ?? ts('noCompany')}
       rows={[
-        [t('plan'), plan ?? (trialEndsOn ? t('trial', { date: new Date(`${trialEndsOn}T00:00:00Z`) }) : t('noPlan'))],
+        ...(planText ? [[t('plan'), planText] as [string, ReactNode]] : []),
         [t('members'), members ?? t('unknown')],
         [t('requests'), requestsThisMonth],
         [t('rated'), lastRating ? t(`ratings.${lastRating satisfies Rating}`) : t('notRated')],

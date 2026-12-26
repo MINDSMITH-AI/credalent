@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expect, test } from './csp.ts';
+import { expectAccessible } from './gallery.ts';
+import { onOperatorTeam } from './workspaces.ts';
 
 // AGENTS.md 2.8 (AIV-P1-729): the suite's one place for a refused role or tenant, one case per kind of entry point. The
 // rules are proven below; these prove that the proxy, layouts, error pages and route handlers answer a real request.
@@ -63,6 +65,31 @@ test('Scenario: a recruiter who is not an operator is refused the console', asyn
     page.getByRole('heading', { level: 1, name: 'This area is for Credalent’s platform team.' }),
   ).toBeVisible();
   await expect(page.locator('body')).not.toContainText(/Demo Hiring Co|Gulf Talent Partners/);
+});
+
+// AIV-P2-199 (ADR-029 point 6): an operator whose role may not open a console page. Rule: which role may do what is
+// apps/web/src/server/operator.test.ts; this is the one walk of that refusal page, which needs the browser and a session.
+test('Scenario: The refusal page: a Support operator opens Master data by URL', async ({ page }) => {
+  await onOperatorTeam('rania.k@example.com', 'support');
+  await signIn(page, { email: 'rania.k@example.com', fresh: true });
+  await expect(page).toHaveURL(/\/ops$/);
+  const nav = page.getByRole('navigation', { name: 'Operations' });
+  await expect(nav.getByRole('link', { name: 'Workspaces' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: /Master data|Scoring quality|Plans/ })).toHaveCount(0);
+  expect((await page.goto('/ops/master-data'))?.status()).toBe(403);
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Your role on the platform team does not include this page.' }),
+  ).toBeVisible();
+  // Nothing of the page or the console is in the response.
+  await expect(nav).toHaveCount(0);
+  await expectAccessible(page);
+  const back = page.getByRole('link', { name: 'Back to the console' });
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(back).toBeFocused({ timeout: 100 });
+  }).toPass();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/ops$/);
 });
 
 // Rule: app/api/files/[id]/link/route.test.ts.

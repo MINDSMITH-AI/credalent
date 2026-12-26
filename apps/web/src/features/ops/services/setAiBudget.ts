@@ -9,6 +9,6 @@ import { aiBudgetChangeSchema, type AiBudgetChange } from '../domain/aiBudget.ts
  * comes from the session, never from the caller.
  */
 export async function setAiBudget(input: AiBudgetChange): Promise<void> {
-  await platformOperator();
+  await platformOperator('ai_limit.change');
   await setWorkspaceAiBudget(aiBudgetChangeSchema.parse(input));
 }

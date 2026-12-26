@@ -6,7 +6,7 @@ import { listFeatureMaster, listPlans, platformOperator } from '@/server/operato
 import { PlansClient } from './PlansClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.plans.title') };
 }
@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Plans and pricing (AIV-P5-027): operators only, and not found while the pilot runs (listPlans, server/operator.ts).
 // Loading and error: loading.tsx and error.tsx beside this page.
 export default async function PlansPage() {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const [plans, features, t] = await Promise.all([
     listPlans(),
     listFeatureMaster(),

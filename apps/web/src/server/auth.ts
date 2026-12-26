@@ -15,6 +15,7 @@ import { consoleOpenedCookie } from '@/features/ops/domain/ops.ts';
 import { REMEMBER_COOKIE, signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { getDb, getProbeDb } from './db';
 import { env, type WebEnv } from './env';
+import { getOperatorTeam } from './operatorTeam';
 
 // Recruiter sign-in (AIV-P0-009, ADR-009): the Entra External ID tenant's recruiter app registration for email with
 // password (entered on the tenant's page, so the app never sees a password), and Google directly when configured
@@ -372,7 +373,7 @@ export function authConfig(
       // time a second factor was proven and whether it was Google go into the cookie: no name, email, claim or token. A
       // token from before signedInAt existed is dropped (sign in again), or it would slide forever. The operator flag
       // sets the session length only; operator.ts checks the list per request. A person added to
-      // PLATFORM_OPERATOR_EMAILS after signing in has no flag: platformOperator() sends them to sign in.
+      // the operator team after signing in has no flag: platformOperator() sends them to sign in.
       // Each later request checks the token is still good (sessionAlive) and records the request time (`lastSeen`);
       // a token that is not comes back null, so Auth.js drops the cookie and the proxy sends the person to sign in.
       jwt: async ({ token, user, account, profile }) => {
@@ -408,7 +409,12 @@ export function authConfig(
           signedInAt: now,
           lastSeen: now,
           checkedAt: now,
-          operator: env().platformOperators.has(user.email ?? ''),
+          // The same check as operator.ts (AIV-P2-198); it also records the second factor's time on their team row.
+          operator: await getOperatorTeam().signedIn({
+            email: user.email ?? '',
+            userId: user.id,
+            mfaAt: mfaAt === null ? null : new Date(mfaAt * 1000),
+          }),
           ...(mfaAt !== null && { mfaAt }),
           ...(google && { google: true }),
           ...(logoutHint && { logoutHint }),

@@ -15,7 +15,7 @@ import { MasterDataClient } from './MasterDataClient.tsx';
 // Every master data page (ADR-013, AIV-P1-683): the hub, or a list in the shared frame with its Add in the footer bar.
 // Loading and error: loading.tsx and error.tsx in this folder.
 export async function MasterDataScreen({ section }: { section: MasterDataSection }) {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const { name } = section;
   const [view, draftEval, usage, runs, proposals] = await Promise.all([
     catalogueEditorView(),

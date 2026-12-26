@@ -40,13 +40,13 @@ const answered = async <T>(work: () => Promise<T>): Promise<PlanResult<T>> => {
 };
 
 export async function previewWorkspacePlanChange(input: PlanChangeRequest): Promise<PlanResult<PlanChangePreview>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const fields = planChangeSchema.parse(input);
   return answered(() => previewPlanChange(fields));
 }
 
 export async function confirmWorkspacePlanChange(input: ConfirmPlanChangeRequest): Promise<PlanResult<void>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const { requestKey, basedOn, effectiveOn, reason, ...fields } = confirmPlanChangeSchema.parse(input);
   const result = await answered(() => changeWorkspacePlan({ requestKey, basedOn, effectiveOn, reason, fields }));
   if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
@@ -57,13 +57,13 @@ export async function confirmWorkspacePlanChange(input: ConfirmPlanChangeRequest
 export async function previewSubscriptionEnd(
   input: EndSubscriptionRequest,
 ): Promise<PlanResult<EndSubscriptionPreview>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const fields = endSubscriptionSchema.parse(input);
   return answered(() => previewEnd(fields));
 }
 
 export async function confirmSubscriptionEnd(input: ConfirmEndSubscriptionRequest): Promise<PlanResult<void>> {
-  await platformOperator();
+  await platformOperator('subscription.change');
   const { reason, ...fields } = confirmEndSubscriptionSchema.parse(input);
   const result = await answered(() => endWorkspaceSubscription({ reason, fields }));
   if (result.ok) revalidatePath(workspaceHref(fields.workspaceId));
@@ -71,7 +71,7 @@ export async function confirmSubscriptionEnd(input: ConfirmEndSubscriptionReques
 }
 
 export async function extendTrialOfWorkspace(input: ExtendTrialRequest): Promise<void> {
-  await platformOperator();
+  await platformOperator('trial.extend');
   const change = extendTrialSchema.parse(input);
   await extendWorkspaceTrial(change);
   revalidatePath(workspaceHref(change.workspaceId));
