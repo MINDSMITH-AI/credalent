@@ -1,5 +1,6 @@
 import 'server-only';
 import { approvesAs, type Rubric, type RubricVersion } from '@credalent/jobs';
+import type { QueueEmailInput } from '@credalent/notifications';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
@@ -42,27 +43,23 @@ export async function queueApprovalRequest(ctx: WorkspaceContext, sent: RubricVe
   if (!owner) throw new Error('hiring owner not found');
   const { versions, version } = await versionOf(ctx, job.id, sent.id);
   const approved = versions.find((v) => v.status === 'approved');
-  await email.notifications.queueEmail(
-    { tx: ctx.tx, workspaceId: ctx.workspaceId },
-    {
-      template: 'rubric-approval',
-      to: owner.email,
-      causedBy: sent.id,
-      sender: await senderFor(ctx),
-      data: {
-        jobTitle: job.title,
-        version: version.version,
-        competencies: version.competencies.map(({ name, weightPercent, levelNeeded }) => ({
-          name,
-          weightPercent,
-          levelNeeded,
-        })),
-        changes: approved && version.changeNote ? { since: approved.version, note: version.changeNote } : null,
-        link: `${email.origin}${reviewPath(job.id, { versionId: sent.id, revision: sent.revision })}`,
-      },
+  return email.notifications.queueMemberEmail({ tx: ctx.tx, workspaceId: ctx.workspaceId }, job.hiringOwnerUserId, {
+    template: 'rubric-approval',
+    to: owner.email,
+    causedBy: sent.id,
+    sender: await senderFor(ctx),
+    data: {
+      jobTitle: job.title,
+      version: version.version,
+      competencies: version.competencies.map(({ name, weightPercent, levelNeeded }) => ({
+        name,
+        weightPercent,
+        levelNeeded,
+      })),
+      changes: approved && version.changeNote ? { since: approved.version, note: version.changeNote } : null,
+      link: `${email.origin}${reviewPath(job.id, { versionId: sent.id, revision: sent.revision })}`,
     },
-  );
-  return true;
+  });
 }
 
 /**
@@ -86,8 +83,8 @@ export async function queueDecisionEmail(ctx: WorkspaceContext, jobId: string, v
     causedBy: version.id,
     sender: await senderFor(ctx),
   };
-  const queue = (input: Parameters<typeof email.notifications.queueEmail>[1]) =>
-    email.notifications.queueEmail({ tx: ctx.tx, workspaceId: ctx.workspaceId }, input);
+  const queue = <T extends 'rubric-approved' | 'rubric-returned'>(input: QueueEmailInput<T>) =>
+    email.notifications.queueMemberEmail({ tx: ctx.tx, workspaceId: ctx.workspaceId }, recipientId, input);
   if (version.status === 'approved' && version.approvedAt)
     return void (await queue({
       ...common,

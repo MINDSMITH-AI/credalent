@@ -1,7 +1,20 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgPolicy,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { CHOICE_SUBJECTS } from '../domain/choices.ts';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
 import { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
 
@@ -93,6 +106,11 @@ export const message = notifications
       uniqueIndex('message_evidence_request_answered_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'evidence-request-answered'`),
+      // One "something needs you" email per in-app notification (AIV-P2-183): its cause is that row's id, so a second
+      // sweep, or an overlapping worker revision, queues nothing more.
+      uniqueIndex('message_needs_you_key')
+        .on(t.workspaceId, t.causedBy)
+        .where(sql`${t.template} = 'needs-you'`),
       // One visitor's team-inbox emails in the last hour (AIV-P5-014: `queueTeamEmail`'s limit).
       index('message_sender_idx')
         .on(t.workspaceId, t.senderHash, t.createdAt)
@@ -135,6 +153,8 @@ export const notification = notifications
       seenAt: timestamp('seen_at', tz),
       clearedAt: timestamp('cleared_at', tz),
       closedAt: timestamp('closed_at', tz),
+      /** When an email told the member about it (AIV-P2-183): never a second one. */
+      emailedAt: timestamp('emailed_at', tz),
     },
     (t) => [
       check('notification_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
@@ -147,6 +167,32 @@ export const notification = notifications
         .on(t.workspaceId, t.candidateId)
         .where(sql`${t.candidateId} is not null`),
       tenantPolicy('notification_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * What a member chose to be told and when (AIV-P2-182): one row per member and workspace, none until they change
+ * something. The checks keep "Sign-in and security" out of both lists, so it cannot be turned off.
+ */
+const subjects = sql.raw(`array['${CHOICE_SUBJECTS.join("', '")}']::text[]`);
+export const choice = notifications
+  .table(
+    'choice',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      appOff: text('app_off', { enum: CHOICE_SUBJECTS }).array().notNull(),
+      emailOff: text('email_off', { enum: CHOICE_SUBJECTS }).array().notNull(),
+      quiet: boolean().notNull(),
+      digest: boolean().notNull(),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      check('choice_app_off_check', sql`${t.appOff} <@ ${subjects}`),
+      check('choice_email_off_check', sql`${t.emailOff} <@ ${subjects}`),
+      tenantPolicy('choice_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

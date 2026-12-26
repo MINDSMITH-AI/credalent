@@ -29,6 +29,7 @@ import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { scorecardOverdue, scorecardReminder } from './ScorecardReminder.tsx';
 import { listingModerated } from './ListingModerated.tsx';
+import { renderNeedsYou } from './needsYou.ts';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
@@ -70,8 +71,9 @@ export type TemplateContext = {
   layout: Omit<LayoutCopy, 'title' | 'preheader'> & { copyLinkLabel: string; noteLabel: string };
 };
 
+// 'needs-you' is plain HTML (needsYou.ts): the worker renders it.
 const TEMPLATES: {
-  [T in TemplateName]: (
+  [T in Exclude<TemplateName, 'needs-you'>]: (
     data: TemplateData[T],
     context: TemplateContext,
   ) => { subject: string; element: ReactElement; text: string[]; attachments?: Attachment[] };
@@ -137,19 +139,22 @@ const REASONS = {
   'job-invitation': 'emails.layout.reasonCandidate',
   'role-family-request': 'emails.layout.reasonTeam',
   'listing-moderated': 'emails.layout.reasonListing',
-} as const satisfies Record<TemplateName, string>;
+} as const satisfies Record<Exclude<TemplateName, 'needs-you'>, string>;
 
 export async function renderEmail<T extends TemplateName>(
   template: T,
   data: TemplateData[T],
   ctx: RenderContext,
 ): Promise<Rendered> {
+  if (template === 'needs-you')
+    return renderNeedsYou(data as TemplateData['needs-you'], { ...ctx, workspace: ctx.sender.workspace });
+  const own = template as Exclude<TemplateName, 'needs-you'>;
   const t = await getTranslations(ctx.locale, ctx.timeZone);
   const privacyUrl = `${ctx.origin}/privacy`;
   const replies = ctx.sender.email
     ? t('emails.layout.repliesGoTo', { name: ctx.sender.name })
     : t('emails.layout.repliesNotRead');
-  const reason = t(REASONS[template as TemplateName]);
+  const reason = t(REASONS[own]);
   // Only a candidate's email carries their signed "Ask us to delete your data" link; a member's has none.
   const deleteData = 'deleteUrl' in data &&
     data.deleteUrl && { label: t('emails.layout.deleteData'), href: data.deleteUrl };
@@ -185,7 +190,7 @@ export async function renderEmail<T extends TemplateName>(
     copyLinkLabel: t('emails.layout.copyLink'),
     noteLabel: t('emails.layout.note'),
   };
-  const { subject, element, text, attachments } = TEMPLATES[template](data, {
+  const { subject, element, text, attachments } = TEMPLATES[own](data as never, {
     t,
     zone: zoneLabel(ctx.timeZone),
     layout,

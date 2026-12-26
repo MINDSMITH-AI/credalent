@@ -40,7 +40,7 @@ async function tellTheTeam(
     sender: name ? { ...credalent, name, shortName: name.split(' ')[0] ?? name, email: recruiter.email } : credalent,
   });
   if (!recruiter) return;
-  await email.notifications.queueEmail(scope, {
+  await email.notifications.queueMemberEmail(scope, offeredBy, {
     template: 'interview-time-picked',
     to: recruiter.email,
     causedBy: offerId,

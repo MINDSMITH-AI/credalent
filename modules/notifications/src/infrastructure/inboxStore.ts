@@ -1,8 +1,19 @@
 import type { Tx } from '@credalent/db';
-import { and, count, desc, eq, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from 'drizzle-orm';
 import type { NotificationRow, NotificationStore } from '../application/inbox.ts';
 import { RESTARTS_WHEN_SEEN } from '../domain/inbox.ts';
-import { notification as n } from './schema.ts';
+import { DEFAULT_CHOICES, type Choices } from '../domain/choices.ts';
+import { choice, notification as n } from './schema.ts';
+
+// SAFETY: mutation check: dropped the userId condition -> "a choice is the member's own ..." failed
+const myChoice = (workspaceId: string, userId: string) =>
+  and(eq(choice.workspaceId, workspaceId), eq(choice.userId, userId));
+
+/** A member's choices; the defaults where they never changed any. */
+export async function readChoices(tx: Tx, workspaceId: string, userId: string): Promise<Choices> {
+  const [row] = await tx.select().from(choice).where(myChoice(workspaceId, userId));
+  return row ? { appOff: row.appOff, emailOff: row.emailOff, quiet: row.quiet, digest: row.digest } : DEFAULT_CHOICES;
+}
 
 const open = and(isNull(n.clearedAt), isNull(n.closedAt));
 // SAFETY: mutation check: dropped the userId condition -> "a crafted write to another member's row ..." failed
@@ -145,6 +156,49 @@ export function notificationStore(tx: Tx): NotificationStore {
       if (other)
         await tx.delete(n).where(and(eq(n.workspaceId, row.workspaceId), eq(n.id, row.id), isNotNull(n.clearedAt)));
       return !!other;
+    },
+    readChoices: (workspaceId, userId) => readChoices(tx, workspaceId, userId),
+    async saveChoices(workspaceId, userId, choices, at) {
+      await tx
+        .insert(choice)
+        .values({ workspaceId, userId, ...choices, updatedAt: at })
+        .onConflictDoUpdate({ target: [choice.workspaceId, choice.userId], set: { ...choices, updatedAt: at } });
+    },
+    async markEmailed(workspaceId, userId, which, at) {
+      await tx
+        .update(n)
+        .set({ emailedAt: at })
+        .where(
+          and(
+            mine(workspaceId, userId),
+            isNull(n.emailedAt),
+            'ids' in which ? inArray(n.id, which.ids) : and(inArray(n.subject, which.subjects), isNull(n.seenAt)),
+          ),
+        );
+    },
+    async unsentMembers(workspaceId, since) {
+      const rows = await tx
+        .selectDistinct({ userId: n.userId })
+        .from(n)
+        .where(
+          and(
+            eq(n.workspaceId, workspaceId),
+            waiting,
+            open,
+            isNull(n.seenAt),
+            isNull(n.emailedAt),
+            gt(n.updatedAt, since),
+          ),
+        );
+      return rows.map((r) => r.userId);
+    },
+    async emailedSince(workspaceId, userId, since) {
+      const [row] = await tx
+        .select({ id: n.id })
+        .from(n)
+        .where(and(mine(workspaceId, userId), eq(n.kind, 'needs_you'), gte(n.emailedAt, since)))
+        .limit(1);
+      return !!row;
     },
     async purge(workspaceId, before) {
       const gone = await tx

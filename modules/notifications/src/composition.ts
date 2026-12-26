@@ -1,13 +1,20 @@
 // Builds the notifications module for an app (ADR-002: only apps and tests import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
+import { DbQueryError } from '@credalent/db/client';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import type { Branding, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  type Branding,
+  type JobResource,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
 import { and, count, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
@@ -41,16 +48,26 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
-import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import {
+  CREDALENT_OWN,
+  credalentSender,
+  TEAM_EMAILS_PER_HOUR,
+  type NeedsYouData,
+  type RoleFamilyRequestData,
+} from './domain/email.ts';
 import {
   daysBefore,
   KEPT_DAYS,
   noticeFor,
+  pathOf,
   SCORECARD_DUE_DAYS,
   type Happened,
   type NotificationSubject,
 } from './domain/inbox.ts';
-import { notificationStore } from './infrastructure/inboxStore.ts';
+import { emailsDue, memberEmailAt } from './domain/choices.ts';
+import { morningOf } from './domain/schedule.ts';
+import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
+import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
@@ -63,6 +80,8 @@ export type { NewNotification, RecipientReads, WaitingReads } from './applicatio
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 export type { RecheckReads } from './application/emails.ts';
+/** Where a notification opens: the page's links and the email's one button. */
+export { pathOf } from './domain/inbox.ts';
 /** The public delete-data page's check of a link's token (AIV-P2-090, AIV-P1-408): the ids it was signed for, or null. */
 export { createDeleteLinks, fallbackDeleteLinkKeys, type DeleteLinks } from './infrastructure/deleteLink.ts';
 /** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
@@ -374,6 +393,17 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    async queueMemberEmail(ctx, userId, { latest, ...input }) {
+      const choices = await readChoices(ctx.tx, ctx.workspaceId, userId);
+      const at = now();
+      let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
+      // SAFETY: mutation check: queued whatever `when` is -> "a member email follows their choices ..." failed
+      if (!when) return false;
+      // Held past what it is about (an interview), it would be no use: it goes now.
+      if (latest && when >= latest) when = at;
+      await queueEmail(queuePorts, ctx, { ...input, ...(when > at && !input.notBefore && { notBefore: when }) });
+      return true;
+    },
     queueTeamEmail: (db, { to, data }) =>
       withWorkspace(db, CREDALENT_TENANT, async (tx) => {
         const fromHash = sealer.hash(data.email);
@@ -418,12 +448,24 @@ export function createNotifications(config: {
 }
 
 /** The worker's evidence-request reminders (AIV-P1-040): sealed with the request's email, so nothing is rendered here. */
-export function createReminderQueue(config: { encryptionKey: string; now?: () => Date }): ReminderQueue {
+export function createReminderQueue(config: {
+  encryptionKey: string;
+  now?: () => Date;
+  /** The workspace's zone, for an overdue reminder's quiet time (AIV-P2-182); without it, Gulf time. */
+  timeZone?: QueuePorts['timeZone'];
+}): ReminderQueue {
   const sealer = createSealer(config.encryptionKey);
   const now = config.now ?? (() => new Date());
   return {
-    queueReminder: (ctx, input) =>
-      queueReminder(
+    queueReminder: async (ctx, input) => {
+      if (input.userId && input.template === 'interview-scheduled') {
+        const choices = await readChoices(ctx.tx, ctx.workspaceId, input.userId);
+        const at = now();
+        const when = memberEmailAt('scorecard-overdue', choices, at, (await config.timeZone?.(ctx)) ?? defaultTimeZone);
+        // Nothing now: the sweep asks again, so one held by quiet time goes after it.
+        if (!when || when > at) return null;
+      }
+      return queueReminder(
         {
           findRequestEmail: async (tx, workspaceId, causedBy, template) =>
             (
@@ -449,7 +491,126 @@ export function createReminderQueue(config: { encryptionKey: string; now?: () =>
         },
         ctx,
         input,
-      ),
+      );
+    },
+  };
+}
+
+/** A "needs you" row older than this is not emailed (a member who turned email on again, a long outage). */
+const EMAIL_WITHIN_DAYS = 7;
+
+/**
+ * The worker's sweep (AIV-P2-183): what needs a member and they have not seen, by email, once. Per member, in their own
+ * workspace transaction (so role and job grant are those of this moment): work done elsewhere is closed first, then what
+ * is due is queued and its rows marked. `message_needs_you_key` holds "once" across overlapping worker revisions.
+ * Nothing at all where `outbound` is off. Counts only come back (AGENTS.md 1.2).
+ */
+export function createNeedsYouSweep({
+  db,
+  outbound,
+  origin,
+  synthetic,
+  encryptionKey,
+  workspaces,
+  email,
+  workspaceName,
+  timeZone,
+  workspaceIds,
+  now = () => new Date(),
+  ...reads
+}: WaitingReads & {
+  db: Db;
+  /** OUTBOUND (AIV-P1-165): off, the default and the pilot's setting, nothing is queued. */
+  outbound: boolean;
+  /** The web app's public origin, for the one button. */
+  origin: string;
+  synthetic: boolean;
+  encryptionKey: string;
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'withWorkspace'>;
+  /** The member's work email (identity's `getUser`); null with no such user. */
+  email(tx: Tx, userId: string): Promise<string | null>;
+  workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
+  timeZone: QueuePorts['timeZone'];
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+}) {
+  const sealer = createSealer(encryptionKey);
+  const feed = notificationFeed({
+    ...reads,
+    storeFor: notificationStore,
+    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    now,
+  });
+  const ports: QueuePorts = {
+    render: (_template, data, sender) =>
+      renderNeedsYou(data as NeedsYouData, { locale: defaultLocale, origin, synthetic, workspace: sender.workspace }),
+    // Credalent's own email: no branding is read.
+    branding: async () => undefined,
+    timeZone,
+    seal: (value) => sealer.seal(value),
+    hash: (address) => sealer.hash(address),
+    insert,
+    publishQueued,
+    newId: uuidv7,
+    now,
+  };
+
+  const member = (workspaceId: string, userId: string) =>
+    workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const store = notificationStore(ctx.tx);
+      const rows = await feed.unsent(ctx);
+      const at = now();
+      const zone = await timeZone(ctx);
+      const choices = await store.readChoices(workspaceId, userId);
+      const summed = choices.digest && (await store.emailedSince(workspaceId, userId, morningOf(at, zone)));
+      const due = emailsDue(rows, choices, at, zone, summed);
+      const to = due.length ? await email(ctx.tx, userId) : null;
+      if (!to) return 0;
+      const name = (await workspaceName(ctx.tx, workspaceId)) ?? 'Credalent';
+      for (const group of due) {
+        const [first] = group.toSorted((a, b) => a.id.localeCompare(b.id));
+        if (!first) continue;
+        await queueEmail(ports, ctx, {
+          template: 'needs-you',
+          to,
+          causedBy: first.id,
+          sender: credalentSender(name),
+          data: {
+            what: [...new Set(group.map((r) => r.subject))],
+            link: `${origin}${group.length === 1 ? pathOf(first) : '/app/notifications'}`,
+          },
+        });
+        await store.markEmailed(workspaceId, userId, { ids: group.map((r) => r.id) }, at);
+      }
+      return due.length;
+    });
+
+  return async function sweep(): Promise<{ queued: number; failed: number }> {
+    const swept = { queued: 0, failed: 0 };
+    // SAFETY: mutation check: removed this return -> "with OUTBOUND off nothing is queued ..." failed
+    if (!outbound) return swept;
+    for (const workspaceId of await workspaceIds()) {
+      const since = daysBefore(now(), EMAIL_WITHIN_DAYS);
+      const userIds = await withWorkspace(db, workspaceId, (tx) =>
+        notificationStore(tx).unsentMembers(workspaceId, since),
+      );
+      for (const userId of userIds) {
+        try {
+          swept.queued += await member(workspaceId, userId);
+        } catch (error) {
+          // No longer a member: nothing is theirs to be told.
+          if (error instanceof ForbiddenError) continue;
+          // Another revision queued it first.
+          if (error instanceof DbQueryError && error.constraint === 'message_needs_you_key') continue;
+          swept.failed++;
+          log.warn(
+            { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
+            'needs-you email not queued',
+          );
+        }
+      }
+    }
+    return swept;
   };
 }
 
@@ -523,7 +684,7 @@ type AnswerNoticeRequest = {
  * request id only and never rolls back the candidate's answers.
  */
 export function createAnswerNotice(config: {
-  notifications: Pick<NotificationsContract, 'queueEmail'>;
+  notifications: Pick<NotificationsContract, 'queueMemberEmail'>;
   /** The web app's public origin, for the profile link. */
   origin: string;
   /** Whether that member is still an active admin or recruiter (workspaces' `recruitsAsSystem`). */
@@ -543,7 +704,7 @@ export function createAnswerNotice(config: {
     const to = await config.email(tx, requestedBy);
     const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
     if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
-    await config.notifications.queueEmail(ctx, {
+    await config.notifications.queueMemberEmail(ctx, requestedBy, {
       template: 'evidence-request-answered',
       to,
       causedBy: requestId,

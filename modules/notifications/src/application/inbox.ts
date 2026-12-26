@@ -3,6 +3,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { InboxNotification, NotificationFeed, NotificationTab } from '../contracts/index.ts';
+import { CHOICE_OF, SPOKEN_BY, type Choices } from '../domain/choices.ts';
 import {
   leftOf,
   SUBJECTS,
@@ -20,6 +21,7 @@ export type NotificationRow = InboxNotification & {
   userId: string;
   groupKey: string;
   clearedAt: Date | null;
+  emailedAt: Date | null;
 };
 
 const tally = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
@@ -54,6 +56,19 @@ export type NotificationStore = {
   /** Joins a cleared row into the group's newer open row and deletes it; false when there is none. */
   mergeIntoOpen(row: NotificationRow): Promise<boolean>;
   purge(workspaceId: string, before: Date): Promise<number>;
+  readChoices(workspaceId: string, userId: string): Promise<Choices>;
+  saveChoices(workspaceId: string, userId: string, choices: Choices, at: Date): Promise<void>;
+  /** Marks the member's rows as told by email: these ids, or their unseen rows of these subjects. */
+  markEmailed(
+    workspaceId: string,
+    userId: string,
+    which: { ids: string[] } | { subjects: NotificationSubject[] },
+    at: Date,
+  ): Promise<void>;
+  /** Members with a waiting row, unseen and not emailed, changed since `since`. */
+  unsentMembers(workspaceId: string, since: Date): Promise<string[]>;
+  /** Whether a "needs you" row of the member was told by email since `since`. */
+  emailedSince(workspaceId: string, userId: string, since: Date): Promise<boolean>;
 };
 
 export type NewNotification = {
@@ -94,6 +109,7 @@ export async function addNotification(
       seenAt: null,
       clearedAt: null,
       closedAt: null,
+      emailedAt: null,
     };
     if (!once) await store.add(row);
     else if (!(await store.addOnce(row))) continue;
@@ -169,7 +185,10 @@ type Ports = WaitingReads & {
 const onSeen = (rows: NotificationRow[], jobIds: readonly string[]) =>
   rows.filter((r) => !r.jobId || jobIds.includes(r.jobId));
 
-export function notificationFeed(ports: Ports): NotificationFeed {
+/** The feed, and for the email sweep (AIV-P2-183) what still waits unseen and was never emailed. */
+export function notificationFeed(
+  ports: Ports,
+): NotificationFeed & { unsent(ctx: WorkspaceContext): Promise<NotificationRow[]> } {
   /** The job grant is checked again on every read (AGENTS.md 1.3): of these jobs, the ones the member still sees. */
   async function seeing(ctx: WorkspaceContext, ids: (string | null)[]): Promise<string[]> {
     const jobIds = [...new Set(ids.flatMap((id) => id ?? []))];
@@ -183,13 +202,26 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     return {
       workspaceId: ctx.workspaceId,
       userId: ctx.userId,
-      subjects: subjectsFor(ctx.role),
+      subjects: await shown(ctx),
       jobIds: await seeing(ctx, ids),
     };
   }
 
-  const openWaiting = (ctx: WorkspaceContext) =>
+  /** What the member's role reads, without the subjects they turned off in the app (AIV-P2-182). */
+  async function shown(ctx: WorkspaceContext): Promise<NotificationSubject[]> {
+    const { appOff } = await ports.storeFor(ctx.tx).readChoices(ctx.workspaceId, ctx.userId);
+    return subjectsFor(ctx.role).filter((s) => !appOff.includes(CHOICE_OF[s]));
+  }
+
+  const openRows = (ctx: WorkspaceContext) =>
     ports.storeFor(ctx.tx).openWaiting(ctx.workspaceId, ctx.userId, subjectsFor(ctx.role));
+  /** The open rows of the subjects shown in the app; the choices are read only when a row is open (the bell polls). */
+  async function openWaiting(ctx: WorkspaceContext) {
+    const rows = await openRows(ctx);
+    if (!rows.length) return rows;
+    const subjects = await shown(ctx);
+    return rows.filter((r) => subjects.includes(r.subject));
+  }
   /** What still waits, asked only of the subjects the member has open rows for. */
   async function stillWaiting(ctx: WorkspaceContext, rows: NotificationRow[]): Promise<StillWaiting> {
     const has = (subject: NotificationSubject) => rows.some((r) => r.subject === subject);
@@ -260,6 +292,15 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     return { scope: { workspaceId: ctx.workspaceId, userId: ctx.userId, subjects, jobIds }, store, row };
   }
 
+  const onSeeing = async (ctx: WorkspaceContext, rows: NotificationRow[]) =>
+    onSeen(
+      rows,
+      await seeing(
+        ctx,
+        rows.map((r) => r.jobId),
+      ),
+    );
+
   return {
     async list(ctx, { tab = 'all', page = 1 } = {}) {
       const scope = await scopeOf(ctx);
@@ -270,7 +311,8 @@ export function notificationFeed(ports: Ports): NotificationFeed {
       return {
         total: found.total,
         rows: found.rows.map(
-          ({ workspaceId: _w, userId: _u, groupKey: _g, clearedAt: _c, ...row }): InboxNotification => row,
+          ({ workspaceId: _w, userId: _u, groupKey: _g, clearedAt: _c, emailedAt: _e, ...row }): InboxNotification =>
+            row,
         ),
       };
     },
@@ -278,12 +320,34 @@ export function notificationFeed(ports: Ports): NotificationFeed {
     async count(ctx) {
       await ports.authorize(ctx, 'member.self');
       const rows = await openWaiting(ctx);
-      const jobIds = await seeing(
-        ctx,
-        rows.map((r) => r.jobId),
-      );
-      const visible = onSeen(rows, jobIds);
+      const visible = await onSeeing(ctx, rows);
       return visible.length - (await settle(ctx, visible));
+    },
+    async unsent(ctx) {
+      await ports.authorize(ctx, 'member.self');
+      // By role and job grant only: turning a subject off in the app is no choice about its email.
+      // Work done elsewhere is closed first, so nothing finished is emailed.
+      await settle(ctx, await onSeeing(ctx, await openRows(ctx)));
+      // SAFETY: mutation check: returned the rows without `onSeeing` -> "a member whose job grant was removed ..." failed
+      return (await onSeeing(ctx, await openRows(ctx))).filter((r) => !r.seenAt && !r.emailedAt);
+    },
+    async choices(ctx) {
+      await ports.authorize(ctx, 'member.self');
+      return ports.storeFor(ctx.tx).readChoices(ctx.workspaceId, ctx.userId);
+    },
+    async saveChoices(ctx, choices) {
+      await ports.authorize(ctx, 'member.self');
+      const store = ports.storeFor(ctx.tx);
+      const before = await store.readChoices(ctx.workspaceId, ctx.userId);
+      await store.saveChoices(ctx.workspaceId, ctx.userId, choices, ports.now());
+      // What an email of its own already told, while the summary was off, is not repeated by the summary.
+      if (choices.digest && !before.digest)
+        await store.markEmailed(
+          ctx.workspaceId,
+          ctx.userId,
+          { subjects: Object.keys(SPOKEN_BY) as NotificationSubject[] },
+          ports.now(),
+        );
     },
     async markSeen(ctx, id) {
       const { scope, store } = await own(ctx, id);

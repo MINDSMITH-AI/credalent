@@ -143,3 +143,33 @@ export function leftOf(
   const key = row.subject === 'scorecard_due' ? row.refId : row.jobId;
   return key === null ? null : (waiting[row.subject as keyof StillWaiting]?.get(key) ?? 0);
 }
+
+type Place = { subject: NotificationSubject; jobId: string | null; candidateId: string | null; refId: string | null };
+
+/** The exact place in the app a notification opens (AIV-P2-180; the email's one button, AIV-P2-183). Opaque ids only. */
+export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
+  const job = jobId ? `/app/jobs/${jobId}` : '/app/jobs';
+  const person = candidateId && jobId ? `/app/candidates/${candidateId}?job=${jobId}` : null;
+  const interview = refId ? `/app/interviews/${refId}` : '/app/interviews';
+  switch (subject) {
+    case 'proof_answered':
+      return person ?? job;
+    case 'guide_to_approve':
+      return `${job}/rubric`;
+    case 'guide_approved':
+      return `${job}/import`;
+    case 'cv_received':
+      return '/app/inbox';
+    case 'scorecard_due':
+    case 'interview_booked':
+      return interview;
+    case 'email_not_delivered':
+      return person ?? `${job}/requests`;
+    case 'candidate_email_not_delivered':
+      return person ?? job;
+    case 'support_reply':
+      return refId ? `/app/help/${refId}` : '/app/help';
+    case 'operator_message':
+      return '/app/notifications';
+  }
+}

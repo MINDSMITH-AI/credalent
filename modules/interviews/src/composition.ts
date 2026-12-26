@@ -791,7 +791,7 @@ export function createScorecardReminderSweep(config: {
   reminders: {
     queueReminder(
       ctx: { tx: Tx; workspaceId: string },
-      input: { causedBy: string; last: boolean; template: 'interview-scheduled' },
+      input: { causedBy: string; last: boolean; template: 'interview-scheduled'; userId: string },
     ): Promise<{ messageId: string } | null>;
   };
   maxReminders: ReminderPorts['maxReminders'];
@@ -810,7 +810,12 @@ export function createScorecardReminderSweep(config: {
       interview.scheduledAt !== null &&
       (await config.reminders.queueReminder(
         { tx, workspaceId },
-        { causedBy: slotId(interview, interview.scheduledAt), last: false, template: 'interview-scheduled' },
+        {
+          causedBy: slotId(interview, interview.scheduledAt),
+          last: false,
+          template: 'interview-scheduled',
+          userId: interview.interviewerUserId,
+        },
       )) !== null,
     now: config.now ?? (() => new Date()),
   };

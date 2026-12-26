@@ -2,7 +2,6 @@
 // (ADR-028 point 5); its words are message keys and values chosen here, read when the list is read.
 import type { InboxNotification, NotificationSubject, NotificationTab } from '@credalent/notifications';
 import { z } from 'zod';
-import { profileHref } from '@/features/evidence-profile/domain/profile.ts';
 
 export type RowIcon = 'proof' | 'approved' | 'clock' | 'cv' | 'interview' | 'email' | 'support';
 
@@ -51,32 +50,18 @@ export type ShownSubject = Exclude<NotificationSubject, 'operator_message'>;
 export type ShownNotification = InboxNotification & { subject: ShownSubject };
 export const isShown = (row: InboxNotification): row is ShownNotification => row.subject !== 'operator_message';
 
-/** The exact place each subject opens, and its icon. */
-export function placeOf({ subject, jobId, candidateId, refId }: ShownNotification): { href: string; icon: RowIcon } {
-  const job = jobId ? `/app/jobs/${jobId}` : '/app/jobs';
-  const person = candidateId && jobId ? profileHref(candidateId, jobId) : null;
-  const interview = refId ? `/app/interviews/${refId}` : '/app/interviews';
-  switch (subject) {
-    case 'proof_answered':
-      return { href: person ?? job, icon: 'proof' };
-    case 'guide_to_approve':
-      return { href: `${job}/rubric`, icon: 'approved' };
-    case 'guide_approved':
-      return { href: `${job}/import`, icon: 'approved' };
-    case 'cv_received':
-      return { href: '/app/inbox', icon: 'cv' };
-    case 'scorecard_due':
-      return { href: interview, icon: 'clock' };
-    case 'interview_booked':
-      return { href: interview, icon: 'interview' };
-    case 'email_not_delivered':
-      return { href: person ?? `${job}/requests`, icon: 'email' };
-    case 'candidate_email_not_delivered':
-      return { href: person ?? job, icon: 'email' };
-    case 'support_reply':
-      return { href: refId ? `/app/help/${refId}` : '/app/help', icon: 'support' };
-  }
-}
+/** The icon of each subject's row; where it opens is the module's `pathOf`. */
+export const iconOf: Record<ShownSubject, RowIcon> = {
+  proof_answered: 'proof',
+  guide_to_approve: 'approved',
+  guide_approved: 'approved',
+  cv_received: 'cv',
+  scorecard_due: 'clock',
+  interview_booked: 'interview',
+  email_not_delivered: 'email',
+  candidate_email_not_delivered: 'email',
+  support_reply: 'support',
+};
 
 /** What a person can do to their rows, as the bell and the page both offer it. */
 export type NotificationActions = {

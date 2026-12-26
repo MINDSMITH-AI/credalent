@@ -18,9 +18,10 @@ export type ReminderState = 'set' | 'used';
 
 /**
  * `late`: it is 17:00 or past. `changed`: the scorecard is not due, or no longer. `running`: the interview has not ended
- * yet. `used`: its one reminder was sent.
+ * yet. `used`: its one reminder was sent. `muted`: the member turned email for Interviews off (AIV-P2-182).
  */
-export type ReminderResult = { ok: true } | { ok: false; error: 'late' | 'changed' | 'running' | 'used' | 'failed' };
+export type ReminderResult =
+  { ok: true } | { ok: false; error: 'late' | 'changed' | 'running' | 'used' | 'muted' | 'failed' };
 
 /** "Remind me at 17:00" on the member's own scorecard that is due. */
 export type ReminderView = {

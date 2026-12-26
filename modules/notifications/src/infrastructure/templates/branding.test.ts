@@ -141,8 +141,10 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     message: 'Please take out the photo request.',
     reason: 'A photo is not evidence of ability to do the job.',
   },
+  'needs-you': { what: ['proof_answered', 'scorecard_due'], link },
 };
 const CREDALENT_OWN: TemplateName[] = [
+  'needs-you',
   'application-received',
   'workspace-approved',
   'workspace-rejected',

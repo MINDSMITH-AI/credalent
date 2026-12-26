@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
 import type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
+import type { Choices, MemberTemplate } from '../domain/choices.ts';
 
 export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
 export { tomorrowMorning } from '../domain/schedule.ts';
@@ -58,6 +59,16 @@ export interface NotificationsContract {
     ctx: { tx: Tx; workspaceId: string },
     input: QueueEmailInput<T>,
   ): Promise<{ messageId: string }>;
+  /**
+   * `queueEmail` for an email to a member about their own work, as they chose to be told (AIV-P2-182): nothing is queued
+   * where their email choice for its subject is off or their one 09:00 email carries it, and in their quiet time it
+   * waits for the next work-day 09:00, unless that is after `latest`. Whether it was queued.
+   */
+  queueMemberEmail<T extends MemberTemplate>(
+    ctx: { tx: Tx; workspaceId: string },
+    userId: string,
+    input: QueueEmailInput<T> & { latest?: Date },
+  ): Promise<boolean>;
   /**
    * The signed "Ask us to delete your data" link for a candidate's email (AIV-P2-090): `<origin>/l/delete/<token>`,
    * the token an HMAC over the opaque workspace and candidate ids. Pass it as the template's `deleteUrl`.
@@ -116,10 +127,17 @@ export interface NotificationsContract {
 export interface ReminderQueue {
   queueReminder(
     ctx: { tx: Tx; workspaceId: string },
-    input: { causedBy: string; last: boolean; template?: RemindedTemplate },
+    input: {
+      causedBy: string;
+      last: boolean;
+      template?: RemindedTemplate;
+      /** The member an overdue-scorecard reminder goes to: it follows their choices (AIV-P2-182). */
+      userId?: string;
+    },
   ): Promise<{ messageId: string } | null>;
 }
 
+export type { Choices, ChoiceSubject, MemberTemplate } from '../domain/choices.ts';
 export { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
 export type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
 
@@ -161,4 +179,8 @@ export interface NotificationFeed {
   markAllSeen(ctx: WorkspaceContext): Promise<void>;
   clear(ctx: WorkspaceContext, id: string): Promise<void>;
   undoClear(ctx: WorkspaceContext, id: string): Promise<void>;
+  /** The member's own choices (AIV-P2-182); the defaults until they change one. */
+  choices(ctx: WorkspaceContext): Promise<Choices>;
+  /** Saves all of the member's own choices; saving the same ones again changes nothing. */
+  saveChoices(ctx: WorkspaceContext, choices: Choices): Promise<void>;
 }

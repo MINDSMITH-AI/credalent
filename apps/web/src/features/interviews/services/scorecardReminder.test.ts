@@ -11,7 +11,7 @@ const fake = vi.hoisted(() => ({
   outbound: true,
   interview: vi.fn(),
   timeZone: 'Asia/Dubai',
-  queueEmail: vi.fn(),
+  queueMemberEmail: vi.fn(async (..._call: unknown[]) => true),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => Promise<unknown>) => ({
@@ -29,7 +29,9 @@ vi.mock('@/server/notifications', () => ({
   statusesByCause: async (_ctx: object, _template: string, [id]: string[]) =>
     new Map(fake.status ? [[id, fake.status]] : []),
   getNotifications: () =>
-    fake.outbound ? { origin: 'https://credalent.example', notifications: { queueEmail: fake.queueEmail } } : null,
+    fake.outbound
+      ? { origin: 'https://credalent.example', notifications: { queueMemberEmail: fake.queueMemberEmail } }
+      : null,
 }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
@@ -68,8 +70,8 @@ afterEach(() => void vi.useRealTimers());
 describe('Scenario: Remind me about a scorecard', () => {
   it('queues one email to the member who asked, held until 17:00 Gulf time, naming no candidate', async () => {
     expect(await ask()).toEqual({ ok: true });
-    expect(fake.queueEmail).toHaveBeenCalledOnce();
-    expect(fake.queueEmail.mock.calls[0]?.[1]).toEqual({
+    expect(fake.queueMemberEmail).toHaveBeenCalledOnce();
+    expect(fake.queueMemberEmail.mock.calls[0]?.[2]).toEqual({
       template: 'scorecard-reminder',
       to: 'lina.interviewer@example.com',
       causedBy: INTERVIEW,
@@ -89,7 +91,7 @@ describe('Scenario: Remind me about a scorecard', () => {
   it('held until 17:00 in the workspace’s own zone', async () => {
     fake.timeZone = 'Europe/London';
     expect(await ask()).toEqual({ ok: true });
-    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-12-07T17:00:00.000Z') });
+    expect(fake.queueMemberEmail.mock.calls[0]?.[2]).toMatchObject({ notBefore: new Date('2026-12-07T17:00:00.000Z') });
   });
 
   it('in summer London is an hour ahead of UTC: 17:00 there is 16:00 UTC', async () => {
@@ -97,23 +99,28 @@ describe('Scenario: Remind me about a scorecard', () => {
     fake.timeZone = 'Europe/London';
     fake.interview.mockResolvedValue(due({ scheduledAt: new Date('2026-07-07T04:30:00.000Z') }));
     expect(await ask()).toEqual({ ok: true });
-    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({ notBefore: new Date('2026-07-07T16:00:00.000Z') });
+    expect(fake.queueMemberEmail.mock.calls[0]?.[2]).toMatchObject({ notBefore: new Date('2026-07-07T16:00:00.000Z') });
   });
 
   it('asking twice answers as asked, at once or while it waits', async () => {
     fake.status = 'queued';
     expect(await ask()).toEqual({ ok: true });
-    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(fake.queueMemberEmail).not.toHaveBeenCalled();
     fake.status = null;
-    fake.queueEmail.mockRejectedValueOnce(
+    fake.queueMemberEmail.mockRejectedValueOnce(
       Object.assign(Object.create(DbQueryError.prototype) as object, { constraint: 'message_scorecard_reminder_key' }),
     );
     expect(await ask()).toEqual({ ok: true });
   });
 });
 
+it('says so when the member turned email for Interviews off (AIV-P2-182)', async () => {
+  fake.queueMemberEmail.mockResolvedValueOnce(false);
+  expect(await ask()).toEqual({ ok: false, error: 'muted' });
+});
+
 describe('Scenario Outline: No reminder is offered, and the server refuses it', () => {
-  afterEach(() => expect(fake.queueEmail).not.toHaveBeenCalled());
+  afterEach(() => expect(fake.queueMemberEmail).not.toHaveBeenCalled());
 
   it('it is 17:00', async () => {
     vi.setSystemTime(new Date('2026-12-07T13:00:00.000Z'));

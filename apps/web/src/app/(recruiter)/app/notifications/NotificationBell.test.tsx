@@ -44,6 +44,13 @@ const list = (): List => ({
 });
 const number = vi.fn(async () => Response.json({ waiting: list().waiting }));
 const nothing = () => {};
+// "How we tell you" beside the list is HowWeTellYou.test.tsx.
+const choicesForm = {
+  choices: { appOff: [], emailOff: [], quiet: true, digest: true },
+  failed: false,
+  onChange: nothing,
+  onRetry: nothing,
+};
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -203,7 +210,12 @@ describe('the page (AIV-P2-181)', () => {
     const user = userEvent.setup();
     const rows = [due, row('9', 'Decision recorded', { when: 'week', isNew: false, done: true })];
     const { container } = show(
-      <NotificationsPage list={{ rows, total: 23, waiting: 4, page: 2 }} tab="all" actions={pageActions} />,
+      <NotificationsPage
+        list={{ rows, total: 23, waiting: 4, page: 2 }}
+        tab="all"
+        actions={pageActions}
+        choices={choicesForm}
+      />,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Notifications' })).toBeDefined();
     const earlier = screen.getByRole('region', { name: 'Earlier this week' });
@@ -220,7 +232,14 @@ describe('the page (AIV-P2-181)', () => {
   });
 
   it('is caught up with none', () => {
-    show(<NotificationsPage list={{ rows: [], total: 0, waiting: 0, page: 1 }} tab="all" actions={pageActions} />);
+    show(
+      <NotificationsPage
+        list={{ rows: [], total: 0, waiting: 0, page: 1 }}
+        tab="all"
+        actions={pageActions}
+        choices={choicesForm}
+      />,
+    );
     expect(screen.getByText('You are all caught up')).toBeDefined();
     expect(screen.queryByRole('navigation')).toBeNull();
   });

@@ -1,5 +1,6 @@
 import type { Accent } from '@credalent/workspaces';
 import { z } from 'zod';
+import { SUBJECT_NAMES } from './inbox.ts';
 
 // Pure rules of the notifications module (AIV-P0-017): which templates exist, what data each needs, and the send log's
 // states. No I/O here.
@@ -66,6 +67,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'link-code',
   'role-family-request',
   'listing-moderated',
+  'needs-you',
 ]);
 
 /**
@@ -446,6 +448,16 @@ export type RoleFamilyRequestData = z.infer<typeof roleFamilyRequestData>;
 /** Team-inbox emails one sender's address may queue in an hour (AIV-P5-014): the sixth is refused. */
 export const TEAM_EMAILS_PER_HOUR = 5;
 
+/**
+ * "Something needs you" (AIV-P2-183), to a member about what they have not seen: which kinds of thing and one link of
+ * opaque ids. Nothing typed by anyone, so no name, score, CV or message text can reach it (AGENTS.md 1.2).
+ */
+export const needsYouData = z.strictObject({
+  what: z.array(z.enum(SUBJECT_NAMES)).min(1),
+  link: z.url({ protocol: /^https?$/ }),
+});
+export type NeedsYouData = z.infer<typeof needsYouData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -476,6 +488,7 @@ export const TEMPLATES = {
   'job-invitation': jobInvitationData,
   'role-family-request': roleFamilyRequestData,
   'listing-moderated': listingModeratedData,
+  'needs-you': needsYouData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

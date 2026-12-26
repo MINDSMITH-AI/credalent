@@ -1039,6 +1039,9 @@ async function seed(
     await ctx.tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject,
         group_key, count, created_at, updated_at)
       values (gen_random_uuid(), ${workspaceId}, ${creator}, 'good_to_know', 'cv_received', 'cv', 1, now(), now())`);
+    // A member's notification choices (notifications.choice, AIV-P2-182).
+    await ctx.tx.execute(sql`insert into notifications.choice (workspace_id, user_id, app_off, email_off, quiet, digest,
+        updated_at) values (${workspaceId}, ${creator}, '{}', '{}', true, true, now())`);
     // A pending upload (files.file, AIV-P0-016; the blob store is not reached past the SAS) and its settled event
     // (files.outbox, written by the scan handler in production).
     const { fileId } = await createFiles({

@@ -5450,6 +5450,24 @@
       "reasonLabel": "Reason",
       "quoted": "“{text}”",
       "next": "Questions, or think this is wrong? Reply to this email and it goes to {name}."
+    },
+    "needsYou": {
+      "subject": "Something in Credalent needs you",
+      "supportSubject": "Support replied to you",
+      "button": "Open Credalent",
+      "reason": "You get this because you are a member of {workspace}. You choose these emails on the Notifications page.",
+      "item": {
+        "proof_answered": "A candidate sent evidence",
+        "guide_to_approve": "A scoring guide is waiting for your approval",
+        "guide_approved": "A scoring guide was approved",
+        "cv_received": "New candidates came in",
+        "scorecard_due": "A scorecard is due",
+        "interview_booked": "An interview was booked",
+        "email_not_delivered": "An email did not arrive",
+        "candidate_email_not_delivered": "An email did not arrive",
+        "support_reply": "Support replied to you",
+        "operator_message": "A message from Credalent"
+      }
     }
   },
   "members": {
@@ -7890,7 +7908,8 @@
         "changed": "This scorecard is no longer due. Reload the page to see it.",
         "failed": "The reminder was not set. Try again.",
         "used": "You already had the one reminder for this scorecard.",
-        "running": "This interview is still running. Ask again once it has ended."
+        "running": "This interview is still running. Ask again once it has ended.",
+        "muted": "Email for Interviews is off in your notification choices, so no reminder is sent."
       },
       "set": "Reminder set for 17:00"
     },
@@ -10898,6 +10917,52 @@
         "line": "Open it to read the answer.",
         "action": "Read it"
       }
+    },
+    "choices": {
+      "title": "How we tell you",
+      "about": "About",
+      "app": "App",
+      "email": "Email",
+      "inApp": "{subject}, in the app",
+      "byEmail": "{subject}, email",
+      "subject": {
+        "evidence": {
+          "name": "Evidence and answers",
+          "line": "A candidate sends evidence"
+        },
+        "approvals": {
+          "name": "Approvals",
+          "line": "A scoring guide is approved or sent back"
+        },
+        "interviews": {
+          "name": "Interviews",
+          "line": "A time is booked, moved or due"
+        },
+        "candidates": {
+          "name": "New candidates",
+          "line": "Grouped, never one by one"
+        },
+        "support": {
+          "name": "Support",
+          "line": "We answer you"
+        },
+        "news": {
+          "name": "News from Credalent",
+          "line": "New features, at most twice a month"
+        }
+      },
+      "security": {
+        "name": "Sign-in and security",
+        "line": "Always on, to protect your account",
+        "on": "Always on"
+      },
+      "quietTitle": "Quiet time",
+      "quiet": "19:00 to 08:00, and weekends",
+      "quietLine": "Only “act now” messages come through.",
+      "digest": "One email at 09:00",
+      "digestLine": "A summary in place of many emails.",
+      "failed": "That change was not saved.",
+      "retry": "Save again"
     }
   }
 }

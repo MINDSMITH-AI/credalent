@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createDecipheriv, hkdfSync, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -23,15 +23,23 @@ import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credale
 import { EmailNotDeliveredV1, type NotificationFeed } from '@credalent/notifications';
 import {
   createInboxHandlers,
+  createNeedsYouSweep,
   createNotificationFeed,
   createNotificationPurge,
+  createNotifications,
+  createReminderQueue,
   createScorecardDueSweep,
   personErasure,
   settleRead,
   storeNotification,
 } from '@credalent/notifications/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { canSeeJobAsSystem, createWorkspaces, recruitersAsSystem } from '@credalent/workspaces/composition';
+import {
+  canSeeJobAsSystem,
+  createWorkspaces,
+  recruitersAsSystem,
+  workspaceNameAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -247,6 +255,9 @@ afterAll(async () => {
 beforeEach(async () => {
   clock = new Date('2026-11-16T06:00:00.000Z');
   await admin.execute(sql`delete from notifications.notification`);
+  await admin.execute(sql`delete from notifications.choice`);
+  await admin.execute(sql`delete from notifications.message`);
+  await admin.execute(sql`delete from notifications.outbox`);
   await admin.execute(sql`delete from interviews.interview`);
   await admin.execute(sql`delete from evidence.request`);
   await forgetArrivals();
@@ -723,5 +734,306 @@ describe('What closing and counting must not lose', () => {
     } finally {
       await admin.execute(sql`update jobs.job set hiring_owner_user_id = null where id = ${elsewhere}`);
     }
+  });
+});
+
+// AIV-P2-182, AIV-P2-183: each member's choices, and the email for what they have not seen. The member emails of the
+// app go through `queueMemberEmail`; the worker's sweep is wired here as apps/backend/worker wires it.
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const ORIGIN = 'https://credalent.example';
+/** A Gulf wall-clock time; 2026-11-16 is a Monday. */
+const gulf = (day: number, time: string) => new Date(`2026-11-${day}T${time}:00+04:00`);
+
+/** The sealed row, opened as the send handler opens it (modules/notifications/src/infrastructure/seal.ts). */
+function unseal(sealed: string) {
+  const [, iv = '', tag = '', body = ''] = sealed.split('.');
+  const key = Buffer.from(
+    hkdfSync('sha256', Buffer.from(KEY, 'base64'), Buffer.alloc(0), 'aivera notifications seal v1', 32),
+  );
+  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'));
+  decipher.setAuthTag(Buffer.from(tag, 'base64'));
+  const text = Buffer.concat([decipher.update(Buffer.from(body, 'base64')), decipher.final()]).toString('utf8');
+  return JSON.parse(text) as { to: string; subject: string; text: string };
+}
+
+const messages = async () =>
+  [
+    ...(await admin.execute<{ template: string; caused_by: string; sealed: string; send_after: string | null }>(
+      sql`select template, caused_by, sealed, send_after from notifications.message order by id`,
+    )),
+  ].map((m) => ({ template: m.template, causedBy: m.caused_by, sendAfter: m.send_after, ...unseal(m.sealed) }));
+
+/** One waiting row for a member, as a handler stores it; its id. */
+async function waitingFor(
+  userId: string,
+  subject: 'support_reply' | 'email_not_delivered' | 'proof_answered' | 'interview_booked',
+  over: { job?: string; kind?: 'act_now'; ref?: string; candidate?: string } = {},
+) {
+  const ref = over.ref ?? randomUUID();
+  await withWorkspace(app, ws, (tx) =>
+    storeNotification(
+      { tx, workspaceId: ws },
+      {
+        userIds: [userId],
+        subject,
+        ...(over.kind && { kind: over.kind }),
+        groupKey: `${subject}:${ref}`,
+        jobId: over.job ?? null,
+        candidateId: over.candidate ?? null,
+        refId: ref,
+        at: clock,
+      },
+    ),
+  );
+  const [row] = await admin.execute<{ id: string }>(
+    sql`select id from notifications.notification where ref_id = ${ref} and user_id = ${userId}`,
+  );
+  return { id: row?.id ?? '', ref };
+}
+
+type SweepOver = { outbound?: boolean; timeZone?: () => Promise<string> };
+const emailSweep = (over: SweepOver = {}) =>
+  createNeedsYouSweep({
+    db: app,
+    outbound: over.outbound ?? true,
+    origin: ORIGIN,
+    synthetic: true,
+    encryptionKey: KEY,
+    workspaces,
+    jobs,
+    evidence: createEvidence(workspaces, createAudit(app, now), now),
+    interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
+      applicationStages,
+    } as never),
+    email: async (_tx, userId) => `${userId}@example.com`,
+    workspaceName: workspaceNameAsSystem,
+    timeZone: over.timeZone ?? (async () => 'Asia/Dubai'),
+    workspaceIds: async () => [ws],
+    now,
+  })();
+
+const DEFAULTS = { appOff: [], emailOff: ['candidates', 'news'] as const, quiet: true, digest: true };
+const choose = (userId: string, over: Record<string, unknown>) =>
+  as(userId, (ctx) => feed.saveChoices(ctx, { ...DEFAULTS, emailOff: [...DEFAULTS.emailOff], ...over }));
+const chosen = (userId: string) => as(userId, (ctx) => feed.choices(ctx));
+
+/** The choice rows a transaction of `workspaceId` reads with no filter. */
+const choiceRows = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, async (tx) => [...(await tx.execute(sql`select 1 from notifications.choice`))]);
+
+const emails = () =>
+  createNotifications({
+    encryptionKey: KEY,
+    origin: ORIGIN,
+    synthetic: true,
+    now,
+    timeZone: async () => 'Asia/Dubai',
+  });
+const booked = (causedBy: string) => ({
+  template: 'interview-scheduled' as const,
+  to: 'lina.interviewer@example.com',
+  causedBy,
+  sender: { name: 'Layla Haddad', shortName: 'Layla', email: 'layla.haddad@example.com', workspace: 'Gulf Talent' },
+  data: {
+    interviewId: randomUUID(),
+    jobTitle: 'Staff Backend Engineer',
+    round: 1,
+    roundName: null,
+    scheduledAt: gulf(20, '11:00'),
+    bookedAt: clock,
+    link: `${ORIGIN}/app/interviews`,
+    sequence: 0,
+  },
+});
+const queueFor = (causedBy: string, latest?: Date) =>
+  withWorkspace(app, ws, (tx) =>
+    emails().queueMemberEmail({ tx, workspaceId: ws }, LINA, { ...booked(causedBy), ...(latest && { latest }) }),
+  );
+
+describe('Feature: Choose how Credalent tells me (AIV-P2-182)', () => {
+  it('a choice is the member’s own: saved once however often, and a colleague’s is unchanged', async () => {
+    expect(await chosen(LAYLA)).toEqual(DEFAULTS);
+    await choose(LAYLA, { emailOff: ['candidates', 'news', 'interviews'] });
+    await choose(LAYLA, { emailOff: ['candidates', 'news', 'interviews'] });
+    expect((await chosen(LAYLA)).emailOff).toEqual(['candidates', 'news', 'interviews']);
+    expect(await chosen(AYESHA)).toEqual(DEFAULTS);
+    expect([...(await admin.execute(sql`select user_id from notifications.choice`))]).toEqual([{ user_id: LAYLA }]);
+  });
+
+  it('a read inside another workspace with no filter returns no choice (RLS)', async () => {
+    await choose(LAYLA, { quiet: false });
+    expect(await choiceRows(ws)).toHaveLength(1);
+    expect(await choiceRows(other)).toHaveLength(0);
+  });
+
+  it('the database refuses turning "Sign-in and security" off', async () => {
+    for (const column of ['app_off', 'email_off'])
+      await expect(
+        admin.execute(sql`insert into notifications.choice (workspace_id, user_id, app_off, email_off, quiet, digest,
+          updated_at) values (${ws}, ${LAYLA}, ${column === 'app_off' ? sql`'{security}'` : sql`'{}'`},
+          ${column === 'email_off' ? sql`'{security}'` : sql`'{}'`}, true, true, now())`),
+      ).rejects.toThrow();
+  });
+
+  it('a subject turned off in the app is not shown or counted, and nothing else changes', async () => {
+    await send(ApplicationReceivedV1, await arrival());
+    await waitingFor(LAYLA, 'support_reply');
+    await choose(LAYLA, { appOff: ['candidates', 'support'] });
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(0);
+    expect((await as(LAYLA, (ctx) => feed.list(ctx))).rows).toEqual([]);
+    expect(await told('cv_received')).toHaveLength(2);
+    expect((await as(AYESHA, (ctx) => feed.list(ctx))).total).toBe(1);
+  });
+});
+
+describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', () => {
+  it('unseen by the morning: one email at 09:00 with one button to the exact place, and only once', async () => {
+    clock = gulf(17, '15:00');
+    const { id, ref } = await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(18, '08:59');
+    expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+    clock = gulf(18, '09:00');
+    expect(await emailSweep()).toEqual({ queued: 1, failed: 0 });
+    expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+    const [email, ...more] = await messages();
+    expect(more).toEqual([]);
+    expect(email).toMatchObject({
+      template: 'needs-you',
+      causedBy: id,
+      to: `${LAYLA}@example.com`,
+      subject: 'Support replied to you',
+    });
+    expect(email?.text).toContain(`${ORIGIN}/app/help/${ref}`);
+  });
+
+  it('seen, cleared or done elsewhere before 09:00: no email', async () => {
+    const seen = await waitingFor(LAYLA, 'support_reply');
+    const cleared = await waitingFor(LAYLA, 'support_reply');
+    // Her evidence request is closed: nothing waits on the proof.
+    await request({ candidate: SARA, status: 'closed' });
+    await waitingFor(LAYLA, 'proof_answered', { job: falcon, candidate: SARA });
+    await as(LAYLA, (ctx) => feed.markSeen(ctx, seen.id));
+    await as(LAYLA, (ctx) => feed.clear(ctx, cleared.id));
+    clock = gulf(17, '09:00');
+    expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+    expect(await messages()).toEqual([]);
+  });
+
+  it('an "act now" one is queued at once on a Saturday night', async () => {
+    clock = gulf(21, '22:00');
+    await waitingFor(LAYLA, 'support_reply', { kind: 'act_now' });
+    expect((await emailSweep()).queued).toBe(1);
+    expect((await messages())[0]?.sendAfter).toBeNull();
+  });
+
+  it('one summary a work day lists what waits, with no candidate id, name or score', async () => {
+    await request({ candidate: SARA, status: 'sent', bounced: true });
+    await waitingFor(LAYLA, 'email_not_delivered', { job: falcon, candidate: SARA });
+    await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(17, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+    // Stored after this morning's summary: tomorrow's.
+    clock = gulf(17, '10:00');
+    await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(17, '11:00');
+    expect((await emailSweep()).queued).toBe(0);
+    clock = gulf(18, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+    const [first] = await messages();
+    expect(first?.text).toContain('- An email did not arrive');
+    expect(first?.text).toContain('- Support replied to you');
+    expect(first?.text).toContain(`${ORIGIN}/app/notifications`);
+    expect(`${first?.subject}${first?.text}`).not.toMatch(new RegExp(`${SARA}|Sara`));
+  });
+
+  it('never twice: an event its own email tells gets no second one; the summary takes it over only when chosen', async () => {
+    await request({ candidate: SARA });
+    await choose(LAYLA, { digest: false });
+    await waitingFor(LAYLA, 'proof_answered', { job: falcon, candidate: SARA });
+    await waitingFor(LINA, 'interview_booked', { job: falcon });
+    clock = gulf(17, '09:00');
+    expect((await emailSweep()).queued).toBe(0);
+    // Turning the summary on does not repeat what was already told.
+    await choose(LAYLA, { digest: true });
+    expect((await emailSweep()).queued).toBe(0);
+    await admin.execute(sql`delete from notifications.notification`);
+    await waitingFor(LAYLA, 'proof_answered', { job: falcon, candidate: SARA });
+    clock = gulf(18, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+  });
+
+  // SAFETY: mutation check: dropped the unique index `message_needs_you_key` -> this test failed
+  it('two worker revisions sweeping at once queue one email', async () => {
+    await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(17, '09:00');
+    const both = Promise.withResolvers<void>();
+    let arrived = 0;
+    // Neither goes on until both have read the row as unsent.
+    const timeZone = async () => {
+      if (++arrived === 2) both.resolve();
+      await both.promise;
+      return 'Asia/Dubai';
+    };
+    const swept = await Promise.all([emailSweep({ timeZone }), emailSweep({ timeZone })]);
+    expect(swept.map((s) => s.queued + s.failed).toSorted()).toEqual([0, 1]);
+    expect(await messages()).toHaveLength(1);
+  });
+
+  it('with OUTBOUND off nothing is queued, and the bell is unaffected', async () => {
+    await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(17, '09:00');
+    expect(await emailSweep({ outbound: false })).toEqual({ queued: 0, failed: 0 });
+    expect(await messages()).toEqual([]);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(1);
+  });
+
+  it('email off for the subject: nothing is queued, and the bell is unaffected', async () => {
+    await choose(LAYLA, { emailOff: ['support'] });
+    await waitingFor(LAYLA, 'support_reply');
+    clock = gulf(17, '09:00');
+    expect((await emailSweep()).queued).toBe(0);
+    expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(1);
+  });
+
+  it('a member whose job grant was removed, or who left, is emailed nothing', async () => {
+    await waitingFor(HUDA, 'support_reply', { job: falcon });
+    await waitingFor(LINA, 'support_reply', { job: falcon });
+    await admin.execute(sql`delete from workspaces.job_grant where user_id = ${HUDA}`);
+    await admin.execute(sql`update workspaces.member set status = 'removed' where user_id = ${LINA}`);
+    clock = gulf(17, '09:00');
+    try {
+      expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+      expect(await messages()).toEqual([]);
+    } finally {
+      await admin.execute(sql`update workspaces.member set status = 'active' where user_id = ${LINA}`);
+      await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, client_id, granted_by)
+        values (${randomUUID()}, ${ws}, ${HUDA}, ${client}, ${AYESHA})`);
+    }
+  });
+
+  // SAFETY: mutation check: `if (!when) return false` removed -> "a member email follows their choices" failed
+  it('a member email follows their choices: held in quiet time, never past the interview, none when off', async () => {
+    clock = gulf(17, '20:00');
+    expect(await queueFor(randomUUID())).toBe(true);
+    expect(await queueFor(randomUUID(), gulf(18, '07:00'))).toBe(true);
+    expect((await messages()).map((m) => m.sendAfter && new Date(m.sendAfter))).toEqual([gulf(18, '09:00'), null]);
+    await choose(LINA, { emailOff: ['interviews'] });
+    expect(await queueFor(randomUUID())).toBe(false);
+    expect(await messages()).toHaveLength(2);
+  });
+
+  it('an overdue scorecard reminder is left to the summary, and goes alone without it', async () => {
+    const causedBy = randomUUID();
+    await queueFor(causedBy);
+    const remind = () =>
+      withWorkspace(app, ws, (tx) =>
+        createReminderQueue({ encryptionKey: KEY, now }).queueReminder(
+          { tx, workspaceId: ws },
+          { causedBy, last: false, template: 'interview-scheduled', userId: LINA },
+        ),
+      );
+    expect(await remind()).toBeNull();
+    await choose(LINA, { digest: false });
+    expect(await remind()).toEqual({ messageId: expect.any(String) });
   });
 });

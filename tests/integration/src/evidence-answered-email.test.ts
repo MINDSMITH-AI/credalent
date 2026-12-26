@@ -197,6 +197,14 @@ beforeAll(async () => {
         }),
       )
     ).id;
+  // This email is the single one, which a member gets with "One email at 09:00" off (AIV-P2-182; it is on by default).
+  for (const [workspaceId, userId] of [
+    [meridian, ayesha],
+    [meridian, noor],
+    [gulf, zaid],
+  ] as const)
+    await admin.execute(sql`insert into notifications.choice (workspace_id, user_id, app_off, email_off, quiet, digest,
+        updated_at) values (${workspaceId}, ${userId}, '{}', '{candidates,news}', false, false, now())`);
 });
 
 afterAll(async () => {
