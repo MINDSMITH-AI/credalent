@@ -12,13 +12,15 @@ const values = [process.env['E2E_RECRUITER_EMAIL'], process.env['E2E_RECRUITER_P
   .flatMap((value) => [value, encodeURIComponent(value), JSON.stringify(value).slice(1, -1)])
   .toSorted((a, b) => b.length - a.length);
 // A failed text assertion colours the part that differs, so colour codes can stand between a value's characters.
-const coloured = (value: string) => [...value].map((char) => RegExp.escape(char)).join('(?:\\x1b\\[\\d+m)*');
+const coloured = (value: string) => [...value].map((char) => RegExp.escape(char)).join('(?:\\x1b\\[[\\d;]*m)*');
 const typed = new RegExp(values.map(coloured).join('|') || '(?!)', 'gi');
 // A whole query goes: it may hold the address cut short or encoded twice, and the sign-in's one-time code.
-const query = /(https?:\/\/[^\s"'?#]+)[?#][^\s"']*/g;
+// The query is optional so a long run of addresses without one is read once, not again from each `http`.
+const query = /(https?:\/\/[^\s"'?#]+)([?#][^\s"']*)?/g;
 // A step's subtitle names a page without its scheme, cut at 200 characters: the whole text is host/path?query.
 const pageQuery = /^([\w.-]+(?::\d+)?\/[^\s"'()?#]*)[?#]\S*$/;
-const hide = (text: string) => text.replace(query, '$1?<hidden>').replace(typed, '<hidden>');
+const hide = (text: string) =>
+  text.replace(query, (_, page, asked) => (asked ? `${page}?<hidden>` : page)).replace(typed, '<hidden>');
 
 /** Every text of an error (its message, stack, value, snippet and cause) or of a step's params. */
 function hideIn(holder: object | undefined) {
