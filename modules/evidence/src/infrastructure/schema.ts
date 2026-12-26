@@ -10,6 +10,7 @@ import {
   foreignKey,
   index,
   integer,
+  json,
   jsonb,
   pgPolicy,
   pgSchema,
@@ -22,7 +23,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { CodeSelection } from '../domain/code-selection.ts';
-import { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
+import { CV_PARSE_STATUSES, NOTE_REASONS, type KeptRead } from '../domain/cv.ts';
 import { DOCUMENT_READ_STATUSES } from '../domain/document.ts';
 import { LINK_FAILURES, LINK_READ_STATUSES, LINK_VIAS } from '../domain/link.ts';
 import { CODE_READING_STATUSES, type CodeFinding } from '../domain/codeReading.ts';
@@ -977,10 +978,17 @@ export const cvParse = evidence
       linksNotRead: integer('links_not_read').notNull().default(0),
       // A person asked for the parsed CV to be read again (AIV-P1-703): only its links are read, claims and score stay.
       reread: boolean('reread').notNull().default(false),
+      // The finished read, for the same file uploaded again (AIV-P1-754): the reader version and the file's SHA-256, and
+      // the CV's text, layout and extraction. Personal data: never log it. `json`, as jsonb refuses a NUL in a CV's text.
+      readKey: text('read_key'),
+      read: json('read').$type<KeptRead>(),
     },
     (t) => [
       // Slow-list indexes (owner, 17 Dec 2026): the newest parse per candidate (newestPerCandidate, Inbox and My desk).
       index('cv_parse_candidate_idx').on(t.workspaceId, t.candidateId, t.sourceId),
+      index('cv_parse_read_key_idx')
+        .on(t.workspaceId, t.readKey)
+        .where(sql`${t.readKey} is not null`),
       primaryKey({ name: 'cv_parse_pkey', columns: [t.workspaceId, t.sourceId] }),
       foreignKey({
         name: 'cv_parse_source_fk',

@@ -184,6 +184,8 @@ export const LISTED = {
   ],
   // How one CV parse or document read ended (AIV-P1-125): a fixed word, never the file or its text.
   'credalent.evidence.parse_outcome': ['ok', 'failed', 'unreadable', 'too_long'],
+  // Who read a CV's text (AIV-P1-753): the free reader, Document Intelligence, or an earlier read of the same file.
+  'credalent.evidence.cv_reader': ['local', 'azure', 'kept'],
   // How one link read ended (AIV-P1-470): `read`, or why it could not be (LINK_FAILURES in modules/evidence), never the link.
   'credalent.evidence.link_outcome': [
     'read',
