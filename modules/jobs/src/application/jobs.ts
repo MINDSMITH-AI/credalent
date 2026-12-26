@@ -222,7 +222,10 @@ export type Ports = {
    * assessment (AIV-P1-031). Nothing else publishes it.
    */
   publishRubricApproved(ctx: WorkspaceContext, event: RubricApprovedEvent): Promise<void>;
-  /** Writes `RubricSubmitted.v1` in `ctx.tx` when a guide is sent to the hiring owner (AIV-P2-179). */
+  /**
+   * Writes `RubricSubmitted.v1` in `ctx.tx` when a guide is sent to the hiring owner, or a waiting one gets a new owner
+   * (AIV-P2-179).
+   */
   publishRubricSubmitted(
     ctx: WorkspaceContext,
     event: { jobId: string; rubricVersionId: string; occurredAt: Date },
@@ -675,6 +678,13 @@ export function jobsUseCases({
     return terms;
   }
 
+  /** A guide already waiting for a yes is news to whoever just became the job's hiring owner (AIV-P2-179). */
+  async function tellGuideWaits(ctx: WorkspaceContext, jobId: string) {
+    const versions = await storeFor(ctx.tx).listVersions(ctx.workspaceId, jobId);
+    const waiting = versions.find((v) => v.status === 'awaiting_approval');
+    if (waiting) await publishRubricSubmitted(ctx, { jobId, rubricVersionId: waiting.id, occurredAt: now() });
+  }
+
   return {
     async createJob(ctx: WorkspaceContext, input: CreateJobInput, connector?: Connector): Promise<Job> {
       await authorize(ctx, 'job.create');
@@ -785,6 +795,8 @@ export function jobsUseCases({
         ownerId,
         ...(options.reason && { reason: options.reason }),
       });
+      // Before `alongside`: its email is queued after the event, which is how the bell knows the owner was emailed.
+      if (ownerId !== null) await tellGuideWaits(ctx, job.id);
       await options.alongside?.({ ...job, hiringOwnerUserId: ownerId });
       await audit(ctx, {
         action: 'job.hiring_owner_changed',
@@ -811,6 +823,7 @@ export function jobsUseCases({
       // Nor is one set on a closed job (AIV-P1-725); accepting still works, and an admin assigns them once it is reopened.
       if (job.hiringOwnerUserId || job.stage === 'closed') return false;
       await storeFor(ctx.tx).setHiringOwner(ctx.workspaceId, job.id, ctx.userId);
+      await tellGuideWaits(ctx, job.id);
       await audit(
         { ...ctx, userId: from.invitedBy },
         {

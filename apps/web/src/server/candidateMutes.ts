@@ -72,6 +72,8 @@ export const setMyEmailChoice = (userId: string, subject: SwitchableSubject, ema
     for (const { workspaceId, workspaceCandidateId, grantedAt } of links) {
       await scopeToWorkspace(tx, workspaceId);
       const person = await survivingPersonAsSystem(tx, workspaceId, workspaceCandidateId, grantedAt);
+      // shortcut: after an undone merge the link is skipped, so a later switch change does not reach that record; record
+      // the person each arrival matched (as `survivingPersonAsSystem`'s own shortcut says) to reach it again.
       if (person) await mirrorIn(tx, workspaceId, workspaceCandidateId, off);
     }
   });

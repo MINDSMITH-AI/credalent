@@ -15,7 +15,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, gte, inArray, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   queueEmail,
@@ -730,6 +730,9 @@ async function memberStillWants(reads: Pick<RecheckReads, 'member' | 'requestWai
           eq(notification.userId, row.memberId),
           eq(notification.subject, 'proof_answered'),
           eq(notification.jobId, row.jobId ?? row.causedBy),
+          // The open row only: a cleared or closed one is about earlier answers, not this one.
+          isNull(notification.clearedAt),
+          isNull(notification.closedAt),
           gte(notification.seenAt, row.createdAt),
         ),
       )
