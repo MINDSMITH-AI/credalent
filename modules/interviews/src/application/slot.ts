@@ -1,6 +1,6 @@
 import type { Tx } from '@credalent/db';
 import type { JobResource } from '@credalent/workspaces';
-import { clashingAt, InterviewError, type Interview } from '../domain/interview.ts';
+import { clashingAt, InterviewError, type Clash, type Interview } from '../domain/interview.ts';
 import type { InterviewStore } from './interviews.ts';
 
 /** A workspace-scoped transaction: a member's context, or the system's behind a candidate's signed link. */
@@ -20,14 +20,9 @@ export type SlotPorts<C extends Scope> = {
 export function slotRules<C extends Scope>({ storeFor, canInterview, now }: SlotPorts<C>) {
   /**
    * The interview, when there is one yet, has no time, the time is after now, and the interviewer may interview on the
-   * job and inherits no draft. Returns when the interviewer already has another interview within the hour, or null.
+   * job and inherits no draft. Returns the interviewer's other interviews within the hour.
    */
-  async function openSlotClash(
-    ctx: C,
-    job: JobResource,
-    interview: Interview | null,
-    slot: Slot,
-  ): Promise<Date | null> {
+  async function openSlotClash(ctx: C, job: JobResource, interview: Interview | null, slot: Slot): Promise<Clash[]> {
     // A booked one is moved by rescheduleInterview.
     if (interview && interview.status !== 'to_schedule') throw new InterviewError('not_schedulable');
     if (slot.scheduledAt <= now()) throw new InterviewError('time_in_past');
@@ -43,19 +38,19 @@ export function slotRules<C extends Scope>({ storeFor, canInterview, now }: Slot
     return interviewerClash(ctx, slot, interview ? [interview.id] : []);
   }
 
-  /** The interviewer's other interview within the hour of the slot, leaving out `except`, or null. */
-  async function interviewerClash(ctx: C, slot: Slot, except: string[]) {
+  /** The interviewer's other interviews within the hour of the slot, leaving out `except`. */
+  async function interviewerClash(ctx: C, slot: Slot, except: string[]): Promise<Clash[]> {
     const held = await storeFor(ctx.tx).list(ctx.workspaceId, ['scheduled', 'in_progress'], slot.interviewerUserId);
     return clashingAt(
       slot.scheduledAt,
       held.filter((other) => !except.includes(other.id)),
-    );
+    ).map((clashAt) => ({ interviewerUserId: slot.interviewerUserId, clashAt }));
   }
 
   /** Whether an offered time can no longer be booked (AIV-P1-312), for any of the reasons above. */
   async function slotGone(ctx: C, job: JobResource, interview: Interview, slot: Slot): Promise<boolean> {
     try {
-      return (await openSlotClash(ctx, job, interview, slot)) !== null;
+      return (await openSlotClash(ctx, job, interview, slot)).length > 0;
     } catch (error) {
       if (error instanceof InterviewError) return true;
       throw error;

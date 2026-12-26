@@ -1,6 +1,6 @@
 import 'server-only';
 import { skillGapState } from '@credalent/assessment';
-import { JOB_SCOPED_ROLES } from '@credalent/workspaces';
+import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { toCandidateRows } from '@/features/ranking/domain/ranking.ts';
@@ -21,6 +21,9 @@ import {
   type SkillCompareRow,
 } from '../domain/compare.ts';
 
+type JobRow = NonNullable<Awaited<ReturnType<ReturnType<typeof getJobs>['getJob']>>>;
+type Applicant = Awaited<ReturnType<ReturnType<typeof getIntake>['listApplicationsForJob']>>[number];
+
 /**
  * The comparison of a job's candidates (AIV-P1-047, Simple mode AIV-P1-265): the approved rubric's skills, heaviest
  * first, and the chosen candidates as the ranking shows them (match, verified share and proven level per skill), in rank
@@ -30,26 +33,14 @@ import {
  * job, and then nothing about anyone is read. Null with no workspace. Jobs, intake and assessment each check the member's
  * access to the job themselves; a refusal there renders the 403 page (`inActiveWorkspace`).
  */
-export async function loadCompare(
-  jobId: string,
-  idsParam: unknown,
-): Promise<CompareData | 'notFound' | 'forbidden' | null> {
-  const ids = parseIds(idsParam);
-  if (!z.uuid().safeParse(jobId).success || !ids) return 'notFound';
-  const result = await inActiveWorkspace(async (ctx): Promise<CompareData | 'notFound' | 'forbidden'> => {
-    const job = await getJobs().getJob(ctx, jobId);
-    // Row-level security hides an ungranted job, so a job-scoped member learns nothing about a job they cannot see.
-    if (!job) return JOB_SCOPED_ROLES.includes(ctx.role) ? 'forbidden' : 'notFound';
-    const applicants = new Map((await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a]));
-    const chosen = ids.flatMap((id) => applicants.get(id) ?? []);
+export const loadCompare = (jobId: string, idsParam: unknown): Promise<CompareData | 'notFound' | 'forbidden' | null> =>
+  withCompare(jobId, idsParam, async (ctx, { ids, job, chosen }): Promise<CompareData> => {
     const base = {
       jobId,
       jobTitle: job.title,
       // The ranking's `selected` holds application ids; only this job's are named.
       selectionHref: `${jobPageHref(jobId, 'candidates')}?selected=${chosen.map((a) => a.applicationId).join(',')}`,
     };
-    // SAFETY: someone who is not an applicant of this job (or is another workspace's person) is never read.
-    if (chosen.length !== ids.length) return 'notFound';
     if (ids.length < MIN_COMPARE || ids.length > MAX_COMPARE) return { ...base, status: 'tooFew' };
 
     const ranking = await getAssessment().listRanking(ctx, jobId);
@@ -95,6 +86,29 @@ export async function loadCompare(
         packs?.filter((p) => p.status === 'ready').map(({ id, name, candidateIds }) => ({ id, name, candidateIds })) ??
         null,
     };
+  });
+
+/** `loadCompare`'s 404 and 403 alone, for the page's title: Next runs it for every prefetched link (AIV-P1-709). */
+export const loadCompareAccess = (jobId: string, idsParam: unknown): Promise<'ok' | 'notFound' | 'forbidden' | null> =>
+  withCompare(jobId, idsParam, async () => 'ok' as const);
+
+/** Opens the comparison for the member as `loadCompare` describes, then `read`s it in the same context. */
+async function withCompare<T>(
+  jobId: string,
+  idsParam: unknown,
+  read: (ctx: WorkspaceContext, opened: { ids: string[]; job: JobRow; chosen: Applicant[] }) => Promise<T>,
+): Promise<T | 'notFound' | 'forbidden' | null> {
+  const ids = parseIds(idsParam);
+  if (!z.uuid().safeParse(jobId).success || !ids) return 'notFound';
+  const result = await inActiveWorkspace(async (ctx): Promise<T | 'notFound' | 'forbidden'> => {
+    const job = await getJobs().getJob(ctx, jobId);
+    // Row-level security hides an ungranted job, so a job-scoped member learns nothing about a job they cannot see.
+    if (!job) return JOB_SCOPED_ROLES.includes(ctx.role) ? 'forbidden' : 'notFound';
+    const applicants = new Map((await getIntake().listApplicationsForJob(ctx, jobId)).map((a) => [a.personId, a]));
+    const chosen = ids.flatMap((id) => applicants.get(id) ?? []);
+    // SAFETY: someone who is not an applicant of this job (or is another workspace's person) is never read.
+    if (chosen.length !== ids.length) return 'notFound';
+    return read(ctx, { ids, job, chosen });
   });
   return result && result.value;
 }
