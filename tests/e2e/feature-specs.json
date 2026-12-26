@@ -14,6 +14,7 @@
   "candidate-cv-check": ["j5-candidate-journey"],
   "candidate-home": ["j5-candidate-journey"],
   "candidate-notifications": ["j5-candidate-journey"],
+  "candidate-plus": [],
   "candidate-shell": ["j5-candidate-journey"],
   "candidate-sign-in": ["candidate-sign-in"],
   "channels": [],

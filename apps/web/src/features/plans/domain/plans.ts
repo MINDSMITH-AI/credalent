@@ -24,6 +24,3 @@ export const PLAN_ROWS: readonly PlanRow[] = [
   plusOnly('ranked_alerts'),
   plusOnly('feedback'),
 ];
-
-/** The payment page (AIV-P4-004). */
-export const PLUS_CHECKOUT = '/candidates/plus/checkout';

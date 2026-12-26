@@ -18,6 +18,7 @@ export async function supportAnswerEmail(tx: Tx, reply: { accountId: string; mes
   const to = (await getIdentity().getUser(reply.accountId, { tx }))?.email;
   if (!to) return;
   await queueAccountEmail(outbound.notifications, tx, {
+    template: 'question-answered',
     accountId: reply.accountId,
     to,
     causedBy: reply.messageId,

@@ -8,11 +8,11 @@
 // - The header and footer are the candidate shell's (no Portfolio link until that page exists).
 import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Card, CheckIcon } from '@credalent/ui';
-import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
-import { PLAN_ROWS, PLUS_CHECKOUT, type PlanCell, type PlanState } from '../domain/plans.ts';
+import { PLUS_CHECKOUT } from '@/features/candidate-plus/domain/checkout.ts';
+import { PLAN_ROWS, type PlanCell, type PlanState } from '../domain/plans.ts';
 
 export type PlansProps = {
   state: PlanState;
@@ -88,9 +88,8 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
             <Link href="/jobs" className={buttonClassName('secondary')}>
               {t('stayFree')}
             </Link>
-            {/* shortcut: checkout is not a typed route until AIV-P4-004 builds it; drop the cast then. */}
             <Link
-              href={(state === 'free' ? PLUS_CHECKOUT : signUpHref(PLUS_CHECKOUT)) as Route}
+              href={state === 'free' ? PLUS_CHECKOUT : signUpHref(PLUS_CHECKOUT)}
               className={buttonClassName('primary')}
             >
               {t('startPlus', { price: plusPrice })}

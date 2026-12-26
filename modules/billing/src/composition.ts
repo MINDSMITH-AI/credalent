@@ -7,12 +7,14 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import { billingUseCases } from './application/entitlements.ts';
+import { plusPaymentUseCases, type PaymentGateway } from './application/plusPayments.ts';
 import { entitlementUseCases, type EntitlementPorts } from './application/workspaceEntitlements.ts';
 import { featureUseCases } from './application/features.ts';
 import type {
   BillingContract,
   FeatureMasterContract,
   PlanContract,
+  PlusPayments,
   SubscriptionConsole,
   SubscriptionReader,
   SalesReads,
@@ -28,6 +30,7 @@ import { vatUseCases } from './application/vat.ts';
 import { insertExamplePlusMembers } from './infrastructure/exampleSeed.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
+import { plusPaymentStore } from './infrastructure/plusPaymentStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
 import { inbox } from './infrastructure/schema.ts';
 import {
@@ -42,6 +45,8 @@ import {
 import { usageStore } from './infrastructure/usageStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
 
+export { stripeGateway } from './infrastructure/stripeGateway.ts';
+
 /** The business seed's Plus members (AIV-P2-225), marked `example`, in batches. Used by `tools/seed` only. */
 export async function seedExamplePlusMembers(db: Db, members: Parameters<typeof insertExamplePlusMembers>[1]) {
   for (let from = 0; from < members.length; from += 500)
@@ -52,6 +57,26 @@ export async function seedExamplePlusMembers(db: Db, members: Parameters<typeof 
 export function createBilling(db: Db, now: () => Date = () => new Date()): BillingContract {
   return billingUseCases({
     inAccount: (accountId, work) => withCandidateAccount(db, accountId, (tx) => work(subscriptionStore(tx))),
+    now,
+  });
+}
+
+/**
+ * Paying for Plus (AIV-P4-004, AIV-P4-005). `stripeGateway` is the real `gateway`; tests pass their own.
+ * `paymentFailed` queues the email that asks for another card, in the event's transaction.
+ */
+export function createPlusPayments(
+  db: Db,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  gateway: PaymentGateway,
+  paymentFailed: (tx: Tx, candidateAccountId: string) => Promise<void>,
+  now: () => Date = () => new Date(),
+): PlusPayments {
+  return plusPaymentUseCases({
+    gateway,
+    inAccount: (accountId, work) =>
+      withCandidateAccount(db, accountId, (tx) => work(plusPaymentStore(tx, audit, paymentFailed))),
+    newId: () => uuidv7(),
     now,
   });
 }
