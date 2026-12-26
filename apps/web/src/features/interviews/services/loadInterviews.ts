@@ -11,6 +11,7 @@ import { getInterviews } from '@/server/interviews';
 import { getDecisions } from '@/server/decisions';
 import { getJobs } from '@/server/jobs';
 import { getCopyableTexts, outboundOn, statusesByCause } from '@/server/notifications';
+import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import {
   inListOrder,
@@ -66,6 +67,7 @@ export async function toInterviewRows(
       job: jobs.get(i.jobId) ?? '',
       round: i.round,
       roundName: i.roundName,
+      roundFormat: i.roundFormat,
       interviewer:
         i.interviewerUserId === ctx.userId
           ? null
@@ -322,6 +324,7 @@ export async function loadInterviews(jobId?: string, now = new Date()): Promise<
       reminded: await remindedAlready(ctx, open),
       canInvite: outboundOn(),
       canCopy: getCopyableTexts() !== null,
+      createsTeams: schedules && getTeams().available && (await getTeams().getTeamsConnection(ctx)) !== null,
       workWeek: (await getWorkspaces().getSettings(ctx)).workWeek,
     };
   });

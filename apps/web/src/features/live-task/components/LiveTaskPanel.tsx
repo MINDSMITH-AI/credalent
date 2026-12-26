@@ -21,11 +21,17 @@
 //   yes). On the live page (mode `send`) the card is "Live challenges": "Send to candidate" is the preview card's
 //   one primary button and nothing is copied; the preview also takes the options of a multiple-choice warm-up, one per
 //   line, and a warm-up's answer reads "Warm-up · not counted";
+// - AIV-P2-103: InterviewLive.dc.html draws "Explain your own code" as one card per file; here it is a button of the
+//   panel's list (the files are read when asked for) that lists the lines the evidence cites in the candidate's own files, each with its
+//   competency and question; its preview shows the lines as the candidate will see them, with no variant, library or
+//   warm-up controls, since the lines and the question are the candidate's own evidence;
 // - an AI-allowed task shows "AI use allowed for this task. Using it is not a mark against the candidate." and the AI
 //   helper's trail as it is sent: each prompt and reply under its time from opening, in ink, with no status colour.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Input, Label, PreviewBanner, SegmentedControl, Textarea } from '@credalent/ui';
+import { BookmarkPlus, RefreshCw, Shuffle, Undo2 } from 'lucide-react';
 import { useId } from 'react';
+import { CodeLabel, OwnCode } from './OwnCode.tsx';
 import { AI_POLICIES, MINUTES_MAX, MINUTES_MIN, TITLE_MAX } from '@credalent/interviews';
 import {
   minSec,
@@ -45,6 +51,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
   const linkId = useId();
   const headingId = useId();
   const libraryId = useId();
+  const ownCodeId = useId();
   const nameOf = (competencyId: string) => model.competencies.find((c) => c.competencyId === competencyId)?.name ?? '';
   const guideTasks = model.competencies.filter((c) => c.guideTask);
   const { preview } = model;
@@ -81,6 +88,11 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                 {t('pick')}
               </Button>
             </li>
+            <li>
+              <Button size="compact" disabled={model.busy} onClick={() => void model.onOwnCode()}>
+                {t('ownCode.title')}
+              </Button>
+            </li>
           </ul>
         )}
         {!preview && model.library && (
@@ -109,6 +121,42 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             )}
           </section>
         )}
+        {!preview && model.ownCode && (
+          <section aria-labelledby={ownCodeId} className="flex flex-col gap-2">
+            <h3 id={ownCodeId} className="text-body font-bold">
+              {t('ownCode.listTitle')}
+            </h3>
+            {model.ownCode.length === 0 ? (
+              <p className="text-meta text-text-2">{t('ownCode.empty')}</p>
+            ) : (
+              <ul className="flex flex-col gap-3">
+                {model.ownCode.map((file) => (
+                  <li
+                    key={`${file.itemId}:${file.finding}`}
+                    className="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <span className="flex min-w-0 flex-col text-body">
+                      <span className="font-mono text-meta font-bold wrap-anywhere">
+                        <CodeLabel code={file} />
+                      </span>
+                      <span>{file.question}</span>
+                      <span className="text-meta text-text-2">
+                        {t('probes', { competency: nameOf(file.competencyId) })}
+                      </span>
+                    </span>
+                    <Button size="compact" onClick={() => model.onExplain(file, t('ownCode.title'))}>
+                      {t('send.preview')}
+                      <span className="sr-only">
+                        {': '}
+                        <CodeLabel code={file} />
+                      </span>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         {preview && (
           <PreviewBanner
             title={t('previewTitle')}
@@ -130,33 +178,44 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
             }
             onConfirm={model.onConfirm}
             onCancel={model.onCancel}
+            // Icon and short word, the whole action as the name: the card is a narrow column (AIV-P1-724).
             secondaryAction={
               model.variant ? (
                 <>
                   <Button
                     disabled={model.busy}
                     aria-busy={model.drafting || undefined}
+                    aria-label={model.drafting ? undefined : t('makeAnother')}
                     onClick={() => void model.onVariant()}
                   >
-                    {model.drafting ? t('variantDrafting') : t('makeAnother')}
+                    <RefreshCw aria-hidden="true" className="size-4" />
+                    {model.drafting ? t('variantDrafting') : t('short.makeAnother')}
                   </Button>
-                  <Button disabled={model.busy} onClick={model.onOriginal}>
-                    {t('useOriginal')}
+                  <Button disabled={model.busy} aria-label={t('useOriginal')} onClick={model.onOriginal}>
+                    <Undo2 aria-hidden="true" className="size-4" />
+                    {t('short.useOriginal')}
                   </Button>
                 </>
-              ) : (
+              ) : preview.code ? undefined : (
                 <>
                   {preview.source.kind === 'guide' && (
-                    <Button disabled={model.saved || model.busy} onClick={() => void model.onSaveToLibrary()}>
-                      {t('saveToLibrary')}
+                    <Button
+                      disabled={model.saved || model.busy}
+                      aria-label={t('saveToLibrary')}
+                      onClick={() => void model.onSaveToLibrary()}
+                    >
+                      <BookmarkPlus aria-hidden="true" className="size-4" />
+                      {t('short.saveToLibrary')}
                     </Button>
                   )}
                   <Button
                     disabled={model.busy}
                     aria-busy={model.drafting || undefined}
+                    aria-label={model.drafting ? undefined : t('makeVariant')}
                     onClick={() => void model.onVariant()}
                   >
-                    {model.drafting ? t('variantDrafting') : t('makeVariant')}
+                    <Shuffle aria-hidden="true" className="size-4" />
+                    {model.drafting ? t('variantDrafting') : t('short.makeVariant')}
                   </Button>
                 </>
               )
@@ -192,6 +251,7 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
               ) : (
                 <p className="max-w-[72ch] whitespace-pre-line">{preview.scenario}</p>
               )}
+              {preview.code && <OwnCode code={preview.code} />}
               {/* A warm-up never has the AI helper: no policy to choose. */}
               {!warmUp && (
                 <SegmentedControl
@@ -213,19 +273,21 @@ export function LiveTaskPanel({ model }: { model: LiveTaskModel }) {
                   onChange={(event) => model.onChange({ minutes: Number(event.target.value) })}
                 />
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={optionsId}>{t('optionsLabel')}</Label>
-                <Textarea
-                  id={optionsId}
-                  rows={3}
-                  value={model.optionsText}
-                  onChange={(event) => model.onOptions(event.target.value)}
-                  aria-describedby={`${optionsId}-hint`}
-                />
-                <p id={`${optionsId}-hint`} className="text-meta text-text-2">
-                  {t('optionsHint')}
-                </p>
-              </div>
+              {!preview.code && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={optionsId}>{t('optionsLabel')}</Label>
+                  <Textarea
+                    id={optionsId}
+                    rows={3}
+                    value={model.optionsText}
+                    onChange={(event) => model.onOptions(event.target.value)}
+                    aria-describedby={`${optionsId}-hint`}
+                  />
+                  <p id={`${optionsId}-hint`} className="text-meta text-text-2">
+                    {t('optionsHint')}
+                  </p>
+                </div>
+              )}
               <p className="text-meta text-text-2">
                 {t('probes', { competency: nameOf(preview.source.competencyId) })}
               </p>
@@ -282,6 +344,11 @@ function Task({ task, competency, model }: { task: LiveTaskView; competency: str
     <li className="flex flex-col gap-2 border-t border-border pt-3">
       <h3 className="text-body font-bold">{task.title}</h3>
       <p className="text-meta text-text-2">{t('probes', { competency })}</p>
+      {task.code && (
+        <p className="font-mono text-meta wrap-anywhere">
+          <CodeLabel code={task.code} />
+        </p>
+      )}
       {task.warmUp && <p className="text-meta font-bold">{t('warmUp')}</p>}
       <p className="text-body font-normal tabular-nums">
         {status}

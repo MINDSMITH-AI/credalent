@@ -19,10 +19,11 @@ import {
 } from 'drizzle-orm/pg-core';
 import { AI_POLICIES, GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
 import { STATUSES } from '../domain/interview.ts';
-import { ANSWER_FORMATS, ATTEMPT_STATUSES } from '../domain/liveTask.ts';
+import { ANSWER_FORMATS, ATTEMPT_STATUSES, type OwnCode } from '../domain/liveTask.ts';
 import { OFFER_CHANNELS, OFFER_TIMES_MAX } from '../domain/offer.ts';
 import { MAX_ROUNDS, ROUND_FORMATS, type RoundPlan } from '../domain/roundPlan.ts';
 import { RECOMMENDATIONS, type ScorecardDraft } from '../domain/scorecard.ts';
+import { FETCH_STATUSES } from '../domain/teamsTranscript.ts';
 import { FINDINGS, PROPOSAL_STATUSES, SUMMARY_STATUSES } from '../domain/summary.ts';
 import { LINE_TEXT_MAX, PROPOSAL_NOTES, SPEAKER_ROLES } from '../domain/transcript.ts';
 
@@ -389,6 +390,8 @@ export const transcripts = interviews
       workspaceId: uuid('workspace_id').notNull(),
       interviewId: uuid('interview_id').notNull(),
       source: text({ enum: ['upload', 'teams'] }).notNull(),
+      // The transcript's id at Microsoft (AIV-P2-100): stored once per interview, however often it is fetched.
+      externalId: text('external_id'),
       createdBy: uuid('created_by').notNull(),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
@@ -397,6 +400,9 @@ export const transcripts = interviews
     },
     (t) => [
       unique('transcripts_workspace_id_key').on(t.workspaceId, t.id),
+      uniqueIndex('transcripts_external_key')
+        .on(t.workspaceId, t.interviewId, t.externalId)
+        .where(sql`${t.externalId} is not null`),
       index('transcripts_interview_idx').on(t.workspaceId, t.interviewId, t.createdAt),
       index('transcripts_purge_idx')
         .on(t.workspaceId, t.purgeAfter)
@@ -424,6 +430,9 @@ export const transcriptLines = interviews
       role: text({ enum: SPEAKER_ROLES }).notNull(),
       startMs: integer('start_ms').notNull(),
       endMs: integer('end_ms').notNull(),
+      // Who speaks, by number in order of speaking, while nobody has said which is the candidate (AIV-P2-100); never a
+      // name. Null once roles are known, and for an upload.
+      speaker: integer(),
       text: text().notNull(),
     },
     (t) => [
@@ -555,6 +564,8 @@ export const liveTaskAttempt = interviews
       // AIV-P2-102: sent to the candidate's interview page, and a multiple-choice warm-up's options.
       sentToPage: boolean('sent_to_page').notNull().default(false),
       options: jsonb().$type<string[]>(),
+      // AIV-P2-103: the candidate's own lines the task asks about, copied from the stored evidence. Personal data.
+      code: jsonb().$type<OwnCode>(),
     },
     (t) => [
       unique('live_task_attempt_token_hash_key').on(t.tokenHash),
@@ -631,6 +642,56 @@ export const liveTaskPrompt = interviews
       check('live_task_prompt_prompt_check', sql`char_length(${t.prompt}) between 1 and 2000`),
       check('live_task_prompt_tokens_check', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0`),
       tenantPolicy('live_task_prompt_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Where the fetch of an interview's Teams transcript stands (AIV-P2-100): one word per interview, for the scorecard.
+export const teamsFetches = interviews
+  .table(
+    'teams_fetches',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      interviewId: uuid('interview_id').notNull(),
+      status: text({ enum: FETCH_STATUSES }).notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      at: timestamp({ withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.interviewId] }),
+      foreignKey({
+        name: 'teams_fetches_interview_fk',
+        columns: [t.workspaceId, t.interviewId],
+        foreignColumns: [interview.workspaceId, interview.id],
+      }).onDelete('cascade'),
+      // Must list exactly FETCH_STATUSES (domain/teamsTranscript.ts); changing it needs a migration.
+      check(
+        'teams_fetches_status_check',
+        sql`${t.status} in ('waiting', 'received', 'no_consent', 'not_allowed', 'no_transcript', 'access_removed', 'not_shared', 'expired', 'too_long', 'failed')`,
+      ),
+      tenantPolicy('teams_fetches_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A member's own Microsoft Teams connection in one workspace (AIV-P1-198, ADR-020). The refresh token is sealed
+// (teamsVault.ts); the tenant and object ids are opaque. The Microsoft account's name and email are never stored.
+export const teamsConnections = interviews
+  .table(
+    'teams_connections',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      tenantId: uuid('tenant_id').notNull(),
+      objectId: uuid('object_id').notNull(),
+      organisation: text(),
+      sealedRefreshToken: text('sealed_refresh_token').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      tenantPolicy('teams_connections_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

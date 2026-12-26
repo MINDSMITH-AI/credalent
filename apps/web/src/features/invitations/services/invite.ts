@@ -6,9 +6,12 @@ import { JobClosedError } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, unstable_rethrow } from 'next/navigation';
+import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
+import { getEvidence } from '@/server/evidence';
+import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
 import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
-import { workspaceAction } from '@/server/workspace';
+import { workspaceAction, workspaceSteps } from '@/server/workspace';
 import {
   invitedPath,
   inviteTargetSchema,
@@ -18,14 +21,22 @@ import {
   type InviteSent,
 } from '../domain/invitation.ts';
 
-async function draft(ctx: WorkspaceContext, target: { personId: string; jobId: string }) {
-  const found = await getIntake().previewInvitation(ctx, target);
+/** The message: naming the work the draft cites (AIV-P2-157), or the fixed one. The greeting is code's, never the model's. */
+async function messageFor(displayName: string, jobTitle: string, phrases: string[]) {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const first = found.displayName.split(' ')[0];
-  const values = { jobTitle: found.jobTitle };
+  const name = displayName.split(' ')[0];
+  if (phrases.length === 0)
+    return name ? t('invitations.message', { jobTitle, name }) : t('invitations.messageUnnamed', { jobTitle });
+  const work = new Intl.ListFormat(defaultLocale, { type: 'conjunction' }).format(phrases);
+  return name
+    ? t('invitations.messageDrafted', { jobTitle, name, work })
+    : t('invitations.messageDraftedUnnamed', { jobTitle, work });
+}
+
+async function current(ctx: WorkspaceContext, target: { personId: string; jobId: string }) {
+  const found = await getIntake().previewInvitation(ctx, target);
   return {
     ...found,
-    message: first ? t('invitations.message', { ...values, name: first }) : t('invitations.messageUnnamed', values),
     // Off (OUTBOUND), or with no address on record, the recruiter copies the link instead.
     channel: getNotifications() && found.email ? ('email' as const) : ('link' as const),
   };
@@ -34,9 +45,9 @@ async function draft(ctx: WorkspaceContext, target: { personId: string; jobId: s
 // No job is named to the policy, so hiring owners and interviewers are refused before anything is read.
 const preview = workspaceAction(
   'candidate.create',
-  async (ctx, target: { personId: string; jobId: string }): Promise<InvitePreview> => {
-    const { displayName, jobTitle, message, channel, replaces, invitationId } = await draft(ctx, target);
-    return { ok: true, name: displayName, jobTitle, message, channel, replaces, invitationId };
+  async (ctx, target: { personId: string; jobId: string }) => {
+    const { displayName, jobTitle, channel, replaces, invitationId } = await current(ctx, target);
+    return { ok: true as const, name: displayName, jobTitle, channel, replaces, invitationId };
   },
   { input: inviteTargetSchema },
 );
@@ -47,16 +58,16 @@ const send = workspaceAction(
     ctx,
     { message, channel, invitationId, ...target }: ReturnType<typeof sendInviteSchema.parse>,
   ): Promise<InviteSent> => {
-    const current = await draft(ctx, target);
-    if (current.channel !== channel) return { ok: false, error: 'changed' };
+    const found = await current(ctx, target);
+    if (found.channel !== channel) return { ok: false, error: 'changed' };
     const email = getNotifications();
     const origin = getEmailPreview()?.origin;
     if (!origin) return { ok: false, error: 'failed' };
-    if (channel === 'link' || !email || !current.email) {
+    if (channel === 'link' || !email || !found.email) {
       const { token } = await getIntake().createInvitation(ctx, { ...target, invitationId });
       return { ok: true, channel: 'link', link: `${origin}${invitedPath(token)}`, message };
     }
-    const to = current.email;
+    const to = found.email;
     // SAFETY: queued only here, from the person's "Send invitation" in the preview (AGENTS.md 1.5).
     await getIntake().createInvitation(ctx, { ...target, invitationId }, async (sent) => {
       await email.notifications.queueEmail(
@@ -69,7 +80,7 @@ const send = workspaceAction(
           candidateId: target.personId,
           jobId: target.jobId,
           data: {
-            jobTitle: current.jobTitle,
+            jobTitle: found.jobTitle,
             message,
             expiresAt: sent.expiresAt,
             link: `${origin}${invitedPath(sent.token)}`,
@@ -100,11 +111,36 @@ function refused(error: unknown): { ok: false; error: InviteError } {
   return { ok: false, error: 'failed' };
 }
 
+/** The preview, then its message drafted from the person's cited work with no transaction open (AIV-P1-169). */
+async function drafted(target: { personId: string; jobId: string }): Promise<InvitePreview> {
+  const found = await preview(target);
+  const { works, failed } = await getEvidence().draftInvitation(workspaceSteps(), {
+    candidateId: target.personId,
+    jobId: target.jobId,
+  });
+  const files = getFiles() !== null;
+  const cited = new Map(works.flatMap((w) => w.items).map((i) => [i.id, i]));
+  return {
+    ...found,
+    message: await messageFor(
+      found.name,
+      found.jobTitle,
+      works.map((w) => w.phrase),
+    ),
+    sources: [...cited.values()].map(({ id, source, excerptSpan }) => ({
+      id,
+      text: citation(source, excerptSpan),
+      href: source.url ?? (files && source.blobFileId ? `/api/files/${source.blobFileId}/link` : null),
+    })),
+    draftFailed: failed,
+  };
+}
+
 /** "Invite to this role" (AIV-P2-023): the preview. Writes and sends nothing. */
 export async function previewInvite(input: unknown): Promise<InvitePreview> {
   const parsed = inviteTargetSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'changed' };
-  return preview(parsed.data).catch(refused);
+  return drafted(parsed.data).catch(refused);
 }
 
 /** "Send invitation" or "Create link", only from the person's confirm in the preview. Admins and recruiters. */

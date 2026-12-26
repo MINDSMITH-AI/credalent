@@ -183,6 +183,13 @@
       "when": 1798039109680,
       "tag": "0025_gorgeous_ikaris",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798234105879,
+      "tag": "0026_broad_toad_men",
+      "breakpoints": true
     }
   ]
 }

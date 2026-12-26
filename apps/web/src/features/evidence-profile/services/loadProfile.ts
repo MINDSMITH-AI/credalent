@@ -215,7 +215,8 @@ export async function loadProfile(
       cvView(
         { ...status, cvReceived: applicant.cvReceived, held: applicant.held },
         { jobId: job, rubricApproved },
-        seesFiles,
+        // A closed job's candidates are not read or assessed again (AIV-P1-725); the server refuses it too.
+        seesFiles && found.stage !== 'closed',
       );
     // Asked only when the page would say the CV is being assessed.
     const waits = viewOf(true)?.state === 'assessing' && (await evidenceQuotaReached(ctx));

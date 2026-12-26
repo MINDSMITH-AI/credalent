@@ -4,7 +4,13 @@ import { featureLock } from '@/server/features';
 import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import { invitationState, WorkspaceError, type Invitation, type WorkspaceContext } from '@credalent/workspaces';
+import {
+  JOB_SCOPED_ROLES,
+  invitationState,
+  WorkspaceError,
+  type Invitation,
+  type WorkspaceContext,
+} from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
@@ -14,6 +20,7 @@ import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
 import { getAudit } from '@/server/operator';
+import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import { inviteQuery } from '../domain/accept.ts';
 import {
@@ -98,6 +105,8 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
       note: 'membership_ended',
       after: { grantId },
     });
+  // Their own Microsoft Teams connection to this workspace goes too (AIV-P1-198).
+  await getTeams().endTeamsConnection(ctx, userId, 'membership_ended');
   await getWorkspaces().removeMember(ctx, userId);
 }
 
@@ -259,8 +268,15 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changeRole opens its own transaction (it locks the members and re-checks the admin), so it runs after the
     // authorised context has closed, never holding a second connection inside it.
     // shortcut: a suspension landing between the two is not re-checked; give changeRole a ctx form when it next changes.
-    if (result?.value && 'actorUserId' in result.value && input.intent === 'role')
-      await workspaces.changeRole({ ...result.value, targetUserId: input.userId, role: input.role });
+    // shortcut: nor is the Teams connection's end in changeRole's transaction: should it fail, the admin sees "failed", and
+    // changing the role again ends it.
+    if (result?.value && 'actorUserId' in result.value && input.intent === 'role') {
+      const { userId, role } = input;
+      await workspaces.changeRole({ ...result.value, targetUserId: userId, role });
+      // Who no longer schedules interviews keeps no Microsoft Teams access here (AIV-P1-198), only once the change stands.
+      if (JOB_SCOPED_ROLES.includes(role))
+        await inActiveWorkspace((ctx) => getTeams().endTeamsConnection(ctx, userId, 'role_changed'));
+    }
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);

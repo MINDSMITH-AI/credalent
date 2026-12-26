@@ -262,6 +262,31 @@ describe('parseWebEnv Google sign-in settings (AIV-P0-928)', () => {
 
 const half = () => parseWebEnv({ ...valid, ...auth, AUTH_ENTRA_CANDIDATE_CLIENT_SECRET: 'candidate-secret' });
 
+describe('parseWebEnv Microsoft Teams settings (AIV-P1-198)', () => {
+  const teams = {
+    TEAMS_CLIENT_ID: '0190d4a2-0000-7000-8000-00000000c1d0',
+    TEAMS_CLIENT_SECRET: 'teams-secret-value',
+    TEAMS_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
+  };
+
+  it('all three or none: without them the app starts as before', () => {
+    expect(parseWebEnv({ ...valid, ...teams })).toMatchObject(teams);
+    expect(parseWebEnv(valid).TEAMS_CLIENT_ID).toBeUndefined();
+  });
+
+  it.each(Object.keys(teams))('without %s alone, startup names it and no value', (key) => {
+    const parse = () => parseWebEnv({ ...valid, ...teams, [key]: undefined });
+    expect(parse).toThrow(`missing or invalid: ${key}`);
+    expect(parse).not.toThrow('teams-secret-value');
+  });
+
+  it('a key that is not 32 bytes in base64 is refused', () => {
+    expect(() => parseWebEnv({ ...valid, ...teams, TEAMS_TOKEN_ENCRYPTION_KEY: 'short' })).toThrow(
+      'missing or invalid: TEAMS_TOKEN_ENCRYPTION_KEY',
+    );
+  });
+});
+
 describe('parseWebEnv candidate sign-in settings (AIV-P0-011)', () => {
   it('uses the same tenant and session secret with the candidate app registration', () => {
     const parsed = parseWebEnv({ ...valid, ...auth, ...candidate });

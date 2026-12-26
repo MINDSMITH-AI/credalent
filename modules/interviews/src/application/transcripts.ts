@@ -17,8 +17,20 @@ import { draftOpen, scorecardHolder, type Ports } from './interviews.ts';
 /** The transcripts store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type TranscriptStore = {
   insert(transcript: Transcript, lines: readonly TranscriptLine[]): Promise<void>;
-  /** The interview's newest transcript. */
-  latest(workspaceId: string, interviewId: string): Promise<Transcript | null>;
+  /**
+   * Stores a fetched transcript (AIV-P2-100), each line with its speaker's number while roles are unknown; one already
+   * stored under its `externalId` stays as it is.
+   */
+  insertFetched(transcript: Transcript, lines: readonly (TranscriptLine & { speaker: number | null })[]): Promise<void>;
+  /** The numbered speakers with their first words, in order; none once the candidate was named. */
+  speakers(workspaceId: string, transcriptId: string): Promise<{ speaker: number; says: string }[]>;
+  /**
+   * Makes `speaker` the candidate and every other numbered one the interviewer, as the upload's choice does; false, and
+   * nothing changed, when the transcript has no such number.
+   */
+  nameCandidate(workspaceId: string, transcriptId: string, speaker: number): Promise<boolean>;
+  /** The interview's newest transcript, of one source if given. */
+  latest(workspaceId: string, interviewId: string, source?: Transcript['source']): Promise<Transcript | null>;
   find(workspaceId: string, transcriptId: string): Promise<Transcript | null>;
   /** The transcript's lines in order; none once purged. */
   lines(workspaceId: string, transcriptId: string): Promise<TranscriptLine[]>;
@@ -72,6 +84,7 @@ export function transcriptUseCases(ports: TranscriptPorts) {
         workspaceId: ctx.workspaceId,
         interviewId,
         source: 'upload',
+        externalId: null,
         createdBy: ctx.userId,
         createdAt: at,
         purgeAfter: purgeAfter(at),

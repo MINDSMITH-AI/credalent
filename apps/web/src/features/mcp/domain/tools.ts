@@ -10,6 +10,8 @@ import { noWorkspaceText } from './firstRun';
 // carries only what ADR-021 point 1 allows to leave UAE North. Input schemas are strict: an argument a tool does not
 // name, a `workspaceId` above all, is refused, never ignored (AIV-P1-245); the workspace is the member's active one.
 
+type T = Awaited<ReturnType<typeof getTranslations>>;
+
 /** The assistant that holds the grant, as telemetry and the audit name it. */
 export type McpClient = ListedValue<'credalent.mcp.client'>;
 
@@ -28,6 +30,24 @@ export function clientOf(clientId: string): McpClient {
   return Object.entries(HOSTS).find(([name]) => host === name || host.endsWith(`.${name}`))?.[1] ?? 'other';
 }
 
+/** "Claude", or "your assistant" for one whose client Credalent cannot name. */
+export const clientLabel = (t: T, client: McpClient): string =>
+  client === 'other' ? t('mcp.confirm.otherClient') : client;
+
+/** The reason a change its person confirmed in Credalent is audited with (AIV-P1-548). */
+export const confirmedInCredalent = (t: T, client: McpClient): string =>
+  t('mcp.confirm.auditReason', { client: clientLabel(t, client) });
+
+/**
+ * One line: no line breaks, control or invisible characters. What the assistant typed is shown beside Credalent's own
+ * words where a person confirms (AIV-P1-548), so it can never add a line of its own there.
+ */
+export const oneLine = (value: string): string =>
+  value
+    .replace(/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029\u2800]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /**
  * Text from a candidate's own files (a display name, a source label) as it may reach a chat: one line, no control
  * characters or markup, bounded. It is data the assistant shows, never an instruction (ADR-021 point 1; the connector's
@@ -35,14 +55,13 @@ export function clientOf(clientId: string): McpClient {
  * newlines, links and markup to hide them in.
  */
 export const untrusted = (value: string, max = 80): string => {
-  const clean = value
-    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
-    // Markup marks: a heading, bold, a link or an image, a quote or a table.
-    .replace(/[<>`[\]{}|\\*#~()]/g, '')
-    // Italics: a space, not nothing, so a repository's name stays readable (llm_eval_harness).
-    .replace(/_/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const clean = oneLine(
+    value
+      // Markup marks: a heading, bold, a link or an image, a quote or a table.
+      .replace(/[<>`[\]{}|\\*#~()]/g, '')
+      // Italics: a space, not nothing, so a repository's name stays readable (llm_eval_harness).
+      .replace(/_/g, ' '),
+  );
   const chars = [...clean];
   return chars.length > max ? `${chars.slice(0, max - 1).join('')}…` : clean;
 };
@@ -60,7 +79,6 @@ export const whoamiOutput = z.object({
 
 // The read tools (AIV-P1-229). `summary` is the text content, what a host that shows text only shows (`mcpTool`); the
 // whole object is the structured content.
-type T = Awaited<ReturnType<typeof getTranslations>>;
 const summary = z.string();
 const joined = (...parts: (string | null)[]) => parts.filter(Boolean).join(' · ');
 

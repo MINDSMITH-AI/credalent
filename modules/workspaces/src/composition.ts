@@ -90,7 +90,7 @@ export function createWorkspaces(
       ...(jobOpen && { jobOpen }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
-    ...settingsUseCases({ storeFor, authorize: context.authorize }),
+    ...settingsUseCases({ storeFor, authorize: context.authorize, now }),
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
     ...statusUseCases({ inWorkspace, now }),
@@ -168,6 +168,7 @@ export function createAiBudgetConsole(db: Db, audit: AuditContract): AiBudgetCon
 }
 
 export { endTrialAsSystem };
+export { workspacesErasure as personErasure } from './infrastructure/erasure.ts';
 
 /**
  * True when the workspace takes new work, read as the system in its own scoped transaction: the candidate upload portal

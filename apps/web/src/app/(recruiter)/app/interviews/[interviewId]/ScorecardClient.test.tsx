@@ -743,6 +743,7 @@ const PROPOSALS = [
 const summary = (status: 'proposed' | 'filled') => ({
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
   canRateAi: false,
+  teams: null,
   summary: { summaryId: 's-1', status, unusual: false, proposals: status === 'proposed' ? PROPOSALS : [], rated: [] },
 });
 const noteOf = (name: string) =>

@@ -1,7 +1,7 @@
 // The only public surface of @credalent/interviews (ADR-002).
 import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type {
   CreateInterviewInput,
@@ -29,6 +29,7 @@ import type {
   AssistResult,
   LibraryTaskView,
   LiveTaskView,
+  OwnCodeFile,
   RevealedTask,
   SentTask,
   SaveToLibraryInput,
@@ -42,6 +43,8 @@ import type { StoredGuide } from '../application/guide.ts';
 import type { SubmitScorecardInput, SubmittedScorecard } from '../application/submit.ts';
 import type { GuideStatus } from '../domain/guide.ts';
 import type { MeetingSummaryView, ScorePreview } from '../application/summary.ts';
+import type { AllowOutcome, ConnectOutcome, MeetingAttempt } from '../application/teams.ts';
+import type { TeamsTranscriptView } from '../application/teamsTranscripts.ts';
 import type { TranscriptView } from '../application/transcripts.ts';
 import type { Clash, InterviewView } from '../domain/interview.ts';
 import type { RoundPlan } from '../domain/roundPlan.ts';
@@ -77,6 +80,7 @@ export type {
   AssistResult,
   LibraryTaskView,
   LiveTaskView,
+  OwnCodeFile,
   RevealedTask,
   SentTask,
   SaveToLibraryInput,
@@ -114,6 +118,10 @@ export {
   type RoundPlan,
 } from '../domain/roundPlan.ts';
 export type { MeetingSummaryView, ScorePreview } from '../application/summary.ts';
+export type { AllowOutcome, ConnectOutcome, MeetingAttempt } from '../application/teams.ts';
+export type { TeamsTranscriptView } from '../application/teamsTranscripts.ts';
+export { plainText, stripTags, toMs, VOICE_TAG, vttToCues, type Cue } from '../domain/cues.ts';
+export { CONNECT_MINUTES } from '../domain/teams.ts';
 export type { TranscriptView } from '../application/transcripts.ts';
 export {
   clock,
@@ -200,6 +208,17 @@ export const MeetingSummarySubmittedV1 = {
   type: 'MeetingSummarySubmitted.v1',
   payload: summaryEvent,
 } satisfies EventDefinition<z.infer<typeof summaryEvent>>;
+
+const fetchRequest = z.strictObject({ interviewId: z.uuid() });
+
+/**
+ * A Teams transcript to fetch (AIV-P2-100), consumed by this module's worker job.
+ * Ids only: the join link and everything Graph answers stay out of events (AGENTS.md 1.2, 3.1).
+ */
+export const TeamsTranscriptRequestedV1 = {
+  type: 'TeamsTranscriptRequested.v1',
+  payload: fetchRequest,
+} satisfies EventDefinition<z.infer<typeof fetchRequest>>;
 
 /**
  * The candidate's side of a time offer (AIV-P1-312), built by `createTimePicks`. No session: the link's token is the only
@@ -412,6 +431,12 @@ export interface InterviewsContract {
    * reaches (a job-scoped member: granted ones). Who as `revealLiveTask`.
    */
   listTaskLibrary(ctx: WorkspaceContext, interviewId: string): Promise<LibraryTaskView[]>;
+  /**
+   * The lines of the candidate's own files the evidence cites for the interview's competencies (AIV-P2-103), at most 200
+   * each, from repositories credited to them, with the question to ask. Send one with source `explain_own_code`; an
+   * evidence item that is not in this list is `task_not_found`. Who as `revealLiveTask`.
+   */
+  listOwnCode(ctx: WorkspaceContext, interviewId: string): Promise<OwnCodeFile[]>;
   /** Saves the guide's task on a competency of the interview to the library, with the preview's title, policy and minutes. */
   saveTaskToLibrary(ctx: WorkspaceContext, interviewId: string, input: SaveToLibraryInput): Promise<{ taskId: string }>;
   /** "Give 10 more minutes": the time box and the link move on together. `task_closed` once it takes no answers. */
@@ -480,8 +505,8 @@ export interface InterviewsContract {
   /**
    * What `scheduleInterview` would say about a time and interviewer, writing nothing (AIV-P1-236): for a stored
    * interview, or for a job's interview not created yet (choosing a candidate with a time, AIV-P1-247). The same rule
-   * and the same refusals, plus `job_not_found` for a job the context cannot see; `clashes` are the interviewer's
-   * other interviews within the hour.
+   * and the same refusals, plus `job_not_found` for a job the context cannot see; `clashes` are the other
+   * interviews within the hour, of the interviewer and the `panel`.
    */
   checkSchedule(
     ctx: WorkspaceContext,
@@ -590,7 +615,12 @@ export interface InterviewsContract {
    * `storeTranscript` (never a recruiter). Throws `InterviewError` `transcript_not_found`, `transcript_purged`
    * ("Transcript deleted after 30 days"), and those of `submitMeetingSummary` but the text's.
    */
-  submitTranscriptSummary(ctx: WorkspaceContext, interviewId: string): Promise<{ summaryId: string }>;
+  submitTranscriptSummary(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    /** The one fetched from Teams, whatever was uploaded since (AIV-P2-100). */
+    source?: 'teams',
+  ): Promise<{ summaryId: string }>;
   /**
    * The interview's newest meeting summary for who may act on it (as `submitMeetingSummary`), while its scorecard is
    * open (null otherwise): its status, "Unusual content in this summary", one proposal per competency the interview
@@ -650,3 +680,70 @@ export interface InterviewsContract {
    */
   purgeSyntheticInterviews(ctx: WorkspaceContext): Promise<void>;
 }
+
+/**
+ * A member's own Microsoft Teams (AIV-P1-198, ADR-020), for admins and recruiters (`ForbiddenError` otherwise). Built by
+ * `createTeamsConnections`. The commands that ask Microsoft take the app's workspace steps, so no transaction is open
+ * meanwhile. No answer, error or log carries a token, a code, the state or a join link, but the join link to its caller.
+ */
+export type TeamsConnections = {
+  /** Whether the app has its Microsoft settings; without them nothing can be connected or created. */
+  available: boolean;
+  /** The member's connection in this workspace, or null. */
+  getTeamsConnection(ctx: WorkspaceContext): Promise<{ organisation: string | null } | null>;
+  /**
+   * Where "Connect Microsoft Teams" sends the browser, and the PKCE verifier that browser alone keeps until it returns
+   * (`CONNECT_MINUTES`); null when not `available`.
+   */
+  startTeamsConnect(ctx: WorkspaceContext): Promise<{ url: string; verifier: string } | null>;
+  /**
+   * Microsoft's answer to the browser that started it: `connected` (stored sealed, audited `teams.connected`),
+   * `admin_consent` (the organisation's admin must approve the app first), `expired` (not this member, workspace or
+   * browser, or too late) or `failed`; nothing is stored but on `connected`.
+   */
+  finishTeamsConnect(
+    inWorkspace: InWorkspace,
+    answer: {
+      state: string;
+      verifier: string;
+      code?: string | undefined;
+      error?: string | undefined;
+      description?: string | undefined;
+    },
+  ): Promise<ConnectOutcome>;
+  /**
+   * "Allow Teams transcripts" (AIV-P2-100), admins only (`workspace.settings`): where the Microsoft 365 admin approves
+   * Credalent's app for their organisation, and the browser's verifier, as `startTeamsConnect`.
+   */
+  startTranscriptConsent(ctx: WorkspaceContext): Promise<{ url: string; verifier: string } | null>;
+  /** Microsoft's answer: `allowed` (the tenant is stored on the workspace, audited), `refused` or `expired`. */
+  finishTranscriptConsent(
+    ctx: WorkspaceContext,
+    answer: { state: string; verifier: string; tenantId?: string | undefined; error?: string | undefined },
+  ): Promise<AllowOutcome>;
+  /**
+   * "Get the Teams transcript" (AIV-P2-100): asks the worker to fetch it, for who holds the scorecard (`ForbiddenError`
+   * otherwise). Throws `interview_not_held` before the call or without a Teams link, `no_transcription_consent`, and as
+   * `storeTranscript` for a closed scorecard.
+   */
+  requestTeamsTranscript(ctx: WorkspaceContext, interviewId: string): Promise<void>;
+  /** After "End interview and review": the same, fifteen minutes later, once; nothing where it could not come. */
+  followTeamsTranscript(ctx: WorkspaceContext, interviewId: string): Promise<void>;
+  /** Where the fetch stands; null for who does not hold the scorecard, and where there is no Teams call to fetch. */
+  getTeamsTranscript(ctx: WorkspaceContext, interviewId: string): Promise<TeamsTranscriptView | null>;
+  /** Says which numbered speaker is the candidate; throws `transcript_not_found` for a number it does not have. */
+  nameTranscriptCandidate(ctx: WorkspaceContext, interviewId: string, speaker: number): Promise<void>;
+  /** Deletes the member's connection, audited `teams.disconnected`; the meetings it created stay. */
+  disconnectTeams(ctx: WorkspaceContext): Promise<void>;
+  /** The same for a member who leaves the workspace or whose new role schedules nothing, by the caller who authorised that. */
+  endTeamsConnection(ctx: WorkspaceContext, userId: string, reason: 'membership_ended' | 'role_changed'): Promise<void>;
+  /**
+   * The Teams meeting of a video round about to be scheduled, in the scheduling member's own calendar with nobody invited:
+   * its `joinUrl`, or why there is none (`reconnect`: no connection, or Microsoft ended it, which deletes it). Neither
+   * for a clash not kept, or an interview that is no video call: `scheduleInterview` then answers. Throws as it does.
+   */
+  createTeamsMeeting(
+    inWorkspace: InWorkspace,
+    slot: Pick<ScheduleInterviewInput, 'interviewId' | 'scheduledAt' | 'interviewerUserId' | 'panel' | 'keepClashes'>,
+  ): Promise<MeetingAttempt>;
+};

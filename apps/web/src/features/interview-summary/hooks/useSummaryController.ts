@@ -1,14 +1,17 @@
-import { summaryTextSchema, type ScorecardDraft } from '@credalent/interviews';
+import { summaryTextSchema, type Cue, type ScorecardDraft } from '@credalent/interviews';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
 import { usePolling } from '@/features/polling';
 import { errorKey, includedByDefault, type SummaryErrorKey, type SummaryPanel } from '../domain/summary.ts';
-import { speakersOf, toTranscriptLines, type Cue } from '../domain/transcript.ts';
+import { speakersOf, toTranscriptLines } from '../domain/transcript.ts';
 import { readTranscript } from '../services/readTranscript.ts';
 import {
+  analyseTranscript,
   declineSummary,
+  fetchTranscript,
   fillScorecard,
   keepTranscript,
+  nameCandidate,
   refreshSummary,
   submitSummary,
 } from '../services/summaryActions.ts';
@@ -59,7 +62,7 @@ export function useSummaryController(
 
   // A failed poll is tried again on the next tick; the summary is stored either way.
   usePolling(
-    status === 'analysing',
+    status === 'analysing' || panel.teams?.status === 'waiting',
     async () => {
       const outcome = await refreshSummary(interviewId);
       if (outcome && 'panel' in outcome) setPanel(outcome.panel);
@@ -118,6 +121,10 @@ export function useSummaryController(
       setCues(null);
       setKept(true);
     },
+    /** "Get the Teams transcript" (AIV-P2-100): the worker fetches it, and the poll above brings the answer. */
+    onFetch: () => void act(() => fetchTranscript(interviewId)),
+    onSpeaker: (speaker: number) => void act(() => nameCandidate({ interviewId, speaker })),
+    onAnalyseTranscript: () => void act(() => analyseTranscript(interviewId)),
     onAnalyse: async () => {
       const checked = summaryTextSchema.safeParse(text);
       if (!checked.success) return setError(errorKey(checked.error.issues[0]?.message ?? ''));

@@ -6,10 +6,12 @@ import { INVITE_MESSAGE_MAX } from '@credalent/intake';
 import type { InviteView } from '../domain/invitation.ts';
 
 // AIV-P2-023: "Invite to this role": the shared preview-confirm card with the editable message. With email off, or no
-// address, the link and message are shown once to copy. Presentational.
+// address, the link and message are shown once to copy. AIV-P2-157: the message is drafted from their cited work, which
+// is listed under it. Presentational.
 
 export function InvitePreviewDialog({ view, jobTitle }: { view: InviteView; jobTitle: string }) {
   const t = useTranslations('invitations.invite');
+  const tCommon = useTranslations();
   const { preview, error, sent } = view;
   const link = preview?.channel === 'link';
   return (
@@ -59,6 +61,17 @@ export function InvitePreviewDialog({ view, jobTitle }: { view: InviteView; jobT
             <div className="flex flex-col gap-3">
               <p className="font-bold">{t(link ? 'notCreated' : 'notSent')}</p>
               {preview.replaces && <p>{t('replaces')}</p>}
+              {preview.draftFailed && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <p role="alert">{t('draftFailed')}</p>
+                  {/* Gone once the message was edited: drafting again would drop the edit. */}
+                  {view.message === preview.message && (
+                    <Button size="compact" onClick={() => void view.onRetry()}>
+                      {t('draftAgain')}
+                    </Button>
+                  )}
+                </div>
+              )}
               <Field label={t('message')}>
                 {(c) => (
                   <Textarea
@@ -70,6 +83,30 @@ export function InvitePreviewDialog({ view, jobTitle }: { view: InviteView; jobT
                   />
                 )}
               </Field>
+              {preview.sources.length > 0 && (
+                <div className="text-meta">
+                  <p>{t('draftedFrom')}</p>
+                  <ul className="list-disc ps-5">
+                    {preview.sources.map((source) => (
+                      <li key={source.id}>
+                        {source.href ? (
+                          <a
+                            href={source.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="underline underline-offset-2"
+                          >
+                            {source.text}
+                            <span className="sr-only"> {tCommon('candidateProfile.newTab')}</span>
+                          </a>
+                        ) : (
+                          source.text
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
         </PreviewConfirmCard>

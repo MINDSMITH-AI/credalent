@@ -99,7 +99,11 @@
 .interview-calendar .calendar-half {
   border-color: transparent;
 }
-/* The artboard's red line with its dot, across today only. */
+/* The artboard's red line with its dot, across today only; behind the entries, so it never strikes out a name. The
+   library marks the layer's z-index !important. */
+.interview-calendar :has(> .calendar-now) {
+  z-index: 0 !important;
+}
 .interview-calendar .calendar-now-arrow {
   display: none;
 }

@@ -16,6 +16,7 @@ import {
 } from '@credalent/ui';
 import { AiFeedback, proposalSubjectId, type FeedbackTarget, type FeedbackView } from '@/features/ai-feedback';
 import type { SummaryErrorKey, SummaryPanel, SummaryProposal } from '../domain/summary.ts';
+import { TeamsTranscript } from './TeamsTranscript.tsx';
 
 // AIV-P1-115, AIV-P2-097: the "Meeting summary" panel at the foot of the interview scorecard's left column. A pasted
 // summary or an uploaded call transcript fills the scorecard draft, which the interviewer edits and submits: the one
@@ -59,6 +60,10 @@ export type MeetingSummaryView = {
   onCandidate: (speaker: string) => void;
   onKeep: () => void;
   onAnalyse: () => void;
+  /** The Teams transcript (AIV-P2-100): ask for it, say who the candidate is, or have it analysed. */
+  onFetch: () => void;
+  onSpeaker: (speaker: number) => void;
+  onAnalyseTranscript: () => void;
   onInclude: (competencyId: string, on: boolean) => void;
   onFill: () => Promise<void>;
   onDecline: () => void;
@@ -100,6 +105,16 @@ export function MeetingSummary({ view }: { view: MeetingSummaryView }) {
           <p role="alert" className="text-body text-err-text">
             {t(`interviewSummary.errors.${view.error}`)}
           </p>
+        )}
+        {view.panel.teams && (
+          <TeamsTranscript
+            view={view.panel.teams}
+            busy={view.busy}
+            canAnalyse={!waitingOnWorker && status !== 'proposed'}
+            onFetch={view.onFetch}
+            onSpeaker={view.onSpeaker}
+            onAnalyse={view.onAnalyseTranscript}
+          />
         )}
         {status === 'proposed' && summary ? (
           <Proposals view={view} proposals={summary.proposals} />

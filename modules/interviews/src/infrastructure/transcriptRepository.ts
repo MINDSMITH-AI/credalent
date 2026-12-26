@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, inArray, isNull, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
 import type { TranscriptStore } from '../application/transcripts.ts';
 import { candidateConsents, transcriptLines, transcripts } from './schema.ts';
 
@@ -20,11 +20,68 @@ export function transcriptStore(tx: Tx): TranscriptStore {
         })),
       );
     },
-    async latest(workspaceId, interviewId) {
+    async insertFetched(transcript, lines) {
+      const [stored] = await tx
+        .insert(transcripts)
+        .values(transcript)
+        .onConflictDoNothing()
+        .returning({ id: transcripts.id });
+      if (stored)
+        await tx.insert(transcriptLines).values(
+          lines.map((line, sequence) => ({
+            ...line,
+            transcriptId: transcript.id,
+            workspaceId: transcript.workspaceId,
+            sequence,
+          })),
+        );
+    },
+    async speakers(workspaceId, transcriptId) {
+      const first = tx
+        .selectDistinctOn([transcriptLines.speaker], { speaker: transcriptLines.speaker, says: transcriptLines.text })
+        .from(transcriptLines)
+        .where(
+          and(
+            eq(transcriptLines.workspaceId, workspaceId),
+            eq(transcriptLines.transcriptId, transcriptId),
+            isNotNull(transcriptLines.speaker),
+          ),
+        )
+        .orderBy(asc(transcriptLines.speaker), asc(transcriptLines.sequence));
+      return (await first).flatMap(({ speaker, says }) => (speaker === null ? [] : [{ speaker, says }]));
+    },
+    async nameCandidate(workspaceId, transcriptId, speaker) {
+      const numbered = and(
+        eq(transcriptLines.workspaceId, workspaceId),
+        eq(transcriptLines.transcriptId, transcriptId),
+        isNotNull(transcriptLines.speaker),
+      );
+      const [found] = await tx
+        .select({ speaker: transcriptLines.speaker })
+        .from(transcriptLines)
+        .where(and(numbered, eq(transcriptLines.speaker, speaker)))
+        .limit(1);
+      if (!found) return false;
+      await tx
+        .update(transcriptLines)
+        .set({
+          role: sql`case when ${transcriptLines.speaker} = ${speaker} then 'candidate' else 'interviewer' end`,
+          speaker: null,
+        })
+        .where(numbered);
+      return true;
+    },
+    async latest(workspaceId, interviewId, source) {
       const [row] = await tx
         .select()
         .from(transcripts)
-        .where(and(eq(transcripts.workspaceId, workspaceId), eq(transcripts.interviewId, interviewId)))
+        .where(
+          and(
+            eq(transcripts.workspaceId, workspaceId),
+            eq(transcripts.interviewId, interviewId),
+            source && eq(transcripts.source, source),
+          ),
+        )
         .orderBy(desc(transcripts.createdAt), desc(transcripts.id))
         .limit(1);
       return row ?? null;

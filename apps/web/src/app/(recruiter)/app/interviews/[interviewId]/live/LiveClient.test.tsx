@@ -11,6 +11,8 @@ import { LiveClient } from './LiveClient.tsx';
 // AIV-P1-196: the live interview page over the scorecard's own draft, the server action and the router faked. Daniel
 // Novak's Round 1 on Senior AI Engineer (synthetic cast, personas.md).
 const fake = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn(), refresh: vi.fn(), preview: vi.fn() }));
+const follow = vi.hoisted(() => vi.fn(async (_interviewId: unknown) => {}));
+vi.mock('@/features/interview-summary/services/summaryActions.ts', () => ({ followTranscript: follow }));
 vi.mock('@/features/scorecard/services/saveDraft.ts', () => ({ saveScorecardDraft: fake.save }));
 vi.mock('@/features/scorecard/services/submitScorecard.ts', () => ({ submitScorecard: vi.fn() }));
 vi.mock('@/features/scorecard/services/previewEffect.ts', () => ({ previewScorecardRatings: fake.preview }));
@@ -160,6 +162,19 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
     expect(sent.draft.competencies[0]?.rating).toBe('clearly_shown');
     saving.resolve(true);
     await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/interviews/${data().interviewId}`));
+  });
+
+  it("ending a Teams call has its transcript follow; another tool's does not (AIV-P2-100)", async () => {
+    show({ meetingUrl: 'https://meet.google.com/abc-defg-hij', meetingTool: 'meet' });
+    await userEvent.click(screen.getByRole('button', { name: 'End interview and review' }));
+    expect(follow).not.toHaveBeenCalled();
+    cleanup();
+    show({ meetingUrl: 'https://teams.microsoft.com/l/meetup-join/19%3a0/0', meetingTool: 'teams' });
+    // A failure never keeps the interviewer on the page.
+    follow.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'End interview and review' }));
+    expect(follow).toHaveBeenCalledExactlyOnceWith(data().interviewId);
+    await waitFor(() => expect(fake.push).toHaveBeenCalled());
   });
 
   it('saves a change made while the ending save ran before it leaves', async () => {

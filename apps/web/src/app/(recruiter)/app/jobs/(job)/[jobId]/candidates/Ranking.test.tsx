@@ -126,7 +126,7 @@ const six = [
   scoredRow(1, 'Sara Al Qahtani', 68, 84, []),
   unscored(2, { state: 'reading', retry: null }, 'cv-a.pdf'),
   unscored(3, { state: 'unreadable', retry: null }, 'cv-b.pdf'),
-  unscored(4, { state: 'failed', retry: { kind: 'cv', sourceId: SOURCE } }, 'cv-c.pdf'),
+  unscored(4, { state: 'failed', retry: { kind: 'cv', sourceId: SOURCE, jobId: JOB } }, 'cv-c.pdf'),
   unscored(5, { state: 'waiting', retry: null }, 'cv-d.pdf'),
   unscored(6, { state: 'assessing', retry: null }, 'cv-f.pdf'),
 ];
@@ -1015,6 +1015,73 @@ const drafted = ({ candidateId }: { candidateId: string }) =>
     },
   });
 
+const barWords = () =>
+  within(bar())
+    .getAllByRole('button')
+    .map((button) => [button.getAttribute('aria-label') ?? button.textContent, button.textContent]);
+const showBar = (people = 12) =>
+  render(
+    <IntlProvider {...intl}>
+      <Ranking
+        canSendEvidence
+        followUpPolicy={POLICY}
+        jobId={JOB}
+        jobTitle="Senior AI Engineer"
+        awaitingRubric={false}
+        rows={Array.from({ length: people }, (_, i) =>
+          scoredRow(i + 1, `Candidate ${i + 1}`, 60 - i, 80, ['Test data']),
+        )}
+        bulkActions={['chooseForInterview', 'addToPack', 'requestEvidence', 'message', 'compare']}
+      />
+    </IntlProvider>,
+  );
+
+describe('Scenario: A crowded bulk bar fits (AIV-P1-724)', () => {
+  it('each action shows a short word its full accessible name contains, and a disabled one keeps its reason', async () => {
+    showBar();
+    await pick('Candidate 1');
+    expect(barWords()).toEqual([
+      ['Choose for interview', 'Interview'],
+      ['Add to decision pack', 'Pack'],
+      ['Request evidence', 'Evidence'],
+      ['Message', 'Message'],
+      ['Choose 2 or more to compare', '2 or more to compare'],
+      ['Select all 12 matching', 'All 12'],
+      ['Clear selection', ''],
+    ]);
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 12 matching' }));
+    expect(barWords()).toEqual([
+      ['Choose for interview', 'Interview'],
+      ['Add to decision pack', 'Pack'],
+      ['Request evidence from up to 10 at a time', 'Evidence from up to 10'],
+      ['Message', 'Message'],
+      ['Compare up to 10 at a time', 'Compare up to 10'],
+      ['Clear selection', ''],
+    ]);
+    for (const [name = '', shown = ''] of barWords()) expect(name.toLowerCase()).toContain(shown?.toLowerCase());
+  });
+
+  it('past fifty selected, "Message" is disabled and its short words give the limit', async () => {
+    showBar(51);
+    await pick('Candidate 1');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 51 matching' }));
+    const message = within(bar()).getByRole<HTMLButtonElement>('button', { name: 'Message up to 50 at a time' });
+    expect(message.textContent).toBe('Message up to 50');
+    expect(message.disabled).toBe(true);
+  });
+
+  it('"Clear selection" says so in a tooltip on keyboard focus, its icon hidden', async () => {
+    showBar();
+    await pick('Candidate 1');
+    const clear = within(bar()).getByRole('button', { name: 'Clear selection' });
+    expect(clear.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    within(bar()).getByRole('button', { name: 'Select all 12 matching' }).focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(clear);
+    expect((await screen.findByRole('tooltip')).textContent).toBe('Clear selection');
+  });
+});
+
 describe('Scenario: Request evidence previews first (AIV-P1-036)', () => {
   // SAFETY: mutation check: called onSend from the bar’s onPreview -> this test failed (sent before the confirm)
   it('three selected open "Preview: evidence requests to 3 people", "Not sent yet"; only "Send 3 requests" sends', async () => {
@@ -1548,7 +1615,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     fake.retry.mockResolvedValueOnce({ ok: true });
     showRanking(six);
     await userEvent.click(screen.getByRole('button', { name: 'Try again for Name not read yet, cv-c.pdf' }));
-    expect(fake.retry).toHaveBeenCalledWith({ kind: 'cv', sourceId: SOURCE });
+    expect(fake.retry).toHaveBeenCalledWith({ kind: 'cv', sourceId: SOURCE, jobId: JOB });
     expect(fake.refresh).toHaveBeenCalled();
   });
 

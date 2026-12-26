@@ -110,12 +110,14 @@ it('these open short transactions and call outside between them', () => {
     'candidates.erasure.intake',
     'candidates.erasure.interviews',
     'candidates.erasure.notifications',
+    'candidates.erasure.workspaces',
     'evidence.code-reading',
     'evidence.cv.parse',
     'evidence.file_clean.cvs',
     'evidence.mapping',
     'evidence.repository.read',
     'evidence.search.index',
+    'interviews.teams.transcript',
     'notifications.send',
   ]);
 });

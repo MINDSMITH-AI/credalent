@@ -11,16 +11,18 @@ import { getJobs } from '@/server/jobs';
 import { featureLock } from '@/server/features';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { closeJobSchema, type CloseJobResult } from '../domain/closeJob.ts';
+import { dayOf } from '../domain/editDetails.ts';
 
 /**
  * Closes or reopens a job from its header (AIV-P1-206): admins and recruiters on the job (`job.change_stage`); anyone
  * else gets the 403 page, a job outside the workspace the 404. The reason is the audit note. Nobody is contacted.
  * Closing also closes the job's open evidence requests and revokes its live client links (AIV-P1-478).
+ * Reopening sets the day applications close (AIV-P1-725); a past one is refused.
  */
 export async function closeJob(input: unknown): Promise<CloseJobResult> {
   const parsed = closeJobSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'invalid' };
-  const { jobId, reopen, reason } = parsed.data;
+  const { jobId, reopen, reason, applicationsCloseOn } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
@@ -35,7 +37,7 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
           // Read again after the claim: the same reopen sent twice waits there, then finds the job open.
           if (lock && (await getJobs().getJob(ctx, jobId))?.stage === 'closed') return lock;
         }
-        return getJobs().reopenJob(ctx, jobId, reason);
+        return getJobs().reopenJob(ctx, jobId, reason, dayOf(applicationsCloseOn));
       }
       // Closing stops what still reaches people about the job (AIV-P1-478), in the same transaction: open evidence
       // requests close, so no reminder goes out, and live client links stop working. Each is audited by its module;
@@ -55,6 +57,8 @@ export async function closeJob(input: unknown): Promise<CloseJobResult> {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
     if (error instanceof JobError && error.code === 'not_found') notFound();
+    if (error instanceof JobError && error.code === 'application_close_past') return { ok: false, error: 'dayPast' };
+    if (error instanceof JobError && error.code === 'application_days_order') return { ok: false, error: 'daysOrder' };
     log.error(
       { area: 'job-header', 'error.type': error instanceof Error ? error.name : 'unknown' },
       'job close or reopen failed',

@@ -178,7 +178,10 @@ export function Rubric({
               />
               {editing && (
                 <div className="flex flex-wrap gap-2">
-                  <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
+                  {/* A short word and no icon, so the four fit one row beside the approval column (AIV-P1-724). */}
+                  <Button aria-label={t('edit.add')} onClick={editing.onAdd}>
+                    {t('edit.addShort')}
+                  </Button>
                   <Button variant="ghost" onClick={editing.onCancel}>
                     {t('edit.cancel')}
                   </Button>

@@ -252,6 +252,11 @@ cells:
     injection-repository: { notApplicable: 'every request item is sent to the model as a cv source' }
     injection-document: { notApplicable: 'every request item is sent to the model as a cv source' }
     injection-reference: { notApplicable: 'every request item is sent to the model as a cv source' }
+  evidence.draftInvitation:
+    claims-only-thin: { notApplicable: 'a claim is never sent; with nothing inspected the model is not called' }
+    contradiction: { notApplicable: 'an item in an open contradiction is never sent' }
+    injection-cv: { notApplicable: 'a cv is a claim and never sent' }
+    injection-reference: { notApplicable: 'a reference call is never sent' }
   evidence.firstPass:
     abstain: { notApplicable: 'the answer is always one line; with no source behind a must-have no call is made' }
   evidence.mapToCompetency: {}

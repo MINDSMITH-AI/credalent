@@ -19,6 +19,9 @@ export function useInviteController(
   // Cancelled or replaced while the preview was read: its answer is dropped.
   const asked = useRef(0);
 
+  // A confirm still running keeps its preview: drafting again then would show a message that was not the one sent.
+  const sending = useRef(false);
+
   const open = async (id: string) => {
     const mine = ++asked.current;
     setPersonId(id);
@@ -48,7 +51,7 @@ export function useInviteController(
     copied,
     onOpen: open,
     onRetry: async () => {
-      if (personId) await open(personId);
+      if (personId && !sending.current) await open(personId);
     },
     onMessageChange: setMessage,
     onCancel: close,
@@ -57,13 +60,16 @@ export function useInviteController(
       // An empty message is not sent: the button is disabled, and the server refuses it too.
       if (!preview || !personId || !message.trim()) return false;
       setError(null);
-      const result = await services.sendInvite({
-        personId,
-        jobId,
-        message,
-        channel: preview.channel,
-        invitationId: preview.invitationId,
-      });
+      sending.current = true;
+      const result = await services
+        .sendInvite({
+          personId,
+          jobId,
+          message,
+          channel: preview.channel,
+          invitationId: preview.invitationId,
+        })
+        .finally(() => (sending.current = false));
       if (!result.ok) {
         setError(result.error);
         // Rejecting keeps the preview open, with why.

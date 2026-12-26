@@ -17,10 +17,11 @@ import type { WorkspaceStore } from './workspaces.ts';
 export type SettingsPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
+  now(): Date;
 };
 
 /** Workspace settings (AIV-P1-051): read at call time, so a change applies going forward only. */
-export function settingsUseCases<Tx>({ storeFor, authorize }: SettingsPorts<Tx>) {
+export function settingsUseCases<Tx>({ storeFor, authorize, now }: SettingsPorts<Tx>) {
   /** One reasoned, audited key (work week, time zone): locks so `before` is true; the caller authorises and validates. */
   async function setOne<K extends 'workWeek' | 'timeZone'>(
     ctx: WorkspaceContext<Tx>,
@@ -104,6 +105,26 @@ export function settingsUseCases<Tx>({ storeFor, authorize }: SettingsPorts<Tx>)
       await authorize(ctx, 'workspace.settings');
       const { workWeek, reason } = parseWorkWeekChange(change);
       return setOne(ctx, 'workWeek', workWeek, reason);
+    },
+
+    /**
+     * Admins only (AIV-P2-100). Keeps the Microsoft tenant whose admin approved Credalent's app for Teams transcripts, and
+     * when. Audits `workspace.teams_transcripts_allowed` with the tenant's opaque id, last; allowed again, it is renewed.
+     */
+    async allowTeamsTranscripts(ctx: WorkspaceContext<Tx>, tenantId: string): Promise<WorkspaceSettings> {
+      await authorize(ctx, 'workspace.settings');
+      const store = storeFor(ctx.tx);
+      await store.lockWorkspace(ctx.workspaceId);
+      const current = withDefaults(await store.readSettings(ctx.workspaceId));
+      const teamsTranscripts = { tenantId, allowedAt: now().toISOString() };
+      const next: WorkspaceSettings = { ...current, teamsTranscripts };
+      await store.writeSettings(ctx.workspaceId, next, ctx.userId);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'workspace.teams_transcripts_allowed',
+        subject: { type: 'workspace', id: ctx.workspaceId },
+        after: { tenantId },
+      });
+      return next;
     },
 
     /** Admins only (AIV-P1-353). Sets the zone every time in the workspace is shown in; same rules as `setWorkWeek`. */

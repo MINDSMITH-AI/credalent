@@ -28,13 +28,27 @@ import { createApprovedRubricReads, createJobs } from '@credalent/jobs/compositi
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P2-034 (pilot gate #148): "Every decision is traceable". One role is driven through the real contracts (add job,
 // approve rubric, assess, interview score change, decide, hire) and the job's audit trail is read back, oldest first.
 // Every rubric approval, score change, decision and hire must name a person, a time and a reason, and nothing may be
 // rejected without a person's recorded decision.
 // The trail is read through `listForJob`, as the job's CSV export reads it (AIV-P2-133, apps/web features/audit-trail).
+
+// The export's own composition root, for the connector scenario (AIV-P1-745): the app's server modules are these.
+const web = vi.hoisted(() => ({}) as Record<'db' | 'workspaces' | 'jobs' | 'assessment', unknown>);
+vi.mock('@/server/db', () => ({ getDb: () => web.db }));
+vi.mock('@/server/workspace', () => ({
+  getWorkspaces: () => web.workspaces,
+  workspaceTimeZone: async () => 'Asia/Dubai',
+}));
+vi.mock('@/server/jobs', () => ({ getJobs: () => web.jobs }));
+vi.mock('@/server/assessment', () => ({ getAssessment: () => web.assessment }));
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({ getUser: async (id: string) => ({ id, displayName: 'Ayesha Perera' }) }),
+}));
+vi.mock('@/server/features', () => ({ featureLock: async () => undefined }));
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -641,5 +655,180 @@ describe('Scenario: A closed job is locked (AIV-P1-478)', () => {
     await as(ZAID, w1, (ctx) =>
       intake.receiveApplication(ctx, { jobId, person: person('Rana Khoury'), source: 'careers_page' }),
     );
+  });
+});
+
+// AIV-P1-745 (ADR-021 point 5): "who looked at Sara from Claude" is answered by the export, the log holds ids only.
+/** The guard's entry, as `mcpTool` writes it (apps/web/src/server/mcp.ts). */
+const connectorUsed = (tool: string, subject: { type: 'job' | 'candidate'; id: string }, after = {}) =>
+  as(ZAID, w1, (ctx) =>
+    audit.record(
+      { tx: ctx.tx, workspaceId: w1, actor: { type: 'user', id: ZAID } },
+      { action: 'connector.tool_called', subject, after: { ...after, tool, client: 'Claude' } },
+    ),
+  );
+/** The file as the route downloads it, through the app's own service. */
+const connectorRows = async (id: string) => {
+  Object.assign(web, { db: app, workspaces, jobs, assessment });
+  const path = join(import.meta.dirname, '../../../apps/web/src/features/audit-trail/services/exportAuditTrail.ts');
+  const { exportAuditTrail } = await import(/* @vite-ignore */ path);
+  const file = (await as(ZAID, w1, (ctx) => exportAuditTrail(ctx, id, NOW))) as { csv: string };
+  return file.csv.split('\r\n').filter((line) => line.includes('Used from'));
+};
+
+describe('Scenario: Connector rows are on the job’s audit export and name the candidate like every other row', () => {
+  // SAFETY: mutation check: the export's `about` ignored a candidate subject -> this test failed (the row read as an id)
+  it('names the candidate at export, while the stored entries hold opaque ids only, and no other job lists them', async () => {
+    const other = await as(ZAID, w1, (ctx) =>
+      jobs.createJob(ctx, {
+        title: 'QA Automation Engineer',
+        jobType: 'ai_llm_engineering',
+        description: 'Synthetic.',
+        synthetic: true,
+      }),
+    );
+    await connectorUsed('get_ranking', { type: 'job', id: jobId }, { count: 3 });
+    await connectorUsed('get_candidate_evidence', { type: 'candidate', id: sara }, { jobId });
+
+    const [ranking, evidenceRow, ...more] = await connectorRows(jobId);
+    expect(more).toEqual([]);
+    for (const [row, about, tool] of [
+      [ranking, 'Job', 'Show a job’s ranking'],
+      [evidenceRow, 'Sara Al Qahtani', 'Show a candidate’s evidence'],
+    ]) {
+      expect(row).toContain('"2026-11-18 13:30:00"');
+      expect(row).toContain('"Ayesha Perera"');
+      expect(row).toContain(`"${about}"`);
+      expect(row).toContain(`"Used from Claude: ${tool}"`);
+    }
+    const stored = await admin.execute(
+      sql`select subject_id, note, before, after from audit.entry where action = 'connector.tool_called'`,
+    );
+    expect(stored).toHaveLength(2);
+    expect(JSON.stringify(stored)).not.toMatch(/Sara|Al Qahtani/);
+    expect(await connectorRows(other.id)).toEqual([]);
+  });
+});
+
+// AIV-P1-725: nothing about a closed job is edited and no candidate is read or assessed again until it is reopened.
+describe('Feature: A closed job is read-only until it is reopened (AIV-P1-725)', () => {
+  let closed: string;
+  let versionId: string;
+  let candidateId: string;
+  // The newest CV is the one with the highest (UUIDv7) id.
+  const failedCv = '0190d4a2-0000-7000-8000-000000000c51';
+  const parsedCv = '0190d4a2-0000-7000-8000-000000000c52';
+  const guide = {
+    successStatement: 'Ships it.',
+    competencies: [competency('LLM systems', 100, 'mandatory')],
+  };
+  // In an order that works one after another on an open job, which the last test runs.
+  const actions: [string, () => Promise<unknown>][] = [
+    [
+      'return the rubric',
+      () => as(HASSAN, w1, (ctx) => jobs.returnRubric(ctx, versionId, 'Synthetic: split the weights.')),
+    ],
+    ['save the rubric', () => as(ZAID, w1, (ctx) => jobs.saveRubric(ctx, closed, guide))],
+    ['submit the rubric', () => as(ZAID, w1, (ctx) => jobs.submitRubric(ctx, versionId))],
+    ['approve the rubric', () => as(ZAID, w1, (ctx) => jobs.approveRubric(ctx, versionId, 'Synthetic: agreed.'))],
+    ['change the hiring owner', () => as(ALEX, w1, (ctx) => jobs.changeHiringOwner(ctx, closed, ALEX))],
+    ['Re-read CV and links', () => as(ZAID, w1, (ctx) => evidence.rereadCv(ctx, candidateId, closed))],
+    ['Try again (CV read)', () => as(ZAID, w1, (ctx) => evidence.retryCvParse(ctx, failedCv, closed))],
+    ['Try again (mapping)', () => as(ZAID, w1, (ctx) => evidence.retryMapping(ctx, candidateId, closed))],
+    ['Re-assess', () => as(ZAID, w1, (ctx) => evidence.reassess(ctx, candidateId, closed))],
+  ];
+  /** Everything the actions could write or queue. */
+  const stored = async () => [
+    ...(await admin.execute(sql`select
+      (select count(*)::int from audit.entry) as audited,
+      (select count(*)::int from jobs.outbox) as jobs_queued,
+      (select count(*)::int from evidence.outbox) as evidence_queued,
+      (select json_agg(v order by v.id)::text from jobs.rubric_version v where v.job_id = ${closed}) as versions,
+      (select row_to_json(j)::text from jobs.job j where j.id = ${closed}) as job,
+      (select json_agg(c order by c.source_id)::text from evidence.cv_parse c) as parses,
+      (select json_agg(f)::text from evidence.mapping_failure f) as failures`)),
+  ];
+
+  beforeAll(async () => {
+    closed = (
+      await as(ZAID, w1, (ctx) =>
+        jobs.createJob(ctx, {
+          title: 'Senior AI Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Synthetic.',
+          synthetic: true,
+        }),
+      )
+    ).id;
+    await as(ALEX, w1, (ctx) => jobs.changeHiringOwner(ctx, closed, HASSAN));
+    versionId = (await as(ZAID, w1, (ctx) => jobs.saveRubric(ctx, closed, guide))).id;
+    await as(ZAID, w1, (ctx) => jobs.submitRubric(ctx, versionId));
+    candidateId = (
+      await as(ZAID, w1, (ctx) =>
+        intake.receiveApplication(ctx, { jobId: closed, person: person('Omar Haddad'), source: 'careers_page' }),
+      )
+    ).personId;
+    // An older CV that failed to read, a newer one that was read, and a mapping that failed for good.
+    for (const [id, state, at] of [
+      [failedCv, 'failed', '2026-11-16T09:00:00Z'],
+      [parsedCv, 'parsed', '2026-11-17T09:00:00Z'],
+    ] as const) {
+      await admin.execute(sql`insert into evidence.source
+        (id, workspace_id, candidate_id, kind, label, blob_file_id, captured_at, synthetic, created_at)
+        values (${id}, ${w1}, ${candidateId}, 'cv', 'CV', gen_random_uuid(), ${at}, true, ${at})`);
+      await admin.execute(sql`insert into evidence.cv_parse (workspace_id, source_id, candidate_id, status, requested_at)
+        values (${w1}, ${id}, ${candidateId}, ${state}, ${at})`);
+    }
+    await admin.execute(sql`insert into evidence.mapping_failure (workspace_id, candidate_id, job_id, failed_at)
+      values (${w1}, ${candidateId}, ${closed}, ${NOW.toISOString()})`);
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, closed, 'Synthetic: role filled.'));
+  });
+
+  // SAFETY: mutation check: removed assertJobOpen from cvParse.ts and from the rubric actions and changeHiringOwner in
+  // jobs.ts -> all nine rows of this test failed (each action went through)
+  it.each(actions)(
+    'Scenario: A closed job refuses "%s" on the server, and nothing is written or queued',
+    async (_, run) => {
+      const before = await stored();
+      await expect(run()).rejects.toMatchObject({
+        name: 'JobClosedError',
+        message: 'This job is closed. Reopen it to make changes.',
+      });
+      expect(await stored()).toEqual(before);
+    },
+  );
+
+  it('Scenario: A reopened job is open for changes again', async () => {
+    await as(ZAID, w1, (ctx) => jobs.reopenJob(ctx, closed, 'Synthetic: one more place.', '2027-01-31'));
+    for (const [, run] of actions) await run();
+    await as(ZAID, w1, (ctx) =>
+      jobs.updateJobDetails(ctx, closed, { title: 'Senior AI Engineer II', description: 'Synthetic.', location: null }),
+    );
+  });
+
+  it('Scenario: Decisions stay possible on a closed job: a decision and a hire are recorded', async () => {
+    const rubric = await withWorkspace(app, w1, (tx) => createApprovedRubricReads().approvedRubric(tx, w1, closed));
+    if (!rubric) throw new Error('No approved rubric');
+    const packId = await as(ZAID, w1, async (ctx) => {
+      await assessment.assessCandidate(ctx, {
+        candidateId,
+        jobId: closed,
+        rubric: { versionId: rubric.id, competencies: rubric.competencies },
+        evidence: [],
+      });
+      const pack = { reason: 'Shortlist', jobId: closed, name: 'Last place', members: [{ candidateId }] };
+      return (await decisions.createPack(ctx, pack)).packId;
+    });
+    await as(ZAID, w1, (ctx) => jobs.closeJob(ctx, closed, 'Synthetic: role filled.'));
+    await as(ZAID, w1, (ctx) =>
+      decisions.recordDecisions(ctx, {
+        packId,
+        decisions: [{ candidateId, decision: 'advance', note: 'Synthetic: strong work sample.' }],
+      }),
+    );
+    await as(ZAID, w1, (ctx) =>
+      decisions.recordHire(ctx, { packId, candidateId, reason: 'Synthetic: offer accepted.' }),
+    );
+    expect((await as(ZAID, w1, (ctx) => decisions.getPack(ctx, packId)))?.hires).toHaveLength(1);
   });
 });

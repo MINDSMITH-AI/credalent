@@ -150,6 +150,8 @@ export type LiveTaskNote = {
   disclosure: string;
   /** The AI helper's trail (AIV-P2-056), in order: each prompt, its reply, and when, in seconds from opening. */
   prompts: { seconds: number; prompt: string; reply: string }[];
+  /** The candidate's own lines they explained (AIV-P2-103): the evidence item that cites them and the attempt. */
+  ownCode?: { attemptId: string; itemId: string; path: string; startLine: number; endLine: number };
 };
 
 export type InterviewNoteEvidence = {
@@ -205,6 +207,15 @@ export const toInterviewNoteEvidence = (scorecard: {
               prompt: t.prompt,
               reply: t.reply,
             })),
+          ...(attempt.code && {
+            ownCode: {
+              attemptId: attempt.id,
+              itemId: attempt.code.itemId,
+              path: attempt.code.path,
+              startLine: attempt.code.startLine,
+              endLine: attempt.code.endLine,
+            },
+          }),
         },
       }),
     };
@@ -229,6 +240,12 @@ export function noteExcerpt({ note, liveTask }: { note: string; liveTask?: LiveT
     note,
     '',
     `Live task "${liveTask.title}", answered in ${minSec(liveTask.secondsTaken)}.`,
+    // The lines' place, never the code (AIV-P2-103).
+    ...(liveTask.ownCode
+      ? [
+          `About the candidate's own code: ${liveTask.ownCode.path}, lines ${liveTask.ownCode.startLine}–${liveTask.ownCode.endLine}.`,
+        ]
+      : []),
     allowed
       ? 'AI use allowed for this task. Using it is not a mark against the candidate.'
       : 'AI use: not allowed for this task.',

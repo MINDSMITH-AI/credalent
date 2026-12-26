@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  docxParagraphsToCues,
-  speakersOf,
-  stripTags,
-  toMs,
-  toTranscriptLines,
-  VOICE_TAG,
-  vttToCues,
-} from './transcript.ts';
+import { stripTags, toMs, VOICE_TAG, vttToCues } from '@credalent/interviews';
+import { docxParagraphsToCues, speakersOf, toTranscriptLines } from './transcript.ts';
 
 // AIV-P2-099: a transcript's timed lines and speaker roles, read in the browser. Synthetic cast only.
 

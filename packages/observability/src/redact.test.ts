@@ -162,6 +162,33 @@ describe('Scenario Outline: Personal data is redacted', () => {
     expect(JSON.stringify(span?.attributes)).not.toContain('/people');
   });
 
+  // SAFETY: mutation check: removed the originOnly call for client spans -> this test failed (Graph's address, and in it
+  // the join link, exported: AIV-P2-100)
+  it("AIV-P1-198: a Teams connect's answer and a Graph call leave no code, state, join link or calendar in a span or log", () => {
+    const callback = '/api/teams/callback?code=0.AXkA-code-value&state=eyJ3-state-value.c2ln';
+    const inbound = exportSpan(
+      {
+        'http.target': callback,
+        'http.url': `https://app.credalent.example${callback}`,
+        'url.query': 'code=code-value',
+      },
+      undefined,
+      `GET ${callback}`,
+      SpanKind.SERVER,
+    );
+    const graph = "https://graph.microsoft.com/v1.0/users/u1/onlineMeetings?$filter=JoinWebUrl eq 'https://join-value'";
+    const outbound = exportSpan(
+      { 'url.full': graph, 'http.url': graph, 'url.path': '/v1.0/me/events' },
+      undefined,
+      'POST',
+      SpanKind.CLIENT,
+    );
+    expect(outbound?.attributes['url.full']).toBe('https://graph.microsoft.com');
+    expect(JSON.stringify([inbound?.name, inbound?.attributes, outbound?.attributes])).not.toMatch(
+      /code-value|state-value|join-value|onlineMeetings|events/,
+    );
+  });
+
   it('an inbound request keeps its path of opaque ids, for debugging', () => {
     const path = '/app/jobs/0190d4a2-0000-7000-9000-000000001031/candidates';
     expect(exportSpan({ 'url.path': path }, undefined, 'GET', SpanKind.SERVER)?.attributes['url.path']).toBe(path);

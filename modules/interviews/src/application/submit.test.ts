@@ -142,6 +142,7 @@ describe('Scenario: Submitting applies the change', () => {
       disclosure: 'Asked the helper to group the misses.',
       sentToPage: false,
       options: null,
+      code: null,
     };
     const turn = {
       id: id(91),

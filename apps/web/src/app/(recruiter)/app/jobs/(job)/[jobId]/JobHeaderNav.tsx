@@ -48,13 +48,16 @@ export function JobHeaderNav({
     ownerChange,
     t(view.hiringOwner === null ? 'owner.defaultReasonAssign' : 'owner.defaultReason', { job }),
   );
-  // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits until it is reopened.
+  // A closed job takes nothing new (AIV-P1-478): no CVs, no invitations, no edits, no new hiring owner (AIV-P1-725) until
+  // it is reopened.
   const open = !view.closed;
   const addCvs = useAddApplicantsController(view.jobId);
   const close = useCloseJobController(
     view.jobId,
     view.closed,
     t(view.closed ? 'reopen.defaultReason' : hired ? 'close.defaultReasonHired' : 'close.defaultReason', { job }),
+    // A close day already past is asked for again, so it starts empty (AIV-P1-725).
+    view.applications?.state === 'closed' ? '' : (view.applicationsCloseOn ?? ''),
   );
   const saved = {
     title: view.title,
@@ -76,7 +79,7 @@ export function JobHeaderNav({
   const switcher = useJobSwitcherController(view.jobId, switcherJobs);
   // A switch that fell back says why once; only for a job whose guide is really not approved, whatever the address says.
   const locked = lockedStep(useSearchParams().get('locked'));
-  const changeOwner = view.ownerChange && (
+  const changeOwner = open && view.ownerChange && (
     <ChangeHiringOwner
       view={owner}
       options={view.ownerChange.options}

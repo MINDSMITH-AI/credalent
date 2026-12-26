@@ -3,6 +3,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads } from '@/server/jobs';
+import { getTeams } from '@/server/teams';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { SummaryPanel } from '../domain/summary.ts';
 
@@ -16,7 +17,8 @@ export async function panelOf(ctx: WorkspaceContext, interviewId: string): Promi
   if (!read) return null;
   // As `ai_feedback.record` allows: everyone on the job but interviewers; the assessment module checks it again.
   const canRateAi = ctx.role !== 'interviewer';
-  if (!read.summary) return { interviewId, canRateAi, summary: null };
+  const teams = getTeams().available ? await getTeams().getTeamsTranscript(ctx, interviewId) : null;
+  if (!read.summary) return { interviewId, canRateAi, teams, summary: null };
   // Not authorised itself: `getMeetingSummary` above authorised this interview's job for the member.
   const interview = await getInterviews().getInterview(ctx, interviewId);
   const rubric = interview && (await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, interview.jobId));
@@ -25,6 +27,7 @@ export async function panelOf(ctx: WorkspaceContext, interviewId: string): Promi
   return {
     interviewId,
     canRateAi,
+    teams,
     summary: {
       summaryId,
       status,

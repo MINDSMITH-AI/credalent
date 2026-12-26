@@ -1357,8 +1357,90 @@ describe('Close and reopen a job with a reason', () => {
       after: { stage: 'round_1' },
     });
     const before = await entries();
-    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Again'));
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Again', '2027-01-31'));
     expect(await entries()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed the application_close_past check from reopenJob -> this test failed (the job reopened)
+  it('Scenario: Reopening asks for the applications close day: a past one is refused, the new one stored and audited (AIV-P1-725)', async () => {
+    const closeDay = async () => (await as(RANA, demo, (ctx) => jobs.getJob(ctx, closing)))?.applicationsCloseOn;
+    await as(RANA, demo, (ctx) =>
+      jobs.updateJobDetails(ctx, closing, {
+        title: 'Closing AI Engineer',
+        description: 'Synthetic.',
+        location: null,
+        applicationsCloseOn: '2026-11-01',
+      }),
+    );
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, closing, 'Filled'));
+    const before = await entries();
+    await expect(as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Back', '2026-11-11'))).rejects.toThrow(
+      new JobError('application_close_past'),
+    );
+    expect(await entries()).toEqual(before);
+    expect(await state()).toMatchObject({ stage: 'closed' });
+
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Offer declined', '2027-01-31'));
+    expect(await state()).toMatchObject({ stage: 'round_1', stage_before_close: null });
+    expect(await closeDay()).toBe('2027-01-31');
+    expect((await audit.listFor(demo, { type: 'job', id: closing })).at(-1)).toMatchObject({
+      action: 'job.reopened',
+      actor: { type: 'user', id: RANA },
+      occurredAt: NOW,
+      note: 'Offer declined',
+      before: { stage: 'closed', applicationsCloseOn: '2026-11-01' },
+      after: { stage: 'round_1', applicationsCloseOn: '2027-01-31' },
+    });
+
+    // Left empty is no limit, and today is still open.
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, closing, 'Filled'));
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Back', null));
+    expect(await closeDay()).toBeNull();
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, closing, 'Filled'));
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'Back', '2026-11-12'));
+    expect(await closeDay()).toBe('2026-11-12');
+  });
+
+  it('a member who owned a closed job can still be removed: its owner is cleared, never replaced (AIV-P1-725)', async () => {
+    const owned = (await as(RANA, demo, (ctx) => jobs.createJob(ctx, job('Owned Closed Engineer')))).id;
+    await as(ALEX, demo, (ctx) => jobs.changeHiringOwner(ctx, owned, HEAD));
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, owned, 'Filled'));
+    await as(ALEX, demo, (ctx) => jobs.changeHiringOwner(ctx, owned, null));
+    expect((await as(ALEX, demo, (ctx) => jobs.getJob(ctx, owned)))?.hiringOwnerUserId).toBeNull();
+    await expect(as(ALEX, demo, (ctx) => jobs.changeHiringOwner(ctx, owned, HEAD))).rejects.toMatchObject({
+      name: 'JobClosedError',
+    });
+  });
+
+  it('My desk is asked to approve no scoring guide of a closed job (AIV-P1-725)', async () => {
+    const sent = (await as(RANA, demo, (ctx) => jobs.createJob(ctx, job('Desk Closed Engineer')))).id;
+    const onDesk = async () => ({
+      drafts: (await as(RANA, demo, (ctx) => jobs.listRubricsToApprove(ctx))).some((r) => r.jobId === sent),
+      awaiting: (await as(RANA, demo, (ctx) => jobs.listRubricApprovals(ctx))).some((r) => r.jobId === sent),
+    });
+    const saved = await as(RANA, demo, (ctx) =>
+      jobs.saveRubric(ctx, sent, {
+        successStatement: '',
+        competencies: [
+          {
+            name: 'API design',
+            evidenceExpected: 'A public API',
+            weightPercent: 100,
+            levelNeeded: 3,
+            type: 'mandatory',
+            origin: 'from_description',
+          },
+        ],
+      }),
+    );
+    expect(await onDesk()).toEqual({ drafts: true, awaiting: false });
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, sent, 'Filled'));
+    expect(await onDesk()).toEqual({ drafts: false, awaiting: false });
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, sent, 'Back'));
+    await as(RANA, demo, (ctx) => jobs.submitRubric(ctx, saved.id));
+    expect(await onDesk()).toEqual({ drafts: false, awaiting: true });
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, sent, 'Filled'));
+    expect(await onDesk()).toEqual({ drafts: false, awaiting: false });
   });
 
   it('a job closed through changeStage, with no stage kept, reopens at "defining rubric"', async () => {
@@ -1675,6 +1757,17 @@ describe('AIV-P1-297: the invited hiring owner becomes the job owner on acceptin
     await accept(second, 'huda.two@example.com', token);
     expect(await ownerOf(recruitSuper, qaJob)).toBe(HANA);
     expect((await as(second, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
+  });
+
+  // SAFETY: mutation check: dropped the closed check from assignInvitedOwner -> this test failed (she became the owner)
+  it('a job closed since the invitation gets no owner, and she still joins (AIV-P1-725)', async () => {
+    const qaJob = await newJob(recruitSuper);
+    const { token } = await invite(qaJob, 'huda.four@example.com');
+    await as(ALEX, recruitSuper, (ctx) => jobs.closeJob(ctx, qaJob, 'Filled'));
+    const fourth = '0190d4a2-0000-7000-8000-000000002976';
+    await accept(fourth, 'huda.four@example.com', token);
+    expect(await ownerOf(recruitSuper, qaJob)).toBeNull();
+    expect((await as(fourth, recruitSuper, (ctx) => jobs.listJobs(ctx))).map((j) => j.id)).toEqual([qaJob]);
   });
 
   // SAFETY: mutation check: added interviewer to job.accept_owner -> this test failed (Rami became the owner)

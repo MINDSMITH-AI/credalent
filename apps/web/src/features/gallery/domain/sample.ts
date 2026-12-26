@@ -460,6 +460,8 @@ export const sample = {
     bulk: 'Bulk actions',
     selected: (count: number) => `${count} selected`,
     request: 'Request evidence',
+    pack: 'Add to decision pack',
+    packShort: 'Pack',
   },
   preview: {
     single: 'Preview: move Sara Al Qahtani to Round 2',

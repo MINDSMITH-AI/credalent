@@ -70,6 +70,14 @@ describe('proxy', () => {
     expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 
+  it('sends a signed-out confirm link to sign-in with the opaque path alone (AIV-P1-548)', async () => {
+    const response = await run('/app/connector/confirm/0190d4a2-0000-7000-a000-000000000001');
+    const to = new URL(response.headers.get('location') ?? '');
+    expect(to.pathname + to.search).toBe(
+      '/sign-in?next=%2Fapp%2Fconnector%2Fconfirm%2F0190d4a2-0000-7000-a000-000000000001',
+    );
+  });
+
   // SAFETY: mutation check: the unconfigured branch returned NextResponse.next() -> this test failed
   it('sends My applications to candidate sign-in when candidate sign-in is not set up (fails closed)', async () => {
     const response = await run('/candidates/me/cv/some-job');

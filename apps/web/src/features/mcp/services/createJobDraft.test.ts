@@ -159,7 +159,13 @@ describe('Scenario: The first call previews and changes nothing', () => {
       confirmationId: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
     expect(jobs.createJob).not.toHaveBeenCalled();
-    expect(workspaces.prepareConfirmation).toHaveBeenCalledWith(expect.anything(), 'create_job_draft', input);
+    // The model confirms it, so its input is not stored for a person's page (AIV-P1-548).
+    expect(workspaces.prepareConfirmation).toHaveBeenCalledWith(
+      expect.anything(),
+      'create_job_draft',
+      input,
+      undefined,
+    );
   });
 
   it('names an agency’s client in the preview', async () => {

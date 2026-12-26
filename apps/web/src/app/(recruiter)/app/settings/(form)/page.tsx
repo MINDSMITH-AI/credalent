@@ -6,6 +6,7 @@
 // - a hiring owner or interviewer opening /app/settings gets the not-found page (404), as every screen they may not open
 //   does (`requireScreen`), not a 403;
 // - People and jobs shows the member count (members and open invitations) for an admin, the only role that lists them;
+// - "Interviews" (AIV-P2-100: Teams transcripts) follows Hiring defaults, as the artboard draws no such group;
 // - Workspace holds Hiring defaults, the work week and the time zone: the artboard's "Workspace name" lives in Branding,
 //   and "Default location" is not held (each job has its own location);
 // - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list); its four accents
@@ -33,6 +34,8 @@ import { SettingsAreas, type SettingsArea } from '@/features/settings/components
 import { Chip, Note, PageLayout } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
 import type { ApiKeyRow } from '@/features/settings/domain/apiKeys.ts';
+import { allowOutcomeOf } from '@/features/teams-connection/domain/teams.ts';
+import { getTeams } from '@/server/teams';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { getApiKeys } from '@/server/apiKeys';
 import { getIdentity } from '@/server/auth';
@@ -43,6 +46,7 @@ import { screenMetadata } from '../../Placeholder.tsx';
 import { BrandingClient } from './BrandingClient.tsx';
 import { ClientsClient } from './ClientsClient.tsx';
 import { IntegrationsClient } from './IntegrationsClient.tsx';
+import { InterviewsClient } from './InterviewsClient.tsx';
 import { MembersClient } from './MembersClient.tsx';
 import { HiringDefaultsClient } from './SettingsClient.tsx';
 
@@ -81,8 +85,9 @@ const loadApiKeys = async (ctx: WorkspaceContext): Promise<ApiKeyRow[]> => {
 };
 
 // Every member who can open the screen reads; only an admin saves, and each server action re-checks (AIV-P1-052).
-export default async function SettingsPage() {
+export default async function SettingsPage({ searchParams }: PageProps<'/app/settings'>) {
   await requireScreen('settings');
+  const allowOutcome = allowOutcomeOf((await searchParams).transcripts);
   const result = await inActiveWorkspace(async (ctx) => {
     const workspaces = getWorkspaces();
     const workspace = await workspaces.getWorkspace(ctx);
@@ -134,10 +139,22 @@ export default async function SettingsPage() {
   const areas: SettingsArea[] = [
     {
       id: 'workspace',
-      sections: ['workspace', 'defaults'],
+      sections: ['workspace', 'defaults', 'interviews'],
       icon: <Building2 aria-hidden="true" className={icon} />,
       meta: t('settings.areas.workspace.meta', { name, type: t(`settings.areas.workspace.type.${type}`) }),
-      children: <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />,
+      children: (
+        <>
+          <HiringDefaultsClient settings={settings} canEdit={canEdit} workspace={name} />
+          <InterviewsClient
+            view={{
+              available: getTeams().available,
+              allowed: settings.teamsTranscripts !== null,
+              canEdit,
+              outcome: allowOutcome,
+            }}
+          />
+        </>
+      ),
     },
     {
       id: 'branding',
