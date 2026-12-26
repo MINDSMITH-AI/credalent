@@ -5,6 +5,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
+import type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
 
 export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
 export { tomorrowMorning } from '../domain/schedule.ts';
@@ -117,4 +118,47 @@ export interface ReminderQueue {
     ctx: { tx: Tx; workspaceId: string },
     input: { causedBy: string; last: boolean; template?: RemindedTemplate },
   ): Promise<{ messageId: string } | null>;
+}
+
+export { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
+export type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
+
+/** One in-app notification (AIV-P2-179): ids and a count only; its words are built when it is read (ADR-028 point 5). */
+export type InboxNotification = {
+  id: string;
+  kind: NotificationKind;
+  subject: NotificationSubject;
+  /** How many events it stands for. */
+  count: number;
+  jobId: string | null;
+  /** Null when it stands for more than one person. */
+  candidateId: string | null;
+  /** The one record it is about (an interview), when it is about one. */
+  refId: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  seenAt: Date | null;
+  /** When its work was done elsewhere; it no longer counts. */
+  closedAt: Date | null;
+};
+
+export type NotificationTab = 'all' | 'needs_you' | 'good_to_know';
+
+/**
+ * The member's own notifications, for the bell (AIV-P2-180) and the page (AIV-P2-181). Every method takes the request's
+ * context, reads only `ctx.userId`'s rows, and checks the role and job grant again. A write to a row that is not the
+ * caller's, or that they may no longer see, throws `ForbiddenError` (HTTP 403).
+ */
+export interface NotificationFeed {
+  /** Newest first, 10 a page from 1, with the tab's total. Cleared rows are not listed. */
+  list(
+    ctx: WorkspaceContext,
+    input?: { tab?: NotificationTab; page?: number },
+  ): Promise<{ rows: InboxNotification[]; total: number }>;
+  /** The bell's number: open "needs you" and "act now" rows. */
+  count(ctx: WorkspaceContext): Promise<number>;
+  markSeen(ctx: WorkspaceContext, id: string): Promise<void>;
+  markAllSeen(ctx: WorkspaceContext): Promise<void>;
+  clear(ctx: WorkspaceContext, id: string): Promise<void>;
+  undoClear(ctx: WorkspaceContext, id: string): Promise<void>;
 }

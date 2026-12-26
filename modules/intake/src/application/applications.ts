@@ -90,6 +90,8 @@ export type IntakeStore = {
     githubLogin: string | null;
     fileIds: string[];
     batchId: string | null;
+    jobId: string;
+    addedBy: string | null;
     consented: boolean;
   } | null>;
   /** The jobs' applications, newest first, each with the source of its first arrival. */

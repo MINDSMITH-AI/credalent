@@ -21,6 +21,7 @@ import type { JobsContract, WorkspaceLibrary } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, createLibrary } from '@credalent/jobs/composition';
 import { createFiles, type BlobStore } from '@credalent/files/composition';
 import { createNotifications } from '@credalent/notifications/composition';
+import { createSupport } from '@credalent/support/composition';
 import { createDb, DbQueryError, withCandidateAccount, withWorkspace, type Db, type Tx } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
@@ -91,6 +92,8 @@ const GLOBAL_TABLES: Record<string, string> = {
       'The catalogue every workspace is offered (ADR-013 point 2): no workspace or candidate data, no personal data; its actors are opaque operator ids or system:seed.',
     ]),
   ),
+  'support.request_index':
+    "The console's one list of support requests (ADR-028 point 3): request and workspace ids, the assigned operator's id, enums, a reply count and times; nothing anyone typed, no personal data.",
   'jobs.skill_proposal':
     'The skills review queue (AIV-P1-558): a proposed skill name, a bounded excerpt of a job description and the nearest skills; no workspace, job or person, opaque operator ids only.',
   'jobs.catalogue_eval_run':
@@ -1020,6 +1023,20 @@ async function seed(
     });
     await ctx.tx.execute(sql`insert into notifications.inbox (consumer, message_id, workspace_id, handled_at)
       values ('notifications.send', ${messageId}, ${workspaceId}, now())`);
+    // A support request with a reply (support.request and .message, AIV-P2-184).
+    const support = createSupport(workspaces, createAudit(app), () => NOW);
+    const help = await support.create(ctx, {
+      requestKey: crypto.randomUUID(),
+      subject: 'question',
+      title: 'Synthetic question',
+      text: 'Synthetic.',
+      stuck: 'no_hurry',
+    });
+    await support.reply(ctx, help.id, { key: crypto.randomUUID(), text: 'Synthetic reply.' });
+    // An in-app notification (notifications.notification, AIV-P2-179).
+    await ctx.tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject,
+        group_key, count, created_at, updated_at)
+      values (gen_random_uuid(), ${workspaceId}, ${creator}, 'good_to_know', 'cv_received', 'cv', 1, now(), now())`);
     // A pending upload (files.file, AIV-P0-016; the blob store is not reached past the SAS) and its settled event
     // (files.outbox, written by the scan handler in production).
     const { fileId } = await createFiles({

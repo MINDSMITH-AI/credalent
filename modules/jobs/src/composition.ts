@@ -28,6 +28,7 @@ import {
   JobUnpublishedV1,
   JobCodeReadingOnV1,
   RubricApprovedV1,
+  RubricSubmittedV1,
   type ApplyReads,
   type ApprovedRubricReads,
   type CatalogueEditor,
@@ -111,6 +112,14 @@ export function createJobs(
         workspaceId: ctx.workspaceId,
         payload,
         dedupeKey: `rubric-approved:${payload.rubricVersionId}`,
+        occurredAt,
+      }),
+    publishRubricSubmitted: (ctx, { occurredAt, ...payload }) =>
+      enqueue(ctx.tx, outbox, RubricSubmittedV1, {
+        workspaceId: ctx.workspaceId,
+        payload,
+        // A returned version sent again is a new ask.
+        dedupeKey: `rubric-submitted:${payload.rubricVersionId}:${occurredAt.toISOString()}`,
         occurredAt,
       }),
     publishListingChange,

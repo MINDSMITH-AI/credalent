@@ -93,6 +93,9 @@ importers:
       '@credalent/observability':
         specifier: workspace:*
         version: link:../../../packages/observability
+      '@credalent/support':
+        specifier: workspace:*
+        version: link:../../../modules/support
       '@credalent/workspaces':
         specifier: workspace:*
         version: link:../../../modules/workspaces
@@ -946,6 +949,43 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.9(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  modules/support:
+    dependencies:
+      '@credalent/audit':
+        specifier: workspace:*
+        version: link:../audit
+      '@credalent/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@credalent/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
+      '@credalent/workspaces':
+        specifier: workspace:*
+        version: link:../workspaces
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.15.6)(postgres@4.2.0)
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@credalent/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 26.6.11
+        version: 26.6.11
+      oxlint:
+        specifier: 1.97.0
+        version: 1.97.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(jsdom@31.0.1)(msw@3.0.9(@types/node@26.6.11)(graphql@16.15.0)(typescript@7.0.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   modules/workspaces:
     dependencies:
       '@credalent/audit':
@@ -1447,6 +1487,9 @@ importers:
       '@credalent/seed':
         specifier: workspace:*
         version: link:../../tools/seed
+      '@credalent/support':
+        specifier: workspace:*
+        version: link:../../modules/support
       '@credalent/workspaces':
         specifier: workspace:*
         version: link:../../modules/workspaces

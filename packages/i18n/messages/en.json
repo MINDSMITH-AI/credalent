@@ -3227,7 +3227,9 @@
         "subscriptionAddons": "Add-ons",
         "subscriptionOverrides": "Agreed changes",
         "subscriptionEffectiveOn": "Change starts on",
-        "trialEndsOn": "Trial ends on"
+        "trialEndsOn": "Trial ends on",
+        "messageId": "Message",
+        "assigneeUserId": "Who has it"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -3235,6 +3237,14 @@
       "error": "We could not load the audit log. Try again.",
       "retry": "Try again",
       "actionNames": {
+        "support": {
+          "request_created": "Support request written for a customer",
+          "team_replied": "Support request answered",
+          "note_added": "Team note on a support request",
+          "request_solved": "Support request marked solved",
+          "request_assigned": "Support request passed to a person",
+          "request_viewed": "Support request read"
+        },
         "ops": {
           "console_opened": "Console opened",
           "workspace_viewed": "Workspace opened",

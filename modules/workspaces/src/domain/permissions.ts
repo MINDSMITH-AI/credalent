@@ -108,6 +108,9 @@ export const PERMISSIONS = {
   // it and start jobs from its templates; only an admin changes it (which also needs a second factor, AIV-P1-396).
   'library.read': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter'] },
   'library.manage': { scope: 'workspace', roles: ['admin'] },
+  // Asking the Credalent team for help and following the answer (AIV-P2-184): every member; the support module narrows a
+  // request to its asker and admins. It stays open while the workspace is paused on purpose, when help is needed most.
+  'support.request': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
   'member.self': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
 } as const satisfies Record<string, { scope: 'workspace' | 'job'; roles: readonly Role[]; reads?: true }>;
 

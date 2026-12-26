@@ -332,6 +332,15 @@ export const RubricApprovedV1 = {
 } satisfies EventDefinition<{ jobId: string; rubricVersionId: string; supersededVersionId: string | null }>;
 
 /**
+ * Written to `jobs.outbox` when a scoring guide is sent to the job's hiring owner for their approval (AIV-P2-179), so
+ * they are told. Opaque ids only.
+ */
+export const RubricSubmittedV1 = {
+  type: 'RubricSubmitted.v1',
+  payload: z.strictObject({ jobId: z.uuid(), rubricVersionId: z.uuid() }),
+} satisfies EventDefinition<{ jobId: string; rubricVersionId: string }>;
+
+/**
  * Written to `jobs.outbox` when a person turns the code reading on for a job (AIV-P1-194), and sent to the `evidence`
  * queue. Opaque ids only.
  */

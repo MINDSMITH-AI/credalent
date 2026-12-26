@@ -1,0 +1,91 @@
+import type {
+  Context,
+  MessageKind,
+  QueueFilter,
+  Rating,
+  Status,
+  Stuck,
+  Subject,
+  SupportMessage,
+  SupportRequest,
+} from '../domain/request.ts';
+import type { FigureRow } from '../domain/figures.ts';
+
+export type NewRequest = {
+  id: string;
+  askerUserId: string;
+  requestKey: string;
+  subject: Subject;
+  title: string;
+  text: string;
+  stuck: Stuck;
+  context: Context;
+  dueAt: Date;
+  createdAt: Date;
+};
+
+export type RequestPatch = {
+  status?: Status;
+  waiting?: boolean;
+  assigneeUserId?: string;
+  firstAnsweredAt?: Date;
+  closedAt?: Date;
+  rating?: Rating;
+  ratedAt?: Date;
+  /** The request's own title and text are removed together. */
+  textRemovedAt?: Date;
+  teamReply?: true;
+  /** The asker's "latest change"; left alone by what they do not see. */
+  updatedAt?: Date;
+};
+
+export type NewMessage = {
+  id: string;
+  requestId: string;
+  kind: MessageKind;
+  authorUserId: string;
+  key: string;
+  text: string;
+  createdAt: Date;
+};
+
+/**
+ * One workspace's requests in one transaction, under its row-level security. Every write of a request also writes its
+ * row of the platform index, in the same transaction (ADR-028 point 3).
+ */
+export type Store = {
+  /** Null when this asker already used the request key. */
+  insert(values: NewRequest): Promise<SupportRequest | null>;
+  findByKey(askerUserId: string, requestKey: string): Promise<SupportRequest | null>;
+  /** `lock` holds the row until commit, so two writers take turns. */
+  find(requestId: string, lock?: 'lock'): Promise<SupportRequest | null>;
+  update(requestId: string, patch: RequestPatch): Promise<SupportRequest>;
+  /** Sets the assignee only while there is none; null when somebody has it. */
+  take(requestId: string, operatorId: string): Promise<SupportRequest | null>;
+  /** Closes it only if it is still "fixed" since before `fixedBefore`; false otherwise. */
+  closeFixed(requestId: string, fixedBefore: Date, at: Date): Promise<boolean>;
+  /** The asker's requests, or every one when no asker is named; latest change first. */
+  list(askerUserId: string | null, page: number): Promise<{ requests: SupportRequest[]; total: number }>;
+  messages(requestId: string, audience: 'member' | 'team'): Promise<SupportMessage[]>;
+  findMessage(requestId: string, authorUserId: string, key: string): Promise<string | null>;
+  insertMessage(values: NewMessage): Promise<void>;
+  /** Null when there is no such message a member may see; false when its text is already removed. */
+  removeMessage(requestId: string, messageId: string, at: Date): Promise<boolean | null>;
+  /** False when the request was already gone; its index row goes either way. */
+  delete(requestId: string): Promise<boolean>;
+};
+
+/** The platform index: opaque ids, enums and times only, outside any workspace. */
+export type Index = {
+  workspaceOf(requestId: string): Promise<string | null>;
+  queue(
+    filter: QueueFilter,
+    operatorId: string,
+    page: number,
+  ): Promise<{ rows: { requestId: string; workspaceId: string }[]; counts: Record<QueueFilter, number> }>;
+  openByAssignee(): Promise<Record<string, number>>;
+  today(since: Date): Promise<FigureRow[]>;
+  workspaceFacts(workspaceId: string, since: Date): Promise<{ requestsThisMonth: number; lastRating: Rating | null }>;
+  closedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
+  fixedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
+};

@@ -222,6 +222,11 @@ export type Ports = {
    * assessment (AIV-P1-031). Nothing else publishes it.
    */
   publishRubricApproved(ctx: WorkspaceContext, event: RubricApprovedEvent): Promise<void>;
+  /** Writes `RubricSubmitted.v1` in `ctx.tx` when a guide is sent to the hiring owner (AIV-P2-179). */
+  publishRubricSubmitted(
+    ctx: WorkspaceContext,
+    event: { jobId: string; rubricVersionId: string; occurredAt: Date },
+  ): Promise<void>;
   /** Writes `JobCodeReadingOn.v1` to the jobs outbox in `ctx.tx` (AIV-P1-194). */
   publishCodeReadingOn(ctx: WorkspaceContext, event: { jobId: string; occurredAt: Date }): Promise<void>;
   /** Writes `JobPublished.v1` or `JobUnpublished.v1` to the jobs outbox in `ctx.tx` (AIV-P1-015). */
@@ -465,6 +470,7 @@ export function jobsUseCases({
   publishedCatalogue,
   isSyntheticWorkspace,
   publishRubricApproved,
+  publishRubricSubmitted,
   publishListingChange,
   publishCodeReadingOn,
   skillLibrary,
@@ -1200,6 +1206,7 @@ export function jobsUseCases({
         submittedBy: ctx.userId,
         returnNote: null,
       };
+      await publishRubricSubmitted(ctx, { jobId: version.jobId, rubricVersionId: versionId, occurredAt: now() });
       await alongside?.(sent);
       await audit(ctx, {
         action: 'rubric.submitted',

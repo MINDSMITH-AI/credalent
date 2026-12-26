@@ -96,6 +96,12 @@ it('these hold their transaction throughout and call nothing outside it but Serv
     'intake.stage.decision-changed',
     'intake.stage.decisions-recorded',
     'interviews.times.not-delivered',
+    'notifications.inbox.cv-arrived',
+    'notifications.inbox.email-returned',
+    'notifications.inbox.guide-approved',
+    'notifications.inbox.guide-sent',
+    'notifications.inbox.interview-booked',
+    'notifications.inbox.proof-sent',
   ]);
 });
 
@@ -110,6 +116,7 @@ it('these open short transactions and call outside between them', () => {
     'candidates.erasure.intake',
     'candidates.erasure.interviews',
     'candidates.erasure.notifications',
+    'candidates.erasure.support',
     'candidates.erasure.workspaces',
     'evidence.code-reading',
     'evidence.cv.parse',
