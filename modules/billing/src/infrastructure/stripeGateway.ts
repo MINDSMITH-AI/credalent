@@ -35,6 +35,9 @@ function subscriptionOf(type: string, object: unknown): string | null {
   }
 }
 
+/** A subscription Stripe will never charge for again. */
+const OVER = new Set<string>(['canceled', 'incomplete_expired']);
+
 const date = (seconds: number) => new Date(seconds * 1000);
 const uuidOrNull = (value: string | undefined) => (z.uuid().safeParse(value).success && value) || null;
 
@@ -123,10 +126,28 @@ export function stripeGateway({
       const { status, url } = await stripe.checkout.sessions.retrieve(sessionId);
       return { status, url };
     },
+    async closeCheckout(sessionId) {
+      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      // Paid between the two calls, this throws: a page that was paid cannot be expired.
+      if (session.status === 'open') await stripe.checkout.sessions.expire(sessionId);
+      if (session.status !== 'complete') return null;
+      const { subscription } = session;
+      if (!subscription) throw new Error('Stripe completed a payment page without a subscription');
+      return typeof subscription === 'string' ? subscription : subscription.id;
+    },
     subscription: async (subscriptionId) => toSubscription(await stripe.subscriptions.retrieve(subscriptionId)),
     setEnding: async (subscriptionId, ending) =>
       toSubscription(await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: ending })),
-    end: async (subscriptionId) => toSubscription(await stripe.subscriptions.cancel(subscriptionId)),
+    async end(subscriptionId) {
+      const expand = ['latest_invoice'];
+      const found = await stripe.subscriptions.retrieve(subscriptionId, { expand });
+      const ended = OVER.has(found.status) ? found : await stripe.subscriptions.cancel(subscriptionId, { expand });
+      const { latest_invoice: invoice } = ended;
+      // Cancelling stops Stripe collecting it, but its page would still take a payment for a Plus that is over.
+      if (invoice && typeof invoice !== 'string' && invoice.status === 'open')
+        await stripe.invoices.voidInvoice(invoice.id);
+      return toSubscription(ended);
+    },
     async unpaidInvoice(subscriptionId) {
       // Without this Stripe charges the old card again next month: the card that pays becomes the subscription's.
       const { latest_invoice: invoice } = await stripe.subscriptions.update(subscriptionId, {

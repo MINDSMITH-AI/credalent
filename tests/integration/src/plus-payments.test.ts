@@ -42,6 +42,8 @@ let subs: Map<string, StripeSubscription>;
 let hold: () => Promise<void>;
 /** What Credalent asked Stripe to do to a subscription. */
 let requests: string[];
+/** Stripe answers, but does not do it. */
+let ignores: boolean;
 function update(id: string, over: Partial<StripeSubscription>): StripeSubscription {
   const found = subs.get(id);
   if (!found) throw new Error('no such subscription');
@@ -65,6 +67,14 @@ const gateway: PaymentGateway = {
     if (!page) throw new Error('no such page');
     return { status: page.status, url: page.status === 'open' ? page.url : null };
   },
+  async closeCheckout(sessionId) {
+    const page = [...pages.values()].find((p) => p.id === sessionId);
+    if (!page) throw new Error('no such page');
+    if (page.status === 'open') page.status = 'expired';
+    if (page.status !== 'complete') return null;
+    const checkoutId = [...pages].find(([, p]) => p === page)?.[0];
+    return [...subs.values()].find((sub) => sub.checkoutId === checkoutId)?.id ?? null;
+  },
   async subscription(id) {
     const found = subs.get(id);
     if (!found) throw new Error('no such subscription');
@@ -75,6 +85,7 @@ const gateway: PaymentGateway = {
   async setEnding(id, ending) {
     await hold();
     requests.push(ending ? 'end at the period end' : 'renew');
+    if (ignores) return update(id, {});
     return update(id, { ending });
   },
   async end(id) {
@@ -195,6 +206,7 @@ beforeEach(() => {
   pages = new Map();
   subs = new Map();
   requests = [];
+  ignores = false;
   hold = async () => {};
   invoice = { url: 'https://pay.example/invoice' };
 });
@@ -484,12 +496,11 @@ describe('Cancel Plus (AIV-P4-006)', () => {
       before: { status: 'active' },
       after: { status: 'cancel_at_period_end', subscriptionEndsOn: '2026-12-18' },
     });
-    // Stripe's own event finds it recorded, and a second press asks Stripe nothing.
+    // Stripe's own event finds it recorded, and a second press changes nothing.
     const before = await written();
     await deliver('customer.subscription.updated');
     expect(await payments.cancel(sara)).toBe(true);
     expect(await written()).toEqual({ ...before, events: before.events + 1 });
-    expect(requests).toHaveLength(1);
   });
 
   it('Scenario: Resume before the period ends: it renews on the same day', async () => {
@@ -534,7 +545,47 @@ describe('Cancel Plus (AIV-P4-006)', () => {
     await deliver('invoice.payment_failed');
     expect(await payments.cancel(sara)).toBe(true);
     expect(requests).toEqual(['end now']);
+    // It stopped with the paid month, not on the day of the press; Stripe's event after it says nothing new.
+    expect(await billing.plusPlan(sara)).toMatchObject({ plus: false, status: 'ended', until: RENEWS });
+    const before = await written();
+    await deliver('customer.subscription.deleted');
+    expect(await written()).toEqual({ ...before, events: before.events + 1 });
+  });
+
+  // SAFETY: mutation check: chose between ending now and at the period end from the row, not from Stripe -> these two tests failed
+  it('a renewal just paid keeps its month, though its event has not arrived', async () => {
+    await onPlus();
+    renewalFails();
+    now = new Date('2026-12-19T09:00:00.000Z');
+    await deliver('invoice.payment_failed');
+    change({ status: 'active' });
+    await payments.cancel(sara);
+    expect(requests).toEqual(['end at the period end']);
+    expect(await billing.plusPlan(sara)).toEqual({ ...ENDING, until: NEXT });
+  });
+
+  it('a renewal that just failed is not tried again, though its event has not arrived', async () => {
+    await onPlus();
+    now = new Date('2026-12-18T01:00:00.000Z');
+    renewalFails();
+    await payments.cancel(sara);
+    expect(requests).toEqual(['end now']);
     expect(await billing.plusPlan(sara)).toMatchObject({ plus: false, status: 'ended' });
+  });
+
+  it('one Stripe has already ended is recorded as ended', async () => {
+    await onPlus();
+    change({ status: 'canceled', endedAt: RENEWS });
+    expect(await payments.cancel(sara)).toBe(true);
+    expect((await row())?.['status']).toBe('ended');
+  });
+
+  // SAFETY: mutation check: dropped the check of Stripe's answer in stopPaying -> this test failed (it resolved)
+  it('an answer that is still renewing is a failure, never a cancellation', async () => {
+    await onPlus();
+    ignores = true;
+    await expect(payments.cancel(sara)).rejects.toThrow('Stripe did not stop');
+    expect((await row())?.['status']).toBe('active');
   });
 
   it('with no paid Plus there is nothing to cancel or resume, and Stripe is not asked', async () => {
@@ -543,6 +594,45 @@ describe('Cancel Plus (AIV-P4-006)', () => {
     await payments.startCheckout(sara);
     expect(await payments.cancel(sara)).toBe(false);
     expect(requests).toEqual([]);
+  });
+});
+
+describe('Deleting the account (AIV-P4-006)', () => {
+  it('a paid Plus is not renewed', async () => {
+    await onPlus();
+    await payments.close(sara);
+    expect(requests).toEqual(['end at the period end']);
+    expect((await row())?.['status']).toBe('cancel_at_period_end');
+  });
+
+  // SAFETY: mutation check: `close` skipped the open payment page -> this test and the next failed
+  it('a payment page open in another tab can take no payment any more', async () => {
+    await payments.startCheckout(sara);
+    await payments.close(sara);
+    expect([...pages.values()].map((p) => p.status)).toEqual(['expired']);
+    expect(requests).toEqual([]);
+  });
+
+  it('a page paid a moment ago is cancelled, before its event arrives and after', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    await payments.close(sara);
+    expect(requests).toEqual(['end at the period end']);
+    await deliver('checkout.session.completed');
+    expect((await row())?.['status']).toBe('cancel_at_period_end');
+  });
+
+  it('with nothing at Stripe there is nothing to stop', async () => {
+    await payments.close(sara);
+    expect(requests).toEqual([]);
+  });
+
+  it('is refused when Stripe cannot be asked', async () => {
+    await onPlus();
+    hold = async () => {
+      throw new Error('Stripe is away');
+    };
+    await expect(payments.close(sara)).rejects.toThrow('Stripe is away');
   });
 });
 

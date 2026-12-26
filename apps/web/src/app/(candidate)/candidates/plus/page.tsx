@@ -28,6 +28,6 @@ export default async function PlusSubscriptionPage() {
   if (!isSignedUp(await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx))))
     redirect(signUpHref(PLUS_SUBSCRIPTION));
   const plan = myPlan(await getPlusPlan(userId));
-  if (!plan) redirect(PLUS_CHECKOUT);
+  if (!plan || plan.state === 'pending') redirect(PLUS_CHECKOUT);
   return <SubscriptionView plan={plan} price={plusPrice()} />;
 }

@@ -5,7 +5,16 @@ import { PLUS_CHECKOUT } from '../domain/checkout.ts';
 import type { ManagePlusModel, MyPlan } from '../domain/plan.ts';
 
 /** What a candidate can do about their Plus now (AIV-P4-006): cancel it, resume it, pay for it or start it again. */
-export function ManagePlus({ plan: { state, until, resumable }, model }: { plan: MyPlan; model: ManagePlusModel }) {
+export function ManagePlus({
+  plan: { state, until, paid },
+  model,
+  variant = 'primary',
+}: {
+  plan: MyPlan;
+  model: ManagePlusModel;
+  /** Secondary on My applications, whose one primary button is its own. */
+  variant?: 'primary' | 'secondary';
+}) {
   const t = useTranslations('candidate.plus.manage');
   const failure = (what: 'cancel' | 'resume') =>
     model.failed === what && (
@@ -16,18 +25,18 @@ export function ManagePlus({ plan: { state, until, resumable }, model }: { plan:
   return (
     <>
       {state === 'past_due' && (
-        <Link href={PLUS_CHECKOUT} className={buttonClassName('primary')}>
+        <Link href={PLUS_CHECKOUT} className={buttonClassName(variant)}>
           {t('payUnpaid')}
         </Link>
       )}
-      {state === 'ended' && (
-        <Link href={PLUS_CHECKOUT} className={buttonClassName('primary')}>
+      {(state === 'ended' || state === 'pending') && (
+        <Link href={PLUS_CHECKOUT} className={buttonClassName(variant)}>
           {t('start')}
         </Link>
       )}
-      {resumable && (
+      {state === 'ending' && paid && (
         <>
-          <Button variant="primary" onClick={model.onResume} disabled={model.pending}>
+          <Button variant={variant} onClick={model.onResume} disabled={model.pending}>
             {model.pending ? t('resuming') : t('resume')}
           </Button>
           {failure('resume')}

@@ -340,6 +340,14 @@
       "manage": {
         "title": "Manage plan",
         "link": "Manage plan",
+        "badge": {
+          "pending": "Not started",
+          "renews": "Active",
+          "ending": "Ending",
+          "past_due": "Payment failed",
+          "ended": "Ended"
+        },
+        "pending": "Plus has not started yet",
         "renews": "Plus renews on {until, date, fullDate}",
         "ending": "Plus ends on {until, date, fullDate}",
         "past_due": "Your last Plus payment did not go through",
@@ -814,7 +822,7 @@
     },
     "deleteAccount": {
       "title": "Your account",
-      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files.",
+      "body": "Delete your account and what every hiring team you applied to or sent evidence to holds about you: applications, evidence and files. If you pay for Plus, it is cancelled first: you are not charged again, and you lose the rest of the month you have paid for.",
       "open": "Delete my account and data",
       "dialogTitle": "Delete your account and data?",
       "dialogBody": "You will be signed out, and this cannot be undone.",

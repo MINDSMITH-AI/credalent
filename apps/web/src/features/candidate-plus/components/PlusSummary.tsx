@@ -20,10 +20,14 @@ export function PlusSummary({ plan, model }: { plan: MyPlan; model: ManagePlusMo
         {plan.state === 'ended' && <p className="text-meta text-text-2">{t('manage.partOfPlus')}</p>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link href={PLUS_SUBSCRIPTION} className={buttonClassName('secondary')}>
-          {t('manage.link')}
-        </Link>
-        {(plan.state === 'ending' || plan.state === 'ended') && <ManagePlus plan={plan} model={model} />}
+        {plan.state !== 'pending' && (
+          <Link href={PLUS_SUBSCRIPTION} className={buttonClassName('secondary')}>
+            {t('manage.link')}
+          </Link>
+        )}
+        {plan.state !== 'renews' && plan.state !== 'past_due' && (
+          <ManagePlus plan={plan} model={model} variant="secondary" />
+        )}
       </div>
     </Card>
   );

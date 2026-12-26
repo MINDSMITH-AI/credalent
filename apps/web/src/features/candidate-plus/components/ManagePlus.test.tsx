@@ -20,7 +20,7 @@ beforeAll(async () => {
 });
 
 const until = new Date('2026-12-18T00:00:00.000Z');
-const plan = (state: PlanState, resumable = false): MyPlan => ({ state, until, resumable });
+const plan = (state: PlanState, paid = true): MyPlan => ({ state, until, paid });
 const [onCancel, onResume] = [vi.fn(), vi.fn()];
 
 /** The page or the line, with the dialog's open state held here as the controller holds it. */
@@ -71,7 +71,7 @@ describe('Manage plan (AIV-P4-006)', () => {
   });
 
   it('Scenario: a cancelled Plus is resumed from My applications', async () => {
-    const { container } = show('line', plan('ending', true));
+    const { container } = show('line', plan('ending'));
     expect(screen.getByText('Plus ends on 18 December 2026')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Manage plan' }).getAttribute('href')).toBe('/candidates/plus');
     fireEvent.click(button('Resume Plus'));
@@ -79,9 +79,10 @@ describe('Manage plan (AIV-P4-006)', () => {
     expect(await violations(container)).toEqual([]);
   });
 
-  it('a complimentary Plus has nothing to resume or cancel', () => {
-    show('page', plan('ending'));
+  it('a complimentary Plus has nothing to resume or cancel, and no price', () => {
+    show('page', plan('ending', false));
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByText(/AED/)).toBeNull();
   });
 
   it('after Plus ended, My applications offers to start it again', () => {
@@ -98,5 +99,11 @@ describe('Manage plan (AIV-P4-006)', () => {
     fireEvent.click(button('Cancel Plus'));
     expect(screen.getByText(/so Plus ends now/)).toBeDefined();
     expect(screen.getByRole('dialog').textContent).not.toContain('You keep Plus until');
+  });
+
+  it('after leaving the payment page, My applications still offers to start Plus', () => {
+    show('line', plan('pending', false));
+    expect(screen.getByText('Plus has not started yet')).toBeDefined();
+    expect(screen.getAllByRole('link').map((a) => a.textContent)).toEqual(['Start Plus']);
   });
 });

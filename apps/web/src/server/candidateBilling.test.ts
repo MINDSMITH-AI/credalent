@@ -1,10 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
-import type { BillingContract } from '@credalent/billing';
-import { plusPrice, requirePlus } from './candidateBilling';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BillingContract, PlusPlan } from '@credalent/billing';
+import { closeMyPlus, plusPrice, requirePlus } from './candidateBilling';
 
 const session = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('./candidateAuth', () => ({ getCandidateSessionUserId: async () => session.id }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
+
+const stripe = vi.hoisted(() => ({ on: false, close: vi.fn(), plan: vi.fn() }));
+vi.mock('./plusPayments', () => ({ getPlusPayments: () => (stripe.on ? { close: stripe.close } : null) }));
+vi.mock('@credalent/billing/composition', () => ({ createBilling: () => ({ plusPlan: stripe.plan }) }));
 
 const SARA = '0190d4a2-0000-7000-8000-00000000c501';
 const asking = (features: ('tailored_cv' | 'portfolio')[] | null): Pick<BillingContract, 'getEntitlements'> => ({
@@ -35,4 +39,35 @@ describe('requirePlus (AIV-P4-001)', () => {
 // Intl separates the currency with a no-break space.
 it('plusPrice is what billing charges, AED 49 (AIV-P4-004)', () => {
   expect(plusPrice().replace(/\s/g, ' ')).toBe('AED 49');
+});
+
+describe('closeMyPlus (AIV-P4-006)', () => {
+  const until = new Date('2026-12-18T00:00:00.000Z');
+  beforeEach(() => {
+    vi.resetAllMocks();
+    stripe.on = false;
+  });
+  it('stops it at Stripe', async () => {
+    stripe.on = true;
+    await closeMyPlus(SARA);
+    expect(stripe.close).toHaveBeenCalledExactlyOnceWith(SARA);
+  });
+  // SAFETY: mutation check: skipped the plan check without Stripe's keys -> these three cases failed (the deletion went on)
+  it.each([
+    ['active', true],
+    ['past_due', true],
+    ['pending', false],
+  ] as const)('without Stripe’s keys, an account it may still charge (%s) is refused', async (status, paid) => {
+    stripe.plan.mockResolvedValue({ plus: status === 'active', status, until, paid } satisfies PlusPlan);
+    await expect(closeMyPlus(SARA)).rejects.toThrow('Stripe is not set up');
+  });
+  it.each([
+    [null, false],
+    ['ended', true],
+    ['cancel_at_period_end', true],
+    ['cancel_at_period_end', false],
+  ] as const)('without Stripe’s keys, one it will not charge (%s) can go', async (status, paid) => {
+    stripe.plan.mockResolvedValue({ plus: false, status, until, paid } satisfies PlusPlan);
+    await expect(closeMyPlus(SARA)).resolves.toBeUndefined();
+  });
 });
