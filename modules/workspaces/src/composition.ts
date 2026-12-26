@@ -106,7 +106,7 @@ export type SupportAccessContract = ReturnType<typeof supportAccessUseCases>;
 
 /**
  * Time-limited support access (AIV-P5-060, ADR-030): the console's steps (the caller checks the operator policy), the
- * admin's and every member's reads and steps on the request context, and `activeSupportGrant` for what reads the
+ * admin's and every member's reads and steps on the request context, and `readUnderGrant` for what reads the
  * workspace during a grant. `hooks` tell the admins, in the step's own transaction.
  */
 export function createSupportAccess(
@@ -324,3 +324,11 @@ export function createWorkspaceDirectory(
       }),
   });
 }
+
+/** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */
+export {
+  supportClientsAsSystem,
+  supportInvitationsAsSystem,
+  supportMembersAsSystem,
+  supportSettingsAsSystem,
+} from './infrastructure/supportReads.ts';

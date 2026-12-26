@@ -150,11 +150,15 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await hydrated(allow);
   await allow.click();
   const confirm = member.getByRole('dialog', { name: 'Approve for 24 hours?' });
-  await expect(confirm).toContainText('It cannot open anything yet');
+  await expect(confirm).toContainText('read-only access to the setup');
   await expectAccessible(member);
   await confirm.getByRole('button', { name: 'Approve', exact: true }).click();
   const banner = member.locator('#content').getByText(/allowed Credalent support/);
   await expect(banner).toBeVisible();
+  // AIV-P5-083: and Pia, whose request it was, reads the setup under it.
+  await page.reload();
+  await page.getByRole('link', { name: 'Open the setup' }).click();
+  await expect(page.getByRole('table', { name: 'Settings' })).toContainText('Workspace name');
   await member.getByRole('button', { name: 'End access now' }).click();
   await member.getByRole('dialog').getByRole('button', { name: 'End access', exact: true }).click();
   await expect(banner).toHaveCount(0);

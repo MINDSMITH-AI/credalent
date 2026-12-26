@@ -67,9 +67,9 @@ describe('what the panel reads', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
-  it('allowed: the end time, and that there is nothing to open yet; another operator cannot take it back', () => {
+  it('allowed: the end time; another operator cannot take it back', () => {
     show(panel({ state: 'approved', until, mine: false }));
-    expect(screen.getByRole('status').textContent).toMatch(/22 November 2026 09:20 Gulf time.*nothing to open/);
+    expect(screen.getByRole('status').textContent).toMatch(/22 November 2026 09:20 Gulf time/);
     expect(screen.queryByRole('button')).toBeNull();
   });
 
@@ -105,5 +105,21 @@ describe('what the panel reads', () => {
     };
     const state = (endedBy: string | null) => accessPanelOf('w', { ...access, endedBy }, 'pia', [], true).state;
     expect([state('omar'), state('pia'), state(null)]).toEqual(['ended', 'taken_back', 'expired']);
+  });
+});
+
+// AIV-P5-083: the way into the setup view.
+const link = () => screen.queryByRole('link', { name: 'Open the setup' });
+
+describe('the link to the setup', () => {
+  it('is there for the operator whose own request was approved, and for nobody else', () => {
+    show(panel({ state: 'approved', mine: true }));
+    expect(link()?.getAttribute('href')).toBe('/ops/workspaces/w/setup');
+    cleanup();
+    show(panel({ state: 'approved', mine: false }));
+    expect(link()).toBeNull();
+    cleanup();
+    show(panel({ state: 'requested', mine: true }));
+    expect(link()).toBeNull();
   });
 });

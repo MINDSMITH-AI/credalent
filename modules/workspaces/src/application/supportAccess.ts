@@ -7,6 +7,7 @@ import {
   SupportAccessError,
   supportReasonSchema,
   type SupportAccess,
+  type SupportSection,
 } from '../domain/supportAccess.ts';
 import type { WorkspaceContext } from '../contracts/index.ts';
 import type { WorkspaceStatus } from '../domain/workspace.ts';
@@ -56,11 +57,12 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
   const { audit, hooks, now } = ports;
 
   /** Both logs, as the last statements of the step's transaction (AGENTS.md 3.6): ids, and the reason as the note. */
-  async function record(tx: Tx, access: SupportAccess, action: SupportAction, actor: Actor) {
+  async function record(tx: Tx, access: SupportAccess, action: SupportAction, actor: Actor, after?: NewEntry['after']) {
     const entry = {
       action,
       subject: { type: 'workspace', id: access.workspaceId },
       note: access.reason,
+      ...(after && { after }),
     } satisfies NewEntry;
     await audit.record({ tx, workspaceId: access.workspaceId, actor }, entry);
     // The platform log always names a person: for the clock's steps, the operator who asked.
@@ -168,6 +170,29 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
         });
       },
 
+      /**
+       * Reads one part of the workspace's setup under the operator's own grant (ADR-030 point 6): checked, read and
+       * audited in one transaction of the workspace, the audit entries last. Throws `not_open` without a grant of
+       * theirs in force, and then nothing is read. Callers check `platformOperator('workspace.look_inside')` in the same
+       * request, so a role taken away stops the next read.
+       */
+      async readUnderGrant<T>(
+        input: { operatorId: string; workspaceId: string; section: SupportSection },
+        read: (tx: Tx, grant: SupportAccess) => Promise<T>,
+      ): Promise<T> {
+        await settle(input.workspaceId);
+        return ports.inWorkspace(input.workspaceId, async ({ store }, tx) => {
+          const grant = await store.latest(input.workspaceId);
+          // Their own grant only: an operator never reads on a colleague's.
+          if (grant?.status !== 'approved' || !isOpen(grant, now()) || grant.operatorId !== input.operatorId)
+            throw new SupportAccessError('not_open');
+          const value = await read(tx, grant);
+          const actor = { type: 'operator', id: input.operatorId } as const;
+          await record(tx, grant, 'support_access.read', actor, { section: input.section });
+          return value;
+        });
+      },
+
       /** The workspace's newest request as it stands now, its admins and whether one may be asked: the console's panel. */
       async currentAccess(
         workspaceId: string,
@@ -179,12 +204,6 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
           canAsk: status === 'active',
         }));
       },
-    },
-
-    /** The grant in force now, or null: what every read of the workspace's setup checks first (ADR-030 point 6). */
-    async activeSupportGrant(workspaceId: string): Promise<SupportAccess | null> {
-      const access = await settle(workspaceId);
-      return access?.status === 'approved' && isOpen(access, now()) ? access : null;
     },
 
     /** Writes down what the clock ended: the worker's pass, so an end is audited when nobody is looking. */

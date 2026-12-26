@@ -120,6 +120,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'share',
   'sheet',
   'sign-in',
+  'setup',
   'signup',
   'skills',
   'stage-chart',

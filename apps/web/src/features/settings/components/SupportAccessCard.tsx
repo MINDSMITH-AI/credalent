@@ -11,7 +11,7 @@ import type { AccessRequestView, AccessStep, AccessStepController } from '../dom
 // scores" for the board's reason-specific sentence, the reason shown under it with the time it was asked; "may look
 // until" for "Allowed until"; a preview before each answer; after a refusal no "Change" and no "carries on without it"
 // (support asks again); ended and lapsed states, and the card on Settings, which no board draws; it says plainly that
-// the read-only view is not built yet; an admin who is also on Credalent's team is told another admin must answer.
+// an admin who is also on Credalent's team is told another admin must answer.
 
 export function SupportAccessCard({ request, view }: { request: AccessRequestView; view: AccessStepController }) {
   const t = useTranslations('settings.supportAccess');

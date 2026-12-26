@@ -2,6 +2,8 @@
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Card, Field, Note, Textarea } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useState } from 'react';
 import type { AccessView, SupportAccessPanel as Panel } from '../domain/supportAccess.ts';
 
@@ -32,6 +34,15 @@ export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; vie
           {state !== 'requested' && state !== 'approved' && state !== 'expired' && t(`over.${state}`)}
           {state === 'requested' && at && ` ${t('waitsUntil', at)}`}
         </Note>
+      )}
+      {state === 'approved' && mine && (
+        <Link
+          href={`/ops/workspaces/${panel.workspaceId}/setup` as Route}
+          prefetch={false}
+          className="font-bold underline underline-offset-2"
+        >
+          {t('openSetup')}
+        </Link>
       )}
       {open && mine && (
         <Button variant="secondary" disabled={view.busy} onClick={view.onTakeBack}>

@@ -8,6 +8,19 @@ export type SupportAccessStatus = (typeof SUPPORT_ACCESS_STATUSES)[number];
 
 /** How long a request waits, and how long a grant lasts from its approval (ADR-030 points 2 and 4). */
 export const SUPPORT_ACCESS_HOURS = 24;
+
+/** The parts of a workspace's setup support may open, one audited read each (ADR-030 point 3). */
+export const SUPPORT_SECTIONS = [
+  'settings',
+  'members',
+  'invitations',
+  'jobs',
+  'guides',
+  'integrations',
+  'emails',
+  'errors',
+] as const;
+export type SupportSection = (typeof SUPPORT_SECTIONS)[number];
 export const hoursFrom = (at: Date) => new Date(at.getTime() + SUPPORT_ACCESS_HOURS * 60 * 60_000);
 
 export const SUPPORT_REASON_MAX = 500;

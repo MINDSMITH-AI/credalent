@@ -75,11 +75,31 @@ import {
   activeMemberAsSystem,
   createAiBudgetConsole,
   createWorkspaceDirectory,
+  supportClientsAsSystem,
+  supportInvitationsAsSystem,
+  supportMembersAsSystem,
+  supportSettingsAsSystem,
 } from '@credalent/workspaces/composition';
-import { SupportAccessError } from '@credalent/workspaces';
+import { SupportAccessError, type SupportSection } from '@credalent/workspaces';
+import { supportApiKeysAsSystem } from '@credalent/identity/composition';
+import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
+import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
+import { supportErrorContextAsSystem } from '@credalent/support/composition';
+import {
+  emailsTable,
+  errorsTable,
+  guidesTable,
+  integrationsTable,
+  invitationsTable,
+  jobsTable,
+  membersTable,
+  settingsTable,
+  type SetupPeople,
+  type SetupTable,
+} from '@/features/ops/domain/setup.ts';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
-import { storeNotification } from '@credalent/notifications/composition';
+import { storeNotification, supportDeliveriesAsSystem } from '@credalent/notifications/composition';
 import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
@@ -1333,4 +1353,83 @@ export async function askSupportAccessFromRequest(requestId: string, reason: str
 export async function takeBackSupportAccess(workspaceId: string): Promise<void> {
   const { userId: operatorId } = await platformOperator('workspace.look_inside');
   await getSupportAccess().console.takeBackAccess({ operatorId, workspaceId });
+}
+
+// The setup view (AIV-P5-083, ADR-030 points 3 to 7). Every read below runs on the grant's own transaction, so it takes
+// no second connection, the tenant policies apply, and the audit entries are its last statements.
+
+/** Names and emails of the people a section shows; a name a sign-in set to the email counts as none. */
+async function setupPeople(tx: Tx, ids: (string | null)[]): Promise<SetupPeople> {
+  const users = await getIdentity().getUsers([...new Set(ids.filter((id) => id !== null))], { tx });
+  return new Map([...users].map(([id, user]) => [id, { name: memberName(user), email: user.email }]));
+}
+
+const SETUP_READS: Record<
+  SupportSection,
+  (tx: Tx, workspaceId: string, requestId: string | null) => Promise<SetupTable>
+> = {
+  settings: async (tx, id) => settingsTable(await supportSettingsAsSystem(tx, id), await supportRoundsAsSystem(tx, id)),
+  members: async (tx, id) => {
+    const members = await supportMembersAsSystem(tx, id);
+    return membersTable(
+      members,
+      await setupPeople(
+        tx,
+        members.map((m) => m.userId),
+      ),
+      await supportJobsAsSystem(tx, id),
+      await supportClientsAsSystem(tx, id),
+    );
+  },
+  invitations: async (tx, id) => invitationsTable(await supportInvitationsAsSystem(tx, id, clock())),
+  jobs: async (tx, id) => {
+    const jobs = await supportJobsAsSystem(tx, id);
+    const owners = await setupPeople(
+      tx,
+      jobs.map((job) => job.hiringOwnerUserId),
+    );
+    return jobsTable(jobs, owners, await supportClientsAsSystem(tx, id));
+  },
+  guides: async (tx, id) => {
+    const guides = await supportGuidesAsSystem(tx, id);
+    const approvers = await setupPeople(
+      tx,
+      guides.map((guide) => guide.approvedBy),
+    );
+    return guidesTable(guides, approvers, await supportJobsAsSystem(tx, id));
+  },
+  integrations: async (tx, id) => {
+    const teams = await supportTeamsAsSystem(tx, id);
+    return integrationsTable(
+      await supportSettingsAsSystem(tx, id),
+      teams,
+      await supportApiKeysAsSystem(tx, id),
+      await setupPeople(
+        tx,
+        teams.map((t) => t.userId),
+      ),
+    );
+  },
+  emails: async (tx, id) => emailsTable(await supportDeliveriesAsSystem(tx, id)),
+  errors: async (tx, id, requestId) =>
+    errorsTable(
+      requestId ? await supportErrorContextAsSystem(tx, id, requestId) : null,
+      await supportJobsAsSystem(tx, id),
+    ),
+};
+
+/**
+ * One section of a workspace's setup, read under the signed-in operator's own grant and audited. Their role is read
+ * again here, so one taken away stops the next read. Throws `SupportAccessError` `not_open`, and reads nothing, without
+ * a grant of theirs in force.
+ */
+export async function supportSetup(
+  workspaceId: string,
+  section: SupportSection,
+): Promise<{ until: Date; table: SetupTable }> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  return getSupportAccess().console.readUnderGrant({ operatorId, workspaceId, section }, async (tx, grant) => ({
+    until: grant.expiresAt,
+    table: await SETUP_READS[section](tx, workspaceId, grant.supportRequestId),
+  }));
 }

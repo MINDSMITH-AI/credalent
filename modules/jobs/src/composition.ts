@@ -465,3 +465,6 @@ export function createListingBackfill(
     return listed;
   };
 }
+
+/** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */
+export { supportGuidesAsSystem, supportJobsAsSystem } from './infrastructure/supportReads.ts';

@@ -102,18 +102,59 @@ const supportConsole = vi.hoisted(() => ({
   answerProblem: vi.fn(),
   fixProblem: vi.fn(),
 }));
-vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
+// AIV-P5-083: each module's read of the setup, told apart by name.
+const noRows = vi.hoisted(() => () => vi.fn(async (..._args: unknown[]): Promise<unknown> => []));
+const reads = vi.hoisted(() => {
+  const job = { id: 'j1', title: 'QA Lead', description: 'Synthetic.', stage: 'closed', clientId: null };
+  return {
+    supportSettingsAsSystem: vi.fn(async (..._args: unknown[]) => ({
+      connectorEnabled: true,
+      teamsTranscripts: false,
+    })),
+    supportMembersAsSystem: noRows(),
+    supportInvitationsAsSystem: noRows(),
+    supportClientsAsSystem: noRows(),
+    supportJobsAsSystem: vi.fn(async (..._args: unknown[]) => [{ ...job, hiringOwnerUserId: null, published: false }]),
+    supportGuidesAsSystem: noRows(),
+    supportRoundsAsSystem: noRows(),
+    supportTeamsAsSystem: noRows(),
+    supportApiKeysAsSystem: noRows(),
+    supportDeliveriesAsSystem: noRows(),
+    supportErrorContextAsSystem: vi.fn(async (..._args: unknown[]) => null),
+  };
+});
+vi.mock('@credalent/identity/composition', async (actual) => ({
+  ...(await actual<object>()),
+  supportApiKeysAsSystem: reads.supportApiKeysAsSystem,
+}));
+vi.mock('@credalent/interviews/composition', async (actual) => ({
+  ...(await actual<object>()),
+  supportRoundsAsSystem: reads.supportRoundsAsSystem,
+  supportTeamsAsSystem: reads.supportTeamsAsSystem,
+}));
+vi.mock('@credalent/notifications/composition', async (actual) => ({
+  ...(await actual<object>()),
+  supportDeliveriesAsSystem: reads.supportDeliveriesAsSystem,
+}));
+vi.mock('@credalent/support/composition', () => ({
+  createSupportConsole: () => supportConsole,
+  supportErrorContextAsSystem: reads.supportErrorContextAsSystem,
+}));
 // AIV-P5-060: support access, behind its contract.
 const supportAccess = vi.hoisted(() => ({
   askAccess: vi.fn(),
   takeBackAccess: vi.fn(),
   currentAccess: vi.fn(async () => ({ access: null, adminUserIds: [] })),
+  readUnderGrant: vi.fn(async (_input: unknown, read: (tx: string, grant: object) => Promise<unknown>) =>
+    read('grant tx', { expiresAt: new Date('2026-11-22T05:20:00Z'), supportRequestId: 'r1' }),
+  ),
 }));
 vi.mock('./supportAccess', () => ({ getSupportAccess: () => ({ console: supportAccess }) }));
 const findUsersByEmails = vi.fn(async (emails: string[]) =>
   Object.values(users).filter((u) => emails.includes(u.email)),
 );
 const getUser = vi.fn(async (id: string) => users[id] ?? null);
+const getUsers = vi.fn(async (..._args: unknown[]) => new Map());
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('@credalent/observability', () => ({ log: { warn } }));
@@ -159,10 +200,16 @@ vi.mock('@credalent/workspaces/composition', () => ({
   }),
   createAiBudgetConsole: () => ai,
   activeMemberAsSystem: async () => true,
+  supportClientsAsSystem: reads.supportClientsAsSystem,
+  supportInvitationsAsSystem: reads.supportInvitationsAsSystem,
+  supportMembersAsSystem: reads.supportMembersAsSystem,
+  supportSettingsAsSystem: reads.supportSettingsAsSystem,
 }));
 vi.mock('@credalent/jobs/composition', () => ({
   createJobCounts: () => ({ countJobs: async () => 2 }),
   createCatalogueEditor: () => catalogue,
+  supportGuidesAsSystem: reads.supportGuidesAsSystem,
+  supportJobsAsSystem: reads.supportJobsAsSystem,
 }));
 // The list is parsed on every env() call here, so changing `config.list` is "the app reloads its configuration".
 vi.mock('./env', async (actual) => {
@@ -190,7 +237,7 @@ const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
-  getIdentity: () => ({ getUser, findUsersByEmails }),
+  getIdentity: () => ({ getUser, getUsers, findUsersByEmails }),
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
@@ -412,6 +459,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['saveSupportAnswer', 'support.answer', () => m.saveSupportAnswer(any)],
     ['removeSupportAnswer', 'support.answer', () => m.removeSupportAnswer(DEMO)],
     ['supportAccessPanel', 'workspace.look_inside', () => m.supportAccessPanel(DEMO)],
+    ['supportSetup', 'workspace.look_inside', () => m.supportSetup(DEMO, 'settings')],
     ['askSupportAccess', 'workspace.look_inside', () => m.askSupportAccess(DEMO, 'r')],
     ['askSupportAccessFromRequest', 'workspace.look_inside', () => m.askSupportAccessFromRequest(DEMO, 'r')],
     ['takeBackSupportAccess', 'workspace.look_inside', () => m.takeBackSupportAccess(DEMO)],
@@ -1303,4 +1351,33 @@ describe('support', () => {
       'not_a_member',
     );
   });
+});
+
+describe('supportSetup (AIV-P5-083)', () => {
+  beforeEach(() => {
+    session.mockResolvedValue(PIA);
+    getUser.mockImplementation(async (id: string) => users[id] ?? null);
+  });
+
+  // Only what is opened is read: a section never pulls another's rows in with it.
+  it.each([
+    ['settings', ['supportSettingsAsSystem', 'supportRoundsAsSystem']],
+    ['members', ['supportMembersAsSystem', 'supportJobsAsSystem', 'supportClientsAsSystem']],
+    ['invitations', ['supportInvitationsAsSystem']],
+    ['jobs', ['supportJobsAsSystem', 'supportClientsAsSystem']],
+    ['guides', ['supportGuidesAsSystem', 'supportJobsAsSystem']],
+    ['integrations', ['supportSettingsAsSystem', 'supportTeamsAsSystem', 'supportApiKeysAsSystem']],
+    ['emails', ['supportDeliveriesAsSystem']],
+    ['errors', ['supportErrorContextAsSystem', 'supportJobsAsSystem']],
+  ] as const)(
+    '%s reads only its own, on the grant’s transaction, as the signed-in operator',
+    async (section, named) => {
+      const result = await operatorModule.supportSetup(DEMO, section);
+      expect(result.table.section).toBe(section);
+      expect(supportAccess.readUnderGrant.mock.calls[0]?.[0]).toEqual({ operatorId: PIA, workspaceId: DEMO, section });
+      const called = Object.entries(reads).filter(([, read]) => read.mock.calls.length > 0);
+      expect(called.map(([name]) => name).toSorted()).toEqual(named.toSorted());
+      for (const [, read] of called) expect(read.mock.calls[0]?.slice(0, 2)).toEqual(['grant tx', DEMO]);
+    },
+  );
 });

@@ -97,6 +97,8 @@ const routes: Entry[] = [
   at('/ops/support/problems/[problemId]', 'operator', `/ops/support/problems/${NONE}`),
   at('/ops/workspaces', 'operator', '/ops/workspaces'),
   at('/ops/workspaces/[id]', 'operator', (i) => `/ops/workspaces/${i.opsWorkspace}`),
+  // Without a grant in force this is the 403 page, which the sweep also draws in the dark theme.
+  at('/ops/workspaces/[id]/setup', 'operator', (i) => `/ops/workspaces/${i.opsWorkspace}/setup`),
   at('/ops/billing', 'operator', '/ops/billing'),
   at('/ops/billing/plans', 'operator', '/ops/billing/plans'),
   at('/ops/billing/invoices', 'operator', '/ops/billing/invoices'),

@@ -61,7 +61,7 @@ describe('the admin approves after a preview', () => {
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Approve for 24 hours?' });
     expect(dialog.textContent).toContain(
-      'Credalent support gets read-only access to the setup of Gulf Talent Partners until 22 November 2026 09:20 Gulf time. It cannot open anything yet: the read-only view is not built.',
+      'Credalent support gets read-only access to the setup of Gulf Talent Partners until 22 November 2026 09:20 Gulf time: settings, members, jobs and integrations, and which emails were delivered. It will never show candidates, CVs or scores.',
     );
     expect(approveSupportAccess).not.toHaveBeenCalled();
     expect(await violations()).toEqual([]);
@@ -90,7 +90,7 @@ describe('an admin who is also on Credalent’s team', () => {
 describe('after the answer', () => {
   it('while allowed: the end time and "End access now"', () => {
     show({ ...request, status: 'approved' });
-    expect(screen.getByText(/Pia P may look until .* Support cannot open anything yet\./)).toBeTruthy();
+    expect(screen.getByText(/Pia P may look until /)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'End access now' })).toBeTruthy();
   });
 

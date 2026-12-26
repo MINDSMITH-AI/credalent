@@ -1239,3 +1239,6 @@ export function createCandidateNotificationPurge(config: { db: Db; now?: () => D
     return { accounts: accounts.length, done };
   };
 }
+
+/** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */
+export { supportDeliveriesAsSystem } from './infrastructure/supportReads.ts';

@@ -287,6 +287,8 @@ export const ACTIONS = [
   'support_access.withdrawn',
   'support_access.lapsed',
   'support_access.expired',
+  // AIV-P5-083: an operator opened a part of the setup under an approved grant; the section's name.
+  'support_access.read',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -404,6 +406,8 @@ export const PLATFORM_ACTIONS = [
   'support_access.withdrawn',
   'support_access.lapsed',
   'support_access.expired',
+  // AIV-P5-083: an operator opened a part of the setup under an approved grant; the section's name.
+  'support_access.read',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -509,6 +513,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'assigneeUserId',
   // AIV-P2-189: the known problem a request was put in, by opaque id; null takes it out.
   'problemId',
+  // AIV-P5-083: which part of a workspace's setup support opened.
+  'section',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

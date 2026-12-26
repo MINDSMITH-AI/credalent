@@ -134,6 +134,9 @@ const everyExportChecked = (text: string, policy = PLATFORM_OPERATOR_POLICY, ent
 const OPS_READ_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)[/\\]|features[/\\]ops(?:-[^/\\]+)?[/\\]|server[/\\]ops[^/\\]*$)/;
 const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'support']);
 // AIV-P2-188: operator.ts holds the console's reads, the support facts among them, so it takes no candidate data.
+// AIV-P5-083: the reads support may make of a workspace's setup; only server/operator.ts, which checks the grant.
+const SUPPORT_READ =
+  /\bsupport(?:Settings|Members|Invitations|Clients|Jobs|Guides|Rounds|Teams|ApiKeys|Deliveries|ErrorContext)AsSystem\b/;
 const OPERATOR_NEVER =
   /^(?:@credalent\/|\.\/|@\/server\/)(?:candidates|candidate-accounts|candidateAccounts|evidence|intake)(?:\/.*)?$/;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
@@ -540,6 +543,15 @@ export function findViolations(root: string): Violation[] {
               detail: 'module code takes the scoped tx, never the raw pool (Db); only composition.ts holds it',
             });
         }
+      }
+
+      if (kind === 'apps' && !OPERATOR_SERVER.test(file) && !/\.test\.tsx?$/.test(file)) {
+        if (SUPPORT_READ.test(readFileSync(file, 'utf8')))
+          violations.push({
+            rule: 'support-reads-operator-only',
+            file: rel,
+            detail: 'a support read is called only from server/operator.ts, under the grant (ADR-030)',
+          });
       }
 
       const opsCode =

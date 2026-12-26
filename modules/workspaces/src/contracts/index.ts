@@ -61,11 +61,17 @@ export type { SupportAccessHooks } from '../application/supportAccess.ts';
 export {
   hoursFrom,
   SUPPORT_ACCESS_HOURS,
+  SUPPORT_SECTIONS,
   SUPPORT_REASON_MAX,
   SupportAccessError,
   supportReasonSchema,
 } from '../domain/supportAccess.ts';
-export type { SupportAccess, SupportAccessErrorCode, SupportAccessStatus } from '../domain/supportAccess.ts';
+export type {
+  SupportAccess,
+  SupportAccessErrorCode,
+  SupportAccessStatus,
+  SupportSection,
+} from '../domain/supportAccess.ts';
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 export {
   canExtend,

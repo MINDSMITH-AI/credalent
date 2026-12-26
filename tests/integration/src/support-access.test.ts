@@ -5,8 +5,12 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, withWorkspace, type Db } from '@credalent/db';
-import { closeNotifications, storeNotification } from '@credalent/notifications/composition';
+import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
+import { createApiKeys, supportApiKeysAsSystem } from '@credalent/identity/composition';
+import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
+import { createJobs, supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
+import { closeNotifications, storeNotification, supportDeliveriesAsSystem } from '@credalent/notifications/composition';
+import { createSupport, supportErrorContextAsSystem } from '@credalent/support/composition';
 import {
   ForbiddenError,
   SecondFactorRequiredError,
@@ -18,11 +22,15 @@ import {
   createSupportAccess,
   createSupportAccessSweep,
   createWorkspaces,
+  supportClientsAsSystem,
+  supportInvitationsAsSystem,
+  supportMembersAsSystem,
+  supportSettingsAsSystem,
   supportAccessWaitsAsSystem,
   type SupportAccessContract,
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AIV-P5-060, ADR-030: time-limited support access, against real PostgreSQL as the non-owner aivera_app role under the
 // tenant policies. Synthetic cast only (personas.md).
@@ -76,6 +84,9 @@ const ask = (operatorId = PIA, reason = 'Ticket 4418: email not delivered', work
   access.console.askAccess({ operatorId, workspaceId, reason });
 const approve = (id: string, userId = OMAR, options = {}) =>
   as(userId, (ctx) => access.member.approve(ctx, id), options);
+/** A read as the operator, which only their own grant in force opens. */
+const readAs = (operatorId = PIA, workspaceId = gulf) =>
+  access.console.readUnderGrant({ operatorId, workspaceId, section: 'settings' }, async (_tx, grant) => grant);
 const grantedUntil = (userId = LAYLA) => as(userId, (ctx) => access.member.grantedUntil(ctx));
 const code = (name: SupportAccessError['code']) => new SupportAccessError(name);
 
@@ -173,7 +184,7 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
       [OMAR, 'needs_you', null],
       [THEO, 'needs_you', null],
     ]);
-    await expect(access.activeSupportGrant(gulf)).resolves.toBeNull();
+    await expect(readAs()).rejects.toEqual(code('not_open'));
     await expect(grantedUntil()).resolves.toBeNull();
   });
 
@@ -200,12 +211,12 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     for (const userId of [OMAR, LAYLA, HUDA]) await expect(grantedUntil(userId)).resolves.toEqual(end);
 
     now = new Date(end.getTime() - 1);
-    await expect(access.activeSupportGrant(gulf)).resolves.toMatchObject({ id, expiresAt: end });
+    await expect(readAs()).resolves.toMatchObject({ id, expiresAt: end });
     // SAFETY: mutation check: `now < access.expiresAt` changed to `<=` in domain/supportAccess.ts -> this test failed
     now = end;
     const ended = await added(async () => {
-      const found = await Promise.all([access.activeSupportGrant(gulf), access.activeSupportGrant(gulf)]);
-      expect(found).toEqual([null, null]);
+      const found = await Promise.allSettled([readAs(), readAs()]);
+      expect(found).toMatchObject([{ status: 'rejected' }, { status: 'rejected' }]);
       await access.sweep(gulf);
     });
     expect(ended.workspace).toMatchObject([{ action: 'support_access.expired', actor_type: 'system' }]);
@@ -227,7 +238,7 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     );
     expect(logs.workspace).toMatchObject([{ action, actor_type: 'user', actor_id: OMAR }]);
     expect(logs.platform).toMatchObject([{ action, actor_id: OMAR }]);
-    await expect(access.activeSupportGrant(gulf)).resolves.toBeNull();
+    await expect(readAs()).rejects.toEqual(code('not_open'));
     await expect(access.console.currentAccess(gulf)).resolves.toMatchObject({ access: { status } });
     // Over is over: a second click changes and records nothing.
     const again = await added(() => expect(approve(id)).rejects.toEqual(code('not_open')));
@@ -344,5 +355,201 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     // SAFETY: mutation check: `alter table workspaces.support_access disable row level security` before this read
     // -> this test failed
     await expect(seen(harbour)).resolves.toEqual([]);
+  });
+});
+
+const approved = async () => {
+  const { id } = await ask();
+  await approve(id);
+};
+
+/** The newest read on the record in one of the two logs. */
+const lastRead = async (table: 'entry' | 'platform_entry') =>
+  (
+    await rows(sql`select action, actor_id, after from ${sql.identifier('audit')}.${sql.identifier(table)}
+      where action = 'support_access.read' order by id desc limit 1`)
+  )[0];
+
+describe('Feature: Read a workspace’s setup during approved support access (AIV-P5-083)', () => {
+  let jobId: string;
+  let requestId: string;
+
+  beforeAll(async () => {
+    const jobs = createJobs(workspaces, audit, clock);
+    jobId = (
+      await as(OMAR, (ctx) =>
+        jobs.createJob(ctx, {
+          title: 'Senior AI Engineer',
+          jobType: 'ai_llm_engineering',
+          description: 'Senior AI Engineer, synthetic demo job.',
+          synthetic: true,
+        }),
+      )
+    ).id;
+    await admin.execute(sql`insert into jobs.rubric_version (id, workspace_id, job_id, version, status,
+      success_statement, created_by, created_at, approved_by, approved_at) values (gen_random_uuid(), ${gulf}, ${jobId},
+      7, 'approved', 'Synthetic success statement.', ${OMAR}, now(), ${OMAR}, now())`);
+    await as(OMAR, (ctx) => createApiKeys(app).create(gulf, OMAR, 'Job board', ctx));
+    await admin.execute(sql`insert into workspaces.invitation (id, workspace_id, email, role, token_hash, invited_by,
+      expires_at) values (gen_random_uuid(), ${gulf}, 'rana@example.com', 'recruiter', 'synthetic-hash', ${OMAR},
+      ${after(72).toISOString()})`);
+    await admin.execute(sql`insert into interviews.teams_connections (workspace_id, user_id, tenant_id, object_id,
+      organisation, sealed_refresh_token, connected_at) values (${gulf}, ${LAYLA}, gen_random_uuid(),
+      gen_random_uuid(), 'Gulf Talent Partners', 'sealed', now())`);
+    await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed,
+      status, caused_by, created_at) values (gen_random_uuid(), ${gulf}, 'invitation', 'synthetic-recipient-hash',
+      'sealed', 'bounced', gen_random_uuid(), now())`);
+    const support = createSupport(workspaces, audit, clock);
+    requestId = (
+      await as(LAYLA, (ctx) =>
+        support.create(ctx, {
+          requestKey: crypto.randomUUID(),
+          subject: 'broken',
+          title: 'Cannot open any job',
+          text: 'Synthetic: the jobs page stays empty.',
+          stuck: 'stuck',
+          context: { page: '/app/jobs', errorReference: 'a1b2-c3d4' },
+        }),
+      )
+    ).id;
+  });
+
+  const READS = {
+    settings: (tx: Tx) => supportSettingsAsSystem(tx, gulf).then((row) => [row]),
+    members: (tx: Tx) => supportMembersAsSystem(tx, gulf),
+    invitations: (tx: Tx) => supportInvitationsAsSystem(tx, gulf, now),
+    clients: (tx: Tx) => supportClientsAsSystem(tx, gulf),
+    jobs: (tx: Tx) => supportJobsAsSystem(tx, gulf),
+    guides: (tx: Tx) => supportGuidesAsSystem(tx, gulf),
+    rounds: (tx: Tx) => supportRoundsAsSystem(tx, gulf),
+    teams: (tx: Tx) => supportTeamsAsSystem(tx, gulf),
+    apiKeys: (tx: Tx) => supportApiKeysAsSystem(tx, gulf),
+    emails: (tx: Tx) => supportDeliveriesAsSystem(tx, gulf),
+    errors: (tx: Tx) => supportErrorContextAsSystem(tx, gulf, requestId).then((row) => (row ? [row] : [])),
+  };
+
+  // The exact keys: a new field in any read fails here, so it is readable only once someone says so (ADR-030 point 3).
+  const KEYS: Record<Exclude<keyof typeof READS, 'clients'>, string[]> = {
+    settings: [
+      'accent',
+      'brandColor',
+      'candidateFeedbackEnabled',
+      'clientShareLinkDays',
+      'connectorEnabled',
+      'evidenceFollowUpAfterDays',
+      'evidenceFollowUpMax',
+      'evidencePortalLinkDays',
+      'hasLogo',
+      'hiringFocus',
+      'invitationDays',
+      'mergeUndoDays',
+      'monthlyCloseTarget',
+      'name',
+      'pilotPassLinePercent',
+      'scorecardReminderMax',
+      'sessionIdleHours',
+      'sessionMaxDays',
+      'teamsTranscripts',
+      'timeZone',
+      'type',
+      'workWeek',
+    ],
+    members: ['clientIds', 'jobIds', 'role', 'status', 'title', 'userId'],
+    invitations: ['createdAt', 'email', 'expiresAt', 'name', 'role'],
+    jobs: ['clientId', 'description', 'hiringOwnerUserId', 'id', 'published', 'publishedAt', 'stage', 'title'],
+    guides: ['approvedAt', 'approvedBy', 'jobId', 'status', 'version'],
+    rounds: ['format', 'name', 'number'],
+    teams: ['connectedAt', 'organisation', 'userId'],
+    apiKeys: ['createdAt', 'lastUsedAt', 'name'],
+    emails: ['at', 'messageId', 'sentAt', 'status', 'template'],
+    errors: ['errorReference', 'jobId', 'page'],
+  };
+
+  it('returns exactly the listed fields of each read, and none of a guide’s content or a recipient', async () => {
+    await approved();
+    const found = await access.console.readUnderGrant(
+      { operatorId: PIA, workspaceId: gulf, section: 'settings' },
+      async (tx) => {
+        const out: Record<string, object[]> = {};
+        for (const [name, read] of Object.entries(READS)) out[name] = await read(tx);
+        return out;
+      },
+    );
+    for (const [name, keys] of Object.entries(KEYS)) {
+      expect(found[name]?.length, name).toBeGreaterThan(0);
+      for (const row of found[name] ?? []) expect([name, Object.keys(row).toSorted()]).toEqual([name, keys]);
+    }
+    expect(JSON.stringify(found)).not.toMatch(/success statement|synthetic-recipient-hash|synthetic-hash|sealed/);
+  });
+
+  it('puts every read on the record in both logs, with the section and ids only', async () => {
+    await approved();
+    await access.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'members' }, async () => null);
+    const entry = { action: 'support_access.read', actor_id: PIA, after: { section: 'members' } };
+    await expect(lastRead('entry')).resolves.toEqual(entry);
+    await expect(lastRead('platform_entry')).resolves.toEqual(entry);
+  });
+
+  it.each(['only asked for', 'refused', 'ended by the admin', '24 hours old, to the second'])(
+    'reads nothing when the access is %s',
+    async (state) => {
+      const { id } = await ask();
+      if (state === 'refused') await as(OMAR, (ctx) => access.member.refuse(ctx, id));
+      if (state === 'ended by the admin') {
+        await approve(id);
+        await as(OMAR, (ctx) => access.member.end(ctx, id));
+      }
+      if (state === '24 hours old, to the second') {
+        await approve(id);
+        now = after(24);
+      }
+      const read = vi.fn();
+      await expect(
+        access.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'jobs' }, read),
+      ).rejects.toEqual(code('not_open'));
+      expect(read).not.toHaveBeenCalled();
+    },
+  );
+
+  it('gives an operator nothing on a colleague’s grant, nor on a grant for another workspace', async () => {
+    await approved();
+    const read = vi.fn();
+    const attempt = (operatorId: string, workspaceId: string) =>
+      access.console.readUnderGrant({ operatorId, workspaceId, section: 'jobs' }, read);
+    // SAFETY: mutation check: `grant.operatorId !== input.operatorId` removed from `readUnderGrant` -> this test failed
+    await expect(attempt(THEO, gulf)).rejects.toEqual(code('not_open'));
+    await expect(attempt(PIA, harbour)).rejects.toEqual(code('not_open'));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('gives no way to change anything: the operator is still no member', async () => {
+    await approved();
+    const write = vi.fn(async () => {});
+    await expect(workspaces.withWorkspace({ userId: PIA }, gulf, write)).rejects.toThrow();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('has row-level security behind each read’s filter: another workspace’s scope returns no row', async () => {
+    const tables = [
+      'workspaces.invitation',
+      'jobs.job',
+      'jobs.rubric_version',
+      'interviews.teams_connections',
+      'identity.api_key',
+      'notifications.message',
+      'support.request',
+    ];
+    for (const table of tables) {
+      const count = (workspaceId: string) =>
+        withWorkspace(app, workspaceId, async (tx) => {
+          await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+          const [row] = await tx.execute<{ n: number }>(
+            sql`select count(*)::int as n from ${sql.raw(table)} where workspace_id = ${gulf}`,
+          );
+          return row?.n;
+        });
+      await expect(count(gulf), table).resolves.toBeGreaterThan(0);
+      await expect(count(harbour), table).resolves.toBe(0);
+    }
   });
 });

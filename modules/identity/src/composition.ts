@@ -53,3 +53,6 @@ export function createApiKeys(db: Db, { now = () => new Date() }: { now?: () => 
     now,
   });
 }
+
+/** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */
+export { supportApiKeysAsSystem } from './infrastructure/supportReads.ts';
