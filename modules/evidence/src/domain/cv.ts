@@ -124,6 +124,9 @@ export function namesFromCv(text: string): string[] {
 
 const ARABIC = /\p{Script=Arabic}/u;
 const STARTS_IN_ARABIC = /^\P{L}*\p{Script=Arabic}/u;
+// shortcut: under an Arabic name, a Latin one with an email or a phone after a single space, "Resume of" before it or an
+// unspaced hyphen beside it is not found, and a short lower-case line beside the Arabic name is taken for one; widen
+// from pilot CVs.
 /** What parts a Latin name from the rest of a bilingual line: Arabic text, and whatever is not part of a word. */
 const NOT_LATIN_NAME = /\s+[–—-]\s+|\t|\s{2,}|\p{Script=Arabic}+|[^\p{L}\p{M}\p{N}\s.'’-]/u;
 
