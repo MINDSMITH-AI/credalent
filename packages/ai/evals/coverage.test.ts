@@ -33,7 +33,7 @@ describe('eval coverage grid (AIV-P1-536)', () => {
         `filled ${cells.length - count('n/a') - count('EMPTY')}, n/a ${count('n/a')}`,
       ].join('\n')}\n`,
     );
-    expect(grid).toHaveLength(22);
+    expect(grid).toHaveLength(23);
     expect(scenarios).toHaveLength(13);
     expect(problems).toEqual([]);
   });
