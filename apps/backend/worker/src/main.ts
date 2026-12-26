@@ -441,6 +441,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
         records: personRecordsAsSystem,
+        requestWaits: async (tx, workspaceId, requestId) =>
+          (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         member: async (tx, workspaceId, userId, jobId) => {
           if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);

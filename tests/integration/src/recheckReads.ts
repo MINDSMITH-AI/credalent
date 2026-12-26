@@ -20,5 +20,7 @@ export const recheckReads: RecheckReads = {
   },
   person: contactableAsSystem,
   records: personRecordsAsSystem,
+  requestWaits: async (tx, workspaceId, requestId) =>
+    (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
   jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
 };

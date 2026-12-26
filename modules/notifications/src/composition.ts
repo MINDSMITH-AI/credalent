@@ -15,7 +15,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   queueEmail,
@@ -83,7 +83,7 @@ import { candidateStore } from './infrastructure/candidateStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
-import { candidateInboxIndex, candidateMute, inbox, message, outbox } from './infrastructure/schema.ts';
+import { candidateInboxIndex, candidateMute, inbox, message, notification, outbox } from './infrastructure/schema.ts';
 
 import { createSealer } from './infrastructure/seal.ts';
 
@@ -153,12 +153,15 @@ async function cancelQueued(
     template && eq(message.template, template),
   );
   const rows = await ctx.tx.select({ status: message.status }).from(message).where(mine).for('update');
-  if (rows.some((r) => r.status === 'sent' || r.status === 'sending' || r.status === 'bounced')) return false;
+  const gone = rows.some((r) => r.status === 'sent' || r.status === 'sending' || r.status === 'bounced');
+  // All or nothing for a whole send (an undo); one named email is taken back even when an earlier one for this cause
+  // went (a guide sent again after a return keeps its version id).
+  if (gone && !template) return false;
   await ctx.tx
     .update(message)
     .set({ status: 'cancelled' })
     .where(and(mine, eq(message.status, 'queued')));
-  return true;
+  return !gone;
 }
 
 /**
@@ -594,8 +597,9 @@ export function createNeedsYouSweep({
   const member = (workspaceId: string, userId: string) =>
     workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
       const store = notificationStore(ctx.tx);
-      const rows = await feed.unsent(ctx);
+      // Read first: something added while the rows are read is newer than `at`, so it is still to be told.
       const at = now();
+      const rows = await feed.unsent(ctx);
       const zone = await timeZone(ctx);
       const choices = inForce(await store.readChoices(workspaceId, userId), summary);
       const summed = choices.digest && (await store.emailedSince(workspaceId, userId, morningOf(at, zone)));
@@ -708,10 +712,30 @@ export function createEmailHandler(config: {
   };
 }
 
-/** Whether the member an email is for is still one, still sees its job and still wants email about its subject. */
-async function memberStillWants(reads: Pick<RecheckReads, 'member'>, tx: Tx, row: MessageRow) {
+/**
+ * Whether the member an email is for is still one, still sees its job and still wants email about its subject; and, for
+ * an answered request, whether its proof still waits and they have not read of it since.
+ */
+async function memberStillWants(reads: Pick<RecheckReads, 'member' | 'requestWaits'>, tx: Tx, row: MessageRow) {
   if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
   if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
+  if (row.template === 'evidence-request-answered') {
+    if (!(await reads.requestWaits(tx, row.workspaceId, row.causedBy))) return false;
+    const [seen] = await tx
+      .select({ id: notification.id })
+      .from(notification)
+      .where(
+        and(
+          eq(notification.workspaceId, row.workspaceId),
+          eq(notification.userId, row.memberId),
+          eq(notification.subject, 'proof_answered'),
+          eq(notification.jobId, row.jobId ?? row.causedBy),
+          gte(notification.seenAt, row.createdAt),
+        ),
+      )
+      .limit(1);
+    if (seen) return false;
+  }
   const { emailOff } = await readChoices(tx, row.workspaceId, row.memberId);
   return !emailOff.includes(MEMBER_EMAILS[row.template as MemberTemplate].choice);
 }
@@ -844,8 +868,11 @@ async function record(
   workspaceId: string,
   happened: Happened,
   at: Date,
-  /** The action that happened, as the subject's own email names it (`causedBy`). */
-  cause?: string,
+  /**
+   * The action that happened, as the subject's own email names it (`causedBy`), and when: an email queued before it was
+   * for an earlier send of the same thing.
+   */
+  cause?: { id: string; occurredAt: Date },
 ) {
   const notice = noticeFor(happened);
   const userIds = await recipientsOf(reads, tx, workspaceId, notice);
@@ -857,7 +884,15 @@ async function record(
       ? await tx
           .select({ memberId: message.memberId })
           .from(message)
-          .where(and(eq(message.workspaceId, workspaceId), eq(message.template, template), eq(message.causedBy, cause)))
+          .where(
+            and(
+              eq(message.workspaceId, workspaceId),
+              eq(message.template, template),
+              eq(message.causedBy, cause.id),
+              // Its own email is queued after the event, in the same transaction.
+              gte(message.createdAt, cause.occurredAt),
+            ),
+          )
       : [];
   const ownEmailed = new Set(told.flatMap((r) => r.memberId ?? []));
   await storeNotification({ tx, workspaceId }, { ...row, userIds, ownEmailed, at });
@@ -923,9 +958,10 @@ export function createInboxHandlers(config: {
       event,
       inbox,
       consumer: `notifications.inbox.${name}`,
-      async handle(tx, payload, { workspaceId }) {
+      async handle(tx, payload, { workspaceId, occurredAt }) {
         const found = await happened(tx, workspaceId, payload);
-        if (found) await record(reads, tx, workspaceId, found, now(), causeOf?.(payload));
+        const cause = causeOf && { id: causeOf(payload), occurredAt: new Date(occurredAt) };
+        if (found) await record(reads, tx, workspaceId, found, now(), cause);
       },
     }) satisfies Handler<P>;
 

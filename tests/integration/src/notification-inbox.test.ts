@@ -847,6 +847,14 @@ const answerEmail = (requestId: string) => ({
   sender: { name: 'Layla Haddad', shortName: 'Layla', email: 'layla.haddad@example.com', workspace: 'Gulf Talent' },
   data: { jobTitle: 'Staff Backend Engineer', link: `${ORIGIN}/app/jobs/${falcon}` },
 });
+const GUIDE = [60, 40].map((weightPercent, i) => ({
+  name: `Competency ${i + 1}`,
+  evidenceExpected: 'A repository',
+  weightPercent,
+  levelNeeded: 4,
+  type: 'mandatory' as const,
+  origin: 'from_description' as const,
+}));
 const COMPETENCIES = [{ name: 'Retrieval and evaluation', weightPercent: 100, levelNeeded: 3 }];
 const booked = (causedBy: string) => ({
   jobId: falcon,
@@ -1274,5 +1282,97 @@ describe('Feature: A member email goes as they chose, checked again when it goes
       status: 'bounced',
     });
     expect(await rows('candidate_email_not_delivered')).toEqual([]);
+  });
+
+  // SAFETY: mutation check: `gte(message.createdAt, cause.occurredAt)` removed from `record` -> this test failed
+  it('a guide sent again after a return is not marked as told by the first send’s email', async () => {
+    clock = gulf(17, '11:00');
+    const version = await as(LAYLA, (ctx) =>
+      jobs.saveRubric(ctx, falcon, { successStatement: 'Ships.', competencies: GUIDE }),
+    );
+    /** Sends the guide as the web action does: the event and then the approval email, in one go. */
+    const sendGuide = async (summary: boolean) => {
+      await as(LAYLA, (ctx) => jobs.submitRubric(ctx, version.id));
+      const queued = await withWorkspace(app, ws, (tx) =>
+        emails(summary).queueMemberEmail({ tx, workspaceId: ws }, HUDA, {
+          template: 'rubric-approval',
+          to: 'huda.client@example.com',
+          causedBy: version.id,
+          jobId: falcon,
+          sender: booked(randomUUID()).sender,
+          data: {
+            jobTitle: 'Staff Backend Engineer',
+            version: version.version,
+            competencies: COMPETENCIES,
+            changes: null,
+            link: `${ORIGIN}/app/jobs/${falcon}`,
+          },
+        }),
+      );
+      await send(RubricSubmittedV1, { jobId: falcon, rubricVersionId: version.id });
+      return queued;
+    };
+    expect(await sendGuide(false)).toBe(true);
+    await as(HUDA, (ctx) => jobs.returnRubric(ctx, version.id, 'Synthetic: one more.'));
+    clock = gulf(17, '15:00');
+    expect(await sendGuide(true)).toBe(false);
+    clock = gulf(18, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+    expect((await messages()).filter((m) => m.template === 'needs-you').map((m) => m.to)).toEqual([
+      `${HUDA}@example.com`,
+    ]);
+  });
+
+  // SAFETY: mutation check: `if (gone && !template)` made `if (gone)` in cancelQueued -> this test failed
+  it('a held email is taken back though an earlier one for the same cause went', async () => {
+    clock = gulf(17, '20:00');
+    const causedBy = randomUUID();
+    await queueFor(causedBy);
+    await admin.execute(sql`update notifications.message set status = 'sent'`);
+    await queueFor(causedBy);
+    const taken = await withWorkspace(app, ws, (tx) =>
+      emails().cancelQueued({ tx, workspaceId: ws }, causedBy, 'interview-scheduled'),
+    );
+    expect(taken).toBe(false);
+    expect(
+      [...(await admin.execute<{ status: string }>(sql`select status from notifications.message order by status`))].map(
+        (r) => r.status,
+      ),
+    ).toEqual(['cancelled', 'sent']);
+  });
+
+  // SAFETY: mutation check: `requestWaits` check removed, then the `seen` read removed -> this test failed each time
+  it('a held "a proof is in" email is not sent once the proof was reviewed or read of', async () => {
+    const held = async () => {
+      clock = gulf(17, '20:00');
+      await admin.execute(sql`delete from notifications.notification`);
+      const candidate = randomUUID();
+      const requestId = await request({ candidate });
+      await withWorkspace(app, ws, (tx) =>
+        emails(false).queueMemberEmail({ tx, workspaceId: ws }, LAYLA, answerEmail(requestId)),
+      );
+      await send(EvidenceRequestAnsweredV1, { requestId, candidateId: candidate, jobId: falcon });
+      const [row] = await admin.execute<{ id: string }>(
+        sql`select id from notifications.message where caused_by = ${requestId}`,
+      );
+      return { requestId, id: row?.id ?? '' };
+    };
+    const morning = gulf(18, '09:00');
+
+    const waiting = await held();
+    clock = morning;
+    expect(await deliverEmail(waiting.id)).toBe(1);
+
+    const reviewed = await held();
+    await admin.execute(sql`update evidence.request set status = 'closed' where id = ${reviewed.requestId}`);
+    clock = morning;
+    expect(await deliverEmail(reviewed.id)).toBe(0);
+
+    const read = await held();
+    const [row] = await admin.execute<{ id: string }>(sql`select id from notifications.notification
+      where user_id = ${LAYLA} and subject = 'proof_answered'`);
+    await as(LAYLA, (ctx) => feed.markSeen(ctx, row?.id ?? ''));
+    clock = morning;
+    expect(await deliverEmail(read.id)).toBe(0);
   });
 });

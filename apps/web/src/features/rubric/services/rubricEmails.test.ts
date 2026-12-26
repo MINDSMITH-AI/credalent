@@ -8,6 +8,7 @@ import { queueApprovalRequest, queueDecisionEmail } from './rubricEmails.ts';
 const RANA = 'tariq';
 const DIRECTOR = 'director';
 const queueMemberEmail = vi.fn(async (..._call: unknown[]) => true);
+const cancelQueued = vi.fn(async (..._call: unknown[]) => true);
 const job = { id: 'spd', title: 'Senior Product Designer', hiringOwnerUserId: DIRECTOR as string | null };
 const v = (more: Partial<Rubric>): Rubric =>
   ({
@@ -49,7 +50,7 @@ vi.mock('@/server/auth', () => ({
 }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
-    sending ? { notifications: { queueMemberEmail }, origin: 'https://credalent.example' } : null,
+    sending ? { notifications: { queueMemberEmail, cancelQueued }, origin: 'https://credalent.example' } : null,
   senderFor: async ({ userId }: { userId: string }) => ({
     name: userId === RANA ? 'Tariq Recruiter' : 'Design Director',
     shortName: 'x',
@@ -128,6 +129,34 @@ describe('Scenario: Send version 1 for approval from Add a job', () => {
     job.hiringOwnerUserId = null;
     await queueApprovalRequest(ctx(RANA), v({}));
     expect(queueMemberEmail).not.toHaveBeenCalled();
+  });
+});
+
+const taken = () => cancelQueued.mock.calls.map(([tx, id, template]) => [tx, id, template]);
+
+// A guide email held for quiet time must not ask for what is already done (AIV-P2-182).
+// SAFETY: mutation check: removed `withdraw` from queueDecisionEmail, then from queueApprovalRequest -> this test failed
+describe('What still waits to be sent about a guide is taken back in the action’s own transaction', () => {
+  const both = [
+    [{ tx: {}, workspaceId: 'w1' }, 'v1', 'rubric-approval'],
+    [{ tx: {}, workspaceId: 'w1' }, 'v1', 'rubric-returned'],
+  ];
+
+  it.each([
+    ['approved', v({ status: 'approved', approvedAt: new Date('2026-11-27T08:00:00Z') })],
+    ['returned', v({ status: 'returned', returnNote: 'Synthetic.' })],
+    ['approved without being sent', v({ status: 'approved', submittedBy: null })],
+  ])('when it is %s', async (_how, version) => {
+    versions = [version];
+    await queueDecisionEmail(ctx(DIRECTOR), 'spd', 'v1');
+    expect(taken()).toEqual(both);
+  });
+
+  it('when it is sent again, or to a new hiring owner, before the new email is queued', async () => {
+    versions = [v({})];
+    await queueApprovalRequest(ctx(RANA), v({}));
+    expect(taken()).toEqual(both);
+    expect(cancelQueued.mock.invocationCallOrder[1]).toBeLessThan(queueMemberEmail.mock.invocationCallOrder[0] ?? 0);
   });
 });
 

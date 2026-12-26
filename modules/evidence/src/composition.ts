@@ -505,10 +505,17 @@ export const recordMappingFailureAsSystem = (
   at: Date,
 ) => mappingStore(tx).fail(workspaceId, candidateId, jobId, at, 'failed');
 
-/** One evidence request's asker, job and person as the system reads it, or null (AIV-P2-179). Not authorised itself. */
+/** One evidence request's asker, job, person and status as the system reads it, or null (AIV-P2-179). Not authorised itself. */
 export const readRequestAsSystem = async (tx: Tx, workspaceId: string, requestId: string) => {
   const found = await requestStore(tx).get(workspaceId, requestId);
-  return found && { requestedBy: found.requestedBy, jobId: found.jobId, candidateId: found.candidateId };
+  return (
+    found && {
+      requestedBy: found.requestedBy,
+      jobId: found.jobId,
+      candidateId: found.candidateId,
+      status: found.status,
+    }
+  );
 };
 
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';

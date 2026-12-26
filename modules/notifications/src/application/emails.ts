@@ -352,6 +352,8 @@ export type RecheckReads = {
   member(tx: Tx, workspaceId: string, userId: string, jobId: string | null): Promise<boolean>;
   /** The records that are now one person with this one (the candidates module): a merge carries a switched-off email. */
   records(tx: Tx, workspaceId: string, candidateId: string): Promise<string[]>;
+  /** Whether the request's answer still waits to be reviewed (the evidence module). */
+  requestWaits(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
   requestCandidate(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
 };

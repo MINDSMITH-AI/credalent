@@ -21,6 +21,15 @@ async function versionOf(ctx: WorkspaceContext, jobId: string, versionId: string
 }
 
 /**
+ * Takes back the guide emails about this version that have not left (held in quiet time): what they ask for is done, or
+ * asked afresh. In the action's transaction.
+ */
+async function withdraw(ctx: WorkspaceContext, email: NonNullable<ReturnType<typeof getNotifications>>, id: string) {
+  for (const template of ['rubric-approval', 'rubric-returned'] as const)
+    await email.notifications.cancelQueued({ tx: ctx.tx, workspaceId: ctx.workspaceId }, id, template);
+}
+
+/**
  * "Rubric waiting for your approval" (ERubric) to the job's hiring owner, from the recruiter who sent it, linking to
  * the version and revision sent. Nothing is queued for a job with no hiring owner, or one who can no longer approve it
  * (removed, or no longer a hiring owner or admin, AIV-P2-060): its recruiters approve it themselves (ADR-014). Nothing
@@ -29,6 +38,7 @@ async function versionOf(ctx: WorkspaceContext, jobId: string, versionId: string
 export async function queueApprovalRequest(ctx: WorkspaceContext, sent: RubricVersion): Promise<boolean> {
   const email = getNotifications();
   if (!email) return false;
+  await withdraw(ctx, email, sent.id);
   const job = await getJobs().getJob(ctx, sent.jobId);
   if (!job?.hiringOwnerUserId) return false;
   // shortcut: a job whose owner was removed before AIV-P2-060 keeps their id, so its header still shows their name; this
@@ -71,6 +81,7 @@ export async function queueApprovalRequest(ctx: WorkspaceContext, sent: RubricVe
 export async function queueDecisionEmail(ctx: WorkspaceContext, jobId: string, versionId: string): Promise<void> {
   const email = getNotifications();
   if (!email) return;
+  await withdraw(ctx, email, versionId);
   const { versions, version } = await versionOf(ctx, jobId, versionId);
   // Only someone who sent the version is told the outcome: a draft approved directly emails no one (ADR-014).
   const recipientId = version.submittedBy;
