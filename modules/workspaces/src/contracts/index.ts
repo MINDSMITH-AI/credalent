@@ -284,6 +284,11 @@ export interface WorkspacesContract {
    * until changed). Same reason, audit and no-change rules as `setWorkWeek` (AIV-P1-353). Returns the settings now in force.
    */
   setTimeZone(ctx: WorkspaceContext, change: TimeZoneChange): Promise<WorkspaceSettings>;
+  /**
+   * Admins (`ForbiddenError` otherwise). Keeps the Microsoft tenant whose admin approved Credalent's app, so the workspace's
+   * Teams transcripts can be fetched (AIV-P2-100). Audits `workspace.teams_transcripts_allowed`, last.
+   */
+  allowTeamsTranscripts(ctx: WorkspaceContext, tenantId: string): Promise<WorkspaceSettings>;
   // A connector write tool's preview and confirm (AIV-P1-230, ADR-021 point 3). The caller authorises the tool's action.
   /**
    * Records a preview of `tool` with this input for the context's member; the opaque confirmationId, valid 10 minutes.

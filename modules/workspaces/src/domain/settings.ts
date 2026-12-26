@@ -62,12 +62,20 @@ export const settingsSchema = z.object({
   workWeek: z.enum(WORK_WEEKS, { error: 'workWeek must be mon_fri, sun_thu or seven' }),
   // No stored value reads as Asia/Dubai, the zone every workspace made before AIV-P1-353 was shown in; only `setTimeZone` changes it.
   timeZone: z.enum(TIME_ZONES, { error: 'timeZone must be one of the listed zones' }),
+  // The Microsoft 365 organisation whose admin allowed Credalent to fetch Teams transcripts, and when (AIV-P2-100); null
+  // until then. Only `allowTeamsTranscripts` sets it. The tenant's id is opaque, and no secret is kept per workspace.
+  teamsTranscripts: z.object({ tenantId: z.uuid(), allowedAt: z.iso.datetime() }).nullable(),
 });
 
 export type WorkspaceSettings = z.infer<typeof settingsSchema>;
 
-/** The settings `updateSettings` changes: all but `connectorEnabled`, `workWeek` and `timeZone`, which have their own audited calls. */
-export const editableSettingsSchema = settingsSchema.omit({ connectorEnabled: true, workWeek: true, timeZone: true });
+/** The settings `updateSettings` changes: all but `connectorEnabled`, `workWeek`, `timeZone` and `teamsTranscripts`, which have their own audited calls. */
+export const editableSettingsSchema = settingsSchema.omit({
+  connectorEnabled: true,
+  workWeek: true,
+  timeZone: true,
+  teamsTranscripts: true,
+});
 export type EditableSettings = z.infer<typeof editableSettingsSchema>;
 
 /** A change to some settings; an unknown key, `connectorEnabled` included, is refused. */
@@ -83,6 +91,7 @@ export const DEFAULT_SETTINGS: WorkspaceSettings = {
   connectorEnabled: false,
   workWeek: 'mon_fri',
   timeZone: 'Asia/Dubai',
+  teamsTranscripts: null,
 };
 
 /** A refused settings change, with the first reason ("clientShareLinkDays must be between 1 and 30"). */

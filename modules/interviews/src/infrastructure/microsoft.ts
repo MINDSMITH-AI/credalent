@@ -1,5 +1,5 @@
-// Microsoft's sign-in and Graph for the Teams connection (AIV-P1-198, ADR-020): the only file that calls either, with
-// `fetch`. Its answers can hold tokens and calendar data, so a failure keeps the HTTP status and nothing else.
+// Microsoft's sign-in and Graph for the Teams connection (AIV-P1-198, ADR-020): the only file that calls them for a
+// member, with `fetch` (microsoftApp.ts reads transcripts as the app). Its answers can hold tokens and calendar data, so a failure keeps the HTTP status and nothing else.
 import { log } from '@credalent/observability';
 import { z } from 'zod';
 import type { Microsoft } from '../application/teams.ts';
@@ -35,10 +35,10 @@ async function call(url: string, init: RequestInit, what: string) {
   }
 }
 
-export type MicrosoftSettings = { clientId: string; clientSecret: string; callback: string };
+export type MicrosoftSettings = { clientId: string; clientSecret: string; callback: string; consentCallback: string };
 
 export function createMicrosoft(settings: MicrosoftSettings): Microsoft {
-  const { clientId, clientSecret, callback } = settings;
+  const { clientId, clientSecret, callback, consentCallback } = settings;
 
   const token = (grant: Record<string, string>) =>
     call(
@@ -62,6 +62,15 @@ export function createMicrosoft(settings: MicrosoftSettings): Microsoft {
         code_challenge: challenge,
         code_challenge_method: 'S256',
         prompt: 'select_account',
+      })}`,
+
+    adminConsentUrl: (state) =>
+      `https://login.microsoftonline.com/organizations/v2.0/adminconsent?${new URLSearchParams({
+        client_id: clientId,
+        // Every application permission on the registration: Microsoft takes no shorter list for them.
+        scope: 'https://graph.microsoft.com/.default',
+        redirect_uri: consentCallback,
+        state,
       })}`,
 
     async exchange({ code, verifier }) {

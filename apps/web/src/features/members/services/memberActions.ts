@@ -268,6 +268,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changeRole opens its own transaction (it locks the members and re-checks the admin), so it runs after the
     // authorised context has closed, never holding a second connection inside it.
     // shortcut: a suspension landing between the two is not re-checked; give changeRole a ctx form when it next changes.
+    // shortcut: nor is the Teams connection's end in changeRole's transaction: should it fail, the admin sees "failed", and
+    // changing the role again ends it.
     if (result?.value && 'actorUserId' in result.value && input.intent === 'role') {
       const { userId, role } = input;
       await workspaces.changeRole({ ...result.value, targetUserId: userId, role });

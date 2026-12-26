@@ -228,11 +228,15 @@ export function summaryUseCases(ports: SummaryPorts & DecisionPorts) {
       return submit(ctx, interviewId, { text: text.data, transcriptId: null, unusual: unusual(text.data) });
     },
 
-    async submitTranscriptSummary(ctx: WorkspaceContext, interviewId: string): Promise<{ summaryId: string }> {
+    async submitTranscriptSummary(
+      ctx: WorkspaceContext,
+      interviewId: string,
+      source?: 'teams',
+    ): Promise<{ summaryId: string }> {
       // SAFETY: who may read the transcript asks for its analysis: its interviewer or an admin, never a recruiter.
       await scorecardHolder(ports, ctx, interviewId);
       const transcripts = ports.transcriptsFor(ctx.tx);
-      const transcript = await transcripts.latest(ctx.workspaceId, interviewId);
+      const transcript = await transcripts.latest(ctx.workspaceId, interviewId, source);
       if (!transcript) throw new InterviewError('transcript_not_found');
       if (transcript.purgedAt) throw new InterviewError('transcript_purged');
       const { text } = renderTranscript(await transcripts.lines(ctx.workspaceId, transcript.id));

@@ -250,6 +250,8 @@ export const ACTIONS = [
   // ("role_changed"), the note. Never a token or an account.
   'teams.connected',
   'teams.disconnected',
+  // AIV-P2-100: an admin allowed Teams transcripts for the workspace; the Microsoft tenant's opaque id.
+  'workspace.teams_transcripts_allowed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

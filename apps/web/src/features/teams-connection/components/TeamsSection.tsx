@@ -3,19 +3,10 @@
 // Deviations, until the canvas draws it: the section is a card with one line of text and one button; "Disconnect" asks
 // nothing first, because connecting again undoes it and the meetings already created stay.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, Note } from '@credalent/ui';
-import { useId, type ReactNode } from 'react';
-import { useFormStatus } from 'react-dom';
+import { Card, Note } from '@credalent/ui';
+import { useId } from 'react';
 import type { TeamsView } from '../domain/teams.ts';
-
-function Submit({ children }: { children: ReactNode }) {
-  const { pending } = useFormStatus();
-  return (
-    <Button type="submit" disabled={pending}>
-      {children}
-    </Button>
-  );
-}
+import { Submit } from './Submit.tsx';
 
 export function TeamsSection({
   view,

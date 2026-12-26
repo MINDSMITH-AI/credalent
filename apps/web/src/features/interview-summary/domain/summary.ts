@@ -1,11 +1,13 @@
 import {
   includedByDefault as included,
+  stripTags,
+  VOICE_TAG,
   type Finding,
   type ProposalNote,
   type SummaryStatus,
+  type TeamsTranscriptView,
 } from '@credalent/interviews';
 import { z } from 'zod';
-import { stripTags, VOICE_TAG } from './transcript.ts';
 
 // The meeting-summary panel on the interview page (AIV-P1-115, AIV-P2-097) as the server hands it to the browser.
 // Pure. The rules (the 60,000-character bound, which finding fills which rating, who may act) are the interviews
@@ -28,6 +30,8 @@ export type SummaryPanel = {
   interviewId: string;
   /** Whether this member may mark a proposal helpful or correct it (not interviewers, AIV-P1-126); the server decides. */
   canRateAi: boolean;
+  /** Where the Teams transcript's fetch stands (AIV-P2-100); null where there is none to fetch, or for a recruiter. */
+  teams: TeamsTranscriptView | null;
   summary: {
     summaryId: string;
     status: SummaryStatus;
@@ -114,4 +118,5 @@ export const fillInput = z.strictObject({
   summaryId: z.uuid(),
   competencyIds: z.array(z.uuid()).min(1).max(50),
 });
+export const speakerInput = z.strictObject({ interviewId: z.uuid(), speaker: z.int().min(1) });
 export const declineInput = z.strictObject({ interviewId: z.uuid(), summaryId: z.uuid() });

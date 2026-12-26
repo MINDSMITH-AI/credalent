@@ -90,7 +90,7 @@ export function createWorkspaces(
       ...(jobOpen && { jobOpen }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
-    ...settingsUseCases({ storeFor, authorize: context.authorize }),
+    ...settingsUseCases({ storeFor, authorize: context.authorize, now }),
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
     ...statusUseCases({ inWorkspace, now }),

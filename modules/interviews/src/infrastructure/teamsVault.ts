@@ -15,6 +15,7 @@ import type { TeamsVault } from '../application/teams.ts';
 // uses. The sealing is the send log's (modules/notifications/src/infrastructure/seal.ts), copied: modules share no code.
 
 const stateSchema = z.strictObject({
+  purpose: z.enum(['connect', 'transcripts']),
   workspaceId: z.uuid(),
   userId: z.uuid(),
   challenge: z.string(),

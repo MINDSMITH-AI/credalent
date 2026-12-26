@@ -13,6 +13,13 @@ export function teamsStore(tx: Tx): TeamsStore {
       const [row] = await tx.select().from(teamsConnections).where(own(workspaceId, userId));
       return row ?? null;
     },
+    async inTenant(workspaceId, tenantId) {
+      return tx
+        .select({ userId: teamsConnections.userId, objectId: teamsConnections.objectId })
+        .from(teamsConnections)
+        .where(and(eq(teamsConnections.workspaceId, workspaceId), eq(teamsConnections.tenantId, tenantId)))
+        .orderBy(teamsConnections.connectedAt);
+    },
     async save(connection) {
       await tx
         .insert(teamsConnections)

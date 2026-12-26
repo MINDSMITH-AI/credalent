@@ -4,9 +4,10 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import { afterEach, expect, it, vi } from 'vitest';
-import { outcomeOf, type TeamsView } from '../domain/teams.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { allowOutcomeOf, outcomeOf, type TeamsView, type TranscriptsView } from '../domain/teams.ts';
 import { TeamsSection } from './TeamsSection.tsx';
+import { TeamsTranscripts } from './TeamsTranscripts.tsx';
 
 // AIV-P1-198: "Microsoft Teams" on Your account, in each of its states.
 afterEach(() => {
@@ -68,4 +69,43 @@ it('a made-up word in the address says nothing', () => {
     null,
     null,
   ]);
+});
+
+describe('Settings > Interviews: Teams transcripts (AIV-P2-100)', () => {
+  const onAllow = vi.fn(async () => {});
+  const settings = (view: Partial<TranscriptsView>) =>
+    render(
+      <IntlProvider {...intl}>
+        <TeamsTranscripts
+          view={{ available: true, allowed: false, canEdit: true, outcome: null, ...view }}
+          onAllow={onAllow}
+        />
+      </IntlProvider>,
+    );
+
+  it('Scenario: Allow Teams transcripts once: an admin starts it, and it then reads allowed', async () => {
+    const { container } = settings({});
+    await userEvent.click(screen.getByRole('button', { name: 'Allow Teams transcripts' }));
+    expect(onAllow).toHaveBeenCalledOnce();
+    expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+    cleanup();
+    settings({ allowed: true, outcome: allowOutcomeOf('allowed') });
+    expect(screen.getByText('Teams transcripts allowed')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a recruiter reads it with no button, and so does everyone while it is not available', () => {
+    settings({ canEdit: false });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Only a workspace admin can change this.')).toBeTruthy();
+    cleanup();
+    settings({ available: false });
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('Not available yet. Interviewers can upload the transcript file instead.')).toBeTruthy();
+  });
+
+  it("the Microsoft 365 admin's refusal is said, and nothing changed", () => {
+    settings({ outcome: allowOutcomeOf('refused') });
+    expect(screen.getByRole('alert').textContent).toContain('did not approve it, so nothing changed.');
+  });
 });
