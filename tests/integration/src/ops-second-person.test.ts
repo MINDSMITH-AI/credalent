@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db';
 import type { CatalogueEditor } from '@credalent/jobs';
@@ -34,6 +35,7 @@ const REASON = 'Unpaid invoices for 60 days';
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
+let audit: AuditContract;
 let team: OperatorTeamContract;
 let approvals: ApprovalsContract;
 let workspaces: WorkspacesContract;
@@ -61,7 +63,8 @@ const requests = () =>
 const refusal = (code: string) => (error: unknown) => error instanceof ApprovalError && error.code === code;
 
 const suspension = (workspaceId = gulf) => ({ workspaceId, change: 'suspend' as const, reason: REASON });
-const askToSuspend = () => approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() });
+const askToSuspend = async (actorId = PIA) =>
+  (await approvals.ask({ actorId, action: 'workspaces.suspend', input: suspension() })).id;
 /** As the console's agree action does it: the suspension as the asker, with the agreement in its transaction. */
 const agreeToSuspend = (requestId: string, decider = THEO, as: { action?: OperatorAction; input?: unknown } = {}) =>
   workspaces.changeStatus({ operatorId: PIA, ...suspension() }, (tx) =>
@@ -88,7 +91,7 @@ beforeAll(async () => {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
   app = createDb(urlFor('aivera_app'), { max: 4 });
-  const audit = createAudit(app, () => now);
+  audit = createAudit(app, () => now);
   const ports = { configuredOwners: () => configured, now: () => now };
   team = createOperatorTeam(app, audit, ports);
   approvals = createApprovals(app, audit, ports);
@@ -243,10 +246,23 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
     ['removed', (id: string) => team.remove({ actorId: PIA, operatorId: id })],
     ['moved to a role that may not', (id: string) => team.change({ actorId: PIA, operatorId: id, role: 'support' })],
   ])('asked by someone since %s', async (_label, leave) => {
-    const id = await approvals.ask({ actorId: TOM, action: 'workspaces.suspend', input: suspension() });
+    const id = await askToSuspend(TOM);
     const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
     await leave(tom?.id ?? '');
     await expectNothingChanged(agreeToSuspend(id), 'asker_gone');
+  });
+
+  // SAFETY: mutation check: `refuse` checked the asker too (decidable(…, true)) -> this test failed with asker_gone
+  it('a request whose asker has left can still be refused, which is how it is cleared', async () => {
+    const id = await askToSuspend(TOM);
+    const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
+    await team.remove({ actorId: PIA, operatorId: tom?.id ?? '' });
+    await markLog();
+    await approvals.refuse({ actorId: THEO, requestId: id });
+    expect((await platformLog()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
+      ['approval.refused', THEO, id],
+    ]);
+    expect(await approvals.waiting()).toEqual([]);
   });
 
   it('a request that does not exist', async () => {
@@ -265,6 +281,8 @@ describe('Scenario: Two clicks apply once', () => {
       'approval.agreed',
       'workspace.suspended',
     ]);
+    // One entry per log: the workspace's own log has the suspension once too.
+    expect((await audit.listOperatorEntries(gulf)).filter((e) => e.action === 'workspace.suspended')).toHaveLength(1);
   });
 
   it('the guarded update alone lets one of two transactions through', async () => {
@@ -283,6 +301,68 @@ describe('Scenario: Two clicks apply once', () => {
 const region = (version: number) => ({ version, revision: 0, previousKey: null, key: 'oman', label: 'Oman' });
 const version = async () => (await editor.getEditor()).published.version;
 
+describe('one open request per change', () => {
+  // SAFETY: mutation check: dropped the unique index approval_request_open_idx in the test -> this test failed (two rows)
+  it('asking twice for the same change stores one request and answers with it, whoever asks', async () => {
+    const first = await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() });
+    const again = await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() });
+    const byTom = await approvals.ask({ actorId: TOM, action: 'workspaces.suspend', input: suspension() });
+    expect([first.alreadyWaiting, again, byTom]).toEqual([
+      false,
+      { id: first.id, alreadyWaiting: true },
+      { id: first.id, alreadyWaiting: true },
+    ]);
+    expect(await requests()).toHaveLength(1);
+    expect((await platformLog()).map((e) => e.action)).toEqual(['approval.asked']);
+    // So no second agreement is left over: once it is agreed and the workspace reactivated, nothing can suspend it again.
+    await agreeToSuspend(first.id);
+    await workspaces.changeStatus({ operatorId: THEO, workspaceId: gulf, change: 'reactivate', reason: REASON });
+    await expect(agreeToSuspend(first.id)).rejects.toSatisfy(refusal('not_usable'));
+    expect(await status()).toBe('active');
+    // A decided request no longer blocks asking again; another input never did.
+    expect(
+      (await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() })).alreadyWaiting,
+    ).toBe(false);
+  });
+
+  it('a request left to expire is closed by the next identical ask, by nobody', async () => {
+    const old = await askToSuspend();
+    now = new Date('2026-12-27T09:00:00.000Z');
+    const next = await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() });
+    expect(next).toEqual({ id: expect.not.stringMatching(old), alreadyWaiting: false });
+    expect(await requests()).toEqual([
+      { decision: 'expired', decided_by: null, used: false },
+      { decision: null, decided_by: null, used: false },
+    ]);
+  });
+});
+
+describe('a decision racing a change to the team', () => {
+  // SAFETY: mutation check: removed `.for('share')` from operatorsByUserIds -> this test failed (the pause did not wait)
+  it('a pause of the asker waits for an agreement that has read their row, so the two cannot cross', async () => {
+    const id = await askToSuspend(TOM);
+    const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
+    const held = Promise.withResolvers<void>();
+    const afterAgree = Promise.withResolvers<void>();
+    const agreement = workspaces.changeStatus({ operatorId: TOM, ...suspension() }, async (tx) => {
+      await approvals.agree(tx, { actorId: THEO, requestId: id, action: 'workspaces.suspend', input: suspension() });
+      afterAgree.resolve();
+      await held.promise;
+    });
+    await afterAgree.promise;
+    let paused = false;
+    const pause = team
+      .change({ actorId: PIA, operatorId: tom?.id ?? '', paused: true })
+      .then(() => void (paused = true));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(paused).toBe(false);
+    held.resolve();
+    await Promise.all([agreement, pause]);
+    expect(paused).toBe(true);
+    expect(await status()).toBe('suspended');
+  });
+});
+
 describe('publishing master data through the same agreement', () => {
   it('a save is published once, as the person who asked, when a second person agrees', async () => {
     await team.add({ actorId: PIA, email: 'quinn.q@example.com', role: 'quality', lastDay: null });
@@ -290,7 +370,7 @@ describe('publishing master data through the same agreement', () => {
     await markLog();
     const before = await version();
     const input = { kind: 'region', input: region(before) };
-    const id = await approvals.ask({ actorId: user(14), action: 'master_data.publish', input });
+    const { id } = await approvals.ask({ actorId: user(14), action: 'master_data.publish', input });
     expect(await version()).toBe(before);
     const publish = () =>
       editor.live.saveDraftRegion(user(14), region(before), (tx) =>
@@ -315,7 +395,7 @@ describe('publishing master data through the same agreement', () => {
   it('a save the catalogue refuses leaves the request waiting, to refuse or to expire', async () => {
     const before = await version();
     const input = { kind: 'region', input: region(before - 1) };
-    const id = await approvals.ask({ actorId: PIA, action: 'master_data.publish', input });
+    const { id } = await approvals.ask({ actorId: PIA, action: 'master_data.publish', input });
     await expect(
       editor.live.saveDraftRegion(PIA, region(before - 1), (tx) =>
         approvals.agree(tx, { actorId: THEO, requestId: id, action: 'master_data.publish', input }),
@@ -326,7 +406,54 @@ describe('publishing master data through the same agreement', () => {
   });
 });
 
+/** Everything a dry run must leave as it was. */
+const state = async () => ({
+  version: await version(),
+  audit: (await wholeLog()).length,
+  outbox: (await admin.execute<{ n: number }>(sql`select count(*)::int as n from jobs.outbox`))[0]?.n,
+  drafts: (await admin.execute<{ n: number }>(sql`select count(*)::int as n from jobs.catalogue_version`))[0]?.n,
+});
+
+describe('a dry run of a master data save (what asking and the preview run)', () => {
+  // SAFETY: mutation check: removed `if (dry) throw new DryRun(changes)` from the live save -> this test failed (a version was published)
+  it('answers what the save would change and leaves the version, the audit log and the outbox as they were', async () => {
+    const before = await state();
+    const changes = await editor.live.dryRun('saveDraftRegion', PIA, {
+      ...region(before.version),
+      key: 'bahrain',
+      label: 'Bahrain',
+    });
+    expect(changes.map((c) => [c.kind, c.name])).toEqual([['added', 'Bahrain']]);
+    expect(await state()).toEqual(before);
+  });
+
+  it("a save the rules refuse is refused by the dry run with the save's own error, and nothing is left", async () => {
+    const before = await state();
+    await expect(editor.live.dryRun('saveDraftRegion', PIA, region(before.version - 1))).rejects.toMatchObject({
+      code: 'stale',
+    });
+    const family = { version: before.version, revision: 0, adding: true, key: 'sales_twice', label: 'sales' };
+    await expect(editor.live.dryRun('saveDraftFamily', PIA, family)).rejects.toMatchObject({ code: 'duplicate' });
+    // The duplicate warning is still overridden by a reason: the same save then passes its dry run.
+    const insisted = { ...family, duplicateReason: 'Field sales is its own family here' };
+    expect((await editor.live.dryRun('saveDraftFamily', PIA, insisted)).map((c) => c.kind)).toEqual(['added']);
+    expect(await state()).toEqual(before);
+  });
+});
+
 describe('the table', () => {
+  it('the app role can write a decision and nothing else: a stored input and its hash cannot change', async () => {
+    await askToSuspend();
+    for (const change of [
+      sql`update ops.approval_request set input = '{}'::jsonb`,
+      sql`update ops.approval_request set input_hash = 'x'`,
+      sql`update ops.approval_request set action = 'team.owner'`,
+      sql`update ops.approval_request set asked_by = ${THEO}`,
+      sql`update ops.approval_request set expires_at = now() + interval '1 year'`,
+    ])
+      await expect(app.execute(change)).rejects.toThrow(/42501/);
+  });
+
   it('the app role cannot remove a request', async () => {
     await askToSuspend();
     await expect(app.execute(sql`delete from ops.approval_request`)).rejects.toThrow(/42501/);

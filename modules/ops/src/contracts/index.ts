@@ -88,9 +88,10 @@ export interface OperatorTeamContract {
 export interface ApprovalsContract {
   /**
    * Stores the request for exactly this action and input, open for 24 hours, audited `approval.asked` last. Changes
-   * nothing else. Returns its id.
+   * nothing else. One request is open per action and input: asking again for a change that is already waiting stores
+   * nothing and answers with that request (`alreadyWaiting`), whoever asked for it.
    */
-  ask(input: AskInput): Promise<string>;
+  ask(input: AskInput): Promise<{ id: string; alreadyWaiting: boolean }>;
   /** The requests nobody has decided and that have not expired, oldest first. */
   waiting(): Promise<ApprovalRequest[]>;
   /**
@@ -102,6 +103,9 @@ export interface ApprovalsContract {
    * refused, already used, or for another action or input).
    */
   agree(tx: Tx, input: AgreeInput): Promise<void>;
-  /** Refuses a waiting request, audited `approval.refused` last. Throws `ApprovalError` as `agree` does. */
+  /**
+   * Refuses a waiting request, audited `approval.refused` last. Throws `ApprovalError` as `agree` does, except
+   * `asker_gone`: a request whose asker has left can still be refused.
+   */
   refuse(input: RefuseInput): Promise<void>;
 }

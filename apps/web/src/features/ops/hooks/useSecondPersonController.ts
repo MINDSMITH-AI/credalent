@@ -1,7 +1,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { SecondPersonView, WaitingRequest } from '../domain/secondPerson.ts';
-import { agreeRequestAction, refuseRequestAction } from '../services/secondPerson.ts';
+import { agreeRequestAction, previewRequestAction, refuseRequestAction } from '../services/secondPerson.ts';
 
 /**
  * The requests waiting for a second person on the console home (AIV-P2-200): the open preview and its decision. Nothing
@@ -12,13 +12,18 @@ export function useSecondPersonController(requests: WaitingRequest[] | null): Se
   const router = useRouter();
   const [open, setOpen] = useState<SecondPersonView['open']>(null);
   const [error, setError] = useState<SecondPersonView['error']>(null);
+  const [preview, setPreview] = useState<SecondPersonView['preview']>('loading');
   return {
     requests,
     onRetry: () => router.refresh(),
     open,
+    preview,
     onOpen: (request, decision) => {
       setError(null);
+      setPreview('loading');
       setOpen({ request, decision });
+      // What it would change is read when the preview opens, from the stored request and the live data.
+      void previewRequestAction({ requestId: request.id }).then(setPreview, () => setPreview('failed'));
     },
     onClose: () => setOpen(null),
     onConfirm: async () => {

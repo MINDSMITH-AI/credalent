@@ -25,6 +25,7 @@ import type {
 } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
+  CatalogueChange,
   CatalogueEditor,
   CatalogueEditorView,
   CatalogueUsageReads,
@@ -133,12 +134,12 @@ import {
   type SupportRow,
   type TeamMember,
 } from '@/features/ops/domain/support.ts';
-import { forbidden, notFound, redirect } from 'next/navigation';
+import { forbidden, notFound, redirect, unstable_rethrow } from 'next/navigation';
 import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
-import { requestSummary, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
+import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
 import type { TeamRow } from '@/features/ops/domain/team.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
@@ -363,7 +364,8 @@ const CHANGES = {
         : (tx: Tx) => getJobs().pausePublicListings(tx, workspaceId, pause);
     await getWorkspaces().changeStatus(
       { operatorId: by.userId, workspaceId, change, reason },
-      // The agreement first: a request that cannot be used refuses the change before anything else is written.
+      // The agreement in the change's own transaction, before its other writes here and its audit entries: a request
+      // that cannot be used throws, and the whole change rolls back.
       agreed || also ? async (tx) => (await agreed?.(tx), await also?.(tx)) : undefined,
     );
   },
@@ -384,6 +386,34 @@ const CHANGES = {
 };
 type Kind = keyof typeof CHANGES;
 type InputOf<K extends Kind> = Parameters<(typeof CHANGES)[K]>[1];
+
+// The master data kinds, by the live save each one is.
+const SAVES = {
+  pack: 'saveDraftPack',
+  competency: 'saveDraftCompetency',
+  jobType: 'saveDraftJobType',
+  family: 'saveDraftFamily',
+  roleFamily: 'saveDraftRoleFamily',
+  skill: 'saveDraftSkill',
+  platformCompetency: 'saveDraftPlatformCompetency',
+  skillAlias: 'addSkillAlias',
+  entryState: 'setEntryState',
+  import: 'importCatalogue',
+} as const satisfies Partial<Record<Kind, string>>;
+
+/**
+ * What a master data save would change, from the save itself run and rolled back (nothing is saved, audited or
+ * published); null for a change that is not master data. Throws the save's own refusal, as the save would.
+ */
+const wouldChange = (kind: Kind, operatorId: string, input: unknown): Promise<readonly CatalogueChange[]> | null =>
+  kind in SAVES
+    ? live().dryRun(
+        SAVES[kind as keyof typeof SAVES],
+        operatorId,
+        // The input is the kind's own, validated when asked; an import carries its revision as the save does.
+        (kind === 'import' ? { ...(input as object), revision: 0 } : input) as never,
+      )
+    : null;
 type ResultOf<K extends Kind> = Awaited<ReturnType<(typeof CHANGES)[K]>>;
 
 /** The change was not applied: it waits for a second person to agree (AIV-P2-200). */
@@ -396,6 +426,9 @@ const apply = <K extends Kind>(kind: K, by: Asker, input: InputOf<K>, agreed?: A
 /**
  * The entry to every change in `CHANGES`: a role that may do `action` alone applies it; a role that needs a second
  * person only asks, and nothing changes until a different operator agrees (ADR-029 point 8). 403 for any other role.
+ * Asking for a master data save first runs it and rolls it back, so a save its rules refuse (a duplicate, a taken key,
+ * a stale version, a fairness rule) is refused to the form and never waits; asking again for a change that is already
+ * waiting stores nothing more.
  */
 async function guarded<K extends Kind>(
   action: OperatorPermission,
@@ -404,6 +437,8 @@ async function guarded<K extends Kind>(
 ): Promise<ResultOf<K> | Waiting> {
   const operator = await platformOperator(action);
   if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
+  // Only a save that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
+  await wouldChange(kind, operator.userId, input);
   await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
   return 'waiting';
 }
@@ -417,7 +452,7 @@ const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null =>
 
 /**
  * "Agree" on a waiting request (AIV-P2-200): applies exactly the change that was asked, as the operator who asked, with
- * the agreement marked used in the change's own transaction, so two clicks apply once and a request that cannot be used
+ * the agreement marked used in the change's own transaction, before its audit entries, so two clicks apply once and a request that cannot be used
  * changes nothing. 403 for the person who asked or a role that may not do the action; throws `ApprovalError` for a
  * request that can no longer be used, or the change's own refusal.
  */
@@ -443,6 +478,29 @@ export async function agreeRequest(requestId: string): Promise<void> {
         input: request.input,
       }),
   );
+}
+
+/**
+ * What agreeing to a waiting request would do, for its preview (AIV-P2-200): a master data save's changes against the
+ * live version, field by field, computed now from the stored input by running the save and rolling it back; `refused`
+ * when the save would no longer go through (the version moved on, the name was taken since). 403 for a role that may
+ * not do the request's action. Platform master data only.
+ */
+export async function previewRequest(requestId: string): Promise<RequestPreview> {
+  await platformOperator('console.open');
+  const request = (await getApprovals().waiting()).find((r) => r.id === requestId);
+  const change = request && storedChange(request.input);
+  if (!request || !change) throw new ApprovalError('not_usable');
+  await platformOperator(request.action);
+  try {
+    const changes = await wouldChange(change.kind, request.askedBy, change.input);
+    return { changes: changes && [...changes], refused: false };
+  } catch (error) {
+    unstable_rethrow(error);
+    // The name only: a refusal can quote the request's text (AGENTS.md 1.2).
+    log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'request preview refused');
+    return { changes: null, refused: true };
+  }
 }
 
 /** "Refuse" on a waiting request: nothing changes, and the request can no longer be agreed. 403 as `agreeRequest`. */

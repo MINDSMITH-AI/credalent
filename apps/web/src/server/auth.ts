@@ -125,7 +125,7 @@ export const getIdentity = (): IdentityContract =>
     ...(env().auth?.google?.issuer && { googleIssuer: env().auth?.google?.issuer as string }),
   }));
 
-let sessions: Pick<IdentityContract, 'sessionsValidAfter' | 'markActive'> | undefined;
+let sessions: Pick<IdentityContract, 'sessionsValidAfter'> | undefined;
 /**
  * The session check's read, on a connection no page or action ever holds: Auth.js deletes the session cookie when the
  * jwt callback throws, so waiting on a busy main pool would sign people out (AIV-P1-552).
@@ -248,7 +248,10 @@ export type SignInSide = {
   flowCookies: string;
   basePath: string;
   signInPage: string;
-  /** Whether the active workspace's session limits apply (recruiters; a candidate belongs to no workspace). */
+  /**
+   * The recruiter side (operators sign in on it too): the active workspace's session limits apply, and a signed-in
+   * request records the person as active. A candidate belongs to no workspace, and their use is never recorded.
+   */
   workspaceLimits?: true;
 };
 
@@ -392,10 +395,15 @@ export function authConfig(
           ]);
           if (!sessionAlive(token, now, validAfter, limits)) return null;
           // AIV-P2-201: the person's last-active time, at most once every 5 minutes per session; identity's guarded
-          // update keeps it to that per person. A failed write never signs anyone out (this callback must not throw).
-          const active = now - (typeof token['activeAt'] === 'number' ? token['activeAt'] : 0) >= ACTIVE_EVERY;
+          // update keeps it to that per person. Recruiter side only: a member is never shown as active because they used
+          // the candidate site (ADR-009: the two sides do not tell on each other). It is written on the app's main pool
+          // and not waited for, so it can neither hold the probe pool the session checks need nor fail this callback:
+          // a slow or failed write never signs anyone out.
+          const active =
+            side.workspaceLimits === true &&
+            now - (typeof token['activeAt'] === 'number' ? token['activeAt'] : 0) >= ACTIVE_EVERY;
           if (active)
-            await sessionReads()
+            void getIdentity()
               .markActive(userId)
               .catch((error: unknown) =>
                 log.warn(

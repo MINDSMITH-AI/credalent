@@ -1,4 +1,5 @@
 // A second person's OK on the console home (AIV-P2-200, ADR-029 point 8). Pure: no React, no I/O (ADR-003).
+import type { CatalogueChange } from '@credalent/jobs';
 import { z } from 'zod';
 
 /** What agreeing would do: a workspace status change by its name, or a master data save by its kind. */
@@ -29,6 +30,8 @@ export type WaitingRequest = {
   what: RequestKind;
   /** The workspace's name or the master data entry's; null when the request names none. */
   subject: string | null;
+  /** The state an entry would move to, or the family a job type would move to. */
+  to?: string;
   /** The reason the person who asked gave, when the change takes one. */
   reason: string | null;
   askedByName: string | null;
@@ -39,13 +42,24 @@ export type WaitingRequest = {
 };
 
 // The fields a master data save names its entry by, in the order to prefer them.
-const NAMED_BY = ['name', 'label', 'alias', 'skill', 'competency', 'family', 'jobTypeKey', 'key'] as const;
+const NAMED_BY = [
+  'name',
+  'label',
+  'skillKey',
+  'skill',
+  'competency',
+  'jobTypeKey',
+  'family',
+  'packKey',
+  'region',
+  'key',
+] as const;
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 /** What a stored change says it does: its kind, the entry it names, the asker's reason, and the workspace it is about. */
 export function requestSummary(
   change: { kind: string; input: unknown } | null,
-): Pick<WaitingRequest, 'what' | 'subject' | 'reason'> & { workspaceId?: string } {
+): Pick<WaitingRequest, 'what' | 'subject' | 'reason' | 'to'> & { workspaceId?: string } {
   const input = (change?.input && typeof change.input === 'object' ? change.input : {}) as Record<string, unknown>;
   const reason = text(input['reason']);
   if (change?.kind === 'status') {
@@ -54,8 +68,26 @@ export function requestSummary(
     return { what, subject: null, reason, ...(workspaceId && { workspaceId }) };
   }
   const what = REQUEST_KINDS.find((kind) => kind === change?.kind) ?? 'unknown';
-  return { what, subject: NAMED_BY.map((field) => text(input[field])).find((name) => name !== null) ?? null, reason };
+  // The second name of a change that has two: the state an entry moves to, the family a job type moves to.
+  const to = what === 'entryState' ? text(input['to']) : what === 'roleFamily' ? text(input['family']) : null;
+  return {
+    what,
+    subject: NAMED_BY.map((field) => text(input[field])).find((name) => name !== null) ?? null,
+    reason,
+    ...(to && { to }),
+  };
 }
+
+/**
+ * What agreeing would change, read from the server when the preview opens: a master data save's changes against the
+ * live version (null for a change that is not master data), or `refused` when it would no longer go through.
+ */
+export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean };
+
+/** Whether Agree may be pressed: never before the second person can see what a master data save would change. */
+export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') =>
+  !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) ||
+  (typeof preview === 'object' && !preview.refused && preview.changes !== null);
 
 /** What "Agree" and "Refuse" send: the request's opaque id. */
 export const decideRequestSchema = z.object({ requestId: z.uuid() });
@@ -70,6 +102,8 @@ export type SecondPersonView = {
   onRetry: () => void;
   /** The request whose preview is open, with what would be sent. */
   open: { request: WaitingRequest; decision: 'agree' | 'refuse' } | null;
+  /** What the open request would change: being read, read, or not readable. */
+  preview: RequestPreview | 'loading' | 'failed';
   onOpen: (request: WaitingRequest, decision: 'agree' | 'refuse') => void;
   onClose: () => void;
   /** Resolves to `false` when the server refused: the card then says why and stays open. */

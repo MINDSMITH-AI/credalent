@@ -1,5 +1,5 @@
 {
-  "id": "f73a9ae6-5789-44bf-87b2-1dc40ae092c0",
+  "id": "f42d19f0-8327-446f-828a-b16a29311519",
   "prevId": "028763b5-ccd1-4c61-a807-948e8678a57a",
   "version": "7",
   "dialect": "postgresql",
@@ -76,7 +76,30 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "approval_request_open_idx": {
+          "name": "approval_request_open_idx",
+          "columns": [
+            {
+              "expression": "action",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "input_hash",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"ops\".\"approval_request\".\"decision\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
@@ -88,11 +111,11 @@
         },
         "approval_request_decision_check": {
           "name": "approval_request_decision_check",
-          "value": "\"ops\".\"approval_request\".\"decision\" in ('agreed', 'refused')"
+          "value": "\"ops\".\"approval_request\".\"decision\" in ('agreed', 'refused', 'expired')"
         },
         "approval_request_decided_whole": {
           "name": "approval_request_decided_whole",
-          "value": "(\"ops\".\"approval_request\".\"decision\" is null) = (\"ops\".\"approval_request\".\"decided_by\" is null) and (\"ops\".\"approval_request\".\"decision\" is null) = (\"ops\".\"approval_request\".\"decided_at\" is null)"
+          "value": "(\"ops\".\"approval_request\".\"decision\" is null) = (\"ops\".\"approval_request\".\"decided_at\" is null) and (\"ops\".\"approval_request\".\"decided_by\" is not null) = (\"ops\".\"approval_request\".\"decision\" is not null and \"ops\".\"approval_request\".\"decision\" <> 'expired')"
         },
         "approval_request_used_when_agreed": {
           "name": "approval_request_used_when_agreed",

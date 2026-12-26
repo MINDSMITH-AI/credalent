@@ -1,12 +1,13 @@
 import { ApprovalError } from '@credalent/ops';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { agreeRequestAction, refuseRequestAction } from './secondPerson.ts';
+import { agreeRequestAction, previewRequestAction, refuseRequestAction } from './secondPerson.ts';
 
 // AIV-P2-200: the "Agree" and "Refuse" server actions, called directly. Synthetic opaque ids.
 const REQUEST = '0190d4a2-0000-7000-8000-0000000000e1';
 const operator = vi.fn(async (_action: string) => ({ userId: 'theo' }));
 const agreeRequest = vi.fn(async (_id: string) => {});
 const refuseRequest = vi.fn(async (_id: string) => {});
+const previewRequest = vi.fn(async (_id: string) => ({ changes: [], refused: false }));
 const revalidatePath = vi.fn();
 
 vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
@@ -23,6 +24,7 @@ vi.mock('@/server/operator', () => ({
   platformOperator: (action: string) => operator(action),
   agreeRequest: (id: string) => agreeRequest(id),
   refuseRequest: (id: string) => refuseRequest(id),
+  previewRequest: (id: string) => previewRequest(id),
 }));
 
 beforeEach(() => vi.clearAllMocks());
@@ -65,6 +67,15 @@ describe('agreeRequestAction and refuseRequestAction (server actions)', () => {
   it('the change itself refusing (the workspace was already suspended) answers "failed", with no detail', async () => {
     agreeRequest.mockRejectedValue(new Error('status_conflict'));
     expect(await agreeRequestAction({ requestId: REQUEST })).toEqual({ ok: false, error: 'failed' });
+  });
+
+  it('the preview reads what the request would change; a request that is gone reads as one that cannot be applied', async () => {
+    expect(await previewRequestAction({ requestId: REQUEST })).toEqual({ changes: [], refused: false });
+    expect(previewRequest).toHaveBeenCalledWith(REQUEST);
+    previewRequest.mockRejectedValueOnce(new ApprovalError('not_usable'));
+    expect(await previewRequestAction({ requestId: REQUEST })).toEqual({ changes: null, refused: true });
+    previewRequest.mockRejectedValueOnce(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    await expect(previewRequestAction({ requestId: REQUEST })).rejects.toThrow('403');
   });
 
   it('a non-operator gets 403 and nothing is sent', async () => {

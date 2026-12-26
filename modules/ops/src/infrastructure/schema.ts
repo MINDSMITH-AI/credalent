@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { OPERATOR_ROLES } from '../domain/permissions.ts';
 
 export const ops = pgSchema('ops');
@@ -69,7 +69,8 @@ export const approvalRequest = ops.table(
     askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     decidedBy: uuid('decided_by'),
-    decision: text({ enum: ['agreed', 'refused'] }),
+    // `expired`: closed by the next identical ask after its 24 hours, by nobody, so that ask can be stored.
+    decision: text({ enum: ['agreed', 'refused', 'expired'] }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     // Set with the agreement, in the transaction of the change it allowed: a request is used once.
     usedAt: timestamp('used_at', { withTimezone: true }),
@@ -77,15 +78,20 @@ export const approvalRequest = ops.table(
   (t) => [
     // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does.
     check('approval_request_two_people', sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.askedBy}`),
-    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused')`),
+    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired')`),
     check(
       'approval_request_decided_whole',
-      sql`(${t.decision} is null) = (${t.decidedBy} is null) and (${t.decision} is null) = (${t.decidedAt} is null)`,
+      sql`(${t.decision} is null) = (${t.decidedAt} is null) and (${t.decidedBy} is not null) = (${t.decision} is not null and ${t.decision} <> 'expired')`,
     ),
     // Only an agreed request is used, and it is used when it is agreed.
     check(
       'approval_request_used_when_agreed',
       sql`(${t.usedAt} is not null) = (${t.decision} is not distinct from 'agreed')`,
     ),
+    // One open request per action and input (AIV-P2-200 review): a second identical ask is answered with the first,
+    // so no spare agreement is left to apply the same change again later.
+    uniqueIndex('approval_request_open_idx')
+      .on(t.action, t.inputHash)
+      .where(sql`${t.decision} is null`),
   ],
 );

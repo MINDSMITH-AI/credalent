@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestSummary } from './secondPerson.ts';
+import { mayAgree, requestSummary } from './secondPerson.ts';
 
 // AIV-P2-200: what the preview of a waiting request says, from what the request stores. Synthetic values.
 const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000b1';
@@ -17,11 +17,41 @@ describe('requestSummary', () => {
   it.each([
     ['skill', { name: 'Prompt evaluation', key: 'prompt_evaluation' }, 'Prompt evaluation'],
     ['pack', { label: 'Fintech', key: 'fintech' }, 'Fintech'],
-    ['roleFamily', { jobTypeKey: 'sales', family: 'applied_ai' }, 'applied_ai'],
+    ['roleFamily', { jobTypeKey: 'sales', family: 'applied_ai' }, 'sales'],
+    [
+      'skillAlias',
+      { skillKey: 'prompt_design', proposalId: 'p1', reason: 'The same skill by another name' },
+      'prompt_design',
+    ],
+    [
+      'entryState',
+      { entry: 'skill', skill: 'prompt_design', to: 'archived', reason: 'No longer used' },
+      'prompt_design',
+    ],
     ['import', { version: 4, reason: 'Quarterly skills refresh', file: {} }, null],
   ] as const)('a master data %s save names its entry', (kind, input, subject) => {
     expect(requestSummary({ kind, input }).subject).toBe(subject);
     expect(requestSummary({ kind, input }).what).toBe(kind);
+  });
+
+  it('a change with two names carries the second: the state an entry moves to, the family a job type moves to', () => {
+    expect(requestSummary({ kind: 'entryState', input: { skill: 'prompt_design', to: 'archived' } }).to).toBe(
+      'archived',
+    );
+    expect(requestSummary({ kind: 'roleFamily', input: { jobTypeKey: 'sales', family: 'applied_ai' } }).to).toBe(
+      'applied_ai',
+    );
+    expect(requestSummary({ kind: 'skill', input: { name: 'Prompt evaluation' } })).not.toHaveProperty('to');
+  });
+
+  // SAFETY: mutation check: `mayAgree` returned true while the preview was loading -> this test failed
+  it('Agree waits for what a master data save would change; a suspension has no such wait', () => {
+    const change = { group: 'skills', kind: 'added', id: 's', name: 'S', fields: [] } as never;
+    expect(mayAgree({ what: 'skill' }, 'loading')).toBe(false);
+    expect(mayAgree({ what: 'import' }, 'failed')).toBe(false);
+    expect(mayAgree({ what: 'skill' }, { changes: null, refused: true })).toBe(false);
+    expect(mayAgree({ what: 'skill' }, { changes: [change], refused: false })).toBe(true);
+    expect(mayAgree({ what: 'suspend' }, 'loading')).toBe(true);
   });
 
   it('a request it cannot read is "unknown" with nothing named', () => {

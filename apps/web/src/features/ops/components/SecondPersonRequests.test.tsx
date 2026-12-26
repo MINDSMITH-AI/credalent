@@ -34,13 +34,16 @@ function List({
   onConfirm = async () => true,
   onRetry = () => {},
   error = null,
-}: Pick<SecondPersonView, 'requests'> & Partial<Pick<SecondPersonView, 'onConfirm' | 'onRetry' | 'error'>>) {
+  preview = { changes: null, refused: false },
+}: Pick<SecondPersonView, 'requests'> &
+  Partial<Pick<SecondPersonView, 'onConfirm' | 'onRetry' | 'error' | 'preview'>>) {
   const [open, setOpen] = useState<SecondPersonView['open']>(null);
   return (
     <IntlProvider {...intl}>
       <SecondPersonRequests
         requests={requests}
         onRetry={onRetry}
+        preview={preview}
         open={open}
         onOpen={(r, decision) => setOpen({ request: r, decision })}
         onClose={() => setOpen(null)}
@@ -116,6 +119,43 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
       'This request can no longer be used',
     );
+  });
+
+  it('a master data request shows what will change, old and new values, before Agree can be pressed', async () => {
+    const edit = request({ what: 'entryState', subject: 'prompt_design', to: 'archived', reason: 'No longer used' });
+    const changes = [
+      {
+        group: 'skills' as const,
+        kind: 'edited' as const,
+        id: 'prompt_design',
+        name: 'Prompt design',
+        fields: [{ field: 'state' as const, before: 'published', after: 'archived' }],
+      },
+    ];
+    const { rerender } = render(<List requests={[edit]} preview="loading" />);
+    const name = 'Agree: Publish master data: prompt_design moves to the state Archived';
+    await userEvent.click(screen.getByRole('button', { name }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('status').textContent).toBe('Reading what will change…');
+    expect((within(dialog).getByRole('button', { name: 'Agree' }) as HTMLButtonElement).disabled).toBe(true);
+    rerender(<List requests={[edit]} preview={{ changes, refused: false }} />);
+    const shown = within(screen.getByRole('dialog')).getByRole('region', { name: 'What will change' });
+    expect(shown.textContent).toContain('Against the live version: 0 added, 1 changed, 0 archived.');
+    expect(shown.textContent).toContain('Prompt design');
+    expect(shown.textContent).toContain('published');
+    expect(shown.textContent).toContain('archived');
+    expect(
+      (within(screen.getByRole('dialog')).getByRole('button', { name: 'Agree' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('a save that would no longer go through says so, and can only be refused', async () => {
+    const edit = request({ what: 'skill', subject: 'Prompt evaluation' });
+    render(<List requests={[edit]} preview={{ changes: null, refused: true }} />);
+    await userEvent.click(screen.getByRole('button', { name: /^Agree/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('alert').textContent).toContain('This can no longer be applied as it was asked');
+    expect((within(dialog).getByRole('button', { name: 'Agree' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('more than ten are paged, 10 a page', async () => {

@@ -18,8 +18,8 @@ import { ROLE_TABLE, type RoleCell } from '../domain/team.ts';
  * - One table with no pager, as the artboard draws it: the rows are read against each other (the artboard wins over
  *   "10 rows a page", AGENTS.md 4).
  * - A role card names who holds it in words, not initials in circles: a name reads without a tooltip.
- * - "Support asks the workspace, gets 24 hours, read-only, and every page is logged." is left out: looking inside a
- *   workspace is not built.
+ * - "Support asks the workspace, gets 24 hours, read-only, and every page is logged." says "read-only on its setup":
+ *   support access (ADR-030) reads a workspace's setup and never a candidate.
  */
 
 type Row = (typeof ROLE_TABLE)[number];
@@ -88,7 +88,9 @@ export function OperatorRoles({ holders }: { holders: Record<OperatorRole, strin
           getRowId={(row) => row.action}
           emptyMessage=""
         />
-        <p className="text-body font-bold text-text">{t('rolesPage.noCandidates')}</p>
+        <p className="text-body text-text">
+          <strong>{t('rolesPage.noCandidates')}</strong> {t('rolesPage.lookInside')}
+        </p>
       </section>
     </div>
   );

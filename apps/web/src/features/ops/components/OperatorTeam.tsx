@@ -20,7 +20,8 @@ import { dayWord, TEAM_FILTERS, TEAM_PAGE_SIZE, type TeamRow, type TeamView } fr
  * - Last active is a time with its zone ("Today 09:05 Gulf time"), not "25 min ago": a page that is not re-read would
  *   go stale, and a time is always shown with its zone (AGENTS.md 3.9).
  * - A paused person shows "Paused" with its icon beside the role; the artboard draws nobody paused.
- * - The third note drops "They must ask the workspace": looking inside a workspace is not built.
+ * - The third note drops "They must ask the workspace": asking gives a read-only view of a workspace's setup
+ *   (ADR-030), never a CV or a score, so the sentence would promise what no role gets. The Roles page says it.
  */
 
 type Row = TeamRow & { now: Date };

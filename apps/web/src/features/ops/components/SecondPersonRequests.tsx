@@ -4,7 +4,9 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Chip, DataTable, Pager, PreviewConfirmCard, type DataTableColumn } from '@credalent/ui';
 import { Hourglass } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { SecondPersonView, WaitingRequest } from '../domain/secondPerson.ts';
+import { importCounts } from '../domain/catalogueImport.ts';
+import { mayAgree, type SecondPersonView, type WaitingRequest } from '../domain/secondPerson.ts';
+import { CatalogueDiff } from './CatalogueDiff.tsx';
 
 const PAGE_SIZE = 10;
 
@@ -32,7 +34,8 @@ export function SecondPersonRequests(view: SecondPersonView) {
   const all = view.requests ?? [];
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const shown = Math.min(page, pages - 1);
-  const what = (request: WaitingRequest) => t(`what.${request.what}`, { subject: request.subject ?? t('unnamed') });
+  const what = (request: WaitingRequest) =>
+    t(`what.${request.what}`, { subject: request.subject ?? t('unnamed'), to: request.to ?? '' });
   const rows: Row[] = all.slice(shown * PAGE_SIZE, (shown + 1) * PAGE_SIZE).map((request) => ({
     ...request,
     label: what(request),
@@ -105,6 +108,7 @@ export function SecondPersonRequests(view: SecondPersonView) {
         cancelLabel={t('cancel')}
         errorMessage={t('errors.failed')}
         consequence={open && t(`${open.decision}Consequence`)}
+        confirmDisabled={open?.decision === 'agree' && !mayAgree(open.request, view.preview)}
         onConfirm={view.onConfirm}
         onCancel={() => {}}
       >
@@ -121,6 +125,20 @@ export function SecondPersonRequests(view: SecondPersonView) {
               </>
             )}
           </dl>
+        )}
+        {open && view.preview === 'loading' && (
+          <output className="mt-4 block text-text-2">{t('preview.loading')}</output>
+        )}
+        {open && (view.preview === 'failed' || (typeof view.preview === 'object' && view.preview.refused)) && (
+          <p role="alert" className="mt-4 text-err-text">
+            {t(view.preview === 'failed' ? 'preview.failed' : 'preview.refused')}
+          </p>
+        )}
+        {open && typeof view.preview === 'object' && view.preview.changes && (
+          <section aria-label={t('preview.title')} className="mt-4 flex flex-col gap-3">
+            <p className="font-bold text-text">{t('preview.counts', importCounts(view.preview.changes))}</p>
+            <CatalogueDiff changes={view.preview.changes} />
+          </section>
         )}
         {view.error && (
           <p role="alert" className="mt-3 text-err-text">

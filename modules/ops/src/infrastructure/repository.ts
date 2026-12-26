@@ -1,6 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, getTableColumns, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { ApprovalStore } from '../application/approvals.ts';
 import type { OperatorAction } from '../domain/permissions.ts';
 import type { OperatorStore } from '../application/operators.ts';
@@ -61,6 +61,9 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
 const open = (id: string, now: Date) =>
   and(eq(approvalRequest.id, id), isNull(approvalRequest.decision), gt(approvalRequest.expiresAt, now));
 
+const sameOpen = (action: OperatorAction, inputHash: string) =>
+  and(eq(approvalRequest.action, action), eq(approvalRequest.inputHash, inputHash), isNull(approvalRequest.decision));
+
 /** The approval requests over one transaction: the caller's own for the agree step, so it commits with the change. */
 export function approvalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): ApprovalStore {
   const { createdAt: _, ...operatorColumns } = getTableColumns(operator);
@@ -75,9 +78,25 @@ export function approvalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
   };
   return {
     async insert(request) {
-      const [row] = await tx.insert(approvalRequest).values(request).returning({ id: approvalRequest.id });
-      if (!row) throw new Error('ops.approval_request insert returned no row');
-      return row.id;
+      const [row] = await tx
+        .insert(approvalRequest)
+        .values(request)
+        .onConflictDoNothing()
+        .returning({ id: approvalRequest.id });
+      return row?.id ?? null;
+    },
+    async expire(action, inputHash, now) {
+      await tx
+        .update(approvalRequest)
+        .set({ decision: 'expired', decidedAt: now })
+        .where(and(sameOpen(action, inputHash), lte(approvalRequest.expiresAt, now)));
+    },
+    async openId(action, inputHash) {
+      const [row] = await tx
+        .select({ id: approvalRequest.id })
+        .from(approvalRequest)
+        .where(sameOpen(action, inputHash));
+      return row?.id ?? null;
     },
     waiting: (now) =>
       tx
@@ -89,10 +108,13 @@ export function approvalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
       const [row] = await tx.select(columns).from(approvalRequest).where(eq(approvalRequest.id, id));
       return row ?? null;
     },
-    async operatorByUserId(userId) {
-      const [row] = await tx.select(operatorColumns).from(operator).where(eq(operator.userId, userId));
-      return row ?? null;
-    },
+    operatorsByUserIds: (userIds) =>
+      tx
+        .select(operatorColumns)
+        .from(operator)
+        .where(inArray(operator.userId, [...userIds]))
+        .orderBy(asc(operator.id))
+        .for('share'),
     async agree({ id, decidedBy, action, inputHash, now }) {
       const used = await tx
         .update(approvalRequest)

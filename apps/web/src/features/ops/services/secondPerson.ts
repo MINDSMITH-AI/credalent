@@ -4,8 +4,8 @@ import { ApprovalError } from '@credalent/ops';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { agreeRequest, platformOperator, refuseRequest } from '@/server/operator';
-import { decideRequestSchema, type DecideResult } from '../domain/secondPerson.ts';
+import { agreeRequest, platformOperator, previewRequest, refuseRequest } from '@/server/operator';
+import { decideRequestSchema, type DecideResult, type RequestPreview } from '../domain/secondPerson.ts';
 
 // "Agree" and "Refuse" on a request waiting for a second person (AIV-P2-200, ADR-029 point 8). The person who asked, and
 // a role that may not do the request's action, get a 403 and nothing changes; a request that can no longer be used, or a
@@ -28,6 +28,19 @@ async function decide(input: unknown, decision: (requestId: string) => Promise<v
   // 'layout': the home lists the request, and the page of what it changed shows the change.
   revalidatePath('/ops', 'layout');
   return { ok: true };
+}
+
+/** What agreeing would change, for the preview: read on the server from the stored request. Changes nothing. */
+export async function previewRequestAction(input: unknown): Promise<RequestPreview> {
+  await platformOperator('console.open');
+  const { requestId } = decideRequestSchema.parse(input);
+  try {
+    return await previewRequest(requestId);
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ApprovalError) return { changes: null, refused: true };
+    throw error;
+  }
 }
 
 /** "Agree": applies exactly what was asked, once, as the person who asked, with both people in the audit log. */

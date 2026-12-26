@@ -50,7 +50,26 @@ export type LiveEditor = { [K in LiveSave]: Live<Editor[K]> } & {
     operatorId: string,
     input: Pick<CatalogueImportInput, 'version' | 'file'>,
   ): Promise<readonly CatalogueChange[]>;
+  /**
+   * What one of the saves above would change against the published version, with nothing saved: the same save, run to
+   * the point of publishing and rolled back, so no version, audit entry or event is left (AIV-P2-200). Throws the
+   * save's own refusal (`CatalogueError`, `CatalogueImportError`), `no_changes` included.
+   */
+  dryRun<K extends LiveSave | 'importCatalogue'>(
+    save: K,
+    operatorId: string,
+    input: Parameters<LiveEditor[K]>[1],
+  ): Promise<readonly CatalogueChange[]>;
 };
+
+/** Ends a dry run: carries what the save would change, and rolls its transaction back. */
+class DryRun extends Error {
+  readonly changes: readonly CatalogueChange[];
+  constructor(changes: readonly CatalogueChange[]) {
+    super('Catalogue save dry run');
+    this.changes = changes;
+  }
+}
 
 /** The editor's saves, each live at once. `input.version` is the published version the page showed. */
 export function catalogueLive({
@@ -64,7 +83,7 @@ export function catalogueLive({
     <I extends { version: number; revision: number; reason?: string | undefined }, R>(
       save: (editor: Editor) => (operatorId: string, input: I) => Promise<R>,
     ) =>
-    (operatorId: string, input: I, alongside?: Alongside): Promise<R> =>
+    (operatorId: string, input: I, alongside?: Alongside, dry = false): Promise<R> =>
       inTransaction(async (store, tx) => {
         await store.lockCatalogue();
         await alongside?.(tx);
@@ -94,6 +113,8 @@ export function catalogueLive({
         const changes = catalogueDiff(published, draft);
         // Saved as it already was: no empty version in the history. Throwing rolls the whole transaction back.
         if (changes.length === 0) throw new CatalogueError('no_changes');
+        // SAFETY: a dry run ends here, before the publish, by throwing: the transaction rolls back with every write above.
+        if (dry) throw new DryRun(changes);
         const reason = input.reason ?? LIVE_REASON;
         await store.publish(version, { operatorId, at: now(), reason });
         await store.recordPlatform({
@@ -112,12 +133,8 @@ export function catalogueLive({
   const importCatalogue = live(
     (editor) => (operatorId: string, input: CatalogueImportInput) => applyCatalogueFile(editor, operatorId, input),
   );
-  return {
-    importCatalogue: (operatorId, input, alongside) => importCatalogue(operatorId, input, alongside),
-    previewCatalogueImport: (operatorId, { version, file }) =>
-      importCatalogue(operatorId, { version, revision: 0, file, reason: PREVIEW_REASON, preview: true }).catch(
-        (error: unknown) => (error instanceof CatalogueImportPreview ? error.changes : Promise.reject(error)),
-      ),
+  const saves = {
+    importCatalogue,
     saveDraftPack: live((e) => e.saveDraftPack),
     saveDraftCompetency: live((e) => e.saveDraftCompetency),
     saveDraftHint: live((e) => e.saveDraftHint),
@@ -129,5 +146,20 @@ export function catalogueLive({
     saveDraftPlatformCompetency: live((e) => e.saveDraftPlatformCompetency),
     addSkillAlias: live((e) => e.addSkillAlias),
     setEntryState: live((e) => e.setEntryState),
+  };
+  type Run = (operatorId: string, input: never, alongside: undefined, dry: true) => Promise<unknown>;
+  return {
+    ...saves,
+    importCatalogue: (operatorId, input, alongside) => importCatalogue(operatorId, input, alongside),
+    previewCatalogueImport: (operatorId, { version, file }) =>
+      importCatalogue(operatorId, { version, revision: 0, file, reason: PREVIEW_REASON, preview: true }).catch(
+        (error: unknown) => (error instanceof CatalogueImportPreview ? error.changes : Promise.reject(error)),
+      ),
+    // `save` picks the function its input belongs to, which TypeScript cannot follow through the index.
+    dryRun: (save, operatorId, input) =>
+      (saves[save] as Run)(operatorId, input as never, undefined, true).then(
+        () => Promise.reject(new Error('a dry run must not save')),
+        (error: unknown) => (error instanceof DryRun ? error.changes : Promise.reject(error)),
+      ),
   };
 }

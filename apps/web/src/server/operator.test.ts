@@ -6,12 +6,14 @@ import type {
   WorkspaceSubscriptionFields,
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
+import { CatalogueError } from '@credalent/jobs';
 import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
   agreeRequest,
+  previewRequest,
   refuseRequest,
   saveCataloguePack,
   teamList,
@@ -194,6 +196,8 @@ const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ tota
 const saveDraftPack = vi.hoisted(() =>
   vi.fn(async (_by: string, _input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx')),
 );
+// AIV-P2-200: the save run and rolled back, behind the jobs contract: what it would change, or its refusal.
+const dryRun = vi.hoisted(() => vi.fn(async (_save: string, _by: string, _input: unknown): Promise<unknown[]> => []));
 const catalogue = vi.hoisted(() => ({
   getEditor: vi.fn(),
   getDraftEval: vi.fn(),
@@ -201,7 +205,7 @@ const catalogue = vi.hoisted(() => ({
   listVersions: vi.fn(),
   listEvalRuns: vi.fn(),
   getVersion: vi.fn(),
-  live: { saveDraftPack },
+  live: { saveDraftPack, dryRun },
 }));
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
@@ -237,7 +241,7 @@ const teamMembers = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
 const lastActive = vi.fn(async (_ids: readonly string[]) => new Map<string, Date>());
 // AIV-P2-200: a second person's OK, behind its contract.
 const approvals = vi.hoisted(() => ({
-  ask: vi.fn(async (_input: unknown) => 'request-1'),
+  ask: vi.fn(async (_input: unknown) => ({ id: 'request-1', alreadyWaiting: false })),
   waiting: vi.fn(async (): Promise<unknown[]> => []),
   agree: vi.fn(async (_tx: unknown, _input: unknown) => {}),
   refuse: vi.fn(async (_input: unknown) => {}),
@@ -336,6 +340,9 @@ vi.mock('next/navigation', () => ({
   },
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
+  },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_')) throw error;
   },
 }));
 
@@ -532,6 +539,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['teamList', 'team.manage', () => m.teamList()],
     ['waitingRequests', 'console.open', () => m.waitingRequests()],
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
+    ['previewRequest', 'console.open', () => m.previewRequest('r')],
     ['refuseRequest', 'console.open', () => m.refuseRequest('r')],
   ];
 
@@ -861,6 +869,49 @@ describe('agreeRequest', () => {
     await agreeRequest(suspension.id);
     expect(saveDraftPack).toHaveBeenCalledWith(TOM, input, expect.any(Function));
     expect(approvals.agree).toHaveBeenCalledWith('tx', expect.objectContaining({ actorId: PIA }));
+  });
+
+  // SAFETY: mutation check: removed `await wouldChange(kind, operator.userId, input)` from guarded -> this test failed (the refused save was stored as a request)
+  it('a save its rules refuse is refused to the form as before, and never becomes a request', async () => {
+    const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
+    roles.set('tom.b@example.com', 'quality');
+    session.mockResolvedValue(TOM);
+    dryRun.mockRejectedValueOnce(new CatalogueError('duplicate'));
+    await expect(saveCataloguePack(input as never)).rejects.toMatchObject({ code: 'duplicate' });
+    expect(dryRun).toHaveBeenCalledWith('saveDraftPack', TOM, input);
+    expect(approvals.ask).not.toHaveBeenCalled();
+    // With the reason that overrides the warning, the same save passes its dry run and waits.
+    expect(await saveCataloguePack({ ...input, duplicateReason: 'A kit of its own' } as never)).toBe('waiting');
+    expect(approvals.ask).toHaveBeenCalledOnce();
+  });
+
+  it('the preview reads what a master data request would change, from its stored input, as the person who asked', async () => {
+    const input = { version: 3, revision: 0, adding: true, key: 'fintech', label: 'Fintech' };
+    const change = { group: 'packs', kind: 'added', id: 'fintech', name: 'Fintech', fields: [] };
+    approvals.waiting.mockResolvedValue([
+      { ...suspension, action: 'master_data.publish', input: { kind: 'pack', input }, askedBy: TOM },
+    ]);
+    session.mockResolvedValue(PIA);
+    dryRun.mockResolvedValueOnce([change]);
+    expect(await previewRequest(suspension.id)).toEqual({ changes: [change], refused: false });
+    expect(dryRun).toHaveBeenCalledWith('saveDraftPack', TOM, input);
+    // A save that would no longer go through says so; a suspension has no master data to show.
+    dryRun.mockRejectedValueOnce(new CatalogueError('stale'));
+    expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: true });
+    approvals.waiting.mockResolvedValue([suspension]);
+    expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: false });
+    expect(saveDraftPack).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `await platformOperator(request.action)` from previewRequest -> this test failed
+  it('a role that may not do the action cannot read its preview: Support gets 403 for a master data request', async () => {
+    approvals.waiting.mockResolvedValue([
+      { ...suspension, action: 'master_data.publish', input: { kind: 'pack', input: {} }, askedBy: PIA },
+    ]);
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    await expect(previewRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(dryRun).not.toHaveBeenCalled();
   });
 
   it('refusing sends the decider and the request to the contract, which checks both people', async () => {
