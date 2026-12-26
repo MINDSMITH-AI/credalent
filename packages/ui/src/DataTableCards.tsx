@@ -1,6 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { cx } from './cx.ts';
 import { Skeleton } from './Skeleton.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { Label } from './Field.tsx';
@@ -31,6 +32,7 @@ type Column<Row> = {
 
 type Props<Row> = {
   renderDetails?: ((row: Row) => ReactNode) | undefined;
+  plainRows?: boolean | undefined;
   columns: Column<Row>[];
   stack: DataTableStack;
   /** Consecutive rows with the same group key (null: not grouped), as DataTable builds them. */
@@ -62,6 +64,7 @@ const hasContent = (node: ReactNode) => node !== null && node !== undefined && n
  */
 export function DataTableCards<Row>({
   renderDetails,
+  plainRows,
   columns,
   stack,
   runs,
@@ -152,7 +155,10 @@ export function DataTableCards<Row>({
                 <li
                   key={id}
                   data-card=""
-                  className="relative flex flex-col gap-2 border-b border-border p-3 has-checked:bg-surface-subtle"
+                  className={cx(
+                    'relative flex flex-col gap-2 border-b border-border p-3',
+                    !plainRows && 'has-checked:bg-surface-subtle',
+                  )}
                 >
                   <div className="flex items-start gap-2">
                     {select && (select.isSelectable?.(row) ?? true) && (

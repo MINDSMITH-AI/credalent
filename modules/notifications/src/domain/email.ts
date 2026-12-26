@@ -457,6 +457,9 @@ export const TEAM_EMAILS_PER_HOUR = 5;
 export const needsYouData = z.strictObject({
   what: z.array(z.enum(SUBJECT_NAMES)).min(1),
   link: z.url({ protocol: /^https?$/ }),
+  /** An operator's own words (AIV-P2-190), and their button where the email is that one message. */
+  messages: z.array(z.strictObject({ title: z.string().min(1).max(80), body: z.string().min(1).max(160) })).optional(),
+  button: z.string().min(1).max(30).optional(),
 });
 export type NeedsYouData = z.infer<typeof needsYouData>;
 

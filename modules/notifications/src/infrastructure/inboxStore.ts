@@ -3,7 +3,9 @@ import { and, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, 
 import type { NotificationRow, NotificationStore } from '../application/inbox.ts';
 import { RESTARTS_WHEN_SEEN } from '../domain/inbox.ts';
 import { DEFAULT_CHOICES, type Choices } from '../domain/choices.ts';
-import { choice, notification as n } from './schema.ts';
+import { ruleOfSubject } from '../domain/rules.ts';
+import { countUp, readMessages, readRule, readWords } from './broadcastStore.ts';
+import { broadcast, choice, notification as n } from './schema.ts';
 
 // SAFETY: mutation check: dropped the userId condition -> "a choice is the member's own ..." failed
 const myChoice = (workspaceId: string, userId: string) =>
@@ -21,13 +23,23 @@ const untold = or(isNull(n.emailedAt), lt(n.emailedAt, n.updatedAt));
 // SAFETY: mutation check: dropped the userId condition -> "a crafted write to another member's row ..." failed
 const mine = (workspaceId: string, userId: string) => and(eq(n.workspaceId, workspaceId), eq(n.userId, userId));
 
+// An ended message nobody had read is gone from the list, the bell, the banner and the email (AIV-P2-191).
+// SAFETY: mutation check: made this `true` -> "ending a message stops the rest of the fan-out and takes away what nobody has read" failed
+const notEnded = sql`not (${n.subject} = 'operator_message' and ${n.seenAt} is null and exists (
+  select 1 from ${broadcast} where ${broadcast.id} = ${n.refId} and ${broadcast.endedAt} is not null))`;
+
+// "Act now" from an operator comes through also where the member turned news off in the app (ADR-028).
+const actNow = and(eq(n.subject, 'operator_message'), eq(n.kind, 'act_now'));
+
 // SAFETY: mutation check: removed the `or(job ...)` condition -> "Huda has nothing about another job ..." failed
 const visible = ({ workspaceId, userId, subjects, jobIds }: Parameters<NotificationStore['page']>[0]) =>
   and(
     mine(workspaceId, userId),
-    inArray(n.subject, subjects),
+    // SAFETY: mutation check: removed `actNow` -> "act now comes through with news turned off" failed
+    or(inArray(n.subject, subjects), actNow),
     or(isNull(n.jobId), jobIds.length ? inArray(n.jobId, [...jobIds]) : undefined),
     isNull(n.clearedAt),
+    notEnded,
   );
 
 // The same words as the partial unique index, so it is the conflict's arbiter.
@@ -57,6 +69,8 @@ export function notificationStore(tx: Tx): NotificationStore {
             candidateId: sql`case when ${fresh} or ${n.candidateId} = excluded.candidate_id then excluded.candidate_id end`,
             refId: sql`case when ${fresh} or ${n.refId} = excluded.ref_id then excluded.ref_id end`,
             updatedAt: sql`excluded.updated_at`,
+            // The words in force now, not those of the row's first event.
+            wordingId: sql`excluded.wording_id`,
             // Something new in it: it is new again, and a new telling.
             seenAt: null,
             tellingId: sql`excluded.telling_id`,
@@ -92,7 +106,7 @@ export function notificationStore(tx: Tx): NotificationStore {
       tx
         .select()
         .from(n)
-        .where(and(mine(workspaceId, userId), inArray(n.subject, subjects), waiting, open)),
+        .where(and(mine(workspaceId, userId), or(inArray(n.subject, subjects), actNow), waiting, open, notEnded)),
     async close(workspaceId, rows, at) {
       const closed = await tx
         .update(n)
@@ -130,11 +144,60 @@ export function notificationStore(tx: Tx): NotificationStore {
         .for('update');
       return row ?? null;
     },
-    async markSeen(scope, at, id) {
-      await tx
+    async markSeen(scope, at, id, pressed) {
+      const one = id ? eq(n.id, id) : undefined;
+      const message = sql<string | null>`case when ${n.subject} = 'operator_message' then ${n.refId} end`;
+      const seen = await tx
         .update(n)
         .set({ seenAt: at })
-        .where(and(visible(scope), isNull(n.seenAt), id ? eq(n.id, id) : undefined));
+        .where(and(visible(scope), isNull(n.seenAt), one))
+        .returning({ message });
+      await countUp(
+        tx,
+        'seenCount',
+        seen.map((r) => r.message),
+      );
+      if (!id || !pressed) return;
+      // Once per row: pressing again, or after "mark all", counts no second time.
+      const used = await tx
+        .update(n)
+        .set({ pressedAt: at })
+        .where(and(visible(scope), isNull(n.pressedAt), one))
+        .returning({ message });
+      await countUp(
+        tx,
+        'pressedCount',
+        used.map((r) => r.message),
+      );
+    },
+    // An operator's message has no job and "act now" no switch, so nothing else of the member's is read here.
+    async banner(workspaceId, userId) {
+      const [row] = await tx
+        .select()
+        .from(n)
+        .where(and(mine(workspaceId, userId), actNow, isNull(n.seenAt), isNull(n.clearedAt), notEnded))
+        .orderBy(desc(n.updatedAt), desc(n.id))
+        .limit(1);
+      return row ?? null;
+    },
+    async words(rows) {
+      const messages = await readMessages(
+        tx,
+        rows.flatMap((r) => (r.subject === 'operator_message' && r.refId ? [r.refId] : [])),
+      );
+      const words = await readWords(
+        tx,
+        rows.flatMap((r) => r.wordingId ?? []),
+      );
+      return rows.map((r) => ({
+        ...r,
+        message: (r.refId && messages.get(r.refId)) || null,
+        words: (r.wordingId && words.get(r.wordingId)) || null,
+      }));
+    },
+    async rule(subject) {
+      const key = ruleOfSubject(subject);
+      return key ? readRule(tx, key) : { enabled: true, wordingId: null };
     },
     async setCleared(workspaceId, id, at) {
       await tx
@@ -185,7 +248,17 @@ export function notificationStore(tx: Tx): NotificationStore {
       const rows = await tx
         .selectDistinct({ userId: n.userId })
         .from(n)
-        .where(and(eq(n.workspaceId, workspaceId), waiting, open, isNull(n.seenAt), untold, gt(n.updatedAt, since)));
+        .where(
+          and(
+            eq(n.workspaceId, workspaceId),
+            waiting,
+            open,
+            isNull(n.seenAt),
+            untold,
+            gt(n.updatedAt, since),
+            notEnded,
+          ),
+        );
       return rows.map((r) => r.userId);
     },
     async emailedSince(workspaceId, userId, since) {

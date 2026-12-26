@@ -3,7 +3,10 @@
 import type { InboxNotification, NotificationSubject, NotificationTab } from '@credalent/notifications';
 import { z } from 'zod';
 
-export type RowIcon = 'proof' | 'approved' | 'clock' | 'cv' | 'interview' | 'email' | 'support';
+export type RowIcon = 'proof' | 'approved' | 'clock' | 'cv' | 'interview' | 'email' | 'support' | 'news';
+
+/** An "act now" message from Credalent, shown above every page until it is read or ended (AIV-P2-190). */
+export type BannerView = { id: string; title: string; body: string; action: { label: string; href: string } };
 
 /** One row as the browser gets it: finished words and one address. */
 export type NotificationView = {
@@ -45,13 +48,12 @@ export const listHref = (tab: NotificationTab, page = 1) => {
   return `/app/notifications${query.size ? `?${query}` : ''}`;
 };
 
-/** `operator_message` has no words until AIV-P2-190 writes one; such a row is not shown. */
-export type ShownSubject = Exclude<NotificationSubject, 'operator_message'>;
-export type ShownNotification = InboxNotification & { subject: ShownSubject };
-export const isShown = (row: InboxNotification): row is ShownNotification => row.subject !== 'operator_message';
+/** An operator's message with no words (its message row is gone) is not shown. */
+export const isShown = (row: InboxNotification): boolean => row.subject !== 'operator_message' || !!row.message;
 
 /** The icon of each subject's row; where it opens is the module's `pathOf`. */
-export const iconOf: Record<ShownSubject, RowIcon> = {
+export const iconOf: Record<NotificationSubject, RowIcon> = {
+  operator_message: 'news',
   proof_answered: 'proof',
   guide_to_approve: 'approved',
   guide_approved: 'approved',

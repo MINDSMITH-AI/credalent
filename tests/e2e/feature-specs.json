@@ -56,7 +56,7 @@
   "mcp-widgets": ["mcp-"],
   "members": ["invite-"],
   "message-candidates": ["message-candidates"],
-  "notifications": ["recruiter-journey", "ops-support"],
+  "notifications": ["recruiter-journey", "ops-support", "ops-messages"],
   "oauth-consent": ["oauth"],
   "ops": ["ops"],
   "pending": [],

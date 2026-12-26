@@ -7,6 +7,9 @@ import { useEffect } from 'react';
 import { rememberPage } from '@/features/support';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell.tsx';
 import { useNotificationBell } from '@/features/notifications/hooks/useNotificationBell.ts';
+import { Banner } from '@/features/notifications/components/Banner.tsx';
+import type { BannerView } from '@/features/notifications/domain/notifications.ts';
+import { useBanner } from '@/features/notifications/hooks/useBanner.ts';
 import { navOf, parseOrigin } from '@/features/interviews/domain/origin.ts';
 import { AppShell, type AppShellProps } from '@/features/shell/components/AppShell.tsx';
 import type { Member, ThemeChoice } from '@/features/shell/domain/shell.ts';
@@ -35,9 +38,22 @@ type Props = Pick<
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;
   theme: ThemeChoice;
   agentHidden: boolean;
+  /** An operator's "act now" message the member has not read (AIV-P2-190). */
+  banner?: BannerView | null;
 };
 
-export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
+/** Inside the provider, so its own words are translated. */
+function WithBanner({ banner, children }: { banner: BannerView | null; children: Props['children'] }) {
+  const view = useBanner(banner);
+  return (
+    <>
+      {view.banner && <Banner banner={view.banner} onOpen={view.onOpen} onDismiss={view.onDismiss} />}
+      {children}
+    </>
+  );
+}
+
+export function RecruiterShell({ intl, theme, agentHidden, banner = null, children, ...props }: Props) {
   const agent = useAgentBanner(agentHidden);
   const controller = useShellController(theme);
   // A scorecard opened from a job or a person, and a profile opened from the Inbox, keep that section lit (AIV-P1-710).
@@ -75,7 +91,9 @@ export function RecruiterShell({ intl, theme, agentHidden, ...props }: Props) {
             bell={<NotificationBell view={notifications} />}
             // AIV-P2-029: admins and recruiters ask; the server refuses anyone else (assistant.ask).
             assistant={canAsk ? <AssistantPanel view={assistant} /> : null}
-          />
+          >
+            <WithBanner banner={banner}>{children}</WithBanner>
+          </AppShell>
         </AskAssistantProvider>
       </AgentBannerProvider>
     </IntlProvider>

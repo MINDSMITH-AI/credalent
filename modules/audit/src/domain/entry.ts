@@ -408,6 +408,12 @@ export const PLATFORM_ACTIONS = [
   'support_access.expired',
   // AIV-P5-083: an operator opened a part of the setup under an approved grant; the section's name.
   'support_access.read',
+  // AIV-P2-190 to AIV-P2-192: an operator's message (its kind and how many it is for, never its words or who), and an
+  // automatic rule switched or reworded.
+  'news.created',
+  'news.changed',
+  'news.ended',
+  'notification_rule.changed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -422,6 +428,15 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'operatorLastDay',
   'dailyTokenBudget',
   'status',
+  // AIV-P2-190, AIV-P2-192: a message's kind and audience size; whether a rule is on and whether its words changed.
+  'notificationKind',
+  'recipients',
+  'audienceRoles',
+  'audienceScope',
+  'serviceNews',
+  'ruleKey',
+  'ruleEnabled',
+  'ruleReworded',
   'approvalRequired',
   // The catalogue editor (AIV-P2-045): version numbers, the entry kind (pack, competency), its pack key and position.
   'catalogueVersion',

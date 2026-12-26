@@ -58,6 +58,8 @@ export type DataTableProps<Row> = {
   /** Controlled by the caller, which sorts the rows (often on the server). */
   sort?: DataTableSort | undefined;
   onSortChange?: (sort: DataTableSort) => void;
+  /** A row's checkbox here is a setting, not a selection: the row is not shaded while it is ticked. */
+  plainRows?: boolean;
   /** Adds the "Select" checkbox column. */
   selection?: DataTableSelection<Row>;
   /**
@@ -105,6 +107,7 @@ const cellBase = 'border-b border-border px-3 py-3.5 align-middle first:ps-6 las
 export function DataTable<Row>({
   caption,
   renderDetails,
+  plainRows,
   columns,
   rows,
   getRowId,
@@ -225,7 +228,7 @@ export function DataTable<Row>({
       const details = renderDetails?.(row);
       return (
         <Fragment key={id}>
-          <tr className="has-checked:bg-surface-subtle">
+          <tr className={plainRows ? undefined : 'has-checked:bg-surface-subtle'}>
             {showSelect && (
               <td className={cx(cellBase, 'w-12 py-0')}>
                 {(selection.isSelectable?.(row) ?? true) && (
@@ -290,6 +293,7 @@ export function DataTable<Row>({
       {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">{toolbar}</div>}
       {stacked ? (
         <DataTableCards
+          plainRows={plainRows}
           renderDetails={renderDetails}
           columns={columns}
           stack={stackBelow}

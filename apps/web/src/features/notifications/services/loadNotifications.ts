@@ -1,7 +1,8 @@
 import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { defaultLocale, formatDate, getTranslations } from '@credalent/i18n';
-import type { NotificationTab } from '@credalent/notifications';
+import type { InboxNotification, NotificationTab } from '@credalent/notifications';
+import { fillWords, TARGETS } from '@credalent/notifications';
 import { pathOf } from '@credalent/notifications/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { clock } from '@/server/clock';
@@ -13,9 +14,9 @@ import {
   iconOf,
   isShown,
   PAGE_SIZE,
+  type BannerView,
   type NotificationList,
   type NotificationView,
-  type ShownNotification,
 } from '../domain/notifications.ts';
 
 const DAY = 86_400_000;
@@ -24,7 +25,7 @@ const DAY = 86_400_000;
  * The rows in words (ADR-028 point 5): job titles and candidate names are read now, through the contracts that check the
  * member's role and job grant again, so an erased person's name is gone at once. All on the request's own transaction.
  */
-async function inWords(ctx: WorkspaceContext, rows: ShownNotification[]): Promise<NotificationView[]> {
+async function inWords(ctx: WorkspaceContext, rows: InboxNotification[]): Promise<NotificationView[]> {
   if (!rows.length) return [];
   const timeZone = await workspaceTimeZone(ctx);
   const t = await getTranslations(defaultLocale, timeZone);
@@ -49,6 +50,22 @@ async function inWords(ctx: WorkspaceContext, rows: ShownNotification[]): Promis
     if (day(at) === day(now) || day(at) === day(new Date(now.getTime() - DAY))) return 'recent';
     return now.getTime() - at.getTime() < 7 * DAY ? 'week' : 'older';
   };
+  // An operator's own words where they wrote some (AIV-P2-190, AIV-P2-192); the app's otherwise.
+  const wordsOf = (row: InboxNotification, values: { count: number; name: string; job: string; today: string }) => {
+    if (row.subject === 'operator_message') {
+      const message = row.message ?? { title: '', body: '', button: '', target: 'notifications' as const };
+      return {
+        title: message.title,
+        line: message.body,
+        action: { label: message.button, href: TARGETS[message.target] },
+      };
+    }
+    return {
+      title: row.words ? fillWords(row.words, values) : t(`bell.subject.${row.subject}.title`, values),
+      line: t(`bell.subject.${row.subject}.line`, values),
+      action: { label: t(`bell.subject.${row.subject}.action`), href: pathOf(row) },
+    };
+  };
   return rows.map((row) => {
     const name = row.candidateId ? names.get(row.candidateId) : undefined;
     const values = {
@@ -61,9 +78,7 @@ async function inWords(ctx: WorkspaceContext, rows: ShownNotification[]): Promis
       id: row.id,
       group: row.kind === 'good_to_know' ? 'good_to_know' : 'needs_you',
       when: when(row.updatedAt),
-      title: t(`bell.subject.${row.subject}.title`, values),
-      line: t(`bell.subject.${row.subject}.line`, values),
-      action: { label: t(`bell.subject.${row.subject}.action`), href: pathOf(row) },
+      ...wordsOf(row, values),
       age: age(row.updatedAt),
       icon: iconOf[row.subject],
       isNew: !row.seenAt && !row.closedAt,
@@ -88,4 +103,12 @@ export async function loadNotifications(
     waiting,
     page: Math.min(page, last),
   };
+}
+
+/** The "act now" banner, in the request's own transaction; null when there is none to show. */
+export async function loadBanner(ctx: WorkspaceContext): Promise<BannerView | null> {
+  const row = await getNotificationFeed().banner(ctx);
+  if (!row?.message) return null;
+  const { title, body, button, target } = row.message;
+  return { id: row.id, title, body, action: { label: button, href: TARGETS[target] } };
 }

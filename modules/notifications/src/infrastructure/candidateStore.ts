@@ -3,6 +3,8 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { and, desc, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import type { CandidateStore } from '../application/candidate.ts';
 import type { SwitchableSubject } from '../domain/candidate.ts';
+import { ruleOfCandidate } from '../domain/rules.ts';
+import { readRule, readWords } from './broadcastStore.ts';
 import { candidateChoice, candidateInboxIndex, candidateNotification } from './schema.ts';
 
 const mine = (accountId: string) => eq(candidateNotification.accountId, accountId);
@@ -12,13 +14,23 @@ const one = (accountId: string, id: string) => and(mine(accountId), eq(candidate
 /** One account's rows in `tx`; the account filter here and row-level security are the two layers (ADR-009). */
 export function candidateStore(tx: Tx): CandidateStore {
   return {
-    all: (accountId) =>
-      tx
+    async all(accountId) {
+      const rows = await tx
         .select()
         .from(candidateNotification)
         .where(mine(accountId))
-        .orderBy(desc(candidateNotification.updatedAt), desc(candidateNotification.id)),
-    async insert(accountId, { key, subject, kind, applicationId, refId, version }, at) {
+        .orderBy(desc(candidateNotification.updatedAt), desc(candidateNotification.id));
+      const words = await readWords(
+        tx,
+        rows.flatMap((r) => r.wordingId ?? []),
+      );
+      return rows.map((r) => ({ ...r, words: (r.wordingId && words.get(r.wordingId)) || null }));
+    },
+    async rule(subject) {
+      const key = ruleOfCandidate(subject);
+      return key ? readRule(tx, key) : { enabled: true, wordingId: null, enabledAt: null };
+    },
+    async insert(accountId, { key, subject, kind, applicationId, refId, version }, at, wordingId) {
       await tx.insert(candidateInboxIndex).values({ accountId }).onConflictDoNothing();
       await tx
         .insert(candidateNotification)
@@ -32,6 +44,7 @@ export function candidateStore(tx: Tx): CandidateStore {
           refId,
           version,
           updatedAt: at,
+          wordingId,
         })
         .onConflictDoNothing();
     },

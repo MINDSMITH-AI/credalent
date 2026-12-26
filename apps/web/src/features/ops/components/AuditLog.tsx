@@ -61,14 +61,14 @@ const cells: (Omit<DataTableColumn<AuditRow>, 'header'> & { id: ColumnId })[] = 
 ];
 
 /** The arrow at a row's end: opens its reason, whole record id and every changed value below it. */
-const detailsColumn = (
+export const detailsColumn = <Row extends { id: string }>(
   header: string,
   label: (open: boolean) => string,
   /** The accessible name: the label, then which entry (ten rows would else read the same). */
-  name: (open: boolean, row: AuditRow) => string,
+  name: (open: boolean, row: Row) => string,
   openId: string | null,
   onToggle: (id: string) => void,
-): DataTableColumn<AuditRow> => ({
+): DataTableColumn<Row> => ({
   id: 'details',
   header,
   actions: true,
@@ -122,7 +122,7 @@ export function AuditLog({ filters, table }: AuditLogView) {
   const [openId, setOpenId] = useState<string | null>(null);
   const columns = [
     ...cells.map((column) => ({ ...column, header: t(`columns.${column.id}`, { zone }) })),
-    detailsColumn(
+    detailsColumn<AuditRow>(
       t('columns.details'),
       (open) => t(open ? 'hideDetails' : 'showDetails'),
       (open, row) =>

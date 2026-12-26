@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { redirect, unauthorized } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { countNewApplications } from '@/features/inbox/services/loadInbox.ts';
+import { loadBanner } from '@/features/notifications/services/loadNotifications.ts';
 import { countOngoingInterviews } from '@/features/interviews/services/loadInterviews.ts';
 import { AccessMessage } from '@/features/shell/components/AccessMessage.tsx';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
@@ -116,6 +117,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       return {
         zone: await workspaceTimeZone(ctx),
         supportAccess: until && { until, manage: ctx.role === 'admin' },
+        banner: await loadBanner(ctx),
       };
     }),
     countOngoingInterviews(),
@@ -143,6 +145,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       clients={clients}
       workspaces={workspaces}
       supportAccess={own?.value.supportAccess ?? null}
+      banner={own?.value.banner ?? null}
     >
       {children}
     </RecruiterShell>

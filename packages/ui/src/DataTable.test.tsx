@@ -772,6 +772,26 @@ it('a column width is set on its header, which never wraps', () => {
   expect(screen.getByRole('table').hasAttribute('data-dense')).toBe(true);
 });
 
+it('does not shade a ticked row whose checkbox is a setting', () => {
+  const settings = [{ id: 'on', header: 'On', cell: () => <input type="checkbox" aria-label="Rule" defaultChecked /> }];
+  const rowClass = (plainRows: boolean) => {
+    const { container, unmount } = render(
+      <DataTable
+        caption="Rules"
+        columns={settings}
+        rows={[{ id: 'a' }]}
+        getRowId={(r) => r.id}
+        plainRows={plainRows}
+        emptyMessage="None"
+      />,
+    );
+    const found = container.querySelector('tbody tr')?.className ?? '';
+    unmount();
+    return found;
+  };
+  expect([rowClass(false).includes('has-checked'), rowClass(true).includes('has-checked')]).toEqual([true, false]);
+});
+
 // AIV-P1-690: a row that does nothing when clicked draws no hover ground, which read as a selection.
 it('rows draw no hover highlight', () => {
   render(

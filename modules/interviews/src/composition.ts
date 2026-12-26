@@ -812,6 +812,7 @@ export function createScorecardReminderSweep(config: {
         userId: string;
         jobId: string;
         refId: string;
+        dueAt: Date;
       },
     ): Promise<{ messageId: string } | null>;
   };
@@ -838,6 +839,7 @@ export function createScorecardReminderSweep(config: {
           userId: interview.interviewerUserId,
           jobId: interview.jobId,
           refId: interview.id,
+          dueAt: interview.scheduledAt,
         },
       )) !== null,
     now: config.now ?? (() => new Date()),

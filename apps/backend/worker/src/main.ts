@@ -190,6 +190,7 @@ const {
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
+  membersByRoleAsSystem,
   recruitersAsSystem,
   settingsAsSystem,
   timeZoneAsSystem,
@@ -222,6 +223,7 @@ const {
   createNeedsYouSweep,
   createNotificationPurge,
   closeNotifications,
+  createMessageSweep,
   createReminderQueue,
   createScorecardDueSweep,
   NOTIFICATIONS_QUEUE,
@@ -247,7 +249,7 @@ const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
 const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
-const { createSupportPurge } = await import('@credalent/support/composition');
+const { createSupportPurge, problemWorkspaces } = await import('@credalent/support/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
 // ticket adds its schema, its events and their queue (infra/modules/messaging.bicep).
@@ -1079,6 +1081,21 @@ const emailWhatNeedsYou = (() => {
     }),
   );
 })();
+// An operator's messages that are due (AIV-P2-190), on the same minute and before the email pass, so "act now" goes at
+// once. Each workspace once, in its own transaction; a retry tells nobody twice.
+const sendMessages = systemConsumer(
+  'send operator messages that are due: every workspace in its own transaction, under its RLS',
+  createMessageSweep({
+    db: appDb,
+    now,
+    reads: {
+      workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+      inWorkspace: (workspaceId, work) => withWorkspace(appDb, workspaceId, work),
+      members: membersByRoleAsSystem,
+      problemWorkspaces: (problemId) => appDb.transaction((tx) => problemWorkspaces(tx, problemId)),
+    },
+  }),
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1195,6 +1212,17 @@ while (!stop.signal.aborted) {
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
     notifiedAt = now().getTime();
+    try {
+      const swept = await sendMessages();
+      // Counts only, never a message's words or who got it.
+      if (swept.sent || swept.failed)
+        log.info(
+          { 'credalent.messages.sent': swept.sent, 'credalent.messages.failed': swept.failed },
+          'operator messages swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'operator message sweep failed');
+    }
     try {
       const swept = await emailWhatNeedsYou();
       // Counts only, never a member or what they are told (AGENTS.md 1.2).

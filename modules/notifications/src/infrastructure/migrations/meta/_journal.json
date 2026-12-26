@@ -113,6 +113,13 @@
       "when": 1798281556742,
       "tag": "0015_fancy_nightcrawler",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798292357761,
+      "tag": "0016_nappy_starfox",
+      "breakpoints": true
     }
   ]
 }

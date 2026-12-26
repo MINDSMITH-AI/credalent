@@ -132,7 +132,7 @@ const everyExportChecked = (text: string, policy = PLATFORM_OPERATOR_POLICY, ent
 // AIV-P2-036 (ADR-012 point 6): console code (the /ops area, features/ops*, server/ops*, modules/ops) reads platform
 // metadata only through these modules' contracts, and never holds the pool; server/operator.ts wires the reads.
 const OPS_READ_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)[/\\]|features[/\\]ops(?:-[^/\\]+)?[/\\]|server[/\\]ops[^/\\]*$)/;
-const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'support']);
+const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'support', 'notifications']);
 // AIV-P2-188: operator.ts holds the console's reads, the support facts among them, so it takes no candidate data.
 // AIV-P5-083: the reads support may make of a workspace's setup; only server/operator.ts, which checks the grant.
 const SUPPORT_READ = /\bsupport[A-Z]\w*AsSystem\b/;

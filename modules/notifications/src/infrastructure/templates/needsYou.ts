@@ -9,17 +9,22 @@ const escape = (text: string) =>
   text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 export async function renderNeedsYou(
-  { what, link }: NeedsYouData,
+  { what, link, messages = [], button: own }: NeedsYouData,
   { locale, origin, synthetic, workspace }: { locale: Locale; origin: string; synthetic: boolean; workspace: string },
 ) {
   const t = await getTranslations(locale, 'UTC');
   const k = 'emails.needsYou';
   // A support reply says only that support replied.
   const support = what.every((subject) => subject === 'support_reply');
-  const subject = support ? t(`${k}.supportSubject`) : t(`${k}.subject`);
-  const items = support ? [] : what.map((item) => t(`${k}.item.${item}`));
+  // One operator message alone is headed by its own title.
+  const [only] = what.every((item) => item === 'operator_message') && messages.length === 1 ? messages : [];
+  const subject = only ? only.title : support ? t(`${k}.supportSubject`) : t(`${k}.subject`);
+  const items = support
+    ? []
+    : what.filter((item) => item !== 'operator_message' || !messages.length).map((item) => t(`${k}.item.${item}`));
+  const said = only ? [only.body] : messages.map((m) => `${m.title}: ${m.body}`);
   const band = synthetic ? [t('emails.layout.devBand')] : [];
-  const button = t(`${k}.button`);
+  const button = own ?? t(`${k}.button`);
   const reason = t(`${k}.reason`, { workspace });
   const privacy = { label: t('emails.layout.privacy'), href: `${origin}/privacy` };
   const p = (text: string, style = '') => `<p style="margin:0 0 16px;${style}">${escape(text)}</p>`;
@@ -30,7 +35,7 @@ export async function renderNeedsYou(
 <div style="max-width:560px;margin:0 auto;padding:32px;background:#FFFFFF;border:1px solid #E1E7F1;border-radius:16px">
 ${band.map((text) => p(text, 'font-size:13px;color:#485875')).join('')}
 <img src="${escape(origin)}/brand/credalent-mark.png" alt="${escape(t('emails.layout.logoAlt'))}" width="32" height="32">
-<h1 style="margin:16px 0;font-size:22px">${escape(subject)}</h1>
+<h1 style="margin:16px 0;font-size:22px">${escape(subject)}</h1>${said.map((text) => p(text)).join('')}
 ${items.length ? `<ul style="margin:0 0 16px;padding-inline-start:20px">${items.map((item) => `<li>${escape(item)}</li>`).join('')}</ul>` : ''}
 <p style="margin:0 0 24px"><a href="${escape(link)}" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#315AEB;color:#FFFFFF;font-weight:700;text-decoration:none">${escape(button)}</a></p>
 ${p(reason, 'font-size:13px;color:#485875')}
@@ -40,6 +45,7 @@ ${p(reason, 'font-size:13px;color:#485875')}
     ...band.flatMap((line) => [line, '']),
     subject,
     '',
+    ...said.flatMap((line) => [line, '']),
     ...(items.length ? [...items.map((item) => `- ${item}`), ''] : []),
     `${button}:`,
     link,

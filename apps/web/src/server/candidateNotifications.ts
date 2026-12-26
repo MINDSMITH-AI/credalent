@@ -4,6 +4,7 @@ import { withCandidateAccount } from '@credalent/db/with-workspace';
 import type { Tx } from '@credalent/db/client';
 import {
   candidateEvents,
+  candidateMessages,
   createCandidateInbox,
   type CandidateNotification,
   type SwitchableSubject,
@@ -13,6 +14,7 @@ import { cache } from 'react';
 import type { EmailChoices, NotificationItem } from '@/features/candidate-notifications/domain/notifications.ts';
 import { getLinkedApplications } from './candidateApplications';
 import { lockAccount, lockLiveAccount, switchedOff } from './candidateMutes';
+import { clock } from './clock';
 import { getDb } from './db';
 
 // The candidate's notifications (AIV-P2-193, AIV-P2-194, ADR-009, ADR-028), for candidate pages only, always with the
@@ -49,6 +51,7 @@ function item(
   row: CandidateNotification,
   applications: Map<string, Linked[number]>,
   questions: Map<string, CandidateQuestion>,
+  messages: Map<string, { title: string; body: string }>,
 ): NotificationItem {
   const application = applications.get(row.applicationId ?? '');
   const question = row.subject === 'answer' ? questions.get(row.refId ?? '') : undefined;
@@ -68,13 +71,15 @@ function item(
     moved: row.changed,
     question: question?.text ?? null,
     answers: question?.answers.map((a) => a.text) ?? [],
+    words: row.words,
+    message: (row.subject === 'message' && messages.get(row.refId ?? '')) || null,
   };
 }
 
 /** The list and the switches, brought up to date. Cached for the request: the header's bell and the page share it. */
 export const readMyNotifications = cache(async (userId: string) => {
   const applications = await getLinkedApplications(userId);
-  const { rows, choices, questions } = await inAccount(userId, async (tx) => {
+  const { rows, choices, questions, messages } = await inAccount(userId, async (tx) => {
     await lockAccount(tx, userId);
     // The applications were read before the lock: an account deleted since has no link left, and gets no rows back.
     // Read without `withAccount`, which would create the deleted account again.
@@ -82,13 +87,23 @@ export const readMyNotifications = cache(async (userId: string) => {
     const current = links.length ? applications : [];
     const asked = await createCandidateQuestions(tx, userId).list();
     const inbox = createCandidateInbox(tx, userId);
-    await inbox.sync(candidateEvents(current.map(facts), answered(asked)));
-    return { rows: await inbox.list(), choices: await inbox.choices(), questions: asked };
+    // An operator's service news (AIV-P2-190): platform rows, read here because no worker may name an account.
+    // Listed only while the account is there: one deleted while this waited for the lock gets no row back.
+    const alive = await candidateAccountsIn(tx)
+      .getMyAccount({ accountId: userId, tx })
+      .then(
+        () => true,
+        () => false,
+      );
+    // SAFETY: mutation check: listed `news` whatever `alive` says -> "an account deleted while the list is read ..." failed
+    const news = alive ? await candidateMessages(tx, clock()) : [];
+    await inbox.sync(candidateEvents(current.map(facts), answered(asked), news));
+    return { rows: await inbox.list(), choices: await inbox.choices(), questions: asked, messages: news };
   });
   const byApplication = new Map(applications.map((a) => [a.view.id, a]));
   const byQuestion = new Map(questions.map((q) => [q.id, q]));
   return {
-    items: rows.map((row) => item(row, byApplication, byQuestion)),
+    items: rows.map((row) => item(row, byApplication, byQuestion, new Map(messages.map((m) => [m.id, m])))),
     // "Interview times" has no switch: always on.
     choices: { ...choices, interview: true } satisfies EmailChoices,
   };
