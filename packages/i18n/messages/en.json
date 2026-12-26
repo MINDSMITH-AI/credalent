@@ -368,6 +368,7 @@
         "endsNow": "Your last payment did not go through, so Plus ends now. You will not be charged again.",
         "keepApplications": "Your applications and all your evidence stay as they are.",
         "loseTools": "After that you are on Free: no CV tailoring, gap reports or interview preparation.",
+        "alreadyStarted": "If your next month has just started, it is still charged and Plus lasts through it.",
         "keep": "Keep Plus",
         "close": "Close"
       }

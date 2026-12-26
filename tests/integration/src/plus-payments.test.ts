@@ -89,6 +89,7 @@ const gateway: PaymentGateway = {
     return update(id, { ending });
   },
   async end(id) {
+    await hold();
     requests.push('end now');
     return update(id, { status: 'canceled', endedAt: now });
   },
@@ -221,7 +222,13 @@ describe('Pay for Plus through Stripe (AIV-P4-004)', () => {
 
     expect(await deliver('checkout.session.completed')).toBe('applied');
     expect(await billing.getEntitlements(sara, sara)).toMatchObject({ plan: 'plus', plusUntil: RENEWS });
-    expect(await billing.plusPlan(sara)).toEqual({ plus: true, status: 'active', until: RENEWS, paid: true });
+    expect(await billing.plusPlan(sara)).toEqual({
+      plus: true,
+      status: 'active',
+      until: RENEWS,
+      paid: true,
+      pageOpen: false,
+    });
     expect(await row()).toMatchObject({
       stripe_customer_id: 'cus_1',
       stripe_subscription_id: SUB,
@@ -406,7 +413,13 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
     renewalFails();
     now = new Date('2026-12-18T01:00:00.000Z');
     await deliver('invoice.payment_failed');
-    expect(await billing.plusPlan(sara)).toEqual({ plus: false, status: 'past_due', until: RENEWS, paid: true });
+    expect(await billing.plusPlan(sara)).toEqual({
+      plus: false,
+      status: 'past_due',
+      until: RENEWS,
+      paid: true,
+      pageOpen: false,
+    });
     expect((await written()).emails).toBe(1);
     // Paid with another card: Plus again, to the end of that month.
     change({ status: 'active' });
@@ -435,6 +448,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
       status: 'cancel_at_period_end',
       until: new Date('2027-03-01T00:00:00.000Z'),
       paid: false,
+      pageOpen: false,
     });
   });
 
@@ -480,7 +494,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
 
 describe('Cancel Plus (AIV-P4-006)', () => {
   const DEC_2 = new Date('2026-12-02T09:00:00.000Z');
-  const ENDING = { plus: true, status: 'cancel_at_period_end', until: RENEWS, paid: true };
+  const ENDING = { plus: true, status: 'cancel_at_period_end', until: RENEWS, paid: true, pageOpen: false };
 
   it('Scenario: Cancel and keep Plus to the end of the month', async () => {
     await onPlus();
@@ -598,11 +612,12 @@ describe('Cancel Plus (AIV-P4-006)', () => {
 });
 
 describe('Deleting the account (AIV-P4-006)', () => {
-  it('a paid Plus is not renewed', async () => {
+  // SAFETY: mutation check: `close` ended it at the period end, as cancelling does -> this test and the third failed
+  it('a paid Plus ends now, so not even a renewal already started is charged', async () => {
     await onPlus();
     await payments.close(sara);
-    expect(requests).toEqual(['end at the period end']);
-    expect((await row())?.['status']).toBe('cancel_at_period_end');
+    expect(requests).toEqual(['end now']);
+    expect((await row())?.['status']).toBe('ended');
   });
 
   // SAFETY: mutation check: `close` skipped the open payment page -> this test and the next failed
@@ -617,9 +632,9 @@ describe('Deleting the account (AIV-P4-006)', () => {
     await payments.startCheckout(sara);
     payOnPage();
     await payments.close(sara);
-    expect(requests).toEqual(['end at the period end']);
+    expect(requests).toEqual(['end now']);
     await deliver('checkout.session.completed');
-    expect((await row())?.['status']).toBe('cancel_at_period_end');
+    expect((await row())?.['status']).toBe('ended');
   });
 
   it('with nothing at Stripe there is nothing to stop', async () => {

@@ -144,8 +144,11 @@ export function stripeGateway({
       const ended = OVER.has(found.status) ? found : await stripe.subscriptions.cancel(subscriptionId, { expand });
       const { latest_invoice: invoice } = ended;
       // Cancelling stops Stripe collecting it, but its page would still take a payment for a Plus that is over.
-      if (invoice && typeof invoice !== 'string' && invoice.status === 'open')
-        await stripe.invoices.voidInvoice(invoice.id);
+      if (invoice && typeof invoice !== 'string') {
+        if (invoice.status === 'open') await stripe.invoices.voidInvoice(invoice.id);
+        // A renewal in its first hour: never finalised, so never charged.
+        if (invoice.status === 'draft') await stripe.invoices.update(invoice.id, { auto_advance: false });
+      }
       return toSubscription(ended);
     },
     async unpaidInvoice(subscriptionId) {

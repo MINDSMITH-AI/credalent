@@ -25,7 +25,7 @@ export type PaymentGateway = {
   subscription(id: string): Promise<StripeSubscription>;
   /** Ends it when the paid period does (`ending`), or renews it again; no charge either way. */
   setEnding(id: string, ending: boolean): Promise<StripeSubscription>;
-  /** Ends it now if it has not ended, and voids an invoice left open, so nothing more can be paid for it. */
+  /** Ends it now if it has not ended, and stops its last invoice, so nothing more is charged or can be paid for it. */
   end(id: string): Promise<StripeSubscription>;
   /**
    * Stripe's page to pay the renewal that failed, with another card, which the next renewals then use. `paid` once it
@@ -91,7 +91,7 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
    * SAFETY: decided on what Stripe says now, not on the row, which an event on its way has not reached: a renewal just
    * paid keeps its month, and one that just failed is not tried again.
    * shortcut: Stripe charges a renewal about an hour after its month starts, so a cancellation in that hour still pays for
-   * that month (and Plus lasts through it); void the draft invoice if anyone minds.
+   * that month (and Plus lasts through it; the dialog says so); void the draft invoice if anyone minds.
    */
   async function stopPaying(store: PlusPaymentStore, row: Subscription, id: string, note: string): Promise<void> {
     const found = await gateway.subscription(id);
@@ -197,7 +197,11 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
             (await gateway.openCheckout({ checkoutId, candidateAccountId, stripeCustomerId })).id;
           subscriptionId = await gateway.closeCheckout(sessionId);
         }
-        if (row && subscriptionId) await stopPaying(store, row, subscriptionId, 'Cancelled with the account');
+        if (!row || !subscriptionId) return;
+        // SAFETY: now, not at the period end: a renewal already started would still be charged after the account is gone.
+        const stripe = await gateway.end(subscriptionId);
+        if (planFromStripe(stripe)?.status !== 'ended') throw new Error('Stripe did not end the subscription');
+        await saveChange(store, row, stripe, { cause: newId(), at: now(), note: 'Cancelled with the account' });
       }),
 
     /** Renews a cancelled Plus again while its paid month runs, charging nothing now. As `cancel`. */

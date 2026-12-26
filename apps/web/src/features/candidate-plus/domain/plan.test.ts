@@ -3,7 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { myPlan } from './plan.ts';
 
 const until = new Date('2026-12-18T00:00:00.000Z');
-const plan = (over: Partial<PlusPlan>): PlusPlan => ({ plus: true, status: 'active', until, paid: true, ...over });
+const plan = (over: Partial<PlusPlan>): PlusPlan => ({
+  plus: true,
+  status: 'active',
+  until,
+  paid: true,
+  pageOpen: false,
+  ...over,
+});
 
 describe('myPlan (AIV-P4-006)', () => {
   it.each([

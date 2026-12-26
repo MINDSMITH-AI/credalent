@@ -41,7 +41,7 @@ export const plusPrice = (): string => formatMoney(PLUS_PRICE, defaultLocale);
 export async function closeMyPlus(userId: string): Promise<void> {
   const stripe = getPlusPayments();
   if (stripe) return stripe.close(userId);
-  const { status, paid } = await getPlusPlan(userId);
-  if (status === 'pending' || (paid && (status === 'active' || status === 'past_due')))
+  const { status, paid, pageOpen } = await getPlusPlan(userId);
+  if (pageOpen || (paid && (status === 'active' || status === 'past_due')))
     throw new Error('Plus cannot be stopped: Stripe is not set up');
 }

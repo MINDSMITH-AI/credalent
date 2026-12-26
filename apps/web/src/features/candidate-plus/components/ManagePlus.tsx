@@ -55,6 +55,7 @@ export function ManagePlus({
           <ul className="flex list-disc flex-col gap-1 ps-5">
             <li>{t('keepApplications')}</li>
             <li>{t('loseTools')}</li>
+            {state === 'renews' && <li>{t('alreadyStarted')}</li>}
           </ul>
           <DialogFooter>
             {failure('cancel')}
