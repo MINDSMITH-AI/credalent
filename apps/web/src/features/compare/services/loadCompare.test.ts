@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadCompare } from './loadCompare.ts';
+import { loadCompare, loadCompareAccess } from './loadCompare.ts';
 
 // AIV-P1-047, AIV-P1-265: the comparison's read, with the workspace context, jobs, intake and assessment faked; the page
 // runs against PostgreSQL in tests/e2e/src/compare.spec.ts. Synthetic cast and ids only.
@@ -212,6 +212,17 @@ describe('loadCompare', () => {
       expect(await loadCompare(JOB, `${SARA},${HUDA}`)).toMatchObject({ packs: null });
       expect(fake.packs).not.toHaveBeenCalled();
     }
+  });
+
+  // SAFETY: mutation check: loadCompareAccess on loadCompare's own read -> this test failed (the ranking was read)
+  it('the title’s access read answers as the page does and reads no ranking, rubric or pack (AIV-P1-709)', async () => {
+    assessed();
+    expect(await loadCompareAccess(JOB, `${SARA},${HUDA}`)).toBe('ok');
+    expect(await loadCompareAccess(JOB, `${SARA},${ELSEWHERE}`)).toBe('notFound');
+    fake.job.mockResolvedValue(null);
+    ctx.role = 'hiring_owner';
+    expect(await loadCompareAccess(JOB, SARA)).toBe('forbidden');
+    for (const read of [fake.ranking, fake.rubric, fake.packs]) expect(read).not.toHaveBeenCalled();
   });
 
   it('is not found for a malformed job id or id list, before any read', async () => {
