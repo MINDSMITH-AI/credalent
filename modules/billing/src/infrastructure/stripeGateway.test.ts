@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { inspect } from 'node:util';
-import type { Stripe } from 'stripe';
+import { Stripe } from 'stripe';
 import { describe, expect, it } from 'vitest';
 import { InvalidSignature } from '../application/plusPayments.ts';
 import { PLUS_PRICE } from '../domain/subscription.ts';
@@ -87,7 +87,7 @@ describe('what Stripe is asked to charge (AIV-P4-004)', () => {
   });
 });
 
-const stripe = (over: object = {}) =>
+const stripeSubscription = (over: object = {}) =>
   ({
     id: 'sub_1',
     customer: 'cus_1',
@@ -102,7 +102,7 @@ const stripe = (over: object = {}) =>
 
 describe('toSubscription', () => {
   it('reads the paid period and our ids', () => {
-    expect(toSubscription(stripe())).toEqual({
+    expect(toSubscription(stripeSubscription())).toEqual({
       id: 'sub_1',
       customerId: 'cus_1',
       status: 'active',
@@ -115,12 +115,55 @@ describe('toSubscription', () => {
     });
   });
   it('one that ends on a set day is ending, on that day', () => {
-    expect(toSubscription(stripe({ cancel_at: 1_500 }))).toMatchObject({
+    expect(toSubscription(stripeSubscription({ cancel_at: 1_500 }))).toMatchObject({
       ending: true,
       periodEnd: new Date(1_500_000),
     });
   });
   it('one Credalent did not make has no account', () => {
-    expect(toSubscription(stripe({ metadata: { candidate_account_id: 'someone' } })).candidateAccountId).toBeNull();
+    expect(
+      toSubscription(stripeSubscription({ metadata: { candidate_account_id: 'someone' } })).candidateAccountId,
+    ).toBeNull();
+  });
+});
+
+/** The adapter over a Stripe that answers from `answers` ("METHOD /path"), and what it was asked, in order. */
+function overHttp(answers: Record<string, object>) {
+  const asked: string[] = [];
+  const http = Stripe.createFetchHttpClient((async (input: URL | string, init?: RequestInit) => {
+    const { pathname } = new URL(String(input));
+    const key = `${init?.method} ${pathname}`;
+    const body = decodeURIComponent(String(init?.body ?? ''));
+    asked.push(body ? `${key} ${body}` : key);
+    const answer = answers[key];
+    return Response.json(answer ?? { error: { type: 'invalid_request_error', message: 'no answer' } }, {
+      status: answer ? 200 : 404,
+    });
+  }) as typeof fetch);
+  return {
+    asked,
+    stripe: stripeGateway({ secretKey: 'synthetic', webhookSecret: SECRET, page: async () => page, http }),
+  };
+}
+const SUB = '/v1/subscriptions/sub_1';
+
+describe('the calls to Stripe', () => {
+  it('opens a card-only page and answers its address', async () => {
+    const { stripe, asked } = overHttp({ 'POST /v1/checkout/sessions': { id: 'cs_1', url: 'https://pay.example/1' } });
+    expect(
+      await stripe.openCheckout({ checkoutId: CHECKOUT, candidateAccountId: SARA, stripeCustomerId: null }),
+    ).toEqual({ id: 'cs_1', url: 'https://pay.example/1' });
+    expect(asked[0]).toContain('allowed_payment_method_types[0]=card');
+    expect(asked[0]).toContain('line_items[0][price_data][unit_amount]=4900');
+  });
+  it.each([
+    [{ status: 'open', hosted_invoice_url: 'https://pay.example/i' }, { url: 'https://pay.example/i' }],
+    [{ status: 'paid' }, 'paid'],
+    [{ status: 'void' }, null],
+    [null, null],
+  ])('an unpaid renewal whose invoice is %j answers %j', async (invoice, answer) => {
+    const { stripe, asked } = overHttp({ [`POST ${SUB}`]: { id: 'sub_1', latest_invoice: invoice } });
+    expect(await stripe.unpaidInvoice('sub_1')).toEqual(answer);
+    expect(asked[0]).toContain('payment_settings[save_default_payment_method]=on_subscription');
   });
 });

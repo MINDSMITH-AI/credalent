@@ -93,13 +93,21 @@ export function stripeGateway({
   secretKey,
   webhookSecret,
   page,
+  http,
 }: {
   secretKey: string;
   webhookSecret: string;
   page: () => Promise<CheckoutPage>;
+  /** Stripe's own by default; a test answers in its place. */
+  http?: Stripe.HttpClient;
 }): PaymentGateway {
   // One retry of 10 seconds: a webhook asks Stripe while it holds a database connection.
-  const stripe = new Stripe(secretKey, { timeout: 10_000, maxNetworkRetries: 1, telemetry: false });
+  const stripe = new Stripe(secretKey, {
+    timeout: 10_000,
+    maxNetworkRetries: 1,
+    telemetry: false,
+    ...(http && { httpClient: http }),
+  });
   return {
     async openCheckout({ checkoutId, candidateAccountId, stripeCustomerId }) {
       const session = await stripe.checkout.sessions.create(
