@@ -1,6 +1,6 @@
 {
   "extends": "@credalent/config/tsconfig/base.json",
-  "compilerOptions": { "lib": ["es2024", "dom"] },
+  "compilerOptions": { "lib": ["es2025", "dom"] },
   "include": [
     "src",
     "production",
@@ -14,6 +14,7 @@
     "seed.ts",
     "confirmedBatch.ts",
     "gulfDay.ts",
+    "hide-sign-in-values.ts",
     "warm.ts"
   ]
 }

@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // AIV-P2-034: J0 to J4 against a deployed environment (Azure dev) with real Entra sign-in. No web server, no seed and no
@@ -28,7 +29,13 @@ export default defineConfig({
   retries: 1,
   // The workflow uploads the HTML report only, never test-results or .auth. The JSON is read by
   // infra/scripts/notify-failure.mjs and never uploaded.
-  reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'results.json' }]],
+  // First, so the others never see the address or the password the sign-in types.
+  reporter: [
+    [join(import.meta.dirname, 'hide-sign-in-values.ts')],
+    ['list'],
+    ['html', { open: 'never' }],
+    ['json', { outputFile: 'results.json' }],
+  ],
   projects: [
     // The password is typed here, so nothing is recorded, and it never retries: a wrong password costs one Entra attempt.
     {
