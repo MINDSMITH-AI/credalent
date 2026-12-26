@@ -93,7 +93,7 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
 
   async function answer(ctx: WorkspaceContext, id: string, status: 'approved' | 'refused') {
     const found = await own(ctx, id);
-    // SAFETY: an operator never answers, neither the one who asked nor another, also as this workspace's admin.
+    // An operator never answers, neither the one who asked nor another, also as this workspace's admin.
     if (found.operatorId === ctx.userId || (await ports.isOperator(ctx.userId)))
       throw new SupportAccessError('operator_cannot_answer');
     const at = now();
@@ -178,7 +178,6 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
     /** The grant in force now, or null: what every read of the workspace's setup checks first (ADR-030 point 6). */
     async activeSupportGrant(workspaceId: string): Promise<SupportAccess | null> {
       const access = await settle(workspaceId);
-      // SAFETY: mutation check: compared the end with `>=` in `isOpen` -> "ends by itself after 24 hours" failed
       return access?.status === 'approved' && isOpen(access, now()) ? access : null;
     },
 
