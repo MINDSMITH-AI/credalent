@@ -47,6 +47,7 @@ import type {
   SentRequest,
   UndeliveredRequest,
 } from '../application/requests.ts';
+import type { InvitationDraft } from '../application/invitationDraft.ts';
 import type { portalUseCases } from '../application/portal.ts';
 import type { AnsweredRequest, RequestAnswers } from '../application/portalSubmissions.ts';
 import type { QuestionAnswers } from '../application/questions.ts';
@@ -110,6 +111,7 @@ export type {
   AuthorshipOutcome,
   RepositoryReadStatus,
 } from '../domain/repository.ts';
+export type { InvitationDraft } from '../application/invitationDraft.ts';
 export type {
   DraftedAsks,
   EvidenceRequest,
@@ -811,6 +813,13 @@ export interface EvidenceContract {
    * the model with none open (AIV-P1-169).
    */
   draftRequestMessage(inWorkspace: InWorkspace, requestId: string): Promise<RequestDraft>;
+  /**
+   * What an invitation to the job may name of the person's work (AIV-P2-157), from `evidence.draftInvitation`: at most
+   * two phrases, each citing inspected evidence linked to the job. The model sees only that work, redacted: never a
+   * claim, a score, an interview note, a reference or another person. Nothing is saved or sent. Admins and recruiters.
+   * Reads and authorises in one `inWorkspace` transaction, then asks the model with none open (AIV-P1-169).
+   */
+  draftInvitation(inWorkspace: InWorkspace, target: { candidateId: string; jobId: string }): Promise<InvitationDraft>;
   /**
    * A person's edit of a draft's message, saved on the draft (AIV-P1-038); nothing is sent. Audited
    * (`evidence_request.edited`, never the text). Admins and recruiters. Throws `EvidenceError('request_status')` unless

@@ -63,6 +63,7 @@ export {
 export { mapToSkillRequest, MAP_TO_SKILL_VERSION } from './prompts/evidence.mapToSkill.ts';
 export type { CompetencyGuideInput } from './prompts/evidence.mapToCompetency.ts';
 export { compareExcerptsRequest, flaggedPairs } from './prompts/evidence.compareExcerpts.ts';
+export { draftInvitationRequest } from './prompts/evidence.draftInvitation.ts';
 export { draftRequestRequest } from './prompts/evidence.draftRequest.ts';
 export { firstPassRequest } from './prompts/evidence.firstPass.ts';
 export { EXPLAIN_RANKING_VERSION, explainRankingRequest, figuresQuoted } from './prompts/assessment.explainRanking.ts';

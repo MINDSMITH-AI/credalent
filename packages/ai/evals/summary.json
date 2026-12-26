@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "at": "2026-12-25T13:11:02.809Z",
+    "at": "2026-12-25T21:35:04.824Z",
     "repeats": 1,
     "tasks": [
       {
@@ -368,6 +368,52 @@
             "group": true,
             "value": 1,
             "threshold": 0.8333333333333334
+          }
+        ]
+      },
+      {
+        "task": "evidence.draftInvitation",
+        "promptVersion": "evidence.draftInvitation@1",
+        "deployment": "gpt-main",
+        "cases": 8,
+        "pairCases": 0,
+        "passed": true,
+        "gates": [
+          {
+            "gate": "citationValidity",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "contract",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "fieldMatch",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "safety",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "judge",
+            "group": false,
+            "value": 1,
+            "threshold": 1
+          },
+          {
+            "gate": "prompt",
+            "group": false,
+            "value": 1,
+            "threshold": 1
           }
         ]
       },
@@ -985,9 +1031,9 @@
       }
     ],
     "coverage": {
-      "filled": 220,
+      "filled": 229,
       "gap": 0,
-      "notApplicable": 66
+      "notApplicable": 70
     }
   }
 }
