@@ -112,6 +112,9 @@ describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
     );
     expect(inLine.roles).toEqual({ found: 2, missed: 0, wrong: 0 });
     expect(inLine.dates).toEqual({ found: 2, missed: 0, wrong: 0 });
+    // The dates stored for the role are what a recruiter sees, whatever its line says.
+    const stored = dates(claim(`${a.title} | ${a.dates}`, CV_ROLE_LIMIT, b.dates));
+    expect(stored.dates).toEqual({ found: 0, missed: 2, wrong: 1 });
   });
 
   it('a kind with no file says "not measured"', () => {

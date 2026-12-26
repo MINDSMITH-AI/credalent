@@ -41,7 +41,10 @@ function titleAndDates(c: Case, role: CvClaim): { title: string; dates: string |
   const line = plain(role.excerpt);
   const inLine = c.roles.map((r) => plain(r.dates)).find((dates) => line.includes(dates));
   if (!inLine) return { title: line, dates: role.dateExcerpt ?? null };
-  return { title: line.replace(inLine, '').replace(/^[\s,|()·-]+|[\s,|()·-]+$/g, ''), dates: inLine };
+  return {
+    title: line.replace(inLine, '').replace(/^[\s,|()·-]+|[\s,|()·-]+$/g, ''),
+    dates: role.dateExcerpt ?? inLine,
+  };
 }
 
 /** The stored claims of one read against the CV it was made from. Dates count only with the role they belong to. */
