@@ -4795,13 +4795,127 @@
         "support": "Are we helping well, and what does it cost?",
         "whatIf": "Move a line. See the next 12 months. Nothing here changes a real price.",
         "report": "One page for the month. Read it, then print it or save it as a PDF.",
-        "pilot": "We watch if people use it, if it helps, and if they would pay."
+        "pilot": "No sales yet. So we watch if people use it, if it helps, and if they would pay."
       },
       "examples": {
         "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",
         "off": "Real numbers only. The example rows are left out.",
         "hide": "Real numbers only",
         "show": "Show the examples"
+      },
+      "pilot": {
+        "days": {
+          "none": "Days until you decide: {notAvailable}",
+          "left": "{days, plural, =0 {Today you decide.} one {# day until you decide.} other {# days until you decide.}}",
+          "past": "The decision day has passed.",
+          "choose": "On {date} you choose: start to charge, or run the pilot longer.",
+          "was": "It was {date}."
+        },
+        "companies": "Companies in the pilot",
+        "allFree": "all free",
+        "sales": "Sales",
+        "noneYet": "None yet",
+        "salesStart": "starts after the pilot",
+        "table": {
+          "title": "Would they pay?",
+          "caption": "Companies in the pilot and how much they use it",
+          "opened": "Opened the workspace this week: {notAvailable}. We do not record who opens a workspace.",
+          "empty": "No company is in the pilot yet."
+        },
+        "columns": {
+          "company": "Company",
+          "jobs": "Jobs",
+          "people": "People",
+          "days": "Days with AI work, last 7"
+        },
+        "yes": {
+          "title": "If they say yes",
+          "body": "{notAvailable}. Their answers are not recorded yet."
+        },
+        "form": {
+          "title": "Decision day",
+          "set": "Set the decision day",
+          "change": "Change the decision day",
+          "old": "Now: {date}",
+          "new": "New: {date}",
+          "notSet": "not set",
+          "day": "Decision day",
+          "reason": "Reason",
+          "hint": "At least 10 characters. Kept in the audit log.",
+          "confirm": "Confirm",
+          "pending": "Saving…",
+          "cancel": "Cancel",
+          "close": "Close",
+          "failed": "That did not go through. Nothing was changed.",
+          "done": "The decision day is saved."
+        }
+      },
+      "support": {
+        "openList": "Open the list",
+        "requests": "Requests in {month}",
+        "openNow": "{open} open now. Waiting over 2 days for a first answer: {waiting}.",
+        "first": "First answer",
+        "supportTime": "average, in support time",
+        "faster": "{time} faster than {month}, in support time",
+        "slower": "{time} slower than {month}, in support time",
+        "minutes": "{minutes} min",
+        "hours": "{hours} h {minutes} min",
+        "supportTimeRule": "Support time counts Monday to Friday, 09:00 to 18:00 {zone}.",
+        "onTime": "On time",
+        "onTimeOf": "{met} of {of} first answers by their due time",
+        "oneReply": "Solved in one reply",
+        "oneReplyOf": "{count} of {of} solved",
+        "ratedGreat": "Rated great",
+        "ratings": "Ratings: {of}. Poor {poor}, Fine {fine}, Great {great}.",
+        "rating": {
+          "poor": "Poor",
+          "fine": "Fine",
+          "great": "Great"
+        },
+        "percent": "{value}%",
+        "chart": {
+          "title": "Requests for each 100 customers",
+          "series": "Requests",
+          "numbers": "See the numbers",
+          "rule": "Company requests in the month for each 100 active companies at its end. Candidates’ questions are not counted."
+        },
+        "about": {
+          "title": "What they ask about",
+          "why": "Subjects are not kept with these figures."
+        },
+        "who": {
+          "title": "Who asks in {month}",
+          "caption": "Requests by plan",
+          "column": "Who",
+          "requests": "Requests",
+          "plan": "Companies on {plan}",
+          "trial": "Companies on trial",
+          "none": "Companies with no plan",
+          "candidate": "Candidates",
+          "empty": "No requests this month."
+        },
+        "cost": {
+          "title": "What support costs",
+          "one": "One request",
+          "oneDetail": "{cost} for requests this month: {requests}",
+          "noCost": "No support cost is entered for {month}.",
+          "sold": "Of each AED 100 we sell",
+          "soldDetail": "Support cost against this month’s sales"
+        },
+        "keep": {
+          "title": "Does support keep customers?",
+          "asked": "Asked for help",
+          "never": "Never asked",
+          "stay": "{percent} stay ({stayed} of {of})",
+          "rule": "Companies paying 6 months ago that still pay, by whether they asked for help since. Shown when each group has at least {min} companies."
+        },
+        "team": {
+          "title": "The team in {month}",
+          "caption": "Requests solved and ratings by team member",
+          "name": "Name",
+          "solved": "Solved",
+          "empty": "Nobody on the team answers support yet."
+        }
       }
     }
   },
