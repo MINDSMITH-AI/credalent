@@ -62,6 +62,7 @@ export function useNotificationBell(): BellView {
     onOpenChange(next) {
       setOpen(next);
       if (next) {
+        act.reset();
         setList(null);
         setTab('all');
         void load('all');

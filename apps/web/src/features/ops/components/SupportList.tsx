@@ -37,7 +37,7 @@ import {
   type SupportRow,
   type TakeNotice,
 } from '../domain/support.ts';
-import { StuckChip, SupportError, useTimeLeft } from './SupportParts.tsx';
+import { StuckChip, Notice, useTimeLeft } from './SupportParts.tsx';
 
 const subjectIcons: Record<Subject, LucideIcon> = {
   broken: Bug,
@@ -151,13 +151,7 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-3">
-        {notice && 'takenBy' in notice ? (
-          <p role="alert" className="text-meta font-bold text-warn-text">
-            {t('takenBy', { name: notice.takenBy ?? t('noName') })}
-          </p>
-        ) : (
-          <SupportError error={notice?.error ?? null} />
-        )}
+        <Notice notice={notice} />
         <FilterTabs
           label={t('filterLabel')}
           value={filter}

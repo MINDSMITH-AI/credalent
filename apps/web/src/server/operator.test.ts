@@ -41,6 +41,8 @@ import {
   supportOpenCount,
   supportQueue,
   supportRequest,
+  supportSavedAnswers,
+  supportWorkspaces,
 } from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -977,7 +979,7 @@ describe('support', () => {
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from supportQueue, assignSupportRequest,
-  // createSupportRequestFor and supportOpenCount in turn -> this test failed each time
+  // createSupportRequestFor, supportOpenCount, supportRequest, supportWorkspaces and supportSavedAnswers in turn -> this test failed each time
   it('a non-operator gets 403 and the contract is not called', async () => {
     session.mockResolvedValue(ALEX);
     for (const act of [
@@ -994,6 +996,9 @@ describe('support', () => {
           text: 'Synthetic.',
         }),
       () => supportOpenCount(),
+      () => supportRequest(REQUEST),
+      () => supportWorkspaces(),
+      () => supportSavedAnswers(),
     ])
       await expect(act()).rejects.toThrow('403');
     for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();
@@ -1014,6 +1019,12 @@ describe('support', () => {
     ]);
     expect(queue.rows).toMatchObject([{ asker: 'Nadia Freelance', company: 'Demo Hiring Co', assigneeName: null }]);
     expect(JSON.stringify(queue)).not.toContain('@');
+  });
+
+  // SAFETY: mutation check: removed the "@" check from memberName -> this test failed
+  it('shows no name for a member whose name is their email', async () => {
+    getUser.mockImplementation(async (id: string) => ({ ...(users[id] as User), displayName: 'nadia@example.com' }));
+    expect((await supportQueue({ filter: 'all', page: 1 })).rows).toMatchObject([{ asker: null }]);
   });
 
   // SAFETY: mutation check: removed the team check in assignSupportRequest -> this test failed

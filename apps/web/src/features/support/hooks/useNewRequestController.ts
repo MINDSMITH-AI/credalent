@@ -7,7 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { usePending } from '@/features/pending';
 import { buildContext, requestForm, type NewRequestView, type RequestForm } from '../domain/help.ts';
 import { sendRequest } from '../services/actions.ts';
-import { cameFrom } from '../services/pageMemory.ts';
+import { cameFrom, forgetError } from '../services/pageMemory.ts';
 
 const subscribeNever = () => () => undefined;
 
@@ -54,6 +54,7 @@ export function useNewRequestController(services: NewRequestServices = { sendReq
           setFailed(false);
           try {
             const id = await services.sendRequest({ ...values, requestKey, context: context ?? {} });
+            forgetError();
             setSent(true);
             router.push(`/app/help/${id}` as Route);
           } catch {

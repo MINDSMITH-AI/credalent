@@ -123,7 +123,7 @@ describe('Ask for help', () => {
     const { container } = show(<NewRequestClient />);
     await user.click(screen.getByRole('radio', { name: /Yes, but it is slow/ }));
     expect(screen.getByRole('radio', { name: /Answer in 4 hours/ })).toHaveProperty('checked', true);
-    expect(screen.getByText('/app/jobs/0190d4a2-0000-7000-8000-00000000c001/evidence')).toBeTruthy();
+    expect(screen.getByText('/app/jobs/[id]/evidence')).toBeTruthy();
     expect(screen.getByText('Do not type candidate names, contact details or scores.')).toBeTruthy();
     expect(container.querySelector('input[type=file]')).toBeNull();
     await clean(container);

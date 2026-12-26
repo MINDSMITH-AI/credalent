@@ -2,7 +2,8 @@
 // the digest the server log has; nothing of the error itself is kept.
 let reference: string | null = null;
 
-export function rememberError(digest: string): void {
+/** Null once a request carried it, so a later question does not. */
+export function rememberError(digest: string | null): void {
   reference = digest;
 }
 

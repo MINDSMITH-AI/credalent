@@ -10895,7 +10895,7 @@
       },
       "support_reply": {
         "title": "Support replied to you",
-        "line": "Open it to read the answer.",
+        "line": "Open it to see the latest.",
         "action": "Read it"
       }
     }

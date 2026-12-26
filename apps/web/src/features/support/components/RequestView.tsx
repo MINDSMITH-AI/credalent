@@ -4,7 +4,6 @@ import { RATINGS } from '@credalent/support';
 import { defaultLocale, formatDate, formatDateTime } from '@credalent/i18n';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
 import {
-  Avatar,
   Breadcrumb,
   Button,
   Card,
@@ -12,6 +11,7 @@ import {
   DialogClose,
   DialogFooter,
   Field,
+  MessageBubble,
   Note,
   PageHeader,
   Steps,
@@ -19,6 +19,7 @@ import {
 } from '@credalent/ui';
 import { Check, Send, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { Fact } from './Fact.tsx';
 import { stepOf, type MessageView, type RequestController, type RequestDetail } from '../domain/help.ts';
 
 // AIV-P2-186: docs/01-design/artboards/R-Ticket.dc.html. Deviations:
@@ -43,36 +44,21 @@ function Message({ message, onRemove }: { message: MessageView; onRemove: () => 
         : t('team')
       : (message.author ?? t('colleague'));
   return (
-    <li className={you ? 'flex flex-col items-end gap-1' : 'flex items-end gap-2.5'}>
-      {!you && <Avatar name={message.author ?? ''} />}
-      <div className={you ? 'flex max-w-4/5 flex-col items-end gap-1' : 'flex max-w-4/5 flex-col items-start gap-1'}>
-        <p
-          className={`rounded-card px-4 py-3 text-body wrap-anywhere whitespace-pre-wrap ${
-            you ? 'bg-action text-on-action' : 'bg-surface-subtle text-text'
-          }`}
-        >
-          {message.text ?? th('removed')}
-        </p>
-        <div className="flex flex-wrap items-center gap-2 text-meta text-text-3">
-          <span>{t('sentBy', { who, at })}</span>
-          {message.text !== null && (
-            <Button variant="ghost" size="compact" onClick={onRemove} aria-label={t('removeName', { who, at })}>
-              <Trash2 aria-hidden="true" className="size-4" />
-              {t('remove')}
-            </Button>
-          )}
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2.5">
-      <dt className="text-text-2">{label}</dt>
-      <dd className="min-w-0 text-end font-bold wrap-anywhere text-text">{children}</dd>
-    </div>
+    <MessageBubble
+      mine={you}
+      name={message.author ?? ''}
+      meta={t('sentBy', { who, at })}
+      actions={
+        message.text !== null && (
+          <Button variant="ghost" size="compact" onClick={onRemove} aria-label={t('removeName', { who, at })}>
+            <Trash2 aria-hidden="true" className="size-4" />
+            {t('remove')}
+          </Button>
+        )
+      }
+    >
+      {message.text ?? th('removed')}
+    </MessageBubble>
   );
 }
 
@@ -147,6 +133,7 @@ export function RequestView({ request, view }: { request: RequestDetail; view: R
                       {...control}
                       rows={3}
                       maxLength={5000}
+                      readOnly={view.pending}
                       value={view.reply}
                       onChange={(event) => view.onReplyChange(event.target.value)}
                     />

@@ -9,15 +9,16 @@
 //   answered it says so.
 // - "Mark as solved" is secondary and "Send and solve" the one primary button (DESIGN.md).
 // - "Take it" sits beside "Pass to someone" while nobody has the request (owner, AIV-P2-187).
-// - "Page" shows the path the request was sent from, not a page name; "Browser" the browser's own text.
+// - "Page" shows the route the request was sent from, ids left out, not a page name; "Browser" the browser's own text.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { STATUSES, type Rating } from '@credalent/support';
 import {
-  Avatar,
+  Breadcrumb,
   Button,
   Card,
   Chip,
   Dialog,
+  MessageBubble,
   PageHeader,
   PreviewConfirmCard,
   SegmentedControl,
@@ -36,7 +37,7 @@ import type {
   SupportDetail,
   TakeNotice,
 } from '../domain/support.ts';
-import { SupportError, useTimeLeft } from './SupportParts.tsx';
+import { Notice, SupportError, useTimeLeft } from './SupportParts.tsx';
 
 type Props = {
   request: SupportDetail;
@@ -66,13 +67,15 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={tr('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
-            <Link href="/ops/support" className="text-action-text underline underline-offset-2">
-              {t('title')}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <span>{request.number}</span>
-          </nav>
+          <Breadcrumb
+            label={tr('breadcrumb')}
+            items={[
+              <Link key="support" href="/ops/support">
+                {t('title')}
+              </Link>,
+              request.number,
+            ]}
+          />
         }
         title={title}
         description={tr('summary', {
@@ -125,13 +128,7 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
           </>
         }
       />
-      {notice && 'takenBy' in notice ? (
-        <p role="alert" className="text-meta font-bold text-warn-text">
-          {t('takenBy', { name: notice.takenBy ?? t('noName') })}
-        </p>
-      ) : (
-        <SupportError error={notice?.error ?? null} />
-      )}
+      <Notice notice={notice} />
       <Steps
         label={tr('progress')}
         doneLabel={tr('done')}
@@ -188,21 +185,10 @@ function Message({ message }: { message: SupportConversationMessage }) {
         <p className="text-meta text-text-2">{meta}</p>
       </li>
     );
-  const team = message.kind === 'team';
   return (
-    <li className={`flex items-end gap-2.5 ${team ? 'justify-end' : ''}`}>
-      {!team && <Avatar name={author} />}
-      <div className={`flex max-w-[78%] flex-col gap-1 ${team ? 'items-end' : 'items-start'}`}>
-        <p
-          className={`rounded-card px-4 py-3 text-body whitespace-pre-wrap wrap-anywhere ${
-            team ? 'bg-action text-on-action' : 'bg-surface-subtle text-text'
-          }`}
-        >
-          {text}
-        </p>
-        <span className="text-meta text-text-2">{meta}</span>
-      </div>
-    </li>
+    <MessageBubble mine={message.kind === 'team'} name={message.author ?? ''} meta={meta}>
+      {text}
+    </MessageBubble>
   );
 }
 
@@ -231,6 +217,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
         aria-label={t(note ? 'yourNote' : 'yourMessage')}
         rows={4}
         maxLength={5000}
+        readOnly={reply.pending}
         value={reply.text}
         onChange={(e) => reply.onTextChange(e.target.value)}
       />

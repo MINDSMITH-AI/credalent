@@ -55,6 +55,7 @@
   "mcp-widgets": ["mcp-"],
   "members": ["invite-"],
   "message-candidates": ["message-candidates"],
+  "notifications": ["recruiter-journey", "ops-support"],
   "oauth-consent": ["oauth"],
   "ops": ["ops"],
   "pending": [],
@@ -73,8 +74,8 @@
   "sheet-import": ["sheet-import"],
   "shell": ["workspace-switcher"],
   "sign-in": ["sign-", "second-factor", "sessions"],
-  "support": ["help"],
   "status-page": ["error-pages"],
+  "support": ["help", "ops-support"],
   "teams-connection": [],
   "workspace-library": ["workspace-library"],
   "workspace-signup": ["create-workspace", "signup"]

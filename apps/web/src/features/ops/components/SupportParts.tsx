@@ -4,7 +4,7 @@ import type { Stuck } from '@credalent/support';
 import { useTranslations } from '@credalent/i18n/react';
 import { Chip, type ChipTone } from '@credalent/ui';
 import { CircleAlert, Clock, Coffee } from 'lucide-react';
-import { hoursAndMinutes, type SupportFailure } from '../domain/support.ts';
+import { hoursAndMinutes, type SupportFailure, type TakeNotice } from '../domain/support.ts';
 
 const stuckLooks: Record<Stuck, [ChipTone, typeof Clock]> = {
   stuck: ['err', CircleAlert],
@@ -39,6 +39,17 @@ export function SupportError({ error }: { error: SupportFailure | null }) {
   return (
     <p role="alert" className="w-full text-meta font-bold text-err-text empty:hidden">
       {error && t(error)}
+    </p>
+  );
+}
+
+/** What "Take it" or a pass answered: who has it already, or why it did nothing. */
+export function Notice({ notice }: { notice: TakeNotice }) {
+  const t = useTranslations('ops.support');
+  if (!notice || !('takenBy' in notice)) return <SupportError error={notice?.error ?? null} />;
+  return (
+    <p role="alert" className="text-meta font-bold text-warn-text">
+      {t('takenBy', { name: notice.takenBy ?? t('noName') })}
     </p>
   );
 }

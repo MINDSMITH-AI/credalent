@@ -1,7 +1,7 @@
 import { SupportError } from '@credalent/support';
 import { ForbiddenError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadRequest, loadRequests } from './loadHelp.ts';
+import { loadRequest, loadRequests, openRequest } from './loadHelp.ts';
 
 // AIV-P2-186: what of a request reaches the page. Who may read it is the module's, on PostgreSQL:
 // tests/integration/src/support.test.ts. Synthetic cast only (personas.md).
@@ -61,8 +61,6 @@ beforeEach(() => {
 describe('the request as the page gets it', () => {
   it('names the helper by first name and initial, never anyone’s email or user id', async () => {
     const detail = await loadRequest(ID);
-    expect(settleRead).toHaveBeenCalledWith(ctx, expect.objectContaining({ subject: 'support_reply', refId: ID }));
-    expect(settleRead).toHaveBeenCalledBefore(found.get);
     expect(detail?.helper).toBe('Rania K');
     expect(detail?.messages.map((m) => [m.from, m.author])).toEqual([
       ['you', null],
@@ -71,6 +69,18 @@ describe('the request as the page gets it', () => {
     ]);
     expect(detail?.firstAnswerMinutes).toBe(14);
     expect(JSON.stringify(detail)).not.toMatch(/example\.com|layla|askerUserId|assigneeUserId/);
+  });
+
+  // SAFETY: mutation check: removed `if (opened)` before settleRead -> this test failed
+  it('settles the bell when the request is opened, never when it is only read for the page’s metadata', async () => {
+    await loadRequest(ID);
+    expect(settleRead).not.toHaveBeenCalled();
+    await openRequest(ID);
+    expect(settleRead).toHaveBeenCalledExactlyOnceWith(
+      ctx,
+      expect.objectContaining({ subject: 'support_reply', refId: ID }),
+    );
+    expect(settleRead.mock.invocationCallOrder[0]).toBeLessThan(found.get.mock.invocationCallOrder[1] ?? 0);
   });
 
   // SAFETY: mutation check: removed the ForbiddenError catch in jobTitle -> this test failed

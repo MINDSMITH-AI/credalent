@@ -14,11 +14,18 @@ describe('the context sent with a request (ADR-028 point 5)', () => {
     const context = buildContext({ ...seen, page: `/app/jobs/${JOB}/evidence?q=Sara+Al+Qahtani#Sara` });
     expect(JSON.stringify(context)).not.toMatch(/Sara|[?#]/);
     expect(context).toEqual({
-      page: `/app/jobs/${JOB}/evidence`,
+      page: '/app/jobs/[id]/evidence',
       jobId: JOB,
       browser: 'Chrome on Mac',
       time: '2026-11-24T06:00:00.000Z',
     });
+  });
+
+  // SAFETY: mutation check: removed routeTemplate from buildContext -> this test failed
+  it('never keeps a candidate’s id', () => {
+    const context = buildContext({ ...seen, page: `/app/candidates/${JOB}` });
+    expect(context.page).toBe('/app/candidates/[id]');
+    expect(JSON.stringify(context)).not.toContain(JOB);
   });
 
   // SAFETY: mutation check: removed the /app/upload/ line in pagePath -> this test failed

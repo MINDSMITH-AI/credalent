@@ -939,6 +939,12 @@ const supportConsole = (): SupportConsole =>
 const colleagueName = (user: { displayName: string | null; email: string }) =>
   user.displayName?.trim() || (user.email.split('@')[0] ?? '');
 
+/** The name a member gave, never an email: a sign-in may have set the email as the name (ADR-028 point 3). */
+const memberName = (user: { displayName: string | null } | null) => {
+  const name = user?.displayName?.trim();
+  return name && !name.includes('@') ? name : null;
+};
+
 /**
  * Everyone on the platform team with their open requests, the least busy first. Someone on the list who has never
  * signed in has no user yet, so cannot be given a request.
@@ -957,41 +963,32 @@ async function supportRows(
   team: TeamMember[],
 ): Promise<SupportRow[]> {
   const names = new Map(team.map((m) => [m.id, m.name]));
-  const companies = new Map<string, Promise<string | null>>();
-  const company = (id: string) => {
-    const found =
-      companies.get(id) ??
-      opsReads()
-        .workspaces.getSummary(id)
-        .then((w) => w?.name ?? null);
-    companies.set(id, found);
-    return found;
-  };
-  return Promise.all(
-    requests.map(async (r) => {
-      const asker = await getIdentity().getUser(r.askerUserId);
-      // Someone taken off the operator list may still hold one.
-      const former =
-        r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
-      return {
-        id: r.id,
-        number: r.number,
-        title: r.title,
-        // The name the asker gave only: never their email (ADR-028 point 3).
-        asker: asker?.displayName?.trim() || null,
-        company: await company(r.workspaceId),
-        subject: r.subject,
-        stuck: r.stuck,
-        status: r.status,
-        waiting: r.waiting,
-        minutesLeft: r.minutesLeft,
-        assigneeUserId: r.assigneeUserId,
-        assigneeName: r.assigneeUserId
-          ? (names.get(r.assigneeUserId) ?? (former ? colleagueName(former) : null))
-          : null,
-      };
-    }),
-  );
+  const companies = new Map<string, string | null>();
+  const rows: SupportRow[] = [];
+  // One read after another: ten rows at once would take most of the web app's connection pool.
+  for (const r of requests) {
+    if (!companies.has(r.workspaceId))
+      companies.set(r.workspaceId, (await opsReads().workspaces.getSummary(r.workspaceId))?.name ?? null);
+    const asker = await getIdentity().getUser(r.askerUserId);
+    // Someone taken off the operator list may still hold one.
+    const former =
+      r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
+    rows.push({
+      id: r.id,
+      number: r.number,
+      title: r.title,
+      asker: memberName(asker),
+      company: companies.get(r.workspaceId) ?? null,
+      subject: r.subject,
+      stuck: r.stuck,
+      status: r.status,
+      waiting: r.waiting,
+      minutesLeft: r.minutesLeft,
+      assigneeUserId: r.assigneeUserId,
+      assigneeName: r.assigneeUserId ? (names.get(r.assigneeUserId) ?? (former ? colleagueName(former) : null)) : null,
+    });
+  }
+  return rows;
 }
 
 /** One page of the list, least support time left first, with the team's load and today's figures. */
@@ -1003,6 +1000,9 @@ export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>)
     supportConsole().todayFigures(),
   ]);
   const { requests, counts, total, page, pageSize } = list;
+  const last = Math.ceil(total / pageSize);
+  // A page past the end, for example after requests closed, is the last one.
+  if (last && page > last) return supportQueue({ ...query, page: last });
   return {
     filter: query.filter,
     page,
@@ -1049,15 +1049,12 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
   ]);
   const [row] = await supportRows([request], team);
   if (!row) return null;
-  const authors = new Map(
-    await Promise.all(
-      [...new Set(messages.map((m) => m.authorUserId))].map(async (id) => {
-        const user = await getIdentity().getUser(id);
-        const member = messages.some((m) => m.authorUserId === id && m.kind === 'member');
-        return [id, user && (member ? user.displayName?.trim() || null : colleagueName(user))] as const;
-      }),
-    ),
-  );
+  const authors = new Map<string, string | null>();
+  for (const { authorUserId, kind } of messages) {
+    if (authors.has(authorUserId)) continue;
+    const user = await getIdentity().getUser(authorUserId);
+    authors.set(authorUserId, kind === 'member' ? memberName(user) : user && colleagueName(user));
+  }
   return {
     ...row,
     askerText: request.text,

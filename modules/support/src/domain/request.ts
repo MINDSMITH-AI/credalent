@@ -21,13 +21,19 @@ export const dueAt = (stuck: Stuck, from: Date) => addSupportMinutes(from, ANSWE
 
 export const requestNumber = (n: number) => `CR-${n}`;
 
-/** The only context sent with a request (ADR-028 point 5); any other field, and a page with a query, is refused. */
+const UUID = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/i;
+
+/**
+ * The only context sent with a request (ADR-028 point 5); any other field, and a page with a query or an id (it could be
+ * a candidate's, point 7), is refused.
+ */
 export const contextSchema = z
   .object({
     page: z
       .string()
       .max(200)
-      .regex(/^\/[^?#\s]*$/),
+      .regex(/^\/[^?#\s]*$/)
+      .refine((page) => !UUID.test(page)),
     browser: z.string().max(300),
     time: z.iso.datetime(),
     errorReference: z.string().regex(/^[\w-]{1,64}$/),

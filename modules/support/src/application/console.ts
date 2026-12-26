@@ -23,7 +23,7 @@ import {
 } from '../domain/request.ts';
 import type { AnswerStore, Index, Store } from './ports.ts';
 
-export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string };
+export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string | null };
 
 export type ConsolePorts = {
   /** `work` in the workspace's own scoped transaction (`withWorkspace`). */
@@ -240,6 +240,9 @@ export function consoleUseCases(p: ConsolePorts) {
         const next = move(request, 'team_solve');
         if (request.status === 'fixed') return;
         await store.update(requestId, { ...next, updatedAt: p.now() });
+        // The asker is asked "Is it solved?", so they hear of it as of a reply.
+        const { workspaceId, askerUserId } = request;
+        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
         await record(tx, request, operatorId, 'support.request_solved', { status: 'fixed' });
       });
     },

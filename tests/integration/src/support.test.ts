@@ -356,6 +356,13 @@ describe('the team answers', () => {
     expect((await read(LAYLA, id)).request).toMatchObject({ status: 'working', waiting: false });
   });
 
+  it('"Mark as solved" tells the asker once, as a reply does', async () => {
+    const { id } = await ask();
+    await team.solveAsTeam(PIA, id);
+    await team.solveAsTeam(PIA, id);
+    expect(replies).toEqual([{ workspaceId: gulf, requestId: id, askerUserId: LAYLA, messageId: null, stored: 0 }]);
+  });
+
   it('a notification that cannot be stored keeps the reply from being sent', async () => {
     const { id } = await ask();
     hookFails = true;
