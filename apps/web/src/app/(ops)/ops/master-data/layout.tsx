@@ -12,15 +12,26 @@ export default async function MasterDataLayout({ children }: { children: ReactNo
   await platformOperator('master_data.view');
   // A save that waits for a second person is not live (AIV-P2-200): every master data page says so while one waits.
   const waiting = ((await waitingRequests()) ?? []).filter((r) => MASTER_DATA_KINDS.has(r.what)).length;
-  if (waiting === 0) return children;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
+  // Always in the page, empty while nothing waits: a status line that is already there is announced when it fills, and
+  // the page below it keeps its place in the tree, so asking does not reset the form that asked (the import's result).
   return (
     <>
-      <output className="mb-4 block rounded-control border border-border bg-surface-subtle p-3 text-body text-text">
-        {t('ops.secondPerson.masterData', { count: waiting })}{' '}
-        <Link href="/ops" className="underline underline-offset-2">
-          {t('ops.secondPerson.see')}
-        </Link>
+      <output
+        className={
+          waiting > 0
+            ? 'mb-4 block rounded-control border border-border bg-surface-subtle p-3 text-body text-text'
+            : 'sr-only'
+        }
+      >
+        {waiting > 0 && (
+          <>
+            {t('ops.secondPerson.masterData', { count: waiting })}{' '}
+            <Link href="/ops" className="underline underline-offset-2">
+              {t('ops.secondPerson.see')}
+            </Link>
+          </>
+        )}
       </output>
       {children}
     </>
