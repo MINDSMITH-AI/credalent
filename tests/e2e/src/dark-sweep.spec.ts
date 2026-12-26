@@ -67,6 +67,13 @@ const routes: Entry[] = [
   at('/app/jobs/[jobId]/message', 'recruiter', (i) => `/app/jobs/${i.jobId}/message`),
   at('/app/jobs/[jobId]/add-from-candidates', 'recruiter', (i) => `/app/jobs/${i.jobId}/add-from-candidates`),
   at('/app/value', 'recruiter', '/app/value'),
+  at('/app/settings/members', 'recruiter', '/app/settings/members'),
+  at('/app/notifications', 'recruiter', '/app/notifications'),
+  at('/app/help', 'recruiter', '/app/help'),
+  at('/app/help/new', 'recruiter', '/app/help/new'),
+  // A request with its conversation is read in help.spec.ts and ops-support.spec.ts, which make one.
+  at('/app/help/[requestId]', 'recruiter', `/app/help/${NONE}`),
+  at('/invite', 'public', '/invite'),
   at('/candidates', 'public', '/candidates'),
   at('/jobs', 'public', '/jobs'),
   at('/jobs/[slug]', 'public', (i) => `/jobs/${i.slug}`),
@@ -218,9 +225,11 @@ test.beforeAll(async ({ browser }) => {
 /** Why the focus ring is not visible on the focused control, or '' when it is (WCAG 2.4.7); in dark it is the highlighter yellow. */
 async function focusRingProblem(page: Page) {
   await tab(page);
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const el = document.activeElement;
     if (!el || el === document.body) return 'nothing took focus';
+    // `transition-colors` fades the ring in too: read it once it has settled.
+    await Promise.allSettled(el.getAnimations().map((a) => a.finished));
     const probe = document.createElement('i');
     probe.style.color = 'var(--focus)';
     document.body.append(probe);
