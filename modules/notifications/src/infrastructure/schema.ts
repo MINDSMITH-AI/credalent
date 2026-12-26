@@ -1,7 +1,21 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
-import { check, index, integer, pgPolicy, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgPolicy,
+  pgSchema,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { CHOICE_SUBJECTS } from '../domain/choices.ts';
+import { CANDIDATE_SUBJECTS, SWITCHABLE } from '../domain/candidate.ts';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
 import { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
 
@@ -39,7 +53,9 @@ export const message = notifications
        * on every other email. Never a name or an address.
        */
       candidateId: uuid('candidate_id'),
-      /** The job a candidate email is about (AIV-P2-073), an opaque id; null on every other email. */
+      /** The member an email about their own work goes to (AIV-P2-182): checked again when it goes. */
+      memberId: uuid('member_id'),
+      /** The job a candidate email is about (AIV-P2-073), or a member's (checked when it goes); an opaque id. */
       jobId: uuid('job_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
@@ -93,6 +109,11 @@ export const message = notifications
       uniqueIndex('message_evidence_request_answered_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'evidence-request-answered'`),
+      // One "something needs you" email per in-app notification (AIV-P2-183): its cause is that row's id, so a second
+      // sweep, or an overlapping worker revision, queues nothing more.
+      uniqueIndex('message_needs_you_key')
+        .on(t.workspaceId, t.causedBy)
+        .where(sql`${t.template} = 'needs-you'`),
       // One visitor's team-inbox emails in the last hour (AIV-P5-014: `queueTeamEmail`'s limit).
       index('message_sender_idx')
         .on(t.workspaceId, t.senderHash, t.createdAt)
@@ -135,6 +156,12 @@ export const notification = notifications
       seenAt: timestamp('seen_at', tz),
       clearedAt: timestamp('cleared_at', tz),
       closedAt: timestamp('closed_at', tz),
+      /** When the "needs you" email told the member (AIV-P2-183): not again until something new is added. */
+      emailedAt: timestamp('emailed_at', tz),
+      /** When the subject's own email (`SPOKEN_BY`) was queued for what the row holds: no second one is sent. */
+      ownEmailAt: timestamp('own_email_at', tz),
+      /** A new id for each thing added: the cause of the one "needs you" email that may tell it. */
+      tellingId: uuid('telling_id').notNull().defaultRandom(),
     },
     (t) => [
       check('notification_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
@@ -147,6 +174,103 @@ export const notification = notifications
         .on(t.workspaceId, t.candidateId)
         .where(sql`${t.candidateId} is not null`),
       tenantPolicy('notification_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * What a member chose to be told and when (AIV-P2-182): one row per member and workspace, none until they change
+ * something. The checks keep "Sign-in and security" out of both lists, so it cannot be turned off.
+ */
+const subjects = sql.raw(`array['${CHOICE_SUBJECTS.join("', '")}']::text[]`);
+export const choice = notifications
+  .table(
+    'choice',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      appOff: text('app_off', { enum: CHOICE_SUBJECTS }).array().notNull(),
+      emailOff: text('email_off', { enum: CHOICE_SUBJECTS }).array().notNull(),
+      quiet: boolean().notNull(),
+      digest: boolean().notNull(),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      check('choice_app_off_check', sql`${t.appOff} <@ ${subjects}`),
+      check('choice_email_off_check', sql`${t.emailOff} <@ ${subjects}`),
+      tenantPolicy('choice_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+/**
+ * A candidate's own notifications (AIV-P2-193, ADR-028): keyed on the account, never a workspace. Ids, times and a key
+ * only; the words are built when a row is read.
+ */
+export const candidateNotification = notifications
+  .table(
+    'candidate_notification',
+    {
+      id: uuid().primaryKey(),
+      accountId: uuid('account_id').notNull(),
+      key: text().notNull(),
+      subject: text({ enum: CANDIDATE_SUBJECTS }).notNull(),
+      kind: text({ enum: NOTIFICATION_KINDS }).notNull(),
+      /** The intake application and the request or question it is about: opaque ids. */
+      applicationId: uuid('application_id'),
+      refId: uuid('ref_id'),
+      version: text().notNull(),
+      changed: boolean().notNull().default(false),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+      seenAt: timestamp('seen_at', tz),
+      clearedAt: timestamp('cleared_at', tz),
+    },
+    (t) => [
+      uniqueIndex('candidate_notification_key').on(t.accountId, t.key),
+      candidateAccountPolicy('candidate_notification_owner_isolation', t.accountId),
+    ],
+  )
+  .enableRLS();
+
+/** An account's "Email" switches (AIV-P2-193); a subject with no row has its default. */
+export const candidateChoice = notifications
+  .table(
+    'candidate_choice',
+    {
+      accountId: uuid('account_id').notNull(),
+      subject: text({ enum: SWITCHABLE }).notNull(),
+      email: boolean().notNull(),
+      updatedAt: timestamp('updated_at', tz).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'candidate_choice_pkey', columns: [t.accountId, t.subject] }),
+      candidateAccountPolicy('candidate_choice_owner_isolation', t.accountId),
+    ],
+  )
+  .enableRLS();
+
+// Which accounts hold notifications, so the retention pass can scope itself to each (as support.request_index). A
+// platform table: opaque account ids only (tenancy.test.ts GLOBAL_TABLES).
+export const candidateInboxIndex = notifications.table('candidate_inbox', {
+  accountId: uuid('account_id').primaryKey(),
+});
+
+/**
+ * A workspace's copy of "this person turned these emails off", for the worker to read when an email goes (AIV-P2-193):
+ * the workspace's own candidate id and a subject, never an account id (ADR-009).
+ */
+export const candidateMute = notifications
+  .table(
+    'candidate_mute',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      candidateId: uuid('candidate_id').notNull(),
+      subject: text({ enum: SWITCHABLE }).notNull(),
+    },
+    (t) => [
+      primaryKey({ name: 'candidate_mute_pkey', columns: [t.workspaceId, t.candidateId, t.subject] }),
+      tenantPolicy('candidate_mute_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

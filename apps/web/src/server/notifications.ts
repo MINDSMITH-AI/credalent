@@ -94,6 +94,7 @@ function build(): { notifications: NotificationsContract & TeamInbox; origin: st
     ...(DELETE_LINK_KEYS && { deleteLinkKeys: DELETE_LINK_KEYS }),
     origin,
     synthetic,
+    summary: env().NEEDS_YOU_SUMMARY === 'on',
     branding: emailBranding,
     timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
     // "Cancel" on a scheduled email (AIV-P2-075): the job as the member may see it, the policy and the audit log.

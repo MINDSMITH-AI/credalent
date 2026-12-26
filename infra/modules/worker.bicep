@@ -17,6 +17,10 @@ param databaseHost string
 param databaseName string
 param serviceBusNamespace string
 param workerImage string
+@description('OUTBOUND, as the web app\'s (AIV-P1-165): on, the worker emails members what needs them and they have not seen (AIV-P2-183).')
+param outbound bool = false
+@description('The web app\'s public address, for that email\'s one button. Empty: no such email.')
+param appOrigin string = ''
 @description('Credalent Key Vault URI (ends with a slash): notifications-encryption-key must exist before an apply.')
 param keyVaultUri string
 param acsEndpoint string
@@ -41,6 +45,7 @@ param aiServiceAudience string = ''
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
 
+var originEnv = empty(appOrigin) ? [] : [{ name: 'APP_ORIGIN', value: appOrigin }]
 // GitHub repository reads (AIV-P1-074): added only once the app exists, because a secret reference to a missing vault
 // secret fails the apply. Both ids or neither: with one set, none of the three settings is added.
 var githubApp = !empty(githubAppId) && !empty(githubAppInstallationId)
@@ -114,6 +119,10 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'DATABASE_URL', value: 'postgres://${databaseName}_app@${database}&role=aivera_app' }
             { name: 'RELAY_DATABASE_URL', value: 'postgres://${databaseName}_relay@${database}&role=aivera_relay' }
             { name: 'AZURE_CLIENT_ID', value: appIdentityClientId }
+            { name: 'APP_ENV', value: env }
+            { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
+            // AIV-P2-182: the same value as the web app's (modules/web.bicep).
+            { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             // Every span and log names its environment, and the cloud role name its app (AIV-P1-124).
             { name: 'OTEL_RESOURCE_ATTRIBUTES', value: 'deployment.environment=${env}' }
             { name: 'OTEL_SERVICE_NAME', value: '${brand}-worker-${env}' }
@@ -137,7 +146,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
-          ], githubEnv, teamsEnv, aiServiceEnv)
+          ], originEnv, githubEnv, teamsEnv, aiServiceEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30, timeoutSeconds: 12 }

@@ -17,7 +17,12 @@ export type MyApplicationsPorts = {
    * during a merge that has since been undone, so it may name someone else.
    */
   survivingPerson: (tx: Tx, workspaceId: string, candidateId: string, linkedAt: Date) => Promise<string | null>;
-  application: Read<{ id: string; stage: RecruiterStage; receivedAt: Date } | null>;
+  application: Read<{
+    id: string;
+    stage: RecruiterStage;
+    receivedAt: Date;
+    removedAt?: Date | null | undefined;
+  } | null>;
   /** The application's interviews, and how many rounds the job's plan has. */
   interviews: (
     tx: Tx,
@@ -33,18 +38,31 @@ export type MyApplicationsPorts = {
   ) => Promise<{ title: string; descriptor: string | null; location: string | null; slug: string | null } | null>;
 };
 
-/**
- * The signed-in candidate's applications, newest first. `accountId` is the candidate session's user. Only a workspace
- * the account is linked to, and only a job it consented to there, is ever read.
- */
+/** One of the account's applications as the module may hand it on: the candidate's view, and the ids behind it. */
+export type LinkedApplication = {
+  workspaceId: string;
+  candidateId: string;
+  view: MyApplication;
+  receivedAt: Date;
+  interviews: InterviewState[];
+  /** When a person last decided on it, when `decidedAt` was asked for. */
+  decidedAt: Date | null;
+};
+
 // shortcut: a few small queries per application, one workspace at a time; batch them per workspace if a candidate's list
 // grows past a few dozen.
 // shortcut: when both merged records had applied to the job, the survivor's application stands and the other's interviews
 // stay on the emptied one (interviews schema.ts), so the stage can step back; it follows once a merge moves interviews.
-export async function listMyApplications(ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> {
+/** Newest first. `decidedAt` (AIV-P2-193) is the one read My applications does not need. */
+export async function readLinkedApplications(
+  ports: MyApplicationsPorts & {
+    decidedAt?: Read<Date | null>;
+  },
+  accountId: string,
+): Promise<LinkedApplication[]> {
   const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
   // By application: two linked records merged into one person are one application.
-  const found = new Map<string, { receivedAt: Date; view: MyApplication }>();
+  const found = new Map<string, LinkedApplication>();
   for (const { workspaceId, jobId, workspaceCandidateId, grantedAt } of targets) {
     await ports.inWorkspace(workspaceId, async (tx) => {
       const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, grantedAt);
@@ -57,11 +75,30 @@ export async function listMyApplications(ports: MyApplicationsPorts, accountId: 
       const stage = candidateStage(application.stage, interviews, rounds, request?.state === 'waiting');
       // Strict: a field the contract does not name is refused, never sent on.
       const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, request });
-      found.set(application.id, { receivedAt: application.receivedAt, view });
+      // Only a person's decision dates it: a stage a scoring run moved never does.
+      const decided = ['not_advanced', 'round2_shortlist', 'removed'].includes(application.stage);
+      const decidedAt = decided
+        ? (application.removedAt ?? (await ports.decidedAt?.(tx, workspaceId, candidateId, jobId)) ?? null)
+        : null;
+      found.set(application.id, {
+        workspaceId,
+        candidateId,
+        view,
+        receivedAt: application.receivedAt,
+        interviews,
+        decidedAt,
+      });
     });
   }
-  return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt).map(({ view }) => view);
+  return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt);
 }
+
+/**
+ * The signed-in candidate's applications, newest first. `accountId` is the candidate session's user. Only a workspace
+ * the account is linked to, and only a job it consented to there, is ever read.
+ */
+export const listMyApplications = async (ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> =>
+  (await readLinkedApplications(ports, accountId)).map(({ view }) => view);
 
 /**
  * The request `requestId` when it is one the account's own links lead to, for answering it signed in (AIV-P3-013); null
@@ -141,6 +178,10 @@ export type LinkPorts = Pick<MyApplicationsPorts, 'survivingPerson'> & {
   sendCode:
     ((tx: Tx, workspaceId: string, personId: string, code: { id: string; code: string }) => Promise<boolean>) | null;
   audit: LinkAudit;
+  /** As in applying: the account's turn, taken before any write under it. */
+  lockAccount: (tx: Tx, accountId: string) => Promise<unknown>;
+  /** As in applying: the record just linked takes the account's email switches, in `tx`. */
+  linked: (tx: Tx, accountId: string, workspaceId: string, candidateId: string) => Promise<void>;
 };
 
 /**
@@ -175,6 +216,7 @@ export async function linkAnsweredRequest(
   }
   const { sendCode } = ports;
   if (!sendCode) return 'refused';
+  await ports.lockAccount(tx, account.id);
   const code = await ports.accounts.withAccount(account.id, (ctx) =>
     ports.accounts.issueLinkCode(ctx, { ...target, sentAt }),
   );
@@ -186,7 +228,7 @@ export async function linkAnsweredRequest(
  * transaction, or says why not. `accounts` runs its own account transaction; `accountsIn` joins the workspace's.
  */
 export async function confirmLinkCode(
-  ports: Pick<LinkPorts, 'survivingPerson' | 'audit'> &
+  ports: Pick<LinkPorts, 'survivingPerson' | 'audit' | 'lockAccount' | 'linked'> &
     Pick<MyApplicationsPorts, 'inWorkspace'> & {
       accounts: CandidateAccountsContract;
       accountsIn: (tx: Tx) => CandidateAccountsContract;
@@ -198,6 +240,8 @@ export async function confirmLinkCode(
   if (typeof checked === 'string') return checked;
   const { workspaceId } = checked;
   return ports.inWorkspace(workspaceId, async (tx) => {
+    // Before the code's row is touched: deleting the account deletes it.
+    await ports.lockAccount(tx, accountId);
     const accounts = ports.accountsIn(tx);
     const target = await accounts.withAccount(accountId, (ctx) => accounts.useLinkCode(ctx, code, workspaceId));
     // The same merge check as at sending: a split since then leads the code to nobody.
@@ -209,12 +253,13 @@ export async function confirmLinkCode(
 }
 
 async function linkAndAudit(
-  { accounts, audit }: Pick<LinkPorts, 'accounts' | 'audit'>,
+  { accounts, audit, lockAccount, linked }: Pick<LinkPorts, 'accounts' | 'audit' | 'lockAccount' | 'linked'>,
   tx: Tx,
   accountId: string,
   { workspaceId, workspaceCandidateId, jobId }: { workspaceId: string; workspaceCandidateId: string; jobId: string },
   method: LinkMethod,
 ): Promise<void> {
+  await lockAccount(tx, accountId);
   const link = await accounts.withAccount(accountId, async (account) => {
     const consent = await accounts.recordConsent(account, {
       purpose: 'answer_evidence_request',
@@ -229,6 +274,7 @@ async function linkAndAudit(
       reason: 'answered_evidence_request',
     });
   });
+  await linked(tx, accountId, workspaceId, workspaceCandidateId);
   // Last before commit (AGENTS.md 3.6). The link's id, never the account's: the workspace never holds that (ADR-009).
   await audit.record(
     { tx, workspaceId, actor: { type: 'candidate', id: workspaceCandidateId } },

@@ -2,6 +2,7 @@ import 'server-only';
 import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import { defaultLocale, formatDate, getTranslations } from '@credalent/i18n';
 import type { NotificationTab } from '@credalent/notifications';
+import { pathOf } from '@credalent/notifications/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { clock } from '@/server/clock';
 import { getIntake } from '@/server/intake';
@@ -9,9 +10,9 @@ import { getJobs } from '@/server/jobs';
 import { getNotificationFeed } from '@/server/notificationFeed';
 import { workspaceTimeZone } from '@/server/workspace';
 import {
+  iconOf,
   isShown,
   PAGE_SIZE,
-  placeOf,
   type NotificationList,
   type NotificationView,
   type ShownNotification,
@@ -56,16 +57,15 @@ async function inWords(ctx: WorkspaceContext, rows: ShownNotification[]): Promis
       job: (row.jobId && titles.get(row.jobId)) || t('bell.unknownJob'),
       today: day(row.createdAt) === day(now) ? 'yes' : 'no',
     };
-    const { href, icon } = placeOf(row);
     return {
       id: row.id,
       group: row.kind === 'good_to_know' ? 'good_to_know' : 'needs_you',
       when: when(row.updatedAt),
       title: t(`bell.subject.${row.subject}.title`, values),
       line: t(`bell.subject.${row.subject}.line`, values),
-      action: { label: t(`bell.subject.${row.subject}.action`), href },
+      action: { label: t(`bell.subject.${row.subject}.action`), href: pathOf(row) },
       age: age(row.updatedAt),
-      icon,
+      icon: iconOf[row.subject],
       isNew: !row.seenAt && !row.closedAt,
       done: row.closedAt !== null,
     };

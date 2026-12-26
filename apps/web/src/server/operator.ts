@@ -82,7 +82,10 @@ import { storeNotification } from '@credalent/notifications/composition';
 import {
   byLoad,
   type CustomerRequest,
+  type ProblemInput,
   type SupportDetail,
+  type SupportProblem,
+  type SupportProblemDetail,
   type SupportQueue,
   type SupportRow,
   type TeamMember,
@@ -101,6 +104,7 @@ import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getOperatorTeam } from './operatorTeam';
+import { supportAnswerEmail } from './supportAnswerEmail';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
 import { createConsoleSubscriptions } from './subscriptions';
@@ -964,6 +968,13 @@ const supportConsole = (): SupportConsole =>
           at: clock(),
         },
       ),
+    onCandidateReply: supportAnswerEmail,
+    // "A problem you follow is fixed", once per follower, in the transaction that stops them following.
+    onProblemFixed: (tx, { workspaceId, problemId, userIds }) =>
+      storeNotification(
+        { tx, workspaceId },
+        { userIds, subject: 'problem_fixed', groupKey: `problem_fixed:${problemId}`, refId: problemId, at: clock() },
+      ),
     now: clock,
   }));
 
@@ -1001,9 +1012,10 @@ async function supportRows(
   const rows: SupportRow[] = [];
   // One read after another: ten rows at once would take most of the web app's connection pool.
   for (const r of requests) {
-    if (!companies.has(r.workspaceId))
+    if (r.workspaceId && !companies.has(r.workspaceId))
       companies.set(r.workspaceId, (await opsReads().workspaces.getSummary(r.workspaceId))?.name ?? null);
-    const asker = await getIdentity().getUser(r.askerUserId);
+    // None for a candidate's question: the console knows only how their account id ends (ADR-028 point 4).
+    const asker = r.askerUserId ? await getIdentity().getUser(r.askerUserId) : null;
     // Someone taken off the team, or given another role, may still hold one.
     const former =
       r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
@@ -1012,7 +1024,8 @@ async function supportRows(
       number: r.number,
       title: r.title,
       asker: memberName(asker),
-      company: companies.get(r.workspaceId) ?? null,
+      company: (r.workspaceId && companies.get(r.workspaceId)) || null,
+      candidate: r.candidate?.ending ?? null,
       subject: r.subject,
       stuck: r.stuck,
       status: r.status,
@@ -1025,13 +1038,25 @@ async function supportRows(
   return rows;
 }
 
+const problemView = (p: Awaited<ReturnType<SupportConsole['listProblems']>>[number]): SupportProblem => ({
+  id: p.id,
+  title: p.title,
+  text: p.text,
+  status: p.status,
+  startedAt: p.startedAt,
+  openRequests: p.openRequests,
+  pendingWorkspaces: p.pendingWorkspaces,
+});
+const supportProblems = async () => (await supportConsole().listProblems()).map(problemView);
+
 /** One page of the list, least support time left first, with the team's load and today's figures. */
 export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>): Promise<SupportQueue> {
   const { userId } = await platformOperator('support.answer');
-  const [list, team, figures] = await Promise.all([
+  const [list, team, figures, problems] = await Promise.all([
     supportConsole().listRequests(userId, query),
     platformTeam(),
     supportConsole().todayFigures(),
+    supportProblems(),
   ]);
   const { requests, counts, total, page, pageSize } = list;
   const last = Math.ceil(total / pageSize);
@@ -1047,6 +1072,7 @@ export async function supportQueue(query: Pick<SupportQueue, 'filter' | 'page'>)
     team,
     me: userId,
     figures,
+    problems,
   };
 }
 
@@ -1077,11 +1103,10 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     });
   if (!found) return null;
   const { request, messages } = found;
-  const [team, workspace, facts, account] = await Promise.all([
+  const [team, facts, problems] = await Promise.all([
     platformTeam(),
-    opsReads().workspaces.getSummary(request.workspaceId),
-    supportConsole().workspaceFacts(request.workspaceId),
-    getWorkspaceSubscription(request.workspaceId),
+    request.workspaceId ? supportFacts(request.workspaceId) : null,
+    supportProblems(),
   ]);
   const [row] = await supportRows([request], team);
   if (!row) return null;
@@ -1105,13 +1130,27 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     })),
     team,
     me: userId,
-    facts: {
-      company: workspace?.name ?? null,
-      plan: account ? (account.subscription?.planName ?? null) : undefined,
-      trialEndsOn: workspace?.trialEndsOn ?? null,
-      members: workspace?.activeMembers ?? null,
-      ...facts,
-    },
+    // A fixed problem with everyone told is no longer current: the card goes.
+    problem: problems.find((p) => p.id === request.problemId) ?? null,
+    openProblems: problems.filter((p) => p.status === 'open').map(({ id, title }) => ({ id, title })),
+    facts,
+  };
+}
+
+/** The counts beside a request: numbers and the plan, nothing of what the workspace holds. */
+async function supportFacts(workspaceId: string): Promise<SupportDetail['facts']> {
+  const [workspace, facts, account] = await Promise.all([
+    opsReads().workspaces.getSummary(workspaceId),
+    supportConsole().workspaceFacts(workspaceId),
+    getWorkspaceSubscription(workspaceId),
+  ]);
+  return {
+    company: workspace?.name ?? null,
+    // Undefined where the plan may not be shown (the operator's role, or the pilot): no line, not "No plan".
+    plan: account ? (account.subscription?.planName ?? null) : undefined,
+    trialEndsOn: workspace?.trialEndsOn ?? null,
+    members: workspace?.activeMembers ?? null,
+    ...facts,
   };
 }
 
@@ -1188,4 +1227,56 @@ export async function saveSupportAnswer(answer: { id: string; title: string; tex
 export async function removeSupportAnswer(answerId: string): Promise<void> {
   const { userId } = await platformOperator('support.answer');
   await supportConsole().removeAnswer(userId, answerId);
+}
+
+/** One known problem with its requests; null when there is none. */
+export async function supportProblem(problemId: string): Promise<SupportProblemDetail | null> {
+  await platformOperator('support.answer');
+  const found = await supportConsole()
+    .getProblem(problemId)
+    .catch((error: unknown) => {
+      if (error instanceof SupportError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;
+      throw error;
+    });
+  if (!found) return null;
+  const rows = await supportRows(found.requests, []);
+  const { problem } = found;
+  return {
+    id: problem.id,
+    title: problem.title,
+    text: problem.text,
+    status: problem.status,
+    startedAt: problem.startedAt,
+    openRequests: rows.filter((r) => r.status !== 'closed').length,
+    pendingWorkspaces: found.pendingWorkspaces,
+    requests: rows.map(({ id, number, title, company, candidate, status }) => ({
+      id,
+      number,
+      title,
+      company,
+      candidate,
+      status,
+    })),
+  };
+}
+
+export async function openSupportProblem(problem: ProblemInput): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().openProblem(userId, problem);
+}
+
+export async function groupSupportRequest(requestId: string, problemId: string | null): Promise<void> {
+  const { userId } = await platformOperator('support.answer');
+  await supportConsole().groupRequest(userId, requestId, problemId);
+}
+
+/** "Answer all": the same reply to each request the preview named. */
+export async function answerSupportProblem(problemId: string, answer: { text: string; requestIds: string[] }) {
+  const { userId } = await platformOperator('support.answer');
+  return supportConsole().answerProblem(userId, problemId, answer);
+}
+
+export async function fixSupportProblem(problemId: string): Promise<{ failed: number }> {
+  const { userId } = await platformOperator('support.answer');
+  return supportConsole().fixProblem(userId, problemId);
 }

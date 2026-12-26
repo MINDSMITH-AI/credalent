@@ -307,6 +307,8 @@ module worker 'modules/worker.bicep' = {
     databaseName: database.outputs.databaseName
     serviceBusNamespace: messaging.outputs.serviceBusNamespace
     workerImage: '${images}/worker:${imageTag}'
+    outbound: outbound
+    appOrigin: 'https://${web.outputs.webFqdn}'
     keyVaultUri: foundation.outputs.keyVaultUri
     acsEndpoint: communication.outputs.endpoint
     emailSender: communication.outputs.senderAddress

@@ -48,6 +48,8 @@ function setup(ownCv = true) {
     site: { inWorkspace: async (_ws, work) => work(ctx, { synthetic: true }) },
     intake: { receiveCareersApplication: receive },
     accountsIn,
+    lockAccount: async () => void calls.push('lock'),
+    linked: async () => void calls.push('mutes'),
     isOwnCleanCv: async () => ownCv,
     confirm,
     notConfirmed,
@@ -70,7 +72,7 @@ describe('submitApplication', () => {
   it('Scenario: A signed-in application: the application, the consent, the link, then the audit entry last, in one transaction', async () => {
     const { ports, calls, receive, recordConsent, linkToWorkspace, accountsIn, record } = setup();
     await submitApplication(ports, { workspaceId: WS, jobId: JOB }, form, signedIn);
-    expect(calls).toEqual(['application', 'consent', 'link', 'email', 'audit']);
+    expect(calls).toEqual(['application', 'lock', 'consent', 'link', 'mutes', 'email', 'audit']);
     // The candidate-accounts module runs on the workspace transaction itself, not a second one.
     expect(accountsIn).toHaveBeenCalledWith(ctx.tx);
     expect(receive).toHaveBeenCalledWith(ctx, {

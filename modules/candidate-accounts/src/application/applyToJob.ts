@@ -45,6 +45,13 @@ export type ApplyPorts<C extends Scoped> = {
   };
   /** This module over the workspace transaction (`candidateAccountsIn`). */
   accountsIn: (tx: Tx) => CandidateAccountsContract;
+  /**
+   * The account's turn until commit, before any write under it: deleting the account takes the same turn first, so the
+   * two never wait on each other.
+   */
+  lockAccount: (tx: Tx, accountId: string) => Promise<unknown>;
+  /** The record just linked takes the account's email switches, in this transaction, so before any email about it. */
+  linked: (tx: Tx, accountId: string, workspaceId: string, candidateId: string) => Promise<void>;
   /** True only for this form's own clean CV (the files composition's `createApplyUploads().cleanCvHash`). */
   isOwnCleanCv: (ctx: C, applyKey: string, fileId: string) => Promise<boolean>;
   /**
@@ -121,6 +128,7 @@ export async function submitApplication<C extends Scoped>(
       links: form.links,
       source: form.source,
     });
+    await ports.lockAccount(ctx.tx, accountId);
     const accounts = ports.accountsIn(ctx.tx);
     await accounts.withAccount(accountId, async (account) => {
       const consent = await accounts.recordConsent(account, {
@@ -137,6 +145,7 @@ export async function submitApplication<C extends Scoped>(
         reason: 'applied',
       });
     });
+    await ports.linked(ctx.tx, accountId, workspaceId, personId);
     await ctx.tx
       .transaction((tx) => ports.confirm({ ...ctx, tx }, { applicationId, personId, to: verifiedEmail }))
       .catch(ports.notConfirmed);

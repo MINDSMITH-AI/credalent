@@ -32,13 +32,14 @@ function build(
   const ports: DeleteAccountPorts = {
     accounts: {
       withAccount: (_id, work) => work({ accountId: SARA, tx }),
-      linkGuestApplications: async (_ctx, email) => void calls.push(`guests ${email}`),
+      linkGuestApplications: async (_ctx, email) => (calls.push(`guests ${email}`), []),
       listMyWorkspaceLinks: async () => links,
       eraseMyAccount: async () => void calls.push('erase account'),
     },
     inWorkspace: (workspaceId, work) => (calls.push(`in ${workspaceId}`), work(tx)),
     survivingPerson: async (_tx, _ws, id) => survivor(id),
     emailOnFile: async (_tx, _ws, id) => emailOn.includes(id),
+    eraseAccountData: async () => void calls.push('erase account data'),
     startErasure: async (_tx, workspaceId, personId) => {
       if (workspaceId === failIn) throw new Error('database unavailable');
       calls.push(`start ${workspaceId} ${personId}`);
@@ -58,6 +59,7 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
       `start ${DEMO} ${P_DEMO}`,
       `in ${GULF}`,
       `start ${GULF} ${P_GULF}`,
+      'erase account data',
       'erase account',
     ]);
   });
@@ -79,6 +81,7 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
     expect(calls.filter((c) => !c.startsWith('in '))).toEqual([
       'guests sara@example.com',
       `start ${GULF} ${P_GULF}`,
+      'erase account data',
       'erase account',
     ]);
   });
@@ -94,6 +97,7 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
       'guests sara@example.com',
       `start ${DEMO} ${P_DEMO}`,
       `start ${GULF} ${P_GULF}`,
+      'erase account data',
       'erase account',
     ]);
   });
@@ -101,6 +105,6 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
   it('no link tells no workspace, and the account is still erased', async () => {
     const { ports, calls } = build([]);
     await deleteMyAccount(ports, SARA, 'sara@example.com');
-    expect(calls).toEqual(['guests sara@example.com', 'erase account']);
+    expect(calls).toEqual(['guests sara@example.com', 'erase account data', 'erase account']);
   });
 });

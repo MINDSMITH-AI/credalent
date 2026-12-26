@@ -16,6 +16,8 @@ export {
   findMyRequest,
   linkAnsweredRequest,
   listMyApplications,
+  readLinkedApplications,
+  type LinkedApplication,
   withdrawMyApplication,
   type LinkAudit,
   type LinkOutcome,

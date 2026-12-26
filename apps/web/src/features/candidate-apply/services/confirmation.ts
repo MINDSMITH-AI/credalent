@@ -1,6 +1,7 @@
 import 'server-only';
 import { credalentSender } from '@credalent/notifications';
 import type { ApplyTarget } from '@credalent/jobs';
+import type { SwitchableSubject } from '@credalent/notifications/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getNotifications } from '@/server/notifications';
@@ -14,7 +15,9 @@ export async function confirmApplication(
   ctx: WorkspaceContext,
   target: Pick<ApplyTarget, 'title' | 'descriptor' | 'competencyCount'>,
   { applicationId, personId, to }: { applicationId: string; personId: string; to: string },
+  emailOff: readonly SwitchableSubject[] = [],
 ): Promise<void> {
+  if (emailOff.includes('news')) return;
   const outbound = getNotifications();
   if (!outbound) return;
   const { notifications, origin } = outbound;

@@ -71,7 +71,7 @@ const routes: Entry[] = [
   at('/app/notifications', 'recruiter', '/app/notifications'),
   at('/app/help', 'recruiter', '/app/help'),
   at('/app/help/new', 'recruiter', '/app/help/new'),
-  // A request with its conversation is read in help.spec.ts and ops-support.spec.ts, which make one.
+  // A request with its conversation is read in light in help.spec.ts and ops-support.spec.ts, which make one.
   at('/app/help/[requestId]', 'recruiter', `/app/help/${NONE}`),
   at('/invite', 'public', '/invite'),
   at('/candidates', 'public', '/candidates'),
@@ -81,6 +81,7 @@ const routes: Entry[] = [
   at('/candidates/cv-check', 'public', '/candidates/cv-check'),
   at('/candidates/signup', 'public', '/candidates/signup'),
   at('/candidates/me', 'candidate', '/candidates/me'),
+  at('/candidates/me/notifications', 'candidate', '/candidates/me/notifications'),
   at('/candidates/plans', 'candidate', '/candidates/plans'),
   at('/candidates/plus/checkout', 'candidate', '/candidates/plus/checkout'),
   at('/candidates/plus', 'candidate', '/candidates/plus'),
@@ -92,6 +93,7 @@ const routes: Entry[] = [
   at('/ops/audit', 'operator', '/ops/audit'),
   at('/ops/support', 'operator', '/ops/support'),
   at('/ops/support/[requestId]', 'operator', `/ops/support/${NONE}`),
+  at('/ops/support/problems/[problemId]', 'operator', `/ops/support/problems/${NONE}`),
   at('/ops/workspaces', 'operator', '/ops/workspaces'),
   at('/ops/workspaces/[id]', 'operator', (i) => `/ops/workspaces/${i.opsWorkspace}`),
   at('/ops/billing', 'operator', '/ops/billing'),

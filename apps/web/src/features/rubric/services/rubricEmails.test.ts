@@ -7,7 +7,8 @@ import { queueApprovalRequest, queueDecisionEmail } from './rubricEmails.ts';
 
 const RANA = 'tariq';
 const DIRECTOR = 'director';
-const queueEmail = vi.fn(async () => ({ messageId: 'm1' }));
+const queueMemberEmail = vi.fn(async (..._call: unknown[]) => true);
+const cancelQueued = vi.fn(async (..._call: unknown[]) => true);
 const job = { id: 'spd', title: 'Senior Product Designer', hiringOwnerUserId: DIRECTOR as string | null };
 const v = (more: Partial<Rubric>): Rubric =>
   ({
@@ -48,7 +49,8 @@ vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser }),
 }));
 vi.mock('@/server/notifications', () => ({
-  getNotifications: () => (sending ? { notifications: { queueEmail }, origin: 'https://credalent.example' } : null),
+  getNotifications: () =>
+    sending ? { notifications: { queueMemberEmail, cancelQueued }, origin: 'https://credalent.example' } : null,
   senderFor: async ({ userId }: { userId: string }) => ({
     name: userId === RANA ? 'Tariq Recruiter' : 'Design Director',
     shortName: 'x',
@@ -76,13 +78,13 @@ describe('Where sending is off, no scoring guide email is queued and the action 
   it('a version sent to a hiring owner who can approve it queues no approval request', async () => {
     versions = [v({})];
     await expect(queueApprovalRequest(ctx(RANA), v({}))).resolves.toBe(false);
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
   });
 
   it('approving scoring guide version 2 another member sent queues no decision email to them', async () => {
     versions = [v({ version: 2, status: 'approved', approvedAt: new Date('2026-11-27T08:00:00Z') })];
     await expect(queueDecisionEmail(ctx('ayesha'), 'spd', 'v1')).resolves.toBeUndefined();
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
   });
 });
 
@@ -92,8 +94,9 @@ describe('Scenario: Send version 1 for approval from Add a job', () => {
     const action = ctx(RANA);
     await queueApprovalRequest(action, v({}));
     expect(getUser).toHaveBeenCalledWith(DIRECTOR, action);
-    expect(queueEmail).toHaveBeenCalledWith(
+    expect(queueMemberEmail).toHaveBeenCalledWith(
       { tx: {}, workspaceId: 'w1' },
+      DIRECTOR,
       expect.objectContaining({
         template: 'rubric-approval',
         to: 'director@example.com',
@@ -119,13 +122,41 @@ describe('Scenario: Send version 1 for approval from Add a job', () => {
     ownerMember = member;
     versions = [v({})];
     expect(await queueApprovalRequest(ctx(RANA), v({}))).toBe(false);
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
   });
 
   it('a job with no hiring owner sends nothing', async () => {
     job.hiringOwnerUserId = null;
     await queueApprovalRequest(ctx(RANA), v({}));
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
+  });
+});
+
+const taken = () => cancelQueued.mock.calls.map(([tx, id, template]) => [tx, id, template]);
+
+// A guide email held for quiet time must not ask for what is already done (AIV-P2-182).
+// SAFETY: mutation check: removed `withdraw` from queueDecisionEmail, then from queueApprovalRequest -> this test failed
+describe('What still waits to be sent about a guide is taken back in the action’s own transaction', () => {
+  const both = [
+    [{ tx: {}, workspaceId: 'w1' }, 'v1', 'rubric-approval'],
+    [{ tx: {}, workspaceId: 'w1' }, 'v1', 'rubric-returned'],
+  ];
+
+  it.each([
+    ['approved', v({ status: 'approved', approvedAt: new Date('2026-11-27T08:00:00Z') })],
+    ['returned', v({ status: 'returned', returnNote: 'Synthetic.' })],
+    ['approved without being sent', v({ status: 'approved', submittedBy: null })],
+  ])('when it is %s', async (_how, version) => {
+    versions = [version];
+    await queueDecisionEmail(ctx(DIRECTOR), 'spd', 'v1');
+    expect(taken()).toEqual(both);
+  });
+
+  it('when it is sent again, or to a new hiring owner, before the new email is queued', async () => {
+    versions = [v({})];
+    await queueApprovalRequest(ctx(RANA), v({}));
+    expect(taken()).toEqual(both);
+    expect(cancelQueued.mock.invocationCallOrder[1]).toBeLessThan(queueMemberEmail.mock.invocationCallOrder[0] ?? 0);
   });
 });
 
@@ -135,8 +166,9 @@ describe('The decision reaches the recruiter who sent it', () => {
     const action = ctx(DIRECTOR);
     await queueDecisionEmail(action, 'spd', 'v1');
     expect(getUser).toHaveBeenCalledWith(RANA, action);
-    expect(queueEmail).toHaveBeenCalledWith(
+    expect(queueMemberEmail).toHaveBeenCalledWith(
       expect.anything(),
+      RANA,
       expect.objectContaining({
         template: 'rubric-returned',
         to: 'tariq@example.com',
@@ -150,12 +182,12 @@ describe('The decision reaches the recruiter who sent it', () => {
   it('a draft another recruiter approved directly emails no one, not even its creator', async () => {
     versions = [v({ status: 'approved', submittedBy: null, approvedAt: new Date('2026-11-21T08:00:00Z') })];
     await queueDecisionEmail(ctx('colleague'), 'spd', 'v1');
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
   });
 
   it('a version of another job is refused, so a forged job id sends nothing', async () => {
     versions = [];
     await expect(queueDecisionEmail(ctx(DIRECTOR), 'other', 'v1')).rejects.toThrow('not found');
-    expect(queueEmail).not.toHaveBeenCalled();
+    expect(queueMemberEmail).not.toHaveBeenCalled();
   });
 });

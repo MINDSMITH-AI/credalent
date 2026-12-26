@@ -7,6 +7,7 @@ import {
   deleteMyAccount,
   findMyRequest,
   listMyApplications,
+  readLinkedApplications,
   withdrawMyApplication,
   type LinkPorts,
   type MyApplicationsPorts,
@@ -19,6 +20,7 @@ import {
   survivingPersonAsSystem,
 } from '@credalent/candidates/composition';
 import type { Tx } from '@credalent/db/client';
+import { latestDecisionAtAsSystem } from '@credalent/decisions/composition';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { log } from '@credalent/observability';
 import type { PortalKey } from '@credalent/evidence';
@@ -26,10 +28,13 @@ import { credalentSender } from '@credalent/notifications';
 import { readApplicationStageAsSystem, withdrawApplicationAsSystem } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import { readListingAsSystem } from '@credalent/jobs/composition';
+import { cache } from 'react';
 import { getCandidateAccounts } from './candidateAccounts';
 import { getDb } from './db';
 import { getNotifications } from './notifications';
 import { getPortal } from './portal';
+import { eraseMyNotifications } from './candidateErasure';
+import { lockAccount, muteNewLink } from './candidateMutes';
 
 const ports = (): MyApplicationsPorts => ({
   accounts: getCandidateAccounts(),
@@ -41,7 +46,19 @@ const ports = (): MyApplicationsPorts => ({
   listing: readListingAsSystem,
 });
 
-/** The signed-in candidate's own applications (AIV-P3-012); `userId` comes from the candidate session only. */
+/**
+ * The signed-in candidate's own applications (AIV-P3-012), with the ids and times their notifications are built from
+ * (AIV-P2-193). `userId` comes from the candidate session only. Read once a request, for the header's bell and the
+ * notifications page.
+ */
+export const getLinkedApplications = cache((userId: string) =>
+  readLinkedApplications({ ...ports(), decidedAt: latestDecisionAtAsSystem }, userId),
+);
+
+/**
+ * My applications' own read, never the cached one above: the layout's bell starts that before the page has claimed the
+ * guest applications, and they would be missing until a reload.
+ */
 export const getMyApplications = (userId: string): Promise<MyApplication[]> => listMyApplications(ports(), userId);
 
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
@@ -73,6 +90,8 @@ export const deleteMine = async (userId: string, verifiedEmail: string): Promise
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
       emailOnFile: personHasEmailAsSystem,
+      // Their notifications, choices, questions and answer emails (AIV-P2-193, AIV-P2-194).
+      eraseAccountData: eraseMyNotifications,
       startErasure: async (tx, workspaceId, personId) => {
         const now = new Date();
         await recordDeletionRequest(tx, workspaceId, personId, audit, now, 'candidate site');
@@ -119,6 +138,8 @@ export const linkPorts = (tx: Tx): LinkPorts => ({
   emailOnFile: personHasEmailAsSystem,
   sendCode: linkCodeSender(),
   audit: createAudit(getDb()),
+  lockAccount,
+  linked: muteNewLink,
 });
 
 /** The code the signed-in candidate typed (AIV-P1-409); `userId` comes from the candidate session only. */
@@ -129,6 +150,8 @@ export const confirmMyLinkCode = (userId: string, code: string) =>
       accountsIn: (tx) => candidateAccountsIn(tx),
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
+      lockAccount,
+      linked: muteNewLink,
       audit: createAudit(getDb()),
     },
     userId,

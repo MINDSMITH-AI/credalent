@@ -20,7 +20,7 @@ import { createEvidence, createEvidenceRecords } from '@credalent/evidence/compo
 import type { JobsContract, WorkspaceLibrary } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, createLibrary } from '@credalent/jobs/composition';
 import { createFiles, type BlobStore } from '@credalent/files/composition';
-import { createNotifications } from '@credalent/notifications/composition';
+import { createNotifications, mirrorEmailChoices } from '@credalent/notifications/composition';
 import { createSupport } from '@credalent/support/composition';
 import { createDb, DbQueryError, withCandidateAccount, withWorkspace, type Db, type Tx } from '@credalent/db';
 import type { DecisionsContract } from '@credalent/decisions';
@@ -94,8 +94,14 @@ const GLOBAL_TABLES: Record<string, string> = {
       'The catalogue every workspace is offered (ADR-013 point 2): no workspace or candidate data, no personal data; its actors are opaque operator ids or system:seed.',
     ]),
   ),
+  'notifications.candidate_inbox':
+    "Which candidate accounts hold notification rows, for the retention pass (AIV-P2-193): the account's id alone.",
   'support.request_index':
     "The console's one list of support requests (ADR-028 point 3): request and workspace ids, the assigned operator's id, enums, a reply count and times; nothing anyone typed, no personal data.",
+  'support.problem':
+    "A known problem (AIV-P2-189): the operators' title and public text, its subject, status and times; every member reads it, so it names nobody.",
+  'support.problem_follower_index':
+    'Which workspaces still have followers of a known problem to tell (AIV-P2-189): the problem and workspace ids only.',
   'support.saved_answer':
     "The operator team's saved replies (AIV-P2-188): a title and a text they write, no workspace, author or personal data.",
   'jobs.skill_proposal':
@@ -212,6 +218,11 @@ const ACCOUNT_TABLES: Record<string, string> = {
   'candidate_accounts.outbox': 'candidate_account_id',
   // A candidate's Plus subscription (AIV-P4-001): the account's own, never a workspace's.
   'billing.subscription': 'candidate_account_id',
+  // A candidate's notifications, email choices and questions (AIV-P2-193, AIV-P2-194, ADR-028).
+  'notifications.candidate_notification': 'account_id',
+  'notifications.candidate_choice': 'account_id',
+  'support.candidate_request': 'account_id',
+  'support.candidate_message': 'account_id',
 };
 // `billing` also has workspace-owned tables (its usage meters and inbox), checked for the workspace policy.
 const isAccountTable = (table: string) => table.startsWith('candidate_accounts.') || table in ACCOUNT_TABLES;
@@ -1037,10 +1048,20 @@ async function seed(
       stuck: 'no_hurry',
     });
     await support.reply(ctx, help.id, { key: crypto.randomUUID(), text: 'Synthetic reply.' });
+    // A candidate's switched-off email subject (notifications.candidate_mute, AIV-P2-193).
+    await mirrorEmailChoices(ctx.tx, ctx.workspaceId, crypto.randomUUID(), ['news']);
+    // A followed known problem (support.problem_follower, AIV-P2-189).
+    const problemId = crypto.randomUUID();
+    await admin.execute(sql`insert into support.problem (id, title, body, subject, started_at)
+      values (${problemId}, 'Synthetic problem', 'Synthetic: emails are slow.', 'broken', ${NOW.toISOString()})`);
+    await support.follow(ctx, problemId);
     // An in-app notification (notifications.notification, AIV-P2-179).
     await ctx.tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject,
         group_key, count, created_at, updated_at)
       values (gen_random_uuid(), ${workspaceId}, ${creator}, 'good_to_know', 'cv_received', 'cv', 1, now(), now())`);
+    // A member's notification choices (notifications.choice, AIV-P2-182).
+    await ctx.tx.execute(sql`insert into notifications.choice (workspace_id, user_id, app_off, email_off, quiet, digest,
+        updated_at) values (${workspaceId}, ${creator}, '{}', '{}', true, true, now())`);
     // A pending upload (files.file, AIV-P0-016; the blob store is not reached past the SAS) and its settled event
     // (files.outbox, written by the scan handler in production).
     const { fileId } = await createFiles({

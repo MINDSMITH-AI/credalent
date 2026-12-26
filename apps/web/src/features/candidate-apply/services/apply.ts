@@ -15,6 +15,8 @@ import { getApplyReads, getApplyUploads, getCandidateSite } from '@/server/apply
 import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { getDb } from '@/server/db';
+import { lockAccount, muteNewLink } from '@/server/candidateMutes';
+import { getEmailsOff } from '@/server/candidateNotifications';
 import { candidateSite } from '@/server/flags';
 import { getIntake } from '@/server/intake';
 import { sessionEntry } from '@/server/publicEntry';
@@ -81,15 +83,18 @@ export const sendApplication = sessionEntry(
       const intake = getIntake();
       const uploads = getApplyUploads();
       const audit = createAudit(getDb());
+      const emailOff = await getEmailsOff(accountId);
       await submitApplication(
         {
           site: getCandidateSite(),
           intake,
           accountsIn: (tx) => candidateAccountsIn(tx),
+          lockAccount,
+          linked: muteNewLink,
           isOwnCleanCv: async (ctx, applyKey, fileId) =>
             ((await uploads?.cleanCvHash({ tx: ctx.tx, workspaceId: ctx.workspaceId, userId: applyKey }, fileId)) ??
               null) !== null,
-          confirm: (ctx, sent) => confirmApplication(ctx, target, sent),
+          confirm: (ctx, sent) => confirmApplication(ctx, target, sent, emailOff),
           notConfirmed: (error) => failed('application confirmation not queued', error),
           // SAFETY: "From the candidate" only here, from her own signed-in apply form (AIV-P2-163).
           recordFacts: async (ctx, { personId }) =>

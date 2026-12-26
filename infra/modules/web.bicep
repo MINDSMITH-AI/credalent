@@ -219,6 +219,8 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
+            // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
+            { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
           ], candidateEnv, googleEnv, proofEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }

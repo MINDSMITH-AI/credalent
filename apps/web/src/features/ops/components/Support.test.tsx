@@ -6,9 +6,16 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProblemClient } from '@/app/(ops)/ops/support/problems/[problemId]/ProblemClient.tsx';
 import { RequestClient } from '@/app/(ops)/ops/support/[requestId]/RequestClient.tsx';
 import { SupportClient } from '@/app/(ops)/ops/support/SupportClient.tsx';
-import type { SupportDetail, SupportQueue, SupportRow } from '../domain/support.ts';
+import type {
+  SupportDetail,
+  SupportProblem,
+  SupportProblemDetail,
+  SupportQueue,
+  SupportRow,
+} from '../domain/support.ts';
 
 // AIV-P2-187, AIV-P2-188: the support list and one request, with their real controllers over mocked server actions.
 // Synthetic cast only (personas.md).
@@ -22,6 +29,10 @@ const actions = vi.hoisted(() => ({
   markSolved: vi.fn(),
   saveAnswer: vi.fn(),
   removeAnswer: vi.fn(),
+  openProblem: vi.fn(),
+  groupRequest: vi.fn(),
+  answerProblem: vi.fn(),
+  fixProblem: vi.fn(),
 }));
 const replace = vi.hoisted(() => vi.fn());
 vi.mock('../services/support.ts', () => actions);
@@ -59,6 +70,7 @@ const row = (n: number, over: Partial<SupportRow>): SupportRow => ({
   title: `Synthetic request ${n}`,
   asker: 'Layla Haddad',
   company: 'Gulf Talent Partners',
+  candidate: null,
   subject: 'broken',
   stuck: 'stuck',
   status: 'received',
@@ -87,6 +99,7 @@ const queue = (over: Partial<SupportQueue> = {}): SupportQueue => ({
   team,
   me: PIA,
   figures: none,
+  problems: [],
   ...over,
 });
 
@@ -107,6 +120,16 @@ describe('the one list', () => {
       '/ops/support/0190d4a2-0000-7000-8000-00000000c001',
     );
     expect(await violations()).toEqual([]);
+  });
+
+  it('names a candidate only by how their account id ends', () => {
+    show(
+      <SupportClient
+        queue={queue({ rows: [row(1, { candidate: '551', asker: null, company: null })] })}
+        answers={[]}
+      />,
+    );
+    expect(screen.getByText('CR-1001 · Candidate, ending …551')).toBeTruthy();
   });
 
   it('figures with no data read "Not yet available", with data each is marked observed', () => {
@@ -219,6 +242,8 @@ const detail = (over: Partial<SupportDetail> = {}): SupportDetail => ({
   askerText: 'Synthetic: the emails came back.',
   createdAt: new Date('2026-11-24T04:20:00Z'),
   context: { page: '/app/jobs', errorReference: 'ML-7731' },
+  problem: null,
+  openProblems: [],
   messages: [
     {
       id: 'm1',
@@ -256,9 +281,27 @@ describe('one request', () => {
     expect(await violations()).toEqual([]);
   });
 
+  it('a candidate’s question takes one answer, which solves it, and shows no company facts', async () => {
+    show(
+      <RequestClient request={detail({ candidate: '551', asker: null, company: null, facts: null })} answers={[]} />,
+    );
+    expect(screen.getAllByText(/Candidate, ending …551/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('radio', { name: 'Reply to the candidate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send and solve' })).toBeTruthy();
+    for (const name of ['Send, wait for them', 'Mark as solved'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/No name|Company not found/);
+    expect(await violations()).toEqual([]);
+  });
+
   it('leaves the plan out, not "No plan", when it may not be shown', () => {
-    const facts = { ...detail().facts, plan: undefined, trialEndsOn: '2026-12-31' };
-    show(<RequestClient request={detail({ facts })} answers={answers} />);
+    const { facts } = detail();
+    show(
+      <RequestClient
+        request={detail({ facts: facts && { ...facts, plan: undefined, trialEndsOn: '2026-12-31' } })}
+        answers={answers}
+      />,
+    );
     expect(card('Gulf Talent Partners').textContent).toBe(
       'Gulf Talent PartnersMembers8Requests this month3Last answer ratedGreat',
     );
@@ -323,5 +366,135 @@ describe('one request', () => {
     expect(screen.getByText('This request is closed. It takes no new message.')).toBeTruthy();
     for (const name of ['Send and solve', 'Mark as solved', 'Pass to someone', 'Take it'])
       expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});
+
+const PROBLEM = '0190d4a2-0000-7000-8000-00000000e001';
+const problem: SupportProblem = {
+  id: PROBLEM,
+  title: 'Emails are slow',
+  text: 'Emails are slow this morning. We are on it.',
+  status: 'open',
+  startedAt: new Date('2026-11-24T03:40:00Z'),
+  openRequests: 2,
+  pendingWorkspaces: 0,
+};
+const grouped: SupportProblemDetail = {
+  ...problem,
+  requests: [1, 2].map((n) => {
+    const { id, number, title, company, candidate, status } = row(n, {});
+    return { id, number, title, company, candidate, status };
+  }),
+};
+
+// AIV-P2-189: the band, "Part of a problem", and one answer for everyone behind its preview.
+describe('a known problem', () => {
+  it('the band says how many and links to the problem; "New problem" warns the text is public', async () => {
+    const user = userEvent.setup();
+    show(<SupportClient queue={queue({ problems: [problem] })} answers={[]} />);
+    const band = card('One problem, 2 requests: emails are slow');
+    expect(band.textContent).toContain('Started 07:40 Gulf time. Emails are slow this morning. We are on it.');
+    expect(within(band).getByRole('link', { name: 'Answer all 2' }).getAttribute('href')).toBe(
+      `/ops/support/problems/${PROBLEM}#answer`,
+    );
+    screen.getByRole('button', { name: 'New problem' }).focus();
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'New known problem' });
+    expect(within(dialog).getByText(/Do not name a customer or a candidate\./)).toBeTruthy();
+    expect(await violations()).toEqual([]);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name the problem' }), 'Emails are slow');
+    await user.type(within(dialog).getByRole('textbox', { name: 'What members read' }), 'Synthetic.');
+    await user.click(within(dialog).getByRole('button', { name: 'Open the problem' }));
+    expect(actions.openProblem).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Emails are slow', text: 'Synthetic.', subject: 'broken' }),
+    );
+    expect(await screen.findByText('The problem is open. Members see it on Help.')).toBeTruthy();
+  });
+
+  it('a request shows its problem and can leave it; another can be added to an open one', async () => {
+    const user = userEvent.setup();
+    show(<RequestClient request={detail({ problem })} answers={[]} />);
+    const part = card('Part of a problem');
+    expect(part.textContent).toContain('Emails are slow2 requests, since 07:40 Gulf time');
+    await user.click(within(part).getByRole('button', { name: 'Remove from the problem' }));
+    expect(actions.groupRequest).toHaveBeenCalledWith({ requestId: detail().id, problemId: null });
+    cleanup();
+    show(<RequestClient request={detail({ openProblems: [problem] })} answers={[]} />);
+    await user.click(screen.getByRole('combobox', { name: 'Choose a problem' }));
+    await user.click(await screen.findByRole('option', { name: 'Emails are slow' }));
+    await user.click(screen.getByRole('button', { name: 'Add to the problem' }));
+    expect(actions.groupRequest).toHaveBeenLastCalledWith({ requestId: detail().id, problemId: PROBLEM });
+  });
+
+  it('the requests are a table, ten a page, and a candidate’s names nobody', async () => {
+    const user = userEvent.setup();
+    const [first, second] = grouped.requests as [
+      SupportProblemDetail['requests'][number],
+      SupportProblemDetail['requests'][number],
+    ];
+    const many = Array.from({ length: 9 }, (_, i) => ({ ...second, id: `r${i}`, number: `CR-20${i}` }));
+    show(
+      <ProblemClient
+        problem={{
+          ...grouped,
+          requests: [{ ...first, title: null, company: null, candidate: '551' }, second, ...many],
+        }}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Requests' });
+    const lines = within(table).getAllByRole('row').slice(1);
+    expect(lines).toHaveLength(10);
+    expect(lines[0]?.textContent).toBe('CR-1001RemovedCandidate, ending …551Received');
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(within(screen.getByRole('table', { name: 'Requests' })).getAllByRole('row')).toHaveLength(2);
+  });
+
+  // SAFETY: mutation check: made "Answer all" call onAnswer without the preview -> this test failed
+  it('"Answer all 2" previews both numbers and the text, and sends only on confirm, by keyboard', async () => {
+    const user = userEvent.setup();
+    actions.answerProblem.mockResolvedValue({
+      answered: 1,
+      refused: [{ requestId: grouped.requests[1]?.id, reason: 'closed' }],
+    });
+    show(<ProblemClient problem={grouped} />);
+    const send = screen.getByRole('button', { name: 'Answer all 2' });
+    expect(send).toHaveProperty('disabled', true);
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Synthetic: they are on their way.');
+    send.focus();
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Answer 2 requests?' });
+    expect(dialog.textContent).toContain('To CR-1001, CR-1002:');
+    expect(dialog.textContent).toContain('Synthetic: they are on their way.');
+    expect(await violations()).toEqual([]);
+    expect(actions.answerProblem).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Send to 2' }));
+    expect(actions.answerProblem).toHaveBeenCalledExactlyOnceWith({
+      problemId: PROBLEM,
+      text: 'Synthetic: they are on their way.',
+      requestIds: grouped.requests.map((r) => r.id),
+    });
+    expect(await screen.findByText('1 request answered. Not answered: CR-1002 (closed meanwhile).')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('a send that failed keeps the text and the preview; "Mark as fixed" changes nothing until confirmed', async () => {
+    const user = userEvent.setup();
+    actions.answerProblem.mockResolvedValue({ error: 'failed' });
+    show(<ProblemClient problem={grouped} />);
+    await user.type(screen.getByRole('textbox', { name: 'Your answer' }), 'Synthetic.');
+    await user.click(screen.getByRole('button', { name: 'Answer all 2' }));
+    await user.click(screen.getByRole('button', { name: 'Send to 2' }));
+    expect(await screen.findByText(/Nobody is answered twice/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('textbox', { name: 'Your answer' })).toHaveProperty('value', 'Synthetic.');
+    await user.click(screen.getByRole('button', { name: 'Mark as fixed' }));
+    expect(actions.fixProblem).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as fixed' }));
+    expect(actions.fixProblem).toHaveBeenCalledWith(PROBLEM);
+    cleanup();
+    show(<ProblemClient problem={{ ...grouped, status: 'fixed', pendingWorkspaces: 1 }} />);
+    expect(screen.getByText('Fixed. 1 workspace is still to be told.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tell the rest' })).toBeTruthy();
   });
 });

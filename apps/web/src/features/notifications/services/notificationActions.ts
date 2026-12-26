@@ -1,11 +1,14 @@
 'use server';
 
-// The member's own notifications (AIV-P2-180): a read and their own seen and cleared state, nothing else. A write to a
+// The member's own notifications (AIV-P2-180): a read, their own seen and cleared state and their own choices
+// (AIV-P2-182), nothing else. A write to a
 // row that is not theirs, or that they may no longer see, throws `ForbiddenError` in the feed, and `workspaceAction`
 // answers 403 with the transaction rolled back.
+import type { Choices } from '@credalent/notifications';
 import { z } from 'zod';
 import { getNotificationFeed } from '@/server/notificationFeed';
 import { workspaceAction } from '@/server/workspace';
+import { choicesSchema } from '../domain/choices.ts';
 import { idSchema, tabs } from '../domain/notifications.ts';
 import { loadNotifications } from './loadNotifications.ts';
 
@@ -29,6 +32,16 @@ const undo = workspaceAction('member.self', (ctx, id: string) => getNotification
   input: idSchema,
 });
 
+// No member id is taken: the choices are always the caller's own.
+const save = workspaceAction(
+  'member.self',
+  (ctx, choices: Choices) => getNotificationFeed().saveChoices(ctx, choices),
+  { input: choicesSchema },
+);
+
+export async function saveNotificationChoices(choices: unknown) {
+  await save(choices as Choices);
+}
 export async function loadBell(tab: unknown) {
   return bell(tab as (typeof tabs)[number]);
 }

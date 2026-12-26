@@ -18,6 +18,8 @@ export type DeleteAccountPorts = Pick<MyApplicationsPorts, 'inWorkspace' | 'surv
    * ids only, and the erasure participants do the rest. A second call for the same person changes nothing.
    */
   startErasure(tx: Tx, workspaceId: string, personId: string): Promise<void>;
+  /** Deletes what other modules hold for the account, in the account's own last `tx`: all of it goes with it or none. */
+  eraseAccountData(tx: Tx, accountId: string): Promise<void>;
 };
 
 /**
@@ -52,6 +54,9 @@ export async function deleteMyAccount(
         await ports.startErasure(tx, workspaceId, person ?? workspaceCandidateId);
       else skipped.push({ linkId: id, workspaceId });
     });
-  await accounts.withAccount(accountId, (ctx) => accounts.eraseMyAccount(ctx));
+  await accounts.withAccount(accountId, async (ctx) => {
+    await ports.eraseAccountData(ctx.tx, accountId);
+    await accounts.eraseMyAccount(ctx);
+  });
   return { skipped };
 }

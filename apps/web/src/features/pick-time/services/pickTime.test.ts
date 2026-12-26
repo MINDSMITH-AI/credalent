@@ -34,7 +34,7 @@ const fake = vi.hoisted(() => ({
   address: '203.0.113.1',
   open: vi.fn(),
   pick: vi.fn(),
-  queueEmail: vi.fn(),
+  queueMemberEmail: vi.fn(async (..._call: unknown[]) => true),
   calendarFile: vi.fn(),
   log: vi.fn(),
 }));
@@ -51,7 +51,9 @@ vi.mock('@/server/auth', () => ({
 }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
-    fake.outbound ? { origin: 'https://credalent.example', notifications: { queueEmail: fake.queueEmail } } : null,
+    fake.outbound
+      ? { origin: 'https://credalent.example', notifications: { queueMemberEmail: fake.queueMemberEmail } }
+      : null,
 }));
 vi.mock('@credalent/workspaces/composition', () => ({
   workspaceNameAsSystem: async () => 'Meridian Talent',
@@ -128,15 +130,15 @@ describe('pickTime', () => {
         },
       },
     );
-    expect(fake.queueEmail).toHaveBeenCalledOnce();
-    expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({
+    expect(fake.queueMemberEmail).toHaveBeenCalledOnce();
+    expect(fake.queueMemberEmail.mock.calls[0]?.[2]).toMatchObject({
       template: 'interview-time-picked',
       to: 'ayesha.perera@example.com',
       causedBy: picked.offerId,
       data: { jobTitle: 'Senior AI Engineer', round: 1, scheduledAt: new Date(WED) },
     });
     fake.outbound = false;
-    fake.queueEmail.mockClear();
+    fake.queueMemberEmail.mockClear();
     fake.pick.mockImplementationOnce(
       async (_token: string, at: Date, alongside: (scope: object, p: typeof picked) => Promise<void>) => {
         await alongside({ tx: {}, workspaceId: 'w1' }, picked);
@@ -144,7 +146,7 @@ describe('pickTime', () => {
       },
     );
     expect((await pickTime({ token: TOKEN, at: WED })).status).toBe('booked');
-    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(fake.queueMemberEmail).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: dropped recruitsAsSystem from tellTheTeam -> this test failed (who left was emailed and named)
@@ -163,7 +165,7 @@ describe('pickTime', () => {
       email: null,
       workspace: 'Meridian Talent',
     });
-    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(fake.queueMemberEmail).not.toHaveBeenCalled();
   });
 
   it('a failure is logged by name only', async () => {

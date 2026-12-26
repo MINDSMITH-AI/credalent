@@ -1,23 +1,37 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
-import type { AnswerStore, Index, Store } from '../application/ports.ts';
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
+import type { Questions } from '../application/candidate.ts';
+import type { AnswerStore, Index, ProblemStore, Store } from '../application/ports.ts';
 import {
   FIXED_FOR_DAYS,
   PAGE_SIZE,
   QUEUE_FILTERS,
   requestNumber,
+  type Owner,
   type QueueFilter,
   type SupportRequest,
 } from '../domain/request.ts';
-import { message, request, requestIndex, savedAnswer } from './schema.ts';
+import {
+  candidateMessage,
+  candidateRequest,
+  message,
+  problem,
+  problemFollower,
+  problemFollowerIndex,
+  request,
+  requestIndex,
+  savedAnswer,
+} from './schema.ts';
 
-type Row = typeof request.$inferSelect;
+type Row = Omit<typeof request.$inferSelect, 'workspaceId'> & { workspaceId?: string; accountId?: string };
 
 const toRequest = (row: Row): SupportRequest => ({
   id: row.id,
-  workspaceId: row.workspaceId,
+  workspaceId: row.workspaceId ?? null,
   number: requestNumber(row.number),
-  askerUserId: row.askerUserId,
+  // SAFETY: a candidate's account id never leaves the module: only its last three characters (ADR-028 point 3).
+  askerUserId: row.accountId ? null : row.askerUserId,
+  candidate: row.accountId ? { ending: row.accountId.slice(-3) } : null,
   subject: row.subject,
   title: row.title,
   text: row.body,
@@ -25,6 +39,7 @@ const toRequest = (row: Row): SupportRequest => ({
   status: row.status,
   waiting: row.waiting,
   assigneeUserId: row.assigneeUserId,
+  problemId: row.problemId,
   dueAt: row.dueAt,
   firstAnsweredAt: row.firstAnsweredAt,
   rating: row.rating,
@@ -35,10 +50,23 @@ const toRequest = (row: Row): SupportRequest => ({
   closesAt: row.fixedAt && new Date(row.fixedAt.getTime() + FIXED_FOR_DAYS * 86_400_000),
 });
 
-/** One workspace's requests in `tx`; the workspace filter here and row-level security are the two layers (ADR-005). */
-export function supportStore(tx: Tx, workspaceId: string): Store {
-  const ofRequest = (id: string) => and(eq(request.workspaceId, workspaceId), eq(request.id, id));
-  const ofMessages = (requestId: string) => and(eq(message.workspaceId, workspaceId), eq(message.requestId, requestId));
+/**
+ * One owner's requests in `tx`, a transaction scoped to that workspace or candidate account; the owner filter here and
+ * row-level security are the two layers (ADR-005, ADR-009). The candidate tables hold the same columns but for the owner,
+ * so they stand in for the member tables' types below.
+ */
+export function supportStore(tx: Tx, owner: Owner): Store {
+  const candidate = 'accountId' in owner;
+  const requests = (candidate ? candidateRequest : request) as typeof request;
+  const messages = (candidate ? candidateMessage : message) as typeof message;
+  const ownerKey = (candidate ? 'accountId' : 'workspaceId') as 'workspaceId';
+  const ownerId = candidate ? owner.accountId : owner.workspaceId;
+  // Both tables of each pair have the owner column the key names.
+  // oxlint-disable-next-line typescript/no-non-null-assertion
+  const ownerOf = (table: unknown) => (table as Record<string, typeof request.workspaceId>)[ownerKey]!;
+  const ofOwner = () => eq(ownerOf(requests), ownerId);
+  const ofRequest = (id: string) => and(ofOwner(), eq(requests.id, id));
+  const ofMessages = (requestId: string) => and(eq(ownerOf(messages), ownerId), eq(messages.requestId, requestId));
 
   /** The request's row of the platform index, from the row just written. */
   async function indexed(row: Row): Promise<SupportRequest> {
@@ -46,6 +74,7 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
       status: row.status,
       waiting: row.waiting,
       assigneeUserId: row.assigneeUserId,
+      problemId: row.problemId,
       dueAt: row.dueAt,
       createdAt: row.createdAt,
       firstAnsweredAt: row.firstAnsweredAt,
@@ -57,7 +86,11 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
     };
     await tx
       .insert(requestIndex)
-      .values({ requestId: row.id, workspaceId: row.workspaceId, ...values })
+      .values({
+        requestId: row.id,
+        ...(candidate ? { candidateAccountId: ownerId } : { workspaceId: ownerId }),
+        ...values,
+      })
       .onConflictDoUpdate({ target: requestIndex.requestId, set: values });
     return toRequest(row);
   }
@@ -65,38 +98,41 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
   return {
     async insert({ text, ...values }) {
       const [row] = await tx
-        .insert(request)
-        .values({ ...values, workspaceId, body: text, updatedAt: values.createdAt })
-        .onConflictDoNothing({ target: [request.workspaceId, request.askerUserId, request.requestKey] })
+        .insert(requests)
+        .values({
+          ...values,
+          [ownerKey]: ownerId,
+          body: text,
+          updatedAt: values.createdAt,
+        } as typeof request.$inferInsert)
+        .onConflictDoNothing({
+          target: candidate
+            ? [ownerOf(requests), requests.requestKey]
+            : [ownerOf(requests), requests.askerUserId, requests.requestKey],
+        })
         .returning();
       return row ? indexed(row) : null;
     },
     async findByKey(askerUserId, requestKey) {
       const [row] = await tx
         .select()
-        .from(request)
-        .where(
-          and(
-            eq(request.workspaceId, workspaceId),
-            eq(request.askerUserId, askerUserId),
-            eq(request.requestKey, requestKey),
-          ),
-        );
+        .from(requests)
+        .where(and(ofOwner(), eq(requests.askerUserId, askerUserId), eq(requests.requestKey, requestKey)));
       return row ? toRequest(row) : null;
     },
     async find(requestId, lock) {
-      const query = tx.select().from(request).where(ofRequest(requestId));
+      const query = tx.select().from(requests).where(ofRequest(requestId));
       const [row] = lock ? await query.for('update') : await query;
       return row ? toRequest(row) : null;
     },
     async update(requestId, { textRemovedAt, teamReply, ...patch }) {
       const [row] = await tx
-        .update(request)
+        .update(requests)
         .set({
           ...patch,
           ...(patch.status && { fixedAt: patch.status === 'fixed' ? patch.updatedAt : null }),
           ...(textRemovedAt && { title: null, body: null }),
-          ...(teamReply && { teamReplies: sql`${request.teamReplies} + 1` }),
+          ...(teamReply && { teamReplies: sql`${requests.teamReplies} + 1` }),
         })
         .where(ofRequest(requestId))
         .returning();
@@ -105,43 +141,40 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
     },
     async take(requestId, operatorId) {
       const [row] = await tx
-        .update(request)
+        .update(requests)
         .set({ assigneeUserId: operatorId })
-        .where(and(ofRequest(requestId), isNull(request.assigneeUserId)))
+        .where(and(ofRequest(requestId), isNull(requests.assigneeUserId)))
         .returning();
       return row ? indexed(row) : null;
     },
     async closeFixed(requestId, fixedBefore, at) {
       const [row] = await tx
-        .update(request)
+        .update(requests)
         .set({ status: 'closed', waiting: false, fixedAt: null, closedAt: at, updatedAt: at })
-        .where(and(ofRequest(requestId), eq(request.status, 'fixed'), lt(request.fixedAt, fixedBefore)))
+        .where(and(ofRequest(requestId), eq(requests.status, 'fixed'), lt(requests.fixedAt, fixedBefore)))
         .returning();
       if (row) await indexed(row);
       return !!row;
     },
     async list(askerUserId, page) {
-      const where = and(
-        eq(request.workspaceId, workspaceId),
-        askerUserId ? eq(request.askerUserId, askerUserId) : undefined,
-      );
+      const where = and(ofOwner(), askerUserId ? eq(requests.askerUserId, askerUserId) : undefined);
       const rows = await tx
         .select()
-        .from(request)
+        .from(requests)
         .where(where)
-        .orderBy(desc(request.updatedAt), desc(request.id))
+        .orderBy(desc(requests.updatedAt), desc(requests.id))
         .limit(PAGE_SIZE)
         .offset((page - 1) * PAGE_SIZE);
-      const [found] = await tx.select({ total: count() }).from(request).where(where);
+      const [found] = await tx.select({ total: count() }).from(requests).where(where);
       return { requests: rows.map(toRequest), total: found?.total ?? 0 };
     },
     async messages(requestId, audience) {
       const rows = await tx
         .select()
-        .from(message)
+        .from(messages)
         // A team note is never returned to a workspace member (ADR-028 point 5).
-        .where(and(ofMessages(requestId), audience === 'member' ? ne(message.kind, 'note') : undefined))
-        .orderBy(asc(message.createdAt), asc(message.id));
+        .where(and(ofMessages(requestId), audience === 'member' ? ne(messages.kind, 'note') : undefined))
+        .orderBy(asc(messages.createdAt), asc(messages.id));
       return rows.map((m) => ({
         id: m.id,
         kind: m.kind,
@@ -152,27 +185,134 @@ export function supportStore(tx: Tx, workspaceId: string): Store {
     },
     async findMessage(requestId, authorUserId, key) {
       const [row] = await tx
-        .select({ id: message.id })
-        .from(message)
-        .where(and(ofMessages(requestId), eq(message.authorUserId, authorUserId), eq(message.key, key)));
+        .select({ id: messages.id })
+        .from(messages)
+        .where(
+          and(
+            ofMessages(requestId),
+            authorUserId ? eq(messages.authorUserId, authorUserId) : undefined,
+            eq(messages.key, key),
+          ),
+        );
       return row?.id ?? null;
     },
     async insertMessage({ text, ...values }) {
-      await tx.insert(message).values({ ...values, workspaceId, body: text });
+      await tx.insert(messages).values({ ...values, [ownerKey]: ownerId, body: text } as typeof message.$inferInsert);
     },
     async removeMessage(requestId, messageId, at) {
-      const one = and(ofMessages(requestId), eq(message.id, messageId), ne(message.kind, 'note'));
-      const [found] = await tx.select({ removedAt: message.removedAt }).from(message).where(one);
+      const one = and(ofMessages(requestId), eq(messages.id, messageId), ne(messages.kind, 'note'));
+      const [found] = await tx.select({ removedAt: messages.removedAt }).from(messages).where(one);
       if (!found) return null;
       if (found.removedAt) return false;
-      await tx.update(message).set({ body: null, removedAt: at }).where(one);
+      await tx.update(messages).set({ body: null, removedAt: at }).where(one);
       return true;
     },
     async delete(requestId) {
       // Its messages go with it (on delete cascade).
-      const gone = await tx.delete(request).where(ofRequest(requestId)).returning({ id: request.id });
+      const gone = await tx.delete(requests).where(ofRequest(requestId)).returning({ id: requests.id });
       await tx.delete(requestIndex).where(eq(requestIndex.requestId, requestId));
       return gone.length > 0;
+    },
+    // Following is a member's: under an account's scope the tenant policy refuses these three.
+    async follow(problemId, userId, at) {
+      const added = await tx
+        .insert(problemFollower)
+        .values({ workspaceId: ownerId, problemId, userId, createdAt: at })
+        .onConflictDoNothing()
+        .returning({ userId: problemFollower.userId });
+      await tx.insert(problemFollowerIndex).values({ workspaceId: ownerId, problemId }).onConflictDoNothing();
+      return added.length > 0;
+    },
+    async followed(userId) {
+      const rows = await tx
+        .select({ problemId: problemFollower.problemId })
+        .from(problemFollower)
+        .where(and(eq(problemFollower.workspaceId, ownerId), eq(problemFollower.userId, userId)));
+      return rows.map((r) => r.problemId);
+    },
+    async takeFollowers(problemId) {
+      const rows = await tx
+        .delete(problemFollower)
+        .where(and(eq(problemFollower.workspaceId, ownerId), eq(problemFollower.problemId, problemId)))
+        .returning({ userId: problemFollower.userId });
+      await tx
+        .delete(problemFollowerIndex)
+        .where(and(eq(problemFollowerIndex.workspaceId, ownerId), eq(problemFollowerIndex.problemId, problemId)));
+      return rows.map((r) => r.userId);
+    },
+  };
+}
+
+/** Known problems and which workspaces still wait to hear of them: platform tables, no workspace scope. */
+export function problemStore(tx: Tx): ProblemStore {
+  const fields = {
+    id: problem.id,
+    title: problem.title,
+    text: problem.body,
+    subject: problem.subject,
+    status: problem.status,
+    startedAt: problem.startedAt,
+  };
+  return {
+    async insert({ text, ...values }) {
+      const added = await tx
+        .insert(problem)
+        .values({ ...values, body: text })
+        .onConflictDoNothing()
+        .returning({ id: problem.id });
+      return added.length > 0;
+    },
+    async find(problemId, lock) {
+      const query = tx.select(fields).from(problem).where(eq(problem.id, problemId));
+      const [row] = lock ? await query.for(lock) : await query;
+      return row ?? null;
+    },
+    current: () =>
+      tx
+        .select({ ...fields, pendingWorkspaces: count(problemFollowerIndex.workspaceId) })
+        .from(problem)
+        .leftJoin(problemFollowerIndex, eq(problemFollowerIndex.problemId, problem.id))
+        .groupBy(problem.id)
+        .having(or(eq(problem.status, 'open'), gt(count(problemFollowerIndex.workspaceId), 0)))
+        .orderBy(asc(problem.startedAt), asc(problem.id)),
+    async fix(problemId, at) {
+      await tx.update(problem).set({ status: 'fixed', fixedAt: at }).where(eq(problem.id, problemId));
+    },
+    async pending(problemId) {
+      const rows = await tx
+        .select({ workspaceId: problemFollowerIndex.workspaceId })
+        .from(problemFollowerIndex)
+        .where(eq(problemFollowerIndex.problemId, problemId));
+      return rows.map((r) => r.workspaceId);
+    },
+  };
+}
+
+/** The candidate-only reads and writes beside the store; the account filter and row-level security, as above. */
+export function candidateQuestions(tx: Tx, accountId: string): Questions {
+  const mine = eq(candidateRequest.accountId, accountId);
+  return {
+    async lock() {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`support.candidate:${accountId}`}, 0))`);
+    },
+    async askedSince(since) {
+      const rows = await tx
+        .select({ at: candidateRequest.createdAt })
+        .from(candidateRequest)
+        .where(and(mine, gt(candidateRequest.createdAt, since)))
+        .orderBy(asc(candidateRequest.createdAt));
+      return rows.map((r) => r.at);
+    },
+    list: () =>
+      tx
+        .select({ id: candidateRequest.id, text: candidateRequest.body, createdAt: candidateRequest.createdAt })
+        .from(candidateRequest)
+        .where(mine)
+        .orderBy(desc(candidateRequest.createdAt), desc(candidateRequest.id)),
+    async erase() {
+      // Their messages go with them (on delete cascade).
+      await tx.delete(candidateRequest).where(mine);
+      await tx.delete(requestIndex).where(eq(requestIndex.candidateAccountId, accountId));
     },
   };
 }
@@ -188,7 +328,17 @@ const inFilter = (filter: QueueFilter, operatorId: string): SQL | undefined =>
       waiting: eq(requestIndex.waiting, true),
     }[filter],
   );
-const ids = { requestId: requestIndex.requestId, workspaceId: requestIndex.workspaceId };
+const ids = {
+  requestId: requestIndex.requestId,
+  workspaceId: requestIndex.workspaceId,
+  accountId: requestIndex.candidateAccountId,
+};
+const rowsWithOwner = (rows: { requestId: string; workspaceId: string | null; accountId: string | null }[]) =>
+  rows.map(({ requestId, workspaceId, accountId }) => ({
+    requestId,
+    // The check constraint holds exactly one of the two.
+    owner: (workspaceId ? { workspaceId } : { accountId }) as Owner,
+  }));
 
 /** Runs a read in a transaction of its own, with no workspace set (composition.ts). */
 export type Unscoped = <T>(work: (tx: Tx) => Promise<T>) => Promise<T>;
@@ -196,10 +346,10 @@ export type Unscoped = <T>(work: (tx: Tx) => Promise<T>) => Promise<T>;
 /** The platform index: a platform table, so no workspace scope, and no request text in it. */
 export function supportIndex(run: Unscoped): Index {
   return {
-    workspaceOf: (requestId) =>
+    ownerOf: (requestId) =>
       run(async (tx) => {
-        const [row] = await tx.select(ids).from(requestIndex).where(eq(requestIndex.requestId, requestId));
-        return row?.workspaceId ?? null;
+        const rows = await tx.select(ids).from(requestIndex).where(eq(requestIndex.requestId, requestId));
+        return rowsWithOwner(rows)[0]?.owner ?? null;
       }),
     queue: (filter, operatorId, page) =>
       run(async (tx) => {
@@ -220,7 +370,7 @@ export function supportIndex(run: Unscoped): Index {
           (f) => [f, sql<number>`count(*) filter (where ${inFilter(f, operatorId)})`.mapWith(Number)] as const,
         );
         const [counts] = await tx.select(Object.fromEntries(counted)).from(requestIndex);
-        return { rows, counts: counts as Record<QueueFilter, number> };
+        return { rows: rowsWithOwner(rows), counts: counts as Record<QueueFilter, number> };
       }),
     openByAssignee: () =>
       run(async (tx) => {
@@ -230,6 +380,25 @@ export function supportIndex(run: Unscoped): Index {
           .where(and(open, isNotNull(requestIndex.assigneeUserId)))
           .groupBy(requestIndex.assigneeUserId);
         return Object.fromEntries(rows.map((r) => [r.assignee as string, r.total]));
+      }),
+    ofProblem: (problemId) =>
+      run(async (tx) =>
+        rowsWithOwner(
+          await tx
+            .select(ids)
+            .from(requestIndex)
+            .where(eq(requestIndex.problemId, problemId))
+            .orderBy(asc(requestIndex.createdAt)),
+        ),
+      ),
+    problemCounts: () =>
+      run(async (tx) => {
+        const rows = await tx
+          .select({ problemId: requestIndex.problemId, total: count() })
+          .from(requestIndex)
+          .where(and(ne(requestIndex.status, 'closed'), isNotNull(requestIndex.problemId)))
+          .groupBy(requestIndex.problemId);
+        return Object.fromEntries(rows.map((r) => [r.problemId as string, r.total]));
       }),
     today: (since) =>
       run((tx) =>
@@ -268,18 +437,22 @@ export function supportIndex(run: Unscoped): Index {
         return { requestsThisMonth: month?.total ?? 0, lastRating: rated?.rating ?? null };
       }),
     closedBefore: (cutoff) =>
-      run((tx) =>
-        tx
-          .select(ids)
-          .from(requestIndex)
-          .where(and(eq(requestIndex.status, 'closed'), lt(requestIndex.closedAt, cutoff))),
+      run(async (tx) =>
+        rowsWithOwner(
+          await tx
+            .select(ids)
+            .from(requestIndex)
+            .where(and(eq(requestIndex.status, 'closed'), lt(requestIndex.closedAt, cutoff))),
+        ),
       ),
     fixedBefore: (cutoff) =>
-      run((tx) =>
-        tx
-          .select(ids)
-          .from(requestIndex)
-          .where(and(eq(requestIndex.status, 'fixed'), lt(requestIndex.fixedAt, cutoff))),
+      run(async (tx) =>
+        rowsWithOwner(
+          await tx
+            .select(ids)
+            .from(requestIndex)
+            .where(and(eq(requestIndex.status, 'fixed'), lt(requestIndex.fixedAt, cutoff))),
+        ),
       ),
   };
 }

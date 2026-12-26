@@ -28,6 +28,8 @@ export type CandidateShellProps = {
   copyright: string;
   /** The footer's theme switch (a server-rendered element, as it reads the theme cookie). */
   themeControl: ReactNode;
+  /** Signed in: the bell (a server-rendered element, NotificationsBell.tsx). */
+  bell?: ReactNode;
   children: ReactNode;
 };
 
@@ -39,6 +41,7 @@ export function CandidateShell({
   accountMenu,
   copyright,
   themeControl,
+  bell,
   children,
 }: CandidateShellProps) {
   const t = useTranslations('candidate.shell');
@@ -98,6 +101,7 @@ export function CandidateShell({
             {t(signInLink.key)}
           </Link>
         )}
+        {bell}
         {/* Secondary, not primary: the page below owns the one primary action (DESIGN.md). */}
         {signedIn ? (
           <AccountMenu menu={accountMenu} signOutAction={signOutAction} />

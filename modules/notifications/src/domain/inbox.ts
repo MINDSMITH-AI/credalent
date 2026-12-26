@@ -10,7 +10,8 @@ const EVERYONE = ['admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
 
 /**
  * What a notification is about, its kind and the roles that may still read it (checked on every read, with the job
- * grant). `support_reply` (AIV-P2-186) and `operator_message` (AIV-P2-190) are stored by `storeNotification`.
+ * grant). `support_reply` (AIV-P2-186), `problem_fixed` (AIV-P2-189) and
+ * `operator_message` (AIV-P2-190) are stored by `storeNotification`.
  */
 export const SUBJECTS = {
   proof_answered: { kind: 'needs_you', roles: RECRUITING },
@@ -25,6 +26,8 @@ export const SUBJECTS = {
   candidate_email_not_delivered: { kind: 'needs_you', roles: RECRUITING },
   support_reply: { kind: 'needs_you', roles: EVERYONE },
   operator_message: { kind: 'good_to_know', roles: EVERYONE },
+  /** A known problem the member follows was marked fixed (AIV-P2-189). */
+  problem_fixed: { kind: 'good_to_know', roles: EVERYONE },
 } as const satisfies Record<string, { kind: NotificationKind; roles: readonly MemberRole[] }>;
 
 export type NotificationSubject = keyof typeof SUBJECTS;
@@ -142,4 +145,36 @@ export function leftOf(
   if (!(row.subject in waiting)) return null;
   const key = row.subject === 'scorecard_due' ? row.refId : row.jobId;
   return key === null ? null : (waiting[row.subject as keyof StillWaiting]?.get(key) ?? 0);
+}
+
+type Place = { subject: NotificationSubject; jobId: string | null; candidateId: string | null; refId: string | null };
+
+/** The exact place in the app a notification opens (AIV-P2-180; the email's one button, AIV-P2-183). Opaque ids only. */
+export function pathOf({ subject, jobId, candidateId, refId }: Place): string {
+  const job = jobId ? `/app/jobs/${jobId}` : '/app/jobs';
+  const person = candidateId && jobId ? `/app/candidates/${candidateId}?job=${jobId}` : null;
+  const interview = refId ? `/app/interviews/${refId}` : '/app/interviews';
+  switch (subject) {
+    case 'proof_answered':
+      return person ?? job;
+    case 'guide_to_approve':
+      return `${job}/rubric`;
+    case 'guide_approved':
+      return `${job}/import`;
+    case 'cv_received':
+      return '/app/inbox';
+    case 'scorecard_due':
+    case 'interview_booked':
+      return interview;
+    case 'email_not_delivered':
+      return person ?? `${job}/requests`;
+    case 'candidate_email_not_delivered':
+      return person ?? job;
+    case 'problem_fixed':
+      return '/app/help';
+    case 'support_reply':
+      return refId ? `/app/help/${refId}` : '/app/help';
+    case 'operator_message':
+      return '/app/notifications';
+  }
 }

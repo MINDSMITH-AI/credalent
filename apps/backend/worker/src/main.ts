@@ -20,6 +20,14 @@ const env = z
     // The fully qualified namespace, `<name>.servicebus.windows.net`; Entra sign-in only (infra/modules/messaging.bicep).
     AZURE_SERVICE_BUS_NAMESPACE: z.string().min(1),
     APPLICATIONINSIGHTS_CONNECTION_STRING: z.string().optional(),
+    // The web app's public address and OUTBOUND, both needed for the "something needs you" email (AIV-P2-183): off by
+    // default, as the web app's (AIV-P1-165).
+    OUTBOUND: z.enum(['on', 'off']).default('off'),
+    APP_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
+    APP_ENV: z.string().default('local'),
+    // AIV-P2-182, AIV-P2-183: the 09:00 summary, set with the web app's own by one Bicep change. Unset, the worker sends
+    // no summary and the web app sends each of the emails it would replace alone.
+    NEEDS_YOU_SUMMARY: z.enum(['on', 'off']).default('off'),
     // Email (AIV-P0-017): the ACS endpoint, its verified-domain sender, and the send log's column key (Key Vault).
     ACS_ENDPOINT: z.url({ protocol: /^https$/ }),
     EMAIL_SENDER: z.email(),
@@ -77,6 +85,7 @@ const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMa
 const { createAudit } = await import('@credalent/audit/composition');
 const {
   contactableAsSystem,
+  personRecordsAsSystem,
   createCandidates,
   createContactRecorder,
   displayNamesInWorkspace,
@@ -110,6 +119,7 @@ const {
   createMappingRemapSweep,
   createEvidenceSearchHandler,
   createFileReadHandlers,
+  createEvidence,
   createEvidenceRecords,
   createFollowUpHandlers,
   createNotDeliveredHandler,
@@ -139,6 +149,7 @@ const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1, T
   await import('@credalent/interviews');
 const {
   createGuideHandlers,
+  createInterviews,
   createSummaryHandlers,
   createTeamsTranscriptHandler,
   createTimesNotDeliveredHandler,
@@ -160,6 +171,8 @@ const {
   createApplicationReads,
   createChannelFileHandler,
   createIntake,
+  findApplication,
+  applicationStages,
   readPersonHeldAsSystem,
   createDecisionStageHandler,
   createSheetImportHandler,
@@ -169,6 +182,7 @@ const {
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
 const {
+  activeMemberAsSystem,
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
@@ -177,6 +191,7 @@ const {
   recruitersAsSystem,
   settingsAsSystem,
   timeZoneAsSystem,
+  workspaceNameAsSystem,
 } = await import('@credalent/workspaces/composition');
 const {
   CatalogueEvalRequestedV1,
@@ -201,6 +216,8 @@ const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifica
 const {
   createEmailHandler,
   createInboxHandlers,
+  createCandidateNotificationPurge,
+  createNeedsYouSweep,
   createNotificationPurge,
   createReminderQueue,
   createScorecardDueSweep,
@@ -417,11 +434,21 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
       now,
       // AIV-P2-075: an email about an application goes only while it stands.
       recheck: {
+        requestCandidate: async (tx, workspaceId, requestId) =>
+          (await readRequestAsSystem(tx, workspaceId, requestId))?.candidateId ?? null,
         decision: latestDecisionAsSystem,
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
+        records: personRecordsAsSystem,
+        requestWaits: async (tx, workspaceId, requestId) =>
+          (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
+        member: async (tx, workspaceId, userId, jobId) => {
+          if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);
+          const job = await readJobAsSystem(tx, workspaceId, jobId);
+          return !!job && canSeeJobAsSystem(tx, workspaceId, userId, { jobId, clientId: job.clientId });
+        },
       },
       acs: {
         endpoint: env.ACS_ENDPOINT,
@@ -766,8 +793,8 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
 else log.warn('Document Intelligence not configured: CV parses, document reads and link reads are not consumed');
 // Automatic follow-ups (AIV-P1-040) in every environment: reminders go only to requests a person emailed with follow-up
 // on, which exist only where the web app may send (OUTBOUND, AIV-P1-165); a link request is only ever flagged quiet.
-// shortcut: the worker reads no OUTBOUND, so an environment switched from on to off still reminds requests emailed
-// before; give the worker OUTBOUND (worker.bicep) and a null queueReminder when off if an environment is ever switched.
+// shortcut: the reminders do not read the worker's OUTBOUND, so an environment switched from on to off still reminds
+// requests emailed before; give them a null queueReminder when off if an environment is ever switched.
 evidenceHandlers.push(
   ...createFollowUpHandlers({
     scheduler,
@@ -951,8 +978,8 @@ const PURGE_EVERY_MS = 24 * 60 * 60_000;
 let purgedAt = 0;
 
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
-// links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (as the evidence follow-ups'
-// shortcut above says, the worker reads no OUTBOUND).
+// links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (see the evidence
+// follow-ups' shortcut above).
 const remindShortlists = systemConsumer(
   'remind shared shortlists past their answer-by day: every active workspace in its own transaction, under its RLS',
   createPackReminderSweep({
@@ -975,7 +1002,12 @@ const remindScorecards = systemConsumer(
   'remind interviewers of overdue scorecards: every active workspace in its own transaction, under its RLS',
   createScorecardReminderSweep({
     db: appDb,
-    reminders: createReminderQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
+    reminders: createReminderQueue({
+      encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+      now,
+      timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+      summary: env.NEEDS_YOU_SUMMARY === 'on',
+    }),
     maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
     readJob: readJobAsSystem,
     canInterview: canSeeJobAsSystem,
@@ -997,6 +1029,41 @@ const tellScorecardsDue = systemConsumer(
     now,
   }),
 );
+// What needs a member and they have not seen, by email, once (AIV-P2-183): every minute, so "act now" goes at once. The
+// same reads as the bell, as that member, so work done elsewhere and a removed grant send nothing. Off unless OUTBOUND is
+// on and the web app's address is set.
+const emailWhatNeedsYou = (() => {
+  const audit = createAudit(appDb, now);
+  const workspaces = createWorkspaces(appDb, audit, now);
+  const jobs = createJobs(workspaces, audit, now);
+  return systemConsumer(
+    'email members what needs them and they have not seen: each member in their own workspace transaction, as themselves',
+    createNeedsYouSweep({
+      db: appDb,
+      outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
+      summary: env.NEEDS_YOU_SUMMARY === 'on',
+      origin: env.APP_ORIGIN ?? '',
+      // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
+      synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
+      encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+      workspaces,
+      jobs,
+      evidence: createEvidence(workspaces, audit, now),
+      interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
+        applicationStages,
+      }),
+      email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
+      workspaceName: workspaceNameAsSystem,
+      timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+      workspaceIds: async () =>
+        (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      now,
+    }),
+  );
+})();
+const NOTIFY_EVERY_MS = 60_000;
+let notifiedAt = 0;
+
 // Notifications are kept 90 days after their last change (ADR-028 point 7), on the transcripts' daily pass.
 const purgeNotifications = systemConsumer(
   'purge notifications past retention: every workspace in its own transaction, under its RLS',
@@ -1005,6 +1072,11 @@ const purgeNotifications = systemConsumer(
     workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
     now,
   }),
+);
+
+const purgeCandidateNotifications = systemConsumer(
+  "purge candidates' notifications past retention: every account in its own transaction, under its RLS",
+  createCandidateNotificationPurge({ db: appDb, now }),
 );
 
 // After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
@@ -1027,6 +1099,8 @@ let remapped = !remap;
 
 const relayPass = createRelayLoop(relayOnce, () => now().getTime());
 log.info('worker started');
+if (env.NEEDS_YOU_SUMMARY === 'off')
+  log.info('NEEDS_YOU_SUMMARY is off: no summary email, member emails go one by one');
 while (!stop.signal.aborted) {
   const wait = await relayPass();
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
@@ -1043,6 +1117,14 @@ while (!stop.signal.aborted) {
       log.info(await purgeSupport(), 'support requests closed and purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
+    }
+    try {
+      log.info(await purgeCandidateNotifications(), 'candidate notifications past retention purged');
+    } catch (error) {
+      log.error(
+        { 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'candidate notification purge failed',
+      );
     }
     try {
       log.info(await purgeNotifications(), 'notifications past retention purged');
@@ -1085,6 +1167,20 @@ while (!stop.signal.aborted) {
       log.info(await tellScorecardsDue(), 'scorecard due notifications swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard due sweep failed');
+    }
+  }
+  if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
+    notifiedAt = now().getTime();
+    try {
+      const swept = await emailWhatNeedsYou();
+      // Counts only, never a member or what they are told (AGENTS.md 1.2).
+      if (swept.queued || swept.failed)
+        log.info(
+          { 'credalent.notifications.queued': swept.queued, 'credalent.notifications.failed': swept.failed },
+          'needs-you emails swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'needs-you email sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).

@@ -1,14 +1,21 @@
 // Builds the notifications module for an app (ADR-002: only apps and tests import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { DbQueryError } from '@credalent/db/client';
+import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import type { Branding, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
+import {
+  ForbiddenError,
+  type Branding,
+  type JobResource,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   queueEmail,
@@ -17,6 +24,7 @@ import {
   renderText,
   sendQueued,
   stillDue,
+  turnedOff,
   type MessageRow,
   type QueuePorts,
   type RecheckReads,
@@ -41,28 +49,54 @@ import {
   type ReminderQueue,
   type TemplateName,
 } from './contracts/index.ts';
-import { CREDALENT_OWN, credalentSender, TEAM_EMAILS_PER_HOUR, type RoleFamilyRequestData } from './domain/email.ts';
+import {
+  CREDALENT_OWN,
+  credalentSender,
+  TEAM_EMAILS_PER_HOUR,
+  type NeedsYouData,
+  type RoleFamilyRequestData,
+} from './domain/email.ts';
 import {
   daysBefore,
   KEPT_DAYS,
   noticeFor,
+  pathOf,
   SCORECARD_DUE_DAYS,
   type Happened,
   type NotificationSubject,
 } from './domain/inbox.ts';
-import { notificationStore } from './infrastructure/inboxStore.ts';
+import {
+  emailsDue,
+  inForce,
+  memberEmailAt,
+  MEMBER_EMAILS,
+  SOON_MS,
+  SPOKEN_BY,
+  type MemberTemplate,
+} from './domain/choices.ts';
+import { morningOf } from './domain/schedule.ts';
+import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
+import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
+import { candidateInbox, type CandidateInbox } from './application/candidate.ts';
+import type { SwitchableSubject } from './domain/candidate.ts';
+import { candidateStore } from './infrastructure/candidateStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
-import { inbox, message, outbox } from './infrastructure/schema.ts';
+import { candidateInboxIndex, candidateMute, inbox, message, notification, outbox } from './infrastructure/schema.ts';
 
 import { createSealer } from './infrastructure/seal.ts';
 
+export { candidateEvents, DEFAULT_CHOICES, SWITCHABLE } from './domain/candidate.ts';
+export type { AnswerFacts, ApplicationFacts, CandidateSubject, SwitchableSubject } from './domain/candidate.ts';
+export type { CandidateInbox, CandidateNotification } from './application/candidate.ts';
 export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 export type { NewNotification, RecipientReads, WaitingReads } from './application/inbox.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 export type { RecheckReads } from './application/emails.ts';
+/** Where a notification opens: the page's links and the email's one button. */
+export { pathOf } from './domain/inbox.ts';
 /** The public delete-data page's check of a link's token (AIV-P2-090, AIV-P1-408): the ids it was signed for, or null. */
 export { createDeleteLinks, fallbackDeleteLinkKeys, type DeleteLinks } from './infrastructure/deleteLink.ts';
 /** The public email-logo route's check of a token (AIV-P2-078): the workspace and logo file ids it was signed for, or null. */
@@ -119,12 +153,15 @@ async function cancelQueued(
     template && eq(message.template, template),
   );
   const rows = await ctx.tx.select({ status: message.status }).from(message).where(mine).for('update');
-  if (rows.some((r) => r.status === 'sent' || r.status === 'sending' || r.status === 'bounced')) return false;
+  const gone = rows.some((r) => r.status === 'sent' || r.status === 'sending' || r.status === 'bounced');
+  // All or nothing for a whole send (an undo); one named email is taken back even when an earlier one for this cause
+  // went (a guide sent again after a return keeps its version id).
+  if (gone && !template) return false;
   await ctx.tx
     .update(message)
     .set({ status: 'cancelled' })
     .where(and(mine, eq(message.status, 'queued')));
-  return true;
+  return !gone;
 }
 
 /**
@@ -271,6 +308,8 @@ export function createNotifications(config: {
   synthetic: boolean;
   branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
   timeZone?: QueuePorts['timeZone'];
+  /** NEEDS_YOU_SUMMARY: the worker sends the 09:00 summary here. Off, the default, its emails go one by one. */
+  summary?: boolean;
   /** What "Cancel" on a scheduled email needs (AIV-P2-075): the job as the member may see it, the policy and the audit. */
   cancel?: {
     job(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
@@ -374,6 +413,21 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    async queueMemberEmail(ctx, userId, { latest, ...input }) {
+      const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, userId), !!config.summary);
+      const at = now();
+      let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
+      // SAFETY: mutation check: queued whatever `when` is -> "a member email follows their choices ..." failed
+      if (!when) return false;
+      // Held to just before what it is about (an interview), or past it, it would be of little use: it goes now.
+      if (latest && when.getTime() >= latest.getTime() - SOON_MS) when = at;
+      await queueEmail(queuePorts, ctx, {
+        ...input,
+        memberId: userId,
+        ...(when > at && !input.notBefore && { notBefore: when }),
+      });
+      return true;
+    },
     queueTeamEmail: (db, { to, data }) =>
       withWorkspace(db, CREDALENT_TENANT, async (tx) => {
         const fromHash = sealer.hash(data.email);
@@ -418,12 +472,26 @@ export function createNotifications(config: {
 }
 
 /** The worker's evidence-request reminders (AIV-P1-040): sealed with the request's email, so nothing is rendered here. */
-export function createReminderQueue(config: { encryptionKey: string; now?: () => Date }): ReminderQueue {
+export function createReminderQueue(config: {
+  encryptionKey: string;
+  now?: () => Date;
+  /** The workspace's zone, for an overdue reminder's quiet time (AIV-P2-182); without it, Gulf time. */
+  timeZone?: QueuePorts['timeZone'];
+  /** NEEDS_YOU_SUMMARY, as `createNotifications`. */
+  summary?: boolean;
+}): ReminderQueue {
   const sealer = createSealer(config.encryptionKey);
   const now = config.now ?? (() => new Date());
   return {
-    queueReminder: (ctx, input) =>
-      queueReminder(
+    queueReminder: async (ctx, input) => {
+      if (input.userId && input.template === 'interview-scheduled') {
+        const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, input.userId), !!config.summary);
+        const at = now();
+        const when = memberEmailAt('scorecard-overdue', choices, at, (await config.timeZone?.(ctx)) ?? defaultTimeZone);
+        // Nothing now: the sweep asks again, so one held by quiet time goes after it.
+        if (!when || when > at) return null;
+      }
+      const queued = await queueReminder(
         {
           findRequestEmail: async (tx, workspaceId, causedBy, template) =>
             (
@@ -449,7 +517,145 @@ export function createReminderQueue(config: { encryptionKey: string; now?: () =>
         },
         ctx,
         input,
-      ),
+      );
+      // The overdue email is the scorecard notification's own: no "needs you" email repeats it.
+      if (queued && input.userId && input.refId)
+        await notificationStore(ctx.tx).markOwnEmail(
+          ctx.workspaceId,
+          input.userId,
+          'scorecard_due',
+          input.refId,
+          now(),
+        );
+      return queued;
+    },
+  };
+}
+
+/** A "needs you" row older than this is not emailed (a member who turned email on again, a long outage). */
+const EMAIL_WITHIN_DAYS = 7;
+
+/**
+ * The worker's sweep (AIV-P2-183): what needs a member and they have not seen, by email, once. Per member, in their own
+ * workspace transaction (so role and job grant are those of this moment): work done elsewhere is closed first, then what
+ * is due is queued and its rows marked. `message_needs_you_key` holds "once" across overlapping worker revisions.
+ * Nothing at all where `outbound` is off. Counts only come back (AGENTS.md 1.2).
+ */
+export function createNeedsYouSweep({
+  db,
+  outbound,
+  origin,
+  synthetic,
+  encryptionKey,
+  workspaces,
+  email,
+  workspaceName,
+  timeZone,
+  workspaceIds,
+  summary = false,
+  now = () => new Date(),
+  ...reads
+}: WaitingReads & {
+  db: Db;
+  /** OUTBOUND (AIV-P1-165): off, the default and the pilot's setting, nothing is queued. */
+  outbound: boolean;
+  /** The web app's public origin, for the one button. */
+  origin: string;
+  synthetic: boolean;
+  encryptionKey: string;
+  /** NEEDS_YOU_SUMMARY: off, no summary is sent and what has no email of its own goes one by one. */
+  summary?: boolean;
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'withWorkspace'>;
+  /** The member's work email (identity's `getUser`); null with no such user. */
+  email(tx: Tx, userId: string): Promise<string | null>;
+  workspaceName(tx: Tx, workspaceId: string): Promise<string | null>;
+  timeZone: QueuePorts['timeZone'];
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+}) {
+  const sealer = createSealer(encryptionKey);
+  const feed = notificationFeed({
+    ...reads,
+    storeFor: notificationStore,
+    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    now,
+  });
+  const ports: QueuePorts = {
+    render: (_template, data, sender) =>
+      renderNeedsYou(data as NeedsYouData, { locale: defaultLocale, origin, synthetic, workspace: sender.workspace }),
+    // Credalent's own email: no branding is read.
+    branding: async () => undefined,
+    timeZone,
+    seal: (value) => sealer.seal(value),
+    hash: (address) => sealer.hash(address),
+    insert,
+    publishQueued,
+    newId: uuidv7,
+    now,
+  };
+
+  const member = (workspaceId: string, userId: string) =>
+    workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
+      const store = notificationStore(ctx.tx);
+      // Read first: something added while the rows are read is newer than `at`, so it is still to be told.
+      const at = now();
+      const rows = await feed.unsent(ctx);
+      const zone = await timeZone(ctx);
+      const choices = inForce(await store.readChoices(workspaceId, userId), summary);
+      const summed = choices.digest && (await store.emailedSince(workspaceId, userId, morningOf(at, zone)));
+      const due = emailsDue(rows, choices, at, zone, summed);
+      const to = due.length ? await email(ctx.tx, userId) : null;
+      if (!to) return 0;
+      const name = (await workspaceName(ctx.tx, workspaceId)) ?? 'Credalent';
+      for (const group of due) {
+        const [first] = group.toSorted((a, b) => a.tellingId.localeCompare(b.tellingId));
+        if (!first) continue;
+        await queueEmail(ports, ctx, {
+          template: 'needs-you',
+          to,
+          causedBy: first.tellingId,
+          sender: credalentSender(name),
+          data: {
+            what: [...new Set(group.map((r) => r.subject))],
+            link: `${origin}${group.length === 1 ? pathOf(first) : '/app/notifications'}`,
+          },
+        });
+        await store.markEmailed(
+          workspaceId,
+          userId,
+          group.map((r) => r.id),
+          at,
+        );
+      }
+      return due.length;
+    });
+
+  return async function sweep(): Promise<{ queued: number; failed: number }> {
+    const swept = { queued: 0, failed: 0 };
+    // SAFETY: mutation check: removed this return -> "with OUTBOUND off nothing is queued ..." failed
+    if (!outbound) return swept;
+    for (const workspaceId of await workspaceIds()) {
+      const since = daysBefore(now(), EMAIL_WITHIN_DAYS);
+      const userIds = await withWorkspace(db, workspaceId, (tx) =>
+        notificationStore(tx).unsentMembers(workspaceId, since),
+      );
+      for (const userId of userIds) {
+        try {
+          swept.queued += await member(workspaceId, userId);
+        } catch (error) {
+          // No longer a member: nothing is theirs to be told.
+          if (error instanceof ForbiddenError) continue;
+          // Another revision queued it first.
+          if (error instanceof DbQueryError && error.constraint === 'message_needs_you_key') continue;
+          swept.failed++;
+          log.warn(
+            { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
+            'needs-you email not queued',
+          );
+        }
+      }
+    }
+    return swept;
   };
 }
 
@@ -488,17 +694,53 @@ export function createEmailHandler(config: {
               status === 'sent'
                 ? 'email sent'
                 : status === 'cancelled'
-                  ? 'email not sent: its application or job no longer stands'
+                  ? 'email not sent: turned off, or its application or job no longer stands'
                   : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
-          stillDue: (tx, row) => stillDue(config.recheck, tx, row),
+          // The candidate's own switch first (AIV-P2-193), then whether the application still stands.
+          // A member's own email is checked again too: a held one may wait a weekend (AIV-P2-182).
+          stillDue: async (tx, row) =>
+            (await memberStillWants(config.recheck, tx, row)) &&
+            !(await turnedOff(isMuted, config.recheck, tx, row)) &&
+            (await stillDue(config.recheck, tx, row)),
           now,
         },
         steps,
         messageId,
       ),
   };
+}
+
+/**
+ * Whether the member an email is for is still one, still sees its job and still wants email about its subject; and, for
+ * an answered request, whether its proof still waits and they have not read of it since.
+ */
+async function memberStillWants(reads: Pick<RecheckReads, 'member' | 'requestWaits'>, tx: Tx, row: MessageRow) {
+  if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
+  if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
+  if (row.template === 'evidence-request-answered') {
+    if (!(await reads.requestWaits(tx, row.workspaceId, row.causedBy))) return false;
+    const [seen] = await tx
+      .select({ id: notification.id })
+      .from(notification)
+      .where(
+        and(
+          eq(notification.workspaceId, row.workspaceId),
+          eq(notification.userId, row.memberId),
+          eq(notification.subject, 'proof_answered'),
+          eq(notification.jobId, row.jobId ?? row.causedBy),
+          // The open row only: a cleared or closed one is about earlier answers, not this one.
+          isNull(notification.clearedAt),
+          isNull(notification.closedAt),
+          gte(notification.seenAt, row.createdAt),
+        ),
+      )
+      .limit(1);
+    if (seen) return false;
+  }
+  const { emailOff } = await readChoices(tx, row.workspaceId, row.memberId);
+  return !emailOff.includes(MEMBER_EMAILS[row.template as MemberTemplate].choice);
 }
 
 /** Why an answer email was not queued: the request id and a fixed reason only (AGENTS.md 1.2). */
@@ -523,7 +765,7 @@ type AnswerNoticeRequest = {
  * request id only and never rolls back the candidate's answers.
  */
 export function createAnswerNotice(config: {
-  notifications: Pick<NotificationsContract, 'queueEmail'>;
+  notifications: Pick<NotificationsContract, 'queueMemberEmail'>;
   /** The web app's public origin, for the profile link. */
   origin: string;
   /** Whether that member is still an active admin or recruiter (workspaces' `recruitsAsSystem`). */
@@ -543,10 +785,11 @@ export function createAnswerNotice(config: {
     const to = await config.email(tx, requestedBy);
     const jobTitle = await config.jobTitle(tx, workspaceId, jobId);
     if (!to || !jobTitle) return skipAnswerEmail(requestId, 'no address or job');
-    await config.notifications.queueEmail(ctx, {
+    await config.notifications.queueMemberEmail(ctx, requestedBy, {
       template: 'evidence-request-answered',
       to,
       causedBy: requestId,
+      jobId,
       sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
       data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
     });
@@ -622,11 +865,40 @@ export const settleRead = async (
 };
 
 /** Records what happened for the people it concerns, in the workspace's transaction. */
-async function record(reads: RecipientReads, tx: Tx, workspaceId: string, happened: Happened, at: Date) {
+async function record(
+  reads: RecipientReads,
+  tx: Tx,
+  workspaceId: string,
+  happened: Happened,
+  at: Date,
+  /**
+   * The action that happened, as the subject's own email names it (`causedBy`), and when: an email queued before it was
+   * for an earlier send of the same thing.
+   */
+  cause?: { id: string; occurredAt: Date },
+) {
   const notice = noticeFor(happened);
   const userIds = await recipientsOf(reads, tx, workspaceId, notice);
   const { to: _to, ...row } = notice;
-  await storeNotification({ tx, workspaceId }, { ...row, userIds, at });
+  // Whose own email was queued, in the action's transaction, before this event was relayed.
+  const template = SPOKEN_BY[notice.subject];
+  const told =
+    template && cause
+      ? await tx
+          .select({ memberId: message.memberId })
+          .from(message)
+          .where(
+            and(
+              eq(message.workspaceId, workspaceId),
+              eq(message.template, template),
+              eq(message.causedBy, cause.id),
+              // Its own email is queued after the event, in the same transaction.
+              gte(message.createdAt, cause.occurredAt),
+            ),
+          )
+      : [];
+  const ownEmailed = new Set(told.flatMap((r) => r.memberId ?? []));
+  await storeNotification({ tx, workspaceId }, { ...row, userIds, ownEmailed, at });
 }
 
 /** What the handlers read, as the system, from the modules that own it. A record no longer there gives null. */
@@ -669,8 +941,8 @@ const returned = (jobId: string, candidateId: string | null, sentBy: string | nu
 export function createInboxHandlers(config: {
   events: {
     requestAnswered: EventDefinition<{ requestId: string }>;
-    rubricSubmitted: EventDefinition<{ jobId: string }>;
-    rubricApproved: EventDefinition<{ jobId: string }>;
+    rubricSubmitted: EventDefinition<{ jobId: string; rubricVersionId: string }>;
+    rubricApproved: EventDefinition<{ jobId: string; rubricVersionId: string }>;
     applicationReceived: EventDefinition<{ sourceId: string }>;
     interviewScheduled: EventDefinition<{ interviewId: string }>;
   };
@@ -683,29 +955,48 @@ export function createInboxHandlers(config: {
     name: string,
     event: EventDefinition<P>,
     happened: (tx: Tx, workspaceId: string, payload: P) => Promise<Happened | null>,
+    causeOf?: (payload: P) => string,
   ) =>
     ({
       event,
       inbox,
       consumer: `notifications.inbox.${name}`,
-      async handle(tx, payload, { workspaceId }) {
+      async handle(tx, payload, { workspaceId, occurredAt }) {
         const found = await happened(tx, workspaceId, payload);
-        if (found) await record(reads, tx, workspaceId, found, now());
+        const cause = causeOf && { id: causeOf(payload), occurredAt: new Date(occurredAt) };
+        if (found) await record(reads, tx, workspaceId, found, now(), cause);
       },
     }) satisfies Handler<P>;
 
   return [
-    handler('proof-sent', events.requestAnswered, async (tx, w, { requestId }) => {
-      const found = await reads.request(tx, w, requestId);
-      return (
-        found && { event: 'proof_sent', jobId: found.jobId, candidateId: found.candidateId, askedBy: found.requestedBy }
-      );
-    }),
-    handler('guide-sent', events.rubricSubmitted, async (_tx, _w, { jobId }) => ({ event: 'guide_sent', jobId })),
-    handler('guide-approved', events.rubricApproved, async (_tx, _w, { jobId }) => ({
-      event: 'guide_approved',
-      jobId,
-    })),
+    handler(
+      'proof-sent',
+      events.requestAnswered,
+      async (tx, w, { requestId }) => {
+        const found = await reads.request(tx, w, requestId);
+        return (
+          found && {
+            event: 'proof_sent',
+            jobId: found.jobId,
+            candidateId: found.candidateId,
+            askedBy: found.requestedBy,
+          }
+        );
+      },
+      (p) => p.requestId,
+    ),
+    handler(
+      'guide-sent',
+      events.rubricSubmitted,
+      async (_tx, _w, { jobId }) => ({ event: 'guide_sent', jobId }),
+      (p) => p.rubricVersionId,
+    ),
+    handler(
+      'guide-approved',
+      events.rubricApproved,
+      async (_tx, _w, { jobId }) => ({ event: 'guide_approved', jobId }),
+      (p) => p.rubricVersionId,
+    ),
     handler('cv-arrived', events.applicationReceived, async (tx, w, { sourceId }) => {
       const found = await reads.arrival(tx, w, sourceId);
       // A link a member added by hand is not a CV that came in.
@@ -737,10 +1028,11 @@ export function createInboxHandlers(config: {
       // shortcut: any other email is told only when its row names its job (decision emails, recruiter messages); an
       // interview invitation or a client's pack link names none. Give those sends a `jobId` if recruiters miss them.
       const [row] = await tx
-        .select({ jobId: message.jobId, candidateId: message.candidateId })
+        .select({ jobId: message.jobId, candidateId: message.candidateId, memberId: message.memberId })
         .from(message)
         .where(eq(message.id, messageId));
-      return row?.jobId ? returned(row.jobId, row.candidateId, null, false) : null;
+      // A member's own email names its job only to be checked when it goes: nobody else is told it bounced.
+      return row?.jobId && !row.memberId ? returned(row.jobId, row.candidateId, null, false) : null;
     }),
   ];
 }
@@ -809,4 +1101,109 @@ export function createNotificationPurge(config: { db: Db; workspaceIds(): Promis
     eachWorkspace(config, 'notification purge', (tx, workspaceId) =>
       notificationStore(tx).purge(workspaceId, daysBefore(now(), KEPT_DAYS)),
     );
+}
+
+// A candidate's notifications and email choices (AIV-P2-193, AIV-P2-194). No recruiter side calls these: only the
+// candidate site, over the account's own scoped transaction, and the worker's send check and retention pass.
+
+/** The account's rows in `tx`, a transaction scoped to that account (`withCandidateAccount`). */
+export const createCandidateInbox = (tx: Tx, accountId: string, now: () => Date = () => new Date()): CandidateInbox =>
+  candidateInbox(candidateStore(tx), accountId, now);
+
+/**
+ * Copies the account's switched-off emails onto one of its linked candidate records, in that workspace's transaction,
+ * for the worker to read when an email goes. `off` comes from the account's own choices; the rest of the rows go.
+ */
+export async function mirrorEmailChoices(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  off: readonly SwitchableSubject[],
+): Promise<void> {
+  await tx
+    .delete(candidateMute)
+    .where(and(eq(candidateMute.workspaceId, workspaceId), eq(candidateMute.candidateId, candidateId)));
+  if (off.length)
+    await tx
+      .insert(candidateMute)
+      .values(off.map((subject) => ({ workspaceId, candidateId, subject })))
+      .onConflictDoNothing();
+}
+
+async function isMuted(tx: Tx, workspaceId: string, candidateIds: string[], subject: 'asked' | 'news') {
+  const [row] = await tx
+    .select({ subject: candidateMute.subject })
+    .from(candidateMute)
+    .where(
+      and(
+        eq(candidateMute.workspaceId, workspaceId),
+        inArray(candidateMute.candidateId, candidateIds),
+        eq(candidateMute.subject, subject),
+      ),
+    );
+  return !!row;
+}
+
+/**
+ * A Credalent email to a candidate account about nothing of any workspace (AIV-P2-194: "Your question has an answer"), in
+ * the caller's transaction and the reserved Credalent tenant, which no workspace can read. `candidateId` on the row is
+ * the account id, so deleting the account deletes it.
+ */
+export async function queueAccountEmail(
+  notifications: Pick<NotificationsContract, 'queueEmail'>,
+  tx: Tx,
+  input: { accountId: string; to: string; link: string; causedBy: string },
+): Promise<void> {
+  await inCredalentTenant(tx, () =>
+    notifications.queueEmail(
+      { tx, workspaceId: CREDALENT_TENANT },
+      {
+        template: 'question-answered',
+        to: input.to,
+        causedBy: input.causedBy,
+        candidateId: input.accountId,
+        sender: credalentSender('Credalent'),
+        data: { link: input.link },
+      },
+    ),
+  );
+}
+
+/** Deletes the emails `queueAccountEmail` queued for an account. */
+export async function eraseAccountEmails(tx: Tx, accountId: string): Promise<void> {
+  await inCredalentTenant(tx, () =>
+    tx.delete(message).where(and(eq(message.workspaceId, CREDALENT_TENANT), eq(message.candidateId, accountId))),
+  );
+}
+
+/** `work` with the transaction's workspace set to the reserved tenant, then put back. */
+async function inCredalentTenant(tx: Tx, work: () => Promise<unknown>): Promise<void> {
+  const [before] = await tx.execute<{ workspace: string | null }>(
+    sql`select current_setting('app.workspace_id', true) as workspace`,
+  );
+  await tx.execute(sql`select set_config('app.workspace_id', ${CREDALENT_TENANT}, true)`);
+  // Not in a `finally`: after a failed statement the transaction is aborted and rolls back anyway.
+  await work();
+  await tx.execute(sql`select set_config('app.workspace_id', ${before?.workspace ?? ''}, true)`);
+}
+
+/** The worker's retention pass over candidates' rows (90 days, ADR-028 point 7), each account in its own transaction. */
+export function createCandidateNotificationPurge(config: { db: Db; now?: () => Date }) {
+  const now = config.now ?? (() => new Date());
+  return async () => {
+    const accounts = await config.db.select().from(candidateInboxIndex);
+    let done = 0;
+    for (const { accountId } of accounts)
+      try {
+        done += await withCandidateAccount(config.db, accountId, (tx) =>
+          candidateStore(tx).purge(accountId, daysBefore(now(), KEPT_DAYS)),
+        );
+      } catch (error) {
+        log.error(
+          { area: 'notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'candidate notification purge failed for an account',
+        );
+      }
+    return { accounts: accounts.length, done };
+  };
 }

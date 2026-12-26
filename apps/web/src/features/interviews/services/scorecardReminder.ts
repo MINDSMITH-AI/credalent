@@ -48,12 +48,14 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
       if (!job || !user || !workspace) throw new Error('job, member or workspace not found');
       // shortcut: a scorecard submitted between the read above and this write is still reminded about once; lock the
       // interview here if anyone reports it.
-      await email.notifications.queueEmail(
+      const queued = await email.notifications.queueMemberEmail(
         { tx: ctx.tx, workspaceId: ctx.workspaceId },
+        ctx.userId,
         {
           template: 'scorecard-reminder',
           to: user.email,
           causedBy: interview.id,
+          jobId: interview.jobId,
           sender: credalentSender(workspace.name),
           notBefore: at,
           data: {
@@ -65,7 +67,7 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
           },
         },
       );
-      return { ok: true };
+      return queued ? { ok: true } : { ok: false, error: 'muted' };
     });
     if (!result) forbidden();
     if (result.value.ok) log.info({ area: 'interviews', interviewId }, 'scorecard reminder queued');

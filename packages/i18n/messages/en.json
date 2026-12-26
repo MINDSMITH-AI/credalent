@@ -302,7 +302,84 @@
     "plus": {
       "required": "This is part of Plus"
     },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "What happened, and what needs you",
+      "markAll": "Mark all as read",
+      "show": "Show",
+      "tabs": {
+        "all": "All",
+        "needsYou": "Needs you",
+        "goodToKnow": "Good to know"
+      },
+      "new": "New",
+      "clear": "Clear",
+      "clearRow": "Clear: {title}",
+      "cleared": "Cleared",
+      "undo": "Undo",
+      "failed": "That did not work. Try again.",
+      "empty": {
+        "title": "You are all caught up",
+        "body": "We tell you when something needs you."
+      },
+      "jobAt": "{title}, {company}",
+      "actionFor": "{action}: {title}",
+      "open": "Open",
+      "received": "We received your application",
+      "news": "News about your application",
+      "proof": {
+        "title": "{company} asks for {count, plural, one {one thing} other {# things}}",
+        "company": "A company",
+        "named": "{names}, for {title}.",
+        "plain": "For {title}.",
+        "share": "Share it"
+      },
+      "interview": {
+        "booked": "Your interview is booked for {time}",
+        "moved": "Your interview moved to {time}",
+        "detail": "{date}, {zone}, for {title}.",
+        "see": "See the time"
+      },
+      "answer": {
+        "title": "We answered your question",
+        "asked": "You asked: {text}",
+        "removed": "Removed"
+      },
+      "choices": {
+        "title": "How we tell you",
+        "emailFor": "{subject}, email",
+        "score": "Turning these off never changes your score.",
+        "subject": {
+          "asked": "Something is asked of you",
+          "interview": "Interview times",
+          "news": "News about your application",
+          "card": "Your card and portfolio"
+        },
+        "note": {
+          "asked": "Off stops reminders. We always email the request itself.",
+          "interview": "Always on: each one asks you to pick or keep a time."
+        }
+      },
+      "help": {
+        "title": "Need help?",
+        "body": "Write to us. A person answers, Monday to Friday.",
+        "ask": "Ask a question",
+        "label": "Your question",
+        "placeholder": "For example: I cannot upload my file",
+        "send": "Send",
+        "cancel": "Cancel",
+        "sent": "Sent. The answer will show here.",
+        "error": {
+          "empty": "Write your question first.",
+          "tooLong": "Keep it under 5,000 characters.",
+          "failed": "Your question was not sent. Try again.",
+          "limited": "You have sent 3 questions in a day. You can send another after {time} {zone}."
+        }
+      }
+    },
     "shell": {
+      "notifications": "Notifications",
+      "notificationsNew": "Notifications, {count} new",
       "wordmark": "Credalent",
       "audience": "for candidates",
       "siteTitle": "Credalent for candidates",
@@ -3258,7 +3335,10 @@
           "request_assigned": "Support request passed to a person",
           "request_viewed": "Support request read",
           "answer_saved": "Saved support answer",
-          "answer_removed": "Removed saved support answer"
+          "answer_removed": "Removed saved support answer",
+          "request_grouped": "Support request put in a known problem",
+          "problem_opened": "Opened a known problem",
+          "problem_fixed": "Marked a known problem as fixed"
         },
         "operator": {
           "added": "Person added to the platform team",
@@ -3964,6 +4044,8 @@
         "holder": "Who has it"
       },
       "who": "{number} · {company}, {asker}",
+      "whoCandidate": "{number} · Candidate, ending …{ending}",
+      "candidate": "Candidate, ending …{ending}",
       "removed": "Removed",
       "noName": "No name",
       "noCompany": "Company not found",
@@ -4064,12 +4146,15 @@
         "not_closed": "Nothing changed: it is not closed.",
         "not_a_member": "No active member of that workspace has this email.",
         "not_operator": "That person is not on the platform team. Nothing changed.",
-        "failed": "That did not work. Try again."
+        "failed": "That did not work. Try again.",
+        "not_in_problem": "That request is no longer part of this problem. Nothing was sent to it.",
+        "problem_fixed": "This problem is already marked as fixed. Nothing changed."
       },
       "request": {
         "pageTitle": "Support request",
         "breadcrumb": "Breadcrumb",
         "summary": "{number} · {asker}, {company} · {stuck} · Who has it: {holder}",
+        "summaryCandidate": "{number} · {asker} · {stuck} · Who has it: {holder}",
         "nobody": "Nobody yet",
         "toAnswer": "{time} to answer",
         "pass": "Pass to someone",
@@ -4081,6 +4166,7 @@
         "closed": "This request is closed. It takes no new message.",
         "write": "Write",
         "replyTo": "Reply to {name}",
+        "theCandidate": "the candidate",
         "note": "Note for the team",
         "yourMessage": "Your message",
         "yourNote": "Your note",
@@ -4121,6 +4207,54 @@
             "great": "Great"
           }
         }
+      },
+      "problem": {
+        "new": "New problem",
+        "dialogTitle": "New known problem",
+        "name": "Name the problem",
+        "subject": "About",
+        "text": "What members read",
+        "public": "Every member of every workspace sees this. Do not name a customer or a candidate.",
+        "open": "Open the problem",
+        "opened": "The problem is open. Members see it on Help.",
+        "band": "One problem, {count, plural, =0 {no requests} one {# request} other {# requests}}: {title}",
+        "started": "Started {at, time, clock} {zone}. {text}",
+        "answerOnce": "Answer once, and everyone hears.",
+        "untold": "Fixed. {count, plural, one {# workspace is} other {# workspaces are}} still to be told.",
+        "see": "See the problem",
+        "answerAll": "Answer all {count}",
+        "part": "Part of a problem",
+        "since": "{count, plural, one {# request} other {# requests}}, since {at, time, clock} {zone}",
+        "choose": "Choose a problem",
+        "add": "Add to the problem",
+        "remove": "Remove from the problem",
+        "pageTitle": "Known problem",
+        "fixedChip": "Fixed",
+        "openChip": "Open",
+        "description": "Started {at, date, fullDate} {at, time, clock} {zone}",
+        "requests": "Requests",
+        "none": "No requests yet. Add one from its page.",
+        "columns": { "number": "Number", "request": "Request", "from": "From", "state": "Status" },
+        "answerTitle": "Answer everyone",
+        "answer": "Your answer",
+        "answerHelp": "Each request gets it as a reply from the team, and waits for them.",
+        "nothingToAnswer": "No request of this problem is open.",
+        "preview": "Answer {count, plural, one {# request} other {# requests}}?",
+        "previewTo": "To {numbers}:",
+        "confirm": "Send to {count}",
+        "sending": "Sending…",
+        "sendFailed": "That did not work. Nobody is answered twice if you try again.",
+        "answered": "{count, plural, =0 {No request} one {# request} other {# requests}} answered.",
+        "refused": "Not answered: {list}.",
+        "refusedItem": "{number} ({reason, select, closed {closed meanwhile} not_in_problem {no longer part of this problem} not_found {gone} other {failed, send again}})",
+        "fix": "Mark as fixed",
+        "fixTitle": "Mark as fixed?",
+        "fixBody": "Everyone who follows it hears once through their bell, and the banner goes.",
+        "fixing": "Saving…",
+        "fixFailed": "That did not work for everyone. Try again: nobody is told twice.",
+        "tell": "Tell the rest",
+        "tellTitle": "Tell the rest?",
+        "tellBody": "Only those not told yet hear."
       }
     }
   },
@@ -5136,6 +5270,7 @@
       "sentByOperator": "Sent by {sender}, Credalent",
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
+      "reasonQuestion": "You are receiving this because you asked us a question from your Credalent account.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
@@ -5316,6 +5451,14 @@
       "quoted": "“{reason}”",
       "next": "Questions? Reply to this email and it goes to {name}."
     },
+    "questionAnswered": {
+      "subject": "Your question has an answer",
+      "preheader": "A person at Credalent answered you.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your question has an answer",
+      "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
+      "button": "Read the answer"
+    },
     "linkCode": {
       "subject": "Your Credalent code",
       "preheader": "Type this code to add your answer to My applications.",
@@ -5460,6 +5603,25 @@
       "reasonLabel": "Reason",
       "quoted": "“{text}”",
       "next": "Questions, or think this is wrong? Reply to this email and it goes to {name}."
+    },
+    "needsYou": {
+      "subject": "Something in Credalent needs you",
+      "supportSubject": "Support replied to you",
+      "button": "Open Credalent",
+      "reason": "You get this because you are a member of {workspace}. You choose these emails on the Notifications page.",
+      "item": {
+        "proof_answered": "A candidate sent evidence",
+        "guide_to_approve": "A scoring guide is waiting for your approval",
+        "guide_approved": "A scoring guide was approved",
+        "cv_received": "New candidates came in",
+        "scorecard_due": "A scorecard is due",
+        "interview_booked": "An interview was booked",
+        "email_not_delivered": "An email did not arrive",
+        "candidate_email_not_delivered": "An email did not arrive",
+        "support_reply": "Support replied to you",
+        "operator_message": "A message from Credalent",
+        "problem_fixed": "A problem you follow was fixed"
+      }
     }
   },
   "members": {
@@ -7900,7 +8062,8 @@
         "changed": "This scorecard is no longer due. Reload the page to see it.",
         "failed": "The reminder was not set. Try again.",
         "used": "You already had the one reminder for this scorecard.",
-        "running": "This interview is still running. Ask again once it has ended."
+        "running": "This interview is still running. Ask again once it has ended.",
+        "muted": "Email for Interviews is off in your notification choices, so no reminder is sent."
       },
       "set": "Reminder set for 17:00"
     },
@@ -10820,6 +10983,14 @@
         "who": "Who can see it",
         "youAndAdmins": "You and your admins"
       }
+    },
+    "problem": {
+      "tell": "Tell me when it is fixed",
+      "following": "We will tell you",
+      "failed": "That did not work. Try again.",
+      "known": "We already know about this.",
+      "knownBody": "{title}, since {at, time, clock} {zone}. Follow it, and you hear when it is fixed.",
+      "follow": "Follow it"
     }
   },
   "bell": {
@@ -10838,6 +11009,7 @@
     "goodToKnow": "Good to know",
     "earlierThisWeek": "Earlier this week",
     "earlier": "Earlier",
+    "settings": "Notification settings",
     "markAll": "Mark all as read",
     "seeAll": "See all notifications",
     "clear": "Clear: {title}",
@@ -10907,7 +11079,58 @@
         "title": "Support replied to you",
         "line": "Open it to see the latest.",
         "action": "Read it"
+      },
+      "problem_fixed": {
+        "title": "A problem you follow is fixed",
+        "line": "It should work again. Ask us if it does not.",
+        "action": "Open help"
       }
+    },
+    "choices": {
+      "title": "How we tell you",
+      "about": "About",
+      "app": "App",
+      "email": "Email",
+      "inApp": "{subject}, in the app",
+      "byEmail": "{subject}, email",
+      "subject": {
+        "evidence": {
+          "name": "Evidence and answers",
+          "line": "A candidate sends evidence"
+        },
+        "approvals": {
+          "name": "Approvals",
+          "line": "A scoring guide is approved or sent back"
+        },
+        "interviews": {
+          "name": "Interviews",
+          "line": "A time is booked, moved or due"
+        },
+        "candidates": {
+          "name": "New candidates",
+          "line": "Grouped, never one by one"
+        },
+        "support": {
+          "name": "Support",
+          "line": "We answer you"
+        },
+        "news": {
+          "name": "News from Credalent",
+          "line": "New features, at most twice a month"
+        }
+      },
+      "security": {
+        "name": "Sign-in and security",
+        "line": "Always on, to protect your account",
+        "on": "Always on"
+      },
+      "quietTitle": "Quiet time",
+      "quiet": "19:00 to 08:00, and weekends",
+      "quietLine": "Only “act now” messages come through.",
+      "digest": "One email at 09:00",
+      "digestLine": "A summary in place of many emails.",
+      "failed": "That change was not saved.",
+      "retry": "Save again"
     }
   }
 }

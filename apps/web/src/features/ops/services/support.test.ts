@@ -2,8 +2,12 @@ import { SupportError } from '@credalent/support';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   assignRequest,
+  answerProblem,
   createCustomerRequest,
+  fixProblem,
+  groupRequest,
   listCustomerWorkspaces,
+  openProblem,
   markSolved,
   removeAnswer,
   saveAnswer,
@@ -27,6 +31,10 @@ const server = vi.hoisted(() => ({
   saveSupportAnswer: vi.fn(),
   removeSupportAnswer: vi.fn(),
   supportWorkspaces: vi.fn(),
+  openSupportProblem: vi.fn(),
+  groupSupportRequest: vi.fn(),
+  answerSupportProblem: vi.fn(),
+  fixSupportProblem: vi.fn(),
 }));
 const revalidatePath = vi.hoisted(() => vi.fn());
 const warn = vi.hoisted(() => vi.fn());
@@ -55,6 +63,10 @@ const actions: [string, () => Promise<unknown>][] = [
   ['saveAnswer', () => saveAnswer({ id: KEY, title: 'Late', text: 'Synthetic.' })],
   ['removeAnswer', () => removeAnswer(KEY)],
   ['listCustomerWorkspaces', () => listCustomerWorkspaces()],
+  ['openProblem', () => openProblem({ id: KEY, title: 'Emails are slow', text: 'Synthetic.', subject: 'broken' })],
+  ['groupRequest', () => groupRequest({ requestId: REQUEST, problemId: KEY })],
+  ['answerProblem', () => answerProblem({ problemId: KEY, text: 'Synthetic.', requestIds: [REQUEST] })],
+  ['fixProblem', () => fixProblem(KEY)],
 ];
 
 beforeEach(() => {
@@ -66,6 +78,7 @@ beforeEach(() => {
 
 describe('Scenario: Only operators', () => {
   // SAFETY: mutation check: removed `await platformOperator()` from sendReply -> this test failed for sendReply
+  // SAFETY: mutation check: removed `await platformOperator()` from answerProblem -> this test failed for answerProblem
   it.each(actions)('%s answers 403 to anyone else, and nothing is read or stored', async (_name, act) => {
     operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
     await expect(act()).rejects.toThrow('403');

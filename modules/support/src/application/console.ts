@@ -4,6 +4,7 @@
 import type { AuditContract, NewEntry, PlatformAction, Values } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
+import { log } from '@credalent/observability';
 import { z } from 'zod';
 import { gulfDayStart, gulfMonthStart, supportMinutesBetween, supportMinutesLeft } from '../domain/clock.ts';
 import { figures } from '../domain/figures.ts';
@@ -15,26 +16,43 @@ import {
   PAGE_SIZE,
   pageSchema,
   parse,
+  problemAnswerKey,
+  problemAnswerSchema,
+  problemSchema,
   QUEUE_FILTERS,
   savedAnswerSchema,
   SupportError,
   teamReplySchema,
+  type Owner,
+  type SupportErrorCode,
   type SupportRequest,
 } from '../domain/request.ts';
-import type { AnswerStore, Index, Store } from './ports.ts';
+import type { AnswerStore, Index, IndexRow, ProblemStore, Store } from './ports.ts';
 
 export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string | null };
 
+export type CandidateReply = { accountId: string; requestId: string; messageId: string };
+
+export type ProblemFixed = { workspaceId: string; problemId: string; userIds: string[] };
+/** An "answer all" that did not reach a request: why, or `failed`, which sending again may mend. */
+export type Refused = { requestId: string; reason: SupportErrorCode | 'failed' };
+
 export type ConsolePorts = {
-  /** `work` in the workspace's own scoped transaction (`withWorkspace`). */
-  inWorkspace<T>(workspaceId: string, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
+  /** `work` in the owner's own scoped transaction: `withWorkspace`, or `withCandidateAccount`. */
+  inOwner<T>(owner: Owner, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
   index: Index;
   /** `work` in one transaction with no workspace set: the saved answers. */
   answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
+  /** `work` in one transaction with no workspace set: the known problems. */
+  problems<T>(work: (store: ProblemStore, tx: Tx) => Promise<T>): Promise<T>;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
+  /** Stores the followers' notification in the transaction that stops them following. */
+  onProblemFixed?(tx: Tx, fixed: ProblemFixed): Promise<void>;
   isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
   /** Runs in the reply's transaction, before its audit entries: where the asker's notification is stored. */
   onTeamReply?(tx: Tx, reply: TeamReply): Promise<void>;
+  /** The same for a candidate's question: where their one email is queued (AIV-P2-194). */
+  onCandidateReply(tx: Tx, reply: CandidateReply): Promise<void>;
   now(): Date;
 };
 
@@ -51,7 +69,12 @@ export function consoleUseCases(p: ConsolePorts) {
   ) {
     const entry = { action, subject: { type: 'support_request', id: request.id } };
     const { workspaceId } = request;
-    await p.audit.recordPlatform({ actorId: operatorId, ...entry, after: { ...after, workspaceId } }, tx);
+    await p.audit.recordPlatform(
+      { actorId: operatorId, ...entry, after: { ...after, ...(workspaceId && { workspaceId }) } },
+      tx,
+    );
+    // A candidate's question belongs to no workspace, so only the platform log has it.
+    if (!workspaceId) return;
     await p.audit.record(
       { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
       { ...entry, ...(after && { after }) },
@@ -65,23 +88,46 @@ export function consoleUseCases(p: ConsolePorts) {
       tx,
     );
 
-  /** `work` on the request in its own workspace, locked unless it is only read. */
+  /** `work` on the request in its owner's scope, locked unless `lock` is undefined. */
   async function onRequest<T>(
     requestId: string,
-    work: (request: SupportRequest, store: Store, tx: Tx) => Promise<T>,
+    work: (request: SupportRequest, store: Store, tx: Tx, owner: Owner) => Promise<T>,
     lock: 'lock' | 'read' = 'lock',
   ): Promise<T> {
-    const workspaceId = await p.index.workspaceOf(parse(id, requestId));
-    if (!workspaceId) throw new SupportError('not_found');
-    return p.inWorkspace(workspaceId, async (store, tx) => {
+    const owner = await p.index.ownerOf(parse(id, requestId));
+    if (!owner) throw new SupportError('not_found');
+    return p.inOwner(owner, async (store, tx) => {
       const request = await store.find(requestId, lock === 'lock' ? 'lock' : undefined);
       if (!request) throw new SupportError('not_found');
-      return work(request, store, tx);
+      return work(request, store, tx, owner);
     });
   }
 
   const minutesLeft = (request: SupportRequest) =>
     request.firstAnsweredAt ? null : supportMinutesLeft(p.now(), request.dueAt);
+
+  /** A known problem belongs to no workspace, so the platform log only, by id. */
+  const recordProblem = (tx: Tx, operatorId: string, action: PlatformAction, problemId: string) =>
+    p.audit.recordPlatform({ actorId: operatorId, action, subject: { type: 'support_problem', id: problemId } }, tx);
+
+  const problemOf = async (problemId: string) => {
+    const found = await p.problems((store) => store.find(parse(id, problemId)));
+    if (!found) throw new SupportError('not_found');
+    return found;
+  };
+
+  /** A request as a list shows it: the title only. Its text is read, and that read audited, with getRequestAsTeam. */
+  async function rowsOf(found: IndexRow[]) {
+    // One after another: ten transactions at once would take most of the web app's connection pool.
+    const requests = [];
+    for (const { requestId, owner } of found) {
+      const request = await p.inOwner(owner, (store) => store.find(requestId));
+      if (!request) continue;
+      const { text: _text, ...row } = request;
+      requests.push({ ...row, minutesLeft: minutesLeft(request) });
+    }
+    return requests;
+  }
 
   /** A reply or a note. A repeated send returns the first one and records nothing. */
   async function send(
@@ -89,12 +135,18 @@ export function consoleUseCases(p: ConsolePorts) {
     requestId: string,
     kind: 'team' | 'note',
     { key, text, solve }: { key: string; text: string; solve?: boolean },
+    /** "Answer all": whoever sent this key already counts, and the request must still be in the problem. */
+    problemId?: string,
   ): Promise<{ messageId: string }> {
     parse(id, operatorId);
-    return onRequest(requestId, async (request, store, tx) => {
-      const sent = await store.findMessage(requestId, operatorId, key);
+    return onRequest(requestId, async (request, store, tx, owner) => {
+      // An "answer all" sent again by another operator must find the first one too.
+      const sent = await store.findMessage(requestId, problemId ? null : operatorId, key);
       if (sent) return { messageId: sent };
-      const next = move(request, kind === 'note' ? 'note' : solve ? 'team_solve' : 'team_reply');
+      if (problemId && request.problemId !== problemId) throw new SupportError('not_in_problem');
+      // A candidate cannot write back, so an answer to their question is the fix: it then closes itself like any other.
+      const solved = solve || (kind === 'team' && 'accountId' in owner);
+      const next = move(request, kind === 'note' ? 'note' : solved ? 'team_solve' : 'team_reply');
       const at = p.now();
       const messageId = uuidv7(at.getTime());
       await store.insertMessage({ id: messageId, requestId, kind, authorUserId: operatorId, key, text, createdAt: at });
@@ -107,9 +159,12 @@ export function consoleUseCases(p: ConsolePorts) {
           updatedAt: at,
         });
         const { workspaceId, askerUserId } = request;
-        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId });
+        if ('accountId' in owner) await p.onCandidateReply(tx, { accountId: owner.accountId, requestId, messageId });
+        else if (workspaceId && askerUserId)
+          await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId });
       }
-      const action = kind === 'note' ? 'support.note_added' : solve ? 'support.request_solved' : 'support.team_replied';
+      const action =
+        kind === 'note' ? 'support.note_added' : solved ? 'support.request_solved' : 'support.team_replied';
       await record(tx, request, operatorId, action, { messageId, status: next?.status ?? request.status });
       return { messageId };
     });
@@ -120,15 +175,7 @@ export function consoleUseCases(p: ConsolePorts) {
     async listRequests(operatorId: string, query: unknown = {}) {
       const { filter, page } = parse(querySchema, query);
       const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page);
-      // One after another: ten transactions at once would take most of the web app's connection pool.
-      const requests = [];
-      for (const { requestId, workspaceId } of rows) {
-        const found = await p.inWorkspace(workspaceId, (store) => store.find(requestId));
-        if (!found) continue;
-        // The list shows the title only: the text is read, and that read audited, with getRequestAsTeam.
-        const { text: _text, ...row } = found;
-        requests.push({ ...row, minutesLeft: minutesLeft(found) });
-      }
+      const requests = await rowsOf(rows);
       return {
         requests,
         counts,
@@ -206,7 +253,7 @@ export function consoleUseCases(p: ConsolePorts) {
     async createForCustomer(operatorId: string, input: unknown): Promise<SupportRequest> {
       parse(id, operatorId);
       const { workspaceId, memberUserId, ...values } = parse(createForCustomerSchema, input);
-      return p.inWorkspace(workspaceId, async (store, tx) => {
+      return p.inOwner({ workspaceId }, async (store, tx) => {
         if (!(await p.isActiveMember(tx, workspaceId, memberUserId))) throw new SupportError('not_a_member');
         const at = p.now();
         const created = await store.insert({
@@ -242,9 +289,104 @@ export function consoleUseCases(p: ConsolePorts) {
         await store.update(requestId, { ...next, updatedAt: p.now() });
         // The asker is asked "Is it solved?", so they hear of it as of a reply.
         const { workspaceId, askerUserId } = request;
-        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
+        if (workspaceId && askerUserId)
+          await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
         await record(tx, request, operatorId, 'support.request_solved', { status: 'fixed' });
       });
+    },
+
+    /** Every open problem and any fixed one with followers still to tell, each with its requests not closed. */
+    async listProblems() {
+      const [found, counts] = await Promise.all([p.problems((store) => store.current()), p.index.problemCounts()]);
+      return found.map((problem) => ({ ...problem, openRequests: counts[problem.id] ?? 0 }));
+    },
+
+    /** One problem with all its requests, the closed ones too. */
+    async getProblem(problemId: string) {
+      const found = await problemOf(problemId);
+      const [requests, pending] = await Promise.all([
+        p.index.ofProblem(found.id).then(rowsOf),
+        p.problems((store) => store.pending(found.id)),
+      ]);
+      return { problem: found, requests, pendingWorkspaces: pending.length };
+    },
+
+    async openProblem(operatorId: string, input: unknown): Promise<void> {
+      parse(id, operatorId);
+      const values = parse(problemSchema, input);
+      await p.problems(async (store, tx) => {
+        if (await store.insert({ ...values, startedAt: p.now() }))
+          await recordProblem(tx, operatorId, 'support.problem_opened', values.id);
+      });
+    },
+
+    /** Puts the request in an open problem, or with `problemId` null takes it out. */
+    async groupRequest(operatorId: string, requestId: string, problemId: string | null): Promise<void> {
+      parse(id, operatorId);
+      if (problemId !== null && (await problemOf(problemId)).status === 'fixed')
+        throw new SupportError('problem_fixed');
+      await onRequest(requestId, async (request, store, tx) => {
+        if (request.problemId === problemId) return;
+        if (problemId !== null && request.status === 'closed') throw new SupportError('closed');
+        // Which problem it is part of is not news for the asker, so their "latest change" stays.
+        await store.update(requestId, { problemId });
+        await record(tx, request, operatorId, 'support.request_grouped', { problemId });
+      });
+    },
+
+    /** The team's reply to each named request of the problem, one after another, each in its own workspace. */
+    async answerProblem(operatorId: string, problemId: string, input: unknown) {
+      parse(id, operatorId);
+      const { text, requestIds } = parse(problemAnswerSchema, input);
+      const found = await problemOf(problemId);
+      const key = problemAnswerKey(found.id, text);
+      let answered = 0;
+      const refused: Refused[] = [];
+      for (const requestId of new Set(requestIds))
+        try {
+          await send(operatorId, requestId, 'team', { key, text }, found.id);
+          answered++;
+        } catch (error) {
+          if (!(error instanceof SupportError))
+            // The error's name only: its text can carry a row's values.
+            log.error(
+              { area: 'support', requestId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+              'problem answer failed for a request',
+            );
+          refused.push({ requestId, reason: error instanceof SupportError ? error.code : 'failed' });
+        }
+      return { answered, refused };
+    },
+
+    /**
+     * Marks it fixed and tells each follower once. Safe to run again: a workspace's followers are taken and told in one
+     * transaction, so only those not yet told are left.
+     */
+    async fixProblem(operatorId: string, problemId: string): Promise<{ failed: number }> {
+      parse(id, operatorId);
+      parse(id, problemId);
+      await p.problems(async (store, tx) => {
+        const found = await store.find(problemId, 'update');
+        if (!found) throw new SupportError('not_found');
+        if (found.status === 'fixed') return;
+        await store.fix(problemId, p.now());
+        await recordProblem(tx, operatorId, 'support.problem_fixed', problemId);
+      });
+      let failed = 0;
+      for (const workspaceId of await p.problems((store) => store.pending(problemId)))
+        try {
+          await p.inOwner({ workspaceId }, async (store, tx) => {
+            const userIds = await store.takeFollowers(problemId);
+            if (userIds.length) await p.onProblemFixed?.(tx, { workspaceId, problemId, userIds });
+          });
+        } catch (error) {
+          failed++;
+          log.error(
+            { area: 'support', workspaceId, problemId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+            'problem followers not told for a workspace',
+          );
+        }
+      return { failed };
     },
 
     /** Today's figures (Gulf day); each is null when there is nothing to count. */

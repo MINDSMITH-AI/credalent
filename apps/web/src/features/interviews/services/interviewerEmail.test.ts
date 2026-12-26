@@ -4,7 +4,12 @@ import { queueInterviewerEmail } from './interviewerEmail.ts';
 // AIV-P2-091: what the interviewer's email carries. The template, its calendar file and the sealing are proven in
 // modules/notifications; the send through ACS in tests/integration/src/notifications.test.ts. Synthetic cast.
 const INTERVIEW = '0190d4a2-0000-7000-9000-000000000060';
-const fake = vi.hoisted(() => ({ queueEmail: vi.fn(), outbound: true, timesMoved: 0 }));
+const fake = vi.hoisted(() => ({
+  // oxlint-disable-next-line typescript/no-explicit-any -- the test reads the queued email's fields
+  queueMemberEmail: vi.fn(async (..._call: any[]) => true),
+  outbound: true,
+  timesMoved: 0,
+}));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     getInterview: async () => ({
@@ -29,7 +34,9 @@ vi.mock('@/server/auth', () => ({
 }));
 vi.mock('@/server/notifications', () => ({
   getNotifications: () =>
-    fake.outbound ? { notifications: { queueEmail: fake.queueEmail }, origin: 'https://credalent.example' } : null,
+    fake.outbound
+      ? { notifications: { queueMemberEmail: fake.queueMemberEmail }, origin: 'https://credalent.example' }
+      : null,
   senderFor: async () => ({
     name: 'Ayesha Perera',
     shortName: 'Ayesha',
@@ -48,8 +55,8 @@ beforeEach(() => {
 describe('queueInterviewerEmail', () => {
   it('Scenario: Confirming a time emails the interviewer: the job, round, time and scorecard link, never the candidate', async () => {
     await queueInterviewerEmail(ctx, INTERVIEW);
-    expect(fake.queueEmail).toHaveBeenCalledOnce();
-    const [, email] = fake.queueEmail.mock.calls[0] ?? [];
+    expect(fake.queueMemberEmail).toHaveBeenCalledOnce();
+    const [, , email] = fake.queueMemberEmail.mock.calls[0] ?? [];
     expect(email.template).toBe('interview-scheduled');
     expect(email.to).toBe('hassan.barakat@example.com');
     expect(email.sender.email).toBe('ayesha.perera@example.com');
@@ -70,7 +77,7 @@ describe('queueInterviewerEmail', () => {
     await queueInterviewerEmail(ctx, INTERVIEW);
     fake.timesMoved = 2;
     await queueInterviewerEmail(ctx, INTERVIEW);
-    const [first, moved] = fake.queueEmail.mock.calls.map(([, email]) => email);
+    const [first, moved] = fake.queueMemberEmail.mock.calls.map(([, , email]) => email);
     expect(moved.data).toMatchObject({ interviewId: INTERVIEW, sequence: 2 });
     // Moved away and back to the same time: not the slot already emailed, so the candidate can be invited again.
     expect(moved.causedBy).not.toBe(first.causedBy);
@@ -79,6 +86,6 @@ describe('queueInterviewerEmail', () => {
   it('queues nothing where sending is off', async () => {
     fake.outbound = false;
     await queueInterviewerEmail(ctx, INTERVIEW);
-    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(fake.queueMemberEmail).not.toHaveBeenCalled();
   });
 });

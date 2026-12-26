@@ -128,6 +128,24 @@ export type RequestDetail = {
   messages: MessageView[];
 };
 
+/** A known problem as a member reads it (AIV-P2-189). */
+export type KnownProblem = {
+  id: string;
+  title: string;
+  text: string;
+  subject: Subject;
+  startedAt: Date;
+  following: boolean;
+};
+
+/** "Tell me when it is fixed" and "Follow it". */
+export type FollowView = {
+  following: (problem: KnownProblem) => boolean;
+  pending: boolean;
+  failed: boolean;
+  onFollow: (problemId: string) => void;
+};
+
 /** "Ask for help" as its form draws it: the hook's view model (ADR-003). */
 export type NewRequestView = {
   title: FieldBinding;

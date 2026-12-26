@@ -306,6 +306,13 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       // GitHub's account id, not a Credalent account: the workspace's proof of control (AIV-P2-111).
       { name: 'evidence.github_proof.account_id' },
       { name: 'files.file.candidate_account_id' },
+      // AIV-P2-193/194, ADR-028: the account's own rows under its own policy, and the two platform lists of opaque ids.
+      { name: 'notifications.candidate_choice.account_id' },
+      { name: 'notifications.candidate_inbox.account_id' },
+      { name: 'notifications.candidate_notification.account_id' },
+      { name: 'support.candidate_message.account_id' },
+      { name: 'support.candidate_request.account_id' },
+      { name: 'support.request_index.candidate_account_id' },
     ]);
     // SAFETY: mutation check: removed file_one_owner_check from files 0000_init.sql -> this test failed (no constraint)
     const [owners] = await admin.execute<{ def: string }>(

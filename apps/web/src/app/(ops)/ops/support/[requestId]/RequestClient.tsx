@@ -4,6 +4,7 @@ import { AssignDialog } from '@/features/ops/components/SupportDialogs.tsx';
 import { SupportRequestView } from '@/features/ops/components/SupportRequestView.tsx';
 import type { SavedAnswer, SupportDetail } from '@/features/ops/domain/support.ts';
 import { useAssignController } from '@/features/ops/hooks/useAssignController.ts';
+import { useGroupController } from '@/features/ops/hooks/useProblemControllers.ts';
 import { useReplyController } from '@/features/ops/hooks/useReplyController.ts';
 import { useSolveController } from '@/features/ops/hooks/useSolveController.ts';
 import { useTakeController } from '@/features/ops/hooks/useSupportListController.ts';
@@ -14,12 +15,14 @@ export function RequestClient({ request, answers }: { request: SupportDetail; an
   const solve = useSolveController(request.id);
   const take = useTakeController();
   const assign = useAssignController();
+  const group = useGroupController(request.id);
   return (
     <>
       <SupportRequestView
         request={request}
         answers={answers}
         reply={reply}
+        group={group}
         solve={solve}
         {...take}
         onAssign={assign.onOpen}

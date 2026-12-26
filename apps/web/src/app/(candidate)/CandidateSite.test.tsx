@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { NotificationsBell } from '@/features/candidate-shell/components/NotificationsBell.tsx';
 import { HomeView } from './candidates/HomeView.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
 
@@ -24,6 +25,7 @@ const renderSite = (signedIn: boolean, children = <p>Page body</p>) =>
       intl={intl}
       signedIn={signedIn}
       signOutAction={signOut}
+      bell={signedIn && <NotificationsBell word="Notifications" label="Notifications, 2 new" count={2} />}
       copyright="© 2026 Credalent"
       themeControl={null}
     >
@@ -41,6 +43,13 @@ describe('CandidateSite', () => {
     renderSite(signedIn, <HomeView newJobs={[]} />);
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: label }).getAttribute('href')).toBe(destination);
+  });
+
+  it('AIV-P2-193: the header draws the bell it is given, with how many need the candidate', () => {
+    renderSite(true);
+    const bell = header().getByRole('link', { name: 'Notifications, 2 new' });
+    expect(bell.getAttribute('href')).toBe('/candidates/me/notifications');
+    expect(bell.textContent).toBe('Notifications2');
   });
 
   it('Scenario: Signed-out candidate: Jobs, Sign in and Create account, and no account menu', () => {
@@ -72,6 +81,7 @@ describe('CandidateSite', () => {
       'How it works',
       'FAQs',
       'For recruiters',
+      'Notifications2',
     ]);
     expect(nav.getByRole('link', { name: 'My applications' })).toHaveProperty('pathname', '/candidates/me');
     expect(screen.queryByRole('link', { name: 'Create free account' })).toBeNull();

@@ -39,7 +39,12 @@ import {
   startWorkspaceSubscription,
   assignSupportRequest,
   createSupportRequestFor,
+  answerSupportProblem,
+  fixSupportProblem,
+  groupSupportRequest,
+  openSupportProblem,
   supportOpenCount,
+  supportProblem,
   supportQueue,
   supportRequest,
   supportSavedAnswers,
@@ -90,6 +95,12 @@ const supportConsole = vi.hoisted(() => ({
   assignRequest: vi.fn(),
   createForCustomer: vi.fn(),
   getRequestAsTeam: vi.fn(),
+  getProblem: vi.fn(),
+  listProblems: vi.fn(),
+  openProblem: vi.fn(),
+  groupRequest: vi.fn(),
+  answerProblem: vi.fn(),
+  fixProblem: vi.fn(),
 }));
 vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
 const findUsersByEmails = vi.fn(async (emails: string[]) =>
@@ -393,6 +404,11 @@ describe('each operator role reaches only its own part of the console', () => {
     ['supportSavedAnswers', 'support.answer', () => m.supportSavedAnswers()],
     ['saveSupportAnswer', 'support.answer', () => m.saveSupportAnswer(any)],
     ['removeSupportAnswer', 'support.answer', () => m.removeSupportAnswer(DEMO)],
+    ['supportProblem', 'support.answer', () => m.supportProblem(DEMO)],
+    ['openSupportProblem', 'support.answer', () => m.openSupportProblem(any)],
+    ['groupSupportRequest', 'support.answer', () => m.groupSupportRequest(DEMO, DEMO)],
+    ['answerSupportProblem', 'support.answer', () => m.answerSupportProblem(DEMO, any)],
+    ['fixSupportProblem', 'support.answer', () => m.fixSupportProblem(DEMO)],
     ['listPlatformAudit', 'audit.read', () => m.listPlatformAudit({})],
     ['listFeatureMaster', 'plans.manage', () => m.listFeatureMaster()],
     ['addFeatureToMaster', 'plans.manage', () => m.addFeatureToMaster(any, 'r')],
@@ -1133,10 +1149,13 @@ describe('support', () => {
     });
     supportConsole.openCounts.mockResolvedValue({ [PIA]: 2 });
     supportConsole.todayFigures.mockResolvedValue({});
+    supportConsole.listProblems.mockResolvedValue([]);
   });
 
   // SAFETY: mutation check: removed `await platformOperator(…)` from supportQueue, assignSupportRequest,
   // createSupportRequestFor, supportOpenCount, supportRequest, supportWorkspaces and supportSavedAnswers in turn -> this test failed each time
+  // SAFETY: mutation check: removed `await platformOperator(…)` from supportProblem, openSupportProblem,
+  // groupSupportRequest, answerSupportProblem and fixSupportProblem in turn -> this test failed each time
   it('a non-operator gets 403 and the contract is not called', async () => {
     session.mockResolvedValue(ALEX);
     for (const act of [
@@ -1156,6 +1175,11 @@ describe('support', () => {
       () => supportRequest(REQUEST),
       () => supportWorkspaces(),
       () => supportSavedAnswers(),
+      () => supportProblem(REQUEST),
+      () => openSupportProblem({ id: REQUEST, title: 'Synthetic', text: 'Synthetic.', subject: 'broken' }),
+      () => groupSupportRequest(REQUEST, REQUEST),
+      () => answerSupportProblem(REQUEST, { text: 'Synthetic.', requestIds: [REQUEST] }),
+      () => fixSupportProblem(REQUEST),
     ])
       await expect(act()).rejects.toThrow('403');
     for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();
@@ -1176,6 +1200,18 @@ describe('support', () => {
     ]);
     expect(queue.rows).toMatchObject([{ asker: 'Nadia Freelance', company: 'Demo Hiring Co', assigneeName: null }]);
     expect(JSON.stringify(queue)).not.toContain('@');
+  });
+
+  it('looks nobody up for a candidate’s question and shows only how their account id ends', async () => {
+    const { requests, ...rest } = await supportConsole.listRequests();
+    const question = { ...requests[0], workspaceId: null, askerUserId: null, candidate: { ending: '551' } };
+    supportConsole.listRequests.mockResolvedValue({ ...rest, requests: [question] });
+    getUser.mockClear();
+    expect((await supportQueue({ filter: 'all', page: 1 })).rows).toMatchObject([
+      { asker: null, company: null, candidate: '551' },
+    ]);
+    // Only the signed-in operator themselves.
+    expect(new Set(getUser.mock.calls.map(([id]) => id))).toEqual(new Set([PIA]));
   });
 
   // SAFETY: mutation check: removed the "@" check from memberName -> this test failed

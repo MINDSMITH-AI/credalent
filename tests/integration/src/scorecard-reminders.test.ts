@@ -113,6 +113,9 @@ beforeAll(async () => {
       sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${w1}, ${LINA}, 'recruiter', 'active')`,
     ),
   );
+  // The overdue email on its own: "One email at 09:00" (on by default) would leave it to the summary (AIV-P2-182).
+  await admin.execute(sql`insert into notifications.choice (workspace_id, user_id, app_off, email_off, quiet, digest,
+      updated_at) values (${w1}, ${LINA}, '{}', '{candidates,news}', true, false, now())`);
   ({ id: jobId } = await workspaces.withWorkspace({ userId: AYESHA }, w1, (ctx) =>
     createJobs(workspaces, audit, now).createJob(ctx, {
       title: 'Senior AI Engineer',

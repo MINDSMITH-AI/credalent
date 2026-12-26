@@ -43,9 +43,13 @@ export async function queueCalendarFile(
   if (!at) throw new Error('the interview has no time');
   const interviewer = await getIdentity().getUser(interview.interviewerUserId, scope);
   if (!interviewer) throw new Error('interviewer not found');
-  await email.notifications.queueEmail(
+  // As the interviewer chose (AIV-P2-182): in their quiet time it waits, unless the interview would come first.
+  await email.notifications.queueMemberEmail(
     { tx: scope.tx, workspaceId: scope.workspaceId },
+    interview.interviewerUserId,
     {
+      latest: at,
+      jobId: interview.jobId,
       template: 'interview-scheduled',
       to: interviewer.email,
       causedBy: slotId(interview, at),

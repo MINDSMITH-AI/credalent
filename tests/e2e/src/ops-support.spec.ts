@@ -9,7 +9,8 @@ import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, PIA, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-187, AIV-P2-188: an operator takes a member's request from the one list and answers it. The answer
-// reaches her bell and her request page.
+// reaches her bell and her request page. A known problem is answered through its preview, and marking it fixed reaches
+// the member who follows it (AIV-P2-189).
 
 const withDb = async <T>(work: (db: Db) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -25,6 +26,8 @@ test('Feature: One list of support requests: an operator takes a request and rep
   browser,
   baseURL,
 }) => {
+  // Two people and several screens in one journey: past the default 30 s on a cold server.
+  test.slow();
   const stamp = `${Date.now()}`;
   const company = `Gulf Talent Partners ${stamp}`;
   const title = `Cannot open any job ${stamp}`;
@@ -33,7 +36,10 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await signInOperator(page, PIA);
   // Pia writes the request for the customer, so the spec needs no member screen.
   const request = await withDb(async (db) => {
-    const team = createSupportConsole(db, createAudit(db), { isActiveMember: activeMemberAsSystem });
+    const team = createSupportConsole(db, createAudit(db), {
+      isActiveMember: activeMemberAsSystem,
+      onCandidateReply: async () => {},
+    });
     const operatorId = await syntheticUser(db, PIA);
     return team.createForCustomer(operatorId, {
       requestKey: crypto.randomUUID(),
@@ -63,6 +69,38 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await expect(page.getByRole('list', { name: 'Conversation' })).toContainText(answer);
   await expectAccessible(page);
 
+  // AIV-P2-189: the request joins a known problem, answered for everyone after a preview.
+  const problem = `Emails are slow ${stamp}`;
+  const known = `Synthetic: emails are slow this morning ${stamp}. We are on it.`;
+  await page.goto('/ops/support');
+  const create = page.getByRole('button', { name: 'New problem' });
+  await hydrated(create);
+  await create.click();
+  const form = page.getByRole('dialog', { name: 'New known problem' });
+  await form.getByRole('textbox', { name: 'Name the problem' }).fill(problem);
+  await form.getByRole('textbox', { name: 'What members read' }).fill(known);
+  await form.getByRole('button', { name: 'Open the problem' }).click();
+  await expect(page.getByText('The problem is open. Members see it on Help.')).toBeVisible();
+
+  await page.goto(`/ops/support/${request.id}`);
+  const choice = page.getByRole('combobox', { name: 'Choose a problem' });
+  await hydrated(choice);
+  await choice.click();
+  await page.getByRole('option', { name: problem }).click();
+  await page.getByRole('button', { name: 'Add to the problem' }).click();
+  await page.getByRole('link', { name: 'Answer all 1' }).click();
+  const all = `Synthetic: all on their way ${stamp}.`;
+  const box = page.getByRole('textbox', { name: 'Your answer' });
+  await hydrated(box);
+  await box.fill(all);
+  await page.getByRole('button', { name: 'Answer all 1' }).click();
+  const preview = page.getByRole('dialog', { name: 'Answer 1 request?' });
+  await expect(preview).toContainText(request.number);
+  await expect(preview).toContainText(all);
+  await expectAccessible(page);
+  await preview.getByRole('button', { name: 'Send to 1' }).click();
+  await expect(page.getByText('1 request answered.')).toBeVisible();
+
   // Layla hears of it in her bell, and reading it settles the bell (AIV-P2-186).
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const member = await context.newPage();
@@ -81,11 +119,30 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await quiet.click();
   await expect(panel).toContainText('Done');
 
+  // She follows the problem from Help, Pia marks it fixed, and the bell tells her once.
+  await member.goto('/app/help');
+  const follow = member.getByRole('button', { name: 'Tell me when it is fixed' });
+  await hydrated(follow);
+  await follow.click();
+  await expect(member.getByRole('button', { name: 'We will tell you' })).toBeVisible();
+  const fix = page.getByRole('button', { name: 'Mark as fixed' });
+  await fix.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Mark as fixed' }).click();
+  await expect(page.getByText('Fixed', { exact: true })).toBeVisible();
+  await member.reload();
+  await expect(member.getByText(known)).toHaveCount(0);
+  const told = member.getByRole('button', { name: /^Notifications/ });
+  await hydrated(told);
+  await told.click();
+  await expect(panel).toContainText('A problem you follow is fixed');
+
   // Only operators: anyone else is refused, and reads nothing.
   await context.clearCookies();
   await signIn(member, { email: `omar.agency.${stamp}@example.com` });
   const refused = await member.goto(`/ops/support/${request.id}`);
   expect(refused?.status()).toBe(403);
   await expect(member.getByText(title)).toHaveCount(0);
+  const problemPage = await member.goto(`/ops/support/problems/${crypto.randomUUID()}`);
+  expect(problemPage?.status()).toBe(403);
   await context.close();
 });
