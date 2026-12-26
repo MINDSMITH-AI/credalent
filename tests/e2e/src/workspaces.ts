@@ -289,3 +289,28 @@ export async function onOperatorTeam(email: string, role: OperatorRole) {
     await db.$client.end();
   }
 }
+
+export const THEO = 'theo.platform@example.com';
+
+/**
+ * Theo Platform, the second Owner, agrees to the oldest request waiting for a second person whose words match `what`
+ * (AIV-P2-200), in a browser context of his own: the home's "Agree", then the preview's.
+ */
+export async function secondPersonAgrees(browser: Browser, baseURL: string, what: RegExp | string) {
+  const context = await browser.newContext({ baseURL });
+  try {
+    const page = await context.newPage();
+    await signIn(page, { email: THEO });
+    await page.goto('/ops');
+    const escaped = typeof what === 'string' ? what.replaceAll(/[.*+?^${}()|[\]\\]/g, '\\$&') : what.source;
+    await page
+      .getByRole('button', { name: new RegExp(`^Agree: .*${escaped}`) })
+      .first()
+      .click();
+    const preview = page.getByRole('dialog', { name: /^Agree: / });
+    await preview.getByRole('button', { name: 'Agree', exact: true }).click();
+    await expect(preview).toBeHidden();
+  } finally {
+    await context.close();
+  }
+}

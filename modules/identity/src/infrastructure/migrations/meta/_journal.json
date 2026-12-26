@@ -57,6 +57,13 @@
       "when": 1797973774454,
       "tag": "0007_force_rls_api_key",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798292435734,
+      "tag": "0008_user_last_active",
+      "breakpoints": true
     }
   ]
 }

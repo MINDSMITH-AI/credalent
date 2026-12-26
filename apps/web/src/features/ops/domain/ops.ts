@@ -11,6 +11,7 @@ export const OPS_SECTIONS = [
   'master-data',
   'audit',
   'quality',
+  'team',
 ] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
@@ -25,6 +26,7 @@ const OPS_SECTION_PAGES: Record<
   | '/ops/moderation'
   | '/ops/audit'
   | '/ops/quality'
+  | '/ops/team'
 > = {
   workspaces: '/ops/workspaces',
   support: '/ops/support',
@@ -34,6 +36,7 @@ const OPS_SECTION_PAGES: Record<
   'master-data': '/ops/master-data',
   audit: '/ops/audit',
   quality: '/ops/quality',
+  team: '/ops/team',
 };
 
 /**
@@ -53,7 +56,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 
 /** The side menu's groups, as every operator artboard draws them (AIV-P2-221). Approvals is not drawn: it is about customers. */
 export const OPS_NAV_GROUPS = [
-  { id: 'platform', items: ['home', 'audit'] },
+  { id: 'platform', items: ['home', 'audit', 'team'] },
   { id: 'customers', items: ['workspaces', 'approvals'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation'] },
@@ -71,6 +74,7 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   'master-data': 'master_data.view',
   audit: 'audit.read',
   quality: 'quality.view',
+  team: 'team.manage',
   plans: 'plans.manage',
   features: 'plans.manage',
 };

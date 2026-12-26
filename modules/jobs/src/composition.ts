@@ -289,12 +289,15 @@ export function createCatalogueEditor(
     live: catalogueLive({
       inTransaction: (work) =>
         db.transaction((tx) =>
-          work({
-            ...draftStore(tx, audit),
-            ...publishStore(tx, audit),
-            lockCatalogue: async () =>
-              void (await tx.execute(sql`select pg_advisory_xact_lock(hashtext('jobs.catalogue'))`)),
-          }),
+          work(
+            {
+              ...draftStore(tx, audit),
+              ...publishStore(tx, audit),
+              lockCatalogue: async () =>
+                void (await tx.execute(sql`select pg_advisory_xact_lock(hashtext('jobs.catalogue'))`)),
+            },
+            tx,
+          ),
         ),
       now,
     }),

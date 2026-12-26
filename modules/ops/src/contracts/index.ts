@@ -1,11 +1,22 @@
 // The only public surface of @credalent/ops (ADR-002, ADR-012 point 9). No ranking module may import it (AGENTS.md 1.8).
-import type { AddOperatorInput, ChangeOperatorInput, RemoveOperatorInput } from '../application/operators.ts';
+import type { Tx } from '@credalent/db/client';
+import type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
+import type { ApprovalRequest } from '../domain/approvals.ts';
+import type {
+  AddOperatorInput,
+  ChangeOperatorInput,
+  RemoveOperatorInput,
+  TeamMember,
+} from '../application/operators.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
 export { OpsError } from '../domain/settings.ts';
 export type { OpsErrorCode } from '../domain/settings.ts';
 export type { SetApprovalRequiredInput } from '../application/settings.ts';
+export { ApprovalError } from '../domain/approvals.ts';
+export type { ApprovalErrorCode, ApprovalRequest } from '../domain/approvals.ts';
+export type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
 export { OperatorError } from '../domain/operators.ts';
 export type { OperatorErrorCode } from '../domain/operators.ts';
 export {
@@ -16,7 +27,12 @@ export {
   operatorMay,
 } from '../domain/permissions.ts';
 export type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
-export type { AddOperatorInput, ChangeOperatorInput, RemoveOperatorInput } from '../application/operators.ts';
+export type {
+  AddOperatorInput,
+  ChangeOperatorInput,
+  RemoveOperatorInput,
+  TeamMember,
+} from '../application/operators.ts';
 
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {
@@ -48,6 +64,12 @@ export interface OperatorTeamContract {
    * row, and gives a configured Owner their row. Answers whether they are an operator now. Audits nothing.
    */
   signedIn(input: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean>;
+  /**
+   * Everyone on the team for the team list (AIV-P2-201): role, pause, last day and when a second factor was last proven.
+   * A configured Owner is an Owner whatever their row says and is listed even before their first sign-in; their row
+   * shows only while the list names them. Holds employees' emails: for the roles that manage the team only.
+   */
+  list(): Promise<TeamMember[]>;
   /** Adds a person, audited `operator.added` last. Throws `OperatorError` (`already_on_team`, `owner_no_last_day`). */
   add(input: AddOperatorInput): Promise<string>;
   /**
@@ -57,4 +79,33 @@ export interface OperatorTeamContract {
   change(input: ChangeOperatorInput): Promise<void>;
   /** Removes a person, audited `operator.removed` last. Throws `OperatorError` (`not_found`, `configured_owner`, `two_owners`). */
   remove(input: RemoveOperatorInput): Promise<void>;
+}
+
+/**
+ * A second person's OK (AIV-P2-200, ADR-029 point 8): an action one operator may not do alone is asked for, and applied
+ * only when a different operator agrees. Callers check the platformOperator policy first.
+ */
+export interface ApprovalsContract {
+  /**
+   * Stores the request for exactly this action and input, open for 24 hours, audited `approval.asked` last. Changes
+   * nothing else. One request is open per action and input: asking again for a change that is already waiting stores
+   * nothing and answers with that request (`alreadyWaiting`), whoever asked for it.
+   */
+  ask(input: AskInput): Promise<{ id: string; alreadyWaiting: boolean }>;
+  /** The requests nobody has decided and that have not expired, oldest first. */
+  waiting(): Promise<ApprovalRequest[]>;
+  /**
+   * The agreement, on the transaction of the change it allows (`tx`), before that change's own writes: one guarded
+   * update marks the request agreed and used only while it is undecided, unexpired and for exactly `action` and `input`,
+   * then `approval.agreed` names the decider. Throws `ApprovalError`, so the caller's transaction rolls back and nothing
+   * changes: `same_person` (the asker), `role_refused` (the decider's role may not do the action now), `asker_gone`
+   * (the asker is paused, removed, past their last day, or their role no longer may), `not_usable` (unknown, expired,
+   * refused, already used, or for another action or input).
+   */
+  agree(tx: Tx, input: AgreeInput): Promise<void>;
+  /**
+   * Refuses a waiting request, audited `approval.refused` last. Throws `ApprovalError` as `agree` does, except
+   * `asker_gone`: a request whose asker has left can still be refused.
+   */
+  refuse(input: RefuseInput): Promise<void>;
 }

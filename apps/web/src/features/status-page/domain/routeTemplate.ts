@@ -91,6 +91,8 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'preview',
   'public',
   'quality',
+  'team',
+  'roles',
   'r',
   'ranking',
   'ready',

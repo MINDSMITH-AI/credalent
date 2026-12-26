@@ -17,6 +17,7 @@ const upsert = vi.fn();
 // AIV-P1-398: when the user's sessions were last revoked, and the active workspace's limits.
 const validAfter = vi.fn(async (_userId: string): Promise<Date | null> => null);
 const revokeSessions = vi.fn(async (_userId: string) => {});
+const markActive = vi.fn(async (_userId: string) => {});
 const limits = vi.hoisted(() =>
   vi.fn(async (_userId: string) => null as { idleHours: number; maxDays: number } | null),
 );
@@ -25,6 +26,7 @@ vi.mock('@credalent/identity/composition', () => ({
     upsertUserFromIdToken: upsert,
     sessionsValidAfter: (id: string) => validAfter(id),
     revokeSessions: (id: string) => revokeSessions(id),
+    markActive: (id: string) => markActive(id),
   }),
 }));
 vi.mock('./workspace', () => ({ sessionLimits: (id: string) => limits(id) }));
@@ -568,6 +570,49 @@ describe('session idle limit and revocation (AIV-P1-398)', () => {
     const idle = { ...signedIn, signedInAt: now - 3 * 60 * MIN, checkedAt: now - 61 * MIN, lastSeen: now - 61 * MIN };
     expect(await callbacks?.jwt?.({ token: idle } as never)).toBeNull();
     expect(limits).toHaveBeenCalledWith('user-1');
+  });
+
+  // AIV-P2-201: the session asks identity to record the person as active at most once every 5 minutes.
+  it('Scenario: Last active is written sparingly: a request 2 minutes after the last record writes nothing, one after 6 does', async () => {
+    const { callbacks } = authConfig(settings);
+    const now = Math.floor(Date.now() / 1000);
+    const token = { ...signedIn, signedInAt: now - 30 * MIN, checkedAt: now, lastSeen: now };
+    markActive.mockClear();
+    expect(await callbacks?.jwt?.({ token: { ...token, activeAt: now - 2 * MIN } } as never)).toMatchObject({
+      activeAt: now - 2 * MIN,
+    });
+    expect(markActive).not.toHaveBeenCalled();
+    expect(await callbacks?.jwt?.({ token: { ...token, activeAt: now - 6 * MIN } } as never)).toMatchObject({
+      activeAt: now,
+    });
+    expect(markActive).toHaveBeenCalledExactlyOnceWith('user-1');
+  });
+
+  // SAFETY: mutation check: awaited `markActive` in the jwt callback -> this test timed out (the session check hung)
+  it('a write that never answers, or fails, does not hold the session check or sign the person out', async () => {
+    const { callbacks } = authConfig(settings);
+    const now = Math.floor(Date.now() / 1000);
+    const token = { ...signedIn, signedInAt: now - 30 * MIN, checkedAt: now, lastSeen: now };
+    markActive.mockReturnValueOnce(new Promise(() => {}));
+    expect(await callbacks?.jwt?.({ token } as never)).toMatchObject({ sub: 'user-1', activeAt: now });
+    markActive.mockRejectedValueOnce(new Error('down'));
+    expect(await callbacks?.jwt?.({ token } as never)).toMatchObject({ sub: 'user-1', activeAt: now });
+  });
+
+  // SAFETY: mutation check: removed `side.workspaceLimits === true &&` from the jwt callback -> this test failed
+  it('the candidate side never records a person as active (ADR-009)', async () => {
+    const { callbacks } = authConfig(settings, false, {
+      cookie: '__Host-credalent-candidate',
+      flowCookies: 'credalent-flow-candidate',
+      basePath: '/api/candidate-auth',
+      signInPage: '/candidates/sign-in',
+    });
+    const now = Math.floor(Date.now() / 1000);
+    markActive.mockClear();
+    const next = await callbacks?.jwt?.({ token: { ...signedIn, signedInAt: now - 30 * MIN, lastSeen: now } } as never);
+    expect(next).toMatchObject({ sub: 'user-1' });
+    expect(next).not.toHaveProperty('activeAt');
+    expect(markActive).not.toHaveBeenCalled();
   });
 
   // AIV-P1-398: sign-in itself revokes nothing; only Sign out everywhere does.
