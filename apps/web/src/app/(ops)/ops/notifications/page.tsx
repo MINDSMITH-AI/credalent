@@ -21,7 +21,7 @@ const query = z.object({
 export default async function NotificationsSentPage({ searchParams }: PageProps<'/ops/notifications'>) {
   await platformOperator('news.write');
   const { filter, page } = query.parse(await searchParams);
-  const { rows, total, held, week, now } = await listMessages({ filter, page });
+  const { rows, total, held, stopped, week, now } = await listMessages({ filter, page });
   return (
     <MessagesClient
       view={{
@@ -35,6 +35,7 @@ export default async function NotificationsSentPage({ searchParams }: PageProps<
           pressed: week.counted ? week.pressed : null,
         },
         held,
+        stopped,
         // Named fields only: nothing but words and counts leaves (never who).
         rows: rows.map((b) => {
           const status = statusOf(b, now);

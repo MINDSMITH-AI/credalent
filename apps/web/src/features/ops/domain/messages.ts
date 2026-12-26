@@ -38,8 +38,9 @@ export type MessagesView = {
   total: number;
   /** `counted`: the people of the messages whose seen and pressed are summed (the small ones are left out). */
   week: { messages: number; sent: number; counted: number; seen: number | null; pressed: number | null };
-  /** A held message is waiting, on this page or another. */
+  /** A held message, on this page or another: one nobody was told yet, and one that stopped part way. */
   held: boolean;
+  stopped: boolean;
 };
 
 export const MESSAGE_FILTERS = ['all', 'live', 'planned', 'sent'] as const;

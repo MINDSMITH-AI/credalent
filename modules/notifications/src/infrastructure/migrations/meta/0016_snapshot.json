@@ -1,5 +1,5 @@
 {
-  "id": "1285b365-a028-40a7-a38c-72e4e94adad2",
+  "id": "e9520efc-74dc-4395-b895-de1cbbf16a3d",
   "prevId": "ba53fa7a-b5c3-4928-8555-2676ec9f5f45",
   "version": "7",
   "dialect": "postgresql",
@@ -121,6 +121,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "delivered_workspace_ids": {
+          "name": "delivered_workspace_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         },
         "sent_count": {
           "name": "sent_count",

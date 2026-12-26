@@ -18,6 +18,7 @@ CREATE TABLE "notifications"."broadcast" (
 	"ended_at" timestamp with time zone,
 	"held_at" timestamp with time zone,
 	"expected_count" integer NOT NULL,
+	"delivered_workspace_ids" uuid[] DEFAULT '{}' NOT NULL,
 	"sent_count" integer DEFAULT 0 NOT NULL,
 	"seen_count" integer DEFAULT 0 NOT NULL,
 	"pressed_count" integer DEFAULT 0 NOT NULL,

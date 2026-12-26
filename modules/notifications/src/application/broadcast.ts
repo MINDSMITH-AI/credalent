@@ -170,9 +170,12 @@ export function broadcastConsole(ports: {
         const found = await lockedMessage(tx, id);
         // SAFETY: mutation check: removed this refusal -> "a planned message can be changed until it goes, and only the new words are sent" failed
         if (!['planned', 'held'].includes(statusOf(found, now()))) throw new BroadcastError('not_planned');
+        // Held part way, some were told and read these words from this row (#1941).
+        // SAFETY: mutation check: removed this refusal -> "a message held part way cannot be changed ..." failed
+        if (found.sentCount > 0) throw new BroadcastError('not_planned');
         await tx
           .update(broadcast)
-          .set({ ...values, heldAt: null, startedAt: null })
+          .set({ ...values, heldAt: null, startedAt: null, deliveredWorkspaceIds: [] })
           .where(eq(broadcast.id, id));
         await audit.recordPlatform({ action: 'news.changed', ...entry(operatorId, id, values) }, tx);
       });
@@ -197,11 +200,25 @@ export function broadcastConsole(ports: {
       const at = now();
       const due = lte(broadcast.sendAt, at);
       const open = isNull(broadcast.endedAt);
+      // Held part way it has gone to some people: it is among the sent, and live while its banner shows.
+      const stoppedPartWay = and(isNotNull(broadcast.heldAt), gt(broadcast.sentCount, 0));
       const where = {
         all: undefined,
-        live: and(open, due, isNull(broadcast.heldAt), or(isNull(broadcast.finishedAt), eq(broadcast.kind, 'act_now'))),
-        planned: and(open, isNull(broadcast.startedAt), or(isNotNull(broadcast.heldAt), gt(broadcast.sendAt, at))),
-        sent: isNotNull(broadcast.finishedAt),
+        live: and(
+          open,
+          due,
+          or(
+            and(isNull(broadcast.heldAt), or(isNull(broadcast.finishedAt), eq(broadcast.kind, 'act_now'))),
+            and(stoppedPartWay, eq(broadcast.kind, 'act_now')),
+          ),
+        ),
+        planned: and(
+          open,
+          isNull(broadcast.startedAt),
+          eq(broadcast.sentCount, 0),
+          or(isNotNull(broadcast.heldAt), gt(broadcast.sendAt, at)),
+        ),
+        sent: or(isNotNull(broadcast.finishedAt), stoppedPartWay),
       }[filter];
       return inTx(async (tx) => {
         const [total] = await tx.select({ n: count() }).from(broadcast).where(where);
@@ -216,10 +233,18 @@ export function broadcastConsole(ports: {
           .limit(LIST_PAGE_SIZE);
         // Said on every page, wherever the held row is.
         const [held] = await tx
-          .select({ n: count() })
+          .select({
+            untold: sql<number>`count(*) filter (where ${eq(broadcast.sentCount, 0)})`.mapWith(Number),
+            partly: sql<number>`count(*) filter (where ${gt(broadcast.sentCount, 0)})`.mapWith(Number),
+          })
           .from(broadcast)
           .where(and(isNotNull(broadcast.heldAt), isNull(broadcast.endedAt)));
-        return { rows, total: total?.n ?? 0, held: (held?.n ?? 0) > 0 };
+        return {
+          rows,
+          total: total?.n ?? 0,
+          held: (held?.untold ?? 0) > 0,
+          stopped: (held?.partly ?? 0) > 0,
+        };
       });
     },
 
@@ -272,10 +297,16 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
       const [b] = await tx.select().from(broadcast).where(eq(broadcast.id, id)).for('update');
       // SAFETY: mutation check: removed this return -> "ending a message stops the rest of the fan-out ..." failed
       if (!b || b.endedAt) return false;
+      // SAFETY: mutation check: removed this return -> "a retry tells no later joiner of a workspace already told" failed
+      if (b.deliveredWorkspaceIds.includes(workspaceId)) return true;
+      const delivered = sql`array_append(${broadcast.deliveredWorkspaceIds}, ${workspaceId}::uuid)`;
       const members = await reads.members(tx, workspaceId, memberRoles(b.roles));
       // In one order, so two writers never wait on each other in a circle.
       const userIds = [...new Set(members.map((m) => m.userId))].toSorted();
-      if (!userIds.length) return true;
+      if (!userIds.length) {
+        await tx.update(broadcast).set({ deliveredWorkspaceIds: delivered }).where(eq(broadcast.id, id));
+        return true;
+      }
       // Counted again with who was really told: a workspace the first count could not read must not take it past 500.
       const [told] = await tx
         .select({ n: count() })
@@ -307,7 +338,7 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
       });
       await tx
         .update(broadcast)
-        .set({ sentCount: sql`${broadcast.sentCount} + ${sent}` })
+        .set({ sentCount: sql`${broadcast.sentCount} + ${sent}`, deliveredWorkspaceIds: delivered })
         .where(eq(broadcast.id, id));
       return true;
     });

@@ -22,7 +22,8 @@ export default async function NewMessagePage({ searchParams }: PageProps<'/ops/n
   const [facts, found] = await Promise.all([composeFacts(), id ? getMessage(id) : null]);
   if (id && !found) notFound();
   // A message that has gone cannot be edited: the server refuses it too.
-  if (edit && found && found.status !== 'planned' && found.status !== 'held') notFound();
+  const changeable = found?.status === 'planned' || (found?.status === 'held' && !found.sentCount);
+  if (edit && found && !changeable) notFound();
   const can = { mayActNow: facts.mayActNow, chooseWorkspaces: facts.names !== null };
   const form = found ? formFrom(found, edit ? 'edit' : 'from', can) : emptyForm;
   return <ComposeClient facts={facts} initial={form} editing={edit ?? null} />;

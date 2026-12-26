@@ -38,7 +38,7 @@ import {
   Tile,
 } from '@credalent/ui';
 import { Bell, Megaphone } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { needsSecondPerson, type ComposeFacts, type ComposeView } from '../domain/messages.ts';
 
 const PAGE = 10;
@@ -98,6 +98,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
   const { form, count, onChange } = view;
   const zone = zoneLabel('Asia/Dubai');
   const tooMany = needsSecondPerson(count);
+  const reasonId = useId();
   const roleCount = (role: MemberRole) => new Set(facts.workspaces.flatMap((w) => w[role])).size;
   const scopes = SCOPES.filter((s) => (s === 'chosen' ? facts.names : s === 'problem' ? facts.problems.length : true));
   const kinds = NOTIFICATION_KINDS.filter((k) => k !== 'act_now' || facts.mayActNow);
@@ -123,6 +124,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
                       : t('roleCount', { role: tm(`role.${role}`), count: roleCount(role) })
                   }
                   disabled={role === 'candidate' && !CANDIDATES_OPEN}
+                  aria-describedby={role === 'candidate' && !CANDIDATES_OPEN ? reasonId : undefined}
                   checked={form.roles.includes(role)}
                   onChange={(e) =>
                     onChange({
@@ -131,6 +133,11 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
                   }
                 />
               ))}
+              {!CANDIDATES_OPEN && (
+                <p id={reasonId} className="text-meta text-text-2">
+                  {t('candidatesReason')}
+                </p>
+              )}
             </fieldset>
             <Field label={t('workspaces')}>
               {(control) => (
@@ -333,7 +340,6 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
   );
 }
 
-/** What they will see: the bell, the banner for "act now", and the email where the kind has one. */
 /** The bell's own panel, drawn: the header with its count, the row's tile and "Now", and the button (not one here). */
 function BellPreview({ title, body, button }: { title: string; body: string; button: string }) {
   const t = useTranslations('ops.messages.compose');
@@ -366,6 +372,7 @@ function BellPreview({ title, body, button }: { title: string; body: string; but
   );
 }
 
+/** What they will see: the bell, the banner for "act now", and the email where the kind has one. */
 function Preview({ view }: { view: ComposeView }) {
   const t = useTranslations('ops.messages.compose');
   const { kind, title, body, button } = view.form;

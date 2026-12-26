@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -175,6 +175,7 @@ const list = (rows: MessageRowView[]): MessagesView => ({
   page: 1,
   total: rows.length,
   held: false,
+  stopped: false,
   week: { messages: 1, sent: 60, counted: 60, seen: 58, pressed: 4 },
 });
 
@@ -182,10 +183,44 @@ describe('the sent messages', () => {
   it('shows counts, and offers to end a live one', async () => {
     const actions = listActions();
     const { container } = show(<MessagesList view={list([row()])} actions={actions} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show details of New page' }));
     expect(screen.getAllByText(/58 of 60 saw it/).length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole('button', { name: /^End it: New page/ })[0] as HTMLElement);
     expect(actions.onEnd).toHaveBeenCalled();
     expect(await violations(container)).toEqual([]);
+  });
+
+  it('closed, a row is one line with no words of the message and no figures', () => {
+    show(<MessagesList view={list([row()])} actions={listActions()} />);
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('row')).toHaveLength(2);
+    expect(table.textContent).not.toContain('It moves on Sunday.');
+    expect(table.textContent).not.toContain('saw it');
+    expect(screen.getByRole('columnheader', { name: 'When (Gulf time)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show details of New page' }).getAttribute('aria-expanded')).toBe(
+      'false',
+    );
+  });
+
+  it('opened by its arrow, a row says only what the line does not, and closes again', () => {
+    show(<MessagesList view={list([row()])} actions={listActions()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show details of New page' }));
+    const table = screen.getByRole('table');
+    expect(table.textContent).toContain('It moves on Sunday.');
+    expect(table.textContent).toContain('58 of 60 saw it');
+    expect(table.textContent).toContain('Shown in:');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide details of New page' }));
+    expect(table.textContent).not.toContain('It moves on Sunday.');
+  });
+
+  it('a message held part way says how many were told and can only be ended', () => {
+    const part = row({ status: 'held', live: false, sent: 40, seen: 1, pressed: 0 });
+    show(<MessagesList view={{ ...list([part]), stopped: true }} actions={listActions()} />);
+    expect(screen.getByRole('table').textContent).toContain('40 told');
+    expect(screen.getByText(/End it, then use Send again/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /^Edit/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Send again/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'End it: New page' })).toBeTruthy();
   });
 
   it('asks before ending, and says a queued email cannot be recalled', () => {
@@ -215,7 +250,9 @@ describe('the sent messages', () => {
       />,
     );
     expect(screen.queryByText(/1 of 1/)).toBeNull();
-    expect(screen.getAllByText('Too few to show').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText('Too few to show')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Show details of New page' }));
+    expect(screen.getAllByText('Too few to show')).toHaveLength(3);
     expect(screen.getAllByRole('button', { name: /^End it: New page/ }).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /^End it: Old/ })).toBeNull();
     expect(screen.getAllByText('Ended').length).toBeGreaterThan(0);

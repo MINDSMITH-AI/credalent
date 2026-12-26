@@ -16,7 +16,11 @@ export function Checkbox({ label, className, ...props }: CheckboxProps) {
         className,
       )}
     >
-      <input type="checkbox" className="size-4.5 cursor-pointer accent-action disabled:cursor-not-allowed" {...props} />
+      <input
+        type="checkbox"
+        className="size-4.5 shrink-0 cursor-pointer accent-action disabled:cursor-not-allowed"
+        {...props}
+      />
       {label}
     </label>
   );

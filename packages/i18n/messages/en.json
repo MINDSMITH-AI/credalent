@@ -4484,16 +4484,15 @@
         "message": "Message",
         "kind": "Kind",
         "to": "To",
-        "when": "When",
-        "result": "Result",
-        "where": "Where",
-        "action": "Action"
+        "when": "When ({zone})",
+        "status": "Status",
+        "action": "Action",
+        "details": "Details"
       },
       "countsOnly": "Counts only. We never see who read it.",
       "empty": "No messages yet.",
       "noMatch": "No message here.",
       "people": "{count, plural, one {# person} other {# people}}",
-      "at": "{at, date, fullDate}, {at, time, clock} {zone}",
       "saw": "{seen} of {sent} saw it, {pressed} pressed the button",
       "notAvailable": "Not yet available",
       "status": {
@@ -4504,7 +4503,7 @@
         "ended": "Ended",
         "gave_up": "Gave up"
       },
-      "detail": "{body} Shown in: {where}. To: {to}. {scope}.",
+      "detail": "Shown in: {where}. To: {to}. {scope}.",
       "edit": "Edit",
       "again": "Send again",
       "end": "End it",
@@ -4514,7 +4513,7 @@
       "endConsequence": "The banner and every unread notification of it disappear. Anything not sent yet is not sent. An email already sent, or queued to go, cannot be recalled.",
       "figures": {
         "sent": "Sent this week",
-        "sentValue": "{people, plural, one {# person} other {# people}} in {messages, plural, one {# message} other {# messages}} by hand",
+        "sentValue": "{people, plural, one {# person} other {# people}}",
         "seen": "Seen",
         "action": "Led to action",
         "off": "Turned off",
@@ -4522,7 +4521,8 @@
         "notAvailable": "Not yet available",
         "percent": "{value, number, percent}",
         "tooFew": "Too few to show",
-        "smallLeftOut": "Seen and led to action count messages that reached 5 people or more."
+        "smallLeftOut": "Seen and led to action count messages that reached 5 people or more.",
+        "sentBy": "in {messages, plural, one {# message} other {# messages}} by hand"
       },
       "kind": {
         "good_to_know": "Good to know",
@@ -4609,10 +4609,11 @@
         "cancel": "Cancel",
         "confirmNow": "Send this now?",
         "confirmLater": "Plan this for {at, date, fullDate}, {at, time, clock} {zone}?",
-        "candidatesUnavailable": "{role}: not available yet. A send to them cannot be counted or agreed by a second person until that is built.",
+        "candidatesUnavailable": "{role}: not available yet",
         "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
         "emailReason": "You get this because you use Credalent. Change what we send you.",
-        "brand": "Credalent"
+        "brand": "Credalent",
+        "candidatesReason": "A send to candidates cannot be counted or agreed by a second person until that is built."
       },
       "rules": {
         "title": "Automatic notifications",
@@ -4743,7 +4744,15 @@
         "good_to_know": "Waits until they look.",
         "needs_you": "Email at 09:00 if not seen.",
         "act_now": "Also in quiet time. Use it rarely."
-      }
+      },
+      "editNamed": "Edit: {title}",
+      "againNamed": "Send again: {title}",
+      "showDetails": "Show details",
+      "hideDetails": "Hide details",
+      "showDetailsOf": "Show details of {title}",
+      "hideDetailsOf": "Hide details of {title}",
+      "told": "{count, plural, one {# told} other {# told}}",
+      "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then use Send again."
     }
   },
   "branding": {

@@ -309,6 +309,8 @@ export const broadcast = notifications.table(
     heldAt: timestamp('held_at', tz),
     /** How many people it was for when it was confirmed, then counts only of what happened. Never who. */
     expectedCount: integer('expected_count').notNull(),
+    /** The workspaces already told: not visited again when another one is retried, so a later joiner gets nothing. */
+    deliveredWorkspaceIds: uuid('delivered_workspace_ids').array().notNull().default([]),
     sentCount: integer('sent_count').notNull().default(0),
     seenCount: integer('seen_count').notNull().default(0),
     pressedCount: integer('pressed_count').notNull().default(0),

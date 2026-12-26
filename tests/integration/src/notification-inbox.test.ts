@@ -1706,6 +1706,40 @@ describe('operator messages', () => {
     }
   });
 
+  // SAFETY: mutation check: removed the `sentCount > 0` refusal in change -> this test failed
+  it('a message held part way cannot be changed, and is listed among the sent', async () => {
+    const id = await operator().messages.create(PIA, message());
+    await admin.execute(sql`update notifications.broadcast set held_at = ${clock.toISOString()}, sent_count = 2
+      where id = ${id}`);
+    await expect(operator().messages.change(PIA, id, message({ title: 'Other words' }))).rejects.toThrow('not_planned');
+    expect((await operator().messages.get(id))?.title).toBe('Interviews move to a new page');
+    const planned = await operator().messages.list({ filter: 'planned' });
+    const sent = await operator().messages.list({ filter: 'sent' });
+    expect([planned.total, sent.total, sent.stopped, sent.held]).toEqual([0, 1, true, false]);
+  });
+
+  // SAFETY: mutation check: removed the delivered-workspace return in deliver -> this test failed
+  it('a retry tells no later joiner of a workspace already told', async () => {
+    const id = await operator().messages.create(PIA, message());
+    const reads = messageReads();
+    await fanOut({
+      ...reads,
+      members: (async (tx, workspaceId, roles) => {
+        if (workspaceId === other) throw new Error('Synthetic failure');
+        return reads.members(tx, workspaceId, roles);
+      }) as typeof reads.members,
+    });
+    const joiner = '0190d4a2-0000-7000-8000-0000000017a8';
+    await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+      values (${ws}, ${joiner}, 'recruiter', 'active')`);
+    try {
+      expect(await fanOut()).toEqual({ sent: 1, failed: 0 });
+      expect((await operator().messages.get(id))?.sentCount).toBe(people);
+    } finally {
+      await admin.execute(sql`delete from workspaces.member where user_id = ${joiner}`);
+    }
+  });
+
   // SAFETY: mutation check: removed the give-up update -> this test failed
   it('a message unfinished for 90 days is given up, never sent again, and only then forgets who was told', async () => {
     const id = await operator().messages.create(PIA, message());
