@@ -457,6 +457,31 @@ describe('The list a member reads and writes', () => {
     });
   });
 
+  // AIV-P2-181. SAFETY: mutation check: dropped the userId condition from the paged read (`visible`) -> this test failed
+  it('pages are stable, 10 at a time, and hold only my own rows', async () => {
+    // Stored at one instant, so only the tie-break orders them.
+    for (let i = 0; i < 23; i++) await store(LAYLA, `support:${i}`);
+    for (let i = 0; i < 5; i++) await store(AYESHA, `support:${i}`);
+    const read = () =>
+      as(LAYLA, async (ctx) => {
+        const pages = [];
+        for (const page of [1, 2, 3]) pages.push(await feed.list(ctx, { page }));
+        return pages;
+      });
+    const pages = await read();
+    expect(pages.map((p) => [p.total, p.rows.length])).toEqual([
+      [23, 10],
+      [23, 10],
+      [23, 3],
+    ]);
+    const ids = pages.flatMap((p) => p.rows.map((r) => r.id));
+    const mine = await admin.execute<{ id: string }>(
+      sql`select id from notifications.notification where user_id = ${LAYLA}`,
+    );
+    expect(ids.toSorted()).toEqual(mine.map((r) => r.id).toSorted());
+    expect((await read()).flatMap((p) => p.rows.map((r) => r.id))).toEqual(ids);
+  });
+
   it('undo after something new in the group joins the two', async () => {
     await store(LAYLA, 'support:a');
     const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';
@@ -466,6 +491,8 @@ describe('The list a member reads and writes', () => {
     expect((await as(LAYLA, (ctx) => feed.list(ctx))).rows).toMatchObject([{ count: 2 }]);
   });
 
+  // AIV-P2-180, the 403. SAFETY: mutation check: dropped the userId condition from the row a write finds
+  // (`store.find`, the clear action's recipient filter) -> this test failed
   it("a crafted write to another member's row is refused and changes nothing", async () => {
     await store(LAYLA, 'support:a');
     const id = (await as(LAYLA, (ctx) => feed.list(ctx))).rows[0]?.id ?? '';

@@ -153,6 +153,25 @@ async function addCvs(workspaceId: string, userId: string, jobId: string) {
   }
 }
 
+/** Maria answers her request, and the worker's notification is written as its handler writes it: no worker runs here. */
+async function answerAndNotify(workspaceId: string, userId: string, jobId: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    await withWorkspace(db, workspaceId, async (tx) => {
+      const [request] = await tx.execute<{ candidate_id: string }>(
+        sql`update evidence.request set status = 'answered' where job_id = ${jobId} and status <> 'draft'
+          returning candidate_id`,
+      );
+      await tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject, group_key,
+          count, job_id, candidate_id, created_at, updated_at)
+        values (gen_random_uuid(), ${workspaceId}, ${userId}, 'needs_you', 'proof_answered',
+          ${`proof_answered:${jobId}`}, 1, ${jobId}, ${request?.candidate_id ?? null}, now(), now())`);
+    });
+  } finally {
+    await db.$client.end();
+  }
+}
+
 const table = (page: Page) => page.getByRole('table', { name: t('ranking.caption') });
 const row = (page: Page, name: string) => table(page).getByRole('row').filter({ hasText: name });
 const preview = (page: Page) => page.getByRole('dialog', { name: /^Preview: / });
@@ -185,7 +204,8 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await expect(page).toHaveURL(/\/app$/);
   // AIV-P1-266: a new workspace's desk greets her, needs nothing from her yet and leads with Add a job.
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
-  await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
+  // Scoped to the content: while the desk streams in, React holds a hidden second copy outside it.
+  await expect(page.locator('#content').getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
 
   // Add a job: the fake model drafts its competencies, then Job saved.
   await page.goto('/app/jobs/new');
@@ -397,6 +417,25 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await expect(shortlist).toBeVisible();
   // AIV-P1-551: the client's report, one row per person; "Review" opens their details.
   await expect(shortlist.getByRole('button', { name: `Review ${ASSESSED[0]}` })).toBeVisible();
+
+  // AIV-P2-180, AIV-P2-181: Maria's answer shows on the bell, its button opens her profile, and the page lists it.
+  await answerAndNotify(workspaceId, creatorUserId, jobId);
+  await page.goto('/app');
+  const bell = page.getByRole('button', { name: 'Notifications, 1 thing needs you' });
+  await hydrated(bell);
+  const panel = page.getByRole('dialog', { name: t('bell.title') });
+  await press(bell, () => expect(panel).toBeVisible({ timeout: 1000 }));
+  const answer = panel.getByRole('listitem').filter({ hasText: `${ASSESSED[2]} sent evidence` });
+  await expect(answer).toBeVisible();
+  await expectAccessible(page);
+  await answer.getByRole('link', { name: 'See it' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: ASSESSED[2], exact: true })).toBeVisible();
+  await press(bell, () => expect(panel).toBeVisible({ timeout: 1000 }));
+  await panel.getByRole('link', { name: t('bell.seeAll') }).click();
+  await expect(page).toHaveURL(/\/app\/notifications$/);
+  await expect(page.getByRole('heading', { level: 1, name: t('bell.title') })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: `${ASSESSED[2]} sent evidence` })).toBeVisible();
+  await expectAccessible(page);
 
   // Stored: both decisions, each recorded by her, and one email in all, the evidence request she sent.
   // SAFETY: mutation check: queueDecisionEmail emailing the approver of a draft never sent -> this test failed (a "rubric-approved" email beside the request)

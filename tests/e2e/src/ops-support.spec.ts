@@ -1,15 +1,15 @@
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db/client';
-import { createSupport, createSupportConsole } from '@credalent/support/composition';
-import { activeMemberAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
+import { createSupportConsole } from '@credalent/support/composition';
+import { activeMemberAsSystem } from '@credalent/workspaces/composition';
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, PIA, syntheticUser } from './workspaces.ts';
 
-// AIV-P2-187, AIV-P2-188: an operator takes a member's request from the one list and answers it. The member's own
-// screens are AIV-P2-184's journey, so the request is made and read back through the module's contracts.
+// AIV-P2-187, AIV-P2-188: an operator takes a member's request from the one list and answers it. The answer
+// reaches her bell and her request page.
 
 const withDb = async <T>(work: (db: Db) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -63,20 +63,26 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await expect(page.getByRole('list', { name: 'Conversation' })).toContainText(answer);
   await expectAccessible(page);
 
-  // Layla sees it: the reply is in what her own read returns, and the request is being worked on.
-  const seen = await withDb(async (db) => {
-    const audit = createAudit(db);
-    const workspaces = createWorkspaces(db, audit);
-    return workspaces.withWorkspace({ userId: creatorUserId }, workspaceId, (ctx) =>
-      createSupport(workspaces, audit).get(ctx, request.id),
-    );
-  });
-  expect(seen.request.status).toBe('working');
-  expect(seen.messages.map((m) => m.text)).toContain(answer);
-
-  // Only operators: anyone else is refused, and reads nothing.
+  // Layla hears of it in her bell, and reading it settles the bell (AIV-P2-186).
   const context = await browser.newContext({ baseURL: baseURL ?? '' });
   const member = await context.newPage();
+  await signIn(member, { email: `layla.support.${stamp}@example.com` });
+  const bell = member.getByRole('button', { name: 'Notifications, 1 thing needs you' });
+  await hydrated(bell);
+  const panel = member.getByRole('dialog', { name: 'Notifications' });
+  await bell.click();
+  await expect(panel).toContainText('Support replied to you');
+  await panel.getByRole('link', { name: /Read it/ }).click();
+  await expect(member).toHaveURL(`/app/help/${request.id}`);
+  await expect(member.locator('#content')).toContainText(answer);
+  await member.reload();
+  const quiet = member.getByRole('button', { name: 'Notifications', exact: true });
+  await hydrated(quiet);
+  await quiet.click();
+  await expect(panel).toContainText('Done');
+
+  // Only operators: anyone else is refused, and reads nothing.
+  await context.clearCookies();
   await signIn(member, { email: `omar.agency.${stamp}@example.com` });
   const refused = await member.goto(`/ops/support/${request.id}`);
   expect(refused?.status()).toBe(403);
