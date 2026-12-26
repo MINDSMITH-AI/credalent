@@ -24,6 +24,17 @@ export const activeRole = (operator: Pick<Operator, 'role' | 'paused' | 'lastDay
   operator.paused || (operator.lastDay !== null && utcDay(now) > operator.lastDay) ? null : operator.role;
 
 /**
+ * The role the row's person holds at `now`, as `roleOf` answers it: nobody without a configured list, an Owner while the
+ * list names them, nothing from a configured Owner's left-over row, else the row's role unless paused or ended.
+ */
+export const teamRole = (
+  row: Pick<Operator, 'email' | 'role' | 'paused' | 'lastDay' | 'fromConfig'>,
+  configured: ReadonlySet<string>,
+  now: Date,
+): OperatorRole | null =>
+  configured.size === 0 ? null : configured.has(row.email) ? 'owner' : row.fromConfig ? null : activeRole(row, now);
+
+/**
  * Whether the row counts towards the two Owners: an Owner added to the team who is not paused (an Owner has no last
  * day). A configured Owner's own row does not: the configuration counts them, and only while it lists them.
  */

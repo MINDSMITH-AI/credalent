@@ -1,5 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, type Operator } from '../domain/operators.ts';
+import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, teamRole, type Operator } from '../domain/operators.ts';
 import { operatorMay, type OperatorAction, type OperatorRole } from '../domain/permissions.ts';
 
 /** The operator table and the platform audit write, in one transaction. */
@@ -68,8 +68,7 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
   /** The one rule of who holds which role now; the caller has checked that the configured list is not empty. */
   const roleNow = (email: string, row: Operator | null): OperatorRole | null => {
     if (configuredOwners().has(email)) return 'owner';
-    // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
-    return row && !row.fromConfig ? activeRole(row, now()) : null;
+    return row && teamRole(row, configuredOwners(), now());
   };
 
   return {

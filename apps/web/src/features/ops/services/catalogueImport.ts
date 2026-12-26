@@ -81,6 +81,7 @@ export async function confirmImportAction(form: FormData): Promise<ImportResult>
   try {
     const changes = await importCatalogue({ version, reason: reason.data, file: read.file });
     revalidatePath('/ops/master-data', 'layout');
+    if (changes === 'waiting') return { ok: true, waiting: true };
     return { ok: true, version: version + 1, counts: importCounts(changes) };
   } catch (error) {
     return refusal(error);

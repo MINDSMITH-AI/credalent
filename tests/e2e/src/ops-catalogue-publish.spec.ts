@@ -1,12 +1,15 @@
 import { readFile } from 'node:fs/promises';
 import { createDb } from '@credalent/db/client';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
 import { describeJob, expectAccessible } from './gallery.ts';
 import { choose } from './choose.ts';
+import { secondPersonAgrees } from './workspaces.ts';
 
+// AIV-P2-200 (ADR-029 point 8): publishing master data needs a second person, so each of Pia's saves below is live
+// only once Theo Platform agreed to it on the console home (`agreed`).
 // AIV-P2-136 J0: a master data save is live at once: Pia Platform adds, edits and deletes, Mira's Add a job follows,
 // and each save is a version in the history. Every save is permanent and recruiter specs read these lists, so this is
 // its own project (playwright.config.ts): after the gallery locally; in CI in the publish-unconfigured shard, whose
@@ -36,6 +39,12 @@ const find = async (page: Page, text: string) => {
   await page.getByRole('searchbox', { name: 'Search' }).fill(text);
   return row(page, text);
 };
+/** Theo agrees to the master data save Pia just asked for; her page then shows it live. */
+const agreed = async (browser: Browser, baseURL: string | undefined, page: Page) => {
+  await secondPersonAgrees(browser, baseURL ?? '', /Publish master data/);
+  await page.reload();
+};
+
 /** Change state… sits in the row's ⋯ menu (AIV-P1-683). */
 const changeState = async (page: Page, name: string) => {
   await page.getByRole('button', { name: `More actions for ${name}` }).click();
@@ -53,7 +62,7 @@ const finish = async () => {
   }
 };
 
-test('Scenarios: add, edit and delete are live at once, and recruiters follow', async ({ page }) => {
+test('Scenarios: add, edit and delete are live at once, and recruiters follow', async ({ page, browser, baseURL }) => {
   // One journey through an operator and a recruiter, in one test so a retry never splits it: longer than the default.
   test.setTimeout(120_000);
   await signInOperator(page, 'pia.platform@example.com');
@@ -68,6 +77,9 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
+  // Not live yet: every master data page says a change waits for a second person.
+  await expect(page.getByRole('status').filter({ hasText: 'waiting for a second person' })).toBeVisible();
+  await agreed(browser, baseURL, page);
   await expect(await find(page, added)).toContainText('Live');
 
   // AIV-P1-568: a record is a page form: its key is fixed once saved; the reason goes with the version.
@@ -77,6 +89,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
+  await agreed(browser, baseURL, page);
   await expect(await find(page, `${added} and insurtech`)).toBeVisible();
 
   // AIV-P1-568, one journey step: edit a competency, see "Unsaved changes", be asked before leaving, then publish.
@@ -94,6 +107,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
+  await agreed(browser, baseURL, page);
 
   // AIV-P1-555: a definition moves through its lifecycle with a reason. Deprecated stays offered, with a warning.
   await page.goto('/ops/master-data/industry-packs/payments_fintech');
@@ -106,6 +120,8 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await state.getByLabel('Reason').fill('Replaced by a clearer definition');
     await state.getByRole('button', { name: 'Change state' }).click();
     await expect(state).toBeHidden();
+    await agreed(browser, baseURL, page);
+    await find(page, IDEMPOTENT);
   }
   await expect(row(page, IDEMPOTENT)).toContainText('Deprecated');
 
@@ -121,6 +137,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await archive.getByLabel('Reason').fill('Replaced by a clearer definition');
     await archive.getByRole('button', { name: 'Change state' }).click();
     await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
+    await agreed(browser, baseURL, page);
   }
   await expect(await find(page, LEDGER)).toContainText('Archived');
   await expect(row(page, LEDGER).getByRole('button')).toHaveCount(0);
@@ -169,7 +186,11 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
 
 // AIV-P1-558: the skills catalogue. A skill the assistant proposed from a job description waits in the review queue; an
 // operator approves it with a reason, and it appears in the Skills library as a live skill. Nothing proposed is a skill before.
-test('Scenario: An operator approves a proposed skill and sees it in the library', async ({ page }) => {
+test('Scenario: An operator approves a proposed skill and sees it in the library', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   test.setTimeout(90_000);
   const id = Date.now().toString(36);
   const name = `Reranker fine-tuning ${id}`;
@@ -209,6 +230,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
   // The queue is empty of it, and the library lists it live with its alias.
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
+  await agreed(browser, baseURL, page);
   await expect(page.getByText(name)).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
   // The search finds it by its alias too.
@@ -218,7 +240,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
 
 // AIV-P1-683: a competency is defined once with its five levels, then a job type takes it as a default competency with
 // weights that total 100, and both are live at once. Keys of their own per attempt, so a retry meets nothing of the first.
-test('Scenario: An operator creates a competency and a job type that takes it', async ({ page }) => {
+test('Scenario: An operator creates a competency and a job type that takes it', async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
   const id = Date.now().toString(36);
   const competency = `Claims automation ${id}`;
@@ -244,6 +266,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.getByLabel('Reason for this version').fill('A competency for claims jobs');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
+  await agreed(browser, baseURL, page);
   await expect(await find(page, competency)).toContainText('Live');
 
   await page.goto('/ops/master-data/job-types/new');
@@ -260,6 +283,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.getByLabel('Reason for this version').fill('A job type for claims work');
   await page.getByRole('button', { name: 'Publish version' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
+  await agreed(browser, baseURL, page);
   await expect(await find(page, `Claims engineering ${id}`)).toContainText('Live');
 
   // The competency page now names the job type that uses it.
@@ -271,7 +295,11 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
 // AIV-P1-567: export, then import the same file with one definition added. Needs the browser (a download and a file
 // upload), the server and the database together (axe on the preview is ImportClient.test.tsx: this spec has its one); the rules of an import (all or nothing, nothing saved by a preview,
 // operators only) are tests/integration catalogue-import.test.ts and the action tests. A key of its own per attempt.
-test('Scenario: An operator exports the catalogue, imports the file with one change and confirms', async ({ page }) => {
+test('Scenario: An operator exports the catalogue, imports the file with one change and confirms', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
   const id = Date.now().toString(36);
   await signInOperator(page, 'pia.platform@example.com');
   await page.goto('/ops/master-data');
@@ -299,9 +327,9 @@ test('Scenario: An operator exports the catalogue, imports the file with one cha
 
   await page.getByLabel('Reason for this version').fill('Sync from test');
   await page.getByRole('button', { name: 'Import' }).click();
-  await expect(
-    page.getByText(`Imported as version ${file.version + 1}: 1 added, 0 changed, 0 archived.`),
-  ).toBeVisible();
+  // Nothing is imported until a second person agrees (AIV-P2-200).
+  await expect(page.getByText(/^Waiting for a second person\. Nothing is imported/)).toBeVisible();
+  await secondPersonAgrees(browser, baseURL ?? '', 'Publish master data: an imported file');
   // Stored: the family is in the new version, published (the audit entry is the integration test's).
   const db = createDb(databaseUrl, { max: 1 });
   try {

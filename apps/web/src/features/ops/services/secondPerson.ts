@@ -1,0 +1,43 @@
+'use server';
+
+import { ApprovalError } from '@credalent/ops';
+import { log } from '@credalent/observability';
+import { revalidatePath } from 'next/cache';
+import { forbidden, unstable_rethrow } from 'next/navigation';
+import { agreeRequest, platformOperator, refuseRequest } from '@/server/operator';
+import { decideRequestSchema, type DecideResult } from '../domain/secondPerson.ts';
+
+// "Agree" and "Refuse" on a request waiting for a second person (AIV-P2-200, ADR-029 point 8). The person who asked, and
+// a role that may not do the request's action, get a 403 and nothing changes; a request that can no longer be used, or a
+// change its own rules refuse, comes back as a value so the preview can say that nothing changed.
+
+async function decide(input: unknown, decision: (requestId: string) => Promise<void>): Promise<DecideResult> {
+  const { requestId } = decideRequestSchema.parse(input);
+  try {
+    await decision(requestId);
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof ApprovalError) {
+      if (error.code === 'same_person' || error.code === 'role_refused') forbidden();
+      return { ok: false, error: error.code };
+    }
+    // The name only: an error can quote the request's input (AGENTS.md 1.2).
+    log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'agreed change refused');
+    return { ok: false, error: 'failed' };
+  }
+  // 'layout': the home lists the request, and the page of what it changed shows the change.
+  revalidatePath('/ops', 'layout');
+  return { ok: true };
+}
+
+/** "Agree": applies exactly what was asked, once, as the person who asked, with both people in the audit log. */
+export async function agreeRequestAction(input: unknown): Promise<DecideResult> {
+  await platformOperator('console.open');
+  return decide(input, agreeRequest);
+}
+
+/** "Refuse": nothing changes and the request can no longer be agreed. */
+export async function refuseRequestAction(input: unknown): Promise<DecideResult> {
+  await platformOperator('console.open');
+  return decide(input, refuseRequest);
+}

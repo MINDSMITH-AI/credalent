@@ -1,3 +1,4 @@
+import type { Tx } from '@credalent/db';
 import { CatalogueError } from '../domain/catalogue-draft.ts';
 import { catalogueDiff, diffCounts } from '../domain/catalogue-diff.ts';
 import { catalogueEditor, type DraftStore } from './catalogue-editor.ts';
@@ -20,8 +21,12 @@ export type LiveStore = DraftStore &
   };
 
 type Editor = ReturnType<typeof catalogueEditor>;
-export type LiveEditor = Pick<
-  Editor,
+/** Runs in the save's transaction, before its writes: another module's own guard on it (AIV-P2-200). Throwing refuses the save. */
+type Alongside = (tx: Tx) => Promise<void>;
+type Live<Save> = Save extends (operatorId: string, input: infer I) => Promise<infer R>
+  ? (operatorId: string, input: I, alongside?: Alongside) => Promise<R>
+  : never;
+type LiveSave =
   | 'saveDraftPack'
   | 'saveDraftCompetency'
   | 'saveDraftHint'
@@ -32,12 +37,13 @@ export type LiveEditor = Pick<
   | 'saveDraftSkill'
   | 'saveDraftPlatformCompetency'
   | 'addSkillAlias'
-  | 'setEntryState'
-> & {
+  | 'setEntryState';
+export type LiveEditor = { [K in LiveSave]: Live<Editor[K]> } & {
   /** Applies a catalogue file as one new version with the operator's reason (AIV-P1-567): all of it or none. */
   importCatalogue(
     operatorId: string,
     input: Omit<CatalogueImportInput, 'preview'>,
+    alongside?: Alongside,
   ): Promise<readonly CatalogueChange[]>;
   /** What `importCatalogue` would change, with nothing saved: the same saves, rolled back. */
   previewCatalogueImport(
@@ -51,16 +57,17 @@ export function catalogueLive({
   inTransaction,
   now,
 }: {
-  inTransaction<T>(work: (store: LiveStore) => Promise<T>): Promise<T>;
+  inTransaction<T>(work: (store: LiveStore, tx: Tx) => Promise<T>): Promise<T>;
   now: () => Date;
 }): LiveEditor {
   const live =
     <I extends { version: number; revision: number; reason?: string | undefined }, R>(
       save: (editor: Editor) => (operatorId: string, input: I) => Promise<R>,
     ) =>
-    (operatorId: string, input: I): Promise<R> =>
-      inTransaction(async (store) => {
+    (operatorId: string, input: I, alongside?: Alongside): Promise<R> =>
+      inTransaction(async (store, tx) => {
         await store.lockCatalogue();
+        await alongside?.(tx);
         // A draft left from before save went live: it was never published, so it is dropped.
         const leftover = await store.lockDraft();
         if (leftover) {
@@ -106,7 +113,7 @@ export function catalogueLive({
     (editor) => (operatorId: string, input: CatalogueImportInput) => applyCatalogueFile(editor, operatorId, input),
   );
   return {
-    importCatalogue: (operatorId, input) => importCatalogue(operatorId, input),
+    importCatalogue: (operatorId, input, alongside) => importCatalogue(operatorId, input, alongside),
     previewCatalogueImport: (operatorId, { version, file }) =>
       importCatalogue(operatorId, { version, revision: 0, file, reason: PREVIEW_REASON, preview: true }).catch(
         (error: unknown) => (error instanceof CatalogueImportPreview ? error.changes : Promise.reject(error)),

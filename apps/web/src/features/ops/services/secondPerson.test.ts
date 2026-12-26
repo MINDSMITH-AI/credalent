@@ -1,0 +1,77 @@
+import { ApprovalError } from '@credalent/ops';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { agreeRequestAction, refuseRequestAction } from './secondPerson.ts';
+
+// AIV-P2-200: the "Agree" and "Refuse" server actions, called directly. Synthetic opaque ids.
+const REQUEST = '0190d4a2-0000-7000-8000-0000000000e1';
+const operator = vi.fn(async (_action: string) => ({ userId: 'theo' }));
+const agreeRequest = vi.fn(async (_id: string) => {});
+const refuseRequest = vi.fn(async (_id: string) => {});
+const revalidatePath = vi.fn();
+
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
+vi.mock('next/navigation', () => ({
+  forbidden: () => {
+    throw new Error('NEXT_HTTP_ERROR_FALLBACK;403');
+  },
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith('NEXT_')) throw error;
+  },
+}));
+vi.mock('@credalent/observability', () => ({ log: { warn: vi.fn() } }));
+vi.mock('@/server/operator', () => ({
+  platformOperator: (action: string) => operator(action),
+  agreeRequest: (id: string) => agreeRequest(id),
+  refuseRequest: (id: string) => refuseRequest(id),
+}));
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('agreeRequestAction and refuseRequestAction (server actions)', () => {
+  it('agree applies the request by its id and reads the console again', async () => {
+    expect(await agreeRequestAction({ requestId: REQUEST })).toEqual({ ok: true });
+    expect(agreeRequest).toHaveBeenCalledWith(REQUEST);
+    expect(revalidatePath).toHaveBeenCalledWith('/ops', 'layout');
+  });
+
+  it('refuse sends the id on', async () => {
+    expect(await refuseRequestAction({ requestId: REQUEST })).toEqual({ ok: true });
+    expect(refuseRequest).toHaveBeenCalledWith(REQUEST);
+  });
+
+  it('an id that is not one is refused before anything is sent', async () => {
+    await expect(agreeRequestAction({ requestId: 'gulf' })).rejects.toThrow();
+    expect(agreeRequest).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed `forbidden()` for `same_person` and `role_refused` in decide -> this test failed
+  it.each(['same_person', 'role_refused'] as const)(
+    'Scenario: Never the same person / Only the right roles may agree: %s is a 403',
+    async (code) => {
+      agreeRequest.mockRejectedValue(new ApprovalError(code));
+      await expect(agreeRequestAction({ requestId: REQUEST })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['not_usable', 'asker_gone'] as const)(
+    'Scenario Outline: a request that cannot be used (%s) answers that nothing changed',
+    async (code) => {
+      agreeRequest.mockRejectedValue(new ApprovalError(code));
+      expect(await agreeRequestAction({ requestId: REQUEST })).toEqual({ ok: false, error: code });
+    },
+  );
+
+  it('the change itself refusing (the workspace was already suspended) answers "failed", with no detail', async () => {
+    agreeRequest.mockRejectedValue(new Error('status_conflict'));
+    expect(await agreeRequestAction({ requestId: REQUEST })).toEqual({ ok: false, error: 'failed' });
+  });
+
+  it('a non-operator gets 403 and nothing is sent', async () => {
+    operator.mockRejectedValue(new Error('NEXT_HTTP_ERROR_FALLBACK;403'));
+    await expect(agreeRequestAction({ requestId: REQUEST })).rejects.toThrow('403');
+    await expect(refuseRequestAction({ requestId: REQUEST })).rejects.toThrow('403');
+    expect(agreeRequest).not.toHaveBeenCalled();
+    expect(refuseRequest).not.toHaveBeenCalled();
+  });
+});

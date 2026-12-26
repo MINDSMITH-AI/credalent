@@ -37,7 +37,7 @@ export function StatusChange(view: StatusChangeView) {
         })}
       canConfirm={view.canConfirm}
       onConfirm={view.onConfirm}
-      done={view.done && t(`${view.done}.done`)}
+      done={view.done && (view.done === 'waiting' ? t('waiting') : t(`${view.done}.done`))}
     />
   );
 }

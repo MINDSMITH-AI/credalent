@@ -2196,6 +2196,59 @@
         "error": "We could not load master data. Try again."
       }
     },
+    "secondPerson": {
+      "title": "Waiting for a second person",
+      "empty": "Nothing is waiting for a second person.",
+      "error": "We could not load the requests. Try again.",
+      "retry": "Try again",
+      "columns": {
+        "what": "What will happen",
+        "askedBy": "Asked by",
+        "expires": "Open until",
+        "decision": "Decision"
+      },
+      "at": "{value, date, dayMonth}, {value, time, clock} {timeZone}",
+      "asked": "Asked",
+      "reason": "Reason",
+      "waiting": "Waiting for a second person",
+      "unknownPerson": "Someone no longer listed",
+      "unnamed": "one entry",
+      "agree": "Agree",
+      "refuse": "Refuse",
+      "agreeLabel": "Agree: {what}",
+      "refuseLabel": "Refuse: {what}",
+      "agreeTitle": "Agree: {what}?",
+      "refuseTitle": "Refuse: {what}?",
+      "agreeConsequence": "This happens now, in the name of the person who asked. Both of you are named in the audit log.",
+      "refuseConsequence": "Nothing changes. The person who asked can ask again.",
+      "pending": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "what": {
+        "suspend": "Suspend the workspace {subject}",
+        "reactivate": "Reactivate the workspace {subject}",
+        "approve": "Approve the workspace {subject}",
+        "reject": "Do not approve the workspace {subject}",
+        "pack": "Publish master data: industry kit {subject}",
+        "competency": "Publish master data: kit competency {subject}",
+        "jobType": "Publish master data: job type {subject}",
+        "family": "Publish master data: job family {subject}",
+        "roleFamily": "Publish master data: a job type moves to the family {subject}",
+        "skill": "Publish master data: skill {subject}",
+        "platformCompetency": "Publish master data: competency {subject}",
+        "skillAlias": "Publish master data: a proposed skill becomes another name for {subject}",
+        "entryState": "Publish master data: a state change of {subject}",
+        "import": "Publish master data: an imported file",
+        "unknown": "A change this page cannot describe"
+      },
+      "errors": {
+        "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
+        "not_usable": "This request can no longer be used: it expired, or someone already agreed to it or refused it. Nothing changed.",
+        "asker_gone": "The person who asked may no longer do this, so nothing changed. Refuse it, and someone else can ask again."
+      },
+      "masterData": "{count, plural, one {# master data change is} other {# master data changes are}} waiting for a second person and not live yet.",
+      "see": "See what is waiting"
+    },
     "nav": {
       "label": "Operations",
       "groups": {
@@ -2341,6 +2394,7 @@
         "cancel": "Cancel",
         "close": "Close",
         "failed": "That did not go through.",
+        "waiting": "Waiting for a second person. Nothing changes until another owner or admin agrees.",
         "approve": {
           "open": "Approve",
           "openLabel": "Approve {name}",
@@ -2498,7 +2552,8 @@
           "importing": "Importing…",
           "cancel": "Cancel",
           "another": "Import another file",
-          "done": "Imported as version {version}: {added, number} added, {edited, number} changed, {retired, number} archived."
+          "done": "Imported as version {version}: {added, number} added, {edited, number} changed, {retired, number} archived.",
+          "waiting": "Waiting for a second person. Nothing is imported until another person who may publish master data agrees."
         },
         "preview": {
           "title": "What {name} changes",
@@ -3287,6 +3342,7 @@
         "operatorRole": "Role",
         "operatorPaused": "Paused",
         "operatorLastDay": "Last day",
+        "operatorAction": "Action",
         "on": "On",
         "off": "Off",
         "count": "{count, number}",
@@ -3357,6 +3413,11 @@
           "request_grouped": "Support request put in a known problem",
           "problem_opened": "Opened a known problem",
           "problem_fixed": "Marked a known problem as fixed"
+        },
+        "approval": {
+          "asked": "Second person asked to agree",
+          "agreed": "Second person agreed",
+          "refused": "Second person refused"
         },
         "operator": {
           "added": "Person added to the platform team",

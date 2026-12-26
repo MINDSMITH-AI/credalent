@@ -95,7 +95,9 @@ export function CatalogueImport({
         {state.step === 'done' ? (
           <>
             <output className="text-body text-text">
-              {t('import.done', { version: state.result.version, ...state.result.counts })}
+              {'waiting' in state.result
+                ? t('import.waiting')
+                : t('import.done', { version: state.result.version, ...state.result.counts })}
             </output>
             <div>
               <Button onClick={onCancel}>{t('import.another')}</Button>

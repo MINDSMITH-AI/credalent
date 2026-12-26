@@ -22,9 +22,11 @@ const PREVIEW_BODY = 'Members can still read everything. New work, AI calls and 
 function Card({
   onConfirm,
   change = 'suspend',
+  done = null,
 }: {
   onConfirm: () => Promise<void>;
   change?: StatusChangeView['change'];
+  done?: StatusChangeView['done'];
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -40,7 +42,7 @@ function Card({
         needsReason={change !== 'approve'}
         canConfirm={change === 'approve' || reasonReady(reason)}
         onConfirm={onConfirm}
-        done={null}
+        done={done}
       />
     </IntlProvider>
   );
@@ -67,6 +69,15 @@ describe('Scenario: Suspending needs a reason and a confirmation', () => {
     render(<Card onConfirm={async () => {}} change="reactivate" />);
     await userEvent.click(screen.getByRole('button', { name: 'Reactivate Gulf Talent Partners' }));
     expect(screen.getByRole('dialog', { name: 'Reactivate Gulf Talent Partners?' })).toBeTruthy();
+  });
+});
+
+describe('Scenario: Ask, then agree (the person who asked)', () => {
+  it('Pia sees "Waiting for a second person", not "Workspace suspended." (AIV-P2-200)', () => {
+    render(<Card onConfirm={async () => {}} done="waiting" />);
+    expect(screen.getByRole('status').textContent).toBe(
+      'Waiting for a second person. Nothing changes until another owner or admin agrees.',
+    );
   });
 });
 

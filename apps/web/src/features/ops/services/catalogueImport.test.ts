@@ -73,6 +73,14 @@ describe('Feature: Import the platform catalogue', () => {
     expect(revalidatePath).toHaveBeenCalledWith('/ops/master-data', 'layout');
   });
 
+  it('an import that needs a second person answers that it waits, with no version or counts (AIV-P2-200)', async () => {
+    importCatalogue.mockResolvedValueOnce('waiting' as never);
+    expect(await confirmImportAction(form(FILE, { reason: REASON, version: '14' }))).toEqual({
+      ok: true,
+      waiting: true,
+    });
+  });
+
   it('asks for a reason of 10 to 500 characters before anything is sent', async () => {
     expect(await confirmImportAction(form(FILE, { reason: 'Too short', version: '14' }))).toEqual({
       ok: false,
