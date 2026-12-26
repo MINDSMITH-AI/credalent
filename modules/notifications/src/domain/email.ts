@@ -68,6 +68,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'role-family-request',
   'listing-moderated',
   'needs-you',
+  'question-answered',
 ]);
 
 /**
@@ -458,6 +459,10 @@ export const needsYouData = z.strictObject({
 });
 export type NeedsYouData = z.infer<typeof needsYouData>;
 
+/** A candidate's question was answered (AIV-P2-194): the link to their notifications and nothing else. */
+export const questionAnsweredData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
+export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -489,6 +494,7 @@ export const TEMPLATES = {
   'role-family-request': roleFamilyRequestData,
   'listing-moderated': listingModeratedData,
   'needs-you': needsYouData,
+  'question-answered': questionAnsweredData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

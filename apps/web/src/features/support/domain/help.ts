@@ -9,6 +9,7 @@ import {
   type Subject,
 } from '@credalent/support';
 import { z } from 'zod';
+import { routeTemplate } from '@/features/status-page/domain/errorSurface.ts';
 import { pagePath } from './page.ts';
 
 export { pagePath };
@@ -59,7 +60,8 @@ export function buildContext(seen: {
   const page = seen.page === null ? null : pagePath(seen.page);
   const jobId = page?.match(JOB_PATH)?.[1];
   return {
-    ...(page && { page }),
+    // The route only: a candidate's id in it would outlive their deletion (ADR-028 point 7).
+    ...(page && { page: routeTemplate(page) }),
     ...(jobId && { jobId }),
     browser: browserName(seen.userAgent),
     time: seen.now.toISOString(),
@@ -124,6 +126,24 @@ export type RequestDetail = {
   subject: Subject;
   stuck: Stuck;
   messages: MessageView[];
+};
+
+/** A known problem as a member reads it (AIV-P2-189). */
+export type KnownProblem = {
+  id: string;
+  title: string;
+  text: string;
+  subject: Subject;
+  startedAt: Date;
+  following: boolean;
+};
+
+/** "Tell me when it is fixed" and "Follow it". */
+export type FollowView = {
+  following: (problem: KnownProblem) => boolean;
+  pending: boolean;
+  failed: boolean;
+  onFollow: (problemId: string) => void;
 };
 
 /** "Ask for help" as its form draws it: the hook's view model (ADR-003). */

@@ -5,7 +5,7 @@ import { announceChange } from '../services/browser.ts';
 import * as actions from '../services/notificationActions.ts';
 
 /** The bell's and the page's writes. `reload` reads the open list again; the bell's number follows either way. */
-export function useNotificationActions(reload: () => unknown): NotificationActions {
+export function useNotificationActions(reload: () => unknown): NotificationActions & { reset(): void } {
   const [busy, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [clearedId, setClearedId] = useState<string | null>(null);
@@ -25,6 +25,11 @@ export function useNotificationActions(reload: () => unknown): NotificationActio
 
   return {
     busy,
+    /** The panel was opened again: what the last change said is over. */
+    reset() {
+      setFailed(false);
+      setClearedId(null);
+    },
     failed,
     cleared: clearedId !== null,
     onOpen: (id) => void actions.markNotificationSeen(id).then(announceChange, () => {}),

@@ -7,10 +7,19 @@ import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
 import { getSupport } from '@/server/support';
 import { inActiveWorkspace } from '@/server/workspace';
-import { helperName, requestIdSchema, standing, type RequestDetail, type RequestRow } from '../domain/help.ts';
+import {
+  helperName,
+  requestIdSchema,
+  standing,
+  type KnownProblem,
+  type RequestDetail,
+  type RequestRow,
+} from '../domain/help.ts';
+
+type RequestList = { rows: RequestRow[]; total: number; page: number; pageSize: number; admin: boolean };
 
 /** The member's own requests, an admin's the whole workspace's, 10 a page. */
-export async function loadRequests(page: number) {
+export async function loadRequests(page: number): Promise<RequestList | null> {
   const found = await inActiveWorkspace(async (ctx) => {
     const admin = ctx.role === 'admin';
     const list = await getSupport().list(ctx, { scope: admin ? 'workspace' : 'mine', page });
@@ -23,7 +32,25 @@ export async function loadRequests(page: number) {
     }));
     return { rows, total: list.total, page: list.page, pageSize: list.pageSize, admin };
   });
+  const last = found && Math.ceil(found.value.total / found.value.pageSize);
+  // A page past the end, for example after requests closed, is the last one.
+  if (last && page > last) return loadRequests(last);
   return found?.value ?? null;
+}
+
+/** The open known problems (AIV-P2-189), each with whether this member already follows it. */
+export async function loadProblems(): Promise<KnownProblem[]> {
+  const found = await inActiveWorkspace(async (ctx) =>
+    (await getSupport().openProblems(ctx)).map(({ id, title, text, subject, startedAt, following }) => ({
+      id,
+      title,
+      text,
+      subject,
+      startedAt,
+      following,
+    })),
+  );
+  return found?.value ?? [];
 }
 
 /** The job's title, only for a member who may open that job: the id in the context came from a browser. */
@@ -78,7 +105,8 @@ async function detail(ctx: WorkspaceContext, requestId: string): Promise<Request
       view({
         id: null,
         team: false,
-        authorUserId: request.askerUserId,
+        // Only a candidate's question has no asker, and no member can read one.
+        authorUserId: request.askerUserId ?? '',
         text: request.text,
         createdAt: request.createdAt,
       }),
@@ -91,13 +119,21 @@ async function detail(ctx: WorkspaceContext, requestId: string): Promise<Request
 const answeredAfter = ({ createdAt, firstAnsweredAt }: SupportRequest) =>
   firstAnsweredAt && supportMinutesLeft(createdAt, firstAnsweredAt);
 
-/** One request for its asker or an admin; null for anyone else, another workspace or an address that is no id. */
-export async function loadRequest(requestId: string): Promise<RequestDetail | null> {
+/**
+ * One request for its asker or an admin; null for anyone else, another workspace or an address that is no id. It
+ * settles nothing: a page's metadata also runs when a link to it is only prefetched.
+ */
+export const loadRequest = (requestId: string) => read(requestId, false);
+
+/** The same, once the page itself is opened: "Support replied to you" is settled for this reader. */
+export const openRequest = (requestId: string) => read(requestId, true);
+
+async function read(requestId: string, opened: boolean): Promise<RequestDetail | null> {
   if (!requestIdSchema.safeParse(requestId).success) return null;
   const found = await inActiveWorkspace(async (ctx) => {
     try {
       // Before the conversation is read, so an answer sent meanwhile keeps its own notification.
-      await settleRead(ctx, { subject: 'support_reply', refId: requestId, at: clock() });
+      if (opened) await settleRead(ctx, { subject: 'support_reply', refId: requestId, at: clock() });
       return await detail(ctx, requestId);
     } catch (error) {
       if (error instanceof SupportError && error.code === 'not_found') return null;

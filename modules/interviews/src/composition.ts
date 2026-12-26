@@ -913,7 +913,11 @@ export async function readInterviewStatesAsSystem(
     (await store.findPlan(workspaceId, null)) ??
     BUILT_IN_PLAN;
   return {
-    interviews: interviews.map((i) => ({ round: i.round, status: effectiveStatus(i, now) })),
+    interviews: interviews.map((i) => ({
+      round: i.round,
+      status: effectiveStatus(i, now),
+      scheduledAt: i.scheduledAt,
+    })),
     rounds: plan.length,
   };
 }

@@ -2,7 +2,7 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { DbQueryError } from '@credalent/db/client';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -24,6 +24,7 @@ import {
   renderText,
   sendQueued,
   stillDue,
+  turnedOff,
   type MessageRow,
   type QueuePorts,
   type RecheckReads,
@@ -68,13 +69,25 @@ import { emailsDue, memberEmailAt } from './domain/choices.ts';
 import { morningOf } from './domain/schedule.ts';
 import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
 import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
+import { candidateInbox, type CandidateInbox } from './application/candidate.ts';
+import type { SwitchableSubject } from './domain/candidate.ts';
+import { candidateStore } from './infrastructure/candidateStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
-import { inbox, message, outbox } from './infrastructure/schema.ts';
+import { candidateInboxIndex, candidateMute, inbox, message, outbox } from './infrastructure/schema.ts';
 
 import { createSealer } from './infrastructure/seal.ts';
 
+export { candidateEvents, CHOICE_SUBJECTS, DEFAULT_CHOICES, SWITCHABLE } from './domain/candidate.ts';
+export type {
+  AnswerFacts,
+  ApplicationFacts,
+  CandidateSubject,
+  ChoiceSubject,
+  SwitchableSubject,
+} from './domain/candidate.ts';
+export type { CandidateInbox, CandidateNotification } from './application/candidate.ts';
 export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 export type { NewNotification, RecipientReads, WaitingReads } from './application/inbox.ts';
 
@@ -649,11 +662,13 @@ export function createEmailHandler(config: {
               status === 'sent'
                 ? 'email sent'
                 : status === 'cancelled'
-                  ? 'email not sent: its application or job no longer stands'
+                  ? 'email not sent: turned off, or its application or job no longer stands'
                   : 'email refused by ACS',
             ),
           publishNotDelivered: publishNotDelivered(now),
-          stillDue: (tx, row) => stillDue(config.recheck, tx, row),
+          // The candidate's own switch first (AIV-P2-193), then whether the application still stands.
+          stillDue: async (tx, row) =>
+            !(await turnedOff(isMuted, config.recheck, tx, row)) && (await stillDue(config.recheck, tx, row)),
           now,
         },
         steps,
@@ -970,4 +985,109 @@ export function createNotificationPurge(config: { db: Db; workspaceIds(): Promis
     eachWorkspace(config, 'notification purge', (tx, workspaceId) =>
       notificationStore(tx).purge(workspaceId, daysBefore(now(), KEPT_DAYS)),
     );
+}
+
+// A candidate's notifications and email choices (AIV-P2-193, AIV-P2-194). No recruiter side calls these: only the
+// candidate site, over the account's own scoped transaction, and the worker's send check and retention pass.
+
+/** The account's rows in `tx`, a transaction scoped to that account (`withCandidateAccount`). */
+export const createCandidateInbox = (tx: Tx, accountId: string, now: () => Date = () => new Date()): CandidateInbox =>
+  candidateInbox(candidateStore(tx), accountId, now);
+
+/**
+ * Copies the account's switched-off emails onto one of its linked candidate records, in that workspace's transaction,
+ * for the worker to read when an email goes. `off` comes from the account's own choices; the rest of the rows go.
+ */
+export async function mirrorEmailChoices(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  off: readonly SwitchableSubject[],
+): Promise<void> {
+  await tx
+    .delete(candidateMute)
+    .where(and(eq(candidateMute.workspaceId, workspaceId), eq(candidateMute.candidateId, candidateId)));
+  if (off.length)
+    await tx
+      .insert(candidateMute)
+      .values(off.map((subject) => ({ workspaceId, candidateId, subject })))
+      .onConflictDoNothing();
+}
+
+async function isMuted(tx: Tx, workspaceId: string, candidateId: string, subject: 'asked' | 'news'): Promise<boolean> {
+  const [row] = await tx
+    .select({ subject: candidateMute.subject })
+    .from(candidateMute)
+    .where(
+      and(
+        eq(candidateMute.workspaceId, workspaceId),
+        eq(candidateMute.candidateId, candidateId),
+        eq(candidateMute.subject, subject),
+      ),
+    );
+  return !!row;
+}
+
+/**
+ * A Credalent email to a candidate account about nothing of any workspace (AIV-P2-194: "Your question has an answer"), in
+ * the caller's transaction and the reserved Credalent tenant, which no workspace can read. `candidateId` on the row is
+ * the account id, so deleting the account deletes it.
+ */
+export async function queueAccountEmail(
+  notifications: Pick<NotificationsContract, 'queueEmail'>,
+  tx: Tx,
+  input: { accountId: string; to: string; link: string; causedBy: string },
+): Promise<void> {
+  await inCredalentTenant(tx, () =>
+    notifications.queueEmail(
+      { tx, workspaceId: CREDALENT_TENANT },
+      {
+        template: 'question-answered',
+        to: input.to,
+        causedBy: input.causedBy,
+        candidateId: input.accountId,
+        sender: credalentSender('Credalent'),
+        data: { link: input.link },
+      },
+    ),
+  );
+}
+
+/** Deletes the emails `queueAccountEmail` queued for an account. */
+export async function eraseAccountEmails(tx: Tx, accountId: string): Promise<void> {
+  await inCredalentTenant(tx, () =>
+    tx.delete(message).where(and(eq(message.workspaceId, CREDALENT_TENANT), eq(message.candidateId, accountId))),
+  );
+}
+
+/** `work` with the transaction's workspace set to the reserved tenant, then put back. */
+async function inCredalentTenant(tx: Tx, work: () => Promise<unknown>): Promise<void> {
+  const [before] = await tx.execute<{ workspace: string | null }>(
+    sql`select current_setting('app.workspace_id', true) as workspace`,
+  );
+  await tx.execute(sql`select set_config('app.workspace_id', ${CREDALENT_TENANT}, true)`);
+  // Not in a `finally`: after a failed statement the transaction is aborted and rolls back anyway.
+  await work();
+  await tx.execute(sql`select set_config('app.workspace_id', ${before?.workspace ?? ''}, true)`);
+}
+
+/** The worker's retention pass over candidates' rows (90 days, ADR-028 point 7), each account in its own transaction. */
+export function createCandidateNotificationPurge(config: { db: Db; now?: () => Date }) {
+  const now = config.now ?? (() => new Date());
+  return async () => {
+    const accounts = await config.db.select().from(candidateInboxIndex);
+    let done = 0;
+    for (const { accountId } of accounts)
+      try {
+        done += await withCandidateAccount(config.db, accountId, (tx) =>
+          candidateStore(tx).purge(accountId, daysBefore(now(), KEPT_DAYS)),
+        );
+      } catch (error) {
+        log.error(
+          { area: 'notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'candidate notification purge failed for an account',
+        );
+      }
+    return { accounts: accounts.length, done };
+  };
 }

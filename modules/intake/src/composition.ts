@@ -399,7 +399,7 @@ export const readApplicationIdAsSystem = async (tx: Tx, workspaceId: string, per
  */
 export const readApplicationStageAsSystem = async (tx: Tx, workspaceId: string, personId: string, jobId: string) => {
   const found = await intakeStore(tx).findForPersonAndJob(workspaceId, personId, jobId);
-  return found && { id: found.id, stage: found.stage, receivedAt: found.receivedAt };
+  return found && { id: found.id, stage: found.stage, receivedAt: found.receivedAt, removedAt: found.removedAt };
 };
 
 /**

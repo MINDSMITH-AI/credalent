@@ -1,0 +1,419 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { createAudit } from '@credalent/audit/composition';
+import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
+import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
+import { createDb, migrateModules, MODULES, withCandidateAccount, withWorkspace, type Db } from '@credalent/db';
+import { createRelay } from '@credalent/db/relay';
+import type { Envelope } from '@credalent/db/outbox';
+import { EmailQueuedV1 } from '@credalent/notifications';
+import {
+  createCandidateInbox,
+  createCandidateNotificationPurge,
+  createEmailHandler,
+  createNotifications,
+  NOTIFICATIONS_QUEUE,
+} from '@credalent/notifications/composition';
+import { seedDemo } from '@credalent/seed';
+import { createCandidateQuestions, createSupportConsole, createSupportPurge } from '@credalent/support/composition';
+import { activeMemberAsSystem } from '@credalent/workspaces/composition';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
+
+// AIV-P2-193 and AIV-P2-194 against real PostgreSQL as aivera_app: a candidate's notifications and questions, through
+// apps/web's own wiring (server/candidateNotifications.ts) over the demo seed. Synthetic cast only (personas.md).
+
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const NOW = new Date('2026-12-01T05:00:00.000Z');
+const SARA = '0190d4a2-0000-7000-8000-00000000c193'; // Sara's candidate account
+const OTHER = '0190d4a2-0000-7000-8000-00000000c194'; // another candidate's account
+const PIA = '0190d4a2-0000-7000-8000-00000000b0f1'; // operator
+
+const web = vi.hoisted(() => {
+  // The app's env is read by the portal My applications uses; nothing here connects with this URL.
+  process.env['APP_ENV'] = 'local';
+  process.env['DATABASE_URL'] = 'postgres://unused:unused@localhost:1/unused';
+  return { db: (): unknown => null, pilot: false, outbound: null as unknown };
+});
+vi.mock('../../../apps/web/src/server/db.ts', () => ({ getDb: () => web.db(), getSideDb: () => web.db() }));
+vi.mock('../../../apps/web/src/server/auth.ts', () => ({
+  getIdentity: () => ({ getUser: async () => ({ email: 'sara.alqahtani@example.com', displayName: null }) }),
+}));
+vi.mock('../../../apps/web/src/server/flags.ts', () => ({ pilotMode: () => web.pilot }));
+vi.mock('../../../apps/web/src/server/notifications.ts', () => ({ getNotifications: () => web.outbound }));
+
+type Item = { id: string; subject: string; needsYou: boolean; isNew: boolean; jobTitle: string; moved: boolean };
+type Web = {
+  readMyNotifications(userId: string): Promise<{ items: Item[]; choices: Record<string, boolean> }>;
+  setMyEmailChoice(userId: string, subject: string, email: boolean): Promise<void>;
+  clearMyNotification(userId: string, id: string, undo: boolean): Promise<void>;
+  markMyNotificationsRead(userId: string): Promise<void>;
+};
+// Variable paths: the app's own tsconfig checks these files, not this suite's.
+const server = (name: string) => import(join(import.meta.dirname, '../../../apps/web/src/server', name));
+const { readMyNotifications, setMyEmailChoice, clearMyNotification, markMyNotificationsRead } = (await server(
+  'candidateNotifications.ts',
+)) as Web;
+const { supportAnswerEmail } = (await server('supportAnswerEmail.ts')) as {
+  supportAnswerEmail(tx: unknown, reply: { accountId: string; messageId: string }): Promise<void>;
+};
+const { deleteMine } = (await server('candidateApplications.ts')) as {
+  deleteMine(userId: string, verifiedEmail: string): Promise<void>;
+};
+
+const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
+let container: StartedPostgreSqlContainer;
+let admin: Db;
+let app: Db;
+let relayDb: Db;
+let demo: string;
+let sara: { id: string; applications: { id: string; jobId: string }[] };
+
+const urlFor = (role: string) =>
+  `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
+const notifications = () =>
+  createNotifications({ encryptionKey: KEY, origin: 'https://credalent.example', synthetic: true, now: () => NOW });
+const inAccount = <T>(accountId: string, work: Parameters<typeof withCandidateAccount<T>>[2]) =>
+  withCandidateAccount(app, accountId, work);
+const rows = async (query: ReturnType<typeof sql>) => [...(await admin.execute<Record<string, unknown>>(query))];
+const subjects = (items: Item[]) => items.map((i) => i.subject).toSorted();
+const ofSubject = async (subject: string) =>
+  (await readMyNotifications(SARA)).items.filter((i) => i.subject === subject);
+
+beforeAll(async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
+  admin = createDb(container.getConnectionUri(), { max: 1 });
+  await admin.$client.unsafe(rolesSql);
+  await migrateModules(urlFor('aivera_migrator'), MODULES);
+  app = createDb(urlFor('aivera_app'), { max: 3 });
+  relayDb = createDb(urlFor('aivera_relay'), { max: 1 });
+  web.db = () => app;
+  web.outbound = { notifications: notifications(), origin: 'https://credalent.example' };
+  demo = await seedDemo(app, { appEnv: 'local', now: NOW });
+  const [person] = await admin.execute<{ id: string }>(sql`select p.id from candidates.person p
+    where p.workspace_id = ${demo} order by (select count(*) from intake.application a where a.person_id = p.id) desc,
+    p.id limit 1`);
+  if (!person) throw new Error('the seed made people');
+  const applications = await admin.execute<{ id: string; jobId: string }>(sql`select id, job_id as "jobId"
+    from intake.application where person_id = ${person.id} order by received_at`);
+  sara = { id: person.id, applications: [...applications] };
+  // Every application is recent and undecided, so each starts as "We received your application".
+  await admin.execute(sql`update intake.application set stage = 'in_pool',
+    received_at = ${NOW.toISOString()}::timestamptz - interval '2 days' where person_id = ${sara.id}`);
+  const accounts = createCandidateAccounts(app, () => NOW);
+  for (const { jobId } of sara.applications)
+    await accounts.withAccount(SARA, async (ctx) => {
+      const consent = await accounts.recordConsent(ctx, {
+        purpose: 'apply_to_job',
+        workspaceId: demo,
+        jobId,
+        textVersion: 'v1',
+      });
+      await accounts.linkToWorkspace(ctx, {
+        consentId: consent.id,
+        workspaceId: demo,
+        workspaceCandidateId: sara.id,
+        reason: 'applied',
+      });
+    });
+}, 180_000);
+
+afterAll(async () => {
+  vi.useRealTimers();
+  await relayDb?.$client.end();
+  await app?.$client.end();
+  await admin?.$client.end();
+  await container?.stop();
+});
+
+/** One relay pass and the worker's email consumer over what it sent; returns what reached the mail service. */
+async function send() {
+  const sent: Envelope[] = [];
+  await createRelay({
+    db: relayDb,
+    schemas: ['notifications'],
+    queueFor: (type) => (type === EmailQueuedV1.type ? NOTIFICATIONS_QUEUE : undefined),
+    send: async (_queue, envelope) => void sent.push(envelope),
+    now: () => new Date(NOW.getTime() + 1000),
+  })();
+  const bodies: Record<string, unknown>[] = [];
+  const consumer = createConsumer({
+    db: app,
+    queue: NOTIFICATIONS_QUEUE,
+    now: () => NOW,
+    handlers: [
+      createEmailHandler({
+        encryptionKey: KEY,
+        recheck: recheckReads,
+        now: () => NOW,
+        acs: {
+          endpoint: 'https://acs-aivera-dev.communication.azure.com',
+          senderAddress: 'DoNotReply@credalent.example',
+          token: async () => 'test-token',
+          fetch: (async (_url: unknown, init?: RequestInit) => {
+            bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+            return Response.json({ id: `acs-${crypto.randomUUID()}`, status: 'Running' }, { status: 202 });
+          }) as typeof fetch,
+        },
+      }) as Handler<unknown>,
+    ],
+  });
+  for (const body of sent) {
+    const delivery: Delivery = {
+      body,
+      deliveryCount: 1,
+      complete: async () => undefined,
+      abandon: async () => undefined,
+      deadLetter: async () => undefined,
+    };
+    await consumer.handle(delivery);
+  }
+  return bodies;
+}
+
+const stage = (id: string, set: ReturnType<typeof sql>) =>
+  admin.execute(sql`update intake.application set ${set} where id = ${id}`);
+const ask = (accountId: string, text: string, requestKey: string = crypto.randomUUID()) =>
+  inAccount(accountId, (tx) => createCandidateQuestions(tx, accountId, () => new Date()).ask({ requestKey, text }));
+const team = () =>
+  createSupportConsole(
+    app,
+    createAudit(app, () => NOW),
+    {
+      isActiveMember: activeMemberAsSystem,
+      onCandidateReply: supportAnswerEmail,
+      now: () => new Date(),
+    },
+  );
+
+/** A person removed it from the job: the one decision a test can write without a whole pack. */
+const REMOVED = sql`stage = 'removed', removed_from_stage = 'first_pass_done', removed_by = ${PIA},
+  removed_at = ${NOW.toISOString()}::timestamptz, removal_reason = 'other'`;
+
+describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
+  it('Scenario: List and count: each application reads "received", and nothing needs her', async () => {
+    const { items } = await readMyNotifications(SARA);
+    expect(items.length).toBe(sara.applications.length);
+    expect(items.every((i) => i.subject === 'received' && !i.needsYou && i.isNew && i.jobTitle)).toBe(true);
+  });
+
+  it('Scenario: Only after a person acts: a stage a scoring run moved adds nothing; a person’s removal does', async () => {
+    const [first] = sara.applications;
+    for (const moved of ['assessing', 'first_pass_done', 'in_process']) {
+      await stage(first?.id ?? '', sql`stage = ${moved}`);
+      expect(subjects((await readMyNotifications(SARA)).items)).not.toContain('news');
+    }
+    await stage(first?.id ?? '', REMOVED);
+    expect(await ofSubject('news')).toMatchObject([{ needsYou: false }]);
+    await stage(
+      first?.id ?? '',
+      sql`stage = 'in_pool', removed_from_stage = null, removed_by = null, removed_at = null,
+      removal_reason = null`,
+    );
+    expect(await ofSubject('news')).toEqual([]);
+  });
+
+  it('Scenario: List and count: a booked interview needs her, and a new time reads "moved"', async () => {
+    const [first] = sara.applications;
+    await admin.execute(sql`delete from interviews.interview where application_id = ${first?.id ?? ''}`);
+    const id = crypto.randomUUID();
+    await admin.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id,
+      round, interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
+      values (${id}, ${demo},
+      ${first?.id ?? ''}, ${first?.jobId ?? ''}, ${sara.id}, 1, ${crypto.randomUUID()},
+      ${NOW.toISOString()}::timestamptz + interval '3 days', 'scheduled', ${crypto.randomUUID()}, array[]::uuid[],
+      ${crypto.randomUUID()}, ${NOW.toISOString()}::timestamptz)`);
+    expect(await ofSubject('interview')).toMatchObject([{ needsYou: true, moved: false }]);
+    await markMyNotificationsRead(SARA);
+    await admin.execute(sql`update interviews.interview set scheduled_at = scheduled_at + interval '1 day'
+      where id = ${id}`);
+    expect(await ofSubject('interview')).toMatchObject([{ moved: true, isNew: true }]);
+  });
+
+  it('Scenario: Clear and undo: a cleared row stays away on the next read, and comes back on undo', async () => {
+    const [row] = await ofSubject('interview');
+    await clearMyNotification(SARA, row?.id ?? '', false);
+    expect(await ofSubject('interview')).toEqual([]);
+    await clearMyNotification(SARA, row?.id ?? '', true);
+    expect(await ofSubject('interview')).toHaveLength(1);
+  });
+
+  // SAFETY: mutation check: an allow-all policy added to notifications.candidate_notification -> this test failed
+  it('Scenario: Only mine: another account reads and clears none, also with no filter in the query', async () => {
+    const [row] = (await readMyNotifications(SARA)).items;
+    await clearMyNotification(OTHER, row?.id ?? '', false);
+    expect((await readMyNotifications(SARA)).items.map((i) => i.id)).toContain(row?.id);
+    for (const table of ['candidate_notification', 'candidate_choice'])
+      expect(
+        await inAccount(OTHER, async (tx) => [
+          ...(await tx.execute(sql`select 1 from ${sql.identifier('notifications')}.${sql.identifier(table)}`)),
+        ]),
+        table,
+      ).toEqual([]);
+    expect((await readMyNotifications(OTHER)).items).toEqual([]);
+  });
+
+  it('Scenario: Email choices: "News" off stops that email, the list keeps the news, an invitation still goes', async () => {
+    const [first] = sara.applications;
+    const queue = (template: 'application-received' | 'interview-invitation') =>
+      withWorkspace(app, demo, (tx) =>
+        notifications().queueEmail({ tx, workspaceId: demo }, {
+          template,
+          to: 'sara.alqahtani@example.com',
+          causedBy: crypto.randomUUID(),
+          candidateId: sara.id,
+          sender: { name: 'Layla Haddad', shortName: 'Layla', email: null, workspace: 'Demo' },
+          data:
+            template === 'application-received'
+              ? {
+                  jobTitle: 'Senior AI Engineer',
+                  descriptor: 'A BNPL fintech',
+                  competencies: 'six',
+                  receivedAt: NOW,
+                  link: 'https://credalent.example/candidates/me',
+                  deleteUrl: 'https://credalent.example/l/delete-1',
+                }
+              : {
+                  jobTitle: 'Senior AI Engineer',
+                  firstName: 'Sara',
+                  round: 1,
+                  roundName: null,
+                  interviewer: 'Layla',
+                  scheduledAt: new Date('2026-12-10T05:00:00.000Z'),
+                  competencies: [],
+                  interviewUrl: 'https://credalent.example/i/1',
+                  meetingTool: null,
+                  deleteUrl: 'https://credalent.example/l/delete-1',
+                },
+        } as never),
+      );
+    await send();
+    await setMyEmailChoice(SARA, 'news', false);
+    expect((await readMyNotifications(SARA)).choices).toMatchObject({ news: false, asked: true, interview: true });
+    const off = await queue('application-received');
+    expect(await send()).toEqual([]);
+    expect(await rows(sql`select status from notifications.message where id = ${off.messageId}`)).toEqual([
+      { status: 'cancelled' },
+    ]);
+    await queue('interview-invitation');
+    expect(await send()).toHaveLength(1);
+    await setMyEmailChoice(SARA, 'news', true);
+    await queue('application-received');
+    expect(await send()).toHaveLength(1);
+    // The list is not an email: the news row shows whatever the switch says.
+    await setMyEmailChoice(SARA, 'news', false);
+    await stage(first?.id ?? '', REMOVED);
+    expect(await ofSubject('news')).toHaveLength(1);
+  });
+
+  it('Scenario: the retention pass drops rows older than 90 days', async () => {
+    const later = new Date(NOW.getTime() + 91 * 86_400_000);
+    await createCandidateNotificationPurge({ db: app, now: () => later })();
+    expect(await rows(sql`select 1 from notifications.candidate_notification`)).toEqual([]);
+    expect(await rows(sql`select 1 from notifications.candidate_inbox`)).toEqual([]);
+  });
+});
+
+describe('Feature: Ask us a question (AIV-P2-194)', () => {
+  let question: string;
+
+  it('Scenario: Send: sent once, however often "Send" is pressed', async () => {
+    const key = crypto.randomUUID();
+    const first = await ask(SARA, 'Synthetic: I cannot upload my file.', key);
+    expect(await ask(SARA, 'Synthetic: I cannot upload my file.', key)).toEqual(first);
+    if (!('requestId' in first)) throw new Error('asked');
+    question = first.requestId;
+    expect(await rows(sql`select 1 from support.candidate_request`)).toHaveLength(1);
+    expect(await rows(sql`select 1 from support.candidate_message`)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: the operator read returns the account's id as askerUserId -> this test failed
+  it('Scenario: The operator sees no identity: "Candidate, ending …" and nothing else about her', async () => {
+    const [listed] = (await team().listRequests(PIA)).requests;
+    expect(listed).toMatchObject({ id: question, candidate: { ending: '193' }, workspaceId: null, askerUserId: null });
+    const shown = JSON.stringify([listed, await team().getRequestAsTeam(PIA, question)]);
+    for (const hidden of [SARA, demo, sara.id, 'sara.alqahtani@example.com', ...sara.applications.map((a) => a.id)])
+      expect(shown).not.toContain(hidden);
+  });
+
+  it('Scenario: The answer comes back in the list and by one email with no question text', async () => {
+    const reply = { key: crypto.randomUUID(), text: 'Synthetic: try a PDF.', solve: false };
+    await team().replyAsTeam(PIA, question, reply);
+    await team().replyAsTeam(PIA, question, reply);
+    expect(await ofSubject('answer')).toMatchObject([{ needsYou: false }]);
+    const sent = await send();
+    expect(sent).toHaveLength(1);
+    const mail = JSON.stringify(sent[0]);
+    expect(mail).toContain('Your question has an answer');
+    expect(mail).toContain('https://credalent.example/candidates/me/notifications');
+    expect(mail).not.toContain('upload my file');
+    expect(mail).not.toContain('try a PDF');
+  });
+
+  // SAFETY: mutation check: an allow-all policy added to support.candidate_request -> this test failed
+  it('Scenario: Only mine: another account and a workspace see neither the question nor the answer', async () => {
+    expect(await inAccount(OTHER, (tx) => createCandidateQuestions(tx, OTHER, () => NOW).list())).toEqual([]);
+    for (const read of [
+      () => inAccount(OTHER, (tx) => tx.execute(sql`select 1 from support.candidate_request`)),
+      () => inAccount(OTHER, (tx) => tx.execute(sql`select 1 from support.candidate_message`)),
+      () => withWorkspace(app, demo, (tx) => tx.execute(sql`select 1 from support.candidate_request`)),
+      () => withWorkspace(app, demo, (tx) => tx.execute(sql`select 1 from support.candidate_message`)),
+    ])
+      expect([...(await read())]).toEqual([]);
+  });
+
+  // SAFETY: mutation check: the three-a-day limit removed from candidateUseCases' ask -> this test failed
+  it('Scenario: Too many: the fourth in a day says when to try again and stores nothing', async () => {
+    await ask(OTHER, 'Synthetic one.');
+    await ask(OTHER, 'Synthetic two.');
+    await ask(OTHER, 'Synthetic three.');
+    const refused = await ask(OTHER, 'Synthetic four.');
+    expect(refused).toEqual({ retryAt: new Date(NOW.getTime() + 86_400_000) });
+    expect(await rows(sql`select 1 from support.candidate_request where account_id = ${OTHER}`)).toHaveLength(3);
+  });
+
+  // SAFETY: mutation check: this pilot check removed from supportAnswerEmail -> this test failed
+  it('Scenario: Pilot: nothing is emailed while the pilot runs', async () => {
+    web.pilot = true;
+    await inAccount(SARA, (tx) => supportAnswerEmail(tx, { accountId: SARA, messageId: crypto.randomUUID() }));
+    web.pilot = false;
+    expect(await send()).toEqual([]);
+  });
+
+  it('Scenario: the support retention pass deletes a candidate’s closed question after 24 months', async () => {
+    await admin.execute(sql`update support.request_index set status = 'closed',
+      closed_at = ${NOW.toISOString()}::timestamptz - interval '25 months' where request_id = ${question}`);
+    await admin.execute(sql`update support.candidate_request set status = 'closed', fixed_at = null,
+      closed_at = ${NOW.toISOString()}::timestamptz - interval '25 months' where id = ${question}`);
+    await createSupportPurge(
+      app,
+      createAudit(app, () => NOW),
+      () => NOW,
+    )();
+    expect(await rows(sql`select 1 from support.candidate_request where id = ${question}`)).toEqual([]);
+    expect(await rows(sql`select 1 from support.candidate_message where request_id = ${question}`)).toEqual([]);
+  });
+});
+
+describe('Deleting the account (AIV-P2-193, AIV-P2-194)', () => {
+  it('Scenario: rows, choices, questions, answers and answer emails all go', async () => {
+    await readMyNotifications(SARA);
+    await inAccount(SARA, (tx) =>
+      createCandidateQuestions(tx, SARA, () => NOW).ask({ requestKey: crypto.randomUUID(), text: 'Synthetic.' }),
+    );
+    await inAccount(SARA, (tx) => createCandidateInbox(tx, SARA, () => NOW).setChoice('news', false));
+    await inAccount(SARA, (tx) => supportAnswerEmail(tx, { accountId: SARA, messageId: crypto.randomUUID() }));
+    await deleteMine(SARA, 'sara.alqahtani@example.com');
+    for (const table of [
+      'notifications.candidate_notification',
+      'notifications.candidate_choice',
+      'support.candidate_request',
+    ])
+      expect(await rows(sql`select 1 from ${sql.raw(table)} where account_id = ${SARA}`), table).toEqual([]);
+    expect(await rows(sql`select 1 from notifications.message where candidate_id = ${SARA}`)).toEqual([]);
+  });
+});

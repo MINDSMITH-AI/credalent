@@ -26,6 +26,7 @@ const actions = vi.hoisted(() => ({
   answerSolved: vi.fn(),
   closeRequest: vi.fn(),
   rateRequest: vi.fn(),
+  followProblem: vi.fn(),
 }));
 vi.mock('@/features/support/services/actions.ts', () => actions);
 vi.mock('@/features/status-page/services/reportClientError.ts', () => ({ reportClientError: vi.fn() }));
@@ -47,7 +48,7 @@ const row: RequestRow = {
   standing: 'fixed',
   updatedAt: new Date('2026-11-24T04:20:00Z'),
 };
-const list = { admin: false, rows: [row], total: 1, page: 1, pageSize: 10 };
+const list = { admin: false, rows: [row], total: 1, page: 1, pageSize: 10, problems: [] };
 
 describe('Help and support', () => {
   it('greets by name, gives the hours, and opens and searches the common answers', async () => {
@@ -120,10 +121,10 @@ describe('Ask for help', () => {
   it('shows what will be added, the answer time and what not to type, with no picture upload', async () => {
     const user = userEvent.setup();
     rememberPage('/app/jobs/0190d4a2-0000-7000-8000-00000000c001/evidence?q=Sara');
-    const { container } = show(<NewRequestClient />);
+    const { container } = show(<NewRequestClient problems={[]} />);
     await user.click(screen.getByRole('radio', { name: /Yes, but it is slow/ }));
     expect(screen.getByRole('radio', { name: /Answer in 4 hours/ })).toHaveProperty('checked', true);
-    expect(screen.getByText('/app/jobs/0190d4a2-0000-7000-8000-00000000c001/evidence')).toBeTruthy();
+    expect(screen.getByText('/app/jobs/[id]/evidence')).toBeTruthy();
     expect(screen.getByText('Do not type candidate names, contact details or scores.')).toBeTruthy();
     expect(container.querySelector('input[type=file]')).toBeNull();
     await clean(container);
@@ -131,7 +132,7 @@ describe('Ask for help', () => {
 
   it('names a missing title, moves focus to it and sends nothing', async () => {
     const user = userEvent.setup();
-    show(<NewRequestClient />);
+    show(<NewRequestClient problems={[]} />);
     await user.type(screen.getByRole('textbox', { name: 'What happened?' }), 'Synthetic.');
     await user.click(button('Send request'));
     const title = screen.getByRole('textbox', { name: 'In a few words' });
@@ -145,7 +146,7 @@ describe('Ask for help', () => {
   it('keeps the text when sending fails; "Try again" sends the same request once, then opens it', async () => {
     const user = userEvent.setup();
     actions.sendRequest.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(row.id);
-    show(<NewRequestClient />);
+    show(<NewRequestClient problems={[]} />);
     await fill(user);
     await user.click(button('Send request'));
     expect((await screen.findByRole('alert')).textContent).toBe('We could not send it. Your text is still here.');
@@ -250,5 +251,53 @@ describe('My request', () => {
     expect(actions.removeText).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove text' }));
     expect(actions.removeText).toHaveBeenCalledWith({ requestId: row.id, messageId: 'm1' });
+  });
+});
+
+// AIV-P2-189: what members read of a known problem, and following it instead of asking.
+const known = {
+  id: '0190d4a2-0000-7000-8000-00000000e001',
+  title: 'Emails are slow',
+  text: 'Emails are slow this morning. We are on it.',
+  subject: 'broken' as const,
+  startedAt: new Date('2026-11-24T03:40:00Z'),
+  following: false,
+};
+
+describe('a known problem', () => {
+  it('shows its banner with "Tell me when it is fixed", which follows once, by keyboard', async () => {
+    const user = userEvent.setup();
+    const { container } = show(<HelpClient firstName="Layla" {...list} problems={[known]} />);
+    expect(screen.getByText(known.text)).toBeTruthy();
+    button('Tell me when it is fixed').focus();
+    await user.keyboard('{Enter}');
+    expect(actions.followProblem).toHaveBeenCalledExactlyOnceWith({ problemId: known.id });
+    await user.keyboard('{Enter}');
+    expect(button('We will tell you').getAttribute('aria-disabled')).toBe('true');
+    expect(actions.followProblem).toHaveBeenCalledOnce();
+    await clean(container);
+  });
+
+  it('on "Ask for help" offers "Follow it" for its subject only, and sends no request', async () => {
+    const user = userEvent.setup();
+    const { container } = show(<NewRequestClient problems={[known]} />);
+    expect(screen.getByText('We already know about this.')).toBeTruthy();
+    expect(screen.getByText(/Emails are slow, since 07:40 Gulf time\./)).toBeTruthy();
+    await clean(container);
+    await user.click(screen.getByRole('radio', { name: 'An idea' }));
+    expect(screen.queryByRole('button', { name: 'Follow it' })).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Something is broken' }));
+    await user.click(button('Follow it'));
+    expect(actions.followProblem).toHaveBeenCalledExactlyOnceWith({ problemId: known.id });
+    expect(button('We will tell you')).toBeTruthy();
+    expect(actions.sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('says when following did not work, and offers it again', async () => {
+    actions.followProblem.mockRejectedValueOnce(new Error('offline'));
+    show(<HelpClient firstName="Layla" {...list} problems={[known]} />);
+    await userEvent.click(button('Tell me when it is fixed'));
+    expect((await screen.findByRole('alert')).textContent).toBe('That did not work. Try again.');
+    expect(button('Tell me when it is fixed')).toBeTruthy();
   });
 });

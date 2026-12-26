@@ -147,6 +147,8 @@ export type { PublicFooterProps } from './PublicFooter.tsx';
 // AIV-P1-504: Credalent Blue structure (tile, note, assistant strip, empty state, steps, chain, ink panel, link)
 export { Tile } from './Tile.tsx';
 export type { TileProps, TileTone } from './Tile.tsx';
+export { MessageBubble } from './MessageBubble.tsx';
+export type { MessageBubbleProps } from './MessageBubble.tsx';
 export { Note } from './Note.tsx';
 export type { NoteProps, NoteTone } from './Note.tsx';
 export { Agent, AgentPreferenceProvider } from './Agent.tsx';

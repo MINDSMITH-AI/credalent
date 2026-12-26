@@ -1,6 +1,7 @@
 import type {
   Context,
   MessageKind,
+  Owner,
   QueueFilter,
   Rating,
   Status,
@@ -10,7 +11,7 @@ import type {
   SupportRequest,
 } from '../domain/request.ts';
 import type { FigureRow } from '../domain/figures.ts';
-import type { SavedAnswer } from '../domain/request.ts';
+import type { Problem, SavedAnswer } from '../domain/request.ts';
 
 export type NewRequest = {
   id: string;
@@ -29,6 +30,8 @@ export type RequestPatch = {
   status?: Status;
   waiting?: boolean;
   assigneeUserId?: string;
+  /** Null takes it out of its problem. */
+  problemId?: string | null;
   firstAnsweredAt?: Date;
   closedAt?: Date;
   rating?: Rating;
@@ -68,12 +71,32 @@ export type Store = {
   /** The asker's requests, or every one when no asker is named; latest change first. */
   list(askerUserId: string | null, page: number): Promise<{ requests: SupportRequest[]; total: number }>;
   messages(requestId: string, audience: 'member' | 'team'): Promise<SupportMessage[]>;
-  findMessage(requestId: string, authorUserId: string, key: string): Promise<string | null>;
+  /** A null author finds the key whoever wrote it. */
+  findMessage(requestId: string, authorUserId: string | null, key: string): Promise<string | null>;
   insertMessage(values: NewMessage): Promise<void>;
   /** Null when there is no such message a member may see; false when its text is already removed. */
   removeMessage(requestId: string, messageId: string, at: Date): Promise<boolean | null>;
   /** False when the request was already gone; its index row goes either way. */
   delete(requestId: string): Promise<boolean>;
+  /** False when the member already follows it. */
+  follow(problemId: string, userId: string, at: Date): Promise<boolean>;
+  /** The problems this member follows. */
+  followed(userId: string): Promise<string[]>;
+  /** Removes and returns the workspace's followers of a problem: each is returned once, whoever asks again. */
+  takeFollowers(problemId: string): Promise<string[]>;
+};
+
+/** Known problems: platform rows with no personal data, in the caller's transaction. */
+export type ProblemStore = {
+  /** False when the id is already a problem. */
+  insert(problem: Omit<Problem, 'status'>): Promise<boolean>;
+  /** `update` or `share` holds the row until commit, so nobody follows a problem while it is being marked fixed. */
+  find(problemId: string, lock?: 'update' | 'share'): Promise<Problem | null>;
+  /** The open ones, and fixed ones with followers still to tell; oldest first. */
+  current(): Promise<(Problem & { pendingWorkspaces: number })[]>;
+  fix(problemId: string, at: Date): Promise<void>;
+  /** The workspaces with followers not told yet. */
+  pending(problemId: string): Promise<string[]>;
 };
 
 /** The team's saved answers: a platform table with no personal data, in the caller's transaction. */
@@ -84,17 +107,23 @@ export type AnswerStore = {
   remove(id: string): Promise<boolean>;
 };
 
+export type IndexRow = { requestId: string; owner: Owner };
+
 /** The platform index: opaque ids, enums and times only, outside any workspace. */
 export type Index = {
-  workspaceOf(requestId: string): Promise<string | null>;
+  ownerOf(requestId: string): Promise<Owner | null>;
   queue(
     filter: QueueFilter,
     operatorId: string,
     page: number,
-  ): Promise<{ rows: { requestId: string; workspaceId: string }[]; counts: Record<QueueFilter, number> }>;
+  ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
+  /** The requests of one problem, oldest first. */
+  ofProblem(problemId: string): Promise<IndexRow[]>;
+  /** Requests not closed, by problem id; a problem with none has no key. */
+  problemCounts(): Promise<Record<string, number>>;
   today(since: Date): Promise<FigureRow[]>;
   workspaceFacts(workspaceId: string, since: Date): Promise<{ requestsThisMonth: number; lastRating: Rating | null }>;
-  closedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
-  fixedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
+  closedBefore(cutoff: Date): Promise<IndexRow[]>;
+  fixedBefore(cutoff: Date): Promise<IndexRow[]>;
 };

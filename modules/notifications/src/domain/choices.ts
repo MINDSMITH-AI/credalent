@@ -33,6 +33,7 @@ export const CHOICE_OF: Record<NotificationSubject, ChoiceSubject> = {
   email_not_delivered: 'evidence',
   candidate_email_not_delivered: 'evidence',
   support_reply: 'support',
+  problem_fixed: 'support',
   operator_message: 'news',
 };
 

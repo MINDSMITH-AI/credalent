@@ -376,6 +376,20 @@ export const latestDecisionAsSystem = async (tx: Tx, workspaceId: string, candid
       .limit(1)
   )[0]?.decision ?? null;
 
+/** When a person last recorded a decision on the candidate for the job (AIV-P2-193: the candidate's own news). */
+export const latestDecisionAtAsSystem = async (tx: Tx, workspaceId: string, candidateId: string, jobId: string) =>
+  (
+    await tx
+      .select({ at: decision.decidedAt })
+      .from(decision)
+      .innerJoin(packTable, and(eq(packTable.workspaceId, decision.workspaceId), eq(packTable.id, decision.packId)))
+      .where(
+        and(eq(decision.workspaceId, workspaceId), eq(decision.candidateId, candidateId), eq(packTable.jobId, jobId)),
+      )
+      .orderBy(desc(decision.decidedAt))
+      .limit(1)
+  )[0]?.at ?? null;
+
 // The answers a redelivery cannot change: the member is stored `unavailable` and the card shows the snapshot's own
 // strengths. That includes Azure's content filter (an interviewer's "Offer her the job." read as a jailbreak, #614) and
 // a non-transient AiUnavailable (a 4xx, an answer over the service's token cap, no AI service); a transient one (a

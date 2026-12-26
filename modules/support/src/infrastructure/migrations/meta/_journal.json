@@ -22,6 +22,20 @@
       "when": 1798275695630,
       "tag": "0002_superb_vin_gonzales",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798280154134,
+      "tag": "0003_broken_northstar",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798280156897,
+      "tag": "0004_candidate_and_follower_force_rls",
+      "breakpoints": true
     }
   ]
 }

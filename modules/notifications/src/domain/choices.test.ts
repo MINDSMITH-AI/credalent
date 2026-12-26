@@ -44,6 +44,7 @@ describe('the mapping (AIV-P2-182)', () => {
       ['candidate_email_not_delivered', '/app/candidates/p1?job=j1'],
       ['support_reply', '/app/help/r1'],
       ['operator_message', '/app/notifications'],
+      ['problem_fixed', '/app/help'],
     ]);
   });
   it('a row that stands for several people or records opens their job or list', () => {

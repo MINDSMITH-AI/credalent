@@ -64,6 +64,16 @@ export const closeRequest = workspaceAction(
   { input: request },
 );
 
+/** "Follow it", "Tell me when it is fixed": once per member and problem; no request is made. */
+export const followProblem = workspaceAction(
+  'support.request',
+  async (ctx, { problemId }) => {
+    await getSupport().follow(ctx, problemId);
+    revalidatePath('/app/help');
+  },
+  { input: z.object({ problemId: z.uuid() }) },
+);
+
 export const rateRequest = workspaceAction(
   'support.request',
   async (ctx, { requestId, rating }) => {

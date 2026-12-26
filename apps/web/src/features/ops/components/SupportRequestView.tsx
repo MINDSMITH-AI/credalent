@@ -4,20 +4,23 @@
 // - No "Drafted from the problem report" and no drafted reply: a draft would go through redaction in @credalent/ai,
 //   later.
 // - No "Add a file": pictures and files come later.
-// - No "Look inside their workspace" panel: AIV-P5-060 (#1369). No "Part of a problem" card: AIV-P2-189 (#1939).
+// - No "Look inside their workspace" panel: AIV-P5-060 (#1369).
 // - The header's time is to the first answer, the one clock there is (ADR-028 point 10), not "left to solve"; once
 //   answered it says so.
 // - "Mark as solved" is secondary and "Send and solve" the one primary button (DESIGN.md).
 // - "Take it" sits beside "Pass to someone" while nobody has the request (owner, AIV-P2-187).
-// - "Page" shows the path the request was sent from, not a page name; "Browser" the browser's own text.
+// - A candidate's question (AIV-P2-194) takes one answer, which solves it: they cannot write back, so "Send, wait for
+//   them" and "Mark as solved" are left out, and there are no company facts.
+// - "Page" shows the route the request was sent from, ids left out, not a page name; "Browser" the browser's own text.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { STATUSES, type Rating } from '@credalent/support';
 import {
-  Avatar,
+  Breadcrumb,
   Button,
   Card,
   Chip,
   Dialog,
+  MessageBubble,
   PageHeader,
   PreviewConfirmCard,
   SegmentedControl,
@@ -35,13 +38,16 @@ import type {
   SupportConversationMessage,
   SupportDetail,
   TakeNotice,
+  GroupView,
 } from '../domain/support.ts';
-import { SupportError, useTimeLeft } from './SupportParts.tsx';
+import { Notice, SupportError, useTimeLeft } from './SupportParts.tsx';
+import { ProblemCard } from './SupportProblems.tsx';
 
 type Props = {
   request: SupportDetail;
   answers: SavedAnswer[];
   reply: ReplyView;
+  group: GroupView;
   solve: SolveView;
   taking: boolean;
   notice: TakeNotice;
@@ -49,13 +55,13 @@ type Props = {
   onAssign: (target: AssignTarget) => void;
 };
 
-export function SupportRequestView({ request, answers, reply, solve, taking, notice, onTake, onAssign }: Props) {
+export function SupportRequestView({ request, answers, reply, group, solve, taking, notice, onTake, onAssign }: Props) {
   const t = useTranslations('ops.support');
   const tr = useTranslations('ops.support.request');
   const timeLeft = useTimeLeft();
   const closed = request.status === 'closed';
   const title = request.title ?? t('removed');
-  const asker = request.asker ?? t('noName');
+  const asker = request.candidate ? t('candidate', { ending: request.candidate }) : (request.asker ?? t('noName'));
   const holder =
     request.assigneeUserId === null
       ? tr('nobody')
@@ -66,16 +72,18 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={tr('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
-            <Link href="/ops/support" className="text-action-text underline underline-offset-2">
-              {t('title')}
-            </Link>
-            <span aria-hidden="true">{'/'}</span>
-            <span>{request.number}</span>
-          </nav>
+          <Breadcrumb
+            label={tr('breadcrumb')}
+            items={[
+              <Link key="support" href="/ops/support">
+                {t('title')}
+              </Link>,
+              request.number,
+            ]}
+          />
         }
         title={title}
-        description={tr('summary', {
+        description={tr(request.candidate ? 'summaryCandidate' : 'summary', {
           number: request.number,
           asker,
           company: request.company ?? t('noCompany'),
@@ -100,7 +108,7 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
                 {tr('pass')}
               </Button>
             )}
-            {!closed && request.status !== 'fixed' && (
+            {!closed && request.status !== 'fixed' && !request.candidate && (
               <PreviewConfirmCard
                 title={tr('solve.title', { number: request.number })}
                 trigger={
@@ -125,13 +133,7 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
           </>
         }
       />
-      {notice && 'takenBy' in notice ? (
-        <p role="alert" className="text-meta font-bold text-warn-text">
-          {t('takenBy', { name: notice.takenBy ?? t('noName') })}
-        </p>
-      ) : (
-        <SupportError error={notice?.error ?? null} />
-      )}
+      <Notice notice={notice} />
       <Steps
         label={tr('progress')}
         doneLabel={tr('done')}
@@ -145,7 +147,7 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
               message={{
                 id: request.id,
                 kind: 'member',
-                author: request.asker,
+                author: request.candidate ? asker : request.asker,
                 text: request.askerText,
                 createdAt: request.createdAt,
               }}
@@ -158,13 +160,19 @@ export function SupportRequestView({ request, answers, reply, solve, taking, not
             {closed && !reply.text && !reply.error ? (
               <p className="text-meta text-text-2">{tr('closed')}</p>
             ) : (
-              <Composer reply={reply} answers={answers} asker={request.asker?.split(' ')[0] ?? t('noName')} />
+              <Composer
+                reply={reply}
+                answers={answers}
+                asker={request.candidate ? tr('theCandidate') : (request.asker?.split(' ')[0] ?? t('noName'))}
+                candidate={request.candidate !== null}
+              />
             )}
           </div>
         </Card>
         <div className="flex flex-col gap-5">
           <Sent request={request} />
-          <Facts request={request} />
+          {request.facts && <Facts facts={request.facts} />}
+          <ProblemCard request={request} view={group} />
         </div>
       </div>
     </>
@@ -188,25 +196,25 @@ function Message({ message }: { message: SupportConversationMessage }) {
         <p className="text-meta text-text-2">{meta}</p>
       </li>
     );
-  const team = message.kind === 'team';
   return (
-    <li className={`flex items-end gap-2.5 ${team ? 'justify-end' : ''}`}>
-      {!team && <Avatar name={author} />}
-      <div className={`flex max-w-[78%] flex-col gap-1 ${team ? 'items-end' : 'items-start'}`}>
-        <p
-          className={`rounded-card px-4 py-3 text-body whitespace-pre-wrap wrap-anywhere ${
-            team ? 'bg-action text-on-action' : 'bg-surface-subtle text-text'
-          }`}
-        >
-          {text}
-        </p>
-        <span className="text-meta text-text-2">{meta}</span>
-      </div>
-    </li>
+    <MessageBubble mine={message.kind === 'team'} name={message.author ?? ''} meta={meta}>
+      {text}
+    </MessageBubble>
   );
 }
 
-function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedAnswer[]; asker: string }) {
+// shortcut: the picker lists every saved answer; page it as the answers dialog is once a team keeps more than ten.
+function Composer({
+  reply,
+  answers,
+  asker,
+  candidate,
+}: {
+  reply: ReplyView;
+  answers: SavedAnswer[];
+  asker: string;
+  candidate: boolean;
+}) {
   const t = useTranslations('ops.support.request');
   const ts = useTranslations('ops.support');
   const note = reply.mode === 'note';
@@ -231,6 +239,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
         aria-label={t(note ? 'yourNote' : 'yourMessage')}
         rows={4}
         maxLength={5000}
+        readOnly={reply.pending}
         value={reply.text}
         onChange={(e) => reply.onTextChange(e.target.value)}
       />
@@ -242,7 +251,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
           open={reply.answersOpen}
           onOpenChange={reply.onAnswersOpenChange}
           trigger={
-            <Button variant="ghost">
+            <Button variant="ghost" disabled={reply.pending}>
               <FileText aria-hidden="true" className="size-4" />
               {t('savedAnswer')}
             </Button>
@@ -257,6 +266,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
                   <span className="min-w-0 flex-1 truncate text-body text-text">{answer.title}</span>
                   <Button
                     variant="secondary"
+                    disabled={reply.pending}
                     aria-label={ts('answers.useNamed', { title: answer.title })}
                     onClick={() => reply.onPickAnswer(answer.text)}
                   >
@@ -274,9 +284,11 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
             </Button>
           ) : (
             <>
-              <Button variant="secondary" disabled={reply.pending} onClick={() => reply.onSend(false)}>
-                {t('sendWait')}
-              </Button>
+              {!candidate && (
+                <Button variant="secondary" disabled={reply.pending} onClick={() => reply.onSend(false)}>
+                  {t('sendWait')}
+                </Button>
+              )}
               <Button variant="primary" disabled={reply.pending} onClick={() => reply.onSend(true)}>
                 <Send aria-hidden="true" className="size-4 rtl:-scale-x-100" />
                 {t('sendSolve')}
@@ -323,10 +335,10 @@ function Sent({ request }: { request: SupportDetail }) {
   );
 }
 
-function Facts({ request }: { request: SupportDetail }) {
+function Facts({ facts }: { facts: NonNullable<SupportDetail['facts']> }) {
   const t = useTranslations('ops.support.request.facts');
   const ts = useTranslations('ops.support');
-  const { company, plan, trialEndsOn, members, requestsThisMonth, lastRating } = request.facts;
+  const { company, plan, trialEndsOn, members, requestsThisMonth, lastRating } = facts;
   return (
     <Rows
       title={company ?? ts('noCompany')}

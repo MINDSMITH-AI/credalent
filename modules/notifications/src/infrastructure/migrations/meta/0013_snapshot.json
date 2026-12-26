@@ -1,45 +1,27 @@
 {
-  "id": "39976deb-ecbb-4531-920a-8ff4200d097a",
+  "id": "e6213a85-345e-4be8-a995-8dc50b7f9972",
   "prevId": "d17ea12e-f6fb-4182-94df-c78920e75edc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "notifications.choice": {
-      "name": "choice",
+    "notifications.candidate_choice": {
+      "name": "candidate_choice",
       "schema": "notifications",
       "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
+        "account_id": {
+          "name": "account_id",
           "type": "uuid",
           "primaryKey": false,
           "notNull": true
         },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
+        "subject": {
+          "name": "subject",
+          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "app_off": {
-          "name": "app_off",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email_off": {
-          "name": "email_off",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "quiet": {
-          "name": "quiet",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "digest": {
-          "name": "digest",
+        "email": {
+          "name": "email",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true
@@ -54,37 +36,217 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "choice_workspace_id_user_id_pk": {
-          "name": "choice_workspace_id_user_id_pk",
+        "candidate_choice_pkey": {
+          "name": "candidate_choice_pkey",
           "columns": [
-            "workspace_id",
-            "user_id"
+            "account_id",
+            "subject"
           ]
         }
       },
       "uniqueConstraints": {},
       "policies": {
-        "choice_tenant_isolation": {
-          "name": "choice_tenant_isolation",
+        "candidate_choice_owner_isolation": {
+          "name": "candidate_choice_owner_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
           "to": [
             "public"
           ],
-          "using": "\"notifications\".\"choice\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"notifications\".\"choice\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+          "using": "\"notifications\".\"candidate_choice\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
+          "withCheck": "\"notifications\".\"candidate_choice\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
         }
       },
-      "checkConstraints": {
-        "choice_app_off_check": {
-          "name": "choice_app_off_check",
-          "value": "\"notifications\".\"choice\".\"app_off\" <@ array['evidence', 'approvals', 'interviews', 'candidates', 'support', 'news']::text[]"
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "notifications.candidate_inbox": {
+      "name": "candidate_inbox",
+      "schema": "notifications",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "notifications.candidate_mute": {
+      "name": "candidate_mute",
+      "schema": "notifications",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
         },
-        "choice_email_off_check": {
-          "name": "choice_email_off_check",
-          "value": "\"notifications\".\"choice\".\"email_off\" <@ array['evidence', 'approvals', 'interviews', 'candidates', 'support', 'news']::text[]"
+        "candidate_id": {
+          "name": "candidate_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
         }
       },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "candidate_mute_pkey": {
+          "name": "candidate_mute_pkey",
+          "columns": [
+            "workspace_id",
+            "candidate_id",
+            "subject"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "candidate_mute_tenant_isolation": {
+          "name": "candidate_mute_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"notifications\".\"candidate_mute\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"notifications\".\"candidate_mute\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "notifications.candidate_notification": {
+      "name": "candidate_notification",
+      "schema": "notifications",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "subject": {
+          "name": "subject",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "application_id": {
+          "name": "application_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ref_id": {
+          "name": "ref_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed": {
+          "name": "changed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seen_at": {
+          "name": "seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cleared_at": {
+          "name": "cleared_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "candidate_notification_key": {
+          "name": "candidate_notification_key",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "candidate_notification_owner_isolation": {
+          "name": "candidate_notification_owner_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"notifications\".\"candidate_notification\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid",
+          "withCheck": "\"notifications\".\"candidate_notification\".\"account_id\" = nullif(current_setting('app.candidate_account_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "notifications.inbox": {
@@ -420,28 +582,6 @@
           "method": "btree",
           "with": {}
         },
-        "message_needs_you_key": {
-          "name": "message_needs_you_key",
-          "columns": [
-            {
-              "expression": "workspace_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "caused_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"notifications\".\"message\".\"template\" = 'needs-you'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "message_sender_idx": {
           "name": "message_sender_idx",
           "columns": [
@@ -603,12 +743,6 @@
         },
         "closed_at": {
           "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "emailed_at": {
-          "name": "emailed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

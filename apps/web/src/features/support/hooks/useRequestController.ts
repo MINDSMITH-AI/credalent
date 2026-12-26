@@ -3,7 +3,7 @@ import { usePending } from '@/features/pending';
 import type { RequestController } from '../domain/help.ts';
 import * as actions from '../services/actions.ts';
 
-export type RequestServices = Omit<typeof actions, 'sendRequest'>;
+export type RequestServices = Omit<typeof actions, 'sendRequest' | 'followProblem'>;
 
 /**
  * My request (AIV-P2-186): reply, "Is it solved?", close, rate and remove a text. One change at a time, so a second press

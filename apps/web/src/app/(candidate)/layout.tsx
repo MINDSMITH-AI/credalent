@@ -1,8 +1,11 @@
 import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@credalent/i18n';
 import type { Metadata } from 'next';
+import { log } from '@credalent/observability';
+import { unstable_rethrow } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { candidateSignOut } from '@/features/candidate-sign-in/services/candidateSignOut.ts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { readMyNotifications } from '@/server/candidateNotifications';
 import { candidateSite, pilotMode } from '@/server/flags';
 import { ThemeControl } from '../ThemeControl.tsx';
 import { CandidateSite } from './CandidateSite.tsx';
@@ -17,16 +20,33 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { default: t('candidate.shell.siteTitle'), template: t('shell.titleTemplate') } };
 }
 
+/** The header's number (AIV-P2-193). A failed read shows the bell without one, never a broken page. */
+async function bellCount(userId: string): Promise<number | null> {
+  try {
+    return (await readMyNotifications(userId)).items.filter((i) => i.needsYou).length;
+  } catch (error) {
+    unstable_rethrow(error);
+    log.warn(
+      { area: 'candidate-notifications', 'error.type': error instanceof Error ? error.name : 'unknown' },
+      'bell',
+    );
+    return null;
+  }
+}
+
 // The candidate site reads only `__Host-credalent-candidate`, never the recruiter session (ADR-009, AIV-P0-011).
 export default async function CandidateLayout({ children }: { children: ReactNode }) {
   candidateSite();
   const intl = await intlConfig(defaultLocale, defaultTimeZone);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  const signedIn = (await getCandidateSessionUserId()) !== null;
+  const userId = await getCandidateSessionUserId();
+  const signedIn = userId !== null;
+  const needsYou = userId ? await bellCount(userId) : null;
   return (
     <CandidateSite
       intl={{ ...intl, messages: clientMessages(intl.messages) }}
       signedIn={signedIn}
+      needsYou={needsYou}
       signOutAction={candidateSignOut}
       // shortcut: the year is read from the system clock here; take it from the Clock port when the web app has one.
       copyright={t('publicShell.footer.copyright', { year: new Date().getUTCFullYear() })}

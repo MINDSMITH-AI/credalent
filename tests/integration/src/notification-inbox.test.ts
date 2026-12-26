@@ -987,6 +987,19 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     expect(await as(LAYLA, (ctx) => feed.count(ctx))).toBe(1);
   });
 
+  it('a candidate’s own rows are never swept into a member’s email', async () => {
+    // The same id as a member on purpose: a candidate account's rows live in their own table and are never read here.
+    await admin.execute(sql`insert into notifications.candidate_notification (id, account_id, key, subject, kind,
+      version, updated_at) values (${randomUUID()}, ${LAYLA}, 'answer:x', 'answer', 'act_now', '', now())`);
+    clock = gulf(17, '09:00');
+    try {
+      expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+      expect(await messages()).toEqual([]);
+    } finally {
+      await admin.execute(sql`delete from notifications.candidate_notification`);
+    }
+  });
+
   it('email off for the subject: nothing is queued, and the bell is unaffected', async () => {
     await choose(LAYLA, { emailOff: ['support'] });
     await waitingFor(LAYLA, 'support_reply');

@@ -16,5 +16,4 @@ ALTER TABLE "notifications"."notification" ADD COLUMN "emailed_at" timestamp wit
 CREATE UNIQUE INDEX "message_needs_you_key" ON "notifications"."message" USING btree ("workspace_id","caused_by") WHERE "notifications"."message"."template" = 'needs-you';--> statement-breakpoint
 CREATE POLICY "choice_tenant_isolation" ON "notifications"."choice" AS PERMISSIVE FOR ALL TO public USING ("notifications"."choice"."workspace_id" = nullif(current_setting('app.workspace_id', true), '')::uuid) WITH CHECK ("notifications"."choice"."workspace_id" = nullif(current_setting('app.workspace_id', true), '')::uuid);
 --> statement-breakpoint
--- Hand-written: drizzle-kit does not emit FORCE (ADR-005).
 ALTER TABLE "notifications"."choice" FORCE ROW LEVEL SECURITY;

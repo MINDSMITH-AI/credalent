@@ -19,5 +19,8 @@ export const footerLinks = [
   { key: 'forRecruiters', href: '/' },
 ] as const;
 
+/** Signed in: the bell (AIV-P2-193). */
+export const notificationsHref = '/candidates/me/notifications';
+
 /** A link is current on its own page and the pages under it (`/jobs/[slug]` keeps "Jobs" current). */
 export const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);

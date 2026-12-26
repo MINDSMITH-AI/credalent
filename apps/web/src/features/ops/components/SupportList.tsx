@@ -1,13 +1,12 @@
 'use client';
 
 // The support list (AIV-P2-187), ported from A-Support.dc.html. Deviations:
-// - No "One problem, 2 requests" band: known problems are AIV-P2-189 (#1939).
+// - The "One problem, 2 requests" band is SupportProblems.tsx, above the list (AIV-P2-189).
 // - No search box: the list is ordered from the platform index, which holds nothing anybody typed (ADR-028 point 3).
 // - "Who has it" also has an Assign button on every row, so a request goes to anyone on the team from the list
 //   (owner, AIV-P2-187); the dialog shows each person's open requests, the least busy first.
 // - "Happy with the answer" counts "Great", "Fine" and "Poor": a rating is one of three words, not 4.7 of 5.
 // - Each figure carries its value basis (AGENTS.md 1.7); the team panel says "Free" for someone with none.
-// - Candidate questions ("Candidate, ending …551") are AIV-P2-194 (#1944).
 // - The frame is the console's own (AIV-P1-335): no top-bar search, bell or breadcrumb.
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -37,7 +36,7 @@ import {
   type SupportRow,
   type TakeNotice,
 } from '../domain/support.ts';
-import { StuckChip, SupportError, useTimeLeft } from './SupportParts.tsx';
+import { StuckChip, Notice, useTimeLeft } from './SupportParts.tsx';
 
 const subjectIcons: Record<Subject, LucideIcon> = {
   broken: Bug,
@@ -75,7 +74,9 @@ function RequestCell({ row }: { row: SupportRow }) {
           {row.title ?? t('removed')}
         </Link>
         <span className="block max-w-52 truncate text-meta text-text-2">
-          {t('who', { number: row.number, company: row.company ?? t('noCompany'), asker: row.asker ?? t('noName') })}
+          {row.candidate
+            ? t('whoCandidate', { number: row.number, ending: row.candidate })
+            : t('who', { number: row.number, company: row.company ?? t('noCompany'), asker: row.asker ?? t('noName') })}
         </span>
       </span>
     </span>
@@ -151,13 +152,7 @@ export function SupportList({ queue, taking, notice, onTake, onAssign, onFilterC
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-3">
-        {notice && 'takenBy' in notice ? (
-          <p role="alert" className="text-meta font-bold text-warn-text">
-            {t('takenBy', { name: notice.takenBy ?? t('noName') })}
-          </p>
-        ) : (
-          <SupportError error={notice?.error ?? null} />
-        )}
+        <Notice notice={notice} />
         <FilterTabs
           label={t('filterLabel')}
           value={filter}

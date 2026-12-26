@@ -17,27 +17,23 @@ import {
 } from '@credalent/ui';
 import { Bug, CircleHelp, Lightbulb, Send, ShieldCheck, User, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { SUPPORT_ZONE, type NewRequestView } from '../domain/help.ts';
+import { Fact } from './Fact.tsx';
+import { SUPPORT_ZONE, type FollowView, type KnownProblem, type NewRequestView } from '../domain/help.ts';
 
 // AIV-P2-185: docs/01-design/artboards/R-HelpNew.dc.html. Deviations:
-// - no picture upload (the ticket); no "We already know about this" note with "Follow it": AIV-P2-189;
+// - no picture upload (the ticket);
+// - "We already know about this" shows for the chosen subject, not guessed from the title, is not the assistant's violet
+//   (a person wrote it), and "Follow it" stays on the form and says "We will tell you" (AIV-P2-189);
 // - the line not to type names, contact details or scores sits above "What happened?" (ADR-028 point 5);
-// - "The page you were on" is the path that is sent, not a page title; the job line says only that it goes;
+// - "The page you were on" is the route that is sent, ids left out, not a page title; the job line says only that it goes;
 // - "What we never see" leaves out "we ask you first": support access is AIV-P5-060;
-// - "What happens next" gives the support time, not a clock time, and no bell or email yet: AIV-P2-183.
+// - "What happens next" gives the support time, not a clock time, and no email yet: AIV-P2-183.
 
 const icons: Record<Subject, LucideIcon> = { broken: Bug, question: CircleHelp, account: User, idea: Lightbulb };
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-border pt-2.5">
-      <dt className="text-text-2">{label}</dt>
-      <dd className="min-w-0 text-end font-bold wrap-anywhere text-text">{children}</dd>
-    </div>
-  );
-}
+type Props = { view: NewRequestView; problems: KnownProblem[]; follow: FollowView };
 
-export function NewRequestForm({ view }: { view: NewRequestView }) {
+export function NewRequestForm({ view, problems, follow }: Props) {
   const t = useTranslations('help');
   const tb = useTranslations('breadcrumb');
   const zone = useTimeZone();
@@ -90,6 +86,30 @@ export function NewRequestForm({ view }: { view: NewRequestView }) {
             <Field label={t('new.titleField')} error={view.errors.title && t('new.errors.title')}>
               {(control) => <Input {...control} {...view.title} maxLength={200} autoComplete="off" />}
             </Field>
+            {problems
+              .filter((problem) => problem.subject === view.subject)
+              .map((problem) => (
+                <Note key={problem.id} as="output" lead={t('problem.known')}>
+                  <span className="block wrap-anywhere">
+                    {t('problem.knownBody', { title: problem.title, at: problem.startedAt, zone: zoneLabel(zone) })}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="compact"
+                    className="mt-2"
+                    aria-disabled={follow.following(problem) || follow.pending}
+                    onClick={() => !follow.following(problem) && follow.onFollow(problem.id)}
+                  >
+                    {t(follow.following(problem) ? 'problem.following' : 'problem.follow')}
+                  </Button>
+                </Note>
+              ))}
+            {follow.failed && (
+              <p role="alert" className="text-body font-bold text-err-text">
+                {t('problem.failed')}
+              </p>
+            )}
             <Note>{t('new.doNotType')}</Note>
             <Field label={t('new.textField')} error={view.errors.text && t('new.errors.text')}>
               {(control) => <Textarea {...control} {...view.text} maxLength={5000} rows={5} />}
@@ -130,13 +150,13 @@ export function NewRequestForm({ view }: { view: NewRequestView }) {
         <div className="flex flex-col gap-5">
           <Card title={t('added.title')} level={2}>
             <dl className="flex flex-col gap-2.5 text-label">
-              <Row label={t('added.page')}>{context?.page ?? t('added.none')}</Row>
-              {context?.jobId && <Row label={t('added.job')}>{t('added.jobOfPage')}</Row>}
-              <Row label={t('added.browser')}>{context?.browser ?? t('added.none')}</Row>
-              <Row label={t('added.time')}>
+              <Fact label={t('added.page')}>{context?.page ?? t('added.none')}</Fact>
+              {context?.jobId && <Fact label={t('added.job')}>{t('added.jobOfPage')}</Fact>}
+              <Fact label={t('added.browser')}>{context?.browser ?? t('added.none')}</Fact>
+              <Fact label={t('added.time')}>
                 {context?.time ? formatDateTime(new Date(context.time), defaultLocale, zone) : t('added.none')}
-              </Row>
-              <Row label={t('added.error')}>{context?.errorReference ?? t('added.none')}</Row>
+              </Fact>
+              <Fact label={t('added.error')}>{context?.errorReference ?? t('added.none')}</Fact>
             </dl>
           </Card>
           <Card title={t('never.title')} level={2}>

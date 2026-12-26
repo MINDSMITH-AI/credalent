@@ -15,6 +15,7 @@ import {
   type TemplateData,
   type TemplateName,
 } from '../domain/email.ts';
+import { MUTED_TEMPLATES } from '../domain/candidate.ts';
 
 /** A rendered email; a calendar invitation also carries its file (AIV-P2-091), sealed with the bodies. */
 type Rendered = { subject: string; html: string; text: string; attachments?: Attachment[] };
@@ -341,6 +342,8 @@ export type RecheckReads = {
   person(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean>;
   /** The job's stage (the jobs module), or null when there is none: an email about a closed job is not sent (AIV-P1-517). */
   jobStage(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
+  /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
+  requestCandidate(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
 };
 
 /** The decision each decision email announces (AIV-P2-073): it goes only while that is still the recorded decision. */
@@ -348,6 +351,26 @@ const ANNOUNCES: Partial<Record<TemplateName, string>> = {
   'decision-advance': 'advance',
   'decision-not-advanced': 'do_not_advance',
 };
+
+/**
+ * Whether the candidate turned off the email's subject (AIV-P2-193): checked when it goes, so a later change of mind
+ * counts. Only the emails of `MUTED_TEMPLATES` can be turned off.
+ */
+export async function turnedOff(
+  muted: (tx: Tx, workspaceId: string, candidateId: string, subject: 'asked' | 'news') => Promise<boolean>,
+  reads: Pick<RecheckReads, 'requestCandidate'>,
+  tx: Tx,
+  row: MessageRow,
+): Promise<boolean> {
+  const subject = MUTED_TEMPLATES[row.template as TemplateName];
+  if (!subject) return false;
+  const candidateId =
+    row.candidateId ??
+    (row.template === 'evidence-request-reminder'
+      ? await reads.requestCandidate(tx, row.workspaceId, row.causedBy)
+      : null);
+  return !!candidateId && (await muted(tx, row.workspaceId, candidateId, subject));
+}
 
 /**
  * Whether an email may still go when the worker sends it (AIV-P2-075): one about a candidate's application goes only

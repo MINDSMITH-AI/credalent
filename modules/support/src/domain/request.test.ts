@@ -30,7 +30,7 @@ describe('Scenario: Status moves in order', () => {
 
 describe('Scenario: Only allowed context', () => {
   const allowed = {
-    page: '/app/jobs/0190d4a2-0000-7000-8000-000000000001',
+    page: '/app/jobs/[id]/evidence',
     browser: 'Firefox 133',
     time: '2026-11-24T06:00:00Z',
     errorReference: 'a1b2-c3d4',
@@ -43,10 +43,12 @@ describe('Scenario: Only allowed context', () => {
   });
 
   // SAFETY: mutation check: removed .strict() from contextSchema -> "an unknown key" failed here and in support.test.ts
+  // SAFETY: mutation check: removed the UUID refusal from contextSchema -> "a page with an id" failed
   it.each([
     ['an unknown key', { ...allowed, email: 'layla.haddad@example.com' }],
     ['a page with a query string', { page: '/app/jobs?q=sara' }],
     ['a page with a fragment', { page: '/app/jobs#sara' }],
+    ['a page with an id', { page: '/app/candidates/0190d4a2-0000-7000-8000-000000000001' }],
     ['a whole address', { page: 'https://credalent.example/app' }],
     ['text as an error reference', { errorReference: 'it broke for Sara' }],
   ])('refuses %s', (_name, context) => {
