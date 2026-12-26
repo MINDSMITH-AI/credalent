@@ -8,10 +8,10 @@ const oxlintBin = join(dirname(createRequire(import.meta.url).resolve('oxlint/pa
 
 type Diagnostic = { filename: string; code: string; labels: { span: { line: number } }[] };
 
-function lintFixtures(): Map<string, string[]> {
+function lintFixtures(config = 'web', fixtures = 'web'): Map<string, string[]> {
   let out: string;
   try {
-    out = execFileSync(oxlintBin, ['-c', 'oxlint/web.json', '--format', 'json', 'test/fixtures'], {
+    out = execFileSync(oxlintBin, ['-c', `oxlint/${config}.json`, '--format', 'json', `test/fixtures/${fixtures}`], {
       cwd: configDir,
       encoding: 'utf8',
     });
@@ -78,4 +78,14 @@ describe('web layer lint rules', () => {
   ])('%s passes', (_, file) => {
     expect(found.get(file)).toBeUndefined();
   });
+});
+
+// AIV-P4-002: a module that ranks sees billing refused in the editor, by its contract and its composition, and keeps the
+// contracts-only rule; the jobs import on line 4 passes.
+// SAFETY: mutation check: renamed billing in the group of ranking.json -> this test failed
+it('ranking.json refuses billing and portfolio, and an import past a contract', () => {
+  const found = lintFixtures('ranking', 'ranking').get('test/fixtures/ranking/x.ts') ?? [];
+  expect(found.filter((d) => d.startsWith('eslint(no-restricted-imports) at')).toSorted()).toEqual(
+    [1, 2, 3, 5].map((line) => `eslint(no-restricted-imports) at line ${line}`),
+  );
 });
