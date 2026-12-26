@@ -123,6 +123,11 @@ export type HintRow = {
 
 /** The draft's version and revision name it in every save, so a save on another draft or an older copy is stale. */
 export type DraftModel = {
+  /**
+   * The operator's role needs a second person to publish master data (ADR-029 point 6), set by the server page: each
+   * save's button then says it asks. The server decides whatever the page shows.
+   */
+  asks?: boolean;
   version: number;
   revision: number;
   /** The job types a competency may apply to: the draft's, not retired. */

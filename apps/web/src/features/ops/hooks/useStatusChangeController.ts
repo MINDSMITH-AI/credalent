@@ -12,12 +12,14 @@ import { changeWorkspaceStatus } from '../services/changeWorkspaceStatus.ts';
 export function useStatusChangeController(
   workspace: { id: string; name: string },
   change: StatusChange,
+  asks = false,
 ): StatusChangeView {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<StatusChangeView['done']>(null);
   return {
+    asks,
     name: workspace.name,
     change,
     open,

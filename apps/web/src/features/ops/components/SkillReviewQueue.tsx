@@ -37,8 +37,9 @@ function Refusal({ view }: { view: ReviewView }) {
   return error.error === 'not_found' ? t('gone') : <RefusalText error={error} />;
 }
 
-function DecisionDialog({ view }: { view: ReviewView }) {
+function DecisionDialog({ view, asks }: { view: ReviewView; asks: boolean }) {
   const t = useTranslations('ops.catalogue.review');
+  const ta = useTranslations('ops.secondPerson.ask');
   const { dialog } = view;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -94,7 +95,13 @@ function DecisionDialog({ view }: { view: ReviewView }) {
             )}
             <Button onClick={view.onClose}>{t('cancel')}</Button>
             <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.pending ? t('saving') : t(`${dialog.kind}.save`)}
+              {asks && dialog.kind === 'merge'
+                ? view.pending
+                  ? ta('asking')
+                  : ta('merge')
+                : view.pending
+                  ? t('saving')
+                  : t(`${dialog.kind}.save`)}
             </Button>
           </DialogFooter>
         </form>
@@ -189,7 +196,16 @@ const queueColumns = (
  * The pending proposals as the console's table: one row each, three icon decisions, 10 a page (AIV-P1-727). Reject is
  * the cross, not a bin: a rejected proposal is kept, so its name stays quiet for 90 days.
  */
-export function SkillReviewQueue({ view, readOnly = false }: { view: ReviewView; readOnly?: boolean }) {
+export function SkillReviewQueue({
+  view,
+  readOnly = false,
+  asks = false,
+}: {
+  view: ReviewView;
+  readOnly?: boolean;
+  /** A merge publishes master data, which the operator's role may only ask a second person for. */
+  asks?: boolean;
+}) {
   const t = useTranslations('ops.catalogue.review');
   const tc = useTranslations('ops.catalogue.skills.form.categories');
   const tt = useTranslations('tableCards');
@@ -227,7 +243,7 @@ export function SkillReviewQueue({ view, readOnly = false }: { view: ReviewView;
           )
         }
       />
-      <DecisionDialog view={view} />
+      <DecisionDialog view={view} asks={asks} />
     </>
   );
 }

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { MasterDataHeader } from '@/features/ops/components/MasterDataFrame.tsx';
 import { familiesModel } from '@/features/ops/domain/families.ts';
 import { masterDataHref, tablesModel } from '@/features/ops/domain/masterData.ts';
-import { operatorMay } from '@credalent/ops';
+import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { catalogueEditorView, platformOperator } from '@/server/operator';
 import { FamiliesClient } from './FamiliesClient.tsx';
 
@@ -29,7 +29,7 @@ export default async function FamiliesPage() {
       />
       <FamiliesClient
         families={familiesModel(view.published)}
-        draft={tablesModel(view)}
+        draft={tablesModel(view, null, needsSecondPerson(role, 'master_data.publish'))}
         readOnly={!operatorMay(role, 'master_data.edit')}
       />
     </>

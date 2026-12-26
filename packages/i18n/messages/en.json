@@ -2233,20 +2233,38 @@
         "competency": "Publish master data: kit competency {subject}",
         "jobType": "Publish master data: job type {subject}",
         "family": "Publish master data: job family {subject}",
-        "roleFamily": "Publish master data: a job type moves to the family {subject}",
+        "roleFamily": "Publish master data: the job type {subject} moves to the family {to}",
         "skill": "Publish master data: skill {subject}",
         "platformCompetency": "Publish master data: competency {subject}",
-        "skillAlias": "Publish master data: a proposed skill becomes another name for {subject}",
-        "entryState": "Publish master data: a state change of {subject}",
+        "skillAlias": "Publish master data: a proposed skill becomes another name for the skill {subject}",
+        "entryState": "Publish master data: {subject} moves to the state {to, select, draft {Draft} published {Live} deprecated {Deprecated} archived {Archived} other {not named}}",
         "import": "Publish master data: an imported file",
         "unknown": "A change this page cannot describe"
+      },
+      "preview": {
+        "title": "What will change",
+        "loading": "Reading what will change…",
+        "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
+        "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "failed": "We could not load what this would change. Try again."
       },
       "errors": {
         "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
         "not_usable": "This request can no longer be used: it expired, or someone already agreed to it or refused it. Nothing changed.",
         "asker_gone": "The person who asked may no longer do this, so nothing changed. Refuse it, and someone else can ask again."
       },
-      "masterData": "{count, plural, one {# master data change is} other {# master data changes are}} waiting for a second person and not live yet.",
+      "masterData": "{count, plural, one {# master data change was} other {# master data changes were}} sent to a second person. Nothing is live until they agree.",
+      "ask": {
+        "publish": "Ask a second person to publish",
+        "saveDraft": "Ask a second person to save the draft",
+        "changeState": "Ask a second person to change the state",
+        "save": "Ask a second person to save",
+        "move": "Ask a second person to move the job type",
+        "merge": "Ask a second person to merge",
+        "import": "Ask a second person to import",
+        "agree": "Ask a second person to agree",
+        "asking": "Asking…"
+      },
       "see": "See what is waiting"
     },
     "team": {
@@ -2320,7 +2338,8 @@
           "second_person": "Only when a second person agrees",
           "no": "No"
         },
-        "noCandidates": "No role can see candidates."
+        "noCandidates": "No role can see candidates.",
+        "lookInside": "Support asks the workspace, gets 24 hours, read-only on its setup, and every page is logged."
       },
       "roles": {
         "owner": {

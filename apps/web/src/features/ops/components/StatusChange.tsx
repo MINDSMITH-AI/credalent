@@ -13,6 +13,7 @@ const icons = { approve: Check, reject: X } as const;
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
 export function StatusChange(view: StatusChangeView) {
   const t = useTranslations('ops.workspaces.change');
+  const ta = useTranslations('ops.secondPerson.ask');
   const Icon = view.change === 'approve' || view.change === 'reject' ? icons[view.change] : null;
   return (
     <ReasonedChange
@@ -21,8 +22,8 @@ export function StatusChange(view: StatusChangeView) {
         openLabel: t(`${view.change}.openLabel`, { name: view.name }),
         title: t(`${view.change}.title`, { name: view.name }),
         body: t(`${view.change}.body`),
-        confirm: t('confirm'),
-        pending: t(`${view.change}.pending`),
+        confirm: view.asks ? ta('agree') : t('confirm'),
+        pending: view.asks ? ta('asking') : t(`${view.change}.pending`),
         cancel: t('cancel'),
         close: t('close'),
         failed: t('failed'),

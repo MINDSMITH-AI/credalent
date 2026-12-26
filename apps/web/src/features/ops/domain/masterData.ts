@@ -42,10 +42,10 @@ export const platformCompetencyNewHref = `${masterDataHref('competencies')}/new`
 export const platformCompetencyEditHref = (key: string) => `${masterDataHref('competencies')}/${key}/edit` as const;
 
 /** What every page shows: the live (published) version. A save is live at once, so there is no draft to show. */
-export function tablesModel({ published }: CatalogueEditorView, usage?: CatalogueUse | null): DraftModel {
+export function tablesModel({ published }: CatalogueEditorView, usage?: CatalogueUse | null, asks = false): DraftModel {
   const shown = { ...published, revision: 0, revisedBy: null, revisedAt: new Date(0) };
   // draftModel returns null only with no draft, and `shown` is always one.
-  return draftModel({ published, draft: shown }, usage ?? null) as DraftModel;
+  return { ...(draftModel({ published, draft: shown }, usage ?? null) as DraftModel), asks };
 }
 
 const live = (rows: readonly { status: string }[]) => rows.filter((r) => r.status !== 'archived').length;

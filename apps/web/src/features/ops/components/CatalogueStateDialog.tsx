@@ -12,6 +12,7 @@ import { RefusalText } from './CatalogueFormParts.tsx';
 /** "Change state": the allowed states for the entry, and the reason the audit log keeps. */
 export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
   const t = useTranslations('ops.catalogue.editor');
+  const ta = useTranslations('ops.secondPerson.ask');
   const form = view.stateForm;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -65,7 +66,13 @@ export function CatalogueStateDialog({ view }: { view: EditorViewModel }) {
             )}
             <Button onClick={view.onClose}>{t('cancel')}</Button>
             <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.pending ? t('state.saving') : t('state.save')}
+              {view.draft.asks
+                ? view.pending
+                  ? ta('asking')
+                  : ta('changeState')
+                : view.pending
+                  ? t('state.saving')
+                  : t('state.save')}
             </Button>
           </DialogFooter>
         </form>

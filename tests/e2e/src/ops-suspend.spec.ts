@@ -52,7 +52,8 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
   await page.getByRole('button', { name: 'Suspend workspace' }).click();
   const dialog = page.getByRole('dialog', { name: `Suspend ${member.name}?` });
   await expect(dialog).toContainText(PREVIEW);
-  const confirm = dialog.getByRole('button', { name: 'Confirm' });
+  // Pia is an Owner, who may not suspend alone: the button says that it asks (AIV-P2-200).
+  const confirm = dialog.getByRole('button', { name: 'Ask a second person to agree' });
   // Scenario: A suspension is applied and audited
   await dialog.getByRole('textbox', { name: 'Reason' }).fill('Pilot ended on 30 Nov 2026');
   await confirm.click();

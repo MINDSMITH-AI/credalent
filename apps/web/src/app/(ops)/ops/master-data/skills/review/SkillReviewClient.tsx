@@ -15,5 +15,7 @@ export function SkillReviewClient({
   rows: ProposalRow[];
   readOnly?: boolean;
 }) {
-  return <SkillReviewQueue view={useSkillReviewController(rows, draft)} readOnly={readOnly} />;
+  return (
+    <SkillReviewQueue view={useSkillReviewController(rows, draft)} readOnly={readOnly} asks={draft.asks ?? false} />
+  );
 }

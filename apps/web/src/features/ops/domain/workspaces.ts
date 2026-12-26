@@ -153,6 +153,8 @@ export type OperatorActionRow = {
 
 /** The status change card's view model. */
 export type StatusChangeView = {
+  /** The operator's role needs a second person for this change: Confirm only asks, and says so. */
+  asks?: boolean;
   name: string;
   change: StatusChange;
   open: boolean;

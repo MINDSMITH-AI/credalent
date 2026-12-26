@@ -1,4 +1,4 @@
-import { operatorMay } from '@credalent/ops';
+import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { notFound } from 'next/navigation';
 import { MasterDataHub, MasterListFrame } from '@/features/ops/components/MasterDataFrame.tsx';
 import { evalView } from '@/features/ops/domain/catalogueEval.ts';
@@ -28,7 +28,7 @@ export async function MasterDataScreen({ section }: { section: MasterDataSection
     name === 'evaluations' || name === 'overview' ? catalogueEvalRuns() : undefined,
     name === 'skills' || name === 'overview' ? pendingSkillProposals() : undefined,
   ]);
-  const model = tablesModel(view, usage);
+  const model = tablesModel(view, usage, needsSecondPerson(role, 'master_data.publish'));
   const pending = proposals?.length ?? 0;
   if (name === 'overview')
     return <MasterDataHub counts={hubCounts(model, runs?.length ?? 0)} pendingSkills={pending} readOnly={readOnly} />;

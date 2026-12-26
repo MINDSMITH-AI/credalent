@@ -75,10 +75,12 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByLabel('Key').fill(`insurance_${id}`);
   await page.getByLabel('Name').fill(added);
   await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   // Not live yet: every master data page says a change waits for a second person.
-  await expect(page.getByRole('status').filter({ hasText: 'waiting for a second person' })).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: 'sent to a second person. Nothing is live until they agree.' }),
+  ).toBeVisible();
   await agreed(browser, baseURL, page);
   await expect(await find(page, added)).toContainText('Live');
 
@@ -87,7 +89,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(page.getByLabel('Key')).toHaveJSProperty('readOnly', true);
   await page.getByLabel('Name').fill(`${added} and insurtech`);
   await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, `${added} and insurtech`)).toBeVisible();
@@ -105,7 +107,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await leave.getByRole('button', { name: 'Keep editing' }).click();
   await page.getByLabel('Reason for this version').fill('A clearer meaning after review');
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
   await agreed(browser, baseURL, page);
 
@@ -118,7 +120,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     const state = page.getByRole('dialog', { name: `Change state of ${IDEMPOTENT}` });
     await state.getByRole('radio', { name: /Deprecated/ }).check();
     await state.getByLabel('Reason').fill('Replaced by a clearer definition');
-    await state.getByRole('button', { name: 'Change state' }).click();
+    await state.getByRole('button', { name: 'Ask a second person to change the state' }).click();
     await expect(state).toBeHidden();
     await agreed(browser, baseURL, page);
     await find(page, IDEMPOTENT);
@@ -135,7 +137,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
     await page.getByRole('button', { name: 'Archive' }).click();
     const archive = page.getByRole('dialog', { name: `Change state of ${LEDGER}` });
     await archive.getByLabel('Reason').fill('Replaced by a clearer definition');
-    await archive.getByRole('button', { name: 'Change state' }).click();
+    await archive.getByRole('button', { name: 'Ask a second person to change the state' }).click();
     await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
     await agreed(browser, baseURL, page);
   }
@@ -226,7 +228,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await page.getByRole('textbox', { name: 'New alias' }).fill(`Reranker tuning ${id}`);
   await page.getByRole('textbox', { name: 'New alias' }).press('Enter');
   await page.getByLabel('Reason for this version').fill('Stated in many search jobs');
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
 
   // The queue is empty of it, and the library lists it live with its alias.
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
@@ -264,7 +266,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.getByRole('button', { name: 'Link Prompt design' }).click();
   await expect(page.getByRole('table', { name: 'Linked skills' })).toContainText('Prompt design');
   await page.getByLabel('Reason for this version').fill('A competency for claims jobs');
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, competency)).toContainText('Live');
@@ -281,7 +283,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await expect(table.getByRole('link', { name: competency })).toBeVisible();
   await expect(table.locator('tfoot')).toContainText('100%');
   await page.getByLabel('Reason for this version').fill('A job type for claims work');
-  await page.getByRole('button', { name: 'Publish version' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, `Claims engineering ${id}`)).toContainText('Live');
@@ -326,7 +328,7 @@ test('Scenario: An operator exports the catalogue, imports the file with one cha
   await expect(page.getByText(label)).toBeVisible();
 
   await page.getByLabel('Reason for this version').fill('Sync from test');
-  await page.getByRole('button', { name: 'Import' }).click();
+  await page.getByRole('button', { name: 'Ask a second person to import' }).click();
   // Nothing is imported until a second person agrees (AIV-P2-200).
   await expect(page.getByText(/^Waiting for a second person\. Nothing is imported/)).toBeVisible();
   await secondPersonAgrees(browser, baseURL ?? '', 'Publish master data: an imported file');
