@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { storeNotification } from '@credalent/notifications/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { log } from '@credalent/observability';
 import { SupportError, type SupportConsole, type SupportContract, type TeamReply } from '@credalent/support';
@@ -137,7 +138,8 @@ beforeEach(async () => {
   now = gulfTime(24, '10:00');
   replies = [];
   hookFails = false;
-  await admin.execute(sql`truncate support.request, support.message, support.request_index`);
+  await admin.execute(sql`truncate support.request, support.message, support.request_index, support.problem,
+    support.problem_follower, support.problem_follower_index, notifications.notification`);
 });
 
 describe('Scenario: A request is created once', () => {
@@ -685,5 +687,184 @@ describe('closed requests are kept 24 months', () => {
     await expect(createSupportPurge(app, audit, clock)()).resolves.toEqual({ closed: 0, requests: 0, failed: 0 });
     expect(await indexRow(id)).toBeUndefined();
     expect(await purged(id)).toEqual([]);
+  });
+});
+
+const told = (subject: string) =>
+  rows(sql`select workspace_id, user_id, kind, count from notifications.notification
+    where subject = ${subject} order by user_id`);
+const answers = () => rows(sql`select request_id from support.message where kind = 'team' order by request_id`);
+
+// AIV-P2-189: one problem, one answer. The console is wired as server/operator.ts wires it, with the real bell.
+describe('Feature: One problem, one answer', () => {
+  let problems: SupportConsole;
+  let tellFails: string | null = null;
+  beforeAll(() => {
+    problems = createSupportConsole(app, audit, {
+      isActiveMember: activeMemberAsSystem,
+      onTeamReply: (tx, { workspaceId, requestId, askerUserId }) =>
+        storeNotification(
+          { tx, workspaceId },
+          {
+            userIds: [askerUserId],
+            subject: 'support_reply',
+            groupKey: `support_reply:${requestId}`,
+            refId: requestId,
+            at: now,
+          },
+        ),
+      onProblemFixed: async (tx, { workspaceId, problemId, userIds }) => {
+        await storeNotification(
+          { tx, workspaceId },
+          { userIds, subject: 'problem_fixed', groupKey: `problem_fixed:${problemId}`, refId: problemId, at: now },
+        );
+        if (workspaceId === tellFails) throw new Error('notification not stored');
+      },
+      now: clock,
+    });
+  });
+  beforeEach(() => {
+    tellFails = null;
+  });
+
+  const open = async () => {
+    const id = crypto.randomUUID();
+    const values = { id, title: 'Emails are slow', text: 'Emails are slow this morning.', subject: 'broken' };
+    await problems.openProblem(PIA, values);
+    await problems.openProblem(PIA, values);
+    return id;
+  };
+  /** Layla's request in Gulf and Tariq's in Harbour, both in the problem. */
+  const grouped = async () => {
+    const problemId = await open();
+    const first = await ask();
+    const second = await ask(TARIQ, {}, harbour);
+    for (const { id } of [first, second]) await problems.groupRequest(PIA, id, problemId);
+    return { problemId, requestIds: [first.id, second.id] };
+  };
+
+  it('groups requests of two workspaces, in step with the index, and audits ids only', async () => {
+    const { problemId, requestIds } = await grouped();
+    expect(await problems.listProblems()).toMatchObject([{ id: problemId, openRequests: 2 }]);
+    const found = await problems.getProblem(problemId);
+    expect(found.requests.map((r) => r.id)).toEqual(requestIds);
+    expect(found.requests[0]).not.toHaveProperty('text');
+    const [first] = requestIds as [string];
+    expect(await indexRow(first)).toMatchObject({ problem_id: problemId });
+    expect((await platformEntries(first)).at(-1)).toMatchObject({
+      action: 'support.request_grouped',
+      after: { problemId, workspaceId: gulf },
+    });
+    expect((await platformEntries(problemId)).map((e) => e['action'])).toEqual(['support.problem_opened']);
+    await problems.groupRequest(PIA, first, null);
+    expect(await indexRow(first)).toMatchObject({ problem_id: null });
+    expect((await read(LAYLA, first)).request.problemId).toBeNull();
+    await expect(problems.groupRequest(PIA, first, crypto.randomUUID())).rejects.toThrow('not_found');
+  });
+
+  it('each request gets the answer once and its asker one "Needs you" notification', async () => {
+    const { problemId, requestIds } = await grouped();
+    const answer = { text: 'Synthetic: they are on their way.', requestIds };
+    await expect(problems.answerProblem(PIA, problemId, answer)).resolves.toEqual({ answered: 2, refused: [] });
+    expect(await answers()).toHaveLength(2);
+    expect(await told('support_reply')).toEqual([
+      { workspace_id: gulf, user_id: LAYLA, kind: 'needs_you', count: 1 },
+      { workspace_id: harbour, user_id: TARIQ, kind: 'needs_you', count: 1 },
+    ]);
+  });
+
+  // SAFETY: mutation check: passed `operatorId` to findMessage for a problem answer -> this test failed
+  // SAFETY: mutation check: gave each call of answerProblem a random key -> this test and the failed-midway one failed
+  it('a repeat and a second run answer nobody twice, also by another operator', async () => {
+    const { problemId, requestIds } = await grouped();
+    const answer = { text: 'Synthetic: they are on their way.', requestIds };
+    await Promise.all([problems.answerProblem(PIA, problemId, answer), problems.answerProblem(PIA, problemId, answer)]);
+    await expect(problems.answerProblem(THEO, problemId, answer)).resolves.toEqual({ answered: 2, refused: [] });
+    expect(await answers()).toHaveLength(2);
+    expect((await told('support_reply')).map((n) => n['count'])).toEqual([1, 1]);
+  });
+
+  it('a run that failed midway says which failed and, run again, answers only those', async () => {
+    const { problemId, requestIds } = await grouped();
+    const [first, second] = requestIds as [string, string];
+    const failing = createSupportConsole(app, audit, {
+      isActiveMember: activeMemberAsSystem,
+      onTeamReply: async (_tx, sent) => {
+        if (sent.requestId === second) throw new Error('connection lost');
+      },
+      now: clock,
+    });
+    const answer = { text: 'Synthetic.', requestIds };
+    const logged = vi.spyOn(log, 'error').mockImplementation(() => {});
+    await expect(failing.answerProblem(PIA, problemId, answer)).resolves.toEqual({
+      answered: 1,
+      refused: [{ requestId: second, reason: 'failed' }],
+    });
+    logged.mockRestore();
+    expect(await answers()).toEqual([{ request_id: first }]);
+    await expect(problems.answerProblem(PIA, problemId, answer)).resolves.toEqual({ answered: 2, refused: [] });
+    expect(await answers()).toHaveLength(2);
+  });
+
+  it('refuses a request closed meanwhile or no longer in the problem, and sends it nothing', async () => {
+    const { problemId, requestIds } = await grouped();
+    const [first, second] = requestIds as [string, string];
+    await as(LAYLA, (ctx) => support.close(ctx, first));
+    await problems.groupRequest(PIA, second, null);
+    await expect(problems.answerProblem(PIA, problemId, { text: 'Synthetic.', requestIds })).resolves.toEqual({
+      answered: 0,
+      refused: [
+        { requestId: first, reason: 'closed' },
+        { requestId: second, reason: 'not_in_problem' },
+      ],
+    });
+    expect(await answers()).toEqual([]);
+  });
+
+  it('following makes no request and lists a member once, in their own workspace only', async () => {
+    const problemId = await open();
+    await Promise.all([1, 2].map(() => as(LAYLA, (ctx) => support.follow(ctx, problemId))));
+    await as(TARIQ, (ctx) => support.follow(ctx, problemId), harbour);
+    expect(await count('request')).toBe(0);
+    const followers = await rows(sql`select user_id from support.problem_follower order by user_id`);
+    expect(followers).toEqual([{ user_id: LAYLA }, { user_id: TARIQ }]);
+    expect(await as(LAYLA, (ctx) => support.openProblems(ctx))).toMatchObject([{ id: problemId, following: true }]);
+    expect(await as(FAROUK, (ctx) => support.openProblems(ctx))).toMatchObject([{ following: false }]);
+    // Row-level security alone, with no workspace filter in the query.
+    const seen = await withWorkspace(app, harbour, (tx) =>
+      tx.execute<{ user_id: string }>(sql`select user_id from support.problem_follower`),
+    );
+    expect([...seen]).toEqual([{ user_id: TARIQ }]);
+    await expect(as(LAYLA, (ctx) => support.follow(ctx, crypto.randomUUID()))).rejects.toThrow('not_found');
+  });
+
+  // SAFETY: mutation check: takeFollowers selected the followers instead of deleting them -> this test failed
+  it('marking it fixed tells each follower once through the bell, also when a workspace failed', async () => {
+    const problemId = await open();
+    await as(LAYLA, (ctx) => support.follow(ctx, problemId));
+    await as(TARIQ, (ctx) => support.follow(ctx, problemId), harbour);
+    tellFails = harbour;
+    const logged = vi.spyOn(log, 'error').mockImplementation(() => {});
+    await expect(problems.fixProblem(PIA, problemId)).resolves.toEqual({ failed: 1 });
+    logged.mockRestore();
+    expect((await told('problem_fixed')).map((n) => n['user_id'])).toEqual([LAYLA]);
+    expect(await problems.listProblems()).toMatchObject([{ status: 'fixed', pendingWorkspaces: 1 }]);
+    expect(await as(LAYLA, (ctx) => support.openProblems(ctx))).toEqual([]);
+    await expect(as(FAROUK, (ctx) => support.follow(ctx, problemId))).rejects.toThrow('problem_fixed');
+    tellFails = null;
+    // Two presses at once, then one more: still one each.
+    await expect(
+      Promise.all([problems.fixProblem(PIA, problemId), problems.fixProblem(THEO, problemId)]),
+    ).resolves.toEqual([{ failed: 0 }, { failed: 0 }]);
+    await expect(problems.fixProblem(PIA, problemId)).resolves.toEqual({ failed: 0 });
+    expect(await told('problem_fixed')).toEqual([
+      { workspace_id: gulf, user_id: LAYLA, kind: 'good_to_know', count: 1 },
+      { workspace_id: harbour, user_id: TARIQ, kind: 'good_to_know', count: 1 },
+    ]);
+    expect(await problems.listProblems()).toEqual([]);
+    expect((await platformEntries(problemId)).map((e) => e['action'])).toEqual([
+      'support.problem_opened',
+      'support.problem_fixed',
+    ]);
   });
 });

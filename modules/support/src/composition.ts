@@ -3,11 +3,11 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
-import { consoleUseCases, type TeamReply } from './application/console.ts';
+import { consoleUseCases, type ProblemFixed, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
 import { purgeRequests } from './application/purge.ts';
 import type { SupportConsole, SupportContract } from './contracts/index.ts';
-import { answerStore, supportIndex, supportStore } from './infrastructure/repository.ts';
+import { answerStore, problemStore, supportIndex, supportStore } from './infrastructure/repository.ts';
 
 export { supportErasure as personErasure } from './infrastructure/erasure.ts';
 
@@ -20,6 +20,7 @@ export function createSupport(
   return memberUseCases({
     authorize: (ctx, action) => workspaces.authorize(ctx, action),
     storeFor: (ctx) => supportStore(ctx.tx, ctx.workspaceId),
+    problemsFor: (ctx) => problemStore(ctx.tx),
     audit,
     now,
   });
@@ -42,6 +43,8 @@ export function createSupportConsole(
     isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
     /** Stores the asker's notification in the reply's transaction. */
     onTeamReply?(tx: Tx, reply: TeamReply): Promise<void>;
+    /** Stores the followers' notification in the transaction that stops them following. */
+    onProblemFixed?(tx: Tx, fixed: ProblemFixed): Promise<void>;
     now?: () => Date;
   },
 ): SupportConsole {
@@ -50,6 +53,7 @@ export function createSupportConsole(
     inWorkspace: scoped(db),
     index: indexOn(db),
     answers: (work) => db.transaction((tx) => work(answerStore(tx), tx)),
+    problems: (work) => db.transaction((tx) => work(problemStore(tx), tx)),
     audit,
     now: config.now ?? (() => new Date()),
   });

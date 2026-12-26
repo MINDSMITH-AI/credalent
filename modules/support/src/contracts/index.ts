@@ -10,6 +10,8 @@ export {
   MESSAGE_KINDS,
   messageSchema,
   PAGE_SIZE,
+  problemAnswerSchema,
+  problemSchema,
   QUEUE_FILTERS,
   RATINGS,
   savedAnswerSchema,
@@ -22,6 +24,8 @@ export {
 export type {
   Context,
   MessageKind,
+  Problem,
+  ProblemStatus,
   QueueFilter,
   Rating,
   SavedAnswer,
@@ -33,7 +37,7 @@ export type {
   SupportRequest,
 } from '../domain/request.ts';
 export { supportMinutesLeft } from '../domain/clock.ts';
-export type { TeamReply } from '../application/console.ts';
+export type { ProblemFixed, Refused, TeamReply } from '../application/console.ts';
 
 /** A member's own requests (an admin: also the workspace's). Anyone else reads `SupportError('not_found')`. */
 export type SupportContract = ReturnType<typeof memberUseCases>;

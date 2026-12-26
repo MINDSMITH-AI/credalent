@@ -3,6 +3,7 @@
 import type { AuditContract, NewEntry } from '@credalent/audit';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { z } from 'zod';
 import {
   createSchema,
   dueAt,
@@ -13,18 +14,20 @@ import {
   parse,
   ratingSchema,
   SupportError,
+  type Problem,
   type SupportRequest,
 } from '../domain/request.ts';
-import type { Store } from './ports.ts';
+import type { ProblemStore, Store } from './ports.ts';
 
 export type MemberPorts = {
   authorize: WorkspacesContract['authorize'];
   storeFor(ctx: WorkspaceContext): Store;
+  problemsFor(ctx: WorkspaceContext): ProblemStore;
   audit: Pick<AuditContract, 'record'>;
   now(): Date;
 };
 
-export function memberUseCases({ authorize, storeFor, audit, now }: MemberPorts) {
+export function memberUseCases({ authorize, storeFor, problemsFor, audit, now }: MemberPorts) {
   const record = (ctx: WorkspaceContext, requestId: string, action: NewEntry['action'], after?: NewEntry['after']) =>
     audit.record(
       { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -56,6 +59,27 @@ export function memberUseCases({ authorize, storeFor, audit, now }: MemberPorts)
   }
 
   return {
+    /** The open known problems, each with whether this member follows it. */
+    async openProblems(ctx: WorkspaceContext): Promise<(Problem & { following: boolean })[]> {
+      await authorize(ctx, 'support.request');
+      const found = (await problemsFor(ctx).current()).filter((p) => p.status === 'open');
+      const followed = new Set(found.length ? await storeFor(ctx).followed(ctx.userId) : []);
+      return found.map(({ pendingWorkspaces: _n, ...p }) => ({ ...p, following: followed.has(p.id) }));
+    },
+
+    /** "Follow it", "Tell me when it is fixed": once per member and problem, and no request. */
+    async follow(ctx: WorkspaceContext, problemId: string): Promise<void> {
+      await authorize(ctx, 'support.request');
+      const found = await problemsFor(ctx).find(parse(z.uuid(), problemId), 'share');
+      if (!found) throw new SupportError('not_found');
+      if (found.status === 'fixed') throw new SupportError('problem_fixed');
+      if (!(await storeFor(ctx).follow(found.id, ctx.userId, now()))) return;
+      await audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        { action: 'support.problem_followed', subject: { type: 'support_problem', id: found.id } },
+      );
+    },
+
     async create(ctx: WorkspaceContext, input: unknown): Promise<SupportRequest> {
       await authorize(ctx, 'support.request');
       const values = parse(createSchema, input);
