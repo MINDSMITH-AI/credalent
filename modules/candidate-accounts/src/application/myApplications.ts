@@ -178,6 +178,8 @@ export type LinkPorts = Pick<MyApplicationsPorts, 'survivingPerson'> & {
   sendCode:
     ((tx: Tx, workspaceId: string, personId: string, code: { id: string; code: string }) => Promise<boolean>) | null;
   audit: LinkAudit;
+  /** As in applying: the account's turn, taken before any write under it. */
+  lockAccount: (tx: Tx, accountId: string) => Promise<unknown>;
   /** As in applying: the record just linked takes the account's email switches, in `tx`. */
   linked: (tx: Tx, accountId: string, workspaceId: string, candidateId: string) => Promise<void>;
 };
@@ -209,11 +211,12 @@ export async function linkAnsweredRequest(
   // SAFETY: a forwarded link or a shared device must not bind another account to the person: only a verified email on
   // file links at once; anyone else proves the address with the code sent there.
   if (await ports.emailOnFile(tx, workspaceId, person, account.verifiedEmail)) {
-    await linkAndAudit(ports, tx, account.id, target, person, 'email-match');
+    await linkAndAudit(ports, tx, account.id, target, 'email-match');
     return 'linked';
   }
   const { sendCode } = ports;
   if (!sendCode) return 'refused';
+  await ports.lockAccount(tx, account.id);
   const code = await ports.accounts.withAccount(account.id, (ctx) =>
     ports.accounts.issueLinkCode(ctx, { ...target, sentAt }),
   );
@@ -225,7 +228,7 @@ export async function linkAnsweredRequest(
  * transaction, or says why not. `accounts` runs its own account transaction; `accountsIn` joins the workspace's.
  */
 export async function confirmLinkCode(
-  ports: Pick<LinkPorts, 'survivingPerson' | 'audit' | 'linked'> &
+  ports: Pick<LinkPorts, 'survivingPerson' | 'audit' | 'lockAccount' | 'linked'> &
     Pick<MyApplicationsPorts, 'inWorkspace'> & {
       accounts: CandidateAccountsContract;
       accountsIn: (tx: Tx) => CandidateAccountsContract;
@@ -237,25 +240,26 @@ export async function confirmLinkCode(
   if (typeof checked === 'string') return checked;
   const { workspaceId } = checked;
   return ports.inWorkspace(workspaceId, async (tx) => {
+    // Before the code's row is touched: deleting the account deletes it.
+    await ports.lockAccount(tx, accountId);
     const accounts = ports.accountsIn(tx);
     const target = await accounts.withAccount(accountId, (ctx) => accounts.useLinkCode(ctx, code, workspaceId));
     // The same merge check as at sending: a split since then leads the code to nobody.
-    const person = target && (await ports.survivingPerson(tx, workspaceId, target.workspaceCandidateId, target.sentAt));
-    if (!target || !person) return 'expired';
-    await linkAndAudit({ ...ports, accounts }, tx, accountId, target, person, 'code');
+    if (!target || !(await ports.survivingPerson(tx, workspaceId, target.workspaceCandidateId, target.sentAt)))
+      return 'expired';
+    await linkAndAudit({ ...ports, accounts }, tx, accountId, target, 'code');
     return 'linked';
   });
 }
 
 async function linkAndAudit(
-  { accounts, audit, linked }: Pick<LinkPorts, 'accounts' | 'audit' | 'linked'>,
+  { accounts, audit, lockAccount, linked }: Pick<LinkPorts, 'accounts' | 'audit' | 'lockAccount' | 'linked'>,
   tx: Tx,
   accountId: string,
   { workspaceId, workspaceCandidateId, jobId }: { workspaceId: string; workspaceCandidateId: string; jobId: string },
-  /** Who the link's record now is after any merge: emails about the application carry this id. */
-  person: string,
   method: LinkMethod,
 ): Promise<void> {
+  await lockAccount(tx, accountId);
   const link = await accounts.withAccount(accountId, async (account) => {
     const consent = await accounts.recordConsent(account, {
       purpose: 'answer_evidence_request',
@@ -270,7 +274,7 @@ async function linkAndAudit(
       reason: 'answered_evidence_request',
     });
   });
-  await linked(tx, accountId, workspaceId, person);
+  await linked(tx, accountId, workspaceId, workspaceCandidateId);
   // Last before commit (AGENTS.md 3.6). The link's id, never the account's: the workspace never holds that (ADR-009).
   await audit.record(
     { tx, workspaceId, actor: { type: 'candidate', id: workspaceCandidateId } },

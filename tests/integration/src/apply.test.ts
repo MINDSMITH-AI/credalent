@@ -205,6 +205,7 @@ const ports = (): ApplyPorts<WorkspaceContext> => ({
   notConfirmed: (error) => {
     throw error;
   },
+  lockAccount: async () => undefined,
   linked: async () => undefined,
   audit: createAudit(app, () => NOW),
 });
@@ -1131,6 +1132,7 @@ const linkFor =
           );
           return true;
         },
+        lockAccount: async () => undefined,
         linked: async () => undefined,
         audit: createAudit(app, () => NOW),
       },
@@ -1147,6 +1149,7 @@ const confirmAs = (accountId: string, code: string, when = NOW) =>
       accountsIn: (tx) => candidateAccountsIn(tx, () => when),
       inWorkspace: (workspaceId, work) => withWorkspace(app, workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
+      lockAccount: async () => undefined,
       linked: async () => undefined,
       audit: createAudit(app, () => when),
     },

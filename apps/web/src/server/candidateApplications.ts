@@ -6,6 +6,7 @@ import {
   confirmLinkCode,
   deleteMyAccount,
   findMyRequest,
+  listMyApplications,
   readLinkedApplications,
   withdrawMyApplication,
   type LinkPorts,
@@ -33,7 +34,7 @@ import { getDb } from './db';
 import { getNotifications } from './notifications';
 import { getPortal } from './portal';
 import { eraseMyNotifications } from './candidateErasure';
-import { muteNewLink } from './candidateMutes';
+import { lockAccount, muteNewLink } from './candidateMutes';
 
 const ports = (): MyApplicationsPorts => ({
   accounts: getCandidateAccounts(),
@@ -47,15 +48,18 @@ const ports = (): MyApplicationsPorts => ({
 
 /**
  * The signed-in candidate's own applications (AIV-P3-012), with the ids and times their notifications are built from
- * (AIV-P2-193). `userId` comes from the candidate session only. Read once a request: the header's bell and My
- * applications share it.
+ * (AIV-P2-193). `userId` comes from the candidate session only. Read once a request, for the header's bell and the
+ * notifications page.
  */
 export const getLinkedApplications = cache((userId: string) =>
   readLinkedApplications({ ...ports(), decidedAt: latestDecisionAtAsSystem }, userId),
 );
 
-export const getMyApplications = async (userId: string): Promise<MyApplication[]> =>
-  (await getLinkedApplications(userId)).map(({ view }) => view);
+/**
+ * My applications' own read, never the cached one above: the layout's bell starts that before the page has claimed the
+ * guest applications, and they would be missing until a reload.
+ */
+export const getMyApplications = (userId: string): Promise<MyApplication[]> => listMyApplications(ports(), userId);
 
 /** The portal's key for one of the candidate's own requests (AIV-P3-013), or null for any other id. */
 export const getMyRequest = (userId: string, requestId: string): Promise<PortalKey | null> =>
@@ -134,6 +138,7 @@ export const linkPorts = (tx: Tx): LinkPorts => ({
   emailOnFile: personHasEmailAsSystem,
   sendCode: linkCodeSender(),
   audit: createAudit(getDb()),
+  lockAccount,
   linked: muteNewLink,
 });
 
@@ -145,6 +150,7 @@ export const confirmMyLinkCode = (userId: string, code: string) =>
       accountsIn: (tx) => candidateAccountsIn(tx),
       inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
       survivingPerson: survivingPersonAsSystem,
+      lockAccount,
       linked: muteNewLink,
       audit: createAudit(getDb()),
     },
