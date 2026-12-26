@@ -500,8 +500,8 @@ export const usageMeter = billing
   .enableRLS();
 
 // Who pays for Plus and since when (AIV-P2-222): the dashboard's list, platform data with no tenant policy. It holds no
-// account id, so it says nothing about a person. The Stripe webhook (AIV-P4-005, #168) writes it; a complimentary Plus
-// never does, because nobody pays for it.
+// account id, so it says nothing about a person. Only the example seed writes it yet: the Stripe webhook must before
+// payments are turned on (AIV-P2-228, #2018). A complimentary Plus never does, because nobody pays for it.
 export const plusMember = billing.table(
   'plus_member',
   {
