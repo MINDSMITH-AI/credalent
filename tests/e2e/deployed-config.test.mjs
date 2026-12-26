@@ -60,7 +60,7 @@ const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u0
 // URL query rule -> this test failed each time
 // SAFETY: mutation check: dropped the colour codes, the JSON-escaped form, the subtitle's query rule, the step params, then made the
 // subtitle rule match any "?" -> this test failed each time
-test('the address and password typed at sign-in reach neither the report, results.json nor the job log', () => {
+const typedNowhere = (colour) => {
   const email = 'recruiter@example.com';
   const password = 'Dummy+"(pass)/word$1';
   const dir = mkdtempSync(join(import.meta.dirname, '.deployed-report-'));
@@ -70,11 +70,13 @@ test('the address and password typed at sign-in reach neither the report, result
       `import config from '../playwright.deployed.config.ts';
 // The blob reporter is not deployed: it writes each step's params as it is handed them.
 const reporter = [...config.reporter, ['blob', { outputFile: 'blob.zip' }]];
-export default { ...config, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
+// On a pull request Playwright adds the branch's diff to the report, and that diff holds this test's made-up values.
+const captureGitInfo = { commit: false, diff: false };
+export default { ...config, captureGitInfo, reporter, testDir: '.', projects: [{ name: 'sign-in', retries: 0 }] };`,
     );
     writeFileSync(
       join(dir, 'sign-in.spec.ts'),
-      `import { test } from '@playwright/test';
+      `import { expect, test } from '@playwright/test';
 const { E2E_RECRUITER_EMAIL: email = '', E2E_RECRUITER_PASSWORD: password = '' } = process.env;
 const url = 'http://127.0.0.1:1/authorize?login_' + 'hint=' + encodeURIComponent(email);
 const long = url.replace('login', 'state=' + 'x'.repeat(145) + '&login');
@@ -87,8 +89,9 @@ for (const fails of [false, true])
     await test.step('Is it kept? yes', () => {}, { subtitle: "getByText('a/b?c')", params: { value: password } });
     await test.step('Fill "' + email + '"', () => {});
     await test.step('Fill "' + password + '"', () => {
-      if (fails)
-        throw new Error(
+      if (!fails) return;
+      expect.soft(email).toBe('recruitXr@example.com'); // with colours on, codes stand inside the address
+      throw new Error(
           ['typed', password, 'encoded', encodeURIComponent(password), 'case', email.toUpperCase(), 'at', url]
             .concat(['split', split, 'escaped', escaped, 'kept? yes'])
             .join(' '),
@@ -101,6 +104,7 @@ for (const fails of [false, true])
       encoding: 'utf8',
       env: {
         ...process.env,
+        FORCE_COLOR: colour,
         E2E_RECRUITER_EMAIL: email,
         E2E_RECRUITER_PASSWORD: password,
         PLAYWRIGHT_HTML_OUTPUT_DIR: join(dir, 'playwright-report'),
@@ -149,7 +153,14 @@ for (const fails of [false, true])
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+};
+// Colours are set for the run itself, so a terminal and CI test the same thing.
+for (const [name, colour] of [
+  ['off', '0'],
+  ['on', '1'],
+])
+  test(`the address and password typed at sign-in reach neither the report, results.json nor the job log, colours ${name}`, () =>
+    typedNowhere(colour));
 
 // SAFETY: mutation check: dropped full-e2e from promotable's needs -> this test failed
 test('a release is promotable only when the full suite passed, and dev does not wait for it', () => {
