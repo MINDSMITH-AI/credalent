@@ -1018,7 +1018,7 @@ export async function supportOpenCount(): Promise<number | null> {
 export async function supportRequest(requestId: string): Promise<SupportDetail | null> {
   const { userId } = await platformOperator();
   const found = await supportConsole()
-    .getRequestAsTeam(requestId)
+    .getRequestAsTeam(userId, requestId)
     .catch((error: unknown) => {
       // An id that is no id is as unknown as one nobody has.
       if (error instanceof SupportError && (error.code === 'not_found' || error.code === 'invalid_input')) return null;

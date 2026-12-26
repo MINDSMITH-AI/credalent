@@ -94,6 +94,11 @@ describe('a change', () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it('a closed request is assigned to nobody, and the reason is given', async () => {
+    server.assignSupportRequest.mockRejectedValue(new SupportError('closed'));
+    await expect(assignRequest({ requestId: REQUEST, assigneeUserId: THEO })).resolves.toEqual({ error: 'closed' });
+  });
+
   it('"Take it" that lost says who has it', async () => {
     server.takeSupportRequest.mockResolvedValue({ taken: false, takenBy: 'Theo Platform' });
     await expect(takeRequest(REQUEST)).resolves.toEqual({ takenBy: 'Theo Platform' });

@@ -6,6 +6,7 @@ import type {
   WorkspaceSubscriptionFields,
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
+import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
@@ -39,6 +40,7 @@ import {
   createSupportRequestFor,
   supportOpenCount,
   supportQueue,
+  supportRequest,
 } from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -83,6 +85,7 @@ const supportConsole = vi.hoisted(() => ({
   counts: vi.fn(),
   assignRequest: vi.fn(),
   createForCustomer: vi.fn(),
+  getRequestAsTeam: vi.fn(),
 }));
 vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
 const findUsersByEmails = vi.fn(async (emails: string[]) =>
@@ -994,6 +997,13 @@ describe('support', () => {
     ])
       await expect(act()).rejects.toThrow('403');
     for (const fn of Object.values(supportConsole)) expect(fn).not.toHaveBeenCalled();
+  });
+
+  // The module records who looked, so the read carries the operator and happens once.
+  it('reads one request once, as the operator who opened it', async () => {
+    supportConsole.getRequestAsTeam.mockRejectedValue(new SupportError('not_found'));
+    await expect(supportRequest(REQUEST)).resolves.toBeNull();
+    expect(supportConsole.getRequestAsTeam).toHaveBeenCalledExactlyOnceWith(PIA, REQUEST);
   });
 
   it('lists the team least busy first with their load, and names the asker without any email', async () => {
