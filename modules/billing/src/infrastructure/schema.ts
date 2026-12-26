@@ -33,6 +33,7 @@ import {
   type FeatureValue,
   type Plan,
 } from '../domain/plan.ts';
+import { LEAVE_REASONS, type LeaveReason } from '../domain/sales.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
 import type { OverrideValue } from '../domain/subscriptionExtras.ts';
 import {
@@ -477,3 +478,26 @@ export const usageMeter = billing
     ],
   )
   .enableRLS();
+
+// Who pays for Plus and since when (AIV-P2-222): the dashboard's list, platform data with no tenant policy. It holds no
+// account id, so it says nothing about a person. The Stripe webhook (AIV-P4-005, #168) writes it; a complimentary Plus
+// never does, because nobody pays for it.
+export const plusMember = billing.table(
+  'plus_member',
+  {
+    id: uuid('id').primaryKey(),
+    startedOn: date('started_on', { mode: 'string' }).notNull(),
+    /** The first day they no longer pay; null while they do. */
+    endedOn: date('ended_on', { mode: 'string' }),
+    /** What they pay a month, without VAT. */
+    netMinor: integer('net_minor').notNull(),
+    leaveReason: text('leave_reason').$type<LeaveReason>(),
+    /** Invented by the seed. */
+    example: boolean('example').notNull().default(false),
+  },
+  (t) => [
+    check('plus_member_net_check', sql`${t.netMinor} > 0`),
+    check('plus_member_ended_check', sql`${t.endedOn} is null or ${t.endedOn} > ${t.startedOn}`),
+    check('plus_member_reason_check', sql`${t.leaveReason} is null or ${t.leaveReason} ${oneOf(LEAVE_REASONS)}`),
+  ],
+);

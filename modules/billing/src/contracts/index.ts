@@ -21,6 +21,7 @@ import type { EntitlementAnswer, FeatureKey, WorkspaceEntitlements } from '../do
 import type { Feature } from '../domain/feature.ts';
 import type { Plan } from '../domain/plan.ts';
 import type { Entitlements } from '../domain/subscription.ts';
+import type { CompanySales, PlusSales } from '../domain/sales.ts';
 import type { VatTreatment } from '../domain/vat.ts';
 import type { FirstInvoice, WorkspaceSubscriptionFields } from '../domain/workspaceSubscription.ts';
 
@@ -280,4 +281,16 @@ export interface SubscriptionConsole {
  */
 export interface SubscriptionReader {
   extrasFor(workspaceId: string): Promise<SubscriptionExtras | null>;
+}
+
+export { LEAVE_REASONS } from '../domain/sales.ts';
+export type { CompanySales, LeaveReason, PlusSales, SalesStep } from '../domain/sales.ts';
+
+/**
+ * What customers pay (AIV-P2-222), for `/ops/business` only: opaque ids, plan names, days and money before VAT. Callers
+ * check the platformOperator policy first. Never read by assessment or ranking (AGENTS.md 1.8).
+ */
+export interface SalesReads {
+  companies(): Promise<CompanySales[]>;
+  plusMembers(): Promise<PlusSales[]>;
 }

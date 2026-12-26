@@ -42,3 +42,7 @@ GRANT UPDATE (used, overage_units, overage_amount_minor, updated_at) ON billing.
 -- A change of plan or seats (AIV-P5-057) is added and read, never changed or removed: a later change supersedes it.
 GRANT SELECT, INSERT ON billing.subscription_change TO aivera_app;
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_change FROM aivera_app;
+
+-- Who pays for Plus (AIV-P2-222): added once, then only its end and the reason for it are written.
+REVOKE UPDATE, DELETE, TRUNCATE ON billing.plus_member FROM aivera_app;
+GRANT UPDATE (ended_on, leave_reason) ON billing.plus_member TO aivera_app;

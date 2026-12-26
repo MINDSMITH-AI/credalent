@@ -10,7 +10,7 @@ import type {
   SupportMessage,
   SupportRequest,
 } from '../domain/request.ts';
-import type { FigureRow } from '../domain/figures.ts';
+import type { FigureRow, RequestFact } from '../domain/figures.ts';
 import type { Problem, SavedAnswer } from '../domain/request.ts';
 
 export type NewRequest = {
@@ -123,6 +123,8 @@ export type Index = {
   /** Requests not closed, by problem id; a problem with none has no key. */
   problemCounts(): Promise<Record<string, number>>;
   today(since: Date): Promise<FigureRow[]>;
+  /** Every request made since, oldest first. */
+  since(from: Date): Promise<RequestFact[]>;
   workspaceFacts(workspaceId: string, since: Date): Promise<{ requestsThisMonth: number; lastRating: Rating | null }>;
   closedBefore(cutoff: Date): Promise<IndexRow[]>;
   fixedBefore(cutoff: Date): Promise<IndexRow[]>;

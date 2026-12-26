@@ -76,6 +76,14 @@ const GLOBAL_TABLES: Record<string, string> = {
   'notifications.wording': "An operator's words for an automatic message: platform text, no tenant or personal data.",
   'ops.operator':
     "The operator team (AIV-P2-198, ADR-029 point 1): Credalent's own staff with a role each, their work email and identity user id; no tenant data, never a candidate or a customer.",
+  'ops.business_month':
+    "A month's costs, cash, spend and goals an Owner typed (AIV-P2-222): Credalent's own figures, no tenant or personal data.",
+  'ops.visit_day':
+    'Visits and sign-ups a day by source word (AIV-P2-222): counts only, never who; no tenant or personal data.',
+  'ops.company_source':
+    'Where a company came from (AIV-P2-222): an opaque workspace id and a source word, for the console only.',
+  'billing.plus_member':
+    'Who pays for Plus and since when (AIV-P2-222): its own id, days, a price and a reason word; no account id, no personal data.',
   'ops.platform_setting':
     'One row of platform settings the operators change (ADR-012 point 9, AIV-P2-039): no tenant data, no personal data.',
   // SAFETY: mutation check: removed 'regional_hint' from this list -> the forced-RLS test failed (named jobs.catalogue_regional_hint)

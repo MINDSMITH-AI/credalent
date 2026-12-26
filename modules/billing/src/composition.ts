@@ -15,6 +15,7 @@ import type {
   PlanContract,
   SubscriptionConsole,
   SubscriptionReader,
+  SalesReads,
   UsageContract,
   VatMasterContract,
   FeatureKey,
@@ -33,6 +34,8 @@ import {
   countWorkspacesByFeature,
   countWorkspacesByPlan,
   findSubscriptionExtras,
+  readCompanySales,
+  readPlusSales,
   workspaceSubscriptionStore,
 } from './infrastructure/subscriptionStore.ts';
 import { usageStore } from './infrastructure/usageStore.ts';
@@ -89,6 +92,11 @@ export function createSubscriptions(
     newId: () => uuidv7(),
     now,
   });
+}
+
+/** What every customer pays and since when (AIV-P2-222), for the operator console only. Platform data, so no scope. */
+export function createSalesReads(db: Pick<Db, 'transaction'>): SalesReads {
+  return { companies: () => db.transaction(readCompanySales), plusMembers: () => db.transaction(readPlusSales) };
 }
 
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */

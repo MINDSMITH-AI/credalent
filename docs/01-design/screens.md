@@ -253,6 +253,22 @@ The owner's design for the operator team and for the people of a recruiter compa
 | [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | /app/settings/roles                              |
 | [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite` (extends the built page)               |
 
+### Business (Platform admin canvas page, row 11, 26 Dec 2026)
+
+The owner's dashboard ([ADR-031](../adr/ADR-031-business-dashboard.md), epic #1985). The figures drawn are examples; the pages work theirs out from the records. The charts and pages come with AIV-P2-222 to AIV-P2-225.
+
+| Artboard file                                            | Title                | Route                           |
+| -------------------------------------------------------- | -------------------- | ------------------------------- |
+| [`A-Biz.dc.html`](artboards/A-Biz.dc.html)               | 11.1 My business     | `/ops/business`                 |
+| [`A-BizSales.dc.html`](artboards/A-BizSales.dc.html)     | 11.2 Sales           | `/ops/business/sales`           |
+| [`A-BizProfit.dc.html`](artboards/A-BizProfit.dc.html)   | 11.3 Profit and cash | `/ops/business/profit`          |
+| [`A-BizCust.dc.html`](artboards/A-BizCust.dc.html)       | 11.4 Customers       | `/ops/business/customers`       |
+| [`A-BizFunnel.dc.html`](artboards/A-BizFunnel.dc.html)   | 11.5 How people come | `/ops/business/how-people-come` |
+| [`A-BizSupport.dc.html`](artboards/A-BizSupport.dc.html) | 11.6 Support         | `/ops/business/support`         |
+| [`A-BizWhatIf.dc.html`](artboards/A-BizWhatIf.dc.html)   | 11.7 What if         | `/ops/business/what-if`         |
+| [`A-BizReport.dc.html`](artboards/A-BizReport.dc.html)   | 11.8 Monthly report  | `/ops/business/report`          |
+| [`A-BizPilot.dc.html`](artboards/A-BizPilot.dc.html)     | 11.9 Pilot, today    | `/ops/business/pilot`           |
+
 ### Emails (canvas page "Emails and print")
 
 Every email is a React Email template in `modules/notifications/src/infrastructure/templates`, all copy in `packages/i18n` under `emails`, with a plain-text version that matches the artboard's. [`ELayout.dc.html`](artboards/ELayout.dc.html) (shared layout and the development band), [`EComponents.dc.html`](artboards/EComponents.dc.html) and [`EStyle.dc.html`](artboards/EStyle.dc.html) (grid, type, colour tokens, the component names) are the spec for `components.tsx`. Every email a workspace sends is branded with its accent, logo (or initials) and name, with "Powered by Credalent" last; Credalent's own emails keep its logo (AIV-P2-078). Deviation: in dark mode the strip, tile and button take the accent's dark token (ADR-016 point 1), where the artboards keep the light one.

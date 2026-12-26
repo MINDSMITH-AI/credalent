@@ -2216,7 +2216,8 @@
       "plans": "Plans",
       "features": "Feature master",
       "support": "Support",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "business": "Business"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3435,6 +3436,10 @@
         },
         "notification_rule": {
           "changed": "Automatic message rule changed"
+        },
+        "business": {
+          "month_saved": "Business month saved",
+          "decision_day_set": "Decision day set"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4763,6 +4768,41 @@
       "hideDetailsOf": "Hide details of {title}",
       "told": "{count, plural, one {# told} other {# told}}",
       "stoppedNote": "A held message stopped part way: more would pass 500 people. End it, then send it again to fewer people."
+    },
+    "business": {
+      "title": "Business",
+      "loading": "Loading the business figures…",
+      "observed": "Observed",
+      "projection": "Projection",
+      "notAvailable": "Not yet available",
+      "tabs": {
+        "home": "My business",
+        "sales": "Sales",
+        "profit": "Profit and cash",
+        "customers": "Customers",
+        "people": "How people come",
+        "support": "Support",
+        "whatIf": "What if",
+        "report": "Monthly report",
+        "pilot": "Pilot, today"
+      },
+      "about": {
+        "home": "How the business is doing, in one look.",
+        "sales": "What customers pay each month, before VAT.",
+        "profit": "What is left after we pay for everything. Only owners see this page.",
+        "customers": "Who comes, who stays, who leaves, and why.",
+        "people": "Like a shop: from the first visit to the first payment.",
+        "support": "Are we helping well, and what does it cost?",
+        "whatIf": "Move a line. See the next 12 months. Nothing here changes a real price.",
+        "report": "One page for the month. Read it, then print it or save it as a PDF.",
+        "pilot": "We watch if people use it, if it helps, and if they would pay."
+      },
+      "examples": {
+        "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",
+        "off": "Real numbers only. The example rows are left out.",
+        "hide": "Real numbers only",
+        "show": "Show the examples"
+      }
     }
   },
   "branding": {

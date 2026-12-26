@@ -11,6 +11,7 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <rect x="3" y="16" width="7" height="5" rx="1.5" />
     </>
   ),
+  business: <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
   workspaces: (
     <>
       <path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18ZM6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" />
