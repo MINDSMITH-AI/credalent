@@ -187,7 +187,7 @@ const {
   channelContextAsSystem,
   createAiTokenBudget,
   createSupportAccessSweep,
-  supportAccessWaitsAsSystem,
+  accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
   membersByRoleAsSystem,
@@ -451,7 +451,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
           (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         supportAccessWaits: (tx, workspaceId, accessId, userId) =>
-          supportAccessWaitsAsSystem(tx, workspaceId, accessId, userId, new Date()),
+          accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, now()),
         member: async (tx, workspaceId, userId, jobId) => {
           if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);
           const job = await readJobAsSystem(tx, workspaceId, jobId);

@@ -51,7 +51,7 @@ import type {
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
-import { catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
+import { jobTypeLabel, catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { operatorMay, type OperatorAction as OperatorPermission, type OperatorRole } from '@credalent/ops';
 import {
@@ -133,7 +133,7 @@ import { clock } from './clock';
 import { getDb } from './db';
 import { getTestMessages } from './notifications';
 import { env } from './env';
-import { getJobs } from './jobs';
+import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getOperatorTeam } from './operatorTeam';
 import { supportAnswerEmail } from './supportAnswerEmail';
@@ -1376,9 +1376,10 @@ async function setupPeople(tx: Tx, ids: (string | null)[]): Promise<SetupPeople>
 
 const SETUP_READS: Record<
   SupportSection,
-  (tx: Tx, workspaceId: string, requestId: string | null) => Promise<SetupTable>
+  (tx: Tx, workspaceId: string, requestId: string | null, jobTypeName: (key: string) => string) => Promise<SetupTable>
 > = {
-  settings: async (tx, id) => settingsTable(await supportSettingsAsSystem(tx, id), await supportRoundsAsSystem(tx, id)),
+  settings: async (tx, id, _requestId, jobTypeName) =>
+    settingsTable(await supportSettingsAsSystem(tx, id), await supportRoundsAsSystem(tx, id), jobTypeName),
   members: async (tx, id) => {
     const members = await supportMembersAsSystem(tx, id);
     return membersTable(
@@ -1438,9 +1439,12 @@ export async function supportSetup(
   section: SupportSection,
 ): Promise<{ until: Date; table: SetupTable }> {
   const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  // Platform data, read before the grant's transaction so that one never waits on a second connection (AIV-P2-061).
+  const catalogue = section === 'settings' ? await getCatalogue().getPublishedCatalogue() : null;
+  const jobTypeName = (key: string) => (catalogue ? jobTypeLabel(catalogue, key) : key);
   return getSupportAccess().console.readUnderGrant({ operatorId, workspaceId, section }, async (tx, grant) => ({
     until: grant.expiresAt,
-    table: await SETUP_READS[section](tx, workspaceId, grant.supportRequestId),
+    table: await SETUP_READS[section](tx, workspaceId, grant.supportRequestId, jobTypeName),
   }));
 }
 

@@ -5,8 +5,9 @@ import { readClients, readSettings } from './repository.ts';
 import { branding, invitation, jobGrant, member, workspace } from './schema.ts';
 
 // What support reads of a workspace while its admin allows it (AIV-P5-083, ADR-030 point 3): the workspaces rows only.
-// Each runs in the grant's own scoped transaction, so the tenant policies apply beside the filter. Every column is named:
-// a new column is never readable until someone adds it here and to its exact-keys test.
+// Each runs in the grant's own scoped transaction, so the tenant policies apply beside the filter. Columns are named,
+// and the workspace's settings are spread whole: either way a new field fails the exact-keys test until someone adds it
+// there, which is the decision that support may read it.
 
 export async function supportSettingsAsSystem(tx: Tx, workspaceId: string) {
   const [found] = await tx
@@ -33,7 +34,7 @@ export async function supportSettingsAsSystem(tx: Tx, workspaceId: string) {
 
 export async function supportMembersAsSystem(tx: Tx, workspaceId: string) {
   const members = await tx
-    .select({ userId: member.userId, role: member.role, status: member.status, title: member.title })
+    .select({ userId: member.userId, role: member.role, status: member.status })
     .from(member)
     .where(eq(member.workspaceId, workspaceId))
     .orderBy(asc(member.createdAt), asc(member.userId));

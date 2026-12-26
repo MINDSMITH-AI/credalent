@@ -15,8 +15,8 @@ import { ForbiddenError, type Action } from '../domain/permissions.ts';
 
 export type SupportAccessStore = {
   insert(access: SupportAccess): Promise<void>;
-  /** The workspace's newest request, whatever its state. */
-  latest(workspaceId: string): Promise<SupportAccess | null>;
+  /** The workspace's newest request, whatever its state. `hold` keeps it from changing until the transaction ends. */
+  latest(workspaceId: string, hold?: 'share'): Promise<SupportAccess | null>;
   find(workspaceId: string, id: string): Promise<SupportAccess | null>;
   /** Writes `change` only while the row is still `from`; whether it did. */
   move(access: SupportAccess, from: SupportAccess['status'], change: Partial<SupportAccess>): Promise<boolean>;
@@ -182,7 +182,8 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
       ): Promise<T> {
         await settle(input.workspaceId);
         return ports.inWorkspace(input.workspaceId, async ({ store }, tx) => {
-          const grant = await store.latest(input.workspaceId);
+          // Held: an admin's "End access now" waits for this read, never slips between the check and it.
+          const grant = await store.latest(input.workspaceId, 'share');
           // Their own grant only: an operator never reads on a colleague's.
           if (grant?.status !== 'approved' || !isOpen(grant, now()) || grant.operatorId !== input.operatorId)
             throw new SupportAccessError('not_open');

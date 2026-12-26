@@ -135,8 +135,7 @@ const OPS_READ_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)[/\\]|features[/\\]ops(?:-
 const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'support', 'notifications']);
 // AIV-P2-188: operator.ts holds the console's reads, the support facts among them, so it takes no candidate data.
 // AIV-P5-083: the reads support may make of a workspace's setup; only server/operator.ts, which checks the grant.
-const SUPPORT_READ =
-  /\bsupport(?:Settings|Members|Invitations|Clients|Jobs|Guides|Rounds|Teams|ApiKeys|Deliveries|ErrorContext)AsSystem\b/;
+const SUPPORT_READ = /\bsupport[A-Z]\w*AsSystem\b/;
 const OPERATOR_NEVER =
   /^(?:@credalent\/|\.\/|@\/server\/)(?:candidates|candidate-accounts|candidateAccounts|evidence|intake)(?:\/.*)?$/;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;

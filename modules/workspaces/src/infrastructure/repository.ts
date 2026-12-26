@@ -545,13 +545,14 @@ export function supportAccessStore(tx: Tx): SupportAccessStore {
         throw error;
       }
     },
-    async latest(workspaceId) {
-      const [row] = await tx
+    async latest(workspaceId, hold) {
+      const query = tx
         .select()
         .from(supportAccess)
         .where(accessOf(workspaceId))
         .orderBy(desc(supportAccess.requestedAt), desc(supportAccess.id))
         .limit(1);
+      const [row] = await (hold ? query.for(hold) : query);
       return row ?? null;
     },
     async find(workspaceId, id) {

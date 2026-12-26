@@ -26,7 +26,7 @@ import {
   supportInvitationsAsSystem,
   supportMembersAsSystem,
   supportSettingsAsSystem,
-  supportAccessWaitsAsSystem,
+  accessRequestWaitsAsSystem,
   type SupportAccessContract,
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -324,7 +324,7 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
   it('a held email waits only while the request does and its member is an admin', async () => {
     const { id } = await ask();
     const waits = (userId: string) =>
-      withWorkspace(app, gulf, (tx) => supportAccessWaitsAsSystem(tx, gulf, id, userId, now));
+      withWorkspace(app, gulf, (tx) => accessRequestWaitsAsSystem(tx, gulf, id, userId, now));
     await expect(waits(OMAR)).resolves.toBe(true);
     await expect(waits(LAYLA)).resolves.toBe(false);
     now = after(24);
@@ -370,6 +370,52 @@ const lastRead = async (table: 'entry' | 'platform_entry') =>
       where action = 'support_access.read' order by id desc limit 1`)
   )[0];
 
+// A synthetic candidate with an application, a score, a decision and its email: none of it may come out of a read.
+const SARA = {
+  id: '0190d4a2-0000-7000-8000-00000000ca01',
+  application: '0190d4a2-0000-7000-8000-00000000ca02',
+  result: '0190d4a2-0000-7000-8000-00000000ca03',
+  name: 'Sara Al Qahtani',
+  email: 'sara@example.com',
+  note: 'Synthetic decision note.',
+};
+
+async function seedCandidate(jobId: string) {
+  const at = ASKED.toISOString();
+  const pack = crypto.randomUUID();
+  await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+    created_at) values (${SARA.id}, ${gulf}, ${SARA.name}, ${`{${SARA.email}}`}, '{}', true, ${at})`);
+  await admin.execute(sql`insert into intake.application (id, workspace_id, person_id, job_id, stage, received_at)
+    values (${SARA.application}, ${gulf}, ${SARA.id}, ${jobId}, 'round2_shortlist', ${at})`);
+  await admin.execute(sql`insert into assessment.result (id, workspace_id, candidate_id, job_id, rubric_version_id,
+    backed_score, upper_bound, meets_need, competency_count, missing_critical, confidence, competencies, assessed_at)
+    values (${SARA.result}, ${gulf}, ${SARA.id}, ${jobId}, ${crypto.randomUUID()}, 0, 87, 0, 2, '[]'::jsonb, 'Low',
+    ${JSON.stringify([{ proven: { level: 0, itemIds: [] }, claimItemIds: ['synthetic-claim'] }])}::jsonb, ${at})`);
+  await admin.execute(sql`insert into decisions.pack (id, workspace_id, job_id, rubric_version_id, name, prepared_by,
+    prepared_at, status) values (${pack}, ${gulf}, ${jobId}, ${crypto.randomUUID()}, 'Synthetic pack', ${OMAR}, ${at},
+    'decided')`);
+  await admin.execute(sql`insert into decisions.pack_member (workspace_id, pack_id, candidate_id, assessment_id,
+    backed_score, upper_bound, position) values (${gulf}, ${pack}, ${SARA.id}, ${SARA.result}, 73, 87, 1)`);
+  await admin.execute(sql`insert into decisions.decision (workspace_id, pack_id, candidate_id, decision, decided_by,
+    decided_at, note) values (${gulf}, ${pack}, ${SARA.id}, 'advance', ${OMAR}, ${at}, ${SARA.note})`);
+  for (const [template, status] of [
+    ['decision-advance', 'sent'],
+    ['decision-not-advanced', 'sent'],
+    ['evidence-request-reminder', 'held'],
+  ])
+    await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed,
+      status, caused_by, candidate_id, created_at) values (gen_random_uuid(), ${gulf}, ${template},
+      'synthetic-recipient-hash', 'sealed', ${status}, gen_random_uuid(), ${SARA.id}, ${at})`);
+}
+
+/** The same access with one thing changed, to reach what the normal one cannot. */
+const variant = (over: { audit?: AuditContract; now?: () => Date }) =>
+  createSupportAccess(app, over.audit ?? audit, {
+    isOperator: async () => false,
+    hooks: {},
+    now: over.now ?? clock,
+  });
+
 describe('Feature: Read a workspace’s setup during approved support access (AIV-P5-083)', () => {
   let jobId: string;
   let requestId: string;
@@ -397,8 +443,11 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
       organisation, sealed_refresh_token, connected_at) values (${gulf}, ${LAYLA}, gen_random_uuid(),
       gen_random_uuid(), 'Gulf Talent Partners', 'sealed', now())`);
     await admin.execute(sql`insert into notifications.message (id, workspace_id, template, recipient_hash, sealed,
-      status, caused_by, created_at) values (gen_random_uuid(), ${gulf}, 'invitation', 'synthetic-recipient-hash',
+      status, caused_by, created_at) values (gen_random_uuid(), ${gulf}, 'member-invitation', 'synthetic-recipient-hash',
       'sealed', 'bounced', gen_random_uuid(), now())`);
+    await admin.execute(sql`insert into workspaces.client (id, workspace_id, name) values (gen_random_uuid(), ${gulf},
+      'Falcon Pay')`);
+    await seedCandidate(jobId);
     const support = createSupport(workspaces, audit, clock);
     requestId = (
       await as(LAYLA, (ctx) =>
@@ -429,7 +478,8 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
   };
 
   // The exact keys: a new field in any read fails here, so it is readable only once someone says so (ADR-030 point 3).
-  const KEYS: Record<Exclude<keyof typeof READS, 'clients'>, string[]> = {
+  const KEYS: Record<keyof typeof READS, string[]> = {
+    clients: ['id', 'name'],
     settings: [
       'accent',
       'brandColor',
@@ -454,7 +504,7 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
       'type',
       'workWeek',
     ],
-    members: ['clientIds', 'jobIds', 'role', 'status', 'title', 'userId'],
+    members: ['clientIds', 'jobIds', 'role', 'status', 'userId'],
     invitations: ['createdAt', 'email', 'expiresAt', 'name', 'role'],
     jobs: ['clientId', 'description', 'hiringOwnerUserId', 'id', 'published', 'publishedAt', 'stage', 'title'],
     guides: ['approvedAt', 'approvedBy', 'jobId', 'status', 'version'],
@@ -482,6 +532,33 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
     expect(JSON.stringify(found)).not.toMatch(/success statement|synthetic-recipient-hash|synthetic-hash|sealed/);
   });
 
+  const everyRead = () =>
+    access.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'settings' }, async (tx) => {
+      const out: Record<string, object[]> = {};
+      for (const [name, read] of Object.entries(READS)) out[name] = await read(tx);
+      return out;
+    });
+
+  it('holds nothing of a candidate in any answer: no name, contact, id, score or decision', async () => {
+    await approved();
+    const leaves = (value: unknown): unknown[] =>
+      value && typeof value === 'object' && !(value instanceof Date) ? Object.values(value).flatMap(leaves) : [value];
+    const found = await everyRead();
+    const values = leaves(found);
+    for (const secret of [73, 87]) expect(values).not.toContain(secret);
+    expect(JSON.stringify(values)).not.toMatch(
+      new RegExp(
+        [SARA.id, SARA.application, SARA.result, SARA.name, SARA.email, SARA.note, 'advance', 'shortlist'].join('|'),
+      ),
+    );
+    // SAFETY: mutation check: `shownAs(row.template)` replaced by `row.template` -> this test failed
+    expect(found['emails']?.map((row) => (row as { template: string }).template).toSorted()).toEqual([
+      'candidate-email',
+      'candidate-email',
+      'member-invitation',
+    ]);
+  });
+
   it('puts every read on the record in both logs, with the section and ids only', async () => {
     await approved();
     await access.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'members' }, async () => null);
@@ -490,6 +567,8 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
     await expect(lastRead('platform_entry')).resolves.toEqual(entry);
   });
 
+  // SAFETY: mutation check: `grant?.status !== 'approved'` removed from `readUnderGrant` -> the "only asked for" case
+  // failed
   it.each(['only asked for', 'refused', 'ended by the admin', '24 hours old, to the second'])(
     'reads nothing when the access is %s',
     async (state) => {
@@ -511,6 +590,48 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
     },
   );
 
+  // SAFETY: mutation check: `!isOpen(grant, now())` removed from `readUnderGrant` -> this test failed
+  it('reads nothing when the grant runs out between the settling of it and the read', async () => {
+    await approved();
+    const ticks = [ASKED];
+    const read = vi.fn();
+    const late = variant({ now: () => ticks.shift() ?? after(24) });
+    await expect(
+      late.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'jobs' }, read),
+    ).rejects.toEqual(code('not_open'));
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it('gives no answer when the read cannot be put on the record', async () => {
+    await approved();
+    const failing = variant({ audit: { ...audit, record: () => Promise.reject(new Error('audit is down')) } });
+    await expect(
+      failing.console.readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'jobs' }, async () => 'setup'),
+    ).rejects.toThrow('audit is down');
+  });
+
+  // SAFETY: mutation check: `query.for(hold)` replaced by `query` in the store -> this test failed
+  it('holds the grant while it reads: ending access waits for the read to finish', async () => {
+    const { id } = await ask();
+    await approve(id);
+    const reading = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const order: string[] = [];
+    const read = access.console
+      .readUnderGrant({ operatorId: PIA, workspaceId: gulf, section: 'jobs' }, async () => {
+        reading.resolve();
+        await finish.promise;
+      })
+      .then(() => order.push('read'));
+    await reading.promise;
+    const end = as(OMAR, (ctx) => access.member.end(ctx, id)).then(() => order.push('ended'));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(order).toEqual([]);
+    finish.resolve();
+    await Promise.all([read, end]);
+    expect(order).toEqual(['read', 'ended']);
+  });
+
   it('gives an operator nothing on a colleague’s grant, nor on a grant for another workspace', async () => {
     await approved();
     const read = vi.fn();
@@ -529,6 +650,7 @@ describe('Feature: Read a workspace’s setup during approved support access (AI
     expect(write).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: row-level security disabled on notifications.message -> this test failed
   it('has row-level security behind each read’s filter: another workspace’s scope returns no row', async () => {
     const tables = [
       'workspaces.invitation',

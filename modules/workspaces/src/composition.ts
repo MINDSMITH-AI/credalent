@@ -171,7 +171,7 @@ export function createSupportAccessSweep(config: {
  * Whether a support access request still waits and its email's member is still an admin, as the system: a held email is
  * not sent otherwise (AIV-P5-060).
  */
-export async function supportAccessWaitsAsSystem(
+export async function accessRequestWaitsAsSystem(
   tx: Tx,
   workspaceId: string,
   accessId: string,
