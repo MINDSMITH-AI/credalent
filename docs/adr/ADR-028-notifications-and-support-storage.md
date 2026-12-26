@@ -1,0 +1,54 @@
+# ADR-028: How notifications and support requests are stored, who reads them and what they never hold
+
+- **Status:** Accepted, 26 Dec 2026. Decider: the owner, who ordered epic AIV-P2-E11 built on the defaults written in it; each default below can still be changed by him.
+- **Ticket:** AIV-P2-178 (#1928), epic AIV-P2-E11 (#1926)
+- **Amends:** [ADR-012](ADR-012-operator-console.md) points 6 and 7, for exactly the asker's name, the request's text and its messages
+
+## Context
+
+Notifications and support store new data for three kinds of owner: a workspace member, a candidate account and the platform. Support also lets the operator team read text a customer wrote. ADR-012 lets operators read platform metadata only, every workspace table is behind `FORCE ROW LEVEL SECURITY` ([ADR-005](ADR-005-workspace-tenancy.md)), and [AGENTS.md](../../AGENTS.md) 1.2 keeps personal data out of URLs, logs and subjects.
+
+## Decision
+
+1. **Three kinds of notification.**
+
+   | Kind         | Where it shows                           | In quiet time                  |
+   | ------------ | ---------------------------------------- | ------------------------------ |
+   | Good to know | Bell only                                | Waits                          |
+   | Needs you    | Bell, then email if not seen             | Waits; the email goes at 09:00 |
+   | Act now      | Bell, banner and email (phone if chosen) | Comes through                  |
+
+   The number on the bell counts open "Needs you" and "Act now" rows only. A notification never changes a stage, a score or a decision (AGENTS.md 1.5).
+
+2. **Every row has one owner and one isolation key.** All tables with a key have `FORCE ROW LEVEL SECURITY`.
+
+   | Row                                                                         | Key                                                   | Who reads it                                                              |
+   | --------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------- |
+   | A member's notification and their choices                                   | `app.workspace_id` (`tenantPolicy`)                   | That member only, and only while they still have the job's grant          |
+   | A member's support request and messages                                     | `app.workspace_id` (`tenantPolicy`)                   | The asker, the workspace's admins, and operators through point 3          |
+   | A candidate's notification and question                                     | `app.candidate_account_id` (`candidateAccountPolicy`) | That candidate; an operator reads the question's text, never who asked it |
+   | An operator's broadcast, a known problem, a saved answer, an automatic rule | Platform, no personal data (`GLOBAL_TABLES`)          | Operators; its public words reach the people it is for                    |
+   | The support index                                                           | Platform, opaque ids only (`GLOBAL_TABLES`)           | Operators, to build the one list                                          |
+
+3. **Operators read support without a bypass.** `support.request_index` holds the request id, its workspace id or candidate account id, status, whether it waits for the asker, the due time and the assigned operator's id, and nothing anyone typed. It is written in the same transaction as the request. The one list orders the index, then reads each shown request inside `withWorkspace(<its workspace>)` (or its account's scope) under the unchanged policies, 10 a page. There is no role with `BYPASSRLS` and no new database role. The console gets the asker's name, the request's text and its messages, through the `support` contract only. Candidate names, contact details, CVs, scores, evidence and the rest of ADR-012 point 7 stay unreadable to operators. A candidate's question shows as "Candidate, ending …551".
+4. **Assigning.** Any operator can take a request or pass it to any other operator; the list of people shows how many open requests each one has, so the free person is easy to see. A take succeeds only while nobody has the request. Both are audited. Which operator role may do what is for the team epic (#1927). The asker sees the first name and last initial of who helps, never their email.
+5. **Names and text.** A notification stores ids and a count; its words are built when it is read, so an erased person's name is gone at once. Support text can hold a name somebody typed: the form asks people not to, and the asker or a workspace admin can remove a message's text, which then reads "Removed". Context sent with a request is an allow-list: page path (no query string), browser, time, error reference and job id. Team notes are never returned to a workspace member. Audit entries about support hold ids only.
+6. **Nothing private leaves.** No URL, log, telemetry field or email subject carries a name, a message, a request title or a request number. No email or phone message carries a score, a CV or a candidate's name.
+7. **How long we keep it, and erasure.**
+
+   | Kind                                 | Kept                             | What erasing a candidate (for example Sara Al Qahtani) removes                |
+   | ------------------------------------ | -------------------------------- | ----------------------------------------------------------------------------- |
+   | A member's notification              | 90 days after its last change    | Every row holding the candidate's id                                          |
+   | A member's support request, messages | 24 months after it is closed     | Nothing by id: none is stored. Typed text is removed by the asker or an admin |
+   | A candidate's notification, question | 90 days; 24 months after closing | All of it, with the account                                                   |
+   | Broadcasts, problems, saved answers  | Kept: no personal data           | Nothing: they hold none                                                       |
+
+8. **Candidates get service news only**, and each message follows an action by a person. News needs an agreement to news, which does not exist yet, so news cannot target them. Email opens are never tracked; only what is seen or pressed inside the app is counted.
+9. **Modules.** `modules/notifications` gets the in-app rows, choices and broadcasts. `modules/support` is new: requests, messages, the index, known problems and saved answers.
+10. **The support clock** runs Monday to Friday, 09:00 to 18:00 Gulf time (`Asia/Dubai`), and measures time to the first answer: "No, I am stuck" 1 hour, "Yes, but it is slow" 4 hours, "Yes, no hurry" one support day (9 hours). shortcut: public holidays count as working days, add a calendar when customers complain.
+
+## Consequences
+
+- An operator can read a name a customer typed into a request. The form's notice, the remove action and the 24 months limit it; the database does not.
+- The console's list costs one transaction per shown row, bounded by the page size.
+- Support access to a workspace is decided apart (#1361). Phone messages (#1945) need their own ADR because push leaves the region, and email replies (#1946) wait for [ADR-026](ADR-026-receiving-application-email.md).
