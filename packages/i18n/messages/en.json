@@ -4916,6 +4916,184 @@
           "solved": "Solved",
           "empty": "Nobody on the team answers support yet."
         }
+      },
+      "home": {
+        "period": "{month} so far.",
+        "periodOwner": "{month} so far. Only owners see profit and cash.",
+        "switch": {
+          "label": "Period",
+          "year": "Whole year"
+        },
+        "report": "Monthly report",
+        "headline": {
+          "up": "Sales are up {percent}% on {before}.",
+          "down": "Sales are down {percent}% on {before}.",
+          "same": "Sales are level with {before}.",
+          "unfinished": "{month} is not finished, so this can still change.",
+          "profit": "Profit so far: {amount}.",
+          "loss": "Loss so far: {amount}."
+        },
+        "kpi": {
+          "sales": "Sales",
+          "profit": "Profit",
+          "customers": "Paying customers",
+          "kept": "Money that stays",
+          "happy": "Happy with support",
+          "of100": "of 100",
+          "percent": "{value}%",
+          "openSales": "Open sales",
+          "openProfit": "Open profit and cash",
+          "openCustomers": "Open customers",
+          "openKept": "See who stays",
+          "openSupport": "Open support",
+          "first": "The first month of sales. {month} is not finished",
+          "soFar": "{month} so far",
+          "salesChange": "{month} so far: {amount} ({percent}%) on the full month of {before}",
+          "profitChange": "{month} so far: {amount} on the full month of {before}",
+          "customersDetail": "{companies, plural, one {# company} other {# companies}}, {plus, plural, one {# Plus member} other {# Plus members}}. {month} so far: {diff} on {before}",
+          "keptDetail": "of each AED 100 from last month",
+          "keptChange": "of each AED 100 from last month. {month} so far: {diff} on {before}",
+          "rated": "fine or great, of {count, plural, one {# rating} other {# ratings}}",
+          "ratedChange": "fine or great, of {count, plural, one {# rating} other {# ratings}}. {month} so far: {diff} points on {before}",
+          "added": "Added up over {count, plural, one {# month} other {# months}}. {month} is not finished",
+          "profitMonths": "Over the {count, plural, one {# month} other {# months}} with costs. {month} is not finished",
+          "since": "{diff} since {first}, over {count, plural, one {# month} other {# months}}",
+          "keptAverage": "of each AED 100, average of {count, plural, one {# month} other {# months}}"
+        },
+        "chart": {
+          "title": "Sales and costs",
+          "salesOnly": "Sales",
+          "sales": "Sales",
+          "costs": "Costs",
+          "picked": "{month}: sales {sales}, costs {costs}.",
+          "pickedSales": "{month}: sales {sales}.",
+          "noCosts": "not yet available",
+          "running": "This month is not finished.",
+          "numbers": "See the numbers"
+        },
+        "goals": {
+          "title": "Goals for {month}",
+          "reached": "{reached} of {of} reached so far. {month} is not finished",
+          "sales": "Sales",
+          "newCompanies": "New companies",
+          "profit": "Profit",
+          "lost": "Companies that left",
+          "met": "Reached",
+          "short": "{gap} short",
+          "over": "{gap} over",
+          "of": "{actual} of {target}",
+          "atMost": "{actual}, at most {target}",
+          "change": "Change the goals"
+        },
+        "why": {
+          "title": "Why sales changed",
+          "meta": "{month} so far, in AED",
+          "all": "All sales"
+        },
+        "talk": {
+          "title": "Talk to {count, plural, one {this #} other {these #}}",
+          "empty": "Nobody to talk to by this rule",
+          "rule": "Trials that end within {days} days, then paying companies that ran no work in Credalent in the last 7 days. At most {count}.",
+          "worth": "{amount} a month from the paying ones",
+          "trial": "Trial ends {day} {month}.",
+          "used": "Used on {days} of the last 7 days.",
+          "quiet": "Pays, and ran no work in the last 7 days.",
+          "open": "Open",
+          "openNamed": "Open {name}",
+          "none": "Who to talk to"
+        },
+        "buys": {
+          "title": "What people buy",
+          "plan": "{name} plan",
+          "plus": "Plus members",
+          "extras": "Extras"
+        },
+        "funnel": {
+          "title": "From visit to sale",
+          "meta": "{month} so far",
+          "visits": "Company visits",
+          "companies": "Companies",
+          "candidates": "Candidates",
+          "signedUp": "{signedUp} signed up, {paying} now pay",
+          "saw": "Saw Plus: {missing}. Joined Plus: {joined}",
+          "percent": "{value}%",
+          "more": "See each step"
+        },
+        "support": {
+          "title": "Support",
+          "meta": "Open now, the rest is {month} so far",
+          "open": "Open requests",
+          "onTime": "Answered on time",
+          "costEach": "Cost for one request",
+          "percent": "{value}%",
+          "more": "See support"
+        }
+      },
+      "sales": {
+        "soFar": "{month} is not finished. These are its figures so far.",
+        "kpi": {
+          "sales": "Sales in {month}",
+          "change": "So far: {percent}% on the full month of {before}",
+          "yearly": "In a year, at this speed",
+          "yearlyDetail": "12 times {month} so far",
+          "average": "A company pays",
+          "averageDetail": "each month, on average",
+          "new": "New sales",
+          "newDetail": "{companies, plural, one {# company} other {# companies}}, {plus} Plus, in {month} so far"
+        },
+        "chart": {
+          "title": "Sales each month, in AED",
+          "range": "From {from} to {to}. {month} is not finished."
+        },
+        "change": {
+          "title": "Why {month} changed",
+          "inAed": "In AED",
+          "open": "Start of month",
+          "added": "New customers",
+          "more": "Bought more",
+          "less": "Bought less",
+          "left": "Left",
+          "close": "End of month"
+        },
+        "flows": {
+          "title": "New sales and lost sales",
+          "month": "Month",
+          "came": "Came in",
+          "went": "Went out",
+          "result": "Result",
+          "running": "{month} so far",
+          "ratio": "For each AED 1 we lost, AED {amount} came in.",
+          "nothingLost": "Nothing was lost in these months."
+        },
+        "buys": {
+          "title": "What people buy",
+          "plan": "Plan",
+          "who": "Who",
+          "aMonth": "A month",
+          "part": "Part of sales",
+          "change": "Change in {month} so far",
+          "percent": "{percent}%",
+          "plus": "Plus",
+          "extras": "Extras",
+          "whoIs": {
+            "plan": "{count, plural, one {# company} other {# companies}}",
+            "plus": "{count, plural, one {# person} other {# people}}",
+            "extras": "Extra people and add-ons, {count, plural, one {# company} other {# companies}}"
+          }
+        },
+        "sources": {
+          "title": "Where new sales came from",
+          "total": "{amount} from new companies in {month} so far",
+          "none": "No new company sales in {month} so far.",
+          "plus": "Plus members have no stored source, so they are not in these bars.",
+          "recruiter_share": "Shared by a recruiter",
+          "search": "Search",
+          "linkedin": "LinkedIn",
+          "customer": "A customer told them",
+          "partner": "Partners",
+          "other": "Other",
+          "unknown": "Not recorded"
+        }
       }
     }
   },
