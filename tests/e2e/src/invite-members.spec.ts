@@ -82,8 +82,9 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
   await expect(page).toHaveURL(/\/invite\/welcome$/);
   await expect(page.getByRole('heading', { level: 1, name: 'You are in, faisal' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'As a hiring owner you can' })).toBeVisible();
+  // His jobs' scoring guides are not approved yet, so the link opens the tab they are on.
   await page.getByRole('link', { name: /^Look at your/ }).click();
-  await expect(page).toHaveURL(/\/app\/jobs$/);
+  await expect(page).toHaveURL(/\/app\/jobs\?filter=drafts$/);
   // Used now: the same link does nothing.
   await page.goto(`/invite?token=${encodeURIComponent(token())}`);
   await expect(page.getByText(INVALID)).toBeVisible();
