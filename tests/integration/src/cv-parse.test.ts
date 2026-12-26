@@ -164,6 +164,8 @@ let relayDb: Db;
 let workspaces: WorkspacesContract;
 let candidates: CandidatesContract;
 let evidence: EvidenceContract;
+/** Evidence where every applicant is on the job asked about, as intake's resolver would say. */
+let withJob: EvidenceContract;
 let files: FilesContract;
 let w1: string;
 let w2: string;
@@ -340,6 +342,12 @@ beforeAll(async () => {
   workspaces = createWorkspaces(app, audit);
   candidates = createCandidates(workspaces, () => NOW);
   evidence = createEvidence(workspaces, audit, () => NOW);
+  withJob = createEvidence(
+    workspaces,
+    audit,
+    () => NOW,
+    async (_ctx, _candidateId, jobId) => ({ jobId }),
+  );
   files = createFiles({ db: app, workspaces, audit, blobs, malwareScanning: false, now: () => NOW });
   const create = (name: string) =>
     workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX });
@@ -953,7 +961,7 @@ describe('Feature: CVs read together are all read (AIV-P1-172 group 1)', () => {
       expect(en.evidence.cvStatus['failed']).toBe('We could not read this CV. Try again.');
 
       const before = await parseRequests(arjun.sourceId);
-      await as(w1, (ctx) => evidence.retryCvParse(ctx, arjun.sourceId));
+      await as(w1, (ctx) => withJob.retryCvParse(ctx, arjun.sourceId, JOB));
       expect(await parseRequests(arjun.sourceId)).toHaveLength(before.length + 1);
       const entries = await withWorkspace(app, w1, async (tx) => [
         ...(await tx.execute(
@@ -1028,7 +1036,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
     ['an interviewer', LINA],
   ])('Scenario: %s cannot retry, and nothing is queued', async (_who, userId) => {
     const before = await parseRequests(maria.sourceId);
-    await expect(asUser(userId, w1, (ctx) => evidence.retryCvParse(ctx, maria.sourceId))).rejects.toBeInstanceOf(
+    await expect(asUser(userId, w1, (ctx) => withJob.retryCvParse(ctx, maria.sourceId, JOB))).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     expect(await parseRequests(maria.sourceId)).toHaveLength(before.length);
@@ -1061,8 +1069,12 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
 
   it('Scenario: an admin of another workspace gets not found, and nothing is queued', async () => {
     const before = await parseRequests(maria.sourceId);
-    await expect(as(w2, (ctx) => evidence.retryCvParse(ctx, maria.sourceId))).rejects.toMatchObject({
+    await expect(as(w2, (ctx) => withJob.retryCvParse(ctx, maria.sourceId, JOB))).rejects.toMatchObject({
       code: 'cv_not_found',
+    });
+    // Nor from a job she never applied to, as the default resolver says (AIV-P1-725).
+    await expect(as(w1, (ctx) => evidence.retryCvParse(ctx, maria.sourceId, JOB))).rejects.toMatchObject({
+      code: 'not_found',
     });
     expect(await parseRequests(maria.sourceId)).toHaveLength(before.length);
   });
@@ -1082,7 +1094,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
   // SAFETY: mutation check: dropped the status guard from cvParseStore.retry -> this test failed (the second retry queued)
   it('Scenario: Retrying reads the same source again, audited; a second retry queues nothing; the parse then succeeds', async () => {
     const before = await parseRequests(maria.sourceId);
-    await as(w1, (ctx) => evidence.retryCvParse(ctx, maria.sourceId));
+    await as(w1, (ctx) => withJob.retryCvParse(ctx, maria.sourceId, JOB));
     expect((await read(maria.candidateId, maria.sourceId)).view?.status).toBe('pending');
     const after = await parseRequests(maria.sourceId);
     expect(after).toHaveLength(before.length + 1);
@@ -1096,7 +1108,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
     ]);
     expect(entry).toMatchObject({ actor_id: ALEX, after: { status: 'pending' } });
 
-    await expect(as(w1, (ctx) => evidence.retryCvParse(ctx, maria.sourceId))).rejects.toMatchObject({
+    await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, maria.sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
     });
     expect(await parseRequests(maria.sourceId)).toHaveLength(before.length + 1);
@@ -1109,7 +1121,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
     expect(done.view?.status).toBe('parsed');
     expect(done.items.map((i) => [i.excerpt, i.provenance])).toEqual([['Built a document assistant', 'claim']]);
     // Only a failed CV is retried: a parsed one is refused, and nothing is queued.
-    await expect(as(w1, (ctx) => evidence.retryCvParse(ctx, maria.sourceId))).rejects.toMatchObject({
+    await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, maria.sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
     });
   });
@@ -1127,18 +1139,18 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
       );
     await askedAgo(9);
     expect(await status()).toBe('pending');
-    await expect(as(w1, (ctx) => evidence.retryCvParse(ctx, sourceId))).rejects.toMatchObject({
+    await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
     });
 
     await askedAgo(11);
     expect(await status()).toBe('failed');
     const before = await parseRequests(sourceId);
-    await as(w1, (ctx) => evidence.retryCvParse(ctx, sourceId));
+    await as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB));
     expect(await parseRequests(sourceId)).toHaveLength(before.length + 1);
     // Asked for again now, so it reads "Reading the CV…" for another 10 minutes, and a second retry queues nothing.
     expect(await status()).toBe('pending');
-    await expect(as(w1, (ctx) => evidence.retryCvParse(ctx, sourceId))).rejects.toMatchObject({
+    await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
     });
   });
@@ -1157,7 +1169,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
       tx.execute(sql`update evidence.cv_parse set requested_at = ${new Date(NOW.getTime() - 11 * 60_000).toISOString()}
         where source_id = ${daniel.sourceId}`),
     );
-    await as(w1, (ctx) => evidence.retryCvParse(ctx, daniel.sourceId));
+    await as(w1, (ctx) => withJob.retryCvParse(ctx, daniel.sourceId, JOB));
     // The delivery in flight then reads it.
     const marker = [...layouts.entries()].findLast(([, v]) => v === 'unavailable')?.[0] ?? '';
     layouts.set(marker, layoutOf([['Daniel Novak', 'Built the claims triage model.']]));
@@ -1218,7 +1230,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
 
     spans.reset();
     const logs = [vi.spyOn(log, 'warn'), vi.spyOn(log, 'info'), vi.spyOn(log, 'error')];
-    await as(w1, (ctx) => evidence.retryCvParse(ctx, sourceId));
+    await as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB));
     const telemetry = JSON.stringify([
       ...spans.getFinishedSpans().map((s) => ({ name: s.name, attributes: s.attributes, events: s.events })),
       ...logs.flatMap((spy) => spy.mock.calls),
@@ -1510,21 +1522,12 @@ const audits = async (sourceId: string) =>
     )),
   ]);
 
+const reread = (candidateId: string, userId = ALEX) =>
+  asUser(userId, w1, (ctx) => withJob.rereadCv(ctx, candidateId, JOB));
+
 describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
   const PORTFOLIO = 'https://portfolio.credalent.example/fatima/qa-case-study';
   const REPO = 'github.com/fatima-credalent-example/e2e-suite';
-  // The applicant is on the job, as intake's resolver would say.
-  let withJob: EvidenceContract;
-  beforeAll(() => {
-    withJob = createEvidence(
-      workspaces,
-      createAudit(app),
-      () => NOW,
-      async (_ctx, _candidateId, jobId) => ({ jobId }),
-    );
-  });
-  const reread = (candidateId: string, userId = ALEX) =>
-    asUser(userId, w1, (ctx) => withJob.rereadCv(ctx, candidateId, JOB));
 
   // SAFETY: mutation check: rereadCv set the parse back to pending whatever its status -> "a second request" failed
   // SAFETY: mutation check: parseCv ran the extraction again for a CV with claims -> "no second set of claims" failed
@@ -1638,7 +1641,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update evidence.cv_parse set status = 'failed' where source_id = ${noor.sourceId}`),
     );
-    await as(w1, (ctx) => evidence.retryCvParse(ctx, noor.sourceId));
+    await as(w1, (ctx) => withJob.retryCvParse(ctx, noor.sourceId, JOB));
     await relayAndConsume(answer({ statements: ['Built a bot'] }));
     expect((await read(noor.candidateId, noor.sourceId)).items).toHaveLength(1);
   });

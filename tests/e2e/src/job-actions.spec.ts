@@ -90,6 +90,8 @@ test('Scenario: Close a job with a reason, find it under Closed, and reopen it',
     'Reopened Platform Reliability Engineer',
   );
   await reopen.getByLabel('Why is the job reopening?', { exact: false }).fill('Offer declined');
+  // AIV-P1-725: reopening asks for the day applications close.
+  await reopen.getByLabel('Applications close', { exact: true }).fill('2099-01-31');
   await reopen.getByRole('button', { name: 'Reopen job' }).click();
   await expect(reopen).toBeHidden();
   await expect(page.getByText('Closed', { exact: true })).toHaveCount(0);

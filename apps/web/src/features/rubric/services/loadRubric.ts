@@ -75,13 +75,16 @@ export async function loadRubric(jobId: string): Promise<{
       }),
     ),
   );
-  const { canEdit, role, userId, guides, skills, upgrade, options } = result.value;
+  const { role, userId, guides, skills, upgrade, options } = result.value;
+  // A closed job's guide is read only until it is reopened (AIV-P1-725); the jobs module refuses each change too.
+  const open = job.stage !== 'closed';
+  const canEdit = result.value.canEdit && open;
   const rubric = rubricView(versions, names, guides, { versions: skills ?? [], options, upgrade });
   const anchored = Object.values(rubric.guides).some((byName) => Object.values(byName).some((g) => g.anchors));
   return {
-    codeReading: anchored && job.stage !== 'closed' ? { on: job.codeReading === true } : null,
+    codeReading: anchored && open ? { on: job.codeReading === true } : null,
     rubric,
     canEdit,
-    approver: approvesAs(role, userId, job),
+    approver: open ? approvesAs(role, userId, job) : null,
   };
 }

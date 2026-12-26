@@ -1,5 +1,11 @@
 import type { TimeRange } from '@credalent/decisions';
-import { PANEL_REASON_MAX, type GuideStatus, type InterviewStatus, type MeetingTool } from '@credalent/interviews';
+import {
+  PANEL_REASON_MAX,
+  type GuideStatus,
+  type InterviewStatus,
+  type MeetingTool,
+  type RoundFormat,
+} from '@credalent/interviews';
 import type { WorkWeek } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { ConsentView } from '@/features/interview-consent';
@@ -18,6 +24,8 @@ export type InterviewRow = {
   round: number;
   /** The plan's name for the round (AIV-P2-095); null reads "Round N". */
   roundName: string | null;
+  /** The plan's format for the round (AIV-P2-095); null for an interview planned before plans existed. */
+  roundFormat?: RoundFormat | null;
   /** Their title in the workspace, else their name; null for the signed-in member, shown as "You". */
   interviewer: string | null;
   /** The interviewer's opaque user id, which the Schedule dialog starts from (AIV-P2-007). */
@@ -198,6 +206,8 @@ export type InterviewsData = Record<InterviewView, InterviewRow[]> & {
   workWeek: WorkWeek;
   /** Where email is off, a link and the invitation text can be made to copy (AIV-P1-307). */
   canCopy: boolean;
+  /** The member's own Microsoft Teams is connected, so a video round can be given a meeting (AIV-P1-198). */
+  createsTeams?: boolean;
 };
 
 /** The scorecard page of one interview (AIV-P2-004); `from` is the origin token the page opened it from (AIV-P1-710). */

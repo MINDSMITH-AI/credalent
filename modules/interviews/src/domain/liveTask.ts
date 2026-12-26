@@ -25,6 +25,19 @@ export const PAGE_OPEN_MS = 30_000;
 /** Extra time agreed before the interview (AIV-P1-200): 50 % more, rounded up to a minute. */
 export const agreedExtraMinutes = (minutes: number) => Math.ceil(minutes / 2);
 
+/**
+ * Lines of the candidate's own file they are asked to explain (AIV-P2-103, "explain your own code"), copied from the
+ * stored evidence when sent. Personal data: database only (AGENTS.md 1.2).
+ */
+export type OwnCode = { itemId: string; path: string; startLine: number; endLine: number; excerpt: string };
+export const CODE_LINES_MAX = 200;
+
+/** The lines as shown and cited: the first 200 of the range. */
+export function shownCode({ itemId, path, startLine, excerpt }: OwnCode): OwnCode {
+  const lines = excerpt.split('\n').slice(0, CODE_LINES_MAX);
+  return { itemId, path, startLine, endLine: startLine + lines.length - 1, excerpt: lines.join('\n') };
+}
+
 /** A task is a warm-up when it is multiple choice. */
 export const isWarmUp = ({ options }: Pick<LiveTaskAttempt, 'options'>) => options !== null;
 
@@ -59,6 +72,8 @@ export type LiveTaskAttempt = TaskSnapshot & {
   sentToPage: boolean;
   /** A multiple-choice warm-up's 2 to 6 options (AIV-P2-102); null for a written task. Its answer is never evidence. */
   options: string[] | null;
+  /** The candidate's own lines this task asks about (AIV-P2-103); null for any other task. */
+  code: OwnCode | null;
 };
 
 /** A task in the workspace library: no candidate data, only the task and where it was saved from. */
@@ -93,6 +108,14 @@ export const revealInputSchema = z.strictObject({
       kind: z.literal('variant'),
       of: originSchema,
       scenario: z.string().trim().min(1).max(SCENARIO_MAX),
+    }),
+    // The candidate's own lines (AIV-P2-103), named by the evidence item that cites them, never by path or text.
+    // `question`: the one previewed, to refuse a send whose question has changed since; the server's text is what is sent.
+    z.strictObject({
+      kind: z.literal('explain_own_code'),
+      itemId: z.uuid(),
+      finding: z.number().int().min(0),
+      question: z.string().max(SCENARIO_MAX),
     }),
   ]),
   title: z.string().trim().min(1).max(TITLE_MAX),

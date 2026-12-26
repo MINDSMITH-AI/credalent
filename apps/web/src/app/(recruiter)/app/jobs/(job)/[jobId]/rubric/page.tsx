@@ -84,8 +84,7 @@ export default async function RubricPage({ params, searchParams }: PageProps<'/a
       link={reviewLink(query)}
       // Add a job moved here after its save (AIV-P1-481): "Job saved", once.
       saved={query['saved'] === '1'}
-      // A closed job is neither listed again nor sent anywhere from here (AIV-P1-478); the server refuses it too.
-      outbound={outboundOn() && header?.job.stage !== 'closed'}
+      outbound={outboundOn()}
     />,
   );
 }

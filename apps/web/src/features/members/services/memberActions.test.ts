@@ -93,6 +93,12 @@ const oauth = {
 };
 const audit = { record: vi.fn(async (_ctx: unknown, _entry: unknown) => void calls.push('audit')) };
 vi.mock('@/server/oauth', () => ({ getOAuth: () => oauth }));
+vi.mock('@/server/teams', () => ({
+  getTeams: () => ({
+    endTeamsConnection: async (_ctx: unknown, userId: string, reason: string) =>
+      void calls.push(`teams ${userId} ${reason}`),
+  }),
+}));
 vi.mock('@/server/operator', () => ({ getAudit: () => audit }));
 vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
 const logged: unknown[] = [];
@@ -124,12 +130,18 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
       'revoke grants',
       'audit',
       'audit',
+      `teams ${HEAD} membership_ended`,
       `remove ${HEAD}`,
     ]);
   });
 });
 
 describe('Scenario: Removing a member cuts their connections', () => {
+  it('ends their Microsoft Teams connection in the removal transaction, before the removal (AIV-P1-198)', async () => {
+    await remove(HEAD);
+    expect(calls.slice(-2)).toEqual([`teams ${HEAD} membership_ended`, `remove ${HEAD}`]);
+  });
+
   // SAFETY: mutation check: dropped the revokeGrantsOf loop from removeMember -> this test failed
   it('revokes every grant of his in the removal transaction, each audited with the reason membership_ended', async () => {
     expect(await remove(HEAD)).toEqual({ error: null, done: 1, link: null });
@@ -294,11 +306,11 @@ describe('Scenario: A refused member action shows the No access page', () => {
   });
 });
 
-const role = () => {
+const role = (to = 'recruiter') => {
   const form = new FormData();
   form.set('intent', 'role');
   form.set('userId', HEAD);
-  form.set('role', 'recruiter');
+  form.set('role', to);
   return manageMember(initialManageState, form);
 };
 
@@ -313,6 +325,11 @@ describe('Scenario: Changing a role', () => {
       targetUserId: HEAD,
       role: 'recruiter',
     });
+  });
+
+  it('a member who no longer schedules interviews loses their Microsoft Teams connection, after the change (AIV-P1-198)', async () => {
+    await role('interviewer');
+    expect(calls.slice(-2)).toEqual([`role ${HEAD} interviewer`, `teams ${HEAD} role_changed`]);
   });
 
   // SAFETY: mutation check: removed refusedToNoAccess from manageMember -> this test failed (the 403 digest was rethrown)

@@ -245,6 +245,11 @@ export const ACTIONS = [
   'workspace.trial_extended',
   // AIV-P5-079: an operator ended the workspace's subscription from a day; the reason is the note.
   'subscription.ended',
+  // AIV-P1-198: a member connected their own Microsoft Teams, or it ended: they disconnected it, Microsoft ended the
+  // access ("access ended"), they left the workspace ("membership_ended") or their new role schedules no interview
+  // ("role_changed"), the note. Never a token or an account.
+  'teams.connected',
+  'teams.disconnected',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -568,7 +573,7 @@ const EMAIL = /@/;
 // A whole value of 7 to 15 digits once spaces, dots, dashes and brackets are removed (E.164 length).
 const PHONE = /^\+?\d{7,15}$/;
 
-// shortcut: catches email addresses and phone numbers only, not names; workspace entry keys are checked by PERSONAL_KEY only; any 7-15 digit value is refused, so a plain date (2026-11-18) is too, except the one exception DAY_VALUES names (job.application_dates_changed: applicationsOpenOn and applicationsCloseOn, checked by z.iso.date().nullable()); add a zod schema per action when actions carry richer values
+// shortcut: catches email addresses and phone numbers only, not names; workspace entry keys are checked by PERSONAL_KEY only; any 7-15 digit value is refused, so a plain date (2026-11-18) is too, except the exceptions DAY_VALUES names (such as job.application_dates_changed: applicationsOpenOn and applicationsCloseOn, checked by z.iso.date().nullable()); add a zod schema per action when actions carry richer values
 const looksPersonal = (value: Values[string]) =>
   typeof value === 'string' && (EMAIL.test(value) || PHONE.test(value.replace(/[\s().-]/g, '')));
 
@@ -578,6 +583,7 @@ const looksPersonal = (value: Values[string]) =>
  */
 const DAY_VALUES: Partial<Record<Action, readonly string[]>> = {
   'job.application_dates_changed': ['applicationsOpenOn', 'applicationsCloseOn'],
+  'job.reopened': ['applicationsCloseOn'],
   'workspace.plan_changed': ['subscriptionEffectiveOn'],
   'workspace.trial_extended': ['trialEndsOn'],
   'subscription.ended': ['subscriptionEndsOn'],
