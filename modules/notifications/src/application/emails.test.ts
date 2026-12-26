@@ -425,6 +425,7 @@ const reads = (
     member: vi.fn(async () => true),
     records: vi.fn(async () => []),
     requestWaits: vi.fn(async () => true),
+    supportAccessWaits: vi.fn(async () => true),
   } satisfies RecheckReads;
 };
 

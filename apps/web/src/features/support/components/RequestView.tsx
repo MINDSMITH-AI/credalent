@@ -18,6 +18,7 @@ import {
   Textarea,
 } from '@credalent/ui';
 import { Check, Send, Trash2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { Fact } from './Fact.tsx';
 import { stepOf, type MessageView, type RequestController, type RequestDetail } from '../domain/help.ts';
@@ -62,7 +63,19 @@ function Message({ message, onRemove }: { message: MessageView; onRemove: () => 
   );
 }
 
-export function RequestView({ request, view }: { request: RequestDetail; view: RequestController }) {
+export function RequestView({
+  request,
+  view,
+  access,
+  accessWaits = false,
+}: {
+  request: RequestDetail;
+  view: RequestController;
+  /** Support's request to look at the workspace (AIV-P5-060), for an admin; composed by the page. */
+  access?: ReactNode;
+  /** The access card waits for an answer: its button is then the page's one primary (DESIGN.md). */
+  accessWaits?: boolean;
+}) {
   const t = useTranslations('help.request');
   const th = useTranslations('help');
   const tb = useTranslations('breadcrumb');
@@ -109,58 +122,69 @@ export function RequestView({ request, view }: { request: RequestDetail; view: R
         </p>
       )}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Card flush>
-          <ol aria-label={t('conversation')} className="flex flex-col gap-5 p-6 max-sm:p-4">
-            {request.messages.map((message) => (
-              <Message key={message.id ?? 'request'} message={message} onRemove={() => view.onRemoveOpen(message.id)} />
-            ))}
-          </ol>
-          <div className="border-t border-border p-6 max-sm:p-4">
-            {closed ? (
-              <Note>{t('closedNote')}</Note>
-            ) : (
-              <form
-                noValidate
-                className="flex flex-col gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void view.onSend();
-                }}
-              >
-                <Field label={t('reply')} help={th('new.doNotType')} error={view.missing && t('replyMissing')}>
-                  {(control) => (
-                    <Textarea
-                      {...control}
-                      rows={3}
-                      maxLength={5000}
-                      readOnly={view.pending}
-                      value={view.reply}
-                      onChange={(event) => view.onReplyChange(event.target.value)}
-                    />
-                  )}
-                </Field>
-                {view.failed === 'reply' && (
-                  <p role="alert" className="text-body font-bold text-err-text">
-                    {t('replyFailed')}
-                  </p>
-                )}
-                <Button
-                  type="submit"
-                  variant={fixed ? 'secondary' : 'primary'}
-                  disabled={view.pending}
-                  className="self-end"
+        <div className="flex min-w-0 flex-col gap-5">
+          {access}
+          <Card flush>
+            <ol aria-label={t('conversation')} className="flex flex-col gap-5 p-6 max-sm:p-4">
+              {request.messages.map((message) => (
+                <Message
+                  key={message.id ?? 'request'}
+                  message={message}
+                  onRemove={() => view.onRemoveOpen(message.id)}
+                />
+              ))}
+            </ol>
+            <div className="border-t border-border p-6 max-sm:p-4">
+              {closed ? (
+                <Note>{t('closedNote')}</Note>
+              ) : (
+                <form
+                  noValidate
+                  className="flex flex-col gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void view.onSend();
+                  }}
                 >
-                  <Send aria-hidden="true" className="size-4" />
-                  {t('send')}
-                </Button>
-              </form>
-            )}
-          </div>
-        </Card>
+                  <Field label={t('reply')} help={th('new.doNotType')} error={view.missing && t('replyMissing')}>
+                    {(control) => (
+                      <Textarea
+                        {...control}
+                        rows={3}
+                        maxLength={5000}
+                        readOnly={view.pending}
+                        value={view.reply}
+                        onChange={(event) => view.onReplyChange(event.target.value)}
+                      />
+                    )}
+                  </Field>
+                  {view.failed === 'reply' && (
+                    <p role="alert" className="text-body font-bold text-err-text">
+                      {t('replyFailed')}
+                    </p>
+                  )}
+                  <Button
+                    type="submit"
+                    variant={fixed || accessWaits ? 'secondary' : 'primary'}
+                    disabled={view.pending}
+                    className="self-end"
+                  >
+                    <Send aria-hidden="true" className="size-4" />
+                    {t('send')}
+                  </Button>
+                </form>
+              )}
+            </div>
+          </Card>
+        </div>
         <div className="flex flex-col gap-5">
           {fixed && (
             <Card title={t('solved.title')} level={2} contentClassName="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => view.onSolved(true)} disabled={view.pending}>
+              <Button
+                variant={accessWaits ? 'secondary' : 'primary'}
+                onClick={() => view.onSolved(true)}
+                disabled={view.pending}
+              >
                 <Check aria-hidden="true" className="size-4" />
                 {t('solved.yes')}
               </Button>

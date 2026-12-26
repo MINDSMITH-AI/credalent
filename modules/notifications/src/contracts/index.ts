@@ -70,6 +70,12 @@ export interface NotificationsContract {
     userId: string,
     input: QueueEmailInput<T> & { jobId: string; latest?: Date },
   ): Promise<boolean>;
+  /** The one member email about the workspace itself, so it names no job (support access, AIV-P5-060). */
+  queueMemberEmail(
+    ctx: { tx: Tx; workspaceId: string },
+    userId: string,
+    input: QueueEmailInput<'support-access-request'> & { latest?: Date },
+  ): Promise<boolean>;
   /**
    * The signed "Ask us to delete your data" link for a candidate's email (AIV-P2-090): `<origin>/l/delete/<token>`,
    * the token an HMAC over the opaque workspace and candidate ids. Pass it as the template's `deleteUrl`.

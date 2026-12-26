@@ -320,6 +320,15 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: removed the support-reads-operator-only push -> this test failed
+  it('a support read called anywhere in an app but server/operator.ts is reported (AIV-P5-083)', () => {
+    expect(
+      findViolations(fixture('ops-reads'))
+        .filter((v) => v.rule === 'support-reads-operator-only')
+        .map((v) => v.file),
+    ).toEqual(['apps/web/src/server/supportReads.ts']);
+  });
+
   // AIV-P2-036 (ADR-012 point 6): the console reads metadata through allowed contracts only, never the pool.
   // SAFETY: mutation check: removed the ops-metadata-contracts-only check -> this test failed
   // SAFETY: mutation check: added 'candidates' to OPS_CONTRACTS -> this test failed (features/ops/services/x.ts missing)

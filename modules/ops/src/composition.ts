@@ -13,7 +13,8 @@ export function createOpsSettings(db: Db, audit: Pick<AuditContract, 'recordPlat
 
 /** The operator team on the app's pool (AIV-P2-198): a platform table, so no workspace scope. */
 export function createOperatorTeam(
-  db: Db,
+  // A transaction works too: a check made inside one takes no second connection.
+  db: Pick<Db, 'transaction'>,
   audit: Pick<AuditContract, 'recordPlatform'>,
   ports: Pick<OperatorPorts, 'configuredOwners' | 'now'>,
 ): OperatorTeamContract {

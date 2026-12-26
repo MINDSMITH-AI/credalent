@@ -34,6 +34,7 @@ export const CHOICE_OF: Record<NotificationSubject, ChoiceSubject> = {
   candidate_email_not_delivered: 'evidence',
   support_reply: 'support',
   problem_fixed: 'support',
+  support_access: 'support',
   operator_message: 'news',
 };
 
@@ -43,6 +44,7 @@ export const SPOKEN_BY: Partial<Record<NotificationSubject, TemplateName>> = {
   guide_to_approve: 'rubric-approval',
   guide_approved: 'rubric-approved',
   scorecard_due: 'scorecard-overdue',
+  support_access: 'support-access-request',
 };
 
 type MemberEmail = {
@@ -65,6 +67,8 @@ export const MEMBER_EMAILS = {
   'interview-time-picked': { choice: 'interviews' },
   'scorecard-reminder': { choice: 'interviews', asked: true },
   'scorecard-overdue': { choice: 'interviews', summed: true },
+  // A request waits 24 hours: never held for the summary, and `latest` sends it at once when quiet time would outlast it.
+  'support-access-request': { choice: 'support' },
 } as const satisfies Partial<Record<TemplateName, MemberEmail>>;
 export type MemberTemplate = keyof typeof MEMBER_EMAILS;
 

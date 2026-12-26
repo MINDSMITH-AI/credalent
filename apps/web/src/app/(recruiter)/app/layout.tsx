@@ -23,6 +23,7 @@ import { warmAi } from '@/server/ai';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
+import { getSupportAccess } from '@/server/supportAccess';
 import { inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
@@ -105,11 +106,18 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   // shortcut: counted when the shell renders, so it is stale until the next full load; refresh it from the action
   // that changes an interview (AIV-P2-004's scorecard submit) when one exists.
   const screens = navigation.filter((screen) => canOpen(screen, member.capabilities, enabledFlags()));
-  const [theme, agentHidden, intl, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
+  const [theme, agentHidden, own, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
     readTheme(),
     readAgentHidden(),
     // AIV-P1-353: every time in the workspace reads in its own zone (client components take it from this provider).
-    inActiveWorkspace(workspaceTimeZone).then((r) => intlConfig(defaultLocale, r?.value ?? defaultTimeZone)),
+    // AIV-P5-060: every member sees that support was allowed, and until when, read in the same transaction.
+    inActiveWorkspace(async (ctx) => {
+      const until = await getSupportAccess().member.grantedUntil(ctx);
+      return {
+        zone: await workspaceTimeZone(ctx),
+        supportAccess: until && { until, manage: ctx.role === 'admin' },
+      };
+    }),
     countOngoingInterviews(),
     // AIV-P1-021, AIV-P1-489: "Inbox 20", the new applications My desk and the Inbox count too; only for those who may open the Inbox.
     screens.some((screen) => screen.id === 'inbox') ? countNewApplications(inboxOnce) : null,
@@ -118,6 +126,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     // AIV-P1-480: the sidebar's Settings shows a lock while an admin's session has no second factor.
     settingsLocked(),
   ]);
+  const intl = await intlConfig(defaultLocale, own?.value.zone ?? defaultTimeZone);
   // Admins and recruiters may ask the assistant (RecruiterShell): wake its service as their page loads, so the first
   // answer does not wait about 50 s for a cold start (AIV-P1-E23). Not awaited; at most one request a minute.
   if (member.capabilities.includes('recruiter')) warmAi();
@@ -133,6 +142,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       interviewsDue={ongoing?.total ? ongoing.due : undefined}
       clients={clients}
       workspaces={workspaces}
+      supportAccess={own?.value.supportAccess ?? null}
     >
       {children}
     </RecruiterShell>

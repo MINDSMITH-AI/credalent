@@ -22,6 +22,8 @@ const MEMBER_ROLE_KEYS = new Set([
   'ops.audit.values.operatorRole',
   'emails.memberInvitation.preheader',
   'members.table.role',
+  // AIV-P5-083: a member’s role, in support’s read of the setup.
+  'ops.supportSetup.columns.role',
   'members.actions.roleFor',
   'members.actions.changeRole',
   // The member's icon button and dialog for changing their role (AIV-P1-381).

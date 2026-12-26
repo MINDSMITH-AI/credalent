@@ -186,6 +186,8 @@ const {
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
+  createSupportAccessSweep,
+  accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
   recruitersAsSystem,
@@ -219,6 +221,7 @@ const {
   createCandidateNotificationPurge,
   createNeedsYouSweep,
   createNotificationPurge,
+  closeNotifications,
   createReminderQueue,
   createScorecardDueSweep,
   NOTIFICATIONS_QUEUE,
@@ -444,6 +447,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         requestWaits: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
+        supportAccessWaits: (tx, workspaceId, accessId, userId) =>
+          accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, now()),
         member: async (tx, workspaceId, userId, jobId) => {
           if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);
           const job = await readJobAsSystem(tx, workspaceId, jobId);
@@ -995,6 +1000,19 @@ const remindShortlists = systemConsumer(
 const REMIND_EVERY_MS = 10 * 60_000;
 let remindedAt = 0;
 
+// Support access that lapsed or ran out is audited on the same pass (AIV-P5-060); access itself ends by the clock.
+const sweepSupportAccess = systemConsumer(
+  'audit lapsed and ended support access: every workspace in its own transaction, under its RLS',
+  createSupportAccessSweep({
+    db: appDb,
+    audit: createAudit(appDb, now),
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    closed: (tx, { id, workspaceId }) =>
+      closeNotifications({ tx, workspaceId }, { subject: 'support_access', refId: id, at: now() }),
+    now,
+  }),
+);
+
 // Overdue scorecards (AIV-P2-008) on the same 10-minute pass: each interviewer whose scorecard is still open a day or more
 // after the interview is reminded once a day, up to the workspace's scorecardReminderMax. Only interviews whose booking
 // email was queued are reminded (the reminder is sealed with it), so where OUTBOUND is off none is, as above.
@@ -1150,6 +1168,12 @@ while (!stop.signal.aborted) {
       } catch (error) {
         log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'mapping re-map sweep failed');
       }
+    try {
+      const { failed } = await sweepSupportAccess();
+      if (failed) log.warn({ 'credalent.support_access.failed': failed }, 'support access sweep failed in workspaces');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support access sweep failed');
+    }
     try {
       // Counts only, never a client or candidate (AGENTS.md 1.2).
       log.info(await remindShortlists(), 'shortlist reminders swept');

@@ -22,7 +22,14 @@ import { useAssistantController } from '@/features/assistant/hooks/useAssistantC
 
 type Props = Pick<
   AppShellProps,
-  'screens' | 'secondFactorMissing' | 'counts' | 'interviewsDue' | 'clients' | 'workspaces' | 'children'
+  | 'screens'
+  | 'secondFactorMissing'
+  | 'counts'
+  | 'interviewsDue'
+  | 'clients'
+  | 'workspaces'
+  | 'supportAccess'
+  | 'children'
 > & {
   member: Member;
   intl: Omit<ComponentProps<typeof IntlProvider>, 'children'>;

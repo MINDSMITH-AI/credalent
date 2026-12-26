@@ -45,6 +45,7 @@ describe('the mapping (AIV-P2-182)', () => {
       ['candidate_email_not_delivered', '/app/candidates/p1?job=j1'],
       ['support_reply', '/app/help/r1'],
       ['operator_message', '/app/notifications'],
+      ['support_access', '/app/settings/support-access'],
       ['problem_fixed', '/app/help'],
     ]);
   });
@@ -130,9 +131,14 @@ describe('what the sweep emails (AIV-P2-183)', () => {
   });
   it('tells what no email of its own did; an overdue scorecard’s still comes without the summary', () => {
     const rows = (Object.keys(SPOKEN_BY) as NotificationSubject[]).map((s) => row(s, at(17, '15:00')));
-    expect(due(rows, at(18, '09:00'))).toEqual([['proof_answered'], ['guide_to_approve'], ['guide_approved']]);
+    expect(due(rows, at(18, '09:00'))).toEqual([
+      ['proof_answered'],
+      ['guide_to_approve'],
+      ['guide_approved'],
+      ['support_access'],
+    ]);
     expect(due(rows, at(18, '09:00'), each({ digest: true }))).toEqual([
-      ['proof_answered', 'guide_to_approve', 'guide_approved', 'scorecard_due'],
+      ['proof_answered', 'guide_to_approve', 'guide_approved', 'scorecard_due', 'support_access'],
     ]);
   });
   // "Act now" must reach someone: the subject's email choice does not stop it (who may not be emailed at all is the

@@ -21,12 +21,12 @@
 // the logo mark only (the word stays for screen readers): with it, the bell pushes the avatar to a second row.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
-import { useTranslations } from '@credalent/i18n/react';
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Clock } from 'lucide-react';
 import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Route } from 'next';
 import type { NavigationEntry, ScreenId } from '../domain/navigation.ts';
 import type { Member, SwitcherOption, Theme } from '../domain/shell.ts';
@@ -71,6 +71,8 @@ export type AppShellProps = {
   onCloseNav: () => void;
   theme: Theme;
   onToggleTheme: () => void;
+  /** Support access in force (AIV-P5-060): every member is told until when; admins get "Manage". */
+  supportAccess?: { until: Date; manage: boolean } | null;
   /** The server action that ends the session and lands on the sign-in page. */
   signOutAction: () => Promise<void>;
   /** The top-bar search (AIV-P1-049), composed by the app. */
@@ -164,10 +166,21 @@ export function AppShell({
   search,
   assistant,
   bell,
+  supportAccess,
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
+  const zone = zoneLabel(useTimeZone());
   const navId = useId();
+  // The banner goes when the grant runs out, without a reload.
+  // shortcut: a member sees a new banner only on their next full load; poll it (usePolling) if that is too slow.
+  const [lapsed, setLapsed] = useState<number | null>(null);
+  const accessEnds = supportAccess?.until.getTime();
+  useEffect(() => {
+    if (accessEnds === undefined) return;
+    const wait = setTimeout(() => setLapsed(accessEnds), Math.max(0, accessEnds - Date.now()));
+    return () => clearTimeout(wait);
+  }, [accessEnds]);
   const menuRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -499,6 +512,16 @@ export function AppShell({
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
+          {supportAccess && lapsed !== accessEnds && (
+            <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
+              {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}
+              {supportAccess.manage && (
+                <Link href="/app/settings/support-access" className="font-bold underline">
+                  {t('supportAccess.manage')}
+                </Link>
+              )}
+            </Note>
+          )}
           {/* AIV-P5-057: shown to admins only (the server decides); nothing is paused, so no lock, price or link. */}
           {member?.trialEnded && (
             <Note className="flex max-w-none items-start gap-2">

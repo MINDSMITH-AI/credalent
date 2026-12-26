@@ -243,6 +243,7 @@ const detail = (over: Partial<SupportDetail> = {}): SupportDetail => ({
   createdAt: new Date('2026-11-24T04:20:00Z'),
   context: { page: '/app/jobs', errorReference: 'ML-7731' },
   problem: null,
+  access: null,
   openProblems: [],
   messages: [
     {

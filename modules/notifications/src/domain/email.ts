@@ -69,6 +69,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'listing-moderated',
   'needs-you',
   'question-answered',
+  'support-access-request',
 ]);
 
 /**
@@ -463,6 +464,13 @@ export type NeedsYouData = z.infer<typeof needsYouData>;
 export const questionAnsweredData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
 
+/** Credalent asks a workspace admin for support access (AIV-P5-060): the operator's reason and the page to answer on. */
+export const supportAccessRequestData = z.strictObject({
+  reason: z.string().trim().min(1).max(500),
+  link: z.url({ protocol: /^https?$/ }),
+});
+export type SupportAccessRequestData = z.infer<typeof supportAccessRequestData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -495,6 +503,7 @@ export const TEMPLATES = {
   'listing-moderated': listingModeratedData,
   'needs-you': needsYouData,
   'question-answered': questionAnsweredData,
+  'support-access-request': supportAccessRequestData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

@@ -4,7 +4,7 @@ import { readRequestAsSystem } from '@credalent/evidence/composition';
 import { readApplicationStageAsSystem } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
 import type { RecheckReads } from '@credalent/notifications/composition';
-import { activeMemberAsSystem, canSeeJobAsSystem } from '@credalent/workspaces/composition';
+import { activeMemberAsSystem, canSeeJobAsSystem, accessRequestWaitsAsSystem } from '@credalent/workspaces/composition';
 
 /** The send-time re-check's reads as the worker wires them (apps/backend/worker/src/main.ts, AIV-P2-075). */
 export const recheckReads: RecheckReads = {
@@ -20,6 +20,8 @@ export const recheckReads: RecheckReads = {
   },
   person: contactableAsSystem,
   records: personRecordsAsSystem,
+  supportAccessWaits: (tx, workspaceId, accessId, userId) =>
+    accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, new Date('2026-11-21T09:12:00+04:00')),
   requestWaits: async (tx, workspaceId, requestId) =>
     (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
   jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,

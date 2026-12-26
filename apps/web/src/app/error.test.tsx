@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CandidateErrorPage from './(candidate)/error.tsx';
@@ -13,7 +13,10 @@ import RootErrorPage from './error.tsx';
 import CandidatesNestedError from './(candidate)/jobs/(list)/error.tsx';
 import RubricNestedError from './(recruiter)/app/jobs/(job)/[jobId]/rubric/error.tsx';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, '', '/');
+});
 
 const fetchSpy = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
 vi.stubGlobal('fetch', fetchSpy);
@@ -50,16 +53,20 @@ describe('Scenario Outline: A server error shows a reference and the surface’s
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it('hides the reference line when there is no digest and still reports the surface', async () => {
+  // SAFETY: mutation check: reported window.location.pathname itself -> this test failed (the token was sent)
+  it('hides the reference line when there is no digest and still reports the surface, its token left out', async () => {
+    window.history.replaceState(null, '', '/r/Xk9_Tok3n');
     render(
       <IntlProvider {...await intlConfig('en', 'Asia/Dubai')}>
         <RootErrorPage error={new Error(secret)} retry={vi.fn()} />
       </IntlProvider>,
     );
     expect(document.body.textContent).not.toMatch(/Reference/);
-    expect(fetchSpy).toHaveBeenLastCalledWith(
-      '/api/client-error',
-      expect.objectContaining({ body: JSON.stringify({ surface: 'site', route: '/' }) }),
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        '/api/client-error',
+        expect.objectContaining({ body: JSON.stringify({ surface: 'site', route: '/r/[id]' }) }),
+      ),
     );
   });
 });
@@ -73,9 +80,11 @@ describe('nested section error pages and the crash page (AIV-P1-347)', () => {
     await show(Page);
     expect(screen.getByText('Reference a1b2c3')).toBeDefined();
     expect(document.body.textContent).not.toMatch(/select|candidates failed|example\.com/);
-    expect(fetchSpy).toHaveBeenLastCalledWith(
-      '/api/client-error',
-      expect.objectContaining({ body: JSON.stringify({ digest: 'a1b2c3', surface, route: '/' }) }),
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        '/api/client-error',
+        expect.objectContaining({ body: JSON.stringify({ digest: 'a1b2c3', surface, route: '/' }) }),
+      ),
     );
   });
 

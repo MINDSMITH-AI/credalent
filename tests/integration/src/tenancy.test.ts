@@ -27,7 +27,7 @@ import type { DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createApiKeys } from '@credalent/identity/composition';
 import { ForbiddenError, WorkspaceError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createAiTokenBudget, createWorkspaces } from '@credalent/workspaces/composition';
+import { createAiTokenBudget, createSupportAccess, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -445,6 +445,12 @@ async function seed(
       values (${workspaceId}, ${LINA}, 'interviewer', 'active')`),
   );
   await createAiTokenBudget(app).add(workspaceId, '2026-11-18', 1_500);
+  // Support access (workspaces.support_access, AIV-P5-060), asked as the console asks.
+  await createSupportAccess(app, createAudit(app), { isOperator: async () => false }).console.askAccess({
+    operatorId: crypto.randomUUID(),
+    workspaceId,
+    reason: 'Synthetic support case.',
+  });
   // An indexed chunk (search.chunk, AIV-P0-030), written as indexDocument does after embedding.
   await withWorkspace(app, workspaceId, (tx) =>
     tx.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,

@@ -1011,6 +1011,11 @@
       "open": "Switch workspace: {name}",
       "current": "{name} · {role}, current workspace",
       "option": "{name} · {role}"
+    },
+    "supportAccess": {
+      "lead": "Support access",
+      "body": "An admin allowed Credalent support to look at this workspace’s setup until {until, date, fullDate} {until, time, clock} {zone}.",
+      "manage": "Manage"
     }
   },
   "signIn": {
@@ -2265,6 +2270,10 @@
           },
           "ai_budget": {
             "changed": "Daily AI budget changed"
+          },
+          "support_access": {
+            "requested": "Asked for support access",
+            "withdrawn": "Took the support access request back"
           }
         }
       },
@@ -3282,6 +3291,7 @@
         "subscriptionPeriod": "Billing period",
         "subscriptionStartsOn": "Starts on",
         "subscriptionPayment": "Payment",
+        "section": "Part of the setup opened",
         "subscriptionVatBp": "VAT rate",
         "subscriptionTotalMinor": "First invoice total",
         "subscriptionCurrency": "Currency",
@@ -3399,6 +3409,16 @@
           "approved": "Proposed skill approved",
           "merged": "Proposed skill merged into a skill",
           "rejected": "Proposed skill rejected"
+        },
+        "support_access": {
+          "requested": "Asked for support access",
+          "approved": "Workspace admin approved support access",
+          "refused": "Workspace admin refused support access",
+          "ended": "Workspace admin ended support access",
+          "withdrawn": "Took the support access request back",
+          "lapsed": "Support access request lapsed",
+          "expired": "Support access ran out",
+          "read": "Opened a part of the workspace’s setup"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4256,6 +4276,181 @@
         "tellTitle": "Tell the rest?",
         "tellBody": "Only those not told yet hear."
       }
+    },
+    "supportSetup": {
+      "title": "Setup",
+      "intro": "Read-only, until {until, date, fullDate} {until, time, clock} {zone}. Every section you open is logged.",
+      "breadcrumb": "Breadcrumb",
+      "workspaces": "Workspaces",
+      "sectionsLabel": "Parts of the setup",
+      "empty": "Nothing here.",
+      "none": "None",
+      "yes": "Yes",
+      "no": "No",
+      "at": "{at, date, fullDate} {at, time, clock} {zone}",
+      "round": "Round {number}",
+      "namedRound": "Round {number}: {name}",
+      "sections": {
+        "settings": "Settings",
+        "members": "Members",
+        "invitations": "Open invitations",
+        "jobs": "Jobs",
+        "guides": "Scoring guides",
+        "integrations": "Integrations",
+        "emails": "Emails",
+        "errors": "Error reference"
+      },
+      "columns": {
+        "setting": "Setting",
+        "value": "Value",
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "status": "Status",
+        "jobTitle": "Job title",
+        "access": "Jobs and clients granted",
+        "stage": "Stage",
+        "client": "Client",
+        "owner": "Hiring owner",
+        "published": "Published",
+        "version": "Version",
+        "approver": "Approved by",
+        "approvedAt": "Approved",
+        "expiresAt": "Expires",
+        "service": "Service",
+        "on": "On",
+        "connectedAt": "Since",
+        "lastUsedAt": "Last used",
+        "template": "Template",
+        "queuedAt": "Queued",
+        "sentAt": "Sent",
+        "messageId": "Message id",
+        "errorReference": "Error reference",
+        "page": "Page",
+        "details": "Details"
+      },
+      "values": {
+        "admin": "Admin",
+        "recruiter": "Recruiter",
+        "hiring_owner": "Hiring owner",
+        "interviewer": "Interviewer",
+        "active": "Active",
+        "invited": "Invited",
+        "removed": "Removed",
+        "agency": "Agency",
+        "in_house": "In-house team",
+        "mon_fri": "Monday to Friday",
+        "sun_thu": "Sunday to Thursday",
+        "seven": "Every day",
+        "defining_rubric": "Defining the scoring guide",
+        "collecting_evidence": "Collecting evidence",
+        "round_1": "Round 1",
+        "decision": "Decision",
+        "closed": "Closed",
+        "draft": "Draft",
+        "awaiting_approval": "Awaiting approval",
+        "approved": "Approved",
+        "superseded": "Superseded",
+        "returned": "Returned",
+        "queued": "Queued",
+        "sending": "Sending",
+        "sent": "Sent",
+        "failed": "Failed",
+        "bounced": "Bounced",
+        "cancelled": "Cancelled",
+        "held": "Held",
+        "video_call": "Video call",
+        "phone": "Phone",
+        "in_person": "In person",
+        "connector": "ChatGPT and Claude",
+        "teams_transcripts": "Teams transcripts",
+        "teams": "Microsoft Teams",
+        "api_key": "API key",
+        "several": "Several of these",
+        "other": "Something else",
+        "accent_teal": "Deep teal",
+        "accent_ink": "Ink",
+        "accent_mulberry": "Mulberry",
+        "accent_amber": "Amber",
+        "member-invitation": "Member invitation",
+        "rubric-approval": "Scoring guide to approve",
+        "rubric-approved": "Scoring guide approved",
+        "rubric-returned": "Scoring guide returned",
+        "workspace-approved": "Workspace approved",
+        "workspace-rejected": "Workspace rejected",
+        "role-family-request": "Job family request",
+        "listing-moderated": "Job listing decision",
+        "needs-you": "Something needs you",
+        "support-access-request": "Support access request",
+        "candidate-email": "Candidate email"
+      },
+      "settings": {
+        "name": "Workspace name",
+        "type": "Kind",
+        "hiringFocus": "Hiring focus",
+        "accent": "Accent colour",
+        "brandColor": "Brand colour",
+        "hasLogo": "Logo uploaded",
+        "teamsTranscripts": "Teams transcripts allowed",
+        "candidateFeedbackEnabled": "Feedback to candidates",
+        "clientShareLinkDays": "Client link days",
+        "connectorEnabled": "ChatGPT and Claude",
+        "evidenceFollowUpAfterDays": "Evidence follow-up after days",
+        "evidenceFollowUpMax": "Evidence follow-ups at most",
+        "evidencePortalLinkDays": "Evidence link days",
+        "invitationDays": "Invitation days",
+        "mergeUndoDays": "Merge undo days",
+        "monthlyCloseTarget": "Jobs to close each month",
+        "pilotPassLinePercent": "Pilot pass mark percent",
+        "scorecardReminderMax": "Scorecard reminders at most",
+        "sessionIdleHours": "Session idle hours",
+        "sessionMaxDays": "Session days at most",
+        "timeZone": "Time zone",
+        "workWeek": "Work week"
+      },
+      "show": "Show details",
+      "hide": "Hide details",
+      "showFor": "Show details of {name}",
+      "hideFor": "Hide details of {name}",
+      "absent": "{column}: none on every row.",
+      "absentNo": "{column}: no on every row.",
+      "newest": "Up to the newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was."
+    },
+    "supportAccess": {
+      "title": "Support access",
+      "intro": "Staff cannot see this workspace’s candidates. To help with a problem, ask the workspace admin for access. Access is read-only, time-limited and logged.",
+      "reason": "Reason shown to the workspace admin",
+      "reasonHint": "The admin reads it on screen and by email. Do not name a candidate or anyone else.",
+      "ask": "Ask for 24 hours of access",
+      "takeBack": "Take it back",
+      "openSetup": "Open the setup",
+      "theAdmin": "the workspace admin",
+      "requested": "Request sent to {names}. Access starts only if they approve, and ends after 24 hours.",
+      "waitsUntil": "It lapses on {until, date, fullDate} {until, time, clock} {zone}.",
+      "approved": "Allowed until {until, date, fullDate} {until, time, clock} {zone}.",
+      "expired": "Access ran out on {until, date, fullDate} {until, time, clock} {zone}.",
+      "over": {
+        "refused": "Refused by the workspace admin",
+        "ended": "Ended by the workspace admin",
+        "taken_back": "Taken back by Credalent support",
+        "lapsed": "No answer in 24 hours. Ask again if needed"
+      },
+      "lead": {
+        "requested": "Waiting",
+        "approved": "Allowed",
+        "refused": "Refused",
+        "ended": "Ended",
+        "taken_back": "Taken back",
+        "lapsed": "Lapsed",
+        "expired": "Ran out"
+      },
+      "errors": {
+        "reason_required": "Give a reason. The workspace admin sees it.",
+        "already_open": "A request is already waiting or access is already open. Nothing was sent.",
+        "not_open": "That request is no longer open. Nothing changed.",
+        "not_available": "This workspace is not open, so nobody there can answer.",
+        "failed": "That did not work. Nothing changed."
+      }
     }
   },
   "branding": {
@@ -4493,6 +4688,46 @@
         "meta": "Not yet available",
         "body": "Plans and billing are not available yet."
       }
+    },
+    "supportAccess": {
+      "title": "Support access",
+      "description": "Credalent support opens your workspace only when an admin allows it, for 24 hours, and cannot change anything.",
+      "none": "Credalent support has not asked for access.",
+      "asks": "{who} from Credalent support asks to look at your workspace for 24 hours",
+      "someone": "Someone",
+      "anotherAdmin": "You are on Credalent’s team, so another admin of this workspace must answer.",
+      "canLook": "They could look, not change. They never see candidates, CVs or scores.",
+      "askedAt": "Asked on {at, date, fullDate} {at, time, clock} {zone}",
+      "reason": "Their reason: {reason}",
+      "allowed": "Allowed",
+      "allowedUntil": "{who} may look until {until, date, fullDate} {until, time, clock} {zone}.",
+      "approve": {
+        "open": "Approve for 24 hours",
+        "title": "Approve for 24 hours?",
+        "body": "Credalent support gets read-only access to the setup of {workspace} until {until, date, fullDate} {until, time, clock} {zone}: settings, members and open invitations, jobs and the status of their scoring guides, integrations, which emails were delivered, and the error reference of your request. It will never show candidates, CVs or scores.",
+        "confirm": "Approve"
+      },
+      "refuse": {
+        "open": "Refuse",
+        "title": "Refuse the request?",
+        "body": "Credalent support gets no access to {workspace}. It can ask again.",
+        "confirm": "Refuse"
+      },
+      "end": {
+        "open": "End access now",
+        "title": "End access now?",
+        "body": "Credalent support’s access to {workspace} stops at once.",
+        "confirm": "End access"
+      },
+      "over": {
+        "refused": "The last request was refused.",
+        "ended": "The last access has ended.",
+        "lapsed": "The last request had no answer in 24 hours and lapsed."
+      },
+      "cancel": "Cancel",
+      "close": "Close",
+      "pending": "Saving…",
+      "failed": "That did not work. Nothing changed."
     }
   },
   "integrations": {
@@ -5459,6 +5694,16 @@
       "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
       "button": "Read the answer"
     },
+    "supportAccessRequest": {
+      "subject": "Credalent support asks to look at your workspace",
+      "preheader": "Only an admin can allow it. The request ends by itself after 24 hours.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Credalent support asks to look at {workspace}",
+      "body": "They ask for read-only access to your workspace’s setup for 24 hours. They see no candidates, CVs or scores. Nothing is allowed until an admin approves, and the request ends by itself after 24 hours.",
+      "reasonLabel": "Their reason",
+      "quoted": "“{reason}”",
+      "button": "Answer the request"
+    },
     "linkCode": {
       "subject": "Your Credalent code",
       "preheader": "Type this code to add your answer to My applications.",
@@ -5620,7 +5865,8 @@
         "candidate_email_not_delivered": "An email did not arrive",
         "support_reply": "Support replied to you",
         "operator_message": "A message from Credalent",
-        "problem_fixed": "A problem you follow was fixed"
+        "problem_fixed": "A problem you follow was fixed",
+        "support_access": "Credalent support asks to look at your workspace"
       }
     }
   },
@@ -11084,6 +11330,11 @@
         "title": "A problem you follow is fixed",
         "line": "It should work again. Ask us if it does not.",
         "action": "Open help"
+      },
+      "support_access": {
+        "title": "Credalent support asks to look at your workspace",
+        "line": "A person at Credalent asks for 24 hours, read-only. Only an admin can allow it.",
+        "action": "Answer"
       }
     },
     "choices": {

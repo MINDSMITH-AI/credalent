@@ -1,6 +1,7 @@
 import type { AuditContract } from '@credalent/audit';
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import type { SupportAccessStore } from '../application/supportAccess.ts';
 import type { WorkspaceStore } from '../application/workspaces.ts';
 import {
   AI_DAILY_TOKEN_BUDGET,
@@ -23,8 +24,10 @@ import {
   jobGrant,
   member,
   settings,
+  supportAccess,
   workspace,
 } from './schema.ts';
+import { SupportAccessError } from '../domain/supportAccess.ts';
 
 const memberColumns = {
   userId: member.userId,
@@ -157,6 +160,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(aiTokenUsage).where(eq(aiTokenUsage.workspaceId, workspaceId));
       await tx.delete(settings).where(eq(settings.workspaceId, workspaceId));
       await tx.delete(branding).where(eq(branding.workspaceId, workspaceId));
+      await tx.delete(supportAccess).where(accessOf(workspaceId));
       await tx.delete(connectorConfirmation).where(eq(connectorConfirmation.workspaceId, workspaceId));
       await tx.delete(jobGrant).where(eq(jobGrant.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
@@ -525,6 +529,58 @@ export async function readAccess(tx: Tx, workspaceId: string, userId: string) {
     .from(jobGrant)
     .where(and(eq(jobGrant.workspaceId, workspaceId), eq(jobGrant.userId, userId)));
   return { role: found?.role ?? null, grants };
+}
+
+const accessOf = (workspaceId: string) => eq(supportAccess.workspaceId, workspaceId);
+
+/** Support access over a workspace-scoped transaction: the filter here, row-level security behind it. */
+export function supportAccessStore(tx: Tx): SupportAccessStore {
+  return {
+    async insert(access) {
+      try {
+        await tx.insert(supportAccess).values(access);
+      } catch (error) {
+        // Two operators asking at once: the open-row index refuses the second.
+        if (error instanceof DbQueryError && error.code === '23505') throw new SupportAccessError('already_open');
+        throw error;
+      }
+    },
+    async latest(workspaceId, hold) {
+      const query = tx
+        .select()
+        .from(supportAccess)
+        .where(accessOf(workspaceId))
+        .orderBy(desc(supportAccess.requestedAt), desc(supportAccess.id))
+        .limit(1);
+      const [row] = await (hold ? query.for(hold) : query);
+      return row ?? null;
+    },
+    async find(workspaceId, id) {
+      const [row] = await tx
+        .select()
+        .from(supportAccess)
+        .where(and(accessOf(workspaceId), eq(supportAccess.id, id)));
+      return row ?? null;
+    },
+    async move(access, from, change) {
+      const rows = await tx
+        .update(supportAccess)
+        .set(change)
+        .where(and(accessOf(access.workspaceId), eq(supportAccess.id, access.id), eq(supportAccess.status, from)))
+        .returning({ id: supportAccess.id });
+      return rows.length > 0;
+    },
+  };
+}
+
+/** The workspace's active admins, over its scoped transaction. */
+export async function readAdmins(tx: Tx, workspaceId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), eq(member.role, 'admin')))
+    .orderBy(asc(member.createdAt), asc(member.userId));
+  return rows.map((r) => r.userId);
 }
 
 /** The workspace's active admins and recruiters, over its scoped transaction. */

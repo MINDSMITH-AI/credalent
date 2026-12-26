@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
@@ -84,6 +84,7 @@ const renderShell = ({
   capabilities = member.capabilities,
   secondFactorMissing = false,
   trialEnded = false,
+  supportAccess = null as { until: Date; manage: boolean } | null,
 } = {}) =>
   render(
     <RecruiterShell
@@ -96,6 +97,7 @@ const renderShell = ({
       counts={{ inbox: 20, interviews: 5 }}
       clients={clients}
       workspaces={workspaces}
+      supportAccess={supportAccess}
     >
       <p>Page body</p>
     </RecruiterShell>,
@@ -494,5 +496,31 @@ describe('Recruiter app shell', () => {
     await userEvent.keyboard('{Enter}');
     expect(switchWorkspace).toHaveBeenCalledWith('gulf');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  // AIV-P5-060: every member is told while support is allowed in; only an admin gets the way to stop it.
+  it('Scenario: The support access banner says until when, and what support may look at', () => {
+    const until = new Date('2026-11-22T05:20:00Z');
+    renderShell({ supportAccess: { until, manage: true } });
+    expect(document.querySelector('#content')?.textContent).toMatch(
+      /look at this workspace’s setup until 22 November 2026 09:20 Gulf time\./,
+    );
+    expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/app/settings/support-access');
+    cleanup();
+    renderShell({ supportAccess: { until, manage: false } });
+    expect(document.querySelector('#content')?.textContent).toContain('look at this workspace’s setup');
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    cleanup();
+    renderShell();
+    expect(document.querySelector('#content')?.textContent).not.toContain('look at this workspace’s setup');
+  });
+
+  it('Scenario: The support access banner goes when the grant runs out, without a reload', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T05:19:59Z') });
+    renderShell({ supportAccess: { until: new Date('2026-11-22T05:20:00Z'), manage: true } });
+    expect(screen.getByRole('link', { name: 'Manage' })).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    vi.useRealTimers();
   });
 });

@@ -10,7 +10,8 @@ import { approvedWorkspace, PIA, syntheticUser } from './workspaces.ts';
 
 // AIV-P2-187, AIV-P2-188: an operator takes a member's request from the one list and answers it. The answer
 // reaches her bell and her request page. A known problem is answered through its preview, and marking it fixed reaches
-// the member who follows it (AIV-P2-189).
+// the member who follows it (AIV-P2-189). The operator then asks for access, and the workspace's admin approves it and
+// ends it again (AIV-P5-060).
 
 const withDb = async <T>(work: (db: Db) => Promise<T>) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -135,6 +136,32 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await hydrated(told);
   await told.click();
   await expect(panel).toContainText('A problem you follow is fixed');
+
+  // AIV-P5-060: Pia asks from the request, Layla (the workspace's admin) approves there, and ends it.
+  await page.goto(`/ops/support/${request.id}`);
+  const reason = page.getByRole('textbox', { name: 'Reason shown to the workspace admin' });
+  await hydrated(reason);
+  await reason.fill(`Synthetic: looking at ${request.number}.`);
+  await page.getByRole('button', { name: 'Ask for 24 hours of access' }).click();
+  await expect(page.getByText(/Access starts only if they approve/)).toBeVisible();
+
+  await member.goto(`/app/help/${request.id}`);
+  const allow = member.getByRole('button', { name: 'Approve for 24 hours' });
+  await hydrated(allow);
+  await allow.click();
+  const confirm = member.getByRole('dialog', { name: 'Approve for 24 hours?' });
+  await expect(confirm).toContainText('read-only access to the setup');
+  await expectAccessible(member);
+  await confirm.getByRole('button', { name: 'Approve', exact: true }).click();
+  const banner = member.locator('#content').getByText(/allowed Credalent support/);
+  await expect(banner).toBeVisible();
+  // AIV-P5-083: and Pia, whose request it was, reads the setup under it.
+  await page.reload();
+  await page.getByRole('link', { name: 'Open the setup' }).click();
+  await expect(page.getByRole('table', { name: 'Settings' })).toContainText('Workspace name');
+  await member.getByRole('button', { name: 'End access now' }).click();
+  await member.getByRole('dialog').getByRole('button', { name: 'End access', exact: true }).click();
+  await expect(banner).toHaveCount(0);
 
   // Only operators: anyone else is refused, and reads nothing.
   await context.clearCookies();

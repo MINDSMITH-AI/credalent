@@ -125,6 +125,8 @@ const MATRIX: Record<Action, [string, string, string, string]> = {
   'file.download': ['YYY', 'YYY', '---', '---'],
   // SAFETY: mutation check: added interviewer to assistant.ask -> this matrix failed (AIV-P2-030)
   'assistant.ask': ['YYY', 'YYY', '---', '---'],
+  'support_access.approve': ['YYY', '---', '---', '---'],
+  'support_access.stop': ['YYY', '---', '---', '---'],
   'support.request': ['YYY', 'YYY', 'YYY', 'YYY'],
   'member.self': ['YYY', 'YYY', 'YYY', 'YYY'],
 };
@@ -190,6 +192,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'file.download',
     'api_key.view',
     'library.read',
+    'support_access.stop',
     'support.request',
     'member.self',
   ];

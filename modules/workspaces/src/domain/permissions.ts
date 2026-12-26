@@ -110,6 +110,10 @@ export const PERMISSIONS = {
   'library.manage': { scope: 'workspace', roles: ['admin'] },
   // Asking the Credalent team for help and following the answer (AIV-P2-184): every member; the support module narrows a
   // request to its asker and admins. It stays open while the workspace is paused on purpose, when help is needed most.
+  // Support access (AIV-P5-060, ADR-030): admins only, so each also needs a fresh second factor. Approving is a write.
+  // Refusing, ending and reading stay open while the workspace is not active: access must always be stoppable.
+  'support_access.approve': { scope: 'workspace', roles: ['admin'] },
+  'support_access.stop': { reads: true, scope: 'workspace', roles: ['admin'] },
   'support.request': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
   'member.self': { reads: true, scope: 'workspace', roles: ['admin', 'recruiter', 'hiring_owner', 'interviewer'] },
 } as const satisfies Record<string, { scope: 'workspace' | 'job'; roles: readonly Role[]; reads?: true }>;

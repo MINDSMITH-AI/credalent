@@ -51,7 +51,7 @@ import type {
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
-import { catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
+import { jobTypeLabel, catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import { operatorMay, type OperatorAction as OperatorPermission, type OperatorRole } from '@credalent/ops';
 import {
@@ -75,10 +75,32 @@ import {
   activeMemberAsSystem,
   createAiBudgetConsole,
   createWorkspaceDirectory,
+  supportClientsAsSystem,
+  supportInvitationsAsSystem,
+  supportMembersAsSystem,
+  supportSettingsAsSystem,
 } from '@credalent/workspaces/composition';
+import { SupportAccessError, type SupportSection } from '@credalent/workspaces';
+import { supportApiKeysAsSystem } from '@credalent/identity/composition';
+import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
+import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
+import { supportErrorContextAsSystem } from '@credalent/support/composition';
+import {
+  emailsTable,
+  errorsTable,
+  guidesTable,
+  integrationsTable,
+  invitationsTable,
+  jobsTable,
+  membersTable,
+  settingsTable,
+  type SetupPeople,
+  type SetupTable,
+} from '@/features/ops/domain/setup.ts';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
-import { storeNotification } from '@credalent/notifications/composition';
+import { storeNotification, supportDeliveriesAsSystem } from '@credalent/notifications/composition';
+import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
   type CustomerRequest,
@@ -101,10 +123,11 @@ import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
 import { getDb } from './db';
 import { env } from './env';
-import { getJobs } from './jobs';
+import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getOperatorTeam } from './operatorTeam';
 import { supportAnswerEmail } from './supportAnswerEmail';
+import { getSupportAccess } from './supportAccess';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
 import { createConsoleSubscriptions } from './subscriptions';
@@ -262,13 +285,17 @@ type OperatorActionName =
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
   | 'workspace.trial_extended'
-  | 'subscription.ended';
+  | 'subscription.ended'
+  | 'support_access.requested'
+  | 'support_access.withdrawn';
 const OPERATOR_ACTIONS: readonly string[] = [
   ...Object.values(STATUS_CHANGES).map((c) => c.action),
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
   'subscription.ended',
+  'support_access.requested',
+  'support_access.withdrawn',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
 const PRICED_ACTION = /^workspace\.(?:plan_changed|trial_extended)$|^subscription\./;
@@ -918,20 +945,25 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   const { role } = await platformOperator('audit.read');
   // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
   const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
+  // A company's admin answers and ends support access (AIV-P5-060): their name is for the roles that may see a
+  // company's people (ADR-029 point 7). Everyone else reads who did what from the action.
+  const customerStep = (entry: PlatformEntry) =>
+    !operatorMay(role, 'company.people') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;
     for (let page = 0; page < OPERATOR_SCAN_PAGES; page++) {
       const result = await getAudit().listPlatformEntries(cursor ? { cursor } : {});
-      for (const entry of result.entries) ids.add(entry.actorId);
+      for (const entry of result.entries) if (!customerStep(entry)) ids.add(entry.actorId);
       cursor = result.nextCursor;
       if (!cursor) break;
     }
     return ids;
   };
   const [page, actorIds] = await Promise.all([getAudit().listPlatformEntries(query), scanOperators()]);
-  if (query.actorId) actorIds.add(query.actorId);
-  for (const entry of page.entries) actorIds.add(entry.actorId);
+  // A role that may not see a company's people gets no name for an id it only typed into the address.
+  if (query.actorId && operatorMay(role, 'company.people')) actorIds.add(query.actorId);
+  for (const entry of page.entries) if (!customerStep(entry)) actorIds.add(entry.actorId);
   const names = new Map(
     await Promise.all(
       [...actorIds].map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
@@ -940,7 +972,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   return {
     rows: page.entries.map((entry) => ({
       ...entry,
-      operatorName: names.get(entry.actorId) ?? null,
+      operatorName: customerStep(entry) ? null : (names.get(entry.actorId) ?? null),
       ...(withhold && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
     })),
     nextCursor: page.nextCursor,
@@ -1093,7 +1125,7 @@ export async function supportOpenCount(): Promise<number | null> {
 
 /** One request with its conversation (notes too) and its workspace's counts; null when there is none. */
 export async function supportRequest(requestId: string): Promise<SupportDetail | null> {
-  const { userId } = await platformOperator('support.answer');
+  const { userId, role } = await platformOperator('support.answer');
   const found = await supportConsole()
     .getRequestAsTeam(userId, requestId)
     .catch((error: unknown) => {
@@ -1131,6 +1163,10 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     team,
     me: userId,
     // A fixed problem with everyone told is no longer current: the card goes.
+    access:
+      request.workspaceId && operatorMay(role, 'workspace.look_inside')
+        ? await accessPanel(request.workspaceId, userId)
+        : null,
     problem: problems.find((p) => p.id === request.problemId) ?? null,
     openProblems: problems.filter((p) => p.status === 'open').map(({ id, title }) => ({ id, title })),
     facts,
@@ -1279,4 +1315,125 @@ export async function answerSupportProblem(problemId: string, answer: { text: st
 export async function fixSupportProblem(problemId: string): Promise<{ failed: number }> {
   const { userId } = await platformOperator('support.answer');
   return supportConsole().fixProblem(userId, problemId);
+}
+
+// Support access (AIV-P5-060, ADR-030): the console asks a workspace's admins; only they approve. Nothing of the
+// workspace is read through a grant here (the follow-up ticket's).
+
+/** The console's panel: the newest request as it stands, and the admins' names, never their emails. */
+async function accessPanel(workspaceId: string, operatorId: string): Promise<SupportAccessPanel> {
+  const { access, adminUserIds, canAsk } = await getSupportAccess().console.currentAccess(workspaceId);
+  const admins = await Promise.all(adminUserIds.map(async (id) => memberName(await getIdentity().getUser(id))));
+  return accessPanelOf(workspaceId, access, operatorId, admins, canAsk);
+}
+
+export async function supportAccessPanel(workspaceId: string): Promise<SupportAccessPanel> {
+  const { userId } = await platformOperator('workspace.look_inside');
+  return accessPanel(workspaceId, userId);
+}
+
+export async function askSupportAccess(workspaceId: string, reason: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  await getSupportAccess().console.askAccess({ operatorId, workspaceId, reason });
+}
+
+/** Asked from a support request: the workspace is the request's own, read here, never taken from the caller. */
+export async function askSupportAccessFromRequest(requestId: string, reason: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  const { request } = await supportConsole().getRequestAsTeam(operatorId, requestId);
+  if (!request.workspaceId) throw new SupportAccessError('not_found');
+  await getSupportAccess().console.askAccess({
+    operatorId,
+    workspaceId: request.workspaceId,
+    reason,
+    supportRequestId: request.id,
+  });
+}
+
+export async function takeBackSupportAccess(workspaceId: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  await getSupportAccess().console.takeBackAccess({ operatorId, workspaceId });
+}
+
+// The setup view (AIV-P5-083, ADR-030 points 3 to 7). Every read below runs on the grant's own transaction, so it takes
+// no second connection, the tenant policies apply, and the audit entries are its last statements.
+
+/** Names and emails of the people a section shows; a name a sign-in set to the email counts as none. */
+async function setupPeople(tx: Tx, ids: (string | null)[]): Promise<SetupPeople> {
+  const users = await getIdentity().getUsers([...new Set(ids.filter((id) => id !== null))], { tx });
+  return new Map([...users].map(([id, user]) => [id, { name: memberName(user), email: user.email }]));
+}
+
+const SETUP_READS: Record<
+  SupportSection,
+  (tx: Tx, workspaceId: string, requestId: string | null, jobTypeName: (key: string) => string) => Promise<SetupTable>
+> = {
+  settings: async (tx, id, _requestId, jobTypeName) =>
+    settingsTable(await supportSettingsAsSystem(tx, id), await supportRoundsAsSystem(tx, id), jobTypeName),
+  members: async (tx, id) => {
+    const members = await supportMembersAsSystem(tx, id);
+    return membersTable(
+      members,
+      await setupPeople(
+        tx,
+        members.map((m) => m.userId),
+      ),
+      await supportJobsAsSystem(tx, id),
+      await supportClientsAsSystem(tx, id),
+    );
+  },
+  invitations: async (tx, id) => invitationsTable(await supportInvitationsAsSystem(tx, id, clock())),
+  jobs: async (tx, id) => {
+    const jobs = await supportJobsAsSystem(tx, id);
+    const owners = await setupPeople(
+      tx,
+      jobs.map((job) => job.hiringOwnerUserId),
+    );
+    return jobsTable(jobs, owners, await supportClientsAsSystem(tx, id));
+  },
+  guides: async (tx, id) => {
+    const guides = await supportGuidesAsSystem(tx, id);
+    const approvers = await setupPeople(
+      tx,
+      guides.map((guide) => guide.approvedBy),
+    );
+    return guidesTable(guides, approvers, await supportJobsAsSystem(tx, id));
+  },
+  integrations: async (tx, id) => {
+    const teams = await supportTeamsAsSystem(tx, id);
+    return integrationsTable(
+      await supportSettingsAsSystem(tx, id),
+      teams,
+      await supportApiKeysAsSystem(tx, id),
+      await setupPeople(
+        tx,
+        teams.map((t) => t.userId),
+      ),
+    );
+  },
+  emails: async (tx, id) => emailsTable(await supportDeliveriesAsSystem(tx, id)),
+  errors: async (tx, id, requestId) =>
+    errorsTable(
+      requestId ? await supportErrorContextAsSystem(tx, id, requestId) : null,
+      await supportJobsAsSystem(tx, id),
+    ),
+};
+
+/**
+ * One section of a workspace's setup, read under the signed-in operator's own grant and audited. Their role is read
+ * again here, so one taken away stops the next read. Throws `SupportAccessError` `not_open`, and reads nothing, without
+ * a grant of theirs in force.
+ */
+export async function supportSetup(
+  workspaceId: string,
+  section: SupportSection,
+): Promise<{ until: Date; table: SetupTable }> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  // Platform data, read before the grant's transaction so that one never waits on a second connection (AIV-P2-061).
+  const catalogue = section === 'settings' ? await getCatalogue().getPublishedCatalogue() : null;
+  const jobTypeName = (key: string) => (catalogue ? jobTypeLabel(catalogue, key) : key);
+  return getSupportAccess().console.readUnderGrant({ operatorId, workspaceId, section }, async (tx, grant) => ({
+    until: grant.expiresAt,
+    table: await SETUP_READS[section](tx, workspaceId, grant.supportRequestId, jobTypeName),
+  }));
 }

@@ -9,7 +9,7 @@ import {
   type Subject,
 } from '@credalent/support';
 import { z } from 'zod';
-import { routeTemplate } from '@/features/status-page/domain/errorSurface.ts';
+import { routeTemplate } from '@/features/status-page/domain/routeTemplate.ts';
 import { pagePath } from './page.ts';
 
 export { pagePath };
