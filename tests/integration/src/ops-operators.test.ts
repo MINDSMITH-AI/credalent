@@ -209,7 +209,8 @@ describe('the change is audited without the email', () => {
       ],
       ['operator.removed', PIA, rania, { operatorRole: 'quality', operatorPaused: false }, null],
     ]);
-    expect(entries.some((e) => e.row.includes('example.com'))).toBe(false);
+    // No address at all: an entry holds ids, the role, the pause and the last day only.
+    expect(entries.some((e) => e.row.includes('@'))).toBe(false);
   });
 
   it('a refused change writes nothing', async () => {
