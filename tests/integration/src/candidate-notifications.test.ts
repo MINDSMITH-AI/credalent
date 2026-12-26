@@ -4,9 +4,23 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
-import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
+import {
+  candidateAccountsIn,
+  createCandidateAccounts,
+  linkAnsweredRequest,
+  submitApplication,
+  type LinkPorts,
+} from '@credalent/candidate-accounts/composition';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
-import { createDb, migrateModules, MODULES, withCandidateAccount, withWorkspace, type Db } from '@credalent/db';
+import {
+  createDb,
+  migrateModules,
+  MODULES,
+  withCandidateAccount,
+  withWorkspace,
+  type Db,
+  type Tx,
+} from '@credalent/db';
 import { createRelay } from '@credalent/db/relay';
 import type { Envelope } from '@credalent/db/outbox';
 import { EmailQueuedV1 } from '@credalent/notifications';
@@ -71,12 +85,18 @@ const { setMyEmailChoice } = (await server('candidateMutes.ts')) as {
 const { supportAnswerEmail } = (await server('supportAnswerEmail.ts')) as {
   supportAnswerEmail(tx: unknown, reply: { accountId: string; messageId: string }): Promise<void>;
 };
-const { muteNewLink, claimGuestApplications } = (await server('candidateMutes.ts')) as {
+const { lockAccount, muteNewLink, claimGuestApplications } = (await server('candidateMutes.ts')) as {
+  lockAccount(tx: unknown, accountId: string): Promise<unknown>;
   muteNewLink(tx: unknown, accountId: string, workspaceId: string, candidateId: string): Promise<void>;
   claimGuestApplications(userId: string, verifiedEmail: string): Promise<void>;
 };
-const { deleteMine } = (await server('candidateApplications.ts')) as {
+const { askAsMe } = (await server('candidateNotifications.ts')) as {
+  askAsMe(userId: string, input: unknown): Promise<unknown>;
+};
+const { deleteMine, confirmMyLinkCode, linkPorts } = (await server('candidateApplications.ts')) as {
+  linkPorts(tx: Tx): LinkPorts;
   deleteMine(userId: string, verifiedEmail: string): Promise<void>;
+  confirmMyLinkCode(userId: string, code: string): Promise<string>;
 };
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -106,7 +126,7 @@ beforeAll(async () => {
   admin = createDb(container.getConnectionUri(), { max: 1 });
   await admin.$client.unsafe(rolesSql);
   await migrateModules(urlFor('aivera_migrator'), MODULES);
-  app = createDb(urlFor('aivera_app'), { max: 3 });
+  app = createDb(urlFor('aivera_app'), { max: 6 });
   relayDb = createDb(urlFor('aivera_relay'), { max: 1 });
   web.db = () => app;
   web.outbound = { notifications: notifications(), origin: 'https://credalent.example' };
@@ -436,8 +456,8 @@ describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
     await setMyEmailChoice(SARA, 'news', false);
   });
 
-  // SAFETY: mutation check: `records` made to return only its own id in the send check, then the copy written only to
-  // the surviving record -> this test failed each time
+  // SAFETY: mutation check: `records` made to return only its own id in the send check, the copy written to the
+  // surviving record only, then to every merged record -> this test failed each time
   it('Scenario: Email choices: a switched-off email stays off after the person is merged into another', async () => {
     const survivor = '0190d4a2-0000-7000-8000-00000000c196';
     await admin.execute(sql`delete from notifications.candidate_mute`);
@@ -448,6 +468,8 @@ describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
       merged_at, undo_until, moved) values (${crypto.randomUUID()}, ${demo}, ${survivor}, ${sara.id}, 'Synthetic.', false,
       ${NOW.toISOString()}, ${NOW.toISOString()}, '{}')`);
     await admin.execute(sql`update candidates.person set merged_into_id = ${survivor} where id = ${sara.id}`);
+    // Changed again while merged: the copy must not land on the other person's record.
+    await setMyEmailChoice(SARA, 'news', false);
     const queue = () =>
       withWorkspace(app, demo, (tx) =>
         notifications().queueEmail({ tx, workspaceId: demo }, {
@@ -472,6 +494,12 @@ describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
       expect(await send()).toEqual([]);
       // Turned on again, the merged record's copy goes too.
       await setMyEmailChoice(SARA, 'news', true);
+      await queue();
+      expect(await send()).toHaveLength(1);
+      // Off while merged, then the merge is undone: the other person still gets theirs.
+      await setMyEmailChoice(SARA, 'news', false);
+      await admin.execute(sql`update candidates.person set merged_into_id = null where id = ${sara.id}`);
+      await admin.execute(sql`delete from candidates.merge where merged_id = ${sara.id}`);
       await queue();
       expect(await send()).toHaveLength(1);
     } finally {
@@ -582,6 +610,102 @@ const fillSara = async () => {
   await readMyNotifications(SARA);
 };
 
+/** Waits until `locks` transactions queue for an advisory lock. */
+async function waiting(locks: number) {
+  for (let tries = 0; tries < 200; tries++) {
+    const [row] = await rows(sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`);
+    if (row?.['n'] === locks) return;
+    await admin.execute(sql`select pg_sleep(0.05)`);
+  }
+  throw new Error('nothing waits for the lock');
+}
+const holdLock = (tx: { execute: Db['execute'] }) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`candidate-account:${SARA}`}, 0))`);
+
+/**
+ * Starts `write` while another connection holds the account's turn, as a deletion does, then takes the rows the
+ * deletion would: a writer that had already written under the account would hold them, and the two would deadlock.
+ */
+async function waitsEmptyHanded(write: () => Promise<unknown>, table: 'account' | 'link_code' = 'account') {
+  const holder = createDb(container.getConnectionUri(), { max: 1 });
+  let written: Promise<unknown> = Promise.resolve();
+  try {
+    await holder.transaction(async (tx) => {
+      await holdLock(tx);
+      written = write();
+      await waiting(1);
+      const column = table === 'account' ? 'identity_user_id' : 'account_id';
+      await tx.execute(sql`select 1 from ${sql.raw(`candidate_accounts.${table}`)}
+        where ${sql.raw(column)} = ${SARA} for update nowait`);
+    });
+  } finally {
+    await written.catch(() => undefined);
+    await holder.$client.end();
+  }
+  return written;
+}
+
+describe('Applying or linking while the account is deleted (AIV-P2-193)', () => {
+  // SAFETY: mutation check: `lockAccount` removed from submitApplication -> this test failed
+  it('Scenario: an application takes the account’s turn before it writes under the account', async () => {
+    const jobId = sara.applications[0]?.jobId ?? '';
+    await waitsEmptyHanded(() =>
+      submitApplication(
+        {
+          site: {
+            inWorkspace: (workspaceId, work) =>
+              withWorkspace(app, workspaceId, (tx) => work({ tx, workspaceId }, { synthetic: true })),
+          },
+          intake: {
+            receiveCareersApplication: async () => ({ applicationId: crypto.randomUUID(), personId: sara.id }),
+          },
+          accountsIn: (tx) => candidateAccountsIn(tx, () => NOW),
+          isOwnCleanCv: async () => true,
+          lockAccount,
+          linked: muteNewLink,
+          confirm: async () => undefined,
+          notConfirmed: () => undefined,
+          audit: createAudit(app, () => NOW),
+        },
+        { workspaceId: demo, jobId },
+        {
+          applyKey: crypto.randomUUID(),
+          fullName: 'Sara Al Qahtani',
+          location: '',
+          cvFileId: null,
+          links: [],
+          source: 'careers_page',
+        },
+        { accountId: SARA, verifiedEmail: 'sara.alqahtani@example.com' },
+      ),
+    );
+  });
+
+  // SAFETY: mutation check: `lockAccount` removed from linkAndAudit -> this test failed
+  it('Scenario: an answered request’s link takes the account’s turn before it writes under the account', async () => {
+    const jobId = sara.applications[0]?.jobId ?? '';
+    await waitsEmptyHanded(() =>
+      withWorkspace(app, demo, (tx) =>
+        linkAnsweredRequest(
+          { ...linkPorts(tx), emailOnFile: async () => true },
+          { id: SARA, verifiedEmail: 'sara.alqahtani@example.com' },
+          { tx, workspaceId: demo, request: { jobId, candidateId: sara.id, sentAt: NOW } },
+        ),
+      ),
+    );
+  });
+
+  // SAFETY: mutation check: `lockAccount` moved after useLinkCode in confirmLinkCode -> this test failed
+  it('Scenario: a typed link code takes the account’s turn before it touches the code', async () => {
+    const jobId = sara.applications[0]?.jobId ?? '';
+    const accounts = createCandidateAccounts(app, () => new Date());
+    const { code } = await accounts.withAccount(SARA, (ctx) =>
+      accounts.issueLinkCode(ctx, { workspaceId: demo, workspaceCandidateId: sara.id, jobId, sentAt: NOW }),
+    );
+    expect(await waitsEmptyHanded(() => confirmMyLinkCode(SARA, code), 'link_code')).toBe('linked');
+  });
+});
+
 describe('Deleting the account (AIV-P2-193, AIV-P2-194)', () => {
   const kept = ['notifications.candidate_choice', 'support.candidate_request', 'notifications.candidate_notification'];
   // SAFETY: mutation check: eraseMyNotifications called before deleteMyAccount, in its own transaction -> this test
@@ -599,31 +723,33 @@ describe('Deleting the account (AIV-P2-193, AIV-P2-194)', () => {
     expect(await mutes()).toContainEqual({ candidateId: sara.id, subject: 'news' });
   });
 
-  // SAFETY: mutation check: the links re-check removed from readMyNotifications -> this test failed
+  // SAFETY: mutation check: the links re-check removed from readMyNotifications, then askAsMe's and the switch's account
+  // check -> this test failed each time
   it('Scenario: rows, choices, questions, answers and answer emails all go, also when a page load raced it', async () => {
     await fillSara();
     const holder = createDb(container.getConnectionUri(), { max: 1 });
-    const waiting = async (locks: number) => {
-      for (let tries = 0; tries < 200; tries++) {
-        const [row] = await rows(sql`select count(*)::int as n from pg_locks where locktype = 'advisory'
-          and not granted`);
-        if (row?.['n'] === locks) return;
-        await new Promise((done) => setImmediate(done));
-        await admin.execute(sql`select pg_sleep(0.05)`);
-      }
-      throw new Error('nothing waits for the lock');
-    };
     let deleted: Promise<void> = Promise.resolve();
     let loaded: Promise<unknown> = Promise.resolve();
+    let asked: Promise<unknown> = Promise.resolve();
+    let switched: Promise<unknown> = Promise.resolve();
     await holder.transaction(async (tx) => {
-      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`candidate-account:${SARA}`}, 0))`);
-      // The deletion waits first; the page load then reads applications that still exist and waits behind it.
+      await holdLock(tx);
+      // The deletion waits first; the page load then reads applications that still exist and waits behind it, and so
+      // do a question and a switch change sent from a page already open.
       deleted = deleteMine(SARA, 'sara.alqahtani@example.com');
       await waiting(1);
       loaded = readMyNotifications(SARA);
       await waiting(2);
+      asked = askAsMe(SARA, { requestKey: crypto.randomUUID(), text: 'Synthetic.' });
+      asked.catch(() => undefined);
+      await waiting(3);
+      switched = setMyEmailChoice(SARA, 'asked', false);
+      switched.catch(() => undefined);
+      await waiting(4);
     });
     await Promise.all([deleted, loaded]);
+    await expect(asked).rejects.toThrow('candidate account missing');
+    await expect(switched).rejects.toThrow('candidate account missing');
     await holder.$client.end();
     for (const table of [...kept, 'notifications.candidate_inbox', 'candidate_accounts.workspace_link'])
       expect(await saraCount(table), table).toBe(0);

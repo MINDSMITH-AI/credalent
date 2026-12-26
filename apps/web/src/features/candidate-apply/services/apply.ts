@@ -15,7 +15,7 @@ import { getApplyReads, getApplyUploads, getCandidateSite } from '@/server/apply
 import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { getDb } from '@/server/db';
-import { muteNewLink } from '@/server/candidateMutes';
+import { lockAccount, muteNewLink } from '@/server/candidateMutes';
 import { getEmailsOff } from '@/server/candidateNotifications';
 import { candidateSite } from '@/server/flags';
 import { getIntake } from '@/server/intake';
@@ -89,6 +89,7 @@ export const sendApplication = sessionEntry(
           site: getCandidateSite(),
           intake,
           accountsIn: (tx) => candidateAccountsIn(tx),
+          lockAccount,
           linked: muteNewLink,
           isOwnCleanCv: async (ctx, applyKey, fileId) =>
             ((await uploads?.cleanCvHash({ tx: ctx.tx, workspaceId: ctx.workspaceId, userId: applyKey }, fileId)) ??

@@ -12,7 +12,7 @@ import { createCandidateQuestions, type CandidateQuestion } from '@credalent/sup
 import { cache } from 'react';
 import type { EmailChoices, NotificationItem } from '@/features/candidate-notifications/domain/notifications.ts';
 import { getLinkedApplications } from './candidateApplications';
-import { lockAccount, switchedOff } from './candidateMutes';
+import { lockAccount, lockLiveAccount, switchedOff } from './candidateMutes';
 import { getDb } from './db';
 
 // The candidate's notifications (AIV-P2-193, AIV-P2-194, ADR-009, ADR-028), for candidate pages only, always with the
@@ -108,4 +108,7 @@ export const clearMyNotification = (userId: string, id: string, undo: boolean) =
   });
 
 export const askAsMe = (userId: string, input: unknown) =>
-  inAccount(userId, (tx) => createCandidateQuestions(tx, userId).ask(input));
+  inAccount(userId, async (tx) => {
+    await lockLiveAccount(tx, userId);
+    return createCandidateQuestions(tx, userId).ask(input);
+  });
