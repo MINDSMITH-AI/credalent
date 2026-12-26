@@ -46,7 +46,7 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
         <p className="text-lead text-text-2">{t.rich('rule', { rule: bold })}</p>
       </div>
       <Card as="section" flush aria-label={t('tableLabel')}>
-        <table className="w-full border-collapse text-start text-body text-text">
+        <table className="w-full table-fixed border-collapse text-start text-body text-text">
           <caption className="sr-only">{t('tableLabel')}</caption>
           <thead>
             <tr>
@@ -73,7 +73,7 @@ export function Plans({ state, freePrice, plusPrice }: PlansProps) {
               <tr key={key}>
                 <th scope="row" className={`${cell} ps-3 text-start sm:ps-5`}>
                   <span className="block">{t(`rows.${key}.name`)}</span>
-                  <span className="block text-meta font-normal text-text-2">{t(`rows.${key}.line`)}</span>
+                  <span className="block text-meta font-normal wrap-anywhere text-text-2">{t(`rows.${key}.line`)}</span>
                 </th>
                 <td className={cell}>{value(free, 'free')}</td>
                 <td className={`${cell} ${plusColumn}`}>{value(plus, 'plus')}</td>
