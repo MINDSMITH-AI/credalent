@@ -29,7 +29,7 @@ export function SupportClient({ queue, answers }: { queue: SupportQueue; answers
               <FileText aria-hidden="true" className="size-4" />
               {t('answers.title')}
             </Button>
-            <Button onClick={() => create.onOpenChange(true)}>
+            <Button variant="primary" onClick={() => create.onOpenChange(true)}>
               <Plus aria-hidden="true" className="size-4" />
               {t('new.title')}
             </Button>

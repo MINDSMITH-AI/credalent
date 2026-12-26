@@ -70,11 +70,11 @@ function RequestCell({ row }: { row: SupportRow }) {
       <span className="min-w-0">
         <Link
           href={requestHref(row.id) as Route}
-          className="block max-w-72 truncate font-bold text-text hover:underline"
+          className="block max-w-52 truncate font-bold text-text hover:underline"
         >
           {row.title ?? t('removed')}
         </Link>
-        <span className="block max-w-72 truncate text-meta text-text-2">
+        <span className="block max-w-52 truncate text-meta text-text-2">
           {t('who', { number: row.number, company: row.company ?? t('noCompany'), asker: row.asker ?? t('noName') })}
         </span>
       </span>
@@ -89,7 +89,7 @@ function AnswerCell({ row }: { row: SupportRow }) {
     return <span className="text-meta text-text-2">{t(row.waiting ? 'waitingForThem' : 'answered')}</span>;
   const late = row.minutesLeft < 0;
   return (
-    <span className="block w-32">
+    <span className="block w-28">
       <span className={`font-bold ${late ? 'text-err-text' : 'text-text'}`}>{timeLeft(row.minutesLeft)}</span>
       <span aria-hidden="true" className="mt-1 block h-1.5 rounded-full bg-score-track">
         <span

@@ -57,7 +57,7 @@ export function AssignDialog({ view, team, me }: { view: AssignView; team: TeamM
           <DialogClose asChild>
             <Button variant="secondary">{tc('cancel')}</Button>
           </DialogClose>
-          <Button type="submit" disabled={view.pending || !view.assignee}>
+          <Button variant="primary" type="submit" disabled={view.pending || !view.assignee}>
             {t('assign.confirm')}
           </Button>
         </DialogFooter>
@@ -157,7 +157,7 @@ export function SavedAnswersDialog({ view, answers }: { view: SavedAnswersView; 
               {t('cancelEdit')}
             </Button>
           )}
-          <Button type="submit" disabled={view.pending}>
+          <Button variant="primary" type="submit" disabled={view.pending}>
             {t(editing ? 'save' : 'add')}
           </Button>
         </DialogFooter>
@@ -269,7 +269,7 @@ export function NewRequestDialog({ view }: { view: NewRequestView }) {
             <DialogClose asChild>
               <Button variant="secondary">{tc('cancel')}</Button>
             </DialogClose>
-            <Button type="submit" disabled={view.pending}>
+            <Button variant="primary" type="submit" disabled={view.pending}>
               {t('save')}
             </Button>
           </DialogFooter>

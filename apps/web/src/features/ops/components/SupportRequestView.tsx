@@ -269,7 +269,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
         </Dialog>
         <div className="flex flex-wrap gap-2">
           {note ? (
-            <Button disabled={reply.pending} onClick={reply.onNote}>
+            <Button variant="primary" disabled={reply.pending} onClick={reply.onNote}>
               {t('saveNote')}
             </Button>
           ) : (
@@ -277,7 +277,7 @@ function Composer({ reply, answers, asker }: { reply: ReplyView; answers: SavedA
               <Button variant="secondary" disabled={reply.pending} onClick={() => reply.onSend(false)}>
                 {t('sendWait')}
               </Button>
-              <Button disabled={reply.pending} onClick={() => reply.onSend(true)}>
+              <Button variant="primary" disabled={reply.pending} onClick={() => reply.onSend(true)}>
                 <Send aria-hidden="true" className="size-4 rtl:-scale-x-100" />
                 {t('sendSolve')}
               </Button>
