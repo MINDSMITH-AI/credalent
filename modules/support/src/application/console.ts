@@ -106,11 +106,14 @@ export function consoleUseCases(p: ConsolePorts) {
     async listRequests(operatorId: string, query: unknown = {}) {
       const { filter, page } = parse(querySchema, query);
       const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page);
-      const found = await Promise.all(
-        rows.map(({ requestId, workspaceId }) => p.inWorkspace(workspaceId, (store) => store.find(requestId))),
-      );
+      // One after another: ten transactions at once would take most of the web app's connection pool.
+      const requests = [];
+      for (const { requestId, workspaceId } of rows) {
+        const found = await p.inWorkspace(workspaceId, (store) => store.find(requestId));
+        if (found) requests.push({ ...found, minutesLeft: minutesLeft(found) });
+      }
       return {
-        requests: found.filter((r) => r !== null).map((r) => ({ ...r, minutesLeft: minutesLeft(r) })),
+        requests,
         counts,
         total: counts[filter],
         page,
