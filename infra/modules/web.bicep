@@ -25,6 +25,8 @@ param googleClientId string = ''
 
 @description('Enable only after the proof OAuth client id and secret are in Key Vault.')
 param githubProofEnabled bool = false
+@description('Client id of the Microsoft Teams app registration (AIV-P1-198, docs/runbooks/microsoft-teams-app.md). Empty until the owner registers it and writes teams-client-secret and teams-token-encryption-key to the vault: Teams stays off.')
+param teamsClientId string = ''
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
 param entraMfaAcr string = ''
 @description('The uploads storage account\'s blob endpoint (modules/storage.bicep, AIV-P0-016).')
@@ -88,6 +90,25 @@ var proofEnv = githubProofEnabled ? [
   { name: 'GITHUB_PROOF_CLIENT_ID', secretRef: 'github-proof-id' }
   { name: 'GITHUB_PROOF_CLIENT_SECRET', secretRef: 'github-proof-secret' }
 ] : []
+
+// Microsoft Teams (AIV-P1-198): added only once the app registration exists, for the same reason.
+var teamsSecrets = empty(teamsClientId)
+  ? []
+  : [
+      { name: 'teams-client-secret', keyVaultUrl: '${keyVaultUri}secrets/teams-client-secret', identity: appIdentityId }
+      {
+        name: 'teams-token-encryption-key'
+        keyVaultUrl: '${keyVaultUri}secrets/teams-token-encryption-key'
+        identity: appIdentityId
+      }
+    ]
+var teamsEnv = empty(teamsClientId)
+  ? []
+  : [
+      { name: 'TEAMS_CLIENT_ID', value: teamsClientId }
+      { name: 'TEAMS_CLIENT_SECRET', secretRef: 'teams-client-secret' }
+      { name: 'TEAMS_TOKEN_ENCRYPTION_KEY', secretRef: 'teams-token-encryption-key' }
+    ]
 
 var googleSecrets = empty(googleClientId)
   ? []
@@ -154,7 +175,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         // The delete-data links' own versioned keys (AIV-P1-408). Must exist in the vault before an apply; the pilot and
         // production refuse to start without them.
         { name: 'delete-link-keys', keyVaultUrl: '${keyVaultUri}secrets/delete-link-keys', identity: appIdentityId }
-      ], candidateSecrets, googleSecrets, proofSecrets)
+      ], candidateSecrets, googleSecrets, proofSecrets, teamsSecrets)
     }
     template: {
       containers: [
@@ -199,7 +220,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // Email, invitations and public listings (AIV-P1-165); on needs NOTIFICATIONS_ENCRYPTION_KEY and AUTH_URL, set above.
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

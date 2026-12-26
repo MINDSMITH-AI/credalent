@@ -39,6 +39,8 @@ export const scheduleSchema = z.strictObject({
     .max(MEETING_URL_MAX + 1)
     .nullable()
     .optional(),
+  /** Create the call's Teams meeting in the member's own calendar (AIV-P1-198); a pasted link wins. */
+  createMeeting: z.boolean().optional(),
 });
 export type ScheduleInput = z.infer<typeof scheduleSchema>;
 
@@ -64,8 +66,10 @@ export type ScheduleError =
   | 'movedMeanwhile'
   | 'sameTime';
 export type Clash = z.infer<typeof keepClashes>[number];
+/** The time was saved without the Teams meeting asked for (AIV-P1-198): Microsoft made none, or the connection ended. */
+export type TeamsProblem = 'not_created' | 'reconnect';
 export type ScheduleResult =
-  | { ok: true }
+  | { ok: true; teams?: TeamsProblem }
   /** `interviewerUserId`: on a move, which of the round's interviewers is not on the job. */
   | { ok: false; error: ScheduleError; interviewerUserId?: string }
   /** Each interviewer who already has an interview within the hour, at `at` (ISO); nothing was written. */
@@ -135,6 +139,11 @@ export type ScheduleView = {
   /** The optional meeting link (AIV-P1-197). */
   meetingUrl: string;
   onMeetingUrlChange: (url: string) => void;
+  /** "Create a Teams meeting" (AIV-P1-198): null where it is not offered, else whether it is ticked. */
+  createMeeting: boolean | null;
+  onCreateMeetingChange: (create: boolean) => void;
+  /** The last save kept the time but has no Teams meeting; stays until the dialog opens again. */
+  teamsProblem: TeamsProblem | null;
   error: ScheduleError | null;
   /** On a move refused with `notOnJob`: which of the round's interviewers. */
   notOnJob: string | null;

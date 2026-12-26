@@ -225,6 +225,7 @@ describe('Migrations', () => {
       { name: 'round_plans', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'scorecard_drafts', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'summary_proposals', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'teams_connections', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'time_offers', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'transcript_lines', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'transcripts', owner: 'aivera_migrator', rls: true, forced: true },
@@ -233,7 +234,7 @@ describe('Migrations', () => {
 
   it('applying the migrations again is a no-op', async () => {
     const applied = await count('migrations.interviews');
-    expect(applied).toBe(33);
+    expect(applied).toBe(36);
     execFileSync(process.execPath, [dbCli, 'migrate'], {
       env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
     });

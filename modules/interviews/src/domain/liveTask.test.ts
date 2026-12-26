@@ -12,6 +12,7 @@ import {
   revealInputSchema,
   sameTask,
   secondsTaken,
+  shownCode,
   takesAnswers,
   taskPath,
   withExtraTime,
@@ -147,5 +148,24 @@ describe('extra time agreed before the interview, and the warm-up (AIV-P2-102)',
   it('is a warm-up only with options', () => {
     expect(isWarmUp({ options: ['a', 'b'] })).toBe(true);
     expect(isWarmUp({ options: null })).toBe(false);
+  });
+});
+
+const range = (count: number) => ({
+  itemId: 'item-1',
+  path: 'eval/grader.py',
+  startLine: 40,
+  endLine: 39 + count,
+  excerpt: Array.from({ length: count }, (_, i) => `line ${40 + i}`).join('\n'),
+});
+
+describe('The lines a candidate explains (AIV-P2-103)', () => {
+  it('shows the whole range up to 200 lines', () => {
+    expect(shownCode(range(53))).toEqual(range(53));
+    expect(shownCode(range(200))).toEqual(range(200));
+  });
+
+  it('a longer range is cut at 200 lines, and the range cited is the one shown', () => {
+    expect(shownCode(range(201))).toEqual(range(200));
   });
 });

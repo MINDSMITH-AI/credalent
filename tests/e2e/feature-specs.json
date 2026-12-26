@@ -73,6 +73,7 @@
   "shell": ["workspace-switcher"],
   "sign-in": ["sign-", "second-factor", "sessions"],
   "status-page": ["error-pages"],
+  "teams-connection": [],
   "workspace-library": ["workspace-library"],
   "workspace-signup": ["create-workspace", "signup"]
 }

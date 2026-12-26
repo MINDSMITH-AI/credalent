@@ -19,7 +19,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { AI_POLICIES, GUIDE_STATUSES, type GuideGap } from '../domain/guide.ts';
 import { STATUSES } from '../domain/interview.ts';
-import { ANSWER_FORMATS, ATTEMPT_STATUSES } from '../domain/liveTask.ts';
+import { ANSWER_FORMATS, ATTEMPT_STATUSES, type OwnCode } from '../domain/liveTask.ts';
 import { OFFER_CHANNELS, OFFER_TIMES_MAX } from '../domain/offer.ts';
 import { MAX_ROUNDS, ROUND_FORMATS, type RoundPlan } from '../domain/roundPlan.ts';
 import { RECOMMENDATIONS, type ScorecardDraft } from '../domain/scorecard.ts';
@@ -555,6 +555,8 @@ export const liveTaskAttempt = interviews
       // AIV-P2-102: sent to the candidate's interview page, and a multiple-choice warm-up's options.
       sentToPage: boolean('sent_to_page').notNull().default(false),
       options: jsonb().$type<string[]>(),
+      // AIV-P2-103: the candidate's own lines the task asks about, copied from the stored evidence. Personal data.
+      code: jsonb().$type<OwnCode>(),
     },
     (t) => [
       unique('live_task_attempt_token_hash_key').on(t.tokenHash),
@@ -631,6 +633,28 @@ export const liveTaskPrompt = interviews
       check('live_task_prompt_prompt_check', sql`char_length(${t.prompt}) between 1 and 2000`),
       check('live_task_prompt_tokens_check', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0`),
       tenantPolicy('live_task_prompt_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A member's own Microsoft Teams connection in one workspace (AIV-P1-198, ADR-020). The refresh token is sealed
+// (teamsVault.ts); the tenant and object ids are opaque. The Microsoft account's name and email are never stored.
+export const teamsConnections = interviews
+  .table(
+    'teams_connections',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      tenantId: uuid('tenant_id').notNull(),
+      objectId: uuid('object_id').notNull(),
+      organisation: text(),
+      sealedRefreshToken: text('sealed_refresh_token').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      tenantPolicy('teams_connections_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();
