@@ -37,6 +37,7 @@ import {
   looksLike,
   nameFromCv,
   restoreSkills,
+  type CvClaim,
   type CvExtraction,
 } from '../src/domain/cv.ts';
 import { createDocumentIntelligence } from '../src/infrastructure/documentIntelligence.ts';
@@ -48,7 +49,15 @@ const MEASURES: [keyof ParseCvCounts, string][] = [
   ['dated', 'roles with dates'],
   ['statements', 'statements'],
 ];
-export type Row = { outcome: string; tokens: number; attempts: number; steps: (ParseCvCounts | null)[] };
+export type Row = {
+  outcome: string;
+  tokens: number;
+  attempts: number;
+  steps: (ParseCvCounts | null)[];
+  /** What was read, for `cv:accuracy` on synthetic CVs; `cv:counts` never prints it. */
+  name: string | null;
+  claims: CvClaim[];
+};
 export type CountPorts = { analyze: DocumentIntelligencePort['analyze']; provider: AiProvider };
 type CvFile = { data: Buffer; contentType: string };
 
@@ -57,7 +66,7 @@ const cap = liveTaskTokenCap['evidence.parseCv'];
 if (cap === undefined) throw new Error('No live token cap for evidence.parseCv in @credalent/ai/evals');
 const TOKEN_CAP: number = cap;
 const WORKSPACE = '0190d4a2-0000-7000-8000-00000c0c0c75'; // a fixed opaque id on the client's spans; nothing is stored
-const CONTENT_TYPES: Record<string, string> = {
+export const CONTENT_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 };
@@ -74,7 +83,7 @@ function refusal(error: unknown): string {
 
 /** One CV through the worker's steps (cvParse.ts `parseCv`), up to the step it ends at. */
 export async function countCv(file: CvFile, { analyze, provider }: CountPorts): Promise<Row> {
-  const row: Row = { outcome: 'ok', tokens: 0, attempts: 0, steps: STEPS.map(() => null) };
+  const row: Row = { outcome: 'ok', tokens: 0, attempts: 0, steps: STEPS.map(() => null), name: null, claims: [] };
   if (!looksLike(file.contentType, file.data)) return { ...row, outcome: 'unreadable' };
   let layout;
   try {
@@ -92,6 +101,7 @@ export async function countCv(file: CvFile, { analyze, provider }: CountPorts): 
   // (AIV-P1-090), where the worker ends only those; a named applicant's CV without a name line would go on there.
   const name = nameFromCv(text);
   if (!name) return { ...row, outcome: 'name not found' };
+  row.name = name;
 
   let spent = 0;
   const ai = createAiClient({
@@ -126,6 +136,7 @@ export async function countCv(file: CvFile, { analyze, provider }: CountPorts): 
     located.map((s) => s.value),
   ).length;
   const { claims } = cvClaims(extraction, layout, instructions);
+  row.claims = claims;
   const roles = claims.filter((c) => c.limit === CV_ROLE_LIMIT);
   row.steps[1] = checked;
   row.steps[2] = { ...checked, skills: located.length + restored };
@@ -213,7 +224,7 @@ const azToken = async () =>
   ).trim();
 
 /** Document Intelligence and the model from the environment. */
-function portsFromEnv(env: Record<string, string | undefined>): CountPorts {
+export function portsFromEnv(env: Record<string, string | undefined>): CountPorts {
   const endpoint = env['AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT'];
   if (!endpoint) throw new Error('Set AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT');
   return { analyze: createDocumentIntelligence({ endpoint, token: azToken }).analyze, provider: providerFromEnv(env) };

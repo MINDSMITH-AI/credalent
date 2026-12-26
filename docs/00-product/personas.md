@@ -83,6 +83,8 @@ Fatima Al Hammadi and Sneha Kulkarni (QA Automation Engineer) and Anna Schmidt (
 
 "Backed score" is what `assess()` computes from the demo seed's evidence on the main job in "Meridian Talent" (owner decision AIV-P1-073: the demo seed types no score), and a test in [`tools/seed/src/cast.test.ts`](../../tools/seed/src/cast.test.ts) fails when a row here disagrees with it (AIV-P1-222). The cohort candidates cite one synthetic work sample per backed competency, so they rank below the four design candidates. The Playwright harness ([`tests/e2e/seed.ts`](../../tests/e2e/seed.ts), workspace "Demo") types no score either: it gives its Senior AI Engineer candidates their own evidence, linked at levels, and stores what `assess()` computes from it through the assessment's own `assessCandidate`, so its figures differ from this table's. Specs read a seeded candidate's score from that stored result ([`tests/e2e/src/demo.ts`](../../tests/e2e/src/demo.ts) `seededScore`), never from a literal (AIV-P1-073).
 
+The CV accuracy files (AIV-P1-756) write three of the cast in Arabic: سارة القحطاني (Sara Al Qahtani), هدى المنصوري (Huda Al Mansoori) and كريم ناصر (Karim Nasser).
+
 Sneha Iyer and Lukas Schmidt are fixture-only people: tests, evals and artboards use them, and `pnpm db:seed` loads Sneha Kulkarni and Lukas Brandt in their place so the seeded cast has no shared surname.
 
 The canvas of 22 Nov 2026 renamed two people (AIV-P1-109): the candidate once called Layla Haddad is **Huda Al Mansoori** (`huda.almansoori@example.com` in `pnpm db:seed`, by the cast's email rule), and **Layla Haddad** is now the Gulf Talent Partners recruiter above. Decisions recorded with that rename:
