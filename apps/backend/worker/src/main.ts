@@ -85,6 +85,7 @@ const { ASSESSMENT_QUEUE, createAssessmentHandlers, createGuideDrafter, createMa
 const { createAudit } = await import('@credalent/audit/composition');
 const {
   contactableAsSystem,
+  personRecordsAsSystem,
   createCandidates,
   createContactRecorder,
   displayNamesInWorkspace,
@@ -439,6 +440,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
+        records: personRecordsAsSystem,
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         member: async (tx, workspaceId, userId, jobId) => {
           if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);

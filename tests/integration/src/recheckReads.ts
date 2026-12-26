@@ -1,4 +1,4 @@
-import { contactableAsSystem } from '@credalent/candidates/composition';
+import { contactableAsSystem, personRecordsAsSystem } from '@credalent/candidates/composition';
 import { latestDecisionAsSystem } from '@credalent/decisions/composition';
 import { readRequestAsSystem } from '@credalent/evidence/composition';
 import { readApplicationStageAsSystem } from '@credalent/intake/composition';
@@ -19,5 +19,6 @@ export const recheckReads: RecheckReads = {
     return !!job && canSeeJobAsSystem(tx, workspaceId, userId, { jobId, clientId: job.clientId });
   },
   person: contactableAsSystem,
+  records: personRecordsAsSystem,
   jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
 };

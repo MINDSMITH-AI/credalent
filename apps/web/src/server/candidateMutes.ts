@@ -1,6 +1,6 @@
 import 'server-only';
 import { candidateAccountsIn } from '@credalent/candidate-accounts/composition';
-import { survivingPersonAsSystem } from '@credalent/candidates/composition';
+import { personRecordsAsSystem, survivingPersonAsSystem } from '@credalent/candidates/composition';
 import type { Tx } from '@credalent/db/client';
 import { lockInTransaction, scopeToWorkspace, withCandidateAccount } from '@credalent/db/with-workspace';
 import {
@@ -14,7 +14,8 @@ import { getDb } from './db';
 
 // The account's email switches, and their copy on each linked candidate record that the worker reads when an email goes
 // (AIV-P2-193). The copy is written in the transaction that changes a switch or makes a link, never by a page load.
-// shortcut: a person merged into another after the link has no copy until the candidate next changes a switch.
+// The send check reads every record merged into one person, so the copy is written to each of them too: a switch turned
+// on again leaves none behind.
 
 /**
  * One account's writes take turns until commit: a switch change, a new link, the list's sync and the account's deletion.
@@ -28,7 +29,12 @@ export const switchedOff = (choices: Partial<Record<SwitchableSubject, boolean>>
 /** From an account-scoped transaction into one linked workspace's scope; the id comes from the account's own link. */
 async function mirrorIn(tx: Tx, workspaceId: string, candidateId: string, off: SwitchableSubject[]) {
   await scopeToWorkspace(tx, workspaceId);
-  await mirrorEmailChoices(tx, workspaceId, candidateId, off);
+  await mirrorRecords(tx, workspaceId, candidateId, off);
+}
+
+async function mirrorRecords(tx: Tx, workspaceId: string, candidateId: string, off: SwitchableSubject[]) {
+  for (const id of await personRecordsAsSystem(tx, workspaceId, candidateId))
+    await mirrorEmailChoices(tx, workspaceId, id, off);
 }
 
 /** A record linked in `tx`, the workspace's transaction (applying, or answering a request). */
@@ -37,7 +43,7 @@ export async function muteNewLink(tx: Tx, accountId: string, workspaceId: string
   const choices = await candidateAccountsIn(tx).withAccount(accountId, () =>
     createCandidateInbox(tx, accountId).choices(),
   );
-  await mirrorEmailChoices(tx, workspaceId, candidateId, switchedOff(choices));
+  await mirrorRecords(tx, workspaceId, candidateId, switchedOff(choices));
 }
 
 /** Applications sent as a guest with this email join the account (AIV-P3-009), with its switches. */

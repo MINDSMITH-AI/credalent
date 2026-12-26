@@ -1091,14 +1091,14 @@ export async function mirrorEmailChoices(
       .onConflictDoNothing();
 }
 
-async function isMuted(tx: Tx, workspaceId: string, candidateId: string, subject: 'asked' | 'news'): Promise<boolean> {
+async function isMuted(tx: Tx, workspaceId: string, candidateIds: string[], subject: 'asked' | 'news') {
   const [row] = await tx
     .select({ subject: candidateMute.subject })
     .from(candidateMute)
     .where(
       and(
         eq(candidateMute.workspaceId, workspaceId),
-        eq(candidateMute.candidateId, candidateId),
+        inArray(candidateMute.candidateId, candidateIds),
         eq(candidateMute.subject, subject),
       ),
     );

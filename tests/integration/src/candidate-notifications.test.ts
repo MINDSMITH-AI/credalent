@@ -436,6 +436,51 @@ describe('Feature: See what happened with my applications (AIV-P2-193)', () => {
     await setMyEmailChoice(SARA, 'news', false);
   });
 
+  // SAFETY: mutation check: `records` made to return only its own id in the send check, then the copy written only to
+  // the surviving record -> this test failed each time
+  it('Scenario: Email choices: a switched-off email stays off after the person is merged into another', async () => {
+    const survivor = '0190d4a2-0000-7000-8000-00000000c196';
+    await admin.execute(sql`delete from notifications.candidate_mute`);
+    await setMyEmailChoice(SARA, 'news', false);
+    await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+      created_at) values (${survivor}, ${demo}, 'Sara Al Qahtani', '{}', '{}', true, ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into candidates.merge (id, workspace_id, survivor_id, merged_id, reason, automatic,
+      merged_at, undo_until, moved) values (${crypto.randomUUID()}, ${demo}, ${survivor}, ${sara.id}, 'Synthetic.', false,
+      ${NOW.toISOString()}, ${NOW.toISOString()}, '{}')`);
+    await admin.execute(sql`update candidates.person set merged_into_id = ${survivor} where id = ${sara.id}`);
+    const queue = () =>
+      withWorkspace(app, demo, (tx) =>
+        notifications().queueEmail({ tx, workspaceId: demo }, {
+          template: 'application-received',
+          to: 'sara.alqahtani@example.com',
+          causedBy: crypto.randomUUID(),
+          candidateId: survivor,
+          sender: { name: 'Layla Haddad', shortName: 'Layla', email: null, workspace: 'Demo' },
+          data: {
+            jobTitle: 'Senior AI Engineer',
+            descriptor: 'A BNPL fintech',
+            competencies: 'six',
+            receivedAt: NOW,
+            link: 'https://credalent.example/candidates/me',
+            deleteUrl: 'https://credalent.example/l/delete-1',
+          },
+        } as never),
+      );
+    try {
+      await send();
+      await queue();
+      expect(await send()).toEqual([]);
+      // Turned on again, the merged record's copy goes too.
+      await setMyEmailChoice(SARA, 'news', true);
+      await queue();
+      expect(await send()).toHaveLength(1);
+    } finally {
+      await admin.execute(sql`update candidates.person set merged_into_id = null where id = ${sara.id}`);
+      await admin.execute(sql`delete from candidates.merge where merged_id = ${sara.id}`);
+      await admin.execute(sql`delete from candidates.person where id = ${survivor}`);
+    }
+  });
+
   it('Scenario: the retention pass drops rows older than 90 days', async () => {
     const later = new Date(NOW.getTime() + 91 * 86_400_000);
     await createCandidateNotificationPurge({ db: app, now: () => later })();

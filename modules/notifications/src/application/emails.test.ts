@@ -423,6 +423,7 @@ const reads = (
     jobStage: vi.fn(async () => facts.jobStage),
     requestCandidate: vi.fn(async () => null),
     member: vi.fn(async () => true),
+    records: vi.fn(async () => []),
   } satisfies RecheckReads;
 };
 

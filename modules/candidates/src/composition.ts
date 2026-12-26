@@ -244,6 +244,21 @@ export async function survivingPersonAsSystem(
 }
 
 /**
+ * Every record that is now the same person as `personId`: who they were merged into, then each record merged into that
+ * one while the merge stands. As the system reads it for what a candidate switched off (AIV-P2-193). Not authorised itself.
+ */
+export async function personRecordsAsSystem(tx: Tx, workspaceId: string, personId: string): Promise<string[]> {
+  const store = candidateStore(tx);
+  let survivor = personId;
+  for (let hops = 0; hops < 20; hops++) {
+    const next = (await store.getPerson(workspaceId, survivor))?.mergedIntoId;
+    if (!next) break;
+    survivor = next;
+  }
+  return throughMerges(store, workspaceId, survivor, async (id) => [id]);
+}
+
+/**
  * Whether `email` (a verified one) is an email identifier of the person or of a record merged into them, as the system
  * reads it for a candidate account's link (AIV-P1-409): a match only, never the emails. Not authorised itself.
  */

@@ -350,6 +350,8 @@ export type RecheckReads = {
   jobStage(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
   /** Whether the member is still active and, for a job, may still see it (the workspaces module). */
   member(tx: Tx, workspaceId: string, userId: string, jobId: string | null): Promise<boolean>;
+  /** The records that are now one person with this one (the candidates module): a merge carries a switched-off email. */
+  records(tx: Tx, workspaceId: string, candidateId: string): Promise<string[]>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
   requestCandidate(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
 };
@@ -365,8 +367,8 @@ const ANNOUNCES: Partial<Record<TemplateName, string>> = {
  * counts. Only the emails of `MUTED_TEMPLATES` can be turned off.
  */
 export async function turnedOff(
-  muted: (tx: Tx, workspaceId: string, candidateId: string, subject: 'asked' | 'news') => Promise<boolean>,
-  reads: Pick<RecheckReads, 'requestCandidate'>,
+  muted: (tx: Tx, workspaceId: string, candidateIds: string[], subject: 'asked' | 'news') => Promise<boolean>,
+  reads: Pick<RecheckReads, 'requestCandidate' | 'records'>,
   tx: Tx,
   row: MessageRow,
 ): Promise<boolean> {
@@ -377,7 +379,9 @@ export async function turnedOff(
     (row.template === 'evidence-request-reminder'
       ? await reads.requestCandidate(tx, row.workspaceId, row.causedBy)
       : null);
-  return !!candidateId && (await muted(tx, row.workspaceId, candidateId, subject));
+  return (
+    !!candidateId && (await muted(tx, row.workspaceId, await reads.records(tx, row.workspaceId, candidateId), subject))
+  );
 }
 
 /**
