@@ -14,6 +14,7 @@ import {
   agreeRequest,
   refuseRequest,
   saveCataloguePack,
+  teamList,
   waitingRequests,
   changeDraftPlan,
   countWorkspacesPerFeature,
@@ -231,6 +232,9 @@ vi.mock('./env', async (actual) => {
 // AIV-P2-198: the team's roles, behind its contract: a configured email is an Owner, anyone else holds the role the
 // test gives them here (as ops.operator would), or none.
 const roles = vi.hoisted(() => new Map<string, OperatorRole>());
+// AIV-P2-201: the team list's read, behind the same contract, and identity's last-active times.
+const teamMembers = vi.hoisted(() => vi.fn(async (): Promise<unknown[]> => []));
+const lastActive = vi.fn(async (_ids: readonly string[]) => new Map<string, Date>());
 // AIV-P2-200: a second person's OK, behind its contract.
 const approvals = vi.hoisted(() => ({
   ask: vi.fn(async (_input: unknown) => 'request-1'),
@@ -248,6 +252,7 @@ vi.mock('./operatorTeam', async () => {
         ...parseOperatorEmails(config.list),
         ...[...roles].flatMap(([email, role]) => (operatorMay(role, action) ? [email] : [])),
       ],
+      list: () => teamMembers(),
     }),
     getApprovals: () => approvals,
   };
@@ -257,7 +262,12 @@ const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
 vi.mock('./auth', () => ({
   getSessionUserId: () => session(),
-  getIdentity: () => ({ getUser, getUsers, findUsersByEmails }),
+  getIdentity: () => ({
+    getUser,
+    getUsers,
+    findUsersByEmails,
+    lastActive: (ids: readonly string[]) => lastActive(ids),
+  }),
   sessionProof: () => operatorSession(),
 }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
@@ -519,6 +529,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
+    ['teamList', 'team.manage', () => m.teamList()],
     ['waitingRequests', 'console.open', () => m.waitingRequests()],
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
     ['refuseRequest', 'console.open', () => m.refuseRequest('r')],
@@ -890,6 +901,49 @@ describe('agreeRequest', () => {
     approvals.waiting.mockRejectedValue(new Error('down'));
     session.mockResolvedValue(PIA);
     expect(await waitingRequests()).toBeNull();
+  });
+});
+
+// AIV-P2-201: the team list joins the team's rows with identity's names and last-active times.
+const member = (over: object) => ({ paused: false, lastDay: null, mfaAt: null, configured: false, ...over });
+describe('teamList', () => {
+  const members = [
+    member({ id: 'row-pia', email: 'pia.platform@example.com', userId: PIA, role: 'owner', configured: true }),
+    member({ id: 'theo.platform@example.com', email: 'theo.platform@example.com', userId: null, role: 'owner' }),
+    member({ id: 'row-nadia', email: 'nadia@example.com', userId: NADIA, role: 'support', paused: true }),
+  ];
+
+  it('Scenario: The team list: each person with name, role and last active; her own row is marked', async () => {
+    teamMembers.mockResolvedValue(members);
+    const seen = new Date('2026-12-26T06:00:00Z');
+    lastActive.mockResolvedValue(new Map([[PIA, seen]]));
+    session.mockResolvedValue(PIA);
+    expect((await teamList()).rows).toEqual([
+      {
+        key: 'row-pia',
+        name: 'Pia Platform',
+        email: 'pia.platform@example.com',
+        role: 'owner',
+        paused: false,
+        mfaAt: null,
+        lastActiveAt: seen,
+        you: true,
+      },
+      // Not signed in yet: no identity user, so no name and no last-active time.
+      expect.objectContaining({ key: 'theo.platform@example.com', name: null, lastActiveAt: null, you: false }),
+      expect.objectContaining({ key: 'row-nadia', name: 'Nadia Freelance', role: 'support', paused: true }),
+    ]);
+    expect(lastActive).toHaveBeenCalledWith([PIA, NADIA]);
+  });
+
+  // SAFETY: mutation check: teamList asked for 'console.open' in place of 'team.manage' -> this test and the role table above failed
+  it('Scenario: Other roles are refused: Support gets 403 and the team is never read', async () => {
+    users[NADIA] = { ...users[NADIA], email: 'nadia@example.com' } as User;
+    roles.set('nadia@example.com', 'support');
+    session.mockResolvedValue(NADIA);
+    await expect(teamList()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(teamMembers).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalledWith(PIA);
   });
 });
 

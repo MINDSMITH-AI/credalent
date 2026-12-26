@@ -47,6 +47,8 @@ export type SessionLimits = { idleHours: number; maxDays: number };
 // The workspace's limits are read again at most this often: the shortest idle limit is one hour, so a request after an
 // hour or more of inactivity always reads them.
 const LIMITS_EVERY = ONE_HOUR;
+// How often a session records its person as active (AIV-P2-201), in seconds.
+const ACTIVE_EVERY = 5 * 60;
 
 /**
  * Whether a session token is still good at `now` (AIV-P1-398): not signed in before the user's sessions were revoked
@@ -123,7 +125,7 @@ export const getIdentity = (): IdentityContract =>
     ...(env().auth?.google?.issuer && { googleIssuer: env().auth?.google?.issuer as string }),
   }));
 
-let sessions: Pick<IdentityContract, 'sessionsValidAfter'> | undefined;
+let sessions: Pick<IdentityContract, 'sessionsValidAfter' | 'markActive'> | undefined;
 /**
  * The session check's read, on a connection no page or action ever holds: Auth.js deletes the session cookie when the
  * jwt callback throws, so waiting on a busy main pool would sign people out (AIV-P1-552).
@@ -389,7 +391,19 @@ export function authConfig(
             due ? import('./workspace').then((w) => w.sessionLimits(userId)) : null,
           ]);
           if (!sessionAlive(token, now, validAfter, limits)) return null;
-          return { ...token, lastSeen: now, ...(due && { checkedAt: now }) };
+          // AIV-P2-201: the person's last-active time, at most once every 5 minutes per session; identity's guarded
+          // update keeps it to that per person. A failed write never signs anyone out (this callback must not throw).
+          const active = now - (typeof token['activeAt'] === 'number' ? token['activeAt'] : 0) >= ACTIVE_EVERY;
+          if (active)
+            await sessionReads()
+              .markActive(userId)
+              .catch((error: unknown) =>
+                log.warn(
+                  { area: 'auth', 'error.type': error instanceof Error ? error.name : 'unknown' },
+                  'last active not recorded',
+                ),
+              );
+          return { ...token, lastSeen: now, ...(due && { checkedAt: now }), ...(active && { activeAt: now }) };
         }
         const google = account?.provider === 'google';
         // Owner decision (ADR-012 point 10, amended 9 Dec 2026): a Google sign-in counts as the second factor; the

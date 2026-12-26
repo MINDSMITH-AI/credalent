@@ -139,6 +139,7 @@ import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { requestSummary, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
+import type { TeamRow } from '@/features/ops/domain/team.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -880,6 +881,34 @@ export async function getCatalogueVersion(
 export async function operatorName(userId: string): Promise<string | null> {
   await platformOperator('console.open');
   return nameOf(userId);
+}
+
+/**
+ * The operator team for /ops/team and its roles page (AIV-P2-201): each person's role, when a second factor was last
+ * proven and when they were last active, with their display name from identity. Employees' names and emails, never a
+ * candidate's or a customer's: for the roles that manage the team only. Checks the policy itself too.
+ */
+export async function teamList(): Promise<{ rows: TeamRow[]; now: Date }> {
+  const { userId } = await platformOperator('team.manage');
+  const members = await getOperatorTeam().list();
+  const ids = members.flatMap((member) => (member.userId ? [member.userId] : []));
+  const [names, active] = await Promise.all([
+    Promise.all(ids.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const)),
+    getIdentity().lastActive(ids),
+  ]);
+  const nameOfUser = new Map(names);
+  const rows = members.map(({ id, email, role, paused, mfaAt, userId: member }) => ({
+    key: id,
+    name: (member ? nameOfUser.get(member) : null) ?? null,
+    email,
+    role,
+    paused,
+    mfaAt,
+    lastActiveAt: (member ? active.get(member) : null) ?? null,
+    you: member === userId,
+  }));
+  // The server's time, so "today" reads the same on the server and in the browser.
+  return { rows, now: clock() };
 }
 
 /** Whether new sign-ups wait for approval, for the approvals page. Checks the policy itself too. */

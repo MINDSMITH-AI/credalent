@@ -83,7 +83,7 @@
   "ops-subscriptions.spec.ts": 9,
   "ops-support.spec.ts": 20,
   "ops-suspend.spec.ts": 12,
-  "ops.spec.ts": 2,
+  "ops.spec.ts": 4,
   "pack-from-ranking.spec.ts": 21,
   "pack-results.spec.ts": 7,
   "pack-results.unconfigured.spec.ts": 3,

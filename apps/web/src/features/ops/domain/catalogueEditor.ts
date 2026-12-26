@@ -323,6 +323,8 @@ export type EditorViewModel = {
   onReload: () => void;
   /** Copies an entry's internal key; `copiedKey` is the key just copied, for the button's "Copied" (AIV-P1-390). */
   copiedKey: string | null;
+  /** The operator's role may only read master data (ADR-029 point 6): no Edit and no Change state is offered. */
+  readOnly?: boolean;
   onCopyKey: (key: string) => void;
 };
 

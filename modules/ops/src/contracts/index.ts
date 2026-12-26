@@ -2,7 +2,12 @@
 import type { Tx } from '@credalent/db/client';
 import type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
 import type { ApprovalRequest } from '../domain/approvals.ts';
-import type { AddOperatorInput, ChangeOperatorInput, RemoveOperatorInput } from '../application/operators.ts';
+import type {
+  AddOperatorInput,
+  ChangeOperatorInput,
+  RemoveOperatorInput,
+  TeamMember,
+} from '../application/operators.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
@@ -22,7 +27,12 @@ export {
   operatorMay,
 } from '../domain/permissions.ts';
 export type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
-export type { AddOperatorInput, ChangeOperatorInput, RemoveOperatorInput } from '../application/operators.ts';
+export type {
+  AddOperatorInput,
+  ChangeOperatorInput,
+  RemoveOperatorInput,
+  TeamMember,
+} from '../application/operators.ts';
 
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {
@@ -54,6 +64,12 @@ export interface OperatorTeamContract {
    * row, and gives a configured Owner their row. Answers whether they are an operator now. Audits nothing.
    */
   signedIn(input: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean>;
+  /**
+   * Everyone on the team for the team list (AIV-P2-201): role, pause, last day and when a second factor was last proven.
+   * A configured Owner is an Owner whatever their row says and is listed even before their first sign-in; their row
+   * shows only while the list names them. Holds employees' emails: for the roles that manage the team only.
+   */
+  list(): Promise<TeamMember[]>;
   /** Adds a person, audited `operator.added` last. Throws `OperatorError` (`already_on_team`, `owner_no_last_day`). */
   add(input: AddOperatorInput): Promise<string>;
   /**

@@ -19,7 +19,11 @@ import { setEntryStateAction } from '../services/editCatalogue.ts';
  * the page was loaded with, so a change after another operator's is refused, never overwrites. After it the page reloads;
  * `onSaved` lets a record form leave for its list (Archive).
  */
-export function useCatalogueEditorController(draft: DraftModel, onSaved?: () => void): EditorViewModel {
+export function useCatalogueEditorController(
+  draft: DraftModel,
+  onSaved?: () => void,
+  readOnly = false,
+): EditorViewModel {
   const router = useRouter();
   const [stateForm, setStateForm] = useState<StateForm | null>(null);
   const [error, setError] = useState<Refusal | null>(null);
@@ -52,6 +56,7 @@ export function useCatalogueEditorController(draft: DraftModel, onSaved?: () => 
     error,
     pending,
     copiedKey,
+    readOnly,
     onCopyKey: (key) =>
       void copyKey(key).then(
         () => setCopiedKey(key),

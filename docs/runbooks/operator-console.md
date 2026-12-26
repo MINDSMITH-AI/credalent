@@ -62,6 +62,14 @@ Use your own sign-in email locally, or a synthetic one with the mocked provider.
 
 The console shows platform facts and counts only, never a member, a candidate or a job's content. Each workspace is read inside its own scope under the normal tenant policies (ADR-012 point 6). The list comes from `workspaces.directory`. On Azure dev, workspaces created before AIV-P2-036 are listed only if they were someone's active workspace when it deployed (the migration backfills from that table); a dev workspace missing from the list was nobody's active workspace (it may still hold real data on dev, AIV-P1-460). The list reads every workspace on each search, so it slows down past a few hundred workspaces; the upgrade is the `aivera_ops` role in ADR-012.
 
+## The team and its roles
+
+"Team" in the menu (`/ops/team`, AIV-P2-201) is for Owners and Admins; every other role gets the 403 page and no name or email. "People" lists everyone on the operator team: name (your own row reads "(you)"), email, role (with "Paused" when paused), when a second factor was last used on a console sign-in ("Not used yet" until then; the app cannot see whether one is set up, only that a sign-in used one), and when the person was last active. Last active is `identity.user.last_active_at`, written at most once every 5 minutes per person on a signed-in request, so it can lag by up to 5 minutes. The filters show Owners, Admins, Sales and marketing, Support and quality; "Invited" is empty until invitations exist (AIV-P2-202). An Owner named in `PLATFORM_OPERATOR_EMAILS` is listed even before their first sign-in, without a name.
+
+"Roles" (`/ops/team/roles`) shows the seven roles with who holds each, and every action against every role: "Yes", "Only when a second person agrees" or "No". The table is generated from the permission map the server checks (`OPERATOR_PERMISSIONS`), so it cannot say something the server does not do. Adding people, changing a role and removing someone come with AIV-P2-202 and AIV-P2-203.
+
+On the master data pages, a role that may only read (Admin, View only) is offered no Add, Edit, Change state, import or review decision: those pages and actions answer 403 for it.
+
 ## A second person's OK
 
 Some actions are never done by one person (ADR-029 points 6 and 8): suspending a workspace and publishing master data, which today is every master data save. For a role the table marks "2", the action's own button only **asks**: nothing changes, and the request waits for 24 hours.

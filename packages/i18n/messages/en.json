@@ -2249,6 +2249,174 @@
       "masterData": "{count, plural, one {# master data change is} other {# master data changes are}} waiting for a second person and not live yet.",
       "see": "See what is waiting"
     },
+    "team": {
+      "title": "Team",
+      "subtitle": "The people who run Credalent. Customers are managed in their own workspace.",
+      "tabsLabel": "Team pages",
+      "people": "People",
+      "rolesTab": "Roles",
+      "filterLabel": "Filter the team",
+      "filters": {
+        "all": "All",
+        "owners": "Owners",
+        "admins": "Admins",
+        "sales_marketing": "Sales and marketing",
+        "support_quality": "Support and quality",
+        "invited": "Invited"
+      },
+      "caption": "The platform team",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "role": "Role",
+        "twoStep": "Two-step sign-in",
+        "lastActive": "Last active"
+      },
+      "you": "{name} (you)",
+      "noName": "No name yet",
+      "paused": "Paused",
+      "twoStep": {
+        "today": "On, last used today {value, time, clock} {timeZone}",
+        "yesterday": "On, last used yesterday {value, time, clock} {timeZone}",
+        "earlier": "On, last used {value, date, fullDate}",
+        "never": "Not used yet"
+      },
+      "lastActive": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}",
+        "never": "Not seen yet"
+      },
+      "empty": "Nobody on the team is in this group.",
+      "emptyInvited": "Nobody is waiting to join.",
+      "loading": "Loading the team…",
+      "error": "We could not load the team. Try again.",
+      "retry": "Try again",
+      "notesLabel": "Rules of this team",
+      "notes": {
+        "owners": {
+          "title": "Always two owners",
+          "body": "So nobody is locked out. A change that would leave fewer than two is refused."
+        },
+        "twoStep": {
+          "title": "Two steps to sign in",
+          "body": "Everyone on this team needs it. No exceptions."
+        },
+        "candidates": {
+          "title": "No candidates",
+          "body": "Nobody on this team can see a CV or a score."
+        }
+      },
+      "rolesPage": {
+        "title": "Roles",
+        "subtitle": "What each person can do. Pick the smallest one that works.",
+        "cardsLabel": "Who holds what",
+        "nobody": "Nobody yet",
+        "sideBySide": "Side by side",
+        "action": "What they can do",
+        "legendLabel": "What the marks mean",
+        "cells": {
+          "yes": "Yes",
+          "second_person": "Only when a second person agrees",
+          "no": "No"
+        },
+        "noCandidates": "No role can see candidates."
+      },
+      "roles": {
+        "owner": {
+          "name": "Owner",
+          "does": "Runs Credalent. At least two people."
+        },
+        "admin": {
+          "name": "Admin",
+          "does": "Runs things day to day."
+        },
+        "sales": {
+          "name": "Sales",
+          "does": "Brings in new companies."
+        },
+        "marketing": {
+          "name": "Marketing",
+          "does": "Tells people what is new."
+        },
+        "support": {
+          "name": "Support",
+          "does": "Answers people who ask for help."
+        },
+        "quality": {
+          "name": "Quality",
+          "does": "Keeps skills and scoring right."
+        },
+        "view_only": {
+          "name": "View only",
+          "does": "Reads numbers. For managers and auditors."
+        }
+      },
+      "actions": {
+        "console": {
+          "open": "Open the console home"
+        },
+        "workspaces": {
+          "view": "See workspaces and usage",
+          "set_up": "Set up a new workspace, start a trial",
+          "approve": "Approve a new workspace",
+          "suspend": "Suspend a workspace",
+          "reactivate": "Reactivate a workspace"
+        },
+        "ai_limit": {
+          "change": "Change an AI limit"
+        },
+        "approval_mode": {
+          "switch": "Switch approval mode"
+        },
+        "listings": {
+          "moderate": "Moderate job listings"
+        },
+        "news": {
+          "write": "Write news for users",
+          "send_many": "Send news to more than 500 people",
+          "act_now": "Send “act now” messages"
+        },
+        "support": {
+          "answer": "Answer support requests"
+        },
+        "workspace": {
+          "look_inside": "Ask to look inside a workspace"
+        },
+        "master_data": {
+          "view": "Read master data",
+          "edit": "Edit skills and competencies",
+          "publish": "Publish master data"
+        },
+        "quality": {
+          "view": "Read scoring quality and evaluations",
+          "run": "Run the quality check"
+        },
+        "team": {
+          "manage": "See the team and add or remove people",
+          "owner": "Make or remove an owner"
+        },
+        "audit": {
+          "read": "Read the audit log"
+        },
+        "plans": {
+          "manage": "Plans and prices"
+        },
+        "subscription": {
+          "change": "Change a subscription"
+        },
+        "places": {
+          "give": "Give a company more places"
+        },
+        "trial": {
+          "extend": "Extend a trial"
+        },
+        "company": {
+          "people": "See a company’s people, help them sign in",
+          "owner": "Change a company’s owner"
+        }
+      }
+    },
     "nav": {
       "label": "Operations",
       "groups": {
@@ -2266,6 +2434,7 @@
       "master-data": "Master data",
       "audit": "Audit log",
       "quality": "Scoring quality",
+      "team": "Team",
       "plans": "Plans",
       "features": "Feature master",
       "support": "Support",
