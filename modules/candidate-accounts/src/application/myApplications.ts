@@ -17,7 +17,12 @@ export type MyApplicationsPorts = {
    * during a merge that has since been undone, so it may name someone else.
    */
   survivingPerson: (tx: Tx, workspaceId: string, candidateId: string, linkedAt: Date) => Promise<string | null>;
-  application: Read<{ id: string; stage: RecruiterStage; receivedAt: Date } | null>;
+  application: Read<{
+    id: string;
+    stage: RecruiterStage;
+    receivedAt: Date;
+    removedAt?: Date | null | undefined;
+  } | null>;
   /** The application's interviews, and how many rounds the job's plan has. */
   interviews: (
     tx: Tx,
@@ -37,14 +42,31 @@ export type MyApplicationsPorts = {
  * The signed-in candidate's applications, newest first. `accountId` is the candidate session's user. Only a workspace
  * the account is linked to, and only a job it consented to there, is ever read.
  */
+/** One of the account's applications as the module may hand it on: the candidate's view, and the ids behind it. */
+export type LinkedApplication = {
+  workspaceId: string;
+  candidateId: string;
+  view: MyApplication;
+  receivedAt: Date;
+  interviews: InterviewState[];
+  /** When a person last decided on it, when `decidedAt` was asked for. */
+  decidedAt: Date | null;
+};
+
 // shortcut: a few small queries per application, one workspace at a time; batch them per workspace if a candidate's list
 // grows past a few dozen.
 // shortcut: when both merged records had applied to the job, the survivor's application stands and the other's interviews
 // stay on the emptied one (interviews schema.ts), so the stage can step back; it follows once a merge moves interviews.
-export async function listMyApplications(ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> {
+/** Newest first. `decidedAt` (AIV-P2-193) is the one read My applications does not need. */
+export async function readLinkedApplications(
+  ports: MyApplicationsPorts & {
+    decidedAt?: Read<Date | null>;
+  },
+  accountId: string,
+): Promise<LinkedApplication[]> {
   const targets = await ports.accounts.withAccount(accountId, (ctx) => ports.accounts.listMyApplicationTargets(ctx));
   // By application: two linked records merged into one person are one application.
-  const found = new Map<string, { receivedAt: Date; view: MyApplication }>();
+  const found = new Map<string, LinkedApplication>();
   for (const { workspaceId, jobId, workspaceCandidateId, grantedAt } of targets) {
     await ports.inWorkspace(workspaceId, async (tx) => {
       const candidateId = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, grantedAt);
@@ -57,11 +79,26 @@ export async function listMyApplications(ports: MyApplicationsPorts, accountId: 
       const stage = candidateStage(application.stage, interviews, rounds, request?.state === 'waiting');
       // Strict: a field the contract does not name is refused, never sent on.
       const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, request });
-      found.set(application.id, { receivedAt: application.receivedAt, view });
+      // Only a person's decision dates it: a stage a scoring run moved never does.
+      const decided = ['not_advanced', 'round2_shortlist', 'removed'].includes(application.stage);
+      const decidedAt = decided
+        ? (application.removedAt ?? (await ports.decidedAt?.(tx, workspaceId, candidateId, jobId)) ?? null)
+        : null;
+      found.set(application.id, {
+        workspaceId,
+        candidateId,
+        view,
+        receivedAt: application.receivedAt,
+        interviews,
+        decidedAt,
+      });
     });
   }
-  return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt).map(({ view }) => view);
+  return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt);
 }
+
+export const listMyApplications = async (ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> =>
+  (await readLinkedApplications(ports, accountId)).map(({ view }) => view);
 
 /**
  * The request `requestId` when it is one the account's own links lead to, for answering it signed in (AIV-P3-013); null

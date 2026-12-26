@@ -231,6 +231,7 @@ export const LISTED = {
     'recruiter-message',
     'role-family-request',
     'listing-moderated',
+    'question-answered',
     'job-invitation',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it

@@ -201,6 +201,7 @@ const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifica
 const {
   createEmailHandler,
   createInboxHandlers,
+  createCandidateNotificationPurge,
   createNotificationPurge,
   createReminderQueue,
   createScorecardDueSweep,
@@ -417,6 +418,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
       now,
       // AIV-P2-075: an email about an application goes only while it stands.
       recheck: {
+        requestCandidate: async (tx, workspaceId, requestId) =>
+          (await readRequestAsSystem(tx, workspaceId, requestId))?.candidateId ?? null,
         decision: latestDecisionAsSystem,
         stage: async (tx, workspaceId, personId, jobId) =>
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
@@ -1007,6 +1010,11 @@ const purgeNotifications = systemConsumer(
   }),
 );
 
+const purgeCandidateNotifications = systemConsumer(
+  "purge candidates' notifications past retention: every account in its own transaction, under its RLS",
+  createCandidateNotificationPurge({ db: appDb, now }),
+);
+
 // After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
 // workspace's sweep failed. A sweep queues only the pairs never requested under this method.
 const remap =
@@ -1043,6 +1051,14 @@ while (!stop.signal.aborted) {
       log.info(await purgeSupport(), 'closed support requests purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
+    }
+    try {
+      log.info(await purgeCandidateNotifications(), 'candidate notifications past retention purged');
+    } catch (error) {
+      log.error(
+        { 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'candidate notification purge failed',
+      );
     }
     try {
       log.info(await purgeNotifications(), 'notifications past retention purged');

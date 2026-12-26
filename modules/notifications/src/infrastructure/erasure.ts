@@ -1,6 +1,6 @@
 import type { ErasureParticipant } from '@credalent/db/consumer';
 import { and, eq } from 'drizzle-orm';
-import { message, notification } from './schema.ts';
+import { candidateMute, message, notification } from './schema.ts';
 
 /** Notifications' erasure participant (AIV-P1-406): the sealed emails to the person that name them as the candidate,
  * and the in-app notifications that hold their id (AIV-P2-179). */
@@ -18,6 +18,10 @@ export const notificationsErasure: ErasureParticipant = {
       .delete(notification)
       .where(and(eq(notification.workspaceId, workspaceId), eq(notification.candidateId, personId)))
       .returning({ id: notification.id });
-    return { message: gone.length, notification: notes.length };
+    const mutes = await tx
+      .delete(candidateMute)
+      .where(and(eq(candidateMute.workspaceId, workspaceId), eq(candidateMute.candidateId, personId)))
+      .returning({ candidateId: candidateMute.candidateId });
+    return { message: gone.length, notification: notes.length, mute: mutes.length };
   },
 };
