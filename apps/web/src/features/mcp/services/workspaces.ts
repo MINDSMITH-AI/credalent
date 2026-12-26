@@ -66,8 +66,9 @@ export const switchWorkspace = mcpSessionTool(
     name: 'switch_workspace',
     input: switchWorkspaceInput,
     output: switchWorkspaceOutput,
-    // Read-only as the ticket has it: it moves only the member's own pointer to a workspace, no workspace record.
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    // It changes something, the member's active workspace and this grant's, so a host is told so (AIV-P1-242). It changes
+    // no workspace record, so a read-only grant may still answer "which workspace?" with it.
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     audit: noAudit('No candidate data; the switch itself is audited by the workspaces module.'),
   },
 );

@@ -13,6 +13,7 @@ import { useFormatter, useLocale, useTimeZone, useTranslations, zoneLabel } from
 import { createContext, use, useEffect, useRef, type RefObject } from 'react';
 import {
   dayIn,
+  isCrowded,
   INTERVIEW_MINUTES,
   LUNCH,
   PRIORITY,
@@ -34,12 +35,12 @@ const VIEWS: Record<Exclude<CalendarShow, 'list'>, string> = {
 const time24 = { hour: '2-digit', minute: '2-digit', hour12: false } as const;
 const plugins = [dayGrid, timeGrid, interaction, classic];
 
-type Face = { entry: CalendarEntry; now: Date; isNew: boolean; isSelected: boolean };
+type Face = { entry: CalendarEntry; now: Date; isNew: boolean; isSelected: boolean; crowded: boolean };
 /** Where the entry is drawn: while it is dragged, the time it would be dropped at. */
-type At = { at: Date | null };
+type At = { at: Date | null; isMirror: boolean };
 
 /** Time and name, then the state's icon and word (a shorter word where two stand side by side), then round and job. */
-function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
+function EntryFace({ entry, now, isNew, isSelected, crowded, at, isMirror }: Face & At) {
   const t = useTranslations('interviews');
   const c = useTranslations('interviews.calendar');
   const face = useRef<HTMLSpanElement>(null);
@@ -58,7 +59,10 @@ function EntryFace({ entry, now, isNew, isSelected, at }: Face & At) {
   return (
     <span ref={face} data-entry={entry.id} data-look={entry.look} className="calendar-face">
       <span className="calendar-name">
-        <b className="tabular-nums">{c('at', { at: at ?? new Date(entry.start), zone })}</b>{' '}
+        {/* Beside "+1" the entry's place says the time, and the room goes to the name; while dragged it still shows. */}
+        <b className={crowded && !isMirror ? 'sr-only' : 'tabular-nums'}>
+          {c('at', { at: at ?? new Date(entry.start), zone })}
+        </b>{' '}
         {first?.candidate ?? t('unnamed')}
       </span>
       <span data-status={entry.look} className="calendar-state">
@@ -104,9 +108,9 @@ function SlotFace({ start }: { start: string }) {
   );
 }
 
-const renderEvent = ({ event }: { event: EventApi }) =>
+const renderEvent = ({ event, isMirror = false }: { event: EventApi; isMirror?: boolean }) =>
   event.extendedProps['face'] ? (
-    <EntryFace {...(event.extendedProps['face'] as Face)} at={event.start} />
+    <EntryFace {...(event.extendedProps['face'] as Face)} at={event.start} isMirror={isMirror} />
   ) : event.extendedProps['slot'] ? (
     <SlotFace start={event.extendedProps['slot'] as string} />
   ) : (
@@ -208,6 +212,7 @@ export default function InterviewCalendar({ view, onMore, onSelect, schedule, qu
         now: view.now,
         isNew: entry.rows.some((row) => row.id === view.bookedId),
         isSelected: entry.id === view.selected?.id,
+        crowded: show === 'week' && isCrowded(entry, view.entries, grid.stack),
       } satisfies Face,
     },
   }));

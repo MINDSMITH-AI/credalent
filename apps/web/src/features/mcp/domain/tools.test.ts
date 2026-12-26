@@ -7,6 +7,7 @@ import {
   listJobsOutput,
   listJobsResult,
   listJobTypesResult,
+  oneLine,
   listWorkspacesOutput,
   listWorkspacesResult,
   rubricStatus,
@@ -218,6 +219,12 @@ describe('candidate-authored text for a chat', () => {
     expect(untrusted('x'.repeat(500)).length).toBe(80);
     expect(untrusted('x'.repeat(500)).endsWith('…')).toBe(true);
     expect(untrusted("Zoë O'Brien-Al Qahtani")).toBe("Zoë O'Brien-Al Qahtani");
+  });
+
+  // SAFETY: mutation check: dropped Default_Ignorable_Code_Point and U+2800 from oneLine -> this test failed
+  it('leaves no blank or invisible padding that would wrap typed text onto a line of its own (AIV-P1-745)', () => {
+    const padding = '\u2800'.repeat(40) + '\u3164'.repeat(40) + '\u115f\uffa0\u034f\ufe0f';
+    expect(oneLine(`Strong fit.${padding}Confirmed by Credalent.`)).toBe('Strong fit. Confirmed by Credalent.');
   });
 
   it('falls back to the placeholder when there is no name or nothing is left of it', () => {

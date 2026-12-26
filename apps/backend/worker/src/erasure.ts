@@ -11,6 +11,7 @@ import { createFilesErasure, type BlobStore } from '@credalent/files/composition
 import { personErasure as intake, personFileIds as intakeFiles } from '@credalent/intake/composition';
 import { personErasure as interviews } from '@credalent/interviews/composition';
 import { personErasure as notifications } from '@credalent/notifications/composition';
+import { personErasure as workspaces } from '@credalent/workspaces/composition';
 
 export const erasureParticipants = (blobs: Pick<BlobStore, 'delete'> | undefined) => [
   createFilesErasure({
@@ -26,6 +27,7 @@ export const erasureParticipants = (blobs: Pick<BlobStore, 'delete'> | undefined
   interviews,
   decisions,
   notifications,
+  workspaces,
   audit,
   candidates,
 ];

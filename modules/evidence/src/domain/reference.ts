@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { REFERENCE_ROLES, type CompetencyLink, type SourceKind } from './evidence.ts';
 import { LEVEL_CAP } from './mapping.ts';
 
+export const REFERENCE_LIMIT = "One person's account, noted by the recruiter; it does not show the work itself.";
+
 export const REFERENCE_LEVELS = ['more_senior', 'same_level', 'more_junior'] as const;
 export const REFERENCE_ORIGINS = ['nominated', 'back_channel'] as const;
 export const REFERENCE_ANSWERS = ['confirmed', 'did_not_confirm', 'could_not_say'] as const;

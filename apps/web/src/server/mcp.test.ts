@@ -14,6 +14,7 @@ import * as requestEvidenceTools from '@/features/mcp/services/requestEvidence';
 import * as uploadTools from '@/features/mcp/services/uploads';
 import * as whoamiTools from '@/features/mcp/services/whoami';
 import * as workspaceTools from '@/features/mcp/services/workspaces';
+import { personTools } from '@/features/mcp';
 import { POST } from '../app/api/mcp/route';
 import { mcpEndpoint, mcpTool, noAudit } from './mcp';
 
@@ -331,9 +332,10 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
         };
       }
     ).result;
-    // Every tool that changes anything (the upload link is issued, not previewed: it changes no record); the others
-    // each behind a confirmed preview, and choose_for_interview alone moves a stage.
+    // Every tool that changes anything (the upload link is issued and the workspace switched, not previewed: they change
+    // no record); the others each behind a confirmed preview, and choose_for_interview alone moves a stage.
     expect(tools.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name)).toEqual([
+      'switch_workspace',
       'create_job_draft',
       'get_cv_upload_link',
       'add_cvs_from_chat',
@@ -346,6 +348,57 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     const choose = tools.find((tool) => tool.name === 'choose_for_interview')?.inputSchema.properties;
     expect(choose).toMatchObject({ candidateId: { type: 'string' } });
     expect(Object.values(choose ?? {}).some((field: { type?: string }) => field.type === 'array')).toBe(false);
+  });
+
+  // AIV-P1-242, AIV-P1-548, ADR-021 point 3 and 3c: the whole registry, so a new tool is placed in this table or fails.
+  // SAFETY: mutation check: put destructiveHint false back on request_evidence -> this test failed
+  // SAFETY: mutation check: put readOnlyHint true back on switch_workspace -> this test failed
+  // SAFETY: mutation check: marked get_ranking readOnlyHint false -> this test failed
+  it('annotates every tool by whether it writes: destructive where it contacts or moves a candidate', async () => {
+    const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
+    const { tools } = (
+      (await response.json()) as {
+        result: { tools: { name: string; annotations: object }[] };
+      }
+    ).result;
+    const read = { readOnlyHint: true };
+    const write = { readOnlyHint: false, destructiveHint: false };
+    const destructive = { readOnlyHint: false, destructiveHint: true };
+    const hints = {
+      whoami: read,
+      list_workspaces: read,
+      switch_workspace: write,
+      list_jobs: read,
+      get_job: read,
+      list_job_types: read,
+      create_job_draft: write,
+      get_cv_upload_link: write,
+      add_cvs_from_chat: write,
+      get_job_progress: read,
+      get_ranking: read,
+      get_candidate_evidence: read,
+      request_evidence: destructive,
+      choose_for_interview: destructive,
+      list_interviews_to_schedule: read,
+      schedule_interview: write,
+      send_interview_invitation: destructive,
+      get_interview_links: read,
+    };
+    expect(Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))).toEqual(
+      Object.fromEntries(Object.entries(hints).map(([name, hint]) => [name, expect.objectContaining(hint)])),
+    );
+  });
+
+  it('the confirm page serves exactly the tools a person confirms', () => {
+    const confirmed = [interviewTools, jobTools, requestEvidenceTools, uploadTools]
+      .flatMap((module) => Object.values(module))
+      .filter((tool) => tool.byPerson !== null);
+    expect(personTools.map((tool) => tool.name).toSorted()).toEqual(confirmed.map((tool) => tool.name).toSorted());
+    expect(confirmed.map((tool) => tool.name).toSorted()).toEqual([
+      'choose_for_interview',
+      'request_evidence',
+      'send_interview_invitation',
+    ]);
   });
 
   it('is listed with its description and as read-only', async () => {

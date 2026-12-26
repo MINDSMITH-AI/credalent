@@ -157,14 +157,17 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
   const { start, planNext } = use(RowActions);
   const [more, setMore] = useState(false);
   const name = entry.rows[0]?.candidate ?? t('unnamed');
-  // Yours first: the scorecard to open in a round with several interviewers.
-  const row =
-    entry.rows.find((r) => r.interviewer === null && r.status === entry.status) ??
-    entry.rows.find((r) => r.status === entry.status);
+  const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && !r.early);
+  // Yours first, also when a colleague's is started and yours is due (AIV-P1-314).
+  const row = openRows.find((r) => r.interviewer === null) ?? entry.rows.find((r) => r.status === entry.status);
   if (!row || entry.status === 'cancelled') return null;
   // Scored before its time: nothing is left to change, move or invite to (AIV-P1-487).
   const booked = entry.status === 'scheduled' && !entry.early;
-  const live = entry.look === 'next' || entry.status === 'in_progress' || isRunning(entry, now);
+  // A colleague's started interview does not hide your own due reminder once the time is over.
+  const live =
+    entry.look === 'next' ||
+    isRunning(entry, now) ||
+    (entry.status === 'in_progress' && row.status !== 'scorecard_due');
   const call =
     entry.status === 'completed'
       ? undefined
@@ -187,7 +190,6 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
       {t('schedule.move')}
     </Button>
   );
-  const openRows = entry.rows.filter((r) => r.status !== 'completed' && r.status !== 'cancelled' && !r.early);
   const starts = openRows.filter((r) => start && startable(r, schedule !== null));
   return (
     <>
@@ -196,7 +198,7 @@ function Actions({ entry, now, schedule }: { entry: CalendarEntry; now: Date; sc
         {entry.status !== 'completed' && (
           // scorecardHref builds the path from the interview id, which typed routes cannot check.
           <Link href={scorecardHref(row.id, row.from) as Route} className={buttonClassName('secondary')}>
-            {entry.status === 'scorecard_due'
+            {row.status === 'scorecard_due'
               ? c('fill')
               : !live && row.guide && row.guide !== 'failed'
                 ? c('guide')
