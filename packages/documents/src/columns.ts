@@ -3,9 +3,9 @@
 import type { TextBox } from './readDocument.ts';
 
 /** The CV check's own limits: where a gutter may be (% of the width), and how much text stands on each side of it. */
-const CV_CHECK = { from: 25, to: 75, minBoxes: 3, minCoverage: 0.05 };
+const CV_CHECK = { from: 25, to: 75, by: 2, minBoxes: 3, minCoverage: 0.05 };
 /** For a read that must not mix two columns (readSure.ts): any gutter, a narrow sidebar's too, and any two lines. */
-export const ANY_COLUMN = { from: 5, to: 95, minBoxes: 2, minCoverage: 0 };
+export const ANY_COLUMN = { from: 5, to: 95, by: 0.25, minBoxes: 2, minCoverage: 0 };
 // Dates and places right-aligned beside entry titles: narrow boxes ending at one edge.
 const RIGHT_BAND_MAX_WIDTH = 0.3;
 const RIGHT_BAND_EDGE_TOLERANCE = 2;
@@ -46,10 +46,10 @@ function isRightAlignedBand(boxes: TextBox[], pageWidth: number): boolean {
 /** True when a vertical gutter separates two text columns over a large span. */
 export function hasColumns(
   { width, height, boxes }: { width: number; height: number; boxes: TextBox[] },
-  { from, to, minBoxes, minCoverage } = CV_CHECK,
+  { from, to, by, minBoxes, minCoverage } = CV_CHECK,
 ): boolean {
   if (height <= 0 || boxes.length < 4) return false;
-  for (let step = from; step <= to; step += 2) {
+  for (let step = from; step <= to; step += by) {
     const gutter = (width * step) / 100;
     for (const [lo, hi] of freeBands(
       boxes.filter((b) => b.x0 < gutter && gutter < b.x1),

@@ -47,6 +47,11 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     expect(await readSureIn(cv({ raw: `q 20 20 555 802 re W n BT ${text()} Q` }))).not.toBeNull();
   });
 
+  it('is sure beside a shape clipped to more than a rectangle, as an underlined link is drawn', async () => {
+    const gap = 'q 60 400 m 90 400 l 90 410 l 80 415 l 60 410 l h W* n 60 401 20 0.5 re f Q';
+    expect(await readSureIn(cv({ raw: gap }))).not.toBeNull();
+  });
+
   const side = ['Skills', 'Python', 'Kubernetes', 'Docker'];
 
   // SAFETY: mutation check: isSure ignoring doc.doubt -> every hidden, covered and Word-style row below failed
@@ -114,12 +119,61 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     ['a Word file with a footnote', docx(`${wordCv}<w:p><w:r><w:footnoteReference w:id="2"/></w:r></w:p>`)],
     ['Arabic script', docx(wordCv + paragraph('مهندسة ذكاء اصطناعي'))],
     ['characters nothing names', docx(wordCv + paragraph('\u{E001}\u{E002}'))],
+    ['a Word file with text filled with nothing', docx(wordCv + run('<w14:textFill><w14:noFill/></w14:textFill>'))],
+    ['a Word file with blacked-out text', docx(wordCv + run('<w:highlight w:val="black"/>'))],
+    ['a Word file with solid shading', docx(wordCv + run('<w:shd w:val="solid" w:color="000000" w:fill="auto"/>'))],
+    ['a Word file with text dropped off its line', docx(wordCv + run('<w:position w:val="-2000"/>'))],
+    ['a Word file with a black page', docx(`<w:background w:color="000000"/>${wordCv}`)],
+    [
+      'a Word file with text hanging off the page',
+      docx(`${wordCv}<w:p><w:pPr><w:ind w:hanging="5000"/></w:pPr><w:r><w:t>Rated best</w:t></w:r></w:p>`),
+    ],
+    [
+      'a Word file with a wide picture',
+      docx(
+        `${wordCv}<w:p><w:r><w:drawing><wp:inline><wp:extent cx="5943600" cy="2194560"/></wp:inline></w:drawing></w:r></w:p>`,
+      ),
+    ],
+    [
+      'a Word file with a picture over its text',
+      docx(
+        `${wordCv}<w:p><w:r><w:drawing><wp:anchor><wp:extent cx="900" cy="900"/><wp:wrapNone/></wp:anchor></w:drawing></w:r></w:p>`,
+      ),
+    ],
+    // "Led the tests of a service" is 111 points wide.
+    [
+      'two columns 8 points apart',
+      cv({
+        lines: words.flatMap((_, i): Line[] => [
+          [60, 780 - i * 16, 'Led the tests of a service'],
+          [179, 780 - i * 16, 'and the plan for the team of the bank'],
+        ]),
+      }),
+    ],
+    [
+      'two columns 11 points apart',
+      cv({
+        lines: words.flatMap((_, i): Line[] => [
+          [60, 780 - i * 16, 'Led the tests of a service'],
+          [182, 780 - i * 16, i % 2 ? 'and the plan for the team of the bank' : 'and the plan'],
+        ]),
+      }),
+    ],
+    ['text outside a diamond clip', hidden(`300 0 m 595 421 l 300 842 l 0 421 l h W n BT ${text()}`)],
+    [
+      'one shape that draws many letters',
+      pdf([
+        { lines },
+        { lines: [[60, 60, 'Page 2']], raw: `${'60 300 m 65 300 l 65 305 l 60 305 l h '.repeat(400)} f` },
+      ]),
+    ],
   ])('is not sure of %s', async (_, bytes) => {
     expect(await readSureIn(bytes)).toBeNull();
   });
 
   it('is sure of a Word file whose styles only name fonts, and of a hiding property switched off', async () => {
-    const styles = '<w:style w:type="paragraph"><w:rPr><w:sz w:val="22"/><w:vanish w:val="0"/></w:rPr></w:style>';
+    const styles =
+      '<w:style w:type="paragraph"><w:rPr><w:sz w:val="22"/><w:vanish w:val="0"/><w:strike w:val="false"/><w:highlight w:val="none"/></w:rPr></w:style>';
     expect(await readSureIn(docx(wordCv, undefined, [], styles))).not.toBeNull();
   });
 

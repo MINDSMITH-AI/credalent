@@ -10,10 +10,13 @@ const MIN_TEXT_POINTS = 4;
 const NEAR_WHITE = 48;
 /** The narrowest a run may be, as a share of its height for each character: "l" in Helvetica is 0.22. */
 const MIN_CHARACTER_WIDTH = 0.15;
-/** More filled shapes than bullets and rules need: text drawn as outlines. */
+/** More filled shapes, or numbers to draw them, than bullets and rules need: text drawn as outlines. */
 const MAX_FILLS = 100;
-/** A larger image can hold text: a photo of a person is smaller. */
-const MAX_IMAGE_SHARE = 0.25;
+const MAX_FILL_NUMBERS = 4000;
+/** More shapes than this are not compared with the text. */
+const MAX_PAINTED = 1000;
+/** A larger image can hold text: a photo of a person is smaller. In points: 2.5 by 2.5 inches. */
+const MAX_IMAGE_AREA = 180 * 180;
 const MAX_LINE_POINTS = 3;
 
 type Matrix = [number, number, number, number, number, number];
@@ -24,8 +27,6 @@ export type PdfPage = {
   items: { str: string; width: number; height: number; transform: number[] }[];
   /** The page's text runs, in points from its top left. */
   boxes: TextBox[];
-  width: number;
-  height: number;
   toPage: (x: number, y: number) => number[];
   annotations: { subtype?: unknown }[];
 };
@@ -63,7 +64,7 @@ const STROKES = ['stroke', 'closeStroke'];
 
 /** True when the page may show something other than its text runs, or hides one of them. */
 export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
-  const { fnArray, argsArray, items, boxes, width, height, toPage, annotations } = page;
+  const { fnArray, argsArray, items, boxes, toPage, annotations } = page;
   // A note, a form field or a stamp shows text the page's own runs do not hold.
   if (annotations.some((a) => a.subtype !== 'Link')) return true;
   const unseen = items.some(({ str, width: w, height: size, transform: [a = 0, b = 0, c = 0, d = 0] }) => {
@@ -75,6 +76,8 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
   if (unseen) return true;
   const cores = boxes.map(core);
   if (cores.some((a, i) => cores.slice(i + 1).some((b) => overlap(a, b, 1)))) return true;
+
+  if (fusedColumns(items)) return true;
 
   const names = new Map(Object.entries(OPS).map(([name, op]) => [op, name]));
   const is = (op: unknown, ...of: string[]) => of.includes(names.get(Number(op)) ?? '');
@@ -99,6 +102,7 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
   let shown = false;
   let clipping = false;
   let fills = 0;
+  let drawn = 0;
   for (const [i, fn] of fnArray.entries()) {
     const args = (argsArray[i] ?? []) as unknown[];
     const name = names.get(fn) ?? '';
@@ -116,6 +120,7 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
       for (const [key, value] of args[0] as [string, unknown][]) {
         if (key === 'SMask' && value) return true;
         if (key === 'BM' && value !== 'source-over') return true;
+        if (key === 'LW') state = { ...state, line: Number(value) };
         if (key === 'ca') state = { ...state, faint: Number(value) < 0.5 };
       }
     } else if (name === 'clip' || name === 'eoClip') clipping = true;
@@ -124,9 +129,10 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
       if (!bounds) return true;
       const box = boxOf(bounds);
       if (clipping) {
-        // Four corners and a close: a shape's bounds say what it clips only when it is a rectangle.
-        if ((args[1] as ArrayLike<number>[])[0]?.length !== 13) return true;
-        state = { ...state, clips: [...state.clips, box] };
+        // A shape's bounds say what it clips only when it is a rectangle; any other holds no text for certain.
+        const upright = state.ctm[1] === 0 && state.ctm[2] === 0;
+        const clip = upright && isRectangle((args[1] as ArrayLike<number>[])[0], bounds) ? box : NOTHING;
+        state = { ...state, clips: [...state.clips, clip] };
         clipping = false;
       }
       if (is(args[0], 'endPath')) continue;
@@ -142,12 +148,13 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
           });
         continue;
       }
-      if (++fills > MAX_FILLS) return true;
+      drawn += (args[1] as ArrayLike<number>[])[0]?.length ?? 0;
+      if (++fills > MAX_FILLS || drawn > MAX_FILL_NUMBERS) return true;
       // White laid down before any text is the page's own background.
       if (shown || !state.white) painted.push(box);
     } else if (IMAGES.includes(name)) {
       const box = boxOf([0, 0, 1, 1]);
-      if ((box.x1 - box.x0) * (box.y1 - box.y0) > MAX_IMAGE_SHARE * width * height) return true;
+      if ((box.x1 - box.x0) * (box.y1 - box.y0) > MAX_IMAGE_AREA) return true;
       painted.push(box);
     } else if (name === 'showText' || name === 'showSpacedText') {
       // The odd modes do not fill the glyphs: outlined, invisible or clipping only.
@@ -157,7 +164,41 @@ export function pdfDoubt(OPS: Record<string, number>, page: PdfPage): boolean {
       shown = true;
     } else return true;
   }
-  return painted.some((shape) => cores.some((b) => overlap(shape, b)));
+  return painted.length > MAX_PAINTED || painted.some((shape) => cores.some((b) => overlap(shape, b)));
+}
+
+const NOTHING: Box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+
+/** Four corners, each on the bounds and each sharing one side with the next, then a close. */
+function isRectangle(path: ArrayLike<number> | undefined, bounds: ArrayLike<number>): boolean {
+  if (path?.length !== 13) return false;
+  const corners = [1, 4, 7, 10].map((i) => [path[i], path[i + 1]] as const);
+  return corners.every(([x, y], i) => {
+    const [nextX, nextY] = corners[(i + 1) % 4] ?? [];
+    return (
+      (x === bounds[0] || x === bounds[2]) && (y === bounds[1] || y === bounds[3]) && (x === nextX) !== (y === nextY)
+    );
+  });
+}
+
+/** Wider than a typewriter's space (0.6), as a share of the text's height. */
+const FUSED_GAP = 0.65;
+
+/** Two columns so close that their lines join: three lines with a wide gap between words, ending at one place. */
+function fusedColumns(items: PdfPage['items']): boolean {
+  const starts: number[] = [];
+  let last: { end: number; y: number; words: boolean } | undefined;
+  for (const { str, width, height: size, transform } of items) {
+    if (!str.trim()) continue;
+    const [x = 0, y = 0] = transform.slice(4);
+    // A bullet or a list number has the same gap after it on every line.
+    if (last?.words && Math.abs(y - last.y) < size / 2 && x - last.end > FUSED_GAP * size && x - last.end < size)
+      starts.push(x);
+    last = { end: x + width, y, words: /[\p{L}\p{N}]{2}/u.test(str) };
+  }
+  starts.sort((a, b) => a - b);
+  // A gap wider than a line is high is a column gap already (columns.ts), where dates on the right are allowed.
+  return starts.some((x, i) => (starts[i + 2] ?? Infinity) - x < 1);
 }
 
 /** A run may pass a clip's edge by a point: a trailing space or an accent. */
@@ -166,41 +207,80 @@ const within = (b: Box, clip: Box) =>
 
 export type WordNode = Record<string, unknown>;
 
-// Tracked changes, text kept in another part, symbols, objects, legacy shapes, equations and a form's prompt.
+// Tracked changes, text kept in another part, symbols, objects, legacy shapes, equations, a form's prompt, a page
+// colour, and a picture that may lie over the text.
 const DOUBTFUL_ELEMENTS = new Set(
   (
     'w:ins w:del w:moveFrom w:moveTo w:altChunk w:footnoteReference w:endnoteReference w:sym w:object w:pict ' +
-    'w:framePr w:showingPlcHdr m:oMath m:oMathPara'
+    'w:framePr w:showingPlcHdr m:oMath m:oMathPara w:background wp:wrapNone'
   ).split(' '),
 );
-/** 2.5 inches in Word's units. */
-const MAX_PICTURE_SIDE = 2_286_000;
+// Every property a run may have; another one (a highlight, a Word 2010 text fill) may hide its text.
+const RUN_PROPERTIES = new Set(
+  (
+    'w:rStyle w:rFonts w:b w:bCs w:i w:iCs w:caps w:smallCaps w:noProof w:snapToGrid w:vanish w:webHidden w:color ' +
+    'w:spacing w:w w:kern w:position w:sz w:szCs w:sz-cs w:u w:shd w:bdr w:vertAlign w:rtl w:cs w:lang w:eastAsianLayout ' +
+    'w14:ligatures w14:numForm w14:numSpacing w14:stylisticSets w14:cntxtAlts'
+  ).split(' '),
+);
+/** 2.5 by 2.5 inches in Word's units. */
+const MAX_PICTURE_AREA = 2_286_000 ** 2;
+/** A property switched off, as Google Docs and LibreOffice write every one they do not use. */
+const OFF = ['0', 'false', 'off', 'none'];
+
+/** True when a property hides its text: the white of the page, tiny, squeezed, shaded, or moved away. */
+function hides(tag: string, attributes: Record<string, string>): boolean {
+  const at = (name: string) => attributes[`@_w:${name}`];
+  // Twentieths of a point, or half points for a size and a position; missing is 0.
+  const number = (name: string) => Number(at(name) ?? 0);
+  switch (tag) {
+    case 'w:vanish':
+    case 'w:webHidden':
+      return !OFF.includes(at('val') ?? '');
+    case 'w:color':
+      return nearWhite(`#${at('val')}`) || /^(?:background|light)/.test(at('themeColor') ?? '');
+    case 'w:shd':
+      return !['clear', 'nil'].includes(at('val') ?? 'clear') || !['auto', 'FFFFFF'].includes(at('fill') ?? 'auto');
+    case 'w:sz':
+      return number('val') < 2 * MIN_TEXT_POINTS;
+    case 'w:w':
+      return number('val') < 50;
+    case 'w:position':
+      return Math.abs(number('val')) > 12;
+    case 'w:spacing':
+      return number('val') < -20 || (at('lineRule') === 'exact' && number('line') < 80);
+    case 'w:ind': {
+      const left = number('left') + number('start');
+      // The margin is an inch; a first line hangs out of the paragraph by `hanging`.
+      return (
+        left > 6000 ||
+        number('right') + number('end') > 6000 ||
+        number('firstLine') > 6000 ||
+        left - number('hanging') < -1000
+      );
+    }
+    default:
+      return false;
+  }
+}
 
 /** True when the part (the document, or its styles) may show something other than its text, or hide some of it. */
-export function wordDoubt(nodes: WordNode[]): boolean {
+export function wordDoubt(nodes: WordNode[], inRun = false): boolean {
   return nodes.some((node) => {
     const tag = Object.keys(node).find((key) => key !== ':@') ?? '';
     const attributes = (node[':@'] ?? {}) as Record<string, string>;
-    const at = (name: string) => attributes[`@_w:${name}`];
-    const number = (name: string) => Number(at(name) ?? Number.NaN);
-    if (DOUBTFUL_ELEMENTS.has(tag)) return true;
+    if (
+      DOUBTFUL_ELEMENTS.has(tag) ||
+      (inRun && !RUN_PROPERTIES.has(tag) && !OFF.includes(attributes['@_w:val'] ?? '')) ||
+      hides(tag, attributes)
+    )
+      return true;
     // A table's style applies to tables only, and a document with one is not read here.
-    if (tag === 'w:style' && at('type') === 'table') return false;
-    if ((tag === 'w:vanish' || tag === 'w:webHidden') && !['0', 'false', 'off'].includes(at('val') ?? '')) return true;
-    if (tag === 'w:color' && (nearWhite(`#${at('val')}`) || /^(?:background|light)/.test(at('themeColor') ?? '')))
-      return true;
-    if (tag === 'w:shd' && !['auto', 'FFFFFF', undefined].includes(at('fill'))) return true;
-    if (tag === 'w:sz' && number('val') < 2 * MIN_TEXT_POINTS) return true;
-    if (tag === 'w:w' && number('val') < 50) return true;
-    // Letters drawn together, lines too close to read, and text moved off the page (twentieths of a point).
-    if (tag === 'w:spacing' && (number('val') < -20 || (at('lineRule') === 'exact' && number('line') < 80)))
-      return true;
-    if (tag === 'w:ind' && Object.values(attributes).some((v) => Number(v) > 6_000 || Number(v) < -1_500)) return true;
-    if (tag === 'wp:extent' && ['@_cx', '@_cy'].every((side) => Number(attributes[side]) > MAX_PICTURE_SIDE))
-      return true;
+    if (tag === 'w:style' && attributes['@_w:type'] === 'table') return false;
+    if (tag === 'wp:extent' && Number(attributes['@_cx']) * Number(attributes['@_cy']) > MAX_PICTURE_AREA) return true;
     // A chart, a diagram or a text box.
     if (tag === 'a:graphicData' && !attributes['@_uri']?.endsWith('/picture')) return true;
     const children = node[tag];
-    return Array.isArray(children) && wordDoubt(children as WordNode[]);
+    return Array.isArray(children) && wordDoubt(children as WordNode[], tag === 'w:rPr');
   });
 }

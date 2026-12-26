@@ -100,8 +100,6 @@ async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
         argsArray,
         items,
         boxes,
-        width,
-        height,
         toPage: (x, y) => view.convertToViewportPoint(x, y),
         annotations: await page.getAnnotations(),
       });
