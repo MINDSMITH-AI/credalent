@@ -8,7 +8,6 @@
 // - The bank balance is dated by its month, not a day; the cost table has no lines under each cost ("3 people").
 // - Companies and Plus members are one "new customer": the costs cannot be split between them.
 // The month's form (the dialog) is ours: the artboard draws no place to type the figures.
-import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, DataTable, Kpi, PeriodBars, ValueBasis, Waterfall, type DataTableColumn } from '@credalent/ui';
 import { ArrowDown, ArrowRight, ArrowUp } from 'lucide-react';
@@ -16,8 +15,7 @@ import type { ReactNode } from 'react';
 import type { MonthFormActions } from '../domain/monthForm.ts';
 import type { ProfitView } from '../domain/profit.ts';
 import { MonthForm } from './MonthForm.tsx';
-
-const money = (amountMinor: number) => formatMoney({ amountMinor, currency: 'AED' }, defaultLocale);
+import { aed, kpiMoney } from './SalesParts.tsx';
 
 type CostRow = { id: string; name: string; amountMinor: number; per100: number | null; total?: boolean };
 const strong = (row: CostRow, text: string) => (row.total ? <b>{text}</b> : text);
@@ -35,7 +33,7 @@ function costColumns(
   };
   return [
     { id: 'cost', header: t('cost'), cell: (row) => <b>{row.name}</b> },
-    { id: 'amount', header: month, numeric: true, cell: (row) => strong(row, money(row.amountMinor)) },
+    { id: 'amount', header: month, numeric: true, cell: (row) => strong(row, aed(row.amountMinor)) },
     ...(sold ? [per100] : []),
   ];
 }
@@ -61,7 +59,7 @@ export function Profit({ view, form }: { view: ProfitView; form: MonthFormAction
     return (
       <span className="inline-flex items-center gap-1">
         <Icon aria-hidden="true" className="size-3.5 flex-none" />
-        {t(way, { amount: money(view.previous.profitMinor), month: monthName(view.previous.month) })}
+        {t(way, { amount: aed(view.previous.profitMinor), month: monthName(view.previous.month) })}
       </span>
     );
   };
@@ -116,22 +114,17 @@ export function Profit({ view, form }: { view: ProfitView; form: MonthFormAction
         <MonthForm form={form} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi
-          {...kpi}
-          label={t('profitIn', { month })}
-          value={view.profitMinor === null ? null : money(view.profitMinor)}
-          detail={trend()}
-        />
+        <Kpi {...kpi} label={t('profitIn', { month })} {...kpiMoney(view.profitMinor)} detail={trend()} />
         <Kpi
           {...kpi}
           label={t('direct')}
           value={view.direct ? t('percent', { value: view.direct.percent }) : null}
-          detail={view.direct && money(view.direct.amountMinor)}
+          detail={view.direct && aed(view.direct.amountMinor)}
         />
         <Kpi
           {...kpi}
           label={t('bank')}
-          value={view.bank ? money(view.bank.minor) : null}
+          {...kpiMoney(view.bank?.minor)}
           detail={view.bank && monthName(view.bank.month)}
         />
         <Kpi
@@ -156,7 +149,7 @@ export function Profit({ view, form }: { view: ProfitView; form: MonthFormAction
         view.waterfall ? (
           <Waterfall
             label={t('waterfall')}
-            format={money}
+            format={aed}
             steps={view.waterfall.map((step) => ({
               ...step,
               label: step.key === 'sales' || step.key === 'profit' ? t(step.key) : t(`costs.${step.key}`),
@@ -175,7 +168,7 @@ export function Profit({ view, form }: { view: ProfitView; form: MonthFormAction
           view.history.length > 0 ? (
             <PeriodBars
               label={t('history')}
-              format={money}
+              format={aed}
               missing={missing}
               bars={view.history.map((m) => ({ key: m.month, label: monthName(m.month), value: m.profitMinor }))}
             />
@@ -212,7 +205,7 @@ export function Profit({ view, form }: { view: ProfitView; form: MonthFormAction
             <dl>
               {line(
                 t('toWinOne'),
-                money(view.toWin.costMinor),
+                aed(view.toWin.costMinor),
                 view.toWin.paybackMonths === null ? t('noPayback') : t('payback', { months: view.toWin.paybackMonths }),
               )}
             </dl>

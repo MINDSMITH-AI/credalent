@@ -50,7 +50,7 @@ export function Kpi({
         <p className="text-body text-text">{error}</p>
       ) : (
         <>
-          <p className="flex min-h-13 items-baseline gap-1.5">
+          <p className="flex min-h-13 flex-wrap items-baseline gap-x-1.5">
             {value !== null && (
               <>
                 <span className="text-metric text-text tabular-nums">{value}</span>

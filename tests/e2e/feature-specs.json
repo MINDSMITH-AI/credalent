@@ -59,6 +59,7 @@
   "notifications": ["recruiter-journey", "ops-support", "ops-messages"],
   "oauth-consent": ["oauth"],
   "ops": ["ops"],
+  "ops-business": ["dark-sweep"],
   "pending": [],
   "people": ["people", "archive", "add-from-candidates"],
   "pick-time": ["pick-time"],

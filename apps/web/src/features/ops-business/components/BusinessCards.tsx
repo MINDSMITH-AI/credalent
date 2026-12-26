@@ -1,7 +1,7 @@
 'use client';
 
 // The cards under My business's chart (A-Biz.dc.html): who to talk to, what people buy, visit to sale and support.
-import { useTranslations } from '@credalent/i18n/react';
+import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, Hbar } from '@credalent/ui';
 import Link from 'next/link';
 import { TALK_TO, TRIAL_DAYS, type BusinessHomeView } from '../domain/businessHome.ts';
@@ -109,13 +109,14 @@ export function Funnel({ view, real }: { view: BusinessHomeView; real: boolean }
   const tb = useTranslations('ops.business');
   const name = useMonthName();
   const href = useHref(real);
+  const format = useFormatter();
   const { visits, signedUp, paying, percent, plusJoined } = view.funnel;
   return (
     <Section title={t('title')}>
       <Meta>
         <span>{t('meta', { month: name(view.month) })}</span>
       </Meta>
-      <Line label={t('visits')} value={visits === null ? null : String(visits)} />
+      <Line label={t('visits')} value={visits === null ? null : format.number(visits)} />
       <Line
         label={t('companies')}
         detail={signedUp === null ? undefined : t('signedUp', { signedUp, paying })}

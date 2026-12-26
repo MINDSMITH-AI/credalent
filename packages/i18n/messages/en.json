@@ -4795,7 +4795,8 @@
         "support": "Are we helping well, and what does it cost?",
         "whatIf": "Move a line. See the next 12 months. Nothing here changes a real price.",
         "report": "One page for the month. Read it, then print it or save it as a PDF.",
-        "pilot": "No sales yet. So we watch if people use it, if it helps, and if they would pay."
+        "pilot": "No sales yet. So we watch if people use it, if it helps, and if they would pay.",
+        "pilotOver": "How much each company uses Credalent, and the day you decide."
       },
       "examples": {
         "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",
@@ -4948,7 +4949,7 @@
           "openSupport": "Open support",
           "first": "The first month of sales. {month} is not finished",
           "soFar": "{month} so far",
-          "salesChange": "{month} so far: {amount} ({percent}%) on the full month of {before}",
+          "salesChange": "{month} so far: {amount} ({percent, number, ::sign-except-zero}%) on the full month of {before}",
           "profitChange": "{month} so far: {amount} on the full month of {before}",
           "customersDetail": "{companies, plural, one {# company} other {# companies}}, {plus, plural, one {# Plus member} other {# Plus members}}. {month} so far: {diff} on {before}",
           "keptDetail": "of each AED 100 from last month",
@@ -5033,7 +5034,7 @@
         "soFar": "{month} is not finished. These are its figures so far.",
         "kpi": {
           "sales": "Sales in {month}",
-          "change": "So far: {percent}% on the full month of {before}",
+          "change": "So far: {percent, number, ::sign-except-zero}% on the full month of {before}",
           "yearly": "In a year, at this speed",
           "yearlyDetail": "12 times {month} so far",
           "average": "A company pays",
@@ -5221,7 +5222,7 @@
         "stayPlus": "Plus members still paying, by the month they started",
         "joinedIn": "Joined in",
         "start": "Start",
-        "after": "{months, plural, one {# month} other {# months}}",
+        "after": "{months, plural, one {# month} other {#}}",
         "percent": "{value}%",
         "readCompanies": "Of the companies that joined in {month}, {percent}% were still paying after {months, plural, one {# month} other {# months}}.",
         "readPlus": "Of the Plus members who joined in {month}, {percent}% were still paying after {months, plural, one {# month} other {# months}}.",

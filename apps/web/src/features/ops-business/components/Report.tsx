@@ -5,7 +5,6 @@
 // yet; rows with no stored goal show none ("Paying companies" has no goal; "New companies" and "Companies that left" do,
 // so they are rows); "AI cost for each candidate" has no record; "went well" and "needs work" come from the month before
 // and the goals only; earlier months are links in the address.
-import { defaultLocale, formatAmount, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import {
   Button,
@@ -20,15 +19,14 @@ import {
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ReportView, Row, Unit } from '../domain/report.ts';
+import { aed, plainAed, useMonthName } from './SalesParts.tsx';
 
 type T = ReturnType<typeof useTranslations<'ops.business'>>;
 type Format = ReturnType<typeof useFormatter>;
 
-const money = (amountMinor: number) => formatMoney({ amountMinor, currency: 'AED' }, defaultLocale);
-
 /** A figure as the table shows it: money without the currency, which the report states once. */
 function amount(t: T, format: Format, n: number, unit: Unit) {
-  if (unit === 'money') return formatAmount({ amountMinor: n, currency: 'AED' }, defaultLocale);
+  if (unit === 'money') return plainAed(n);
   return unit === 'minutes' ? t('report.minutes', { count: n }) : format.number(n);
 }
 
@@ -103,6 +101,7 @@ function reportColumns(
 
 export function Report({ view }: { view: ReportView }) {
   const t = useTranslations('ops.business');
+  const monthName = useMonthName();
   const format = useFormatter();
   const month = (value: string, width: 'long' | 'short' = 'long') =>
     format.dateTime(new Date(`${value}-01T12:00:00Z`), { month: width, year: 'numeric' });
@@ -179,8 +178,8 @@ export function Report({ view }: { view: ReportView }) {
             {view.sales.length ? (
               <PeriodBars
                 label={t('report.chart')}
-                bars={view.sales.map((s) => ({ key: s.month, label: month(s.month, 'short'), value: s.value }))}
-                format={money}
+                bars={view.sales.map((s) => ({ key: s.month, label: monthName(s.month, 'short'), value: s.value }))}
+                format={aed}
                 missing={t('notAvailable')}
               />
             ) : (

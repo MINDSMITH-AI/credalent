@@ -5,13 +5,11 @@
 // page" read "Not yet available"; "Used it in week one" is known only while every company of the month is in its first
 // week; "New customers" counts paying companies, as a Plus member has no source; the advice under the table is left to
 // naming the dearest source. The table of sources has five rows, so it has no pager.
-import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, DataTable, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import type { HowPeopleComeView, Step } from '../domain/howPeopleCome.ts';
-
-const money = (amountMinor: number) => formatMoney({ amountMinor, currency: 'AED' }, defaultLocale);
+import { aed } from './SalesParts.tsx';
 
 type T = ReturnType<typeof useTranslations<'ops.business'>>;
 type Format = ReturnType<typeof useFormatter>;
@@ -68,12 +66,12 @@ function sourceColumns(
       : []),
     ...(sources.showSpend
       ? [
-          { id: 'spent', header: t('people.spent'), numeric: true, cell: (r: Row) => optional(r.spentMinor, money) },
+          { id: 'spent', header: t('people.spent'), numeric: true, cell: (r: Row) => optional(r.spentMinor, aed) },
           {
             id: 'each',
             header: t('people.perCustomer'),
             numeric: true,
-            cell: (r: Row) => optional(r.perCustomerMinor, money),
+            cell: (r: Row) => optional(r.perCustomerMinor, aed),
           },
         ]
       : []),
@@ -91,8 +89,7 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
   const missing = <ValueBasis basis="not-available" label={t('notAvailable')} />;
 
   const path = (id: 'companies' | 'candidates') => (
-    <Card flush>
-      <h2 className="px-6 pt-5 pb-3 font-display text-section text-text">{t(`people.${id}`)}</h2>
+    <Card as="section" level={2} title={t(`people.${id}`)}>
       <DataTable
         caption={t(`people.${id}`)}
         columns={stepColumns(t, format, missing)}
@@ -129,12 +126,9 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
         {path('companies')}
         {path('candidates')}
       </div>
-      <Card flush>
-        <h2 className="px-6 pt-5 pb-3 font-display text-section text-text">{t('people.whereTitle')}</h2>
+      <Card as="section" level={2} title={t('people.whereTitle')} contentClassName="flex flex-col gap-3">
         {sources.spentMinor !== null && (
-          <p className="px-6 pb-2 text-meta text-text-2">
-            {t('people.spentTotal', { amount: money(sources.spentMinor) })}
-          </p>
+          <p className="text-meta text-text-2">{t('people.spentTotal', { amount: aed(sources.spentMinor) })}</p>
         )}
         {columns.length > 1 && (
           <DataTable
@@ -147,7 +141,7 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
           />
         )}
         {notes.map((note) => (
-          <p key={note} className="border-t border-border px-6 py-3 text-meta text-text-2">
+          <p key={note} className="text-meta text-text-2">
             {note}
           </p>
         ))}

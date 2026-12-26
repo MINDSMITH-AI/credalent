@@ -12,7 +12,14 @@ const series: LineChartProps['series'] = [
   { name: 'Sales', tone: 'action', values: [0, 100, null, 200] },
   { name: 'Costs', tone: 'neutral', dashed: true, values: [50, 50, 50, 50] },
 ];
-const line = { label: 'Sales and costs', periods, series, format, numbersLabel: 'See the numbers' };
+const line = {
+  label: 'Sales and costs',
+  periods,
+  series,
+  format,
+  missing: 'Not yet available',
+  numbersLabel: 'See the numbers',
+};
 const noViolations = async (node: Element) =>
   expect((await axe.run(node, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
 const all = (c: Element, q: string) => [...c.querySelectorAll<HTMLElement>(q)];
@@ -66,7 +73,7 @@ describe('LineChart', () => {
     await user.click(screen.getByText('See the numbers'));
     expect(details?.open).toBe(true);
     const table = screen.getByRole('table', { name: 'Sales and costs' });
-    expect(within(table).getByRole('row', { name: 'Mar — AED 50' })).toBeTruthy();
+    expect(within(table).getByRole('row', { name: 'Mar Not yet available AED 50' })).toBeTruthy();
     expect(within(table).getByRole('columnheader', { name: 'Costs' })).toBeTruthy();
     await noViolations(container);
   });

@@ -11,7 +11,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, DataTable, Hbar, Kpi, PeriodBars, type DataTableColumn } from '@credalent/ui';
 import { short, type BuyRow, type SalesView, type SourceRow } from '../domain/sales.ts';
-import { aed, Basis, ChangeChart, useMonthName } from './SalesParts.tsx';
+import { aed, Basis, ChangeChart, kpiMoney, useMonthName } from './SalesParts.tsx';
 
 export function Sales({ view, picked, onPick }: { view: SalesView; picked: string; onPick: (month: string) => void }) {
   const t = useTranslations('ops.business.sales');
@@ -29,7 +29,7 @@ export function Sales({ view, picked, onPick }: { view: SalesView; picked: strin
         <Kpi
           {...basis}
           label={t('kpi.sales', { month })}
-          value={view.sales === null ? null : aed(view.sales)}
+          {...kpiMoney(view.sales)}
           detail={
             view.changePercent === null
               ? undefined
@@ -41,19 +41,19 @@ export function Sales({ view, picked, onPick }: { view: SalesView; picked: strin
           basis="projection"
           basisLabel={tb('projection')}
           label={t('kpi.yearly')}
-          value={view.yearly === null ? null : aed(view.yearly)}
+          {...kpiMoney(view.yearly)}
           detail={view.yearly === null ? undefined : t('kpi.yearlyDetail', { month })}
         />
         <Kpi
           {...basis}
           label={t('kpi.average')}
-          value={view.average === null ? null : aed(view.average)}
+          {...kpiMoney(view.average)}
           detail={view.average === null ? undefined : t('kpi.averageDetail')}
         />
         <Kpi
           {...basis}
           label={t('kpi.new')}
-          value={view.newSales === null ? null : aed(view.newSales.minor)}
+          {...kpiMoney(view.newSales?.minor)}
           detail={
             view.newSales === null
               ? undefined

@@ -12,7 +12,6 @@
 //   "Waiting over 2 days" is in the first tile, for everyone;
 // - "Does support keep customers?" compares companies that asked with those that did not: how fast a request was
 //   solved is not split out, and it needs a stated number in each group.
-import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useFormatter, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Avatar,
@@ -27,12 +26,12 @@ import {
 } from '@credalent/ui';
 import Link from 'next/link';
 import { MIN_COMPARED, type SupportFiguresView } from '../domain/supportFigures.ts';
+import { aed } from './SalesParts.tsx';
 
 type WhoRow = SupportFiguresView['whoAsks'][number];
 type TeamRow = SupportFiguresView['team'][number];
 type Ratings = SupportFiguresView['ratings'];
 
-const money = (amountMinor: number) => formatMoney({ amountMinor, currency: 'AED' }, defaultLocale);
 const share = (met: number, of: number) => Math.round((met / of) * 100);
 
 function NoFigure() {
@@ -197,6 +196,7 @@ export function SupportFigures({ view, mayOpenList = false }: { view: SupportFig
                 periods={view.perHundred.map((m) => ({ key: m.month, label: monthName(m.month, 'short') }))}
                 series={[{ name: t('chart.series'), tone: 'action', values: view.perHundred.map((m) => m.value) }]}
                 format={(value) => format.number(value)}
+                missing={ts('notAvailable')}
                 numbersLabel={t('chart.numbers')}
               />
             </>
@@ -231,13 +231,13 @@ export function SupportFigures({ view, mayOpenList = false }: { view: SupportFig
               t('cost.one'),
               view.cost.supportMinor === null
                 ? t('cost.noCost', { month: monthName(view.month) })
-                : t('cost.oneDetail', { cost: money(view.cost.supportMinor), requests: view.total ?? 0 }),
-              view.cost.perRequestMinor === null ? null : money(view.cost.perRequestMinor),
+                : t('cost.oneDetail', { cost: aed(view.cost.supportMinor), requests: view.total ?? 0 }),
+              view.cost.perRequestMinor === null ? null : aed(view.cost.perRequestMinor),
             )}
             {line(
               t('cost.sold'),
               t('cost.soldDetail'),
-              view.cost.perHundredSoldMinor === null ? null : money(view.cost.perHundredSoldMinor),
+              view.cost.perHundredSoldMinor === null ? null : aed(view.cost.perHundredSoldMinor),
             )}
           </Card>
         )}

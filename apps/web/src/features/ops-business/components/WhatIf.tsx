@@ -135,13 +135,14 @@ export function WhatIf(props: WhatIfProps) {
                   : []),
               ]}
               format={money}
+              missing={t('notAvailable')}
               numbersLabel={t('whatIf.numbers')}
             />
           </Card>
           <Card contentClassName="flex flex-wrap items-center justify-between gap-3">
             <p className="font-bold">{sentence}</p>
-            <div className="flex flex-wrap items-center gap-3">
-              <output className="text-meta text-text-2">
+            <div className="flex flex-wrap items-center">
+              <output className="me-3 text-meta text-text-2 empty:me-0">
                 {props.saved ? t('whatIf.saved', { month: month(props.goalsMonth) }) : ''}
               </output>
               <PreviewConfirmCard

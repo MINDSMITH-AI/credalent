@@ -31,7 +31,10 @@ export function BusinessFrame({
   });
   return (
     <>
-      <PageHeader title={t(`tabs.${page}`)} description={t(`about.${page}`)} />
+      <PageHeader
+        title={t(`tabs.${page}`)}
+        description={t(page === 'pilot' && tabs.includes('home') ? 'about.pilotOver' : `about.${page}`)}
+      />
       <nav
         aria-label={t('title')}
         className="flex gap-1 border-b border-border max-md:overflow-x-auto max-md:scroll-fade-end md:flex-wrap print:hidden"

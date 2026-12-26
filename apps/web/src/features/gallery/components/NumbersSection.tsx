@@ -110,6 +110,7 @@ export function NumbersSection() {
           format={aed}
           selected={month}
           onSelect={setMonth}
+          missing={n.notAvailable}
           numbersLabel={n.showNumbers}
         />
       </State>

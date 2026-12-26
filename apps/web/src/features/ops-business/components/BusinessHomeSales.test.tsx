@@ -60,7 +60,7 @@ describe('My business', () => {
   it('shows the month, switches to the whole year and passes axe', async () => {
     const { container } = home(full(), { real: true });
     expect(screen.getByText('December so far. Only owners see profit and cash.')).toBeTruthy();
-    expect(screen.getByText('AED 178,400')).toBeTruthy();
+    expect(screen.getAllByText('178.4k').length).toBeGreaterThan(0);
     expect(screen.getByRole('link', { name: 'Open profit and cash' }).getAttribute('href')).toBe(
       '/ops/business/profit?real=1',
     );
@@ -98,8 +98,8 @@ describe('My business', () => {
 describe('Sales', () => {
   it('shows the figures, follows the picked month and passes axe', async () => {
     const { container } = show(<SalesClient view={salesView(december())} />);
-    expect(screen.getByText('AED 177,400')).toBeTruthy();
-    expect(screen.getByText('AED 2,128,800')).toBeTruthy();
+    expect(screen.getByText('177,400')).toBeTruthy();
+    expect(screen.getByText('2.13 M')).toBeTruthy();
     expect(screen.getByText('Projection')).toBeTruthy();
     expect(within(region('What people buy')).getByText('Extras')).toBeTruthy();
     expect(within(region('Where new sales came from')).getByText(/Plus members have no stored source/)).toBeTruthy();

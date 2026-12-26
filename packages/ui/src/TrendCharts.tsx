@@ -100,24 +100,33 @@ export type LineChartProps = {
   /** Two at most. A null value is a gap in the line, never 0. */
   series: { name: string; tone: 'action' | 'neutral'; dashed?: boolean; values: (number | null)[] }[];
   format: Format;
+  /** What a period with no value says ("Not yet available"). */
+  missing: string;
   /** With both, a person can pick a period; the page shows its figures. */
   selected?: string;
   onSelect?: (key: string) => void;
   /** The words of the control that opens the numbers as a table. */
   numbersLabel: string;
 };
-// shortcut: a gap reads as a dash because LineChart has no `missing` word; add the prop when the pages can pass it.
-const dash = '\u2014';
 const blank = '\u00A0';
 const tones = { action: 'text-action', neutral: 'text-text-2' };
 const markers = ['rounded-full', 'rounded-none'];
 
-export function LineChart({ label, periods, series, format, selected, onSelect, numbersLabel }: LineChartProps) {
+export function LineChart({
+  label,
+  periods,
+  series,
+  format,
+  missing,
+  selected,
+  onSelect,
+  numbersLabel,
+}: LineChartProps) {
   const name = useId();
   const pick = selected === undefined ? undefined : onSelect;
   const shown = ticks(series.flatMap(({ values }) => values.filter((v) => v !== null)));
   const { top } = scale(shown);
-  const say = (value: number | null | undefined) => (typeof value === 'number' ? format(value) : dash);
+  const say = (value: number | null | undefined) => (typeof value === 'number' ? format(value) : missing);
   // More than twelve labels do not fit: every nth, counted back from the latest.
   const every = Math.ceil(periods.length / 12);
   const x = (i: number) => ((i + 0.5) / periods.length) * 100;
@@ -388,7 +397,7 @@ export function Waterfall({ label, steps, format }: WaterfallProps) {
         {spans.map(({ key, label: name, value, kind, from, to }) => {
           const change = kind === 'change' && value !== 0;
           return (
-            <li key={key} className="flex min-w-22 flex-1 basis-0 flex-col">
+            <li key={key} className="flex min-w-18 flex-1 basis-0 flex-col">
               {/* 12 units above the 44-unit plot hold the figure of the tallest step. */}
               <span className="relative mt-12 block h-44">
                 <span

@@ -63,10 +63,10 @@ function companies(last: string, first: string, tiers: readonly Tier[]): StoryCo
   return COMPANY_NAMES.map((name, i) => {
     // The last four signed up 2, 5, 8 and 11 days ago and are on their 14 days of trial.
     const trialDay = i >= COMPANY_NAMES.length - 4 ? 2 + (COMPANY_NAMES.length - 1 - i) * 3 : null;
-    // The first fourteen open the year; the rest arrive across it.
+    // The first fourteen open the year; the rest arrive across it, the last of them six days ago.
     const startsOn =
       trialDay === null
-        ? addDays(first, i < 14 ? i * 2 : 30 + Math.floor(((i - 14) * (span - 36)) / 25))
+        ? addDays(first, i < 14 ? i * 2 : 30 + Math.floor(((i - 14) * (span - 36)) / 21))
         : addDays(last, -trialDay);
     const tier = i % 10 === 9 ? 2 : i % 3 === 0 ? 1 : 0;
     const seats = seatsFor(tierAt(tier), rng.int(3, tier === 0 ? 7 : 14));
@@ -77,10 +77,10 @@ function companies(last: string, first: string, tiers: readonly Tier[]): StoryCo
       const next = seatsFor(tierAt(to), wanted);
       if (to !== tier || next !== seats) events.push({ on: later(), tier: to, seats: next });
     };
-    if (room > 0 && i % 5 === 1) change(Math.min(tier + 1, 2), seats + rng.int(1, 4));
-    if (room > 0 && i % 9 === 3) change(Math.max(tier - 1, 0), Math.max(3, seats - 3));
     const left = room > 30 && i % 6 === 2;
-    if (left) events.push({ on: addDays(last, -rng.int(1, 25)), ends: true });
+    if (!left && room > 0 && i % 5 === 1) change(Math.min(tier + 1, 2), seats + rng.int(1, 4));
+    if (!left && room > 0 && i % 9 === 3) change(Math.max(tier - 1, 0), Math.max(3, seats - 3));
+    if (left) events.push({ on: later(), ends: true });
     // Every seventh has gone quiet.
     const quiet = left || i % 7 === 4;
     const activeOn = quiet ? [] : [0, 1, 2, 3, 4, 5, 6].filter((d) => d === 1 || rng.next() < 0.6);
@@ -201,6 +201,8 @@ function books(
     };
     const profit = sales - Object.values(costs).reduce((a, b) => a + b, 0);
     bank += profit;
+    // Some months reach their goals and some miss, so a person sees both.
+    const reach = i % 3 === 2 ? 0.98 : 1.05;
     return {
       month,
       costs,
@@ -211,7 +213,7 @@ function books(
         partner: Math.floor(marketing * 0.1),
       },
       goals: {
-        salesMinor: hundreds(sales * 1.05),
+        salesMinor: hundreds(sales * reach),
         profitMinor: hundreds(profit + Math.abs(profit) * 0.1),
         newCompanies: 3,
         lostCompanies: 1,

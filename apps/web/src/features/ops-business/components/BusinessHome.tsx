@@ -126,9 +126,10 @@ function Figures({ view, period, real }: Props) {
   const count = view.monthCount;
 
   const sales = year
-    ? y.sales && { value: aed(y.sales.value), detail: t('added', { count, month }) }
+    ? y.sales && { value: short(y.sales.value), unit: 'AED', detail: t('added', { count, month }) }
     : m.sales && {
-        value: aed(m.sales.value),
+        value: short(m.sales.value),
+        unit: 'AED',
         detail:
           m.sales.diff === null
             ? t('first', { month })
@@ -137,9 +138,14 @@ function Figures({ view, period, real }: Props) {
               : t('salesChange', { amount: signed(m.sales.diff, aed), percent: m.sales.percent, before, month }),
       };
   const profit = year
-    ? y.profit && { value: aed(y.profit.value), detail: t('profitMonths', { count: y.profit.months, month }) }
+    ? y.profit && {
+        value: short(y.profit.value),
+        unit: 'AED',
+        detail: t('profitMonths', { count: y.profit.months, month }),
+      }
     : m.profit && {
-        value: aed(m.profit.value),
+        value: short(m.profit.value),
+        unit: 'AED',
         detail:
           m.profit.diff === null
             ? t('soFar', { month })
@@ -182,6 +188,7 @@ function Figures({ view, period, real }: Props) {
         {...basis}
         label={t('sales')}
         value={sales?.value ?? null}
+        unit={sales?.unit}
         detail={sales?.detail}
         action={go('sales', t('openSales'))}
       />
@@ -190,6 +197,7 @@ function Figures({ view, period, real }: Props) {
           {...basis}
           label={t('profit')}
           value={profit?.value ?? null}
+          unit={profit?.unit}
           detail={profit?.detail}
           action={go('profit', t('openProfit'))}
         />
@@ -222,6 +230,7 @@ function Figures({ view, period, real }: Props) {
 
 function SalesAndCosts({ view, picked, onPick }: Props) {
   const t = useTranslations('ops.business.home.chart');
+  const tb = useTranslations('ops.business');
   const name = useMonthName();
   const { months, sales, costs } = view.chart;
   const title = t(costs ? 'title' : 'salesOnly');
@@ -249,6 +258,7 @@ function SalesAndCosts({ view, picked, onPick }: Props) {
               ...(costs ? [{ name: t('costs'), tone: 'neutral' as const, values: costs }] : []),
             ]}
             format={short}
+            missing={tb('notAvailable')}
             selected={months[at] as string}
             onSelect={onPick}
             numbersLabel={t('numbers')}
@@ -300,13 +310,16 @@ function Goals({ view, real }: Props) {
                   {actual !== null && (
                     <>
                       <Hbar
-                        rows={[{ label: t(key), value, text: '' }]}
+                        rows={[
+                          {
+                            label: t(key === 'lost' ? 'atMost' : 'of', { actual: show(actual), target: show(target) }),
+                            value,
+                            text: '',
+                          },
+                        ]}
                         max={max}
                         unavailableLabel={tb('notAvailable')}
                       />
-                      <p className="text-meta text-text-2">
-                        {t(key === 'lost' ? 'atMost' : 'of', { actual: show(actual), target: show(target) })}
-                      </p>
                     </>
                   )}
                 </li>
