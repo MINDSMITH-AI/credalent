@@ -21,15 +21,16 @@ function patch(bytes: Uint8Array, at: (header: DataView) => void) {
 }
 
 describe('openZip', () => {
+  // SAFETY: mutation check: images let through leftOutReason -> this test failed (a headshot became a CV)
   it('keeps the PDF and Word files, lists the others, and ignores system entries', async () => {
     const names = [...numbered(40), ...numbered(8, 'docx').map((n) => `sub/${n}`)];
     const picked = await open(
-      archive(named([...names, 'notes.txt', 'photo.png', 'inner.zip', '__MACOSX/._cv-sample-1.pdf', '.DS_Store'])),
+      archive(named([...names, 'notes.txt', 'photo.jpg', 'inner.zip', '__MACOSX/._cv-sample-1.pdf', '.DS_Store'])),
     );
     expect(picked.cvs).toHaveLength(48);
     expect(picked.cvs[47]?.name).toBe('cv-sample-7.docx');
     expect(await picked.cvs[0]?.text()).toBe('synthetic cv');
-    expect(picked.leftOut).toEqual(['notes.txt', 'photo.png', 'inner.zip'].map((name) => ({ name, reason: 'type' })));
+    expect(picked.leftOut).toEqual(['notes.txt', 'photo.jpg', 'inner.zip'].map((name) => ({ name, reason: 'type' })));
     expect(picked.error).toBeNull();
   });
 

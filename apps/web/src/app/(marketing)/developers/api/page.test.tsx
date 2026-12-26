@@ -23,7 +23,7 @@ describe('the API page', () => {
         answers.some((a) => a?.startsWith(String(status))),
         String(status),
       ).toBe(true);
-    expect(text).toContain('PDF or Word (.docx) file of up to 10 MB');
+    expect(text).toContain('PDF, Word (.docx), JPG or PNG file of up to 10 MB');
     expect((await axe.run(document.body, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 });

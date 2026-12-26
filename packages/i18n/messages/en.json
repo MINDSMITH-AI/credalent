@@ -536,12 +536,12 @@
         "notAccepted": "This file could not be accepted. Upload a different copy.",
         "signedOut": "Your CV was not uploaded. Choose it again after you sign in.",
         "tooBig": "This file is over 10 MB",
-        "wrongType": "Use a PDF or Word file"
+        "wrongType": "Use a PDF, Word, JPG or PNG file"
       },
       "optional": "Optional",
       "chooseFile": "Choose a file",
       "dropCv": "Drag your CV here, or",
-      "cvHint": "PDF or Word, up to 10 MB. Optional.",
+      "cvHint": "PDF, Word, JPG or PNG, up to 10 MB. Optional.",
       "removeFile": "Remove",
       "removeFileNamed": "Remove {name}",
       "work": "3. Your work",
@@ -1147,7 +1147,7 @@
       "get_ranking": "A job’s ranking, by its id from list_jobs, a page at a time: each assessed candidate’s rank, “N of 100 backed by evidence · up to M if claims hold”, the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. Give the cursor from the last page to see the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
       "get_candidate_evidence": "One candidate’s evidence for one job, by their id from get_ranking and the job’s id: each competency’s level against what the job needs, what it rests on with its source, what is only a claim, and the gaps to close by requesting evidence. Never their contact details or CV text.",
       "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed or not assessed yet, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
-      "add_cvs_from_chat": "ChatGPT only: add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF or Word, up to 10 MB each. Give the person’s reason for adding them, in their words and naming nobody. Ask if they have not said one. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same job, files and reason and the confirmationId. Each CV is then scanned before it is added. In Claude, use get_cv_upload_link instead.",
+      "add_cvs_from_chat": "ChatGPT only: add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF, Word, JPG or PNG, up to 10 MB each. Give the person’s reason for adding them, in their words and naming nobody. Ask if they have not said one. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same job, files and reason and the confirmationId. Each CV is then scanned before it is added. In Claude, use get_cv_upload_link instead.",
       "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job’s id. Call it without confirmationId to show the person the request: what it asks for, the message the candidate will read and the follow-ups. Nothing is sent. The preview ends with a link: give it to the person, because only they can confirm it, in Credalent. Credalent then emails the candidate a link to their own upload page. That link never comes to the chat.",
       "list_interviews_to_schedule": "The interviews of a job, by its id from list_jobs, that have no time yet, each with its id, the candidate and the round, and the members who can be picked as interviewer, each with their id. Use them for schedule_interview.",
       "schedule_interview": "Set the time, interviewer and optionally the Microsoft Teams, Google Meet or Zoom link of an interview that has no time yet, by its id from list_interviews_to_schedule. Give the time as an ISO date and time, and the person’s reason for scheduling it, in their words. Ask if they have not said one. Call it first without confirmationId to show the person the time in the workspace’s time zone and any clash. Nothing changes. When they confirm, call it again with the same input and the confirmationId. To keep a time that clashes, the person must say so: prepare it again with keepClash true. Nobody is contacted: send the invitation afterwards.",
@@ -1241,10 +1241,11 @@
       "preview": "Add {count, plural, one {# CV} other {# CVs}} ({types}) to {title}?",
       "pdf": "{count, number} PDF",
       "word": "{count, number} Word",
+      "photo": "{count, plural, one {# image} other {# images}}",
       "leftOut": "{count, plural, one {# file is} other {# files are}} left out: {limits}",
       "adding": "{count, plural, one {# CV is} other {# CVs are}} being added to {title}.",
       "notFetched": "{count, plural, one {# file} other {# files}} could not be fetched.",
-      "none": "None of these files can be added: PDF or Word, up to 10 MB.",
+      "none": "None of these files can be added: PDF, Word, JPG or PNG, up to 10 MB.",
       "noStorage": "CVs cannot be added from the chat here. Ask me for an upload link instead.",
       "reasonRequired": "Say why you are adding these CVs."
     },
@@ -6511,7 +6512,7 @@
     "upload": "Upload a file",
     "uploadCv": "Upload CV",
     "limits": {
-      "cv": "PDF or Word, up to 10 MB.",
+      "cv": "PDF, Word, JPG or PNG, up to 10 MB.",
       "evidence": "PDF, image or document, up to 20 MB.",
       "sheet": "Use a CSV or Excel file up to 2 MB.",
       "logo": "Use a PNG or SVG file up to 1 MB.",
@@ -6529,7 +6530,7 @@
     "title": "Add CVs",
     "close": "Close",
     "choose": "browse files",
-    "limits": "PDF or Word, or a zip of them · 10 MB per file · Up to {max, number} CVs",
+    "limits": "PDF, Word, JPG or PNG, or a zip of PDF and Word files · 10 MB per file · Up to {max, number} CVs",
     "source": "Application source",
     "sources": {
       "linkedin": "LinkedIn",
@@ -6634,7 +6635,7 @@
       "dropHint": "Up to 10 MB each.",
       "subtitle": "Add CVs here, or let candidates apply through the job link. All of them end in the same inbox.",
       "wayDrop": "Drop CVs",
-      "wayDropHint": "PDF or Word, or a zip or folder of them, up to 1,000 at once.",
+      "wayDropHint": "PDF, Word, JPG or PNG, or a zip or folder of PDF and Word files, up to 1,000 at once.",
       "waySheet": "Import an export",
       "chooseFile": "Choose a file",
       "agent": {
@@ -10233,7 +10234,7 @@
     "metaTitle": "Add CVs",
     "title": "Add CVs to {title}",
     "unavailableTitle": "Add CVs",
-    "intro": "PDF or Word, up to 200 per save. The CVs go straight to Credalent, never through the chat. This link works once.",
+    "intro": "PDF, Word, JPG or PNG, up to 200 per save. The CVs go straight to Credalent, never through the chat. This link works once.",
     "unavailable": "This upload link has expired or is not yours. Ask the assistant for a new one.",
     "added": "{count, plural, one {# CV added to {title}.} other {# CVs added to {title}.}} Credalent reads each CV. To rank them, choose Assess fully in Credalent.",
     "loading": "Opening the upload link",
@@ -10986,6 +10987,7 @@
     "intro": "Two checks in one: can hiring software read your CV, and which words of a job does it use? Free for one job at a time.",
     "yourCv": "Your CV",
     "upload": "Upload CV",
+    "limits": "PDF or Word, up to 10 MB.",
     "remove": "Remove",
     "removeNamed": "Remove {name}",
     "run": "Run the check",
@@ -11374,7 +11376,7 @@
     },
     "limits": {
       "title": "Limits",
-      "body": "A PDF or Word (.docx) file of up to 10 MB, one file a request. Send its length (Content-Length): without it, a file over the limit may see the connection close instead of the 413. Each job takes up to 100 automatic CVs a day. The file is scanned before it is added, and nobody is assessed or contacted automatically."
+      "body": "A PDF, Word (.docx), JPG or PNG file of up to 10 MB, one file a request. Send its length (Content-Length): without it, a file over the limit may see the connection close instead of the 413. Each job takes up to 100 automatic CVs a day. The file is scanned before it is added, and nobody is assessed or contacted automatically."
     },
     "answers": {
       "title": "Answers",
@@ -11386,7 +11388,7 @@
       "405": "405: any method other than POST. Nothing can be read.",
       "409": "409: the API channel is off for the job, the job is closed, or this Idempotency-Key was used for a different file.",
       "413": "413: the file is over 10 MB.",
-      "415": "415: not a PDF or Word file.",
+      "415": "415: not a PDF, Word, JPG or PNG file.",
       "422": "422: no Idempotency-Key, no file, an empty file, or a file that fails its check.",
       "429": "429: the job’s daily limit is reached, or too many requests arrived at once. Wait the seconds in Retry-After and send it again.",
       "500": "500 or 503: something failed on our side. Send it again later with the same Idempotency-Key."

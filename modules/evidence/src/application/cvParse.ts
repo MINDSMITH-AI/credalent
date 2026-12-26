@@ -63,7 +63,8 @@ export class DocumentIntelligenceUnavailable extends Error {
 /** Azure AI Document Intelligence's layout model; the adapter zod-checks every answer. */
 export type DocumentIntelligencePort = {
   /** Throws DocumentUnreadable or DocumentIntelligenceUnavailable. */
-  analyze(data: Buffer, contentType: string): Promise<CvLayout>;
+  /** `photoOfPage`: an image is a photo of a CV, so its font colours are asked for too, at the add-on's price. */
+  analyze(data: Buffer, contentType: string, photoOfPage?: boolean): Promise<CvLayout>;
 };
 
 /** Raise the number when a reader or `CvLayout` changes: a file read before then is read again. */
@@ -597,7 +598,7 @@ export async function parseCv(
   annotateSpan({ 'credalent.evidence.cv_reader': kept ? 'kept' : free ? 'local' : 'azure' });
   let layout: CvLayout;
   try {
-    layout = free ?? (await documentIntelligence.analyze(file.data, file.contentType));
+    layout = free ?? (await documentIntelligence.analyze(file.data, file.contentType, true));
   } catch (error) {
     if (error instanceof DocumentUnreadable) return end('unreadable');
     throw error;
@@ -650,7 +651,7 @@ export async function parseCv(
     return steps.write(async (tx) => {
       if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
       parseOutcome('ok');
-      await queueLinks(tx, hiddenText(layout));
+      await queueLinks(tx, hiddenText(layout, true));
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     });
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
@@ -687,7 +688,7 @@ export async function parseCv(
     sourceId,
     synthetic: source.synthetic,
   }));
-  const hidden = hiddenText(layout);
+  const hidden = hiddenText(layout, true);
   const notes = mergeNotes(instructions, hidden).map((n): SourceNote => ({
     ...base,
     id: newId(),

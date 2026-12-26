@@ -25,7 +25,7 @@ vi.mock('@/features/files', () => ({ uploadFile: vi.fn() }));
 const MB = 1024 * 1024;
 const pdf = (n: number, size = 1024) =>
   new File([new Uint8Array(size)], `cv-sample-${n}.pdf`, { type: 'application/pdf' });
-const png = new File([new Uint8Array(10)], 'photo-sample.png', { type: 'image/png' });
+const gif = new File([new Uint8Array(10)], 'photo-sample.gif', { type: 'image/gif' });
 const idOf = (name: string) => `0190d4a2-0000-7000-8000-${name.replace(/\D/g, '').padStart(12, '0')}`;
 
 /** Settles every file at once: clean, unless the limits refuse it, as the real uploadFile does first. */
@@ -90,12 +90,12 @@ describe('Scenario Outline: Several files at once, each validated', () => {
 
   it('6 CVs and 1 image: 6 ready, the image refused with its reason, in pick order', async () => {
     const { result } = setup();
-    await pick(result, [pdf(1), pdf(2), pdf(3), png, pdf(4), pdf(5), pdf(6)]);
+    await pick(result, [pdf(1), pdf(2), pdf(3), gif, pdf(4), pdf(5), pdf(6)]);
     expect(lines(result)).toEqual([
       ['cv-sample-1.pdf', 'done'],
       ['cv-sample-2.pdf', 'done'],
       ['cv-sample-3.pdf', 'done'],
-      ['photo-sample.png', 'limits.cv'],
+      ['photo-sample.gif', 'limits.cv'],
       ['cv-sample-4.pdf', 'done'],
       ['cv-sample-5.pdf', 'done'],
       ['cv-sample-6.pdf', 'done'],
@@ -237,14 +237,14 @@ describe('Scenario: After adding, go to the ranking', () => {
       ],
     }));
     const { result } = setup(addApplicants);
-    await pick(result, [pdf(1), png, pdf(2)]);
+    await pick(result, [pdf(1), gif, pdf(2)]);
     expect(result.current.rankingHref).toBeNull();
     act(() => result.current.onSourceChange('linkedin'));
     act(() => result.current.onConfirmedChange(true));
     await act(async () => result.current.onSubmit());
     expect(lines(result)).toEqual([
       ['cv-sample-1.pdf', 'created'],
-      ['photo-sample.png', 'limits.cv'],
+      ['photo-sample.gif', 'limits.cv'],
       ['cv-sample-2.pdf', 'sourceAdded'],
     ]);
     expect(result.current.rankingHref).toBe(`/app/jobs/${JOB}/candidates`);
@@ -574,7 +574,7 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
       result.current.onSelectFolder(
         Promise.resolve([
           { file: pdf(1), path: 'cvs/a/cv-sample-1.pdf' },
-          { file: png, path: 'cvs/photo-sample.png' },
+          { file: new File(['x'], 'photo-sample.png'), path: 'cvs/photo-sample.png' },
           { file: new File(['x'], '.DS_Store'), path: 'cvs/.DS_Store' },
         ]),
       ),

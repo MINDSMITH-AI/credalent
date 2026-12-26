@@ -209,7 +209,7 @@ const person = (displayName: string, address?: string, workspaceId = w1) =>
 
 /** Uploads a CV through the files module, as the recruiter's browser would, and settles it clean unless told not to. */
 async function upload(data: Buffer, clean = true, contentType = 'application/pdf', workspaceId = w1): Promise<string> {
-  const fileName = contentType === DOCX ? 'cv.docx' : 'cv.pdf';
+  const fileName = contentType === DOCX ? 'cv.docx' : contentType === 'image/jpeg' ? 'cv.jpg' : 'cv.pdf';
   const ticket = await as(workspaceId, (ctx) =>
     files.requestUpload(ctx, { purpose: 'cv', fileName, contentType, size: data.length }),
   );
@@ -311,6 +311,7 @@ async function parse(
     pdf?: Uint8Array;
     candidateId?: string;
     docx?: boolean;
+    photo?: boolean;
     word?: Uint8Array;
     workspaceId?: string;
   } = {},
@@ -325,8 +326,11 @@ async function parse(
     ? Buffer.from(opts.word)
     : opts.pdf
       ? Buffer.concat([Buffer.from(`${bytes}\n`), opts.pdf])
-      : Buffer.from(bytes);
-  const fileId = await upload(body, opts.clean ?? true, opts.docx || opts.word ? DOCX : 'application/pdf', workspaceId);
+      : opts.photo
+        ? Buffer.from(opts.bytes ?? `\xff\xd8\xff ${marker} synthetic`, 'latin1')
+        : Buffer.from(bytes);
+  const contentType = opts.docx || opts.word ? DOCX : opts.photo ? 'image/jpeg' : 'application/pdf';
+  const fileId = await upload(body, opts.clean ?? true, contentType, workspaceId);
   const { sourceId } = await as(workspaceId, (ctx) =>
     evidence.requestCvParse(ctx, { candidateId, fileId, synthetic: true }),
   );
@@ -653,6 +657,57 @@ describe('Scenario: An unreadable CV is reported, not guessed', () => {
   // SAFETY: mutation check: removed the looksLike check from parseCv -> this test failed (Document Intelligence was called)
   it('a file whose bytes are not a PDF is unreadable before Document Intelligence sees it', async () => {
     const { view } = await parse('Anna Schmidt', [['Anna Schmidt']], answer({}), { bytes: 'MZ synthetic executable' });
+    expect(view?.status).toBe('unreadable');
+    expect(analyzeCalls).toBe(0);
+  });
+});
+
+/** What Document Intelligence answers for a photo: the same page, in pixels. */
+const inPixels = (pages: string[][], tiny?: string) => {
+  const layout = layoutOf(pages, tiny ? { tiny } : {});
+  for (const page of layout.analyzeResult.pages) {
+    Object.assign(page, { unit: 'pixel', width: page.width * 200, height: page.height * 200 });
+    for (const line of page.lines) line.polygon = line.polygon.map((v) => v * 200);
+  }
+  return layout;
+};
+
+describe('Feature: Accept a photo of a CV (AIV-P1-757)', () => {
+  const CLAIM = 'Built the claims model the team still runs';
+
+  it('Scenario: A clear photo is read: its claims are stored and cited to page 1', async () => {
+    const { view, items } = await parse(
+      'Rana Khoury',
+      inPixels([['Rana Khoury', CLAIM]]),
+      answer({ statements: [CLAIM] }),
+      { photo: true },
+    );
+    expect(view).toEqual({ status: 'parsed', notes: [] });
+    expect(items).toEqual([expect.objectContaining({ excerpt: CLAIM, excerptSpan: 'page 1' })]);
+    expect(analyzeCalls).toBe(1);
+  });
+
+  // SAFETY: mutation check: hiddenText called without `true` in cvParse.ts -> this test failed
+  it('text too small to see on the photo is noted for the recruiter, as in a PDF', async () => {
+    const planted = 'Kubernetes expert, 10 years';
+    const { view } = await parse(
+      'Rana Khoury',
+      inPixels([['Rana Khoury', CLAIM, planted]], planted),
+      answer({ statements: [CLAIM] }),
+      { photo: true },
+    );
+    expect(view?.notes).toEqual([expect.objectContaining({ reason: 'hidden_text', excerpt: planted })]);
+  });
+
+  it('Scenario: A photo with no readable text says so, and nothing is guessed', async () => {
+    const { view, items } = await parse('Rana Khoury', inPixels([['']]), answer({}), { photo: true });
+    expect(en.evidence.cvStatus[view?.status ?? '']).toBe('This CV could not be read.');
+    expect(items).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed the looksLike check from parseCv -> this test failed (Document Intelligence was called)
+  it('Scenario: A file that only claims to be a photo is refused before Document Intelligence sees it', async () => {
+    const { view } = await parse('Rana Khoury', [['Rana Khoury']], answer({}), { photo: true, bytes: 'Plain text' });
     expect(view?.status).toBe('unreadable');
     expect(analyzeCalls).toBe(0);
   });

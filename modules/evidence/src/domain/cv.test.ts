@@ -83,6 +83,12 @@ describe('page citations', () => {
   });
 });
 
+const pixelLine = (content: string, offset: number, high: number) => ({
+  content,
+  polygon: [0, 100, 500, 100, 500, 100 + high, 0, 100 + high],
+  spans: [{ offset, length: content.length }],
+});
+
 describe('hidden text from the layout', () => {
   // SAFETY: mutation check: removed the near-background colour check from the hidden-text function -> white-text fixture test failed
   it('flags white text on a reported white background, quoting the line', () => {
@@ -97,6 +103,19 @@ describe('hidden text from the layout', () => {
       small: 'Kubernetes expert, 10 years',
     });
     expect(hiddenText(layout).map((f) => f.excerpt)).toEqual(['Kubernetes expert, 10 years']);
+  });
+
+  it('flags text under 4 pt on a photo of a page, whose size comes in pixels (AIV-P1-757)', () => {
+    // 1654 pixels across A4: 4 pt is 11 pixels.
+    const lines = [pixelLine('Maria Santos', 0, 30), pixelLine('Kubernetes expert, 10 years', 13, 8)];
+    const photo = {
+      content: 'Maria Santos\nKubernetes expert, 10 years',
+      pages: [{ pageNumber: 1, unit: 'pixel', width: 1654, height: 2339, spans: [{ offset: 0, length: 40 }], lines }],
+      styles: [],
+    };
+    expect(hiddenText(photo, true).map((f) => f.excerpt)).toEqual(['Kubernetes expert, 10 years']);
+    // Any other picture has no known size.
+    expect(hiddenText(photo)).toEqual([]);
   });
 
   it('leaves black 11 pt text alone', () => {
@@ -569,6 +588,10 @@ describe('file type', () => {
   it('checks the magic bytes against the content type', () => {
     expect(looksLike('application/pdf', bytes('%PDF-1.7'))).toBe(true);
     expect(looksLike('application/pdf', bytes('MZ\x90\x00'))).toBe(false);
+    expect(looksLike('image/jpeg', Buffer.from('\xff\xd8\xff\xe0', 'latin1'))).toBe(true);
+    expect(looksLike('image/png', Buffer.from('\x89PNG\r\n', 'latin1'))).toBe(true);
+    expect(looksLike('image/jpeg', bytes('Sara Al Qahtani'))).toBe(false);
+    expect(looksLike('image/gif', bytes('GIF89a'))).toBe(false);
     expect(
       looksLike('application/vnd.openxmlformats-officedocument.wordprocessingml.document', bytes('PK\x03\x04rest')),
     ).toBe(true);

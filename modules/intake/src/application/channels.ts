@@ -314,7 +314,7 @@ export function channelUseCases(ports: ChannelPorts) {
         acceptedAt: null,
         sourceId: null,
       };
-      const readable = classifyAttachment(fileName, data);
+      const readable = classifyAttachment(fileName, data, channel);
       // SAFETY: mutation check: stored every attachment unclassified -> channel-arrivals.test.ts "unusable" failed
       if (typeof readable === 'string') {
         if (answersSender) throw new IntakeError(readable);

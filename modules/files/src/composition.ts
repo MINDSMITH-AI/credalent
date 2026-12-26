@@ -150,7 +150,7 @@ export function createApplyUploads(config: { db: Db; blobs: BlobStore; malwareSc
 /**
  * The worker's fetch of a CV link from an imported sheet (AIV-P1-103): the SSRF-guarded GET, then the file stored as a
  * pending `cv` in quarantine for Defender's scan (settled at once where scanning is off, dev only), as if `uploadedBy`
- * had uploaded it. The file id, or null when the link was refused, unreadable, or not a PDF or Word file within the CV
+ * had uploaded it. The file id, or null when the link was refused, unreadable, or not a PDF, Word, JPG or PNG file within the CV
  * limits. `resolve` is for tests only.
  */
 export function createCvLinkFetcher(config: {

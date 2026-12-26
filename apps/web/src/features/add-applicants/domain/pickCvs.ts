@@ -34,11 +34,13 @@ export const isSystemEntry = (path: string) =>
   path.split('/').some((part) => part === '__MACOSX' || part.startsWith('.') || part.startsWith('~$')) ||
   /^(thumbs\.db|desktop\.ini)$/i.test(baseName(path));
 
-/** Why a file of a zip or folder is not a CV to upload, or null when it is one. */
+/**
+ * Why a file of a zip or folder is not a CV to upload, or null when it is one. An image counts only when picked by itself
+ * (AIV-P1-757): an export's images are headshots, ID scans and certificates.
+ */
 export function leftOutReason(name: string, size: number): LeftOutReason | null {
-  const { extensions, maxBytes } = UPLOAD_LIMITS.cv;
-  if (!extensions.some((e) => name.toLowerCase().endsWith(`.${e}`))) return 'type';
-  return size > maxBytes ? 'size' : null;
+  if (!/\.(?:pdf|docx)$/i.test(name)) return 'type';
+  return size > UPLOAD_LIMITS.cv.maxBytes ? 'size' : null;
 }
 
 export type Picked = { cvs: File[]; leftOut: LeftOut[]; error: PickError | null };
