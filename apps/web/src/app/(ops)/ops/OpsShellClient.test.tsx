@@ -121,12 +121,11 @@ describe('The console shell', () => {
   });
 
   // SAFETY: mutation check: removed the operator identity block in AppShell -> this test failed
-  it('shows only the signed-in operator, above Sign out, with the metadata-only reminder', () => {
+  it('shows only the signed-in operator, above Sign out', () => {
     show();
     const text = nav().textContent ?? '';
     expect(text).toContain('Pia Platform');
     expect(text).toContain('pia.platform@example.com');
-    expect(text).toContain('Platform metadata only. Candidate data never appears here.');
     expect(text.indexOf('pia.platform@example.com')).toBeLessThan(text.indexOf('Sign out'));
   });
 

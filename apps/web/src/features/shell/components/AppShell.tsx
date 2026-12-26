@@ -47,8 +47,6 @@ export type OperatorFrame = {
   activeId: string | undefined;
   /** The signed-in operator's own name and email only: the list of operators is never shown (ADR-012 point 1). */
   who: { name: string; email: string; initials: string };
-  /** The standing reminder that the console holds platform metadata only (ADR-012 point 7). */
-  notice: string;
 };
 
 export type AppShellProps = {
@@ -478,15 +476,12 @@ export function AppShell({
         )}
         <div className="mt-auto border-t border-border pt-3">
           {operator && (
-            <div className="mb-3 flex flex-col gap-3">
-              <p className="px-3 text-meta text-text-2">{operator.notice}</p>
-              <p className="flex min-w-0 flex-col rounded-control bg-surface-subtle p-3">
-                <span className="truncate text-body font-bold text-text">{operator.who.name}</span>
-                <span className="truncate text-meta text-text-2" title={operator.who.email}>
-                  {operator.who.email}
-                </span>
-              </p>
-            </div>
+            <p className="mb-3 flex min-w-0 flex-col rounded-control bg-surface-subtle p-3">
+              <span className="truncate text-body font-bold text-text">{operator.who.name}</span>
+              <span className="truncate text-meta text-text-2" title={operator.who.email}>
+                {operator.who.email}
+              </span>
+            </p>
           )}
           {foot.map((screen) => {
             const { id, path } = screen;

@@ -7,7 +7,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 ## Principles
 
 - **Ink does the work.** The highlighter (`--hl`) is not used anywhere in the console: it marks cited evidence, and the console shows none.
-- **Platform metadata only.** No page shows a candidate, a member's name or contact, a score or rubric content (ADR-012 point 7). The shell says so on every page.
+- **Platform metadata only.** No page shows a candidate, a member's name or contact, a score or rubric content (ADR-012 point 7).
 - **Every number states its basis** with the shared `ValueBasis` marker (Observed, or Not yet available, never an invented 0).
 - **Status always travels with an icon and a word** (`StatusBadge`): Active (ok), Waiting for approval (info), Suspended (warn), Not approved (err).
 - **Every change is previewed.** Operator actions open the shared preview-confirm card, with a reason of at least 10 characters where the action needs one. Every change is audited (ADR-012 point 8).
@@ -20,7 +20,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
   - Wordmark "Credalent operations" in `font-display text-section`, and under it the **"Operator" tag**: ink (`bg-action text-on-action`, `rounded-tag`), a shield icon and the word, so no page reads as the recruiter app.
   - Section list in the groups the operator artboards draw (`A-Notify.dc.html`, AIV-P2-221), each a `text-eyebrow` heading that names its list: Platform (Overview, Audit log), Customers (Workspaces, Approvals), Messages (Support with its open count, Notifications), Trust (Moderation), Quality (Master data, Scoring quality), Subscription (Plans, Feature master; only while the pilot is off). One icon per section (`size-4.5`, `currentColor`). The current section is `aria-current="page"`: `bg-brand-subtle text-brand-text font-bold`. Targets `h-11`.
   - A page that is not built is not listed, and a group with no page this operator's role may open is left out, heading included. The page's own ticket adds it to its group (`OPS_NAV_GROUPS` in `features/ops/domain/ops.ts`).
-  - **Foot:** the line "Platform metadata only. Candidate data never appears here." with a lock icon; the **identity slot** on `bg-surface-subtle` (initials disc in `bg-action`, the signed-in operator's own name and email; never a list of operators, ADR-012 point 1); then "Sign out" and the icon-only theme switch (`Button variant="ghost" size="iconOnly"`) ("Switch to dark theme" / "Switch to light theme" as its accessible name).
+  - **Foot:** the **identity slot** on `bg-surface-subtle` (initials disc in `bg-action`, the signed-in operator's own name and email; never a list of operators, ADR-012 point 1); then "Sign out" and the icon-only theme switch (`Button variant="ghost" size="iconOnly"`) ("Switch to dark theme" / "Switch to light theme" as its accessible name).
 - **Main:** full width beside the sidebar, the shared gutter `px-[clamp(1rem,3vw,2rem)]` (16 px on a phone, 32 px from about 1070 px up, as the recruiter app, AIV-P1-309), `pt-8 pb-14`; skip link to `#content`.
 
 ## Page header (`features/shell/components/PageHeader.tsx`)

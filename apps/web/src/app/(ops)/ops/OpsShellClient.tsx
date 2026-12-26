@@ -72,7 +72,6 @@ export function OpsShellClient({
         })).filter((group) => group.items.length > 0),
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         who: { ...operator, initials: initials(operator.name) || '·' },
-        notice: t('metadataOnly'),
       }}
     >
       {children}
