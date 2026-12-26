@@ -1,5 +1,5 @@
 // The steps JoinPage frames (AIV-P2-217, R-Join); the page's deviations are listed in JoinPage.tsx.
-import { ArrowRightIcon, Button, buttonClassName, Field, Input } from '@credalent/ui';
+import { ArrowRightIcon, Button, buttonClassName, Card, Field, Input } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -87,10 +87,10 @@ export function FirstSteps({ steps }: FirstStepsProps) {
   return (
     <ol className="flex flex-col gap-2.5">
       {steps.map(({ href, title, hint }, i) => (
-        <li key={href}>
+        <Card as="li" flush key={href}>
           <Link
             href={href as Route}
-            className="flex min-h-11 items-center gap-3.5 rounded-card border border-border bg-surface px-4.5 py-4 text-text no-underline shadow-1 transition-colors duration-motion ease-case hover:bg-surface-subtle motion-reduce:transition-none"
+            className="flex min-h-11 items-center gap-3.5 px-4.5 py-4 text-text no-underline transition-colors duration-motion ease-case hover:bg-surface-subtle motion-reduce:transition-none"
           >
             <span
               aria-hidden="true"
@@ -104,7 +104,7 @@ export function FirstSteps({ steps }: FirstStepsProps) {
             </span>
             <ArrowRightIcon className="size-4.5 flex-none" />
           </Link>
-        </li>
+        </Card>
       ))}
     </ol>
   );
