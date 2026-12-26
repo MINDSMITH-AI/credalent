@@ -997,13 +997,22 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
       action: 'workspace.plan_changed',
       after: { subscriptionTotalMinor: 414_750, subscriptionCurrency: 'AED' },
     };
+    const month = { ...entry('e6', PIA), action: 'business.month_saved', note: 'AED 90,000 of costs' };
+    // AIV-P2-222: the decision day is set in the pilot and holds no price.
+    const decision = {
+      ...entry('e7', PIA),
+      action: 'business.decision_day_set',
+      note: 'Agreed with the board',
+      after: { decisionOn: '2027-01-15' },
+    };
     listPlatformEntries.mockResolvedValue({
-      entries: [priced, entry('e2', PIA), started, rate, changed],
+      entries: [priced, entry('e2', PIA), decision, started, rate, changed, month],
       nextCursor: null,
     });
     pilot.on = true;
-    const [billing, other, ...rest] = (await listPlatformAudit({})).rows;
-    expect(rest).toHaveLength(3);
+    const [billing, other, day, ...rest] = (await listPlatformAudit({})).rows;
+    expect(day).toMatchObject({ note: decision.note, after: decision.after });
+    expect(rest).toHaveLength(4);
     for (const row of rest) expect(row).toMatchObject({ note: null, before: null, after: null, withheld: true });
     expect(billing).toMatchObject({
       action: 'plan.put_on_sale',

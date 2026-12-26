@@ -85,7 +85,6 @@ export function howPeopleComeView(book: Book) {
     return {
       id,
       visits: total(from.map((row) => row.visits)),
-      signUps: total(from.map((row) => row.signUps)),
       customers,
       spentMinor,
       perCustomerMinor: spentMinor !== null && customers ? Math.round(spentMinor / customers) : null,

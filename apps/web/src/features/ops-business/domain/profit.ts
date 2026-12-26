@@ -9,9 +9,7 @@ export type SafeFor = { kind: 'months'; months: number } | { kind: 'growing' };
 export function profitView(book: Book) {
   const month = monthOf(book.today);
   const first = firstSale(book);
-  // Before the first sale there is nothing to take costs from, so there is no profit figure either.
   const soldIn = (m: string) => first !== null && m >= first;
-  const profitIn = (m: string) => (soldIn(m) ? profitOf(book, m) : null);
 
   const costs = book.months.find((m) => m.month === month)?.costs ?? null;
   const totalMinor = costsOf(book, month);
@@ -19,11 +17,11 @@ export function profitView(book: Book) {
   const salesMinor = soldIn(month) ? [...paying.values()].reduce((total, n) => total + n, 0) : null;
   const per100 = (minor: number) => (salesMinor ? Math.round((minor / salesMinor) * 100) : null);
 
-  const profitMinor = profitIn(month);
+  const profitMinor = profitOf(book, month);
   const directMinor = costs ? DIRECT_COSTS.reduce((total, key) => total + costs[key], 0) : null;
   const leftMinor = salesMinor !== null && directMinor !== null ? salesMinor - directMinor : null;
   const previousMonth = addMonths(month, -1);
-  const previousMinor = profitIn(previousMonth);
+  const previousMinor = profitOf(book, previousMonth);
   // The newest balance typed, up to this month.
   const bank = book.months.findLast((m) => m.month <= month && m.bankMinor !== null);
 
@@ -47,7 +45,7 @@ export function profitView(book: Book) {
 
   const history = monthsTo(month, 12)
     .filter(soldIn)
-    .map((m) => ({ month: m, profitMinor: profitIn(m) }));
+    .map((m) => ({ month: m, profitMinor: profitOf(book, m) }));
 
   return {
     month,

@@ -4951,6 +4951,7 @@
           "soFar": "{month} so far",
           "salesChange": "{month} so far: {amount} ({percent, number, ::sign-except-zero}%) on the full month of {before}",
           "profitChange": "{month} so far: {amount} on the full month of {before}",
+          "customersFirst": "{companies, plural, one {# company} other {# companies}}, {plus, plural, one {# Plus member} other {# Plus members}}. {month} is the first month with sales.",
           "customersDetail": "{companies, plural, one {# company} other {# companies}}, {plus, plural, one {# Plus member} other {# Plus members}}. {month} so far: {diff} on {before}",
           "keptDetail": "of each AED 100 from last month",
           "keptChange": "of each AED 100 from last month. {month} so far: {diff} on {before}",
@@ -5152,7 +5153,7 @@
           "goals": "Goals",
           "goalsHelp": "Enter all four, or leave all empty.",
           "reason": "Reason for this change",
-          "reasonHelp": "At least 10 characters. It goes in the audit log, without the amounts.",
+          "reasonHelp": "At least 10 characters. It goes in the audit log, which others on the team read, so write no amounts here.",
           "fields": {
             "costs": {
               "aiCloud": "AI and cloud",
@@ -5281,7 +5282,6 @@
         "whereTitle": "Where they come from",
         "from": "From",
         "visits": "Visits",
-        "signUps": "Accounts and trials",
         "newCustomers": "New paying companies",
         "spent": "We spent",
         "perCustomer": "For each new company",
@@ -5295,7 +5295,6 @@
         "spentTotal": "{amount} spent this month.",
         "noVisits": "No visits are counted for this month yet.",
         "noSpend": "No marketing spend is entered for {month}.",
-        "signUpNote": "A sign-up keeps a source only when its own request carries one, so most are under Partners and others.",
         "unknown": "{count, plural, one {# new paying company has} other {# new paying companies have}} no source recorded.",
         "dearest": "{source} costs the most for each new company.",
         "trialsRunning": "Trials running now",
@@ -5341,6 +5340,7 @@
         "loss": "You make no profit in {month}.",
         "useAsGoals": "Use as goals",
         "previewTitle": "Preview: goals for {month}",
+        "replaces": "This replaces the goals already saved for {month}.",
         "goal": {
           "sales": "Sales",
           "profit": "Profit",

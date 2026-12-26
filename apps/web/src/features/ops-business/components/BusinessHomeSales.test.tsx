@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { BusinessHomeClient } from '@/app/(ops)/ops/business/BusinessHomeClient.tsx';
+import { BusinessHomeClient } from '@/app/(ops)/ops/business/(home)/BusinessHomeClient.tsx';
 import { SalesClient } from '@/app/(ops)/ops/business/sales/SalesClient.tsx';
 import type { Book } from '../domain/book.ts';
 import { businessHomeView } from '../domain/businessHome.ts';

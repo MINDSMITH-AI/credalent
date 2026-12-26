@@ -165,6 +165,7 @@ export function WhatIf(props: WhatIfProps) {
               >
                 {goals && (
                   <div className="flex flex-col gap-3">
+                    {view.hasGoals && <p>{t('whatIf.replaces', { month: month(props.goalsMonth) })}</p>}
                     <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
                       <dt>{t('whatIf.goal.sales')}</dt>
                       <dd className="text-end font-bold tabular-nums">{exact(goals.salesMinor)}</dd>

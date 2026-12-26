@@ -954,8 +954,9 @@ export type PlatformAuditRow = PlatformEntry & { operatorName: string | null; wi
 const OPERATOR_SCAN_PAGES = 10;
 
 // A billing entry holds prices, in its values and in the operator's reason. The pilot shows neither (ADR-023 point 1), so
-// the console then says who did what and when and keeps the rest back; the log itself is untouched.
-const BILLING_ENTRY = /^(plan|subscription|vat|business)\.|^workspace\.plan_changed$/;
+// the console then says who did what and when and keeps the rest back; the log itself is untouched. The decision day
+// (`business.decision_day_set`) is set in the pilot and holds no price, so it is shown whole.
+const BILLING_ENTRY = /^(plan|subscription|vat)\.|^(workspace\.plan_changed|business\.month_saved)$/;
 
 /**
  * One page of the platform audit log (AIV-P2-054, ADR-012 point 8), newest first, with each operator's display name by

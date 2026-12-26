@@ -107,8 +107,11 @@ export const costsOf = (book: Book, month: string): number | null => {
   const costs = book.months.find((m) => m.month === month)?.costs;
   return costs ? sum(Object.values(costs)) : null;
 };
-/** Sales less costs; null when the month has no costs, never sales alone. */
+/** Sales less costs; null when the month has no costs, never sales alone, and before the first sale. */
 export const profitOf = (book: Book, month: string): number | null => {
   const costs = costsOf(book, month);
-  return costs === null ? null : sum(payingOn(book, closingDay(month, book.today)).values()) - costs;
+  const first = firstSale(book);
+  return costs === null || first === null || month < first
+    ? null
+    : sum(payingOn(book, closingDay(month, book.today)).values()) - costs;
 };

@@ -77,6 +77,8 @@ export function whatIfView(book: Book) {
     salesMinor: [...payingOn(book, book.today).values()].reduce((a, b) => a + b, 0),
     costsMinor: costs?.value ?? null,
     costsMonth: costs?.month ?? null,
+    /** Whether next month already has goals, which "Use as goals" would replace. */
+    hasGoals: book.months.some((m) => m.month === addMonths(month, 1) && m.goals !== null),
     bankMinor: bank?.value ?? null,
     defaults,
     ranges,

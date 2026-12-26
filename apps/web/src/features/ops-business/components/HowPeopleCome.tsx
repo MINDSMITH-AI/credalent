@@ -4,7 +4,8 @@
 // and no "Most are lost at the first step" line (no rule yet); "Applied for a job", "Saw Plus" and "Stopped at the card
 // page" read "Not yet available"; "Used it in week one" is known only while every company of the month is in its first
 // week; "New customers" counts paying companies, as a Plus member has no source; the advice under the table is left to
-// naming the dearest source. The table of sources has five rows, so it has no pager.
+// naming the dearest source. Accounts and trials are not shown by source: a sign-up comes back from the sign-in pages
+// without the source its visit had. The table of sources has five rows, so it has no pager.
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, DataTable, ValueBasis, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
@@ -56,10 +57,7 @@ function sourceColumns(
   return [
     { id: 'from', header: t('people.from'), cell: (r) => <b>{t(`people.sources.${r.id}`)}</b> },
     ...(sources.showVisits
-      ? [
-          { id: 'visits', header: t('people.visits'), numeric: true, cell: (r: Row) => number(r.visits) },
-          { id: 'signUps', header: t('people.signUps'), numeric: true, cell: (r: Row) => number(r.signUps) },
-        ]
+      ? [{ id: 'visits', header: t('people.visits'), numeric: true, cell: (r: Row) => number(r.visits) }]
       : []),
     ...(sources.showCustomers
       ? [{ id: 'new', header: t('people.newCustomers'), numeric: true, cell: (r: Row) => optional(r.customers) }]
@@ -105,7 +103,6 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
   const notes = [
     !sources.showVisits && t('people.noVisits'),
     sources.money && !sources.showSpend && t('people.noSpend', { month }),
-    sources.showVisits && t('people.signUpNote'),
     sources.unknown > 0 && t('people.unknown', { count: sources.unknown }),
     sources.dearest && t('people.dearest', { source: t(`people.sources.${sources.dearest}`) }),
   ].filter((note): note is string => Boolean(note));

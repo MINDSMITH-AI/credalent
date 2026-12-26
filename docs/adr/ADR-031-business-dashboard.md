@@ -11,7 +11,7 @@ The owner wants sales, profit, customers, visits and support in one place. Subsc
 ## Decision
 
 1. **Figures are worked out when read**, from subscriptions, Plus members and support requests. No monthly copy is stored, so a late change corrects every page.
-2. **An Owner types what no system knows:** a month's costs, bank balance, marketing spend and goals. Each save is audited with the month and a reason, never the amounts.
+2. **An Owner types what no system knows:** a month's costs, bank balance, marketing spend and goals. Each save is audited with the month and a reason, never the amounts: Admin, Quality and View only read the log and may not see profit.
 3. **A figure with no record reads "Not yet available"**, never 0. Late invoices wait for #1373 to #1378, real paid Plus for #167 and #168.
 4. **`business.money` (profit, cash, costs) is the Owner's alone.** `business.view` covers the rest. The server leaves out what a role may not see.
 5. **During the pilot** only Pilot, How people come and Support exist, with no price (#703).

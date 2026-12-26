@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { onlyReal, type Book, type Company } from './book.ts';
+import { december as costed } from './book.fixture.ts';
 import { closingDay, monthsTo } from './months.ts';
 import { customersIn, firstSale, history, keptPercent, movement, profitOf } from './figures.ts';
 
@@ -56,6 +57,8 @@ const book = (over: Partial<Book> = {}): Book => ({
   ...over,
 });
 
+const request = (assigneeUserId: string, example: boolean) => ({ assigneeUserId, example }) as Book['requests'][number];
+
 describe('movement', () => {
   // SAFETY: mutation check: dropped the `left` loop in movement -> this test failed
   it('Scenario: the movement numbers add up to the closing sales', () => {
@@ -100,6 +103,14 @@ it('Scenario: a month without costs has no profit figure', () => {
   expect(profitOf(book(), '2026-12')).toBeNull();
 });
 
+// SAFETY: mutation check: removed the first-sale guard from profitOf -> this test failed (a loss of the whole costs)
+it('Scenario: costs typed before the first sale are not shown as a loss', () => {
+  const months = [costed, { ...costed, month: '2026-09' }];
+  expect(profitOf(book({ companies: [], plus: [], months }), '2026-12')).toBeNull();
+  expect(profitOf(book({ months }), '2026-09')).toBeNull();
+  expect(profitOf(book({ months }), '2026-12')).toBe(834_667 - 17_000_000);
+});
+
 it('reads a finished month on its last day and the running one today, across a year end', () => {
   expect(closingDay('2026-02', '2026-12-26')).toBe('2026-02-28');
   expect(closingDay('2026-12', '2026-12-26')).toBe('2026-12-26');
@@ -109,4 +120,11 @@ it('reads a finished month on its last day and the running one today, across a y
 it('leaves the example rows out when asked for real numbers only', () => {
   const mixed = book({ companies: [{ ...company('demo', [['2026-10-01', 1]]), example: true }] });
   expect(onlyReal(mixed).companies).toEqual([]);
+
+  const staff = ['invented', 'real', 'new'].map((id) => ({ id, name: id }));
+  const helped = book({
+    team: staff,
+    requests: [request('invented', true), request('real', true), request('real', false)],
+  });
+  expect(onlyReal(helped).team.map((m) => m.id)).toEqual(['real', 'new']);
 });

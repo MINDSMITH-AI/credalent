@@ -59,4 +59,9 @@ export const onlyReal = (book: Book): Book => ({
   months: real(book.months),
   visits: real(book.visits),
   requests: real(book.requests),
+  // An invented support person has only invented requests.
+  team: book.team.filter(({ id }) => {
+    const theirs = book.requests.filter((r) => r.assigneeUserId === id);
+    return theirs.length === 0 || theirs.some((r) => !r.example);
+  }),
 });

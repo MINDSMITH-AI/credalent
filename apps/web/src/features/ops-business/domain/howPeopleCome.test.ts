@@ -43,7 +43,6 @@ describe('how people come', () => {
     expect(sources.rows.find((r) => r.id === 'search')).toEqual({
       id: 'search',
       visits: 200,
-      signUps: 1,
       customers: 1,
       spentMinor: 90_000,
       perCustomerMinor: 90_000,

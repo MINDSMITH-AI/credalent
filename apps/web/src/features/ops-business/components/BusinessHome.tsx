@@ -158,7 +158,7 @@ function Figures({ view, period, real }: Props) {
       }
     : m.customers && {
         value: String(m.customers.value),
-        detail: t('customersDetail', {
+        detail: t(m.customers.diff === null ? 'customersFirst' : 'customersDetail', {
           companies: m.customers.companies,
           plus: m.customers.plus,
           diff: signed(m.customers.diff ?? 0),
