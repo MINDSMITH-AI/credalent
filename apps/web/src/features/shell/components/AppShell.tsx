@@ -125,6 +125,13 @@ const sectionIcons: Record<Exclude<ScreenId, 'account'>, ReactNode> = {
     </>
   ),
   value: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  help: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" />
+    </>
+  ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

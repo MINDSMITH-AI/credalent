@@ -907,6 +907,7 @@
       "interviewsBadge": "{interviews, plural, one {# ongoing interview} other {# ongoing interviews}} · {due, plural, one {# scorecard} other {# scorecards}} due",
       "packs": "Decision packs",
       "value": "Value dashboard",
+      "help": "Help and support",
       "settings": "Settings",
       "settingsLocked": "Settings: needs a second factor",
       "clients": "Clients",
@@ -1276,6 +1277,11 @@
     "notFound": "The address may be mistyped, or the page may have moved.",
     "opsOnly": "This area is for Credalent’s platform team.",
     "inApp": {
+      "supportRequest": {
+        "title": "Request not found",
+        "body": "This request does not exist or you do not have access.",
+        "back": "Back to Help and support"
+      },
       "pageTitle": "Not found",
       "job": {
         "title": "Job not found",
@@ -10636,5 +10642,172 @@
     "turnOn": "Turn on code reading",
     "turnOff": "Turn off code reading",
     "failed": "That did not work. Try again."
+  },
+  "help": {
+    "title": "Help and support",
+    "greeting": "How can we help, {name}?",
+    "greetingNoName": "How can we help?",
+    "search": "Search for help",
+    "searchExample": "Type a question, for example: change a weight",
+    "askUs": "Ask us",
+    "hours": "Monday to Friday, 09:00 to 18:00. Times are {zone}.",
+    "answersLabel": "Common answers",
+    "noAnswer": "No common answer matches. Choose “Ask us”.",
+    "answers": {
+      "email": {
+        "title": "An email did not arrive",
+        "body": "For an evidence request, My desk says it was not delivered. Check the address, correct it if it is wrong, then choose “Send again”."
+      },
+      "weights": {
+        "title": "Change a weight after approval",
+        "body": "Editing a weight creates a new version of the scoring guide that needs approval again. Until then the approved one still applies and rankings do not change."
+      },
+      "backed": {
+        "title": "What “backed” means",
+        "body": "The part of a score with evidence behind it. A claim with nothing to inspect adds nothing to it. It only widens the “up to” figure."
+      },
+      "sheet": {
+        "title": "Bring in CVs from Excel",
+        "body": "Add CVs to a job and choose “CSV / Excel”: up to 2 MB and 1,000 rows, one row for each person. You match the columns and check the rows before anything is added."
+      }
+    },
+    "removed": "Removed",
+    "cancel": "Cancel",
+    "loading": "Loading help…",
+    "error": {
+      "title": "We could not load help. Try again.",
+      "retry": "Try again",
+      "lost": "Nothing you sent was lost."
+    },
+    "list": {
+      "title": "My requests",
+      "admin": "As an admin you also see the requests of everyone in this workspace.",
+      "new": "New request",
+      "empty": "You have not sent a request yet.",
+      "open": "Open",
+      "openName": "Open {number}",
+      "pages": "Pages of requests",
+      "columns": {
+        "number": "Number",
+        "title": "Title",
+        "status": "Status",
+        "updated": "Updated",
+        "open": "Open"
+      }
+    },
+    "status": {
+      "received": "Received",
+      "working": "Working on it",
+      "waiting": "Waiting for you",
+      "fixed": "Fixed, please check",
+      "closed": "Closed"
+    },
+    "subject": {
+      "broken": "Something is broken",
+      "question": "I have a question",
+      "account": "My account or team",
+      "idea": "An idea"
+    },
+    "stuck": {
+      "stuck": {
+        "label": "No, I am stuck",
+        "answer": "Answer in 1 hour"
+      },
+      "slow": {
+        "label": "Yes, but it is slow",
+        "answer": "Answer in 4 hours"
+      },
+      "no_hurry": {
+        "label": "Yes, no hurry",
+        "answer": "Answer in 1 day"
+      }
+    },
+    "new": {
+      "crumb": "New request",
+      "title": "Ask for help",
+      "lead": "Tell us once. We attach the technical details for you.",
+      "subject": "What is it about?",
+      "titleField": "In a few words",
+      "textField": "What happened?",
+      "doNotType": "Do not type candidate names, contact details or scores.",
+      "stuck": "Can you still work?",
+      "errors": {
+        "title": "Say what it is about in a few words.",
+        "text": "Tell us what happened."
+      },
+      "send": "Send request",
+      "retry": "Try again",
+      "failed": "We could not send it. Your text is still here."
+    },
+    "added": {
+      "title": "We add this for you",
+      "page": "The page you were on",
+      "job": "Job",
+      "jobOfPage": "The one on that page",
+      "browser": "Your browser",
+      "time": "When it happened",
+      "error": "Error number",
+      "none": "None"
+    },
+    "never": {
+      "title": "What we never see",
+      "body": "Candidate records, CVs and scores stay in your workspace. We read what you type here, so leave names out."
+    },
+    "next": {
+      "title": "What happens next",
+      "stuck": "We aim to answer within 1 hour of support time.",
+      "slow": "We aim to answer within 4 hours of support time.",
+      "no_hurry": "We aim to answer within 1 day of support time.",
+      "where": "The answer appears on your request, under Help and support. Support time is Monday to Friday, 09:00 to 18:00 {zone}."
+    },
+    "request": {
+      "sent": "{number}, sent {at}",
+      "close": "Close request",
+      "stepsLabel": "Where your request stands",
+      "done": "done",
+      "fixedStep": "Fixed",
+      "conversation": "Conversation",
+      "you": "You",
+      "colleague": "A colleague",
+      "team": "Credalent support",
+      "teamBy": "{name}, Credalent support",
+      "sentBy": "{who}, {at}",
+      "remove": "Remove text",
+      "removeName": "Remove text: {who}, {at}",
+      "removeDialog": {
+        "title": "Remove this text?",
+        "body": "It will read “Removed” for you, your admins and our team. This cannot be undone.",
+        "closeLabel": "Close"
+      },
+      "reply": "Your reply",
+      "send": "Send",
+      "replyMissing": "Write your reply first.",
+      "replyFailed": "We could not send your reply. Your text is still here: choose “Send” again.",
+      "changeFailed": "We could not save that. Nothing changed: try again.",
+      "closedNote": "This request is closed. If you still have the problem, send a new one.",
+      "solved": {
+        "title": "Is it solved?",
+        "yes": "Yes, thank you",
+        "no": "Not yet"
+      },
+      "rating": {
+        "title": "How did we do?",
+        "poor": "Poor",
+        "fine": "Fine",
+        "great": "Great",
+        "thanks": "Thank you for telling us."
+      },
+      "about": {
+        "title": "About this request",
+        "helper": "Helping you",
+        "nobody": "Nobody yet",
+        "firstAnswer": "First answer",
+        "notYet": "Not yet",
+        "duration": "{hours, plural, =0 {{minutes, plural, one {# minute} other {# minutes}}} other {{hours} h {minutes} min}}",
+        "job": "Job",
+        "who": "Who can see it",
+        "youAndAdmins": "You and your admins"
+      }
+    }
   }
 }

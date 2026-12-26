@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { BackLink } from './BackLink.tsx';
 import { StatusPage } from './StatusPage.tsx';
 
-export type NotFoundKind = 'job' | 'pack' | 'candidate' | 'candidateDesk' | 'interview' | 'compare' | 'message';
+export type NotFoundKind =
+  'job' | 'pack' | 'candidate' | 'candidateDesk' | 'interview' | 'compare' | 'message' | 'supportRequest';
 
 /** "Not found · Credalent" for every in-app not-found, whatever the screen was (AIV-P1-495). */
 export async function inAppNotFoundMetadata(): Promise<Metadata> {
