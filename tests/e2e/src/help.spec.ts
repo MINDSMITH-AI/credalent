@@ -31,7 +31,10 @@ async function answer(requestId: string) {
       emailVerified: true,
       displayName: 'Rania Khalil',
     });
-    const team = createSupportConsole(db, createAudit(db), { isActiveMember: activeMemberAsSystem });
+    const team = createSupportConsole(db, createAudit(db), {
+      isActiveMember: activeMemberAsSystem,
+      onCandidateReply: async () => {},
+    });
     await team.takeRequest(rania.id, requestId);
     await team.noteAsTeam(rania.id, requestId, { key: crypto.randomUUID(), text: 'Synthetic internal note.' });
     await team.replyAsTeam(rania.id, requestId, {

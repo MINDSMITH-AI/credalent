@@ -302,7 +302,84 @@
     "plus": {
       "required": "This is part of Plus"
     },
+    "notifications": {
+      "title": "Notifications",
+      "subtitle": "What happened, and what needs you",
+      "markAll": "Mark all as read",
+      "show": "Show",
+      "tabs": {
+        "all": "All",
+        "needsYou": "Needs you",
+        "goodToKnow": "Good to know"
+      },
+      "new": "New",
+      "clear": "Clear",
+      "clearRow": "Clear: {title}",
+      "cleared": "Cleared",
+      "undo": "Undo",
+      "failed": "That did not work. Try again.",
+      "empty": {
+        "title": "You are all caught up",
+        "body": "We tell you when something needs you."
+      },
+      "jobAt": "{title}, {company}",
+      "actionFor": "{action}: {title}",
+      "open": "Open",
+      "received": "We received your application",
+      "news": "News about your application",
+      "proof": {
+        "title": "{company} asks for {count, plural, one {one thing} other {# things}}",
+        "company": "A company",
+        "named": "{names}, for {title}.",
+        "plain": "For {title}.",
+        "share": "Share it"
+      },
+      "interview": {
+        "booked": "Your interview is booked for {time}",
+        "moved": "Your interview moved to {time}",
+        "detail": "{date}, {zone}, for {title}.",
+        "see": "See the time"
+      },
+      "answer": {
+        "title": "We answered your question",
+        "asked": "You asked: {text}",
+        "removed": "Removed"
+      },
+      "choices": {
+        "title": "How we tell you",
+        "emailFor": "{subject}, email",
+        "score": "Turning these off never changes your score.",
+        "subject": {
+          "asked": "Something is asked of you",
+          "interview": "Interview times",
+          "news": "News about your application",
+          "card": "Your card and portfolio"
+        },
+        "note": {
+          "asked": "Off stops reminders. We always email the request itself.",
+          "interview": "Always on: each one asks you to pick or keep a time."
+        }
+      },
+      "help": {
+        "title": "Need help?",
+        "body": "Write to us. A person answers, Monday to Friday.",
+        "ask": "Ask a question",
+        "label": "Your question",
+        "placeholder": "For example: I cannot upload my file",
+        "send": "Send",
+        "cancel": "Cancel",
+        "sent": "Sent. The answer will show here.",
+        "error": {
+          "empty": "Write your question first.",
+          "tooLong": "Keep it under 5,000 characters.",
+          "failed": "Your question was not sent. Try again.",
+          "limited": "You have sent 3 questions in a day. You can send another after {time} {zone}."
+        }
+      }
+    },
     "shell": {
+      "notifications": "Notifications",
+      "notificationsNew": "Notifications, {count} new",
       "wordmark": "Credalent",
       "audience": "for candidates",
       "siteTitle": "Credalent for candidates",
@@ -3954,6 +4031,8 @@
         "holder": "Who has it"
       },
       "who": "{number} · {company}, {asker}",
+      "whoCandidate": "{number} · Candidate, ending …{ending}",
+      "candidate": "Candidate, ending …{ending}",
       "removed": "Removed",
       "noName": "No name",
       "noCompany": "Company not found",
@@ -4060,6 +4139,7 @@
         "pageTitle": "Support request",
         "breadcrumb": "Breadcrumb",
         "summary": "{number} · {asker}, {company} · {stuck} · Who has it: {holder}",
+        "summaryCandidate": "{number} · {asker} · {stuck} · Who has it: {holder}",
         "nobody": "Nobody yet",
         "toAnswer": "{time} to answer",
         "pass": "Pass to someone",
@@ -4071,6 +4151,7 @@
         "closed": "This request is closed. It takes no new message.",
         "write": "Write",
         "replyTo": "Reply to {name}",
+        "theCandidate": "the candidate",
         "note": "Note for the team",
         "yourMessage": "Your message",
         "yourNote": "Your note",
@@ -5126,6 +5207,7 @@
       "sentByOperator": "Sent by {sender}, Credalent",
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
+      "reasonQuestion": "You are receiving this because you asked us a question from your Credalent account.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
@@ -5305,6 +5387,14 @@
       "reasonLabel": "Reason",
       "quoted": "“{reason}”",
       "next": "Questions? Reply to this email and it goes to {name}."
+    },
+    "questionAnswered": {
+      "subject": "Your question has an answer",
+      "preheader": "A person at Credalent answered you.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your question has an answer",
+      "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
+      "button": "Read the answer"
     },
     "linkCode": {
       "subject": "Your Credalent code",

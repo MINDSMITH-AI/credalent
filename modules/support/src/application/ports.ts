@@ -1,6 +1,7 @@
 import type {
   Context,
   MessageKind,
+  Owner,
   QueueFilter,
   Rating,
   Status,
@@ -84,17 +85,19 @@ export type AnswerStore = {
   remove(id: string): Promise<boolean>;
 };
 
+export type IndexRow = { requestId: string; owner: Owner };
+
 /** The platform index: opaque ids, enums and times only, outside any workspace. */
 export type Index = {
-  workspaceOf(requestId: string): Promise<string | null>;
+  ownerOf(requestId: string): Promise<Owner | null>;
   queue(
     filter: QueueFilter,
     operatorId: string,
     page: number,
-  ): Promise<{ rows: { requestId: string; workspaceId: string }[]; counts: Record<QueueFilter, number> }>;
+  ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
   today(since: Date): Promise<FigureRow[]>;
   workspaceFacts(workspaceId: string, since: Date): Promise<{ requestsThisMonth: number; lastRating: Rating | null }>;
-  closedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
-  fixedBefore(cutoff: Date): Promise<{ requestId: string; workspaceId: string }[]>;
+  closedBefore(cutoff: Date): Promise<IndexRow[]>;
+  fixedBefore(cutoff: Date): Promise<IndexRow[]>;
 };

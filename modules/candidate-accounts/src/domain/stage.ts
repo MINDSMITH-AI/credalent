@@ -16,6 +16,8 @@ export type RecruiterStage =
 export type InterviewState = {
   round: number;
   status: 'to_schedule' | 'scheduled' | 'in_progress' | 'scorecard_due' | 'completed' | 'cancelled';
+  /** The booked time; only the notifications read it (AIV-P2-193). */
+  scheduledAt?: Date | null;
 };
 
 // No "Offer": the recruiter side records no offer yet, so there is no state to map to it.

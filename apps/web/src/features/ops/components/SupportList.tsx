@@ -7,7 +7,6 @@
 //   (owner, AIV-P2-187); the dialog shows each person's open requests, the least busy first.
 // - "Happy with the answer" counts "Great", "Fine" and "Poor": a rating is one of three words, not 4.7 of 5.
 // - Each figure carries its value basis (AGENTS.md 1.7); the team panel says "Free" for someone with none.
-// - Candidate questions ("Candidate, ending …551") are AIV-P2-194 (#1944).
 // - The frame is the console's own (AIV-P1-335): no top-bar search, bell or breadcrumb.
 import { useTranslations } from '@credalent/i18n/react';
 import {
@@ -75,7 +74,9 @@ function RequestCell({ row }: { row: SupportRow }) {
           {row.title ?? t('removed')}
         </Link>
         <span className="block max-w-52 truncate text-meta text-text-2">
-          {t('who', { number: row.number, company: row.company ?? t('noCompany'), asker: row.asker ?? t('noName') })}
+          {row.candidate
+            ? t('whoCandidate', { number: row.number, ending: row.candidate })
+            : t('who', { number: row.number, company: row.company ?? t('noCompany'), asker: row.asker ?? t('noName') })}
         </span>
       </span>
     </span>

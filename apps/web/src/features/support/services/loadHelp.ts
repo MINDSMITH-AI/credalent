@@ -83,7 +83,8 @@ async function detail(ctx: WorkspaceContext, requestId: string): Promise<Request
       view({
         id: null,
         team: false,
-        authorUserId: request.askerUserId,
+        // Only a candidate's question has no asker, and no member can read one.
+        authorUserId: request.askerUserId ?? '',
         text: request.text,
         createdAt: request.createdAt,
       }),

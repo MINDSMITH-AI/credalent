@@ -98,6 +98,7 @@ import { getDb } from './db';
 import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
+import { supportAnswerEmail } from './supportAnswerEmail';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
 import { createConsoleSubscriptions } from './subscriptions';
@@ -932,6 +933,7 @@ const supportConsole = (): SupportConsole =>
           at: clock(),
         },
       ),
+    onCandidateReply: supportAnswerEmail,
     now: clock,
   }));
 
@@ -967,9 +969,10 @@ async function supportRows(
   const rows: SupportRow[] = [];
   // One read after another: ten rows at once would take most of the web app's connection pool.
   for (const r of requests) {
-    if (!companies.has(r.workspaceId))
+    if (r.workspaceId && !companies.has(r.workspaceId))
       companies.set(r.workspaceId, (await opsReads().workspaces.getSummary(r.workspaceId))?.name ?? null);
-    const asker = await getIdentity().getUser(r.askerUserId);
+    // None for a candidate's question: the console knows only how their account id ends (ADR-028 point 4).
+    const asker = r.askerUserId ? await getIdentity().getUser(r.askerUserId) : null;
     // Someone taken off the operator list may still hold one.
     const former =
       r.assigneeUserId && !names.has(r.assigneeUserId) ? await getIdentity().getUser(r.assigneeUserId) : null;
@@ -978,7 +981,8 @@ async function supportRows(
       number: r.number,
       title: r.title,
       asker: memberName(asker),
-      company: companies.get(r.workspaceId) ?? null,
+      company: (r.workspaceId && companies.get(r.workspaceId)) || null,
+      candidate: r.candidate?.ending ?? null,
       subject: r.subject,
       stuck: r.stuck,
       status: r.status,
@@ -1041,11 +1045,9 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     });
   if (!found) return null;
   const { request, messages } = found;
-  const [team, workspace, facts, account] = await Promise.all([
+  const [team, facts] = await Promise.all([
     platformTeam(),
-    opsReads().workspaces.getSummary(request.workspaceId),
-    supportConsole().workspaceFacts(request.workspaceId),
-    getWorkspaceSubscription(request.workspaceId),
+    request.workspaceId ? supportFacts(request.workspaceId) : null,
   ]);
   const [row] = await supportRows([request], team);
   if (!row) return null;
@@ -1069,13 +1071,23 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     })),
     team,
     me: userId,
-    facts: {
-      company: workspace?.name ?? null,
-      plan: account?.subscription?.planName ?? null,
-      trialEndsOn: workspace?.trialEndsOn ?? null,
-      members: workspace?.activeMembers ?? null,
-      ...facts,
-    },
+    facts,
+  };
+}
+
+/** The counts beside a request: numbers and the plan, nothing of what the workspace holds. */
+async function supportFacts(workspaceId: string): Promise<SupportDetail['facts']> {
+  const [workspace, facts, account] = await Promise.all([
+    opsReads().workspaces.getSummary(workspaceId),
+    supportConsole().workspaceFacts(workspaceId),
+    getWorkspaceSubscription(workspaceId),
+  ]);
+  return {
+    company: workspace?.name ?? null,
+    plan: account?.subscription?.planName ?? null,
+    trialEndsOn: workspace?.trialEndsOn ?? null,
+    members: workspace?.activeMembers ?? null,
+    ...facts,
   };
 }
 

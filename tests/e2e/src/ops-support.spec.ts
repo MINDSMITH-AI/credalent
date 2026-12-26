@@ -33,7 +33,10 @@ test('Feature: One list of support requests: an operator takes a request and rep
   await signInOperator(page, PIA);
   // Pia writes the request for the customer, so the spec needs no member screen.
   const request = await withDb(async (db) => {
-    const team = createSupportConsole(db, createAudit(db), { isActiveMember: activeMemberAsSystem });
+    const team = createSupportConsole(db, createAudit(db), {
+      isActiveMember: activeMemberAsSystem,
+      onCandidateReply: async () => {},
+    });
     const operatorId = await syntheticUser(db, PIA);
     return team.createForCustomer(operatorId, {
       requestKey: crypto.randomUUID(),

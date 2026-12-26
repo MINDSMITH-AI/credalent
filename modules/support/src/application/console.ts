@@ -19,15 +19,18 @@ import {
   savedAnswerSchema,
   SupportError,
   teamReplySchema,
+  type Owner,
   type SupportRequest,
 } from '../domain/request.ts';
 import type { AnswerStore, Index, Store } from './ports.ts';
 
 export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string | null };
 
+export type CandidateReply = { accountId: string; requestId: string; messageId: string };
+
 export type ConsolePorts = {
-  /** `work` in the workspace's own scoped transaction (`withWorkspace`). */
-  inWorkspace<T>(workspaceId: string, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
+  /** `work` in the owner's own scoped transaction: `withWorkspace`, or `withCandidateAccount`. */
+  inOwner<T>(owner: Owner, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
   index: Index;
   /** `work` in one transaction with no workspace set: the saved answers. */
   answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
@@ -35,6 +38,8 @@ export type ConsolePorts = {
   isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
   /** Runs in the reply's transaction, before its audit entries: where the asker's notification is stored. */
   onTeamReply?(tx: Tx, reply: TeamReply): Promise<void>;
+  /** The same for a candidate's question: where their one email is queued (AIV-P2-194). */
+  onCandidateReply(tx: Tx, reply: CandidateReply): Promise<void>;
   now(): Date;
 };
 
@@ -51,7 +56,12 @@ export function consoleUseCases(p: ConsolePorts) {
   ) {
     const entry = { action, subject: { type: 'support_request', id: request.id } };
     const { workspaceId } = request;
-    await p.audit.recordPlatform({ actorId: operatorId, ...entry, after: { ...after, workspaceId } }, tx);
+    await p.audit.recordPlatform(
+      { actorId: operatorId, ...entry, after: { ...after, ...(workspaceId && { workspaceId }) } },
+      tx,
+    );
+    // A candidate's question belongs to no workspace, so only the platform log has it.
+    if (!workspaceId) return;
     await p.audit.record(
       { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
       { ...entry, ...(after && { after }) },
@@ -65,18 +75,18 @@ export function consoleUseCases(p: ConsolePorts) {
       tx,
     );
 
-  /** `work` on the request in its own workspace, locked unless it is only read. */
+  /** `work` on the request in its owner's scope, locked unless `lock` is undefined. */
   async function onRequest<T>(
     requestId: string,
-    work: (request: SupportRequest, store: Store, tx: Tx) => Promise<T>,
+    work: (request: SupportRequest, store: Store, tx: Tx, owner: Owner) => Promise<T>,
     lock: 'lock' | 'read' = 'lock',
   ): Promise<T> {
-    const workspaceId = await p.index.workspaceOf(parse(id, requestId));
-    if (!workspaceId) throw new SupportError('not_found');
-    return p.inWorkspace(workspaceId, async (store, tx) => {
+    const owner = await p.index.ownerOf(parse(id, requestId));
+    if (!owner) throw new SupportError('not_found');
+    return p.inOwner(owner, async (store, tx) => {
       const request = await store.find(requestId, lock === 'lock' ? 'lock' : undefined);
       if (!request) throw new SupportError('not_found');
-      return work(request, store, tx);
+      return work(request, store, tx, owner);
     });
   }
 
@@ -91,10 +101,12 @@ export function consoleUseCases(p: ConsolePorts) {
     { key, text, solve }: { key: string; text: string; solve?: boolean },
   ): Promise<{ messageId: string }> {
     parse(id, operatorId);
-    return onRequest(requestId, async (request, store, tx) => {
+    return onRequest(requestId, async (request, store, tx, owner) => {
       const sent = await store.findMessage(requestId, operatorId, key);
       if (sent) return { messageId: sent };
-      const next = move(request, kind === 'note' ? 'note' : solve ? 'team_solve' : 'team_reply');
+      // A candidate cannot write back, so an answer to their question is the fix: it then closes itself like any other.
+      const solved = solve || (kind === 'team' && 'accountId' in owner);
+      const next = move(request, kind === 'note' ? 'note' : solved ? 'team_solve' : 'team_reply');
       const at = p.now();
       const messageId = uuidv7(at.getTime());
       await store.insertMessage({ id: messageId, requestId, kind, authorUserId: operatorId, key, text, createdAt: at });
@@ -107,9 +119,12 @@ export function consoleUseCases(p: ConsolePorts) {
           updatedAt: at,
         });
         const { workspaceId, askerUserId } = request;
-        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId });
+        if ('accountId' in owner) await p.onCandidateReply(tx, { accountId: owner.accountId, requestId, messageId });
+        else if (workspaceId && askerUserId)
+          await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId });
       }
-      const action = kind === 'note' ? 'support.note_added' : solve ? 'support.request_solved' : 'support.team_replied';
+      const action =
+        kind === 'note' ? 'support.note_added' : solved ? 'support.request_solved' : 'support.team_replied';
       await record(tx, request, operatorId, action, { messageId, status: next?.status ?? request.status });
       return { messageId };
     });
@@ -122,8 +137,8 @@ export function consoleUseCases(p: ConsolePorts) {
       const { rows, counts } = await p.index.queue(filter, parse(id, operatorId), page);
       // One after another: ten transactions at once would take most of the web app's connection pool.
       const requests = [];
-      for (const { requestId, workspaceId } of rows) {
-        const found = await p.inWorkspace(workspaceId, (store) => store.find(requestId));
+      for (const { requestId, owner } of rows) {
+        const found = await p.inOwner(owner, (store) => store.find(requestId));
         if (!found) continue;
         // The list shows the title only: the text is read, and that read audited, with getRequestAsTeam.
         const { text: _text, ...row } = found;
@@ -206,7 +221,7 @@ export function consoleUseCases(p: ConsolePorts) {
     async createForCustomer(operatorId: string, input: unknown): Promise<SupportRequest> {
       parse(id, operatorId);
       const { workspaceId, memberUserId, ...values } = parse(createForCustomerSchema, input);
-      return p.inWorkspace(workspaceId, async (store, tx) => {
+      return p.inOwner({ workspaceId }, async (store, tx) => {
         if (!(await p.isActiveMember(tx, workspaceId, memberUserId))) throw new SupportError('not_a_member');
         const at = p.now();
         const created = await store.insert({
@@ -242,7 +257,8 @@ export function consoleUseCases(p: ConsolePorts) {
         await store.update(requestId, { ...next, updatedAt: p.now() });
         // The asker is asked "Is it solved?", so they hear of it as of a reply.
         const { workspaceId, askerUserId } = request;
-        await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
+        if (workspaceId && askerUserId)
+          await p.onTeamReply?.(tx, { workspaceId, requestId, askerUserId, messageId: null });
         await record(tx, request, operatorId, 'support.request_solved', { status: 'fixed' });
       });
     },

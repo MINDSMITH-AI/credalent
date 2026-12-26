@@ -59,6 +59,7 @@ const row = (n: number, over: Partial<SupportRow>): SupportRow => ({
   title: `Synthetic request ${n}`,
   asker: 'Layla Haddad',
   company: 'Gulf Talent Partners',
+  candidate: null,
   subject: 'broken',
   stuck: 'stuck',
   status: 'received',
@@ -107,6 +108,16 @@ describe('the one list', () => {
       '/ops/support/0190d4a2-0000-7000-8000-00000000c001',
     );
     expect(await violations()).toEqual([]);
+  });
+
+  it('names a candidate only by how their account id ends', () => {
+    show(
+      <SupportClient
+        queue={queue({ rows: [row(1, { candidate: '551', asker: null, company: null })] })}
+        answers={[]}
+      />,
+    );
+    expect(screen.getByText('CR-1001 · Candidate, ending …551')).toBeTruthy();
   });
 
   it('figures with no data read "Not yet available", with data each is marked observed', () => {
@@ -253,6 +264,19 @@ describe('one request', () => {
     expect(screen.getByText('ML-7731')).toBeTruthy();
     const facts = card('Gulf Talent Partners');
     expect(facts.textContent).toBe('Gulf Talent PartnersPlanNo planMembers8Requests this month3Last answer ratedGreat');
+    expect(await violations()).toEqual([]);
+  });
+
+  it('a candidate’s question takes one answer, which solves it, and shows no company facts', async () => {
+    show(
+      <RequestClient request={detail({ candidate: '551', asker: null, company: null, facts: null })} answers={[]} />,
+    );
+    expect(screen.getAllByText(/Candidate, ending …551/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('radio', { name: 'Reply to the candidate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send and solve' })).toBeTruthy();
+    for (const name of ['Send, wait for them', 'Mark as solved'])
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/No name|Company not found/);
     expect(await violations()).toEqual([]);
   });
 

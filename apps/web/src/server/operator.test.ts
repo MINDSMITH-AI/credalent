@@ -1021,6 +1021,18 @@ describe('support', () => {
     expect(JSON.stringify(queue)).not.toContain('@');
   });
 
+  it('looks nobody up for a candidate’s question and shows only how their account id ends', async () => {
+    const { requests, ...rest } = await supportConsole.listRequests();
+    const question = { ...requests[0], workspaceId: null, askerUserId: null, candidate: { ending: '551' } };
+    supportConsole.listRequests.mockResolvedValue({ ...rest, requests: [question] });
+    getUser.mockClear();
+    expect((await supportQueue({ filter: 'all', page: 1 })).rows).toMatchObject([
+      { asker: null, company: null, candidate: '551' },
+    ]);
+    // Only the signed-in operator themselves.
+    expect(new Set(getUser.mock.calls.map(([id]) => id))).toEqual(new Set([PIA]));
+  });
+
   // SAFETY: mutation check: removed the "@" check from memberName -> this test failed
   it('shows no name for a member whose name is their email', async () => {
     getUser.mockImplementation(async (id: string) => ({ ...(users[id] as User), displayName: 'nadia@example.com' }));

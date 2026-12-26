@@ -24,6 +24,7 @@ import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { jobInvitation } from './JobInvitation.tsx';
+import { questionAnswered } from './QuestionAnswered.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
 import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
 import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
@@ -104,6 +105,7 @@ const TEMPLATES: {
   'job-invitation': jobInvitation,
   'role-family-request': roleFamilyRequest,
   'listing-moderated': listingModerated,
+  'question-answered': questionAnswered,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
@@ -137,6 +139,7 @@ const REASONS = {
   'job-invitation': 'emails.layout.reasonCandidate',
   'role-family-request': 'emails.layout.reasonTeam',
   'listing-moderated': 'emails.layout.reasonListing',
+  'question-answered': 'emails.layout.reasonQuestion',
 } as const satisfies Record<TemplateName, string>;
 
 export async function renderEmail<T extends TemplateName>(

@@ -121,12 +121,19 @@ export function move({ status, waiting }: Standing, event: Event): Standing | nu
   }
 }
 
+/** Whose request it is: a workspace's member asked, or a candidate from their account (AIV-P2-194). */
+export type Owner = { workspaceId: string } | { accountId: string };
+
 export type SupportRequest = {
   id: string;
-  workspaceId: string;
+  /** Null on a candidate's question. */
+  workspaceId: string | null;
   /** "CR-2041". */
   number: string;
-  askerUserId: string;
+  /** Null on a candidate's question: the console is never told who asked (ADR-028 point 3). */
+  askerUserId: string | null;
+  /** On a candidate's question only: the end of an opaque id, "Candidate, ending …551". */
+  candidate: { ending: string } | null;
   subject: Subject;
   /** Null once the asker or an admin removed the request's text. */
   title: string | null;
@@ -158,3 +165,8 @@ export type SupportMessage = {
   text: string | null;
   createdAt: Date;
 };
+
+/** What a candidate writes (AIV-P2-194): the text only; the rest is fixed. */
+export const questionSchema = z.object({ requestKey: z.uuid(), text }).strict();
+/** A candidate's questions in any 24 hours; the next is refused until the oldest of them is a day old. */
+export const QUESTIONS_PER_DAY = 3;

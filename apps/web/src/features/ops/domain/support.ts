@@ -30,6 +30,8 @@ export type SupportRow = {
   title: string | null;
   asker: string | null;
   company: string | null;
+  /** The last characters of a candidate's account id, all the console knows of them; null for a member's request. */
+  candidate: string | null;
   subject: Subject;
   stuck: Stuck;
   status: Status;
@@ -75,6 +77,7 @@ export type SupportDetail = SupportRow & {
   messages: SupportConversationMessage[];
   team: TeamMember[];
   me: string;
+  /** Null for a candidate's question, which belongs to no workspace. */
   facts: {
     company: string | null;
     plan: string | null;
@@ -82,7 +85,7 @@ export type SupportDetail = SupportRow & {
     members: number | null;
     requestsThisMonth: number;
     lastRating: Rating | null;
-  };
+  } | null;
 };
 
 export const queueParamsSchema = z.object({

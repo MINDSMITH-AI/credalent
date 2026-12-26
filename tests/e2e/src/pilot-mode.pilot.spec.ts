@@ -40,6 +40,7 @@ const pages = () => [
   '/candidates/signup',
   '/candidates/sign-in',
   '/candidates/me',
+  '/candidates/me/notifications',
   '/candidates/me/applications',
 ];
 

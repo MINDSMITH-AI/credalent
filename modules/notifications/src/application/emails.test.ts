@@ -421,6 +421,7 @@ const reads = (
     stage: vi.fn(async () => facts.stage),
     person: vi.fn(async () => facts.person),
     jobStage: vi.fn(async () => facts.jobStage),
+    requestCandidate: vi.fn(async () => null),
   } satisfies RecheckReads;
 };
 

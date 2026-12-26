@@ -13,10 +13,11 @@ type Props = {
   signOutAction: () => Promise<void>;
   copyright: string;
   themeControl: ReactNode;
+  needsYou?: number | null;
   children: ReactNode;
 };
 
-export function CandidateSite({ intl, signedIn, signOutAction, copyright, themeControl, children }: Props) {
+export function CandidateSite({ intl, signedIn, signOutAction, copyright, themeControl, needsYou, children }: Props) {
   const controller = useCandidateShellController();
   return (
     <IntlProvider {...intl}>
@@ -25,6 +26,7 @@ export function CandidateSite({ intl, signedIn, signOutAction, copyright, themeC
         signOutAction={signOutAction}
         copyright={copyright}
         themeControl={themeControl}
+        needsYou={needsYou ?? null}
         {...controller}
       >
         <CandidateSignedIn value={signedIn}>{children}</CandidateSignedIn>
