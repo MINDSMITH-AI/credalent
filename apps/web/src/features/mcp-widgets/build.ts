@@ -25,6 +25,8 @@ const KEYS = [
   'mcp.evidence',
   'mcp.ranking.awaitingRubric',
   'mcp.ranking.thin',
+  // The refusal both widgets tell apart from any other error (AIV-P1-547).
+  'access.forbidden',
 ];
 // The frame loads and sends nothing of its own: inline script and styles only (MCP Apps hosts add their own policy).
 const CSP =

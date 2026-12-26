@@ -145,7 +145,8 @@ const three = [file(1), file(2), file(3, DOCX)];
 const STATEMENT = 'I am responsible for having the right to process these CVs for Platform Engineer.';
 const NOTHING_CHANGES = 'Nothing changes until you confirm.';
 
-const chat = (args: object) => addCvsFromChat.call(caller, args);
+const REASON = 'Referrals from the Gulf AI meetup';
+const chat = (args: object) => addCvsFromChat.call(caller, { reason: REASON, ...args });
 const previewId = async (files: object[] = three) =>
   ((await chat({ jobId: JOB, files })).structuredContent as { confirmationId: string }).confirmationId;
 /** The work the confirm call handed to `after`. */
@@ -160,7 +161,7 @@ describe('Scenario: The first call previews', () => {
   it('returns the count by type, the responsibility statement, "Nothing changes until you confirm." and a confirmationId, and fetches nothing', async () => {
     const result = await chat({ jobId: JOB, files: three });
     expect(text(result)).toBe(
-      ['Add 3 CVs (2 PDF, 1 Word) to Platform Engineer?', STATEMENT, NOTHING_CHANGES].join('\n'),
+      ['Add 3 CVs (2 PDF, 1 Word) to Platform Engineer?', STATEMENT, `Reason: ${REASON}`, NOTHING_CHANGES].join('\n'),
     );
     expect(result.structuredContent).toMatchObject({ confirmationId: expect.any(String) });
     expect(h.fetchCv).not.toHaveBeenCalled();
@@ -243,6 +244,7 @@ describe('Scenario Outline: A file outside the limits is refused before anything
         'Add 3 CVs (2 PDF, 1 Word) to Platform Engineer?',
         STATEMENT,
         '1 file is left out: PDF or Word, up to 10 MB.',
+        `Reason: ${REASON}`,
         NOTHING_CHANGES,
       ].join('\n'),
     );
@@ -262,8 +264,8 @@ describe('Scenario Outline: A file outside the limits is refused before anything
 
   it('more than 20 files a call is refused by the input schema', () => {
     const files = Array.from({ length: 21 }, (_, i) => file(i));
-    expect(addCvsFromChatInput.safeParse({ jobId: JOB, files }).success).toBe(false);
-    expect(addCvsFromChatInput.safeParse({ jobId: JOB, files: files.slice(0, 20) }).success).toBe(true);
+    expect(addCvsFromChatInput.safeParse({ jobId: JOB, reason: REASON, files }).success).toBe(false);
+    expect(addCvsFromChatInput.safeParse({ jobId: JOB, reason: REASON, files: files.slice(0, 20) }).success).toBe(true);
   });
 });
 
@@ -293,10 +295,45 @@ describe('The upload link is audited (ADR-021 point 5, AIV-P1-532)', () => {
   });
 });
 
-describe('ADR-021 point 5: the confirmed write is audited', () => {
-  // SAFETY: mutation check: removed the `connector.tool_called` record from apply -> this test failed
-  it('the preview and the confirm are each audited, with the client and the tool, the confirm with its count and reason', async () => {
+describe('Adding CVs from the chat keeps the recruiter’s reason (AIV-P1-547)', () => {
+  it.each([
+    ['empty', '', 'Say why you are adding these CVs.'],
+    ['only spaces', '   ', 'Say why you are adding these CVs.'],
+    ['an email address', 'sara.al.qahtani@example.com asked', 'Leave contact details out of the reason.'],
+  ])('a reason that is %s is refused and nothing is written', async (_case, reason, refusal) => {
+    const result = await chat({ jobId: JOB, files: three, reason });
+    expect(text(result)).toBe(refusal);
+    expect(h.confirmations.size).toBe(0);
+    expect(h.record).not.toHaveBeenCalled();
+    expect(h.fetchCv).not.toHaveBeenCalled();
+  });
+
+  it('is required, and another reason at the confirm changes nothing', async () => {
+    expect(addCvsFromChatInput.safeParse({ jobId: JOB, files: three }).success).toBe(false);
     const confirmationId = await previewId();
+    const result = await chat({ jobId: JOB, files: three, reason: 'Another reason', confirmationId });
+    expect(text(result)).toBe('This preview has expired or changed. Ask me to prepare it again.');
+    expect(h.fetchCv).not.toHaveBeenCalled();
+  });
+});
+
+describe('ADR-021 point 5: the confirmed write is audited', () => {
+  // SAFETY: mutation check: swallowed the audit error in mcpWriteTool's preview path -> this test failed
+  it('a preview whose entry cannot be written fails, with no confirmationId handed out', async () => {
+    h.record.mockRejectedValueOnce(new Error('audit down'));
+    const result = await chat({ jobId: JOB, files: three });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result)).not.toContain('confirmationId');
+  });
+
+  // SAFETY: mutation check: removed the `connector.tool_called` record from apply -> this test failed
+  // SAFETY: mutation check: the confirm's note was the fixed "Confirmed in {client}" again -> this test failed
+  it('the preview and the confirm are each audited, with the client and the tool, the confirm with its count and reason', async () => {
+    // The preview's entry is its last statement: the confirmation is prepared before it.
+    let preparedFirst = 0;
+    h.record.mockImplementationOnce(async () => void (preparedFirst = h.confirmations.size));
+    const confirmationId = await previewId();
+    expect(preparedFirst).toBe(1);
     // The preview returns the files' names to the chat, so it has its entry (AIV-P1-532).
     expect(h.record).toHaveBeenCalledTimes(1);
     expect(h.record).toHaveBeenLastCalledWith(
@@ -313,7 +350,7 @@ describe('ADR-021 point 5: the confirmed write is audited', () => {
       {
         action: 'connector.tool_called',
         subject: { type: 'job', id: JOB },
-        note: 'Confirmed in ChatGPT',
+        note: REASON,
         after: { count: 3, tool: 'add_cvs_from_chat', client: 'ChatGPT' },
       },
     );
