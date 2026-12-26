@@ -138,7 +138,7 @@ describe('Scenario: The task preview’s four actions stay compact (AIV-P1-724)'
     wrap(<LiveTaskPanel model={panel(null)} />);
     expect(shown()).toEqual([
       ['Reveal and copy link', 'Reveal and copy link'],
-      ['Save to library', 'Save'],
+      ['Save to library', 'Library'],
       ['Make a variant for this candidate', 'Variant'],
       ['Cancel', 'Cancel'],
     ]);

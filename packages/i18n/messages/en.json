@@ -4770,7 +4770,7 @@
       "start": "Edit scoring guide",
       "cancel": "Cancel",
       "add": "Add competency",
-      "addShort": "Add",
+      "addShort": "Competency",
       "remove": "Remove {name}",
       "removeShort": "Remove",
       "unnamed": "the new competency",
@@ -6617,7 +6617,7 @@
         "selectMatching": "All {count}",
         "compare": {
           "ready": "Compare",
-          "tooFew": "Choose {min} or more",
+          "tooFew": "{min} or more to compare",
           "tooMany": "Compare up to {max}"
         }
       },
@@ -9409,7 +9409,7 @@
     "makeAnother": "Make another",
     "useOriginal": "Use the original",
     "short": {
-      "saveToLibrary": "Save",
+      "saveToLibrary": "Library",
       "makeVariant": "Variant",
       "makeAnother": "Another",
       "useOriginal": "Original"

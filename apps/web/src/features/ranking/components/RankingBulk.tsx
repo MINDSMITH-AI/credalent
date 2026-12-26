@@ -3,7 +3,10 @@
 // deviations listed there): the selection keeps rows on every page, the bar says how many selected are not on this
 // page, "Select all N matching" ticks every row the filters match and "Clear selection" empties it. Both sit in the
 // docked bar, so ticking a row never moves the table (owner, 18 Dec 2026). Each action is an icon and a short word, its
-// full words the accessible name, so all seven fit one row at 1280 px; "Clear selection" is an icon button (AIV-P1-724).
+// full words the accessible name, so all seven fit one row at 1280 px; "All N" is its words only and "Clear selection" an
+// icon button (AIV-P1-724).
+// shortcut: with 51 or more selected and "All N" still offered, the longer reasons wrap the actions at 1280 px; shorten
+// them if recruiters often select that many.
 
 import { useTranslations } from '@credalent/i18n/react';
 import { BulkActionBar, Button, IconButton } from '@credalent/ui';

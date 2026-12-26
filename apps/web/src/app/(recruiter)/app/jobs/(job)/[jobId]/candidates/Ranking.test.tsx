@@ -1019,7 +1019,7 @@ const barWords = () =>
   within(bar())
     .getAllByRole('button')
     .map((button) => [button.getAttribute('aria-label') ?? button.textContent, button.textContent]);
-const showBar = () =>
+const showBar = (people = 12) =>
   render(
     <IntlProvider {...intl}>
       <Ranking
@@ -1028,7 +1028,9 @@ const showBar = () =>
         jobId={JOB}
         jobTitle="Senior AI Engineer"
         awaitingRubric={false}
-        rows={Array.from({ length: 12 }, (_, i) => scoredRow(i + 1, `Candidate ${i + 1}`, 60 - i, 80, ['Test data']))}
+        rows={Array.from({ length: people }, (_, i) =>
+          scoredRow(i + 1, `Candidate ${i + 1}`, 60 - i, 80, ['Test data']),
+        )}
         bulkActions={['chooseForInterview', 'addToPack', 'requestEvidence', 'message', 'compare']}
       />
     </IntlProvider>,
@@ -1043,7 +1045,7 @@ describe('Scenario: A crowded bulk bar fits (AIV-P1-724)', () => {
       ['Add to decision pack', 'Pack'],
       ['Request evidence', 'Evidence'],
       ['Message', 'Message'],
-      ['Choose 2 or more to compare', 'Choose 2 or more'],
+      ['Choose 2 or more to compare', '2 or more to compare'],
       ['Select all 12 matching', 'All 12'],
       ['Clear selection', ''],
     ]);
@@ -1057,6 +1059,15 @@ describe('Scenario: A crowded bulk bar fits (AIV-P1-724)', () => {
       ['Clear selection', ''],
     ]);
     for (const [name = '', shown = ''] of barWords()) expect(name.toLowerCase()).toContain(shown?.toLowerCase());
+  });
+
+  it('past fifty selected, "Message" is disabled and its short words give the limit', async () => {
+    showBar(51);
+    await pick('Candidate 1');
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Select all 51 matching' }));
+    const message = within(bar()).getByRole<HTMLButtonElement>('button', { name: 'Message up to 50 at a time' });
+    expect(message.textContent).toBe('Message up to 50');
+    expect(message.disabled).toBe(true);
   });
 
   it('"Clear selection" says so in a tooltip on keyboard focus, its icon hidden', async () => {

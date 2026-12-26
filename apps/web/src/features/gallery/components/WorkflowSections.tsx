@@ -15,6 +15,7 @@ import {
   type DataTableColumn,
   type DataTableSort,
 } from '@credalent/ui';
+import { FolderPlus } from 'lucide-react';
 import { groupedRows, sample, type SampleRow } from '../domain/sample.ts';
 import { useScoreLabels } from './EvidenceSections.tsx';
 import { Section, State } from './Section.tsx';
@@ -102,7 +103,16 @@ export function WorkflowSections(c: WorkflowProps) {
           label={tb.bulk}
           selectedIds={c.selectedIds}
           selectedLabel={tb.selected(c.selectedIds.length)}
-          actions={[{ id: 'request', label: tb.request, preview: (ids) => ({ ids }) }]}
+          actions={[
+            { id: 'request', label: tb.request, preview: (ids) => ({ ids }) },
+            {
+              id: 'pack',
+              label: tb.pack,
+              shortLabel: tb.packShort,
+              icon: <FolderPlus aria-hidden="true" className="size-4" />,
+              preview: (ids) => ({ ids }),
+            },
+          ]}
           onPreview={() => c.onBulkOpenChange(true)}
         />
         <State title={tb.states.stacked}>
