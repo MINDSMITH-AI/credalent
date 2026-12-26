@@ -44,23 +44,33 @@ export const ADDABLE_REASONS: readonly ReviewReason[] = ['daily_limit', 'not_fil
 
 export type FileProblem = Extract<ReviewReason, 'file_type' | 'file_too_large' | 'file_empty'>;
 
-/** As the CV parser reads it (evidence `looksLike`): a PDF starts `%PDF-`, a .docx is a zip. */
-const startsLike = (extension: string, data: Uint8Array) =>
-  Buffer.from(data.subarray(0, 5))
-    .toString('latin1')
-    .startsWith(extension === 'pdf' ? '%PDF-' : 'PK\x03\x04');
+/** How a file of each CV type starts, as the CV parser reads it (evidence `looksLike`). */
+const STARTS = {
+  pdf: '%PDF-',
+  docx: 'PK\x03\x04',
+  jpg: '\xff\xd8\xff',
+  jpeg: '\xff\xd8\xff',
+  png: '\x89PNG',
+} as const satisfies Record<(typeof UPLOAD_LIMITS.cv.extensions)[number], string>;
+const isCvExtension = (extension: string): extension is keyof typeof STARTS => Object.hasOwn(STARTS, extension);
 
 /**
  * The content type of a file that can be read as a CV, or why it cannot. By its name, never the sender's declared type,
- * and by its first bytes, as the files module's settling does not look inside. The limits are the CV upload's.
+ * and by its first bytes, as the files module's settling does not look inside. The limits are the CV upload's, but a
+ * mailbox takes no photo: an email's pictures are mostly signature logos, and each would become an applicant.
  */
-export function classifyAttachment(fileName: string, data: Uint8Array): { contentType: string } | FileProblem {
+export function classifyAttachment(
+  fileName: string,
+  data: Uint8Array,
+  channel: Channel,
+): { contentType: string } | FileProblem {
   const size = data.length;
   const contentType = contentTypeFor(fileName);
   const extension = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
-  if (!contentType || !(UPLOAD_LIMITS.cv.extensions as readonly string[]).includes(extension)) return 'file_type';
+  if (!contentType || !isCvExtension(extension)) return 'file_type';
+  if (channel !== 'api' && contentType.startsWith('image/')) return 'file_type';
   if (size === 0) return 'file_empty';
   if (size > UPLOAD_LIMITS.cv.maxBytes) return 'file_too_large';
-  if (!startsLike(extension, data)) return 'file_type';
+  if (!Buffer.from(data.subarray(0, 5)).toString('latin1').startsWith(STARTS[extension])) return 'file_type';
   return { contentType };
 }

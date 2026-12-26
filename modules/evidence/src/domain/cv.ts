@@ -161,6 +161,9 @@ export type CvLayout = {
     pageNumber: number;
     /** `inch` for PDF, `pixel` for images; Word documents have no polygons. */
     unit: string;
+    /** Document Intelligence's page size, in `unit`; the free reader leaves it out. */
+    width?: number | undefined;
+    height?: number | undefined;
     spans: Span[];
     lines: { content: string; polygon: number[]; spans: Span[] }[];
   }[];
@@ -194,19 +197,25 @@ export const pageSpan = (layout: Pick<CvLayout, 'pages'>, offset: number): strin
   return page === null ? null : `page ${page}`;
 };
 
-/** True when the bytes are what the content type says: a PDF starts `%PDF-`, a Word document is a zip (`PK`). */
+/** How each type a CV may be starts: a PDF, a Word document (a zip), a photo. */
+const CV_STARTS: Record<string, string> = {
+  'application/pdf': '%PDF-',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'PK\x03\x04',
+  'image/jpeg': '\xff\xd8\xff',
+  'image/png': '\x89PNG',
+};
+
+/** True when the bytes are what the content type says. */
 export function looksLike(contentType: string, data: Uint8Array): boolean {
-  const head = String.fromCharCode(...data.subarray(0, 5));
-  if (contentType === 'application/pdf') return head === '%PDF-';
-  if (contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-    return head.startsWith('PK\x03\x04');
-  return false;
+  const start = CV_STARTS[contentType];
+  return start !== undefined && String.fromCharCode(...data.subarray(0, start.length)) === start;
 }
 
 // --- Hidden text ------------------------------------------------------------------------------------------------
 
 /** Text shorter than 4 pt is not meant to be read. */
 const MIN_TEXT_HEIGHT_INCH = 4 / 72;
+const A4_WIDTH_INCH = 8.27;
 /** RGB distance under which text is taken to be the background's colour (#f4f4f4 on white is 19). */
 const NEAR_BACKGROUND = 48;
 
@@ -228,25 +237,28 @@ function nearBackground(style: CvLayout['styles'][number]): boolean {
 
 /**
  * Lines a reader cannot see: font colour near a background Document Intelligence reports, or shorter than 4 pt. One `hidden_text` finding per line,
- * quoting the line. The text itself stays in the CV text and is extracted like any other statement (a claim).
+ * quoting the line. With `photoOfPage` a picture is taken to show one A4 page, so its pixels have a size too. The text itself stays in the CV text and is extracted like any other statement (a claim).
  */
-export function hiddenText(layout: CvLayout): UnusualContent[] {
+export function hiddenText(layout: CvLayout, photoOfPage = false): UnusualContent[] {
   const faint = layout.styles
     .filter(nearBackground)
     .flatMap((s) => s.spans.map((x) => ({ start: x.offset, end: end(x) })));
   const found: UnusualContent[] = [];
-  for (const page of layout.pages)
+  for (const page of layout.pages) {
+    // shortcut: size is measured only in inches (PDF) or on a photo of a page; any other picture needs its DPI.
+    const inch =
+      page.unit === 'inch' ? 1 : photoOfPage ? Math.min(page.width ?? 0, page.height ?? 0) / A4_WIDTH_INCH : 0;
     for (const line of page.lines) {
       const first = line.spans[0];
       const last = line.spans.at(-1);
       if (!first || !last) continue;
       const span = { start: first.offset, end: end(last) };
       const ys = line.polygon.filter((_, i) => i % 2 === 1);
-      // shortcut: size is measured only where Document Intelligence gives inches (PDF); pixels need the image's DPI.
-      const tiny = page.unit === 'inch' && ys.length >= 2 && Math.max(...ys) - Math.min(...ys) < MIN_TEXT_HEIGHT_INCH;
+      const tiny = ys.length >= 2 && Math.max(...ys) - Math.min(...ys) < MIN_TEXT_HEIGHT_INCH * inch;
       if (tiny || faint.some((f) => overlaps(f, span)))
         found.push({ reason: 'hidden_text', excerpt: line.content, start: span.start, end: span.end });
     }
+  }
   return found;
 }
 

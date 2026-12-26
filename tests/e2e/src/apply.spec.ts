@@ -246,7 +246,7 @@ test('a session that ends while the form is open: the form stays, and signing in
   await expect(upload).toHaveAccessibleDescription(chooseAgain);
   await chooseCv();
   await expect(page.getByText('CV uploaded.')).toBeVisible();
-  await expect(upload).toHaveAccessibleDescription('PDF or Word, up to 10 MB. Optional.');
+  await expect(upload).toHaveAccessibleDescription('PDF, Word, JPG or PNG, up to 10 MB. Optional.');
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
 });

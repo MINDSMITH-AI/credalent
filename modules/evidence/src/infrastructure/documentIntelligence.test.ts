@@ -44,13 +44,15 @@ describe('createDocumentIntelligence', () => {
   });
 
   // SAFETY: mutation check: sent features=styleFont for every content type -> this test failed (the DOCX's URL had it)
-  it('asks for font styles on a PDF only: the service refuses add-on features for a DOCX', async () => {
+  it('asks for font styles on a PDF or an image only: the service refuses add-on features for a DOCX', async () => {
     const fetch = vi.fn(async () => new Response(null, { status: 503 }));
     vi.stubGlobal('fetch', fetch);
     await di.analyze(Buffer.from('%PDF-1.7'), PDF).catch(() => undefined);
     await di.analyze(Buffer.from('PK\x03\x04'), DOCX).catch(() => undefined);
-    const [pdf, docx] = fetch.mock.calls.map((call) => new URL(String((call as unknown[])[0])));
+    await di.analyze(Buffer.from('\xff\xd8\xff', 'latin1'), 'image/jpeg').catch(() => undefined);
+    const [pdf, docx, photo] = fetch.mock.calls.map((call) => new URL(String((call as unknown[])[0])));
     expect(pdf?.searchParams.get('features')).toBe('styleFont');
+    expect(photo?.searchParams.get('features')).toBe('styleFont');
     expect(docx?.searchParams.has('features')).toBe(false);
     expect(docx?.searchParams.get('api-version')).toBe('2024-11-30');
   });

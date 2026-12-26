@@ -650,7 +650,7 @@ export async function parseCv(
     return steps.write(async (tx) => {
       if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
       parseOutcome('ok');
-      await queueLinks(tx, hiddenText(layout));
+      await queueLinks(tx, hiddenText(layout, true));
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     });
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
@@ -687,7 +687,7 @@ export async function parseCv(
     sourceId,
     synthetic: source.synthetic,
   }));
-  const hidden = hiddenText(layout);
+  const hidden = hiddenText(layout, true);
   const notes = mergeNotes(instructions, hidden).map((n): SourceNote => ({
     ...base,
     id: newId(),

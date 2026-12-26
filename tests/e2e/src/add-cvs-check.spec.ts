@@ -126,7 +126,9 @@ test('Scenario: Upload, check and confirm several CVs (J2 Playwright step)', asy
     'notes.txt': Buffer.from('synthetic notes'),
   });
   await (await chooser).setFiles([{ name: 'cvs.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }]);
-  await expect(dialog.getByRole('region', { name: '1 file left out' })).toContainText('notes.txtPDF or Word only');
+  await expect(dialog.getByRole('region', { name: '1 file left out' })).toContainText(
+    'notes.txtPDF, Word, JPG or PNG only',
+  );
   // Upload and read on a slow runner take longer than the default 5 s.
   await expect(dialog.getByText(/^2 people · 1 merged in this batch/)).toBeVisible({
     timeout: 20_000,
