@@ -36,7 +36,7 @@ describe('Scenario Outline: The reason is pre-filled and editable', () => {
   // SAFETY: mutation check: sent defaultReason instead of the reason state from onConfirm -> this test failed (sent the default)
   it('close: the default fills an empty reason on open; the edited text is what is sent', async () => {
     closeJob.mockResolvedValue({ ok: true });
-    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, { closeJob }));
+    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob }));
     act(() => result.current.onOpenChange(true));
     expect(result.current.reason).toBe(`Closed ${TITLE}`);
     act(() => result.current.onReasonChange('Position filled by an internal move'));
@@ -53,7 +53,7 @@ describe('Scenario Outline: The reason is pre-filled and editable', () => {
   });
 
   it('close: a cleared default is still refused, nothing sent', async () => {
-    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, { closeJob }));
+    const { result } = renderHook(() => useCloseJobController(JOB, false, `Closed ${TITLE}`, '', { closeJob }));
     act(() => result.current.onOpenChange(true));
     act(() => result.current.onReasonChange(''));
     await act(() => result.current.onConfirm());

@@ -30,7 +30,7 @@ export type CvState =
  * scored row's "Re-assess" re-runs: the candidate's assessment for the job. Opaque ids only.
  */
 export const retrySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('cv'), sourceId: z.uuid() }),
+  z.strictObject({ kind: z.literal('cv'), sourceId: z.uuid(), jobId: z.uuid() }),
   z.strictObject({ kind: z.literal('mapping'), candidateId: z.uuid(), jobId: z.uuid() }),
   z.strictObject({ kind: z.literal('reassess'), candidateId: z.uuid(), jobId: z.uuid() }),
   // "Re-read CV and links" (AIV-P1-703): reads a parsed CV's file again and queues its links.
@@ -100,7 +100,8 @@ export const REASSESS_WAIT_MS = 2 * 60_000;
 /**
  * The state of a candidate not yet scored on the job's approved rubric. A failed mapping wins: the CV was read, so
  * its parse status no longer explains anything. A mapping the content filter refused offers no retry (AIV-P1-167): it
- * would be refused again, and the server refuses it too. `mayRetry` is the server's answer (admins and recruiters).
+ * would be refused again, and the server refuses it too. `mayRetry` is the server's answer (admins and recruiters, on a
+ * job that is not closed: AIV-P1-725).
  */
 export function cvView(
   {
@@ -146,7 +147,7 @@ export function cvView(
   const retry: RetryTarget | null = !mayRetry
     ? null
     : state === 'failed' && cv
-      ? { kind: 'cv', sourceId: cv.sourceId }
+      ? { kind: 'cv', sourceId: cv.sourceId, jobId: job.jobId }
       : state === 'couldNotAssess' || state === 'budgetUsed'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }
         : // A CV read with nothing found, or one with no text to read, is assessed again by a person's "Re-assess" (AIV-P1-468).
