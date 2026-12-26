@@ -633,6 +633,26 @@ describe('nameFromCv (AIV-P1-090)', () => {
     expect(nameFromCv(lines.join('\n'))).toBe(expected);
   });
 
+  // AIV-P1-755. SAFETY: mutation check: isArabicHeading always false -> the heading and title rows failed
+  it.each([
+    [['سارة القحطاني', 'مهندسة برمجيات'], 'سارة القحطاني'],
+    [['السيرة الذاتية', 'سارة القحطاني'], 'سارة القحطاني'],
+    [['السِّيرة الذاتيّة', 'سارة القحطاني'], 'سارة القحطاني'],
+    [['المعلومات الشخصية', 'دبي، الإمارات', 'سارة القحطاني'], 'سارة القحطاني'],
+    [['مهندسة برمجيات', 'سارة القحطاني'], 'سارة القحطاني'],
+    [['سارة القحطاني مهندسة برمجيات أولى'], 'سارة القحطاني'],
+    [['سارة القحطاني، مهندسة برمجيات'], 'سارة القحطاني'],
+    [['الاسم: سارة القحطاني', 'الخبرة العملية'], 'سارة القحطاني'],
+    [['الاسم الكامل', 'سارة القحطاني'], 'سارة القحطاني'],
+    [['رياض قائد المنصوري'], 'رياض قائد المنصوري'],
+    [['السيرة الذاتية', 'Sara Al Qahtani', 'دبي'], 'Sara Al Qahtani'],
+    // Headings only, and sentences, which Arabic writes with no capitals to tell them by: the parse fails closed.
+    [['السيرة الذاتية', 'الخبرة العملية', 'المهارات واللغات'], null],
+    [['الملخص', 'قادت فريقا من خمسة أشخاص في بناء مساعد', 'بنت نموذج المطالبات'], null],
+  ])('%j -> %j', (lines, expected) => {
+    expect(nameFromCv(lines.join('\n'))).toBe(expected);
+  });
+
   // AIV-P1-159: the dev batch's ten CVs, whose title line Document Intelligence read onto the name line.
   // SAFETY: mutation check: removed TITLE_QUALIFIER and TITLE_ACRONYM from beforeTitle -> Hala, Kristine, Noura, Fatima,
   // Sneha and Mark failed

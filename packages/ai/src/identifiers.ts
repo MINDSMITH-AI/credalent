@@ -188,13 +188,20 @@ const NAMED_MASK = '\uE001';
 const emailsOf = ({ emails }: Identifiers) =>
   new RegExp([...emails.filter(Boolean).map(escape), EMAIL].join('|'), 'giu');
 
+/** One name part. In Arabic "and", "to", "by" and the like join the word: "وسارة", "للقحطاني" (AIV-P1-755). */
+const partPattern = (part: string) => {
+  if (!/^\p{sc=Arabic}/u.test(part)) return escape(part);
+  const [, article, rest = ''] = /^(ال)?(.*)$/su.exec(part) ?? [];
+  return article ? `[وف]?(?:[بك]?ال|لل)${escape(rest)}` : `[وف]?[بكل]?${escape(part)}`;
+};
+
 /** The record's name parts as patterns: `own` matches a non-particle part, `ownWord` one standing alone. */
 function namePartsOf(names: readonly string[]) {
   const parts = [...new Set(names.flatMap((name) => name.trim().split(/[\s-]+/)))]
     .filter((part) => (part.match(/\p{L}/gu)?.length ?? 0) >= 2)
     .toSorted((a, b) => b.length - a.length);
   const alone = parts.filter((part) => !PARTICLES.has(part.toLowerCase()));
-  const word = (list: string[]) => `(?:${list.map(escape).join('|')})(?!${letter})`;
+  const word = (list: string[]) => `(?:${list.map(partPattern).join('|')})(?!${letter})`;
   const particles = alone.length ? parts.filter((part) => !alone.includes(part)) : [];
   const own = word(alone.length ? alone : parts);
   // A whole name part, so "Ali" never matches in "Quality". Letter boundaries, not \b, which is ASCII-only.

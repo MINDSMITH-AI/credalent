@@ -34,7 +34,7 @@ const NAME_WORD = /^(?!\p{Ll})\p{L}[\p{L}\p{M}'’.-]*$/u;
  * What may follow the name on its line: a spaced dash, bar or dot ("Priya Nair – Senior AI Engineer"), a comma ("Sara
  * Al Qahtani, Senior AI Engineer"), or a tab or wide gap, as a table or header row reads ("Sara Al Qahtani   sara@…").
  */
-const AFTER_NAME = /\s+[–—|·•-]\s+|,|\t|\s{2,}/u;
+const AFTER_NAME = /\s+[–—|·•-]\s+|[,،]|\t|\s{2,}/u;
 /** A note in brackets beside the name, such as pronouns: "Sara Al Qahtani (she/her)". */
 const BRACKETED = /\s*\([^)]*\)/gu;
 /** Lines read for the name: a header of address and contact lines can come first. */
@@ -73,13 +73,41 @@ const nameCase = (name: string) => {
 const TITLE_QUALIFIER = /\b(backend|frontend|full-?stack|data|devops|cloud|platform|machine|mobile|web)\b/iu;
 const TITLE_ACRONYM = /^(AI|ML|LLM|NLP|UX|UI)$/u;
 
+// The same in Arabic (AIV-P1-755): heading, title and place words, without the article, in the spelling `foldArabic`
+// gives. A word people are named (قائد, خبير, كامل, ميلاد, رياض) stays out: the name would be cut at it.
+const ARABIC_NOT_A_NAME = new Set(
+  (
+    'سيره ذاتيه معلومات بيانات شخصيه مهنيه وظيفي وظيفيه ملخص نبذه تعريف هدف خبره خبرات عمليه تعليم مؤهلات مهارات ' +
+    'لغات شهادات دورات انجازات مشاريع مراجع تواصل اتصال هاتف جوال بريد عنوان اسم جنسيه تاريخ حاله رقم مهندس مهندسه ' +
+    'مطور مطوره مبرمج مبرمجه مدير مديره محلل محلله مصمم مصممه مستشار مستشاره اخصائي اخصائيه محاسب محاسبه منسق منسقه ' +
+    'مسؤول مسؤوله مشرف مشرفه باحث باحثه رئيس رئيسه برمجيات هندسه اصطناعي حاسوب علوم جامعه شركه دبي ظبي امارات ' +
+    'متحده سعوديه مملكه'
+  ).split(' '),
+);
+/** One spelling for a word: no vowel marks or stretching, one alef, and the closing ta marbuta as ha. */
+const foldArabic = (word: string) =>
+  word
+    .replace(/[\p{M}\u0640]/gu, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة$/, 'ه');
+const isArabicHeading = (word: string) => {
+  const folded = foldArabic(word.replace(/[:：]$/, ''));
+  // "Riyadh" is a city with its article only; without it, it is a given name.
+  return folded === 'الرياض' || ARABIC_NOT_A_NAME.has(folded.replace(/^و?(?:ال)?/, ''));
+};
+const ARABIC = /\p{Script=Arabic}/u;
+/** "الاسم: سارة القحطاني": the name is after its label. */
+const ARABIC_NAME_LABEL = /^(?:الاسم|الإسم)(?:\s+الكامل)?\s*[:：]\s*/u;
+
 /**
  * The words of a line before its first heading or title word, so a name with its title beside it on one line, as a
  * layout read can join them ("Sara Al Qahtani Senior AI Engineer"), is still the name; a heading alone leaves nothing.
  */
 const beforeTitle = (line: string) => {
   const words = line.split(/\s+/);
-  const at = words.findIndex((w) => NOT_A_NAME.test(w) || TITLE_QUALIFIER.test(w) || TITLE_ACRONYM.test(w));
+  const at = words.findIndex(
+    (w) => NOT_A_NAME.test(w) || TITLE_QUALIFIER.test(w) || TITLE_ACRONYM.test(w) || isArabicHeading(w),
+  );
   return (at < 0 ? words : words.slice(0, at)).join(' ');
 };
 
@@ -106,15 +134,19 @@ export function nameFromCv(text: string): string | null {
     const l = beforeTitle(
       raw
         .replace(/^[#*\s]+|\*+$/gu, '')
+        .replace(ARABIC_NAME_LABEL, '')
         .replace(BRACKETED, '')
         .trim()
         .split(AFTER_NAME)[0] ?? '',
     );
     return i > 0 && l === l.toLowerCase() ? l : nameCase(l.split(/\s+/).join(' '));
   });
-  const line = cased.find((l) => {
+  // Arabic has no capitals to tell a name from a sentence, so only the first Arabic line left can be the name.
+  const firstArabic = cased.findIndex((l) => ARABIC.test(l));
+  const line = cased.find((l, i) => {
     const words = l.split(/\s+/);
     return (
+      (i === firstArabic || !ARABIC.test(l)) &&
       words.length >= 2 &&
       words.length <= 5 &&
       !NOT_A_NAME.test(l) &&
