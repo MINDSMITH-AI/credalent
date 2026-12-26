@@ -214,7 +214,7 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 
 ### Notifications and support (canvas rows 7, 8 and 10, 26 Dec 2026)
 
-The owner's design for a notification center and support requests. **None of it is built, and the routes are proposed.** Its epic and tickets wait for the owner's word. The menu entries these boards draw ("Help and support" for recruiters, "Support" and "Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
+The owner's design for a notification center and support requests. **None of it is built, and the routes are proposed.** The menu entries these boards draw ("Help and support" for recruiters, "Support" and "Notifications" for operators, the bell for candidates) arrive with the tickets that build the pages.
 
 | Artboard file                                              | Title                               | Proposed route                              |
 | ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
@@ -231,6 +231,26 @@ The owner's design for a notification center and support requests. **None of it 
 | [`R-Ticket.dc.html`](artboards/R-Ticket.dc.html)           | 10.5 My request                     | `/app/help/[requestId]`                     |
 | [`C-Notify.dc.html`](artboards/C-Notify.dc.html)           | 7.1 Candidate notifications         | `/candidates/me/notifications`              |
 | [`M-Notify.dc.html`](artboards/M-Notify.dc.html)           | 7.2 On a phone: locked, then open   | `/candidates/me/notifications`, phone width |
+
+### Team and user management (canvas rows 2, 9 and 11, 26 Dec 2026)
+
+The owner's design for the operator team and for the people of a recruiter company. Members, invitations and job grants are built (AIV-P1-003); the rest is not, and **the new routes are proposed**.
+
+| Artboard file                                                      | Title                                       | Proposed route                                   |
+| ------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------ |
+| [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | `/ops/team`                                      |
+| [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | `/ops/team/new`                                  |
+| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | `/ops/team/[userId]`                             |
+| [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | `/ops/team/roles`                                |
+| [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | `/ops/workspaces/[id]/people`                    |
+| [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |
+| [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (extends the built page) |
+| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new`                      |
+| [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | `/app/settings/members/import`                   |
+| [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | `/app/settings/members/[userId]`                 |
+| [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | `/app/settings/groups`                           |
+| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | `/app/settings/roles`                            |
+| [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite` (extends the built page)               |
 
 ### Emails (canvas page "Emails and print")
 
