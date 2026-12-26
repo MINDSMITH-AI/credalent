@@ -1,4 +1,5 @@
 // A job's audit trail as CSV (AIV-P2-133): the pilot gate's evidence of who did what, when and why. Pure.
+import { clientLabel, type McpClient } from '@/features/mcp/domain/tools';
 import type { JobTrailEntry } from '@credalent/audit';
 import {
   formatClock,
@@ -100,7 +101,7 @@ function change(t: T, jobId: string, timeZone: string, { action, actor, note, be
     case 'connector.tool_called': {
       const tool = `mcp.titles.${String(after?.['tool'])}` as Parameters<T['has']>[0];
       return t(after?.['phase'] === 'preview' ? 'auditTrail.change.connectorPreview' : 'auditTrail.change.connector', {
-        client: String(after?.['client']),
+        client: clientLabel(t, String(after?.['client']) as McpClient),
         tool: t.has(tool) ? t(tool) : String(after?.['tool']),
       });
     }

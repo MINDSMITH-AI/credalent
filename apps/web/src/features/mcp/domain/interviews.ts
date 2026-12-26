@@ -176,7 +176,6 @@ export const chooseForInterviewInput = z.strictObject({
   reason: z.string().max(CHOICE_REASON_MAX),
   startsAt: slotInput.startsAt.optional(),
   interviewerId: slotInput.interviewerId.optional(),
-  keepClash: slotInput.keepClash,
 });
 export const chooseForInterviewOutput = z.object({
   candidate: z.string(),

@@ -17,6 +17,7 @@ const fake = vi.hoisted(() => ({
   archivedAt: null as Date | null,
   hired: false,
   found: { displayName: 'Imran Qureshi', email: 'imran.qureshi@example.com' as string | null },
+  drafted: { works: [], failed: false } as { works: unknown[]; failed: boolean },
   create: vi.fn(),
   queueEmail: vi.fn(),
 }));
@@ -31,7 +32,10 @@ vi.mock('@/server/workspace', () => ({
     if (fake.refuse) throw new ForbiddenError();
     return handler({ tx: {}, workspaceId: 'ws', userId: 'u-ayesha' }, input);
   },
+  workspaceSteps: () => 'steps',
 }));
+vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ draftInvitation: async () => fake.drafted }) }));
+vi.mock('@/server/files', () => ({ getFiles: () => ({}) }));
 vi.mock('next/navigation', () => ({
   forbidden: () => {
     throw new Error('403');
@@ -65,6 +69,7 @@ const message =
 
 beforeEach(() => {
   Object.assign(fake, { outbound: true, refuse: false, contactable: true, hired: false, archivedAt: null });
+  fake.drafted = { works: [], failed: false };
   fake.person = { displayName: 'Imran Qureshi', unnamed: false, emails: ['imran.qureshi@example.com'] };
   fake.found = { displayName: 'Imran Qureshi', email: 'imran.qureshi@example.com' };
   fake.create.mockReset().mockImplementation(async (_ctx, _target, alongside) => {
@@ -76,9 +81,54 @@ beforeEach(() => {
 
 describe('inviting to a job', () => {
   it('previews the fixed message and sends nothing', async () => {
-    expect(await previewInvite(target)).toMatchObject({ ok: true, channel: 'email', message });
+    expect(await previewInvite(target)).toMatchObject({
+      ok: true,
+      channel: 'email',
+      message,
+      sources: [],
+      draftFailed: false,
+    });
     expect(fake.create).not.toHaveBeenCalled();
     expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P2-157, Scenario: A cited draft names the work and lists its source once, and sends nothing', async () => {
+    const plan = {
+      id: 'e1',
+      excerptSpan: 'page 2',
+      source: { kind: 'document', label: 'Test plan', url: null, blobFileId: 'f1' },
+    };
+    const suite = {
+      id: 'e2',
+      excerptSpan: null,
+      source: { kind: 'repository', label: 'suite', url: 'https://code.credalent.example/imran/suite' },
+    };
+    fake.drafted.works = [
+      { phrase: 'the release test plan', items: [plan] },
+      { phrase: 'the suite', items: [suite, plan] },
+    ];
+    expect(await previewInvite(target)).toMatchObject({
+      ok: true,
+      message:
+        'Hi Imran, a QA Automation Engineer role has opened that fits work you showed us earlier: the release test plan and the suite. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.',
+      sources: [
+        { id: 'e1', text: 'Test plan, page 2', href: '/api/files/f1/link' },
+        { id: 'e2', href: 'https://code.credalent.example/imran/suite' },
+      ],
+      draftFailed: false,
+    });
+    fake.found.displayName = '';
+    expect(await previewInvite(target)).toMatchObject({
+      message: expect.stringMatching(/^Hello, .* earlier: the release test plan and the suite\. /),
+    });
+    expect(fake.create).not.toHaveBeenCalled();
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  it('AIV-P2-157, Scenario: a failed draft is the fixed message, marked so, and can still be sent', async () => {
+    fake.drafted.failed = true;
+    expect(await previewInvite(target)).toMatchObject({ ok: true, message, sources: [], draftFailed: true });
+    expect(await sendInvite({ ...confirm, message, channel: 'email' })).toEqual({ ok: true, channel: 'email' });
   });
 
   it('sends one email with the edited message and the link', async () => {

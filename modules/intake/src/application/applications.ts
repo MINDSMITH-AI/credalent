@@ -149,8 +149,11 @@ export type StageChange = {
   removalReason?: RemovalReason;
 };
 
-/** The assistant ("Claude") and MCP tool a change came through (AIV-P1-247), as the jobs module records it. */
-type Connector = { client: string; tool: string };
+/**
+ * The assistant ("Claude") and MCP tool a change came through (AIV-P1-247), as the jobs module records it, and how it was
+ * `confirmed` (AIV-P1-548), said after the person's own reason in the entry's note.
+ */
+type Connector = { client: string; tool: string; confirmed: string };
 
 /**
  * What a choice from the assistant adds (AIV-P1-247): the connector it came through, for the audit entries, and

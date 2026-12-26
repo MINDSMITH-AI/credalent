@@ -2,11 +2,12 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { CalendarEntry, CalendarView } from '../domain/calendar.ts';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { toCalendarEntries, type CalendarEntry, type CalendarView } from '../domain/calendar.ts';
 import type { InterviewRow } from '../domain/interviews.ts';
 import type { ScheduleView } from '../domain/schedule.ts';
 import { SelectedInterview } from './SelectedInterview.tsx';
+import { TimeOfferActions } from './TimeOffer.tsx';
 
 afterEach(cleanup);
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -126,5 +127,55 @@ describe('SelectedInterview details', () => {
     expect(screen.getByRole('listitem').textContent).toBe('System design');
     expect(screen.getByText(/13:00 to 13:45/)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+// AIV-P1-314 Scenario: My own scorecard in a shared round
+describe('A round with several interviewers', () => {
+  const start = '2026-12-08T10:00:00.000Z';
+  const call = { meetingUrl: 'https://teams.microsoft.com/l/meetup-join/synthetic', meetingTool: 'teams' as const };
+  const part = (id: string, interviewer: string | null, status: InterviewRow['status']) => ({
+    ...row(undefined),
+    ...call,
+    id,
+    applicationId: 'a1',
+    interviewer,
+    status,
+    scheduledAt: start,
+  });
+  /** Rami Panel's interview is started; mine is as given. */
+  const chosen = (mine: InterviewRow['status'], now: Date) => {
+    const rows = [part('i-rami', 'Rami Panel', 'in_progress'), part('i-mine', null, mine)];
+    const [selected] = toCalendarEntries(rows, 'Asia/Dubai', now).entries;
+    const onRemind = vi.fn();
+    render(
+      <IntlProvider {...intl}>
+        <TimeOfferActions
+          value={{
+            offer: null,
+            reminder: { offered: true, states: {}, pendingId: null, askedId: null, error: null, onRemind },
+          }}
+        >
+          <SelectedInterview
+            view={{ selected, timeZone: 'Asia/Dubai', now } as unknown as CalendarView}
+            schedule={null}
+          />
+        </TimeOfferActions>
+      </IntlProvider>,
+    );
+    return onRemind;
+  };
+
+  it('opens your scorecard and offers your reminder, also when only a colleague’s scorecard is started', () => {
+    const onRemind = chosen('scorecard_due', new Date('2026-12-08T11:00:00.000Z'));
+    expect(screen.getByRole('link', { name: 'Fill in scorecard' }).getAttribute('href')).toBe('/app/interviews/i-mine');
+    screen.getByRole('button', { name: 'Remind me at 17:00' }).click();
+    expect(onRemind).toHaveBeenCalledExactlyOnceWith('i-mine');
+  });
+
+  it('keeps "Join" in front when a colleague started before the booked time', () => {
+    chosen('scheduled', new Date('2026-12-08T09:50:00.000Z'));
+    expect(screen.getByRole('link', { name: /^Join on Teams/ }).closest('details')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open scorecard' }).getAttribute('href')).toBe('/app/interviews/i-mine');
   });
 });

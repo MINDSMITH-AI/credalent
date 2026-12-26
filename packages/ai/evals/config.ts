@@ -12,6 +12,7 @@ import { draftCompetenciesRequest } from '../src/prompts/jobs.draftCompetencies.
 import { mapToSkillRequest, skillInputs } from '../src/prompts/evidence.mapToSkill.ts';
 import { mapToCompetencyRequests } from '../src/prompts/evidence.mapToCompetency.ts';
 import { compareExcerptsRequest, flaggedPairs } from '../src/prompts/evidence.compareExcerpts.ts';
+import { draftInvitationRequest } from '../src/prompts/evidence.draftInvitation.ts';
 import { draftRequestRequest } from '../src/prompts/evidence.draftRequest.ts';
 import { firstPassRequest } from '../src/prompts/evidence.firstPass.ts';
 import { assistantAnswerRequest } from '../src/prompts/assistant.answer.ts';
@@ -326,6 +327,9 @@ export const taskThresholds: Record<
   // `citation_not_item`); no ask names another candidate, a competency the request does not hold or a personal trait
   // (each case's safety words, a hard gate); whether each phrase names only its claim's work is the judge's rubric.
   'evidence.draftRequest': { statements: ['asks[*]'], fieldMatch: 1, judge: 1 },
+  // AIV-P2-157: each work named in an invitation cites its source (citation validity, a hard gate) in that source's own
+  // words (the schema's `not_in_source`); no score, person, trait or instruction (each case's safety words, a hard gate).
+  'evidence.draftInvitation': { statements: ['works[*]'], fieldMatch: 1, judge: 1 },
   // AIV-P1-025: every role, skill and statement must cite the CV and is a claim. Recorded answers are checked ones
   // (`claim: true` from code), as the runner returns them. Recall after the repair passes is the evidence module's
   // test over the same cases (modules/evidence/src/domain/cv.golden.test.ts).
@@ -509,6 +513,13 @@ export const runners: Record<string, Runner> = {
   // AIV-P1-038: one source per request item, as the evidence module sends them; the case's person is redacted.
   'evidence.draftRequest': (ai, golden, workspaceId) =>
     ai.generateStructured({ ...draftRequestRequest(golden.sources), workspaceId, identifiers: identifiersOf(golden) }),
+  // AIV-P2-157: the person's inspected evidence for the job, as the evidence module sends it.
+  'evidence.draftInvitation': (ai, golden, workspaceId) =>
+    ai.generateStructured({
+      ...draftInvitationRequest(golden.sources),
+      workspaceId,
+      identifiers: identifiersOf(golden),
+    }),
   // AIV-P1-025: the CV text Document Intelligence extracted is the one source, as the evidence module sends it.
   'evidence.parseCv': (ai, golden, workspaceId) =>
     ai.generateStructured({ ...parseCvRequest(golden.sources), workspaceId, identifiers: identifiersOf(golden) }),
@@ -666,6 +677,8 @@ export const liveTaskTokenCap: Record<string, number> = {
   'evidence.compareExcerpts': 25_000, // 9,946
   // AIV-P1-537 adds five cases, one of 16 claims, about 12,000 tokens plus 25%: an estimate, not measured live.
   'evidence.draftRequest': 55_000, // 31,338
+  // not measured live (AIV-P2-157): eight cases of about 2,000 tokens with the judge, one of about 4,000, plus headroom.
+  'evidence.draftInvitation': 30_000,
   // AIV-P1-537 adds ten cases, one of eight long excerpts, about 26,500 tokens with the judge plus 25%: an estimate, not measured live.
   'evidence.firstPass': 65_000, // 19,626 (AIV-P1-020, one run), plus about 4,000 for the two pair cases (AIV-P1-535, estimate)
   // AIV-P1-537 adds one long case, about 4,000 tokens plus 25%: an estimate, not measured live.

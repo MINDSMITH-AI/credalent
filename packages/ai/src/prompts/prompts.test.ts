@@ -27,6 +27,7 @@ import {
   mapToCompetencyRequest,
   mapToCompetencySchema,
 } from './evidence.mapToCompetency.ts';
+import { draftInvitationSchema } from './evidence.draftInvitation.ts';
 import { draftRequestRequest, draftRequestSchema, namedWords } from './evidence.draftRequest.ts';
 import { mapToSkillRequest } from './evidence.mapToSkill.ts';
 import { firstPassRequest, firstPassSchema } from './evidence.firstPass.ts';
@@ -149,6 +150,7 @@ const SCHEMAS: [string, z.ZodType][] = [
   ],
   ['evidence.compareExcerpts', compareExcerptsSchema],
   ['evidence.firstPass', firstPassSchema],
+  ['evidence.draftInvitation', draftInvitationSchema([{ text: 'Built a set.' }])],
   ['evidence.draftRequest', draftRequestSchema([{ text: 'Built a set.' }, { text: 'Cut a cost.' }])],
   ['assistant.answer', assistantAnswerSchema],
   ['assessment.explainRanking', explainRankingSchema],

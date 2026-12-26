@@ -193,3 +193,55 @@ test('the card holds no secret, stores nothing and passes axe in light and dark'
   expect(await stored(page)).toEqual(NOTHING);
   expect(requests).toEqual([]);
 });
+
+// AIV-P1-745. A real cross-origin page posts to the frame first. A browser cannot give the host's own window another
+// origin, so the origin pin alone is proven with a message event made inside the frame, the host window as its source.
+// SAFETY: mutation check: fromHost accepted any origin -> this test failed (the other origin's ranking rendered)
+// SAFETY: mutation check: the envelope accepted any `jsonrpc` -> this test failed
+test('The widget ignores a message from another origin or of the wrong shape, in a real browser', async ({ page }) => {
+  const OTHER = 'https://other.credalent.example';
+  const ranking = { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: page1 };
+  const widget = await openWidget(page);
+  const frame = widgetFrame(page);
+  // Added after the bridge's own listener, so once this one saw a message the bridge has handled it.
+  await frame.evaluate(() => {
+    const seen: string[] = [];
+    Object.assign(window, { seen });
+    window.addEventListener('message', (event) => seen.push(event.origin));
+  });
+  const heard = (count: number) =>
+    expect.poll(() => frame.evaluate(() => (window as unknown as { seen: string[] }).seen.length)).toBe(count);
+  const stillLoading = async () => {
+    await expect(widget.getByText('Loading from Credalent…')).toBeVisible();
+    await expect(widget.getByText('Candidate 1', { exact: true })).toHaveCount(0);
+  };
+
+  await page.context().route(`${OTHER}/**`, (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<script>opener.frames[0].postMessage(${JSON.stringify(ranking)}, '*')</script>`,
+    }),
+  );
+  await page.evaluate((url) => void window.open(url), `${OTHER}/`);
+  await heard(1);
+  await stillLoading();
+
+  await frame.evaluate(
+    ([data, origin]) =>
+      window.dispatchEvent(new MessageEvent('message', { data, origin: String(origin), source: window.parent })),
+    [ranking, OTHER] as const,
+  );
+  await heard(2);
+  await stillLoading();
+
+  await page.evaluate(
+    (data) => document.querySelector('iframe')?.contentWindow?.postMessage({ ...data, jsonrpc: '1.0' }, '*'),
+    ranking,
+  );
+  await heard(3);
+  await stillLoading();
+
+  await deliver(page, { ...page1, structuredContent: { ...page1.structuredContent, candidates: 'none' } });
+  await expect(widget.getByText('Credalent could not finish this. Try again.')).toBeVisible();
+  await expect(widget.getByText('Candidate 1', { exact: true })).toHaveCount(0);
+});

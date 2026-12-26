@@ -88,17 +88,17 @@ describe('the candidate card view model', () => {
 });
 
 describe("request_evidence's reply to the card", () => {
-  // SAFETY: mutation check: requestReply returned the preview's confirmationId -> this test failed
-  it('a preview is its text and the Credalent page where a person sends it, never its confirmationId', () => {
+  // SAFETY: mutation check: requestReply gave a preview the result's own link (the profile) -> this test failed
+  it('a preview is its text and the Credalent page where a person confirms it', () => {
     const preview = {
-      summary: 'Request evidence from Sara…\nNothing is sent until you confirm.',
+      summary: `Request evidence from Sara…\nNothing is sent until you confirm it in Credalent: ${ORIGIN}/app/connector/confirm/c1`,
       confirmationId: 'c1',
       link: content.link,
     };
     expect(requestReply({ structuredContent: preview })).toEqual({
       text: preview.summary,
       preview: true,
-      link: content.link,
+      link: `${ORIGIN}/app/connector/confirm/c1`,
     });
   });
 

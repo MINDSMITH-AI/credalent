@@ -246,7 +246,7 @@ describe('Add from your candidates', () => {
 
   const MESSAGE =
     'Hi Imran, a QA Automation Engineer role has opened that fits work you showed us earlier. Would you like to be considered? Your earlier evidence carries over, so there is nothing to resend.';
-  const invitation = (channel: 'email' | 'link') => {
+  const invitation = (channel: 'email' | 'link', more: object = {}) => {
     actions.previewInvite.mockResolvedValue({
       ok: true,
       name: 'Imran Qureshi',
@@ -255,6 +255,9 @@ describe('Add from your candidates', () => {
       channel,
       replaces: false,
       invitationId: 'i1',
+      sources: [],
+      draftFailed: false,
+      ...more,
     });
   };
 
@@ -278,6 +281,69 @@ describe('Add from your candidates', () => {
       invitationId: 'i1',
     });
     expect(await screen.findByText('Invitation sent.')).toBeTruthy();
+  });
+
+  it('AIV-P2-157, Scenario: A cited draft in the preview: lists its source, not sent yet', async () => {
+    const drafted = MESSAGE.replace('earlier. Would', 'earlier: the test harness. Would');
+    invitation('email', {
+      message: drafted,
+      sources: [
+        { id: 'e1', text: 'checkout-harness', href: 'https://code.credalent.example/imran/checkout-harness' },
+        { id: 'e2', text: 'Test plan', href: null },
+      ],
+    });
+    show();
+    const dialog = await openInvite();
+    expect((within(dialog).getByRole('textbox', { name: 'Message' }) as HTMLTextAreaElement).value).toBe(drafted);
+    expect(within(dialog).getByText('Drafted from their evidence:')).toBeTruthy();
+    expect(
+      within(dialog)
+        .getByRole('link', { name: /checkout-harness/ })
+        .getAttribute('href'),
+    ).toBe('https://code.credalent.example/imran/checkout-harness');
+    expect(within(dialog).getByText('Test plan')).toBeTruthy();
+    expect(within(dialog).getByText('Not sent yet')).toBeTruthy();
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect((await axe.run(dialog, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('AIV-P2-157, Scenario: a draft that failed shows the fixed message, which can be tried again or sent', async () => {
+    invitation('email', { draftFailed: true });
+    actions.sendInvite.mockResolvedValue({ ok: true, channel: 'email' });
+    show();
+    const dialog = await openInvite();
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'We could not draft this message. Edit this one or try again.',
+    );
+    expect(within(dialog).queryByText('Drafted from their evidence:')).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft again' }));
+    expect(actions.previewInvite).toHaveBeenCalledTimes(2);
+    // An edit is never dropped by drafting again: the offer is gone once there is one.
+    await userEvent.type(await within(dialog).findByRole('textbox', { name: 'Message' }), ' Ayesha');
+    expect(within(dialog).queryByRole('button', { name: 'Draft again' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(actions.sendInvite).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: `${MESSAGE} Ayesha` }),
+    );
+  });
+
+  // SAFETY: mutation check: left the confirm enabled while the preview is read -> this test failed
+  it('AIV-P2-157, Scenario: Loading: "Drafting…", and nothing can be sent until the message is shown', async () => {
+    invitation('email');
+    const ready = await actions.previewInvite();
+    const { promise, resolve: answer } = Promise.withResolvers();
+    actions.previewInvite.mockReturnValue(promise);
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Invite to this job: Imran Qureshi' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Drafting…')).toBeTruthy();
+    const send = () => within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send invitation' });
+    expect(send().disabled).toBe(true);
+    await userEvent.click(send());
+    expect(actions.sendInvite).not.toHaveBeenCalled();
+    act(() => answer(ready));
+    await within(dialog).findByRole('textbox', { name: 'Message' });
+    expect(send().disabled).toBe(false);
   });
 
   it('with email off, creates a link shown once to copy', async () => {

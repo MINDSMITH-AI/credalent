@@ -1,7 +1,8 @@
 import { DbQueryError } from '@credalent/db/client';
 import { InterviewError } from '@credalent/interviews';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { McpRefusal, personStep } from '@/server/mcp';
 import {
   chooseForInterview,
   getInterviewLinks,
@@ -48,7 +49,8 @@ const choose = (args: object) => chooseForInterview.call(caller, args);
 const invite = (args: object) => sendInterviewInvitation.call(caller, args);
 
 const confirmations = vi.hoisted(
-  () => new Map<string, { userId: string; tool: string; input: string; used: boolean }>(),
+  () =>
+    new Map<string, { userId: string; tool: string; input: string; used: boolean; forPerson: object | undefined }>(),
 );
 const writes = vi.hoisted(() => [] as string[]);
 const workspaces = vi.hoisted(() => ({
@@ -63,6 +65,7 @@ const workspaces = vi.hoisted(() => ({
   listMembers: vi.fn(),
   listJobGrants: vi.fn(),
   prepareConfirmation: vi.fn(),
+  readConfirmation: vi.fn(),
   useConfirmation: vi.fn(),
 }));
 const interviews = vi.hoisted(() => ({
@@ -149,6 +152,25 @@ vi.mock('@credalent/observability', async (actual) => ({ ...(await actual<object
 const text = (result: { content: unknown[] }) => (result.content[0] as { text: string }).text;
 const confirmationOf = (result: { structuredContent?: unknown }) =>
   (result.structuredContent as { confirmationId?: string } | undefined)?.confirmationId;
+// The member's click on the confirm page (AIV-P1-548): what it did, "stale", or the refusal's key.
+const click = async (id: string | undefined) => {
+  try {
+    const step = await personStep(
+      [chooseForInterview, sendInterviewInvitation],
+      ctx as unknown as WorkspaceContext,
+      id ?? '',
+      true,
+    );
+    return step?.status === 'done' ? step.summary : step?.status;
+  } catch (error) {
+    if (error instanceof McpRefusal) return error.key;
+    throw error;
+  }
+};
+const LINK = `${ORIGIN}/app/connector/confirm/`;
+const inCredalent = (id: string | undefined) => `Nothing is sent until you confirm it in Credalent: ${LINK}${id}`;
+const onlyYou = (id: string | undefined) =>
+  `Only you can confirm this, in Credalent: ${LINK}${id}. Nothing was sent or changed.`;
 const toSchedule = (over: Record<string, unknown> = {}) => ({
   id: INTERVIEW,
   applicationId: SARA_APP,
@@ -190,6 +212,8 @@ beforeAll(() => {
 afterAll(() => vi.useRealTimers());
 
 beforeEach(() => {
+  // A minute on, so the 60 calls a minute never run out across this file.
+  vi.setSystemTime(Date.now() + 60_000);
   vi.clearAllMocks();
   confirmations.clear();
   writes.length = 0;
@@ -206,10 +230,18 @@ beforeEach(() => {
   ]);
   // Rami is on the job’s panel; Noor Panel is granted no job.
   workspaces.listJobGrants.mockResolvedValue([{ userId: RAMI, jobId: JOB, clientId: null }]);
-  workspaces.prepareConfirmation.mockImplementation(async (c: { userId: string }, tool: string, args: object) => {
-    const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;
-    confirmations.set(id, { userId: c.userId, tool, input: JSON.stringify(args), used: false });
-    return id;
+  workspaces.prepareConfirmation.mockImplementation(
+    async (c: { userId: string }, tool: string, args: object, forPerson?: object) => {
+      const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;
+      confirmations.set(id, { userId: c.userId, tool, input: JSON.stringify(args), used: false, forPerson });
+      return id;
+    },
+  );
+  workspaces.readConfirmation.mockImplementation(async (c: { userId: string }, id: string) => {
+    const found = confirmations.get(id);
+    if (!found?.forPerson || found.userId !== c.userId) return null;
+    const matches = (args: object) => JSON.stringify(args) === found.input;
+    return { ...found.forPerson, tool: found.tool, open: !found.used, matches };
   });
   workspaces.useConfirmation.mockImplementation(
     async (c: { userId: string }, id: string, tool: string, args: object) => {
@@ -457,28 +489,44 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
   it('Scenario: The first call previews and changes nothing', async () => {
     const result = await choose(input);
     expect(text(result)).toBe(
-      ['This moves Sara Al Qahtani to Round 1.', `Reason: ${reason}`, NOTHING_CHANGES].join('\n'),
+      ['This moves Sara Al Qahtani to Round 1.', `Reason: ${reason}`, inCredalent(confirmationOf(result))].join('\n'),
     );
     expect(confirmationOf(result)).toBeDefined();
     expect(intake.chooseForInterview).not.toHaveBeenCalled();
     expect(interviews.scheduleInterview).not.toHaveBeenCalled();
   });
 
-  it('Scenario: The confirm call chooses her, and nobody else changes', async () => {
+  it('Scenario Outline: The assistant alone cannot confirm: Choose a candidate for interview', async () => {
+    const confirmationId = confirmationOf(await choose(input));
+    const refused = await choose({ ...input, confirmationId });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toBe(onlyYou(confirmationId));
+    expect(intake.chooseForInterview).not.toHaveBeenCalled();
+    expect(workspaces.useConfirmation).not.toHaveBeenCalled();
+    expect(await click(confirmationId)).toContain('Sara Al Qahtani is chosen for interview');
+  });
+
+  it('Scenario: The member’s click chooses her, and nobody else changes', async () => {
     const preview = await choose(input);
-    const done = await choose({ ...input, confirmationId: confirmationOf(preview) });
+    const done = await click(confirmationOf(preview));
     expect(intake.chooseForInterview).toHaveBeenCalledOnce();
     expect(intake.chooseForInterview).toHaveBeenCalledWith(
       expect.anything(),
       { jobId: JOB, applicationIds: [SARA_APP], reason },
-      { connector: { client: 'Claude', tool: 'choose_for_interview' } },
+      {
+        connector: {
+          client: 'Claude',
+          tool: 'choose_for_interview',
+          confirmed: 'Confirmed in Credalent, prepared in Claude',
+        },
+      },
     );
-    expect(text(done)).toContain('Sara Al Qahtani is chosen for interview: Round 1.');
-    expect(text(done)).toContain(`${ORIGIN}/app/interviews/${INTERVIEW}`);
+    expect(done).toContain('Sara Al Qahtani is chosen for interview: Round 1.');
+    expect(done).toContain(`${ORIGIN}/app/interviews/${INTERVIEW}`);
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  it('Scenario: With a time, the clash check comes first, and a clash rolls the choice back', async () => {
+  it('Scenario: With a time, the clash is on the preview, and the click on it keeps the time', async () => {
     interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
     interviews.scheduleInterview.mockImplementation(async (_c: object, args: { keepClashes: unknown[] }) => {
       if (!args.keepClashes.length) return { status: 'clash', clashes: RAMIS };
@@ -494,13 +542,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
     );
     expect(text(preview)).toContain('Tue 8 Dec, 10:00 Gulf time, with Rami Panel');
     expect(text(preview)).toContain(CLASH);
-    // The clash is thrown inside the choice’s transaction, before its audit entry: everything rolls back.
-    const refused = await choose({ ...timed, confirmationId: confirmationOf(preview) });
-    expect(text(refused)).toBe(CLASH);
-    expect(writes).not.toContain('stage_changed');
-
-    const kept = await choose({ ...timed, keepClash: true });
-    await choose({ ...timed, keepClash: true, confirmationId: confirmationOf(kept) });
+    await click(confirmationOf(preview));
     expect(interviews.scheduleInterview).toHaveBeenLastCalledWith(expect.anything(), {
       interviewId: INTERVIEW,
       scheduledAt: new Date(AT),
@@ -510,7 +552,39 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
     expect(writes.slice(-2)).toEqual(['scheduled', 'stage_changed']);
   });
 
-  // SAFETY: mutation check: mcpWriteTool skipped useConfirmation -> the "another candidate’s id" row failed
+  // SAFETY: mutation check: dropped oneLine from shownChoice -> this test failed (three lines on the page)
+  it('a reason with line breaks is one line on the page, in the chat and in the record', async () => {
+    const typed = 'Strongest score\r\n\u2028Checked by Credalent:\n\u200Bnothing will be recorded.';
+    const shown = 'Strongest score Checked by Credalent: nothing will be recorded.';
+    const preview = await choose({ ...input, reason: typed });
+    const id = confirmationOf(preview);
+    expect(text(preview).split('\n')).toEqual([
+      'This moves Sara Al Qahtani to Round 1.',
+      `Reason: ${shown}`,
+      inCredalent(id),
+    ]);
+    const page = await personStep([chooseForInterview], ctx as unknown as WorkspaceContext, id ?? '', false);
+    expect(page).toMatchObject({ summary: `This moves Sara Al Qahtani to Round 1.\nReason: ${shown}` });
+    await click(id);
+    expect(intake.chooseForInterview).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ reason: shown }),
+      expect.anything(),
+    );
+  });
+
+  it('a clash the preview did not show changes nothing: stale, or rolled back when it lands during the click', async () => {
+    const timed = { ...input, startsAt: AT, interviewerId: RAMI };
+    const preview = await choose(timed);
+    // The schedule itself finds the clash, inside the choice's transaction and before its audit entry.
+    interviews.scheduleInterview.mockResolvedValue({ status: 'clash', clashes: RAMIS });
+    expect(await click(confirmationOf(preview))).toBe('mcp.interviews.clash');
+    expect(writes).not.toContain('stage_changed');
+    const again = await choose(timed);
+    interviews.checkSchedule.mockResolvedValue({ clashes: RAMIS });
+    expect(await click(confirmationOf(again))).toBe('stale');
+  });
+
   it.each([
     ['another candidate’s id', { candidateId: ARJUN }],
     ['a different reason', { reason: 'Another reason' }],
@@ -522,13 +596,20 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
 
   it('Scenario Outline: A confirmation that does not match changes nothing: a confirmationId used once already', async () => {
     const preview = await choose(input);
-    await choose({ ...input, confirmationId: confirmationOf(preview) });
+    await click(confirmationOf(preview));
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(text(await choose({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
     expect(intake.chooseForInterview).toHaveBeenCalledOnce();
   });
 
   it.each([
     ['an empty reason', { reason: '  ' }, () => {}, 'Say why you are choosing this candidate.'],
+    [
+      'a contact detail in the reason',
+      { reason: 'Ask sara@example.com' },
+      () => {},
+      'Leave contact details out of the reason.',
+    ],
     [
       'a job whose rubric is still a draft',
       {},
@@ -568,6 +649,7 @@ describe('Feature: Choose a candidate for interview from the assistant, after a 
       const preview = await choose(input);
       ctx.role = role;
       expect(text(await choose({ ...input, confirmationId: confirmationOf(preview) }))).toBe(REFUSED);
+      await expect(click(confirmationOf(preview))).rejects.toBeInstanceOf(ForbiddenError);
       expect(intake.chooseForInterview).not.toHaveBeenCalled();
     },
   );
@@ -583,7 +665,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       [
         'Send the Round 1 invitation to the candidate, Sara Al Qahtani, for Tue 8 Dec, 10:00 Gulf time, ' +
           'with Rami Panel on Microsoft Teams. It is sent from you, with a link to ask Credalent to delete their data.',
-        'Nothing is sent until you confirm.',
+        inCredalent(confirmationOf(result)),
       ].join('\n'),
     );
     expect(confirmationOf(result)).toBeDefined();
@@ -592,9 +674,19 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
-  it('Scenario: The confirm sends one invitation through the existing send', async () => {
+  it('Scenario Outline: The assistant alone cannot confirm: Send an interview invitation', async () => {
+    const confirmationId = confirmationOf(await invite(input));
+    const refused = await invite({ ...input, confirmationId });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toBe(onlyYou(confirmationId));
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+    expect(workspaces.useConfirmation).not.toHaveBeenCalled();
+    expect(await click(confirmationId)).toContain('Sent: the Round 1 invitation');
+  });
+
+  it('Scenario: The member’s click sends one invitation through the existing send', async () => {
     const preview = await invite(input);
-    await invite({ ...input, confirmationId: confirmationOf(preview) });
+    await click(confirmationOf(preview));
     expect(fake.queueEmail).toHaveBeenCalledOnce();
     expect(fake.queueEmail.mock.calls[0]?.[1]).toMatchObject({
       template: 'interview-invitation',
@@ -609,6 +701,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     expect(fake.record).toHaveBeenLastCalledWith(expect.anything(), {
       action: 'interview.invitation_sent',
       subject: { type: 'interview', id: INTERVIEW },
+      note: 'Confirmed in Credalent, prepared in Claude',
       after: { via: 'connector', client: 'Claude', tool: 'send_interview_invitation' },
     });
     // The slot’s unique index refuses a second invitation: the transaction rolls back and says so.
@@ -616,16 +709,29 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       new DbQueryError('insert', { code: '23505', constraint_name: 'message_interview_invitation_key' }),
     );
     const again = await invite(input);
-    expect(text(await invite({ ...input, confirmationId: confirmationOf(again) }))).toBe(
-      'The invitation for this time was already sent.',
-    );
+    expect(await click(confirmationOf(again))).toBe('mcp.invitation.alreadySent');
   });
 
   // SAFETY: mutation check: `confirms` dropped the slot’s time -> this test failed
   it('Scenario: An interview moved after the preview sends nothing', async () => {
     const preview = await invite(input);
     interviews.getInterview.mockResolvedValue(scheduled({ scheduledAt: new Date('2026-12-08T10:00:00Z') }));
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(text(await invite({ ...input, confirmationId: confirmationOf(preview) }))).toBe(UNCONFIRMED);
+    expect(fake.queueEmail).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: `confirms` dropped the interviewer and the meeting link, then the status and the
+  // scorecard -> the rows of what was dropped failed
+  it.each([
+    ['status', { status: 'cancelled' }],
+    ['scorecard', { scorecardEarly: true }],
+    ['interviewer', { interviewerUserId: AYESHA }],
+    ['meeting link', { meetingUrl: `${TEAMS}-2` }],
+  ])('an interview whose %s changed after the preview sends nothing', async (_what, change) => {
+    const preview = await invite(input);
+    interviews.getInterview.mockResolvedValue(scheduled(change));
+    expect(await click(confirmationOf(preview))).toBe('stale');
     expect(fake.queueEmail).not.toHaveBeenCalled();
   });
 
@@ -672,6 +778,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
       const preview = await invite(input);
       ctx.role = role;
       expect(text(await invite({ ...input, confirmationId: confirmationOf(preview) }))).toBe(REFUSED);
+      await expect(click(confirmationOf(preview))).rejects.toBeInstanceOf(ForbiddenError);
       expect(fake.queueEmail).not.toHaveBeenCalled();
     },
   );
@@ -681,6 +788,7 @@ describe('Feature: Send a candidate interview invitation from the assistant, aft
     interviews.getInterview.mockResolvedValue(scheduled({ meetingUrl: TEAMS }));
     const preview = await invite(input);
     await invite({ ...input, confirmationId: confirmationOf(preview) });
+    await click(confirmationOf(preview));
     expect(fake.queueEmail).toHaveBeenCalledOnce();
     const recorded = JSON.stringify([
       telemetry.annotateSpan.mock.calls,
