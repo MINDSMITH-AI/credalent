@@ -324,3 +324,13 @@ describe('emailExists', () => {
     expect(await identity.emailExists('nobody@example.com')).toBe(false);
   });
 });
+
+// AIV-P2-187: the operator list and a member an operator names are found by email.
+describe('findUsersByEmails', () => {
+  it('returns the users who have any of the emails, whatever their case, and nobody for an unused one', async () => {
+    const pia = await identity.upsertUserFromIdToken(token({ subject: 'find-pia', email: 'pia.platform@example.com' }));
+    const found = await identity.findUsersByEmails([' Pia.Platform@Example.com ', 'nobody@example.com']);
+    expect(found.map((u) => u.id)).toEqual([pia.id]);
+    expect(await identity.findUsersByEmails([])).toEqual([]);
+  });
+});

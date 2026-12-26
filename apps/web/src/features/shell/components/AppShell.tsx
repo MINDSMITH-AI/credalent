@@ -38,7 +38,7 @@ export type OperatorFrame = {
   /** The navigation landmark's name. */
   navLabel: string;
   /** `icon` is the inside of a 24 px, 1.75 stroke svg. */
-  items: readonly { id: string; href: Route; label: string; icon: ReactNode }[];
+  items: readonly { id: string; href: Route; label: string; icon: ReactNode; count?: number | undefined }[];
   activeId: string | undefined;
   /** The signed-in operator's own name and email only: the list of operators is never shown (ADR-012 point 1). */
   who: { name: string; email: string; initials: string };
@@ -364,7 +364,7 @@ export function AppShell({
           )}
         </Link>
         <ul ref={listRef} className="flex flex-col gap-1">
-          {operator?.items.map(({ id, href, label, icon: itemIcon }) => (
+          {operator?.items.map(({ id, href, label, icon: itemIcon, count }) => (
             <li key={id}>
               <Link
                 href={href}
@@ -374,6 +374,13 @@ export function AppShell({
               >
                 <svg {...navIcon}>{itemIcon}</svg>
                 {label}
+                {/* The space keeps the link's name "Support 7" for assistive technology. */}
+                {!!count && (
+                  <>
+                    {' '}
+                    <span className="ms-auto text-meta tabular-nums">{count}</span>
+                  </>
+                )}
               </Link>
             </li>
           ))}

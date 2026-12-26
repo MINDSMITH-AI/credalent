@@ -10,6 +10,7 @@ import type {
   SupportRequest,
 } from '../domain/request.ts';
 import type { FigureRow } from '../domain/figures.ts';
+import type { SavedAnswer } from '../domain/request.ts';
 
 export type NewRequest = {
   id: string;
@@ -73,6 +74,14 @@ export type Store = {
   removeMessage(requestId: string, messageId: string, at: Date): Promise<boolean | null>;
   /** False when the request was already gone; its index row goes either way. */
   delete(requestId: string): Promise<boolean>;
+};
+
+/** The team's saved answers: a platform table with no personal data, in the caller's transaction. */
+export type AnswerStore = {
+  list(): Promise<SavedAnswer[]>;
+  save(answer: SavedAnswer, at: Date): Promise<void>;
+  /** False when there is none. */
+  remove(id: string): Promise<boolean>;
 };
 
 /** The platform index: opaque ids, enums and times only, outside any workspace. */

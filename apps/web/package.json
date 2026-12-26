@@ -33,6 +33,7 @@
     "@credalent/notifications": "workspace:*",
     "@credalent/observability": "workspace:*",
     "@credalent/ops": "workspace:*",
+    "@credalent/support": "workspace:*",
     "@credalent/tokens": "workspace:*",
     "@credalent/ui": "workspace:*",
     "@credalent/workspaces": "workspace:*",

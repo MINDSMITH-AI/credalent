@@ -28,7 +28,7 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (path = '/ops', billing = false) => {
+const show = (path = '/ops', billing = false, supportOpen: number | null = null) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
@@ -36,6 +36,7 @@ const show = (path = '/ops', billing = false) => {
         operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
         billing={billing}
         theme="light"
+        supportOpen={supportOpen}
       >
         <p>Page</p>
       </OpsShellClient>
@@ -56,6 +57,7 @@ describe('The console shell', () => {
       'Credalent Operations',
       'Overview',
       'Workspaces',
+      'Support',
       'Approvals',
       'Moderation',
       'Master data',
@@ -74,9 +76,19 @@ describe('The console shell', () => {
       ['Workspaces', '/ops/workspaces'],
       ['Plans', '/ops/billing/plans'],
       ['Feature master', '/ops/billing/features'],
-      ['Approvals', '/ops/approvals'],
+      ['Support', '/ops/support'],
     ]);
     expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  // AIV-P2-187: the open count beside Support; none, or one that could not be read, shows no number.
+  it('shows how many support requests are open', () => {
+    show('/ops/support/0190d4a2-0000-7000-8000-00000000c001', false, 7);
+    const link = within(nav()).getByRole('link', { name: 'Support 7' });
+    expect(link.getAttribute('aria-current')).toBe('page');
+    cleanup();
+    show('/ops', false, 0);
+    expect(within(nav()).getByRole('link', { name: 'Support' }).textContent).toBe('Support');
   });
 
   it('marks the current section, also for a nested page', () => {

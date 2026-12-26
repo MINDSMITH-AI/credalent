@@ -2116,7 +2116,8 @@
       "audit": "Audit log",
       "quality": "Scoring quality",
       "plans": "Plans",
-      "features": "Feature master"
+      "features": "Feature master",
+      "support": "Support"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3243,7 +3244,9 @@
           "note_added": "Team note on a support request",
           "request_solved": "Support request marked solved",
           "request_assigned": "Support request passed to a person",
-          "request_viewed": "Support request read"
+          "request_viewed": "Support request read",
+          "answer_saved": "Saved support answer",
+          "answer_removed": "Removed saved support answer"
         },
         "ops": {
           "console_opened": "Console opened",
@@ -3923,6 +3926,184 @@
         },
         "agreed": "Agreed changes",
         "override": "{label}: {value, select, on {on} off {off} other {{value}}} until {date, date, fullDate}"
+      }
+    },
+    "support": {
+      "title": "Support",
+      "loading": "Loading the requests…",
+      "description": "{count, plural, =0 {No open requests.} one {# open request.} other {# open requests. The one with the least time left is on top.}}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "new": "New",
+        "mine": "Mine",
+        "waiting": "Waiting"
+      },
+      "caption": "Support requests",
+      "columns": {
+        "request": "Request",
+        "stuck": "They are",
+        "answer": "Answer in",
+        "holder": "Who has it"
+      },
+      "who": "{number} · {company}, {asker}",
+      "removed": "Removed",
+      "noName": "No name",
+      "noCompany": "Company not found",
+      "you": "You",
+      "take": "Take it",
+      "takeNumber": "Take it: {number}",
+      "takenBy": "{name} has this one.",
+      "answered": "Answered",
+      "waitingForThem": "Waiting for them",
+      "empty": "No open requests. New ones show here.",
+      "noMatch": "Nothing under this filter.",
+      "team": "The team",
+      "load": "{count, plural, =0 {Free} other {# open}}",
+      "stuck": {
+        "stuck": "Stuck",
+        "slow": "Slow",
+        "no_hurry": "No hurry"
+      },
+      "subjects": {
+        "broken": "Something is broken",
+        "question": "A question",
+        "account": "Account or billing",
+        "idea": "An idea"
+      },
+      "statuses": {
+        "received": "Received",
+        "working": "Working on it",
+        "fixed": "Fixed",
+        "closed": "Closed"
+      },
+      "time": {
+        "minutes": "{minutes} min",
+        "hours": "{hours} h {minutes} min",
+        "left": "{time} left",
+        "late": "Late by {time}"
+      },
+      "today": {
+        "title": "Today",
+        "answeredOnTime": "Answered on time",
+        "firstAnswer": "First answer",
+        "solvedInOne": "Solved in one reply",
+        "happy": "Happy with the answer",
+        "percent": "{value, number, percent}",
+        "ratings": "{great} great · {fine} fine · {poor} poor",
+        "observed": "Observed",
+        "notAvailable": "Not yet available"
+      },
+      "dialog": {
+        "close": "Close",
+        "cancel": "Cancel"
+      },
+      "assign": {
+        "open": "Assign",
+        "openNumber": "Assign {number}",
+        "title": "Assign {number}",
+        "legend": "Who takes it, least busy first",
+        "person": "{name} · {load}",
+        "self": "{name} (you)",
+        "confirm": "Assign"
+      },
+      "answers": {
+        "title": "Saved answers",
+        "description": "Picking one fills the reply box. Nothing is sent until you press send.",
+        "empty": "No saved answers yet.",
+        "name": "Name",
+        "text": "Answer",
+        "noPersonalData": "No names or other personal details: every operator reads it.",
+        "add": "Add answer",
+        "save": "Save changes",
+        "edit": "Edit",
+        "editNamed": "Edit {title}",
+        "remove": "Remove",
+        "removeNamed": "Remove {title}",
+        "cancelEdit": "Stop editing",
+        "use": "Use",
+        "useNamed": "Use {title}"
+      },
+      "new": {
+        "title": "New request for a customer",
+        "workspace": "Workspace",
+        "choose": "Choose a workspace",
+        "loading": "Loading workspaces…",
+        "member": "Member’s email",
+        "memberHint": "The email they sign in with. They must be an active member of that workspace.",
+        "subject": "About",
+        "stuck": "How stuck are they?",
+        "requestTitle": "Title",
+        "text": "What happened",
+        "noNames": "Leave out candidates’ names and details.",
+        "save": "Save request",
+        "done": "Saved. They see it in My requests."
+      },
+      "errors": {
+        "not_found": "That request is gone.",
+        "invalid_input": "Check the fields. Nothing was saved.",
+        "closed": "This request was closed meanwhile. Nothing changed, and anything you typed is still here.",
+        "not_fixed": "Nothing changed: it is not marked as fixed.",
+        "not_closed": "Nothing changed: it is not closed.",
+        "not_a_member": "No active member of that workspace has this email.",
+        "not_operator": "That person is not on the platform team. Nothing changed.",
+        "failed": "That did not work. Try again."
+      },
+      "request": {
+        "pageTitle": "Support request",
+        "breadcrumb": "Breadcrumb",
+        "summary": "{number} · {asker}, {company} · {stuck} · Who has it: {holder}",
+        "nobody": "Nobody yet",
+        "toAnswer": "{time} to answer",
+        "pass": "Pass to someone",
+        "progress": "Progress",
+        "done": "done",
+        "conversation": "Conversation",
+        "by": "{author}, {at, date, fullDate} {at, time, clock} {zone}",
+        "teamOnly": "Only our team sees this",
+        "closed": "This request is closed. It takes no new message.",
+        "write": "Write",
+        "replyTo": "Reply to {name}",
+        "note": "Note for the team",
+        "yourMessage": "Your message",
+        "yourNote": "Your note",
+        "savedAnswer": "Saved answer",
+        "saveNote": "Save note",
+        "sendWait": "Send, wait for them",
+        "sendSolve": "Send and solve",
+        "solve": {
+          "open": "Mark as solved",
+          "title": "Mark {number} as solved?",
+          "body": "{asker} will be asked whether it is solved.",
+          "confirm": "Mark as solved",
+          "pending": "Saving…",
+          "failed": "Nothing changed. Try again."
+        },
+        "sent": {
+          "title": "What came with it",
+          "page": "Page",
+          "browser": "Browser",
+          "error": "Error",
+          "job": "Job id",
+          "when": "When",
+          "none": "Not sent",
+          "at": "{at, date, fullDate} {at, time, clock} {zone}"
+        },
+        "facts": {
+          "plan": "Plan",
+          "trial": "Trial, ends {date, date, fullDate}",
+          "noPlan": "No plan",
+          "members": "Members",
+          "unknown": "Not yet available",
+          "requests": "Requests this month",
+          "rated": "Last answer rated",
+          "notRated": "Not rated yet",
+          "ratings": {
+            "poor": "Poor",
+            "fine": "Fine",
+            "great": "Great"
+          }
+        }
       }
     }
   },

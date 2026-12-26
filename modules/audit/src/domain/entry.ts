@@ -268,6 +268,9 @@ export const ACTIONS = [
   'support.request_purged',
   // An operator read a request's text (both logs).
   'support.request_viewed',
+  // AIV-P2-188: the team's saved answers, platform log only.
+  'support.answer_saved',
+  'support.answer_removed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -367,6 +370,8 @@ export const PLATFORM_ACTIONS = [
   'support.request_solved',
   'support.request_assigned',
   'support.request_viewed',
+  'support.answer_saved',
+  'support.answer_removed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

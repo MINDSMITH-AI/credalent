@@ -16,7 +16,7 @@ export const MESSAGE_KINDS = ['member', 'team', 'note'] as const;
 export type MessageKind = (typeof MESSAGE_KINDS)[number];
 
 /** Support time to the first answer (ADR-028 point 10): 1 hour, 4 hours, one support day. */
-const ANSWER_MINUTES: Record<Stuck, number> = { stuck: 60, slow: 240, no_hurry: 540 };
+export const ANSWER_MINUTES: Record<Stuck, number> = { stuck: 60, slow: 240, no_hurry: 540 };
 export const dueAt = (stuck: Stuck, from: Date) => addSupportMinutes(from, ANSWER_MINUTES[stuck]);
 
 export const requestNumber = (n: number) => `CR-${n}`;
@@ -51,6 +51,9 @@ export const createForCustomerSchema = z
   .strict();
 export const messageSchema = z.object({ key: z.uuid(), text }).strict();
 export const teamReplySchema = messageSchema.extend({ solve: z.boolean() });
+/** A platform row the team writes once and reuses. The id is the caller's, so a repeated save is one answer. */
+export const savedAnswerSchema = z.object({ id: z.uuid(), title: z.string().trim().min(1).max(100), text }).strict();
+export type SavedAnswer = z.infer<typeof savedAnswerSchema>;
 export const ratingSchema = z.enum(RATINGS);
 export const pageSchema = z.number().int().min(1).default(1);
 export const PAGE_SIZE = 10;

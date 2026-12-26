@@ -2,7 +2,7 @@ import { defaultLocale, defaultTimeZone, getTranslations, intlConfig } from '@cr
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { readTheme } from '@/features/shell/services/request.ts';
-import { billingScreens, platformOperator } from '@/server/operator';
+import { billingScreens, platformOperator, supportOpenCount } from '@/server/operator';
 import { ConsoleOpened } from './ConsoleOpened.tsx';
 import { RootIntl } from '@/features/shell/components/RootIntl.tsx';
 import { OpsShellClient } from './OpsShellClient.tsx';
@@ -30,7 +30,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function OpsLayout({ children }: { children: ReactNode }) {
   const operator = await platformOperator();
   // Operators have no workspace, so dates show in the platform's default time zone, stated beside them.
-  const [intl, theme] = await Promise.all([intlConfig(defaultLocale, defaultTimeZone), readTheme()]);
+  const [intl, theme, supportOpen] = await Promise.all([
+    intlConfig(defaultLocale, defaultTimeZone),
+    readTheme(),
+    supportOpenCount(),
+  ]);
   return (
     <RootIntl {...intl}>
       <OpsShellClient
@@ -38,6 +42,7 @@ export default async function OpsLayout({ children }: { children: ReactNode }) {
         operator={{ name: operator.name, email: operator.email }}
         billing={billingScreens()}
         theme={theme}
+        supportOpen={supportOpen}
       >
         <ConsoleOpened />
         {children}

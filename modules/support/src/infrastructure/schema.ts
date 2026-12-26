@@ -124,3 +124,20 @@ export const requestIndex = support.table(
     index('request_index_workspace_idx').on(t.workspaceId, t.createdAt),
   ],
 );
+
+// The team's saved answers (AIV-P2-188): platform rows the operators write, filled into the reply box and never sent by
+// themselves. No workspace, no author and no personal data (tenancy.test.ts GLOBAL_TABLES).
+export const savedAnswer = support.table(
+  'saved_answer',
+  {
+    id: uuid().primaryKey(),
+    title: text().notNull(),
+    body: text().notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+    updatedAt: timestamp('updated_at', tz).notNull(),
+  },
+  (t) => [
+    check('saved_answer_title_check', sql`char_length(${t.title}) between 1 and 100`),
+    check('saved_answer_body_check', sql`char_length(${t.body}) between 1 and 5000`),
+  ],
+);

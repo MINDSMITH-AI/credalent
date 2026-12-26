@@ -101,6 +101,11 @@ export interface IdentityContract {
   /** `getUser` for several users in one read of the open request context, by id; an unknown one is absent (AIV-P1-574). */
   getUsers(ids: readonly string[], within: { tx: Tx }): Promise<Map<string, User>>;
   /**
+   * The users who have any of these emails (trimmed, lower-cased); an email nobody signed in with is absent. For the
+   * platform's own operator list and a member an operator names (AIV-P2-187): never return an email it did not need.
+   */
+  findUsersByEmails(emails: readonly string[]): Promise<User[]>;
+  /**
    * Sets a person's display name (AIV-P1-381): trimmed, 1 to `DISPLAY_NAME_MAX` characters, else
    * `IdentityError('invalid_display_name')`. With `onlyIfEmpty` a name already set stays, so an invitation's name never
    * overwrites the person's own. Pass `{ tx }` to share the caller's transaction. The caller authorises: only the

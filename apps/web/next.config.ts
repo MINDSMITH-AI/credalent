@@ -34,6 +34,7 @@ const config: NextConfig = {
     '@credalent/notifications',
     '@credalent/files',
     '@credalent/observability',
+    '@credalent/support',
   ],
   // The distro patches Node modules at runtime and reads files next to itself; bundled, it never starts (AIV-P0-018).
   serverExternalPackages: ['@azure/monitor-opentelemetry'],
