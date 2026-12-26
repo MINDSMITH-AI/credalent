@@ -3,7 +3,7 @@
 import { daysBefore, KEPT_DAYS, type NotificationKind } from './inbox.ts';
 import type { TemplateName } from './email.ts';
 
-export const CANDIDATE_SUBJECTS = ['received', 'proof_asked', 'interview', 'news', 'answer'] as const;
+export const CANDIDATE_SUBJECTS = ['received', 'proof_asked', 'interview', 'news', 'answer', 'message'] as const;
 export type CandidateSubject = (typeof CANDIDATE_SUBJECTS)[number];
 
 const KIND_OF: Record<CandidateSubject, NotificationKind> = {
@@ -12,6 +12,8 @@ const KIND_OF: Record<CandidateSubject, NotificationKind> = {
   interview: 'needs_you',
   news: 'good_to_know',
   answer: 'good_to_know',
+  /** An operator's service news (AIV-P2-190); its own kind comes with the event. */
+  message: 'good_to_know',
 };
 
 /** One linked application, as the candidate may already see it in My applications, plus when a person acted. */
@@ -47,9 +49,13 @@ const event = (
   fields: Omit<CandidateEvent, 'key' | 'subject' | 'kind'>,
 ): CandidateEvent => ({ key: `${subject}:${id}`, subject, kind: KIND_OF[subject], ...fields });
 
+/** An operator's service news that has gone out and has not been ended. */
+export type MessageFacts = { id: string; kind: NotificationKind; sentAt: Date };
+
 export function candidateEvents(
   applications: readonly ApplicationFacts[],
   answers: readonly AnswerFacts[],
+  messages: readonly MessageFacts[] = [],
 ): CandidateEvent[] {
   return [
     ...applications.flatMap(({ applicationId, receivedAt, requestId, interviews, decidedAt }) => {
@@ -87,6 +93,10 @@ export function candidateEvents(
           : []),
       ];
     }),
+    ...messages.map(({ id, kind, sentAt }) => ({
+      ...event('message', id, { applicationId: null, refId: id, version: '', at: sentAt }),
+      kind,
+    })),
     ...answers.map(({ requestId, messageId, answeredAt }) =>
       event('answer', requestId, { applicationId: null, refId: requestId, version: messageId, at: answeredAt }),
     ),

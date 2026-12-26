@@ -29,7 +29,7 @@ import {
 } from './contracts/index.ts';
 import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
 import { withDefaults } from './domain/settings.ts';
-import { AI_DAILY_TOKEN_BUDGET, WorkspaceError } from './domain/workspace.ts';
+import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
   resolveActiveWorkspace,
@@ -41,6 +41,7 @@ import {
   readAdmins,
   readCreator,
   readRecruiters,
+  readMembersByRole,
   readSettings,
   readStatus,
   readSummary,
@@ -301,6 +302,13 @@ export const activeMemberAsSystem = async (tx: Tx, workspaceId: string, userId: 
 
 /** The workspace's active admins and recruiters as the system reads them: who is told what happened (AIV-P2-179). */
 export const recruitersAsSystem = readRecruiters;
+
+/**
+ * The workspace's active members with one of these roles, as the system: who an operator's message is for
+ * (AIV-P2-190). None where the workspace takes no new work.
+ */
+export const membersByRoleAsSystem = async <R extends Role>(tx: Tx, workspaceId: string, roles: readonly R[]) =>
+  (await workspaceActiveAsSystem(tx, workspaceId)) ? readMembersByRole(tx, workspaceId, roles) : [];
 
 /** The workspace's clients as the system reads them in its scoped transaction: the listing backfill's name guard (AIV-P1-668). */
 export const clientsAsSystem = readClients;

@@ -10,7 +10,7 @@
 // - "Cleared" with "Undo" sits above the rows, where it is in view however long the list is.
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, buttonClassName, Chip, Empty, Tile, type TileTone } from '@credalent/ui';
-import { Briefcase, Calendar, Check, Clock, LifeBuoy, Mail, Send, Upload, X } from 'lucide-react';
+import { Briefcase, Calendar, Check, Clock, LifeBuoy, Mail, Megaphone, Send, Upload, X } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ComponentType } from 'react';
@@ -23,6 +23,7 @@ const icons: Record<RowIcon, [ComponentType<{ className?: string }>, TileTone]> 
   cv: [Upload, 'brand'],
   interview: [Calendar, 'brand'],
   email: [Mail, 'err'],
+  news: [Megaphone, 'brand'],
   support: [LifeBuoy, 'brand'],
 };
 

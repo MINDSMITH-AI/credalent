@@ -138,6 +138,7 @@ vi.mock('@credalent/notifications/composition', async (actual) => ({
 }));
 vi.mock('@credalent/support/composition', () => ({
   createSupportConsole: () => supportConsole,
+  problemWorkspaces: async () => [],
   supportErrorContextAsSystem: reads.supportErrorContextAsSystem,
 }));
 // AIV-P5-060: support access, behind its contract.
@@ -200,6 +201,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
   }),
   createAiBudgetConsole: () => ai,
   activeMemberAsSystem: async () => true,
+  membersByRoleAsSystem: async () => [],
   supportClientsAsSystem: reads.supportClientsAsSystem,
   supportInvitationsAsSystem: reads.supportInvitationsAsSystem,
   supportMembersAsSystem: reads.supportMembersAsSystem,
@@ -405,6 +407,16 @@ describe('each operator role reaches only its own part of the console', () => {
   const any = {} as never;
   const m = operatorModule;
   const ENTRIES: [keyof typeof operatorModule, OperatorAction, () => Promise<unknown>][] = [
+    // AIV-P2-190 to AIV-P2-192.
+    ['listMessages', 'news.write', () => m.listMessages(any)],
+    ['getMessage', 'news.write', () => m.getMessage('b')],
+    ['composeFacts', 'news.write', () => m.composeFacts()],
+    ['createMessage', 'news.write', () => m.createMessage(any)],
+    ['changeMessage', 'news.write', () => m.changeMessage('b', any)],
+    ['endMessage', 'news.write', () => m.endMessage('b')],
+    ['sendTestMessage', 'news.write', () => m.sendTestMessage(any)],
+    ['listNotificationRules', 'news.write', () => m.listNotificationRules()],
+    ['changeNotificationRule', 'news.write', () => m.changeNotificationRule(any)],
     ['listWorkspaceFacts', 'workspaces.view', () => m.listWorkspaceFacts(any)],
     ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
     ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],

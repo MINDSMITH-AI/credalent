@@ -68,6 +68,12 @@ const GLOBAL_TABLES: Record<string, string> = {
     'platform data: a change of a workspace subscription (opaque ids, plan and seats), added and read only, no personal data',
   'billing.subscription_override':
     'The values agreed for one workspace subscription (AIV-P5-041): the subscription id, a feature key, a value and its last day; no tenant data, no personal data (ADR-012 point 6).',
+  'notifications.broadcast':
+    "An operator's hand-written message (AIV-P2-190): platform text, audience choices and counts; no tenant data, never who was told.",
+  'notifications.broadcast_workspace':
+    'The fan-out claim of a message per workspace: two opaque ids and a time, written by the worker.',
+  'notifications.rule': 'Which automatic messages are on (AIV-P2-192): platform settings, no tenant or personal data.',
+  'notifications.wording': "An operator's words for an automatic message: platform text, no tenant or personal data.",
   'ops.operator':
     "The operator team (AIV-P2-198, ADR-029 point 1): Credalent's own staff with a role each, their work email and identity user id; no tenant data, never a candidate or a customer.",
   'ops.platform_setting':

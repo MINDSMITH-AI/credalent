@@ -2208,7 +2208,8 @@
       "quality": "Scoring quality",
       "plans": "Plans",
       "features": "Feature master",
-      "support": "Support"
+      "support": "Support",
+      "notifications": "Notifications"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3419,6 +3420,14 @@
           "lapsed": "Support access request lapsed",
           "expired": "Support access ran out",
           "read": "Opened a part of the workspace’s setup"
+        },
+        "news": {
+          "created": "Message to users planned or sent",
+          "changed": "Planned message changed",
+          "ended": "Message ended"
+        },
+        "notification_rule": {
+          "changed": "Automatic message rule changed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4254,7 +4263,12 @@
         "description": "Started {at, date, fullDate} {at, time, clock} {zone}",
         "requests": "Requests",
         "none": "No requests yet. Add one from its page.",
-        "columns": { "number": "Number", "request": "Request", "from": "From", "state": "Status" },
+        "columns": {
+          "number": "Number",
+          "request": "Request",
+          "from": "From",
+          "state": "Status"
+        },
         "answerTitle": "Answer everyone",
         "answer": "Your answer",
         "answerHelp": "Each request gets it as a reply from the team, and waits for them.",
@@ -4430,6 +4444,261 @@
         "not_open": "That request is no longer open. Nothing changed.",
         "not_available": "This workspace is not open, so nobody there can answer.",
         "failed": "That did not work. Nothing changed."
+      }
+    },
+    "messages": {
+      "title": "Notifications",
+      "description": "What we tell people, and whether it helped",
+      "loading": "Loading messages…",
+      "write": "Write a message",
+      "automatic": "Automatic messages",
+      "sentList": "Messages sent",
+      "cancel": "Cancel",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "live": "Live now",
+        "planned": "Planned",
+        "sent": "Sent"
+      },
+      "caption": "Messages written by hand",
+      "columns": {
+        "message": "Message",
+        "kind": "Kind",
+        "to": "To",
+        "when": "When",
+        "result": "Result",
+        "action": "Action"
+      },
+      "countsOnly": "Counts only. We never see who read it.",
+      "empty": "No messages yet.",
+      "noMatch": "No message here.",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+      "saw": "{seen} of {sent} saw it, {pressed} pressed the button",
+      "notAvailable": "Not yet available",
+      "status": {
+        "planned": "Planned",
+        "sending": "Sending",
+        "ended": "Ended before it went"
+      },
+      "detail": "{body} Shown in: {where}. To: {to}. {scope}.",
+      "edit": "Edit",
+      "again": "Send again",
+      "end": "End it",
+      "ending": "Ending",
+      "endNamed": "End {title}",
+      "endTitle": "End “{title}”?",
+      "endConsequence": "The banner and every unread notification of it disappear. Anything not sent yet is not sent. An email already sent cannot be taken back.",
+      "figures": {
+        "sent": "Sent this week",
+        "sentValue": "{people, plural, one {# person} other {# people}} in {messages, plural, one {# message} other {# messages}} by hand",
+        "seen": "Seen",
+        "action": "Led to action",
+        "off": "Turned off",
+        "observed": "Observed",
+        "notAvailable": "Not yet available",
+        "percent": "{value, number, percent}"
+      },
+      "kind": {
+        "good_to_know": "Good to know",
+        "needs_you": "Needs you",
+        "act_now": "Act now"
+      },
+      "where": {
+        "good_to_know": "Bell only",
+        "needs_you": "Bell, then email",
+        "act_now": "Bell, banner, email"
+      },
+      "role": {
+        "admin": "Workspace admins",
+        "recruiter": "Recruiters",
+        "hiring_owner": "Hiring owners",
+        "candidate": "Candidates"
+      },
+      "scope": {
+        "all": "All workspaces",
+        "problem": "Only workspaces hit by a problem",
+        "chosen": "Chosen from a list"
+      },
+      "errors": {
+        "no_audience": "Choose who should know first.",
+        "needs_second_person": "More than 500 people. A second person must say yes, and that is not built yet, so it cannot be sent.",
+        "past_time": "Choose a time in the future.",
+        "not_planned": "This message has already gone, so it cannot be changed.",
+        "not_found": "This message no longer exists.",
+        "email_off": "Email is off here.",
+        "invalid": "Check the form: something is missing or too long.",
+        "failed": "That did not work. Try again."
+      },
+      "compose": {
+        "title": "Write a message",
+        "editTitle": "Change a planned message",
+        "description": "Short, clear, and only to people who need it",
+        "who": "Who should know?",
+        "workspaces": "Workspaces",
+        "roleCount": "{role}: {count, plural, one {# person} other {# people}}",
+        "problem": "Which problem",
+        "chooseProblem": "Choose a problem",
+        "chooseList": "Choose workspaces",
+        "service": "This is service news: it affects how they use Credalent",
+        "candidatesLeftOut": "Candidates are left out. They get service news only, and only with all workspaces: none has agreed to other news.",
+        "importance": "How important is it?",
+        "say": "What do you want to say?",
+        "titleLabel": "Title",
+        "bodyLabel": "One or two sentences",
+        "letters": "{count} of {max} letters",
+        "button": "Button",
+        "opens": "Opens",
+        "target": {
+          "notifications": "Their notifications",
+          "help": "Help and support",
+          "desk": "My desk",
+          "jobs": "Jobs",
+          "interviews": "Interviews",
+          "settings": "Settings"
+        },
+        "when": "When?",
+        "now": "Now",
+        "later": "Choose a time",
+        "day": "Day",
+        "time": "Time ({zone})",
+        "preview": "What they will see",
+        "place": {
+          "bell": "Bell",
+          "banner": "Banner on every page",
+          "email": "Email"
+        },
+        "from": "From Credalent",
+        "emailChoice": "The email goes only to people who have email for news switched on.",
+        "people": "{count, plural, one {# person} other {# people}} · {where}",
+        "chooseFirst": "Choose who should know first.",
+        "tooMany": "More than 500 people. A second person must say yes, and that is not built yet.",
+        "test": "Send me a test",
+        "testSent": "The test email is on its way to you.",
+        "testOff": "Email is off here, so no test can be sent.",
+        "sendNow": "Send now",
+        "planIt": "Plan it",
+        "sending": "Sending",
+        "cancel": "Cancel",
+        "confirmNow": "Send this now?",
+        "confirmLater": "Plan this for {day} at {time} ({zone})?"
+      },
+      "rules": {
+        "title": "Automatic notifications",
+        "description": "Messages the app sends by itself",
+        "none": "No rules.",
+        "group": {
+          "hiring": "Hiring",
+          "candidates": "Candidates",
+          "workspace": "Workspace and account"
+        },
+        "columns": {
+          "when": "When this happens",
+          "tell": "Tell",
+          "kind": "Kind",
+          "limit": "So it is not too much",
+          "words": "Words",
+          "on": "On"
+        },
+        "edit": "Edit text",
+        "editNamed": "Edit the words for “{rule}”",
+        "close": "Close",
+        "words": "Words people read in the app",
+        "help": "{count} of {max} letters. You can use: {names}",
+        "noNames": "no placeholders",
+        "preview": "Preview. Only new notifications use these words.",
+        "sampleJob": "Senior Backend Engineer",
+        "save": "Save words",
+        "locked": "Cannot be turned off",
+        "unbuilt": "Not yet available",
+        "errors": {
+          "empty": "Write some words.",
+          "tooLong": "Use 160 letters or fewer.",
+          "placeholder": "That placeholder is not one this message has. Use only the ones listed.",
+          "locked": "This one cannot be turned off.",
+          "unbuilt": "This message is not built yet.",
+          "failed": "That did not save. Your text is kept. Try again."
+        },
+        "rule": {
+          "proof_answered": {
+            "name": "A candidate sends evidence",
+            "tell": "Recruiter",
+            "limit": "Several on one job become one",
+            "words": "A candidate sent evidence for {job}"
+          },
+          "guide_to_approve": {
+            "name": "A scoring guide needs a yes",
+            "tell": "Hiring owner",
+            "limit": "Once for each job",
+            "words": "The scoring guide for {job} needs your yes"
+          },
+          "guide_approved": {
+            "name": "A scoring guide is approved",
+            "tell": "Recruiter",
+            "limit": "Once for each job",
+            "words": "The scoring guide for {job} was approved"
+          },
+          "cv_received": {
+            "name": "New CVs came in",
+            "tell": "Recruiter",
+            "limit": "Grouped for each job",
+            "words": "New CVs came in for {job}"
+          },
+          "scorecard_due": {
+            "name": "A scorecard is due",
+            "tell": "Interviewer",
+            "limit": "Once for each interview",
+            "words": "A scorecard is due for {job}"
+          },
+          "email_returned": {
+            "name": "An email came back",
+            "tell": "Recruiter",
+            "limit": "Once for each job",
+            "words": "An email did not arrive for {job}"
+          },
+          "candidate_received": {
+            "name": "We received your application",
+            "tell": "Candidate",
+            "limit": "Once for each application",
+            "words": "We received your application for {job}"
+          },
+          "candidate_proof_asked": {
+            "name": "A recruiter asks for evidence",
+            "tell": "Candidate",
+            "limit": "Reminder after 2 days, twice at most",
+            "words": "You are asked for evidence for {job}"
+          },
+          "candidate_interview": {
+            "name": "Interview booked or moved",
+            "tell": "Candidate",
+            "limit": "One for each round",
+            "words": "Your interview for {job}"
+          },
+          "candidate_decision": {
+            "name": "A decision was made",
+            "tell": "Candidate",
+            "limit": "Written by a person",
+            "words": "There is news about {job}"
+          },
+          "support_reply": {
+            "name": "Support answers",
+            "tell": "Who asked",
+            "limit": "Once for each request",
+            "words": "Support replied to you"
+          },
+          "support_access": {
+            "name": "We ask to look at a workspace",
+            "tell": "Workspace admin",
+            "limit": "Once for each request",
+            "words": "Credalent support asks to look at your workspace"
+          },
+          "ai_limit": {
+            "name": "AI limit is 80% used",
+            "tell": "Workspace admin",
+            "limit": "Once a day"
+          }
+        }
       }
     }
   },
@@ -11236,6 +11505,7 @@
     "earlierThisWeek": "Earlier this week",
     "earlier": "Earlier",
     "settings": "Notification settings",
+    "dismiss": "Dismiss this message",
     "markAll": "Mark all as read",
     "seeAll": "See all notifications",
     "clear": "Clear: {title}",

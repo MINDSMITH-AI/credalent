@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export type NotificationItem = {
   id: string;
-  subject: 'received' | 'proof_asked' | 'interview' | 'news' | 'answer';
+  subject: 'received' | 'proof_asked' | 'interview' | 'news' | 'answer' | 'message';
   needsYou: boolean;
   isNew: boolean;
   updatedAt: Date;
@@ -20,6 +20,10 @@ export type NotificationItem = {
   /** An answered question and its answers; null where the text was removed. */
   question: string | null;
   answers: (string | null)[];
+  /** An operator's wording for this row's title (AIV-P2-192). */
+  words?: string | null;
+  /** An operator's service news (AIV-P2-190): its own title and text. */
+  message?: { title: string; body: string } | null;
 };
 
 export type EmailSubject = 'asked' | 'interview' | 'news' | 'card';

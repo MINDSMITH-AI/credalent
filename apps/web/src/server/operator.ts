@@ -79,12 +79,13 @@ import {
   supportInvitationsAsSystem,
   supportMembersAsSystem,
   supportSettingsAsSystem,
+  membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
 import { SupportAccessError, type SupportSection } from '@credalent/workspaces';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
-import { supportErrorContextAsSystem } from '@credalent/support/composition';
+import { problemWorkspaces, supportErrorContextAsSystem } from '@credalent/support/composition';
 import {
   emailsTable,
   errorsTable,
@@ -99,7 +100,15 @@ import {
 } from '@/features/ops/domain/setup.ts';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
-import { storeNotification, supportDeliveriesAsSystem } from '@credalent/notifications/composition';
+import { BroadcastError, composeSchema, TARGETS, type ComposeInput, type RuleKey } from '@credalent/notifications';
+import {
+  countCandidateAccounts,
+  createMessageConsole,
+  storeNotification,
+  supportDeliveriesAsSystem,
+  type BroadcastReads,
+  type ListFilter,
+} from '@credalent/notifications/composition';
 import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
@@ -122,6 +131,7 @@ import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { clock } from './clock';
 import { getDb } from './db';
+import { getTestMessages } from './notifications';
 import { env } from './env';
 import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
@@ -1432,4 +1442,110 @@ export async function supportSetup(
     until: grant.expiresAt,
     table: await SETUP_READS[section](tx, workspaceId, grant.supportRequestId),
   }));
+}
+
+// Operator messages and automatic rules (AIV-P2-190 to AIV-P2-192). Counts and operator words only: no member, no
+// candidate and never who saw or pressed.
+
+const messageReads: BroadcastReads = {
+  workspaceIds: async () => (await opsReads().workspaces.listStatuses()).map((w) => w.id),
+  inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
+  members: membersByRoleAsSystem,
+  problemWorkspaces: (problemId) => getDb().transaction((tx) => problemWorkspaces(tx, problemId)),
+  candidates: () => countCandidateAccounts(getDb()),
+};
+let messaging: ReturnType<typeof createMessageConsole> | undefined;
+const messageConsole = () =>
+  (messaging ??= createMessageConsole({ db: getDb(), audit: getAudit(), reads: messageReads, now: clock }));
+
+export async function listMessages(query: { filter: ListFilter; page: number }) {
+  await platformOperator('news.write');
+  const { messages } = messageConsole();
+  const [found, week] = await Promise.all([messages.list(query), messages.week()]);
+  return { ...found, week, now: clock() };
+}
+
+export async function getMessage(id: string) {
+  await platformOperator('news.write');
+  return messageConsole().messages.get(id);
+}
+
+/**
+ * What the compose page counts with: members by role in each workspace, the open known problems and where each hit.
+ * A workspace's name only for a role that may see workspaces.
+ */
+export async function composeFacts() {
+  const { role } = await platformOperator('news.write');
+  const { messages } = messageConsole();
+  const [counts, problems, names] = await Promise.all([
+    messages.audienceCounts(),
+    supportConsole().listProblems(),
+    operatorMay(role, 'workspaces.view')
+      ? opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })
+      : null,
+  ]);
+  return {
+    workspaces: counts.workspaces,
+    candidates: counts.candidates,
+    names: names?.summaries.map(({ id, name }) => ({ id, name })) ?? null,
+    problems: await Promise.all(
+      problems.map(async ({ id, title }) => ({
+        id,
+        title,
+        workspaceIds: await messages.problemWorkspaces(id),
+      })),
+    ),
+    mayActNow: operatorMay(role, 'news.act_now'),
+    testOn: getTestMessages() !== null,
+  };
+}
+
+/** Writing needs `news.write`; "act now" and naming workspaces need their own rights too. */
+async function writer(input: ComposeInput): Promise<PlatformOperator> {
+  const operator = await platformOperator('news.write');
+  if (input.kind === 'act_now') await platformOperator('news.act_now');
+  if (input.scope === 'chosen') await platformOperator('workspaces.view');
+  return operator;
+}
+
+export async function createMessage(input: ComposeInput): Promise<void> {
+  const { userId } = await writer(input);
+  await messageConsole().messages.create(userId, input);
+}
+
+export async function changeMessage(id: string, input: ComposeInput): Promise<void> {
+  const { userId } = await writer(input);
+  await messageConsole().messages.change(userId, id, input);
+}
+
+export async function endMessage(id: string): Promise<void> {
+  const { userId } = await platformOperator('news.write');
+  await messageConsole().messages.end(userId, id);
+}
+
+/** The email the words would make, to the operator who pressed and nobody else. */
+export async function sendTestMessage(input: ComposeInput): Promise<void> {
+  const { email } = await writer(input);
+  const sender = getTestMessages();
+  if (!sender) throw new BroadcastError('email_off');
+  const { title, body, button, target } = composeSchema.parse(input);
+  await sender.inbox.queueTestMessage(getDb(), {
+    to: email,
+    data: {
+      what: ['operator_message'],
+      link: `${sender.origin}${TARGETS[target]}`,
+      messages: [{ title, body }],
+      button,
+    },
+  });
+}
+
+export async function listNotificationRules() {
+  await platformOperator('news.write');
+  return messageConsole().rules.list();
+}
+
+export async function changeNotificationRule(input: { rule: RuleKey; enabled?: boolean; words?: string }) {
+  const { userId } = await platformOperator('news.write');
+  await messageConsole().rules.change(userId, input);
 }

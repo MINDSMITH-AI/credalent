@@ -22,6 +22,11 @@ const bell = workspaceAction(
 const seen = workspaceAction('member.self', (ctx, id: string) => getNotificationFeed().markSeen(ctx, id), {
   input: idSchema,
 });
+const dismissed = workspaceAction(
+  'member.self',
+  (ctx, id: string) => getNotificationFeed().markSeen(ctx, id, { dismissed: true }),
+  { input: idSchema },
+);
 const allSeen = workspaceAction('member.self', (ctx) => getNotificationFeed().markAllSeen(ctx), {
   input: z.undefined(),
 });
@@ -47,6 +52,10 @@ export async function loadBell(tab: unknown) {
 }
 export async function markNotificationSeen(id: unknown) {
   await seen(id as string);
+}
+/** The banner put away: seen, without its button having been used. */
+export async function dismissNotificationBanner(id: unknown) {
+  await dismissed(id as string);
 }
 export async function markAllNotificationsRead() {
   await allSeen(undefined);

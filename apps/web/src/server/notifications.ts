@@ -189,3 +189,9 @@ export function getLogoLinks(): LogoLinks | null {
   logoLinks ??= createLogoLinks(key);
   return logoLinks;
 }
+
+/** "Send me a test" (AIV-P2-190): null where sending is off. Only the pressing operator's own address goes in. */
+export function getTestMessages(): { inbox: Pick<TeamInbox, 'queueTestMessage'>; origin: string } | null {
+  const built = outboundOn() ? build() : null;
+  return built && { inbox: built.notifications, origin: built.origin };
+}

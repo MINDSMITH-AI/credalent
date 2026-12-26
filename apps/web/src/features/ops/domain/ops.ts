@@ -5,6 +5,7 @@ import { operatorMay, type OperatorAction, type OperatorRole } from '@credalent/
 export const OPS_SECTIONS = [
   'workspaces',
   'support',
+  'notifications',
   'approvals',
   'moderation',
   'master-data',
@@ -18,6 +19,7 @@ export const OPS_SECTION_PAGES: Record<
   OpsSection,
   | '/ops/workspaces'
   | '/ops/support'
+  | '/ops/notifications'
   | '/ops/master-data'
   | '/ops/approvals'
   | '/ops/moderation'
@@ -26,6 +28,7 @@ export const OPS_SECTION_PAGES: Record<
 > = {
   workspaces: '/ops/workspaces',
   support: '/ops/support',
+  notifications: '/ops/notifications',
   approvals: '/ops/approvals',
   moderation: '/ops/moderation',
   'master-data': '/ops/master-data',
@@ -48,6 +51,7 @@ export const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' 
 const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   workspaces: 'workspaces.view',
   support: 'support.answer',
+  notifications: 'news.write',
   approvals: 'workspaces.approve',
   moderation: 'listings.moderate',
   'master-data': 'master_data.view',

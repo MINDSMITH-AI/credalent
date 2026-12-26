@@ -7,9 +7,45 @@ import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
 import type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
 import type { Choices, MemberTemplate } from '../domain/choices.ts';
+import type { Target } from '../domain/broadcast.ts';
 
 export { credalentSender, EmailError, INTERVIEW_MINUTES, resultsText } from '../domain/email.ts';
 export { tomorrowMorning } from '../domain/schedule.ts';
+export {
+  AUDIENCE_ROLES,
+  BODY_MAX,
+  BroadcastError,
+  BUTTON_MAX,
+  composeSchema,
+  isLive,
+  rolesReached,
+  SCOPES,
+  SECOND_PERSON_OVER,
+  sendTime,
+  statusOf,
+  TARGET_KEYS,
+  TARGETS,
+  TITLE_MAX,
+} from '../domain/broadcast.ts';
+export type {
+  AudienceRole,
+  BroadcastErrorCode,
+  BroadcastStatus,
+  ComposeInput,
+  Scope,
+  Target,
+} from '../domain/broadcast.ts';
+export {
+  fillWords,
+  RULE_GROUPS,
+  RULE_KEYS,
+  ruleAt,
+  ruleChangeSchema,
+  RuleError,
+  WORDS_MAX,
+  wordsProblem,
+} from '../domain/rules.ts';
+export type { RuleErrorCode, RuleGroup, RuleKey, WordsProblem } from '../domain/rules.ts';
 export type {
   EmailErrorCode,
   MessageStatus,
@@ -169,6 +205,10 @@ export type InboxNotification = {
   seenAt: Date | null;
   /** When its work was done elsewhere; it no longer counts. */
   closedAt: Date | null;
+  /** An operator's wording for this rule (AIV-P2-192), in place of the app's title. */
+  words?: string | null;
+  /** An operator's hand-written message (AIV-P2-190): its own words and where its button leads. */
+  message?: { title: string; body: string; button: string; target: Target } | null;
 };
 
 export type NotificationTab = 'all' | 'needs_you' | 'good_to_know';
@@ -186,7 +226,10 @@ export interface NotificationFeed {
   ): Promise<{ rows: InboxNotification[]; total: number }>;
   /** The bell's number: open "needs you" and "act now" rows. */
   count(ctx: WorkspaceContext): Promise<number>;
-  markSeen(ctx: WorkspaceContext, id: string): Promise<void>;
+  /** The member used the row's button; `dismissed` only says they saw it. */
+  markSeen(ctx: WorkspaceContext, id: string, how?: { dismissed?: boolean }): Promise<void>;
+  /** The "act now" message from Credalent the member has not read and nobody has ended, for the banner. */
+  banner(ctx: WorkspaceContext): Promise<InboxNotification | null>;
   markAllSeen(ctx: WorkspaceContext): Promise<void>;
   clear(ctx: WorkspaceContext, id: string): Promise<void>;
   undoClear(ctx: WorkspaceContext, id: string): Promise<void>;

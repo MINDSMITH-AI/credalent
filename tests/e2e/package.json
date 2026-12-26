@@ -33,6 +33,7 @@
     "@credalent/jobs": "workspace:*",
     "@credalent/ops": "workspace:*",
     "@credalent/seed": "workspace:*",
+    "@credalent/notifications": "workspace:*",
     "@credalent/support": "workspace:*",
     "@credalent/workspaces": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",

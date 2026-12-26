@@ -23,13 +23,19 @@ import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credale
 import {
   EmailNotDeliveredV1,
   EmailQueuedV1,
+  BroadcastError,
+  RuleError,
+  type ComposeInput,
   type MemberTemplate,
   type NotificationFeed,
   type QueueEmailInput,
 } from '@credalent/notifications';
 import {
   createEmailHandler,
+  candidateMessages,
   createInboxHandlers,
+  createMessageConsole,
+  createMessageSweep,
   createNeedsYouSweep,
   createNotificationFeed,
   createNotificationPurge,
@@ -44,6 +50,7 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import {
   canSeeJobAsSystem,
   createWorkspaces,
+  membersByRoleAsSystem,
   recruitersAsSystem,
   workspaceNameAsSystem,
 } from '@credalent/workspaces/composition';
@@ -1500,5 +1507,228 @@ describe('Feature: A new hiring owner is told a guide waits (AIV-P2-179)', () =>
     });
     await relay(jobId);
     await toldOnce(summary);
+  });
+});
+
+// AIV-P2-190 to AIV-P2-192: the operator's messages and rules, the fan-out as the worker wires it.
+const PIA = '0190d4a2-0000-7000-8000-0000000017f1'; // operator
+
+const message = (over: Partial<ComposeInput> = {}): ComposeInput => ({
+  roles: ['admin', 'recruiter', 'hiring_owner'],
+  scope: 'all',
+  problemId: null,
+  workspaceIds: [],
+  service: true,
+  kind: 'good_to_know',
+  title: 'Interviews move to a new page',
+  body: 'Your interviews are on the Interviews page from Sunday.',
+  button: 'Open interviews',
+  target: 'interviews',
+  at: null,
+  ...over,
+});
+
+const messageReads = (candidates = 0) => ({
+  workspaceIds: async () => [ws, other].toSorted(),
+  inWorkspace: <T>(workspaceId: string, work: Parameters<typeof withWorkspace<T>>[2]) =>
+    withWorkspace(app, workspaceId, work),
+  members: membersByRoleAsSystem,
+  problemWorkspaces: async () => [other],
+  candidates: async () => candidates,
+});
+const operator = (candidates = 0) =>
+  createMessageConsole({ db: app, audit: createAudit(app, now), reads: messageReads(candidates), now });
+const fanOut = (reads = messageReads()) => createMessageSweep({ db: app, reads, now })();
+const told2 = async () =>
+  [
+    ...(await admin.execute<{ workspace_id: string; user_id: string }>(
+      sql`select workspace_id, user_id from notifications.notification where subject = 'operator_message'`,
+    )),
+  ].length;
+
+describe('operator messages', () => {
+  // Earlier tests add people to the first workspace, so how many each holds is read, not assumed.
+  let inWs = 0;
+  let everyone = 0;
+  beforeEach(async () => {
+    const [n] = await admin.execute<{ ws: number; total: number }>(sql`select
+      count(*) filter (where workspace_id = ${ws})::int as ws, count(*)::int as total from workspaces.member
+      where status = 'active' and role in ('admin', 'recruiter', 'hiring_owner') and workspace_id in (${ws}, ${other})`);
+    inWs = n?.ws ?? 0;
+    everyone = n?.total ?? 0;
+    await admin.execute(sql`delete from notifications.broadcast_workspace`);
+    await admin.execute(sql`delete from notifications.broadcast`);
+    await admin.execute(sql`delete from notifications.rule`);
+    await admin.execute(sql`delete from notifications.wording`);
+  });
+
+  // SAFETY: mutation check: removed the broadcast_workspace claim's `return true` -> this test failed
+  it('tells each member once per workspace, also when a workspace failed and the sweep runs again', async () => {
+    const id = await operator().messages.create(PIA, message());
+    const reads = messageReads();
+    const failing = {
+      ...reads,
+      members: ((tx, workspaceId, roles) => {
+        if (workspaceId === other) throw new Error('Synthetic failure');
+        return reads.members(tx, workspaceId, roles);
+      }) as typeof reads.members,
+    };
+    expect(await fanOut(failing)).toEqual({ sent: 0, failed: 1 });
+    // The first workspace is told before the second fails.
+    expect(await told2()).toBe(inWs);
+    expect(await fanOut()).toEqual({ sent: 1, failed: 0 });
+    expect(await fanOut()).toEqual({ sent: 0, failed: 0 });
+    expect(await told2()).toBe(everyone);
+    expect((await operator().messages.get(id))?.sentCount).toBe(everyone);
+    const { rows: shown } = await as(LAYLA, (ctx) => feed.list(ctx));
+    expect(shown.map((r) => r.message?.title)).toEqual(['Interviews move to a new page']);
+    // Numbers and ids only in the audit log.
+    const audited = [...(await admin.execute(sql`select * from audit.platform_entry where action = 'news.created'`))];
+    expect(JSON.stringify(audited)).not.toContain('Interviews move');
+  });
+
+  // SAFETY: mutation check: removed the `not_planned` refusal in change -> this test failed
+  it('a planned message can be changed until it goes, and only the new words are sent', async () => {
+    const at = { day: '2026-11-16', time: '12:00' };
+    const id = await operator().messages.create(PIA, message({ at }));
+    expect(await fanOut()).toEqual({ sent: 0, failed: 0 });
+    await operator().messages.change(PIA, id, message({ at, title: 'New words' }));
+    clock = new Date('2026-11-16T08:00:00.000Z');
+    await expect(operator().messages.change(PIA, id, message({ at }))).rejects.toThrow(BroadcastError);
+    await fanOut();
+    await expect(operator().messages.change(PIA, id, message())).rejects.toThrow('not_planned');
+    const { rows: shown } = await as(LAYLA, (ctx) => feed.list(ctx));
+    expect(shown.map((r) => r.message?.title)).toEqual(['New words']);
+  });
+
+  // SAFETY: mutation check: removed the `endedAt` return in deliver -> this test failed
+  it('ending a message stops the rest of the fan-out and takes away what nobody has read', async () => {
+    const id = await operator().messages.create(PIA, message({ kind: 'act_now' }));
+    const reads = messageReads();
+    let workspacesDone = 0;
+    await fanOut({
+      ...reads,
+      inWorkspace: async (workspaceId, work) => {
+        const result = await reads.inWorkspace(workspaceId, work);
+        if (++workspacesDone === 1) await operator().messages.end(PIA, id);
+        return result;
+      },
+    });
+    expect(await told2()).toBe(inWs);
+    expect(workspacesDone).toBe(2);
+    expect((await as(AYESHA, (ctx) => feed.list(ctx))).rows).toEqual([]);
+    expect(await as(AYESHA, (ctx) => feed.banner(ctx))).toBeNull();
+    await operator().messages.end(PIA, id);
+    const ended = [
+      ...(await admin.execute(sql`select 1 from audit.platform_entry where action = 'news.ended'
+      and subject_id = ${id}`)),
+    ];
+    expect(ended).toHaveLength(1);
+  });
+
+  it('counts who saw and pressed it once each, and shows "act now" as a banner until then', async () => {
+    const id = await operator().messages.create(PIA, message({ kind: 'act_now' }));
+    await fanOut();
+    const banner = await as(LAYLA, (ctx) => feed.banner(ctx));
+    expect(banner?.message?.button).toBe('Open interviews');
+    await as(LAYLA, (ctx) => feed.markSeen(ctx, banner?.id ?? ''));
+    await as(LAYLA, (ctx) => feed.markSeen(ctx, banner?.id ?? ''));
+    const huda = await as(HUDA, (ctx) => feed.banner(ctx));
+    await as(HUDA, (ctx) => feed.markSeen(ctx, huda?.id ?? '', { dismissed: true }));
+    expect(await as(LAYLA, (ctx) => feed.banner(ctx))).toBeNull();
+    expect(await operator().messages.get(id)).toMatchObject({
+      sentCount: everyone,
+      seenCount: 2,
+      pressedCount: 1,
+    });
+    expect(await operator().messages.week()).toEqual({ messages: 1, sent: everyone, seen: 2, pressed: 1 });
+    expect((await operator().messages.list({ filter: 'live' })).total).toBe(1);
+    // Counts only: no member's id leaves through the console's reads (ADR-028).
+    expect(JSON.stringify(await operator().messages.list())).not.toContain(LAYLA);
+  });
+
+  it('refuses nobody, a past time and more than 500 people, writing nothing', async () => {
+    const refused = (input: ComposeInput, code: string, candidates = 0) =>
+      expect(operator(candidates).messages.create(PIA, input)).rejects.toThrow(code);
+    await refused(message({ roles: [] }), 'no_audience');
+    await refused(message({ at: { day: '2026-11-15', time: '09:00' } }), 'past_time');
+    await refused(message({ roles: ['candidate'] }), 'needs_second_person', 501);
+    expect((await operator().messages.list()).total).toBe(0);
+  });
+
+  // SAFETY: mutation check: returned `audience.roles` unfiltered from rolesReached -> this test failed
+  it('news never reaches a candidate, service news does', async () => {
+    const service = await operator(2).messages.create(PIA, message({ roles: ['candidate', 'admin'] }));
+    await operator(2).messages.create(PIA, message({ roles: ['candidate', 'admin'], service: false }));
+    await fanOut();
+    const forCandidates = await app.transaction((tx) => candidateMessages(tx, clock));
+    expect(forCandidates.map((m) => m.id)).toEqual([service]);
+    expect((await operator().messages.get(service))?.expectedCount).toBe(4);
+  });
+});
+
+const ruleChanges = async () =>
+  [...(await admin.execute(sql`select 1 from audit.platform_entry where action = 'notification_rule.changed'`))].length;
+
+const queueForLina = <T extends MemberTemplate>(input: QueueEmailInput<T> & { jobId: string }) =>
+  withWorkspace(app, ws, (tx) => emails(false).queueMemberEmail({ tx, workspaceId: ws }, LINA, input));
+
+describe('automatic rules', () => {
+  beforeEach(async () => {
+    await admin.execute(sql`delete from notifications.rule`);
+    await admin.execute(sql`delete from notifications.wording`);
+  });
+  // SAFETY: mutation check: removed the `!enabled` return in addNotification -> this test failed
+  it('turned off, a rule stores nothing new and keeps what is there; saving it twice is audited once', async () => {
+    await send(ApplicationReceivedV1, await arrival());
+    const before = await ruleChanges();
+    await operator().rules.change(PIA, { rule: 'cv_received', enabled: false });
+    await operator().rules.change(PIA, { rule: 'cv_received', enabled: false });
+    expect(await ruleChanges()).toBe(before + 1);
+    await forgetArrivals();
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    expect((await told('cv_received')).map((r) => r[3])).toEqual([falcon, falcon]);
+  });
+
+  // SAFETY: mutation check: removed the `locked` refusal -> this test failed
+  it('refuses to turn off a locked rule, and words with a placeholder outside the list', async () => {
+    await expect(operator().rules.change(PIA, { rule: 'support_access', enabled: false })).rejects.toThrow(RuleError);
+    await expect(operator().rules.change(PIA, { rule: 'cv_received', words: '{candidate} sent a CV' })).rejects.toThrow(
+      'placeholder',
+    );
+    expect((await operator().rules.list()).every((r) => r.enabled && r.words === null)).toBe(true);
+  });
+
+  // SAFETY: mutation check: removed the `!enabled` return in queueMemberEmail -> this test failed
+  it('turned off, a rule queues no email of its own, and other emails still go', async () => {
+    await operator().rules.change(PIA, { rule: 'guide_to_approve', enabled: false });
+    expect(
+      await queueForLina({
+        ...booked(randomUUID()),
+        template: 'rubric-approval',
+        data: {
+          jobTitle: 'Platform Engineer',
+          version: 1,
+          competencies: COMPETENCIES,
+          changes: null,
+          link: `${ORIGIN}/app/jobs/${falcon}`,
+        },
+      }),
+    ).toBe(false);
+    expect(await queueForLina(booked(randomUUID()))).toBe(true);
+  });
+
+  it('new words are used for what is stored from then on', async () => {
+    await send(ApplicationReceivedV1, await arrival());
+    await operator().rules.change(PIA, { rule: 'cv_received', words: '{count} CVs for {job}' });
+    await forgetArrivals();
+    await send(ApplicationReceivedV1, await arrival(elsewhere));
+    const { rows: shown } = await as(LAYLA, (ctx) => feed.list(ctx));
+    expect(shown.map((r) => [r.jobId, r.words ?? null]).toSorted()).toEqual(
+      [
+        [elsewhere, '{count} CVs for {job}'],
+        [falcon, null],
+      ].toSorted(),
+    );
   });
 });

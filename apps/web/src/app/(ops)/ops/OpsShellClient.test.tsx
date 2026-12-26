@@ -61,6 +61,7 @@ describe('The console shell', () => {
       'Overview',
       'Workspaces',
       'Support',
+      'Notifications',
       'Approvals',
       'Moderation',
       'Master data',
@@ -106,7 +107,8 @@ describe('The console shell', () => {
 
   it('an Owner loses nothing: every section is linked', () => {
     expect(sectionsFor('owner')).toEqual([...OPS_SECTIONS, ...BILLING_SECTIONS]);
-    expect(sectionsFor('marketing')).toEqual([]);
+    // AIV-P2-190: Marketing writes news.
+    expect(sectionsFor('marketing')).toEqual(['notifications']);
   });
 
   it('marks the current section, also for a nested page', () => {

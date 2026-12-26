@@ -122,7 +122,14 @@ export function Notifications({ items, choices, now, model, question }: Notifica
   );
 }
 
-const ICONS = { received: Mail, proof_asked: GitBranch, interview: Calendar, news: Mail, answer: MessageCircle };
+const ICONS = {
+  received: Mail,
+  proof_asked: GitBranch,
+  interview: Calendar,
+  news: Mail,
+  answer: MessageCircle,
+  message: Mail,
+};
 
 type RowProps = { item: NotificationItem; now: Date; primary: boolean; model: NotificationsModel };
 
@@ -131,7 +138,8 @@ function Row({ item, now, primary, model }: RowProps) {
   const format = useFormatter();
   const zone = zoneLabel(useTimeZone());
   const Icon = ICONS[item.subject];
-  const { title, detail, action } = words(item, t, format, zone);
+  const { title: own, detail, action } = words(item, t, format, zone);
+  const title = item.words?.replaceAll('{job}', item.jobTitle) ?? own;
   return (
     <li
       className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 border-t border-border px-5 py-4 ${item.isNew ? 'bg-brand-subtle' : ''}`}
@@ -182,6 +190,8 @@ function words(
   const job = item.company ? t('jobAt', { title: item.jobTitle, company: item.company }) : item.jobTitle;
   const link = (label: string, href: string) => ({ label, name: t('actionFor', { action: label, title: job }), href });
   switch (item.subject) {
+    case 'message':
+      return { title: item.message?.title ?? '', detail: item.message?.body ?? '' };
     case 'received':
       return { title: t('received'), detail: `${job}.`, action: link(t('open'), '/candidates/me') };
     case 'news':

@@ -591,6 +591,16 @@ export async function readRecruiters(tx: Tx, workspaceId: string): Promise<strin
   return rows.map((r) => r.userId);
 }
 
+/** The workspace's active members with one of these roles: ids and roles only. */
+export async function readMembersByRole<R extends Role>(tx: Tx, workspaceId: string, roles: readonly R[]) {
+  if (!roles.length) return [];
+  const rows = await tx
+    .select({ userId: member.userId, role: member.role })
+    .from(member)
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), inArray(member.role, [...roles])));
+  return rows as { userId: string; role: R }[];
+}
+
 /** The workspace's first admin, its creator (createWorkspace adds them first), over its own scoped transaction. */
 export async function readCreator(tx: Tx, workspaceId: string): Promise<string | null> {
   const [found] = await tx

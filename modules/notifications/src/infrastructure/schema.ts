@@ -18,6 +18,8 @@ import { CHOICE_SUBJECTS } from '../domain/choices.ts';
 import { CANDIDATE_SUBJECTS, SWITCHABLE } from '../domain/candidate.ts';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
 import { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
+import { AUDIENCE_ROLES, BODY_MAX, BUTTON_MAX, SCOPES, TARGET_KEYS, TITLE_MAX } from '../domain/broadcast.ts';
+import { RULE_KEYS, WORDS_MAX } from '../domain/rules.ts';
 
 export const notifications = pgSchema('notifications');
 
@@ -162,6 +164,10 @@ export const notification = notifications
       ownEmailAt: timestamp('own_email_at', tz),
       /** A new id for each thing added: the cause of the one "needs you" email that may tell it. */
       tellingId: uuid('telling_id').notNull().defaultRandom(),
+      /** When its button was pressed (AIV-P2-191): counted once. */
+      pressedAt: timestamp('pressed_at', tz),
+      /** The operator's wording in force when it was stored (AIV-P2-192); null for the app's own words. */
+      wordingId: uuid('wording_id'),
     },
     (t) => [
       check('notification_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
@@ -225,6 +231,7 @@ export const candidateNotification = notifications
       updatedAt: timestamp('updated_at', tz).notNull(),
       seenAt: timestamp('seen_at', tz),
       clearedAt: timestamp('cleared_at', tz),
+      wordingId: uuid('wording_id'),
     },
     (t) => [
       uniqueIndex('candidate_notification_key').on(t.accountId, t.key),
@@ -274,6 +281,81 @@ export const candidateMute = notifications
     ],
   )
   .enableRLS();
+
+// The operator's messages and the automatic rules (AIV-P2-190 to AIV-P2-192). Platform tables (ADR-028 point 2): operator
+// text, counts and opaque ids, no personal data (tenancy.test.ts GLOBAL_TABLES).
+export const broadcast = notifications.table(
+  'broadcast',
+  {
+    id: uuid().primaryKey(),
+    title: text().notNull(),
+    body: text().notNull(),
+    button: text().notNull(),
+    target: text({ enum: TARGET_KEYS }).notNull(),
+    kind: text({ enum: NOTIFICATION_KINDS }).notNull(),
+    roles: text({ enum: AUDIENCE_ROLES }).array().notNull(),
+    scope: text({ enum: SCOPES }).notNull(),
+    problemId: uuid('problem_id'),
+    workspaceIds: uuid('workspace_ids').array().notNull(),
+    service: boolean().notNull(),
+    sendAt: timestamp('send_at', tz).notNull(),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+    /** Set when the worker takes it: from then on it cannot be changed. */
+    startedAt: timestamp('started_at', tz),
+    finishedAt: timestamp('finished_at', tz),
+    endedAt: timestamp('ended_at', tz),
+    /** How many people it was for when it was confirmed, then counts only of what happened. Never who. */
+    expectedCount: integer('expected_count').notNull(),
+    sentCount: integer('sent_count').notNull().default(0),
+    seenCount: integer('seen_count').notNull().default(0),
+    pressedCount: integer('pressed_count').notNull().default(0),
+  },
+  (t) => [
+    check('broadcast_title_check', sql`char_length(${t.title}) between 1 and ${sql.raw(String(TITLE_MAX))}`),
+    check('broadcast_body_check', sql`char_length(${t.body}) between 1 and ${sql.raw(String(BODY_MAX))}`),
+    check('broadcast_button_check', sql`char_length(${t.button}) between 1 and ${sql.raw(String(BUTTON_MAX))}`),
+    check('broadcast_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
+    index('broadcast_send_idx').on(t.sendAt),
+  ],
+);
+
+/** Which workspaces a message has already reached: the once-only key of the fan-out. */
+export const broadcastWorkspace = notifications.table(
+  'broadcast_workspace',
+  {
+    broadcastId: uuid('broadcast_id').notNull(),
+    workspaceId: uuid('workspace_id').notNull(),
+    doneAt: timestamp('done_at', tz).notNull(),
+  },
+  // SAFETY: mutation check: removed the fan-out's skip of a claimed workspace -> "tells each member once per workspace, ..." failed
+  (t) => [primaryKey({ name: 'broadcast_workspace_pkey', columns: [t.broadcastId, t.workspaceId] })],
+);
+
+/** An automatic rule an operator changed; a rule with no row is on, in the app's own words. */
+export const rule = notifications.table(
+  'rule',
+  {
+    id: uuid().primaryKey(),
+    key: text({ enum: RULE_KEYS }).notNull(),
+    enabled: boolean().notNull(),
+    wordingId: uuid('wording_id'),
+    updatedAt: timestamp('updated_at', tz).notNull(),
+  },
+  (t) => [uniqueIndex('rule_key').on(t.key)],
+);
+
+/** Each wording ever saved, never changed: a stored notification keeps the one it was made with. */
+export const wording = notifications.table(
+  'wording',
+  {
+    id: uuid().primaryKey(),
+    ruleKey: text('rule_key', { enum: RULE_KEYS }).notNull(),
+    words: text().notNull(),
+    createdAt: timestamp('created_at', tz).notNull(),
+  },
+  (t) => [check('wording_words_check', sql`char_length(${t.words}) between 1 and ${sql.raw(String(WORDS_MAX))}`)],
+);
 
 export const outbox = outboxTable(notifications);
 export const inbox = inboxTable(notifications);

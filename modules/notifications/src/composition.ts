@@ -75,7 +75,11 @@ import {
   SPOKEN_BY,
   type MemberTemplate,
 } from './domain/choices.ts';
+import { broadcastConsole, broadcastSweep, ruleConsole, type BroadcastReads } from './application/broadcast.ts';
+import { TARGETS } from './domain/broadcast.ts';
+import { ruleOfEmail } from './domain/rules.ts';
 import { morningOf } from './domain/schedule.ts';
+import { readMessages, readRule } from './infrastructure/broadcastStore.ts';
 import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
 import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
 import { candidateInbox, type CandidateInbox } from './application/candidate.ts';
@@ -84,7 +88,15 @@ import { candidateStore } from './infrastructure/candidateStore.ts';
 import { createAcsSender, type AcsConfig } from './infrastructure/acs.ts';
 import { createDeleteLinks, createLogoLinks, fallbackDeleteLinkKeys } from './infrastructure/deleteLink.ts';
 import { applyDeliveryReport, parseEventGrid, type NotDeliveredRow } from './infrastructure/deliveryReport.ts';
-import { candidateInboxIndex, candidateMute, inbox, message, notification, outbox } from './infrastructure/schema.ts';
+import {
+  broadcast,
+  candidateInboxIndex,
+  candidateMute,
+  inbox,
+  message,
+  notification,
+  outbox,
+} from './infrastructure/schema.ts';
 
 import { createSealer } from './infrastructure/seal.ts';
 
@@ -93,6 +105,8 @@ export type { AnswerFacts, ApplicationFacts, CandidateSubject, SwitchableSubject
 export type { CandidateInbox, CandidateNotification } from './application/candidate.ts';
 export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 export type { NewNotification, RecipientReads, WaitingReads } from './application/inbox.ts';
+export { LIST_FILTERS, LIST_PAGE_SIZE } from './application/broadcast.ts';
+export type { Broadcast, BroadcastReads, ListFilter, MemberRole, RuleView } from './application/broadcast.ts';
 
 export { ReportTooEarly } from './infrastructure/deliveryReport.ts';
 export type { RecheckReads } from './application/emails.ts';
@@ -118,6 +132,11 @@ const HOUR_MS = 3_600_000;
  * `EmailError` as `queueEmail` does. Here, not in the contract: it opens its own transaction on the pool.
  */
 export type TeamInbox = {
+  /**
+   * "Send me a test" (AIV-P2-190): the email a message would make, to the pressing operator's own address only, from the
+   * same reserved tenant as the team inbox. Here for the same reason: it opens its own transaction.
+   */
+  queueTestMessage(db: Db, input: { to: string; data: NeedsYouData }): Promise<void>;
   queueTeamEmail(
     db: Db,
     input: { to: string; data: RoleFamilyRequestData },
@@ -419,6 +438,10 @@ export function createNotifications(config: {
       userId: string,
       { latest, ...input }: QueueEmailInput<MemberTemplate> & { jobId?: string; latest?: Date },
     ) {
+      // A rule turned off sends its own email no more (AIV-P2-192).
+      const rule = ruleOfEmail(input.template);
+      // SAFETY: mutation check: removed this return -> "turned off, a rule queues no email of its own, ..." failed
+      if (rule && !(await readRule(ctx.tx, rule)).enabled) return false;
       const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, userId), !!config.summary);
       const at = now();
       let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
@@ -433,6 +456,14 @@ export function createNotifications(config: {
       });
       return true;
     },
+    queueTestMessage: (db, { to, data }) =>
+      withWorkspace(db, CREDALENT_TENANT, async (tx) => {
+        await queueEmail(
+          queuePorts,
+          { tx, workspaceId: CREDALENT_TENANT },
+          { template: 'needs-you', to, data, causedBy: uuidv7(), sender: credalentSender('Credalent') },
+        );
+      }),
     queueTeamEmail: (db, { to, data }) =>
       withWorkspace(db, CREDALENT_TENANT, async (tx) => {
         const fromHash = sealer.hash(data.email);
@@ -490,6 +521,7 @@ export function createReminderQueue(config: {
   return {
     queueReminder: async (ctx, input) => {
       if (input.userId && input.template === 'interview-scheduled') {
+        if (!(await readRule(ctx.tx, 'scorecard_due')).enabled) return null;
         const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, input.userId), !!config.summary);
         const at = now();
         const when = memberEmailAt('scorecard-overdue', choices, at, (await config.timeZone?.(ctx)) ?? defaultTimeZone);
@@ -615,6 +647,13 @@ export function createNeedsYouSweep({
       for (const group of due) {
         const [first] = group.toSorted((a, b) => a.tellingId.localeCompare(b.tellingId));
         if (!first) continue;
+        const written = await readMessages(
+          ctx.tx,
+          group.flatMap((r) => (r.subject === 'operator_message' && r.refId ? [r.refId] : [])),
+        );
+        const messages = [...written.values()].map(({ title, body }) => ({ title, body }));
+        // One message alone is the email the operator previewed: its button and where it leads.
+        const only = group.length === 1 && first.refId ? written.get(first.refId) : undefined;
         await queueEmail(ports, ctx, {
           template: 'needs-you',
           to,
@@ -622,7 +661,9 @@ export function createNeedsYouSweep({
           sender: credalentSender(name),
           data: {
             what: [...new Set(group.map((r) => r.subject))],
-            link: `${origin}${group.length === 1 ? pathOf(first) : '/app/notifications'}`,
+            link: `${origin}${only ? TARGETS[only.target] : group.length === 1 ? pathOf(first) : '/app/notifications'}`,
+            ...(messages.length && { messages }),
+            ...(only && { button: only.button }),
           },
         });
         await store.markEmailed(
@@ -727,6 +768,9 @@ async function memberStillWants(
   row: MessageRow,
 ) {
   if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
+  // Turned off while it waited.
+  const rule = ruleOfEmail(row.template as TemplateName);
+  if (rule && !(await readRule(tx, rule)).enabled) return false;
   if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
   // Refused, taken back, lapsed or no longer an admin: nothing to answer (AIV-P5-060).
   if (
@@ -1242,3 +1286,52 @@ export function createCandidateNotificationPurge(config: { db: Db; now?: () => D
 
 /** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */
 export { supportDeliveriesAsSystem } from './infrastructure/supportReads.ts';
+
+// Operator messages and automatic rules (AIV-P2-190 to AIV-P2-192).
+
+/** The console's reads and writes; the caller checks the operator's role first. */
+export const createMessageConsole = ({
+  db,
+  audit,
+  reads,
+  now = () => new Date(),
+}: {
+  db: Db;
+  audit: AuditContract;
+  reads: BroadcastReads;
+  now?: () => Date;
+}) => ({
+  messages: broadcastConsole({ inTx: (work) => db.transaction(work), audit, reads, now }),
+  rules: ruleConsole({ inTx: (work) => db.transaction(work), audit, now }),
+});
+
+/** The worker's fan-out of the messages that are due. */
+export const createMessageSweep = (ports: { db: Db; reads: BroadcastReads; now?: () => Date }) =>
+  broadcastSweep({
+    inTx: (work) => ports.db.transaction(work),
+    reads: ports.reads,
+    now: ports.now ?? (() => new Date()),
+  });
+
+/** How many candidate accounts hold notifications: who service news reaches, as far as the platform can count. */
+// shortcut: an account that has never opened the site's notifications is not counted, though it will see the message;
+// count accounts through candidate-accounts if the difference ever matters for the 500 limit.
+export const countCandidateAccounts = async (db: Db): Promise<number> =>
+  (await db.select({ n: count() }).from(candidateInboxIndex))[0]?.n ?? 0;
+
+/** Service news for candidates that has gone out and has not been ended, for their site to list on its next read. */
+export const candidateMessages = async (tx: Tx, now: Date) =>
+  (
+    await tx
+      .select()
+      .from(broadcast)
+      .where(
+        and(
+          // Only service news is ever stored with this role (`rolesReached`).
+          sql`'candidate' = any(${broadcast.roles})`,
+          sql`${broadcast.finishedAt} is not null`,
+          isNull(broadcast.endedAt),
+          gt(broadcast.sendAt, daysBefore(now, KEPT_DAYS)),
+        ),
+      )
+  ).map((b) => ({ id: b.id, kind: b.kind, sentAt: b.sendAt, title: b.title, body: b.body }));

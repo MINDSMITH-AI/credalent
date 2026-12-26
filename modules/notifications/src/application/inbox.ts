@@ -24,6 +24,8 @@ export type NotificationRow = InboxNotification & {
   emailedAt: Date | null;
   ownEmailAt: Date | null;
   tellingId: string;
+  pressedAt: Date | null;
+  wordingId: string | null;
 };
 
 const tally = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
@@ -34,6 +36,8 @@ type Scope = { workspaceId: string; userId: string; subjects: NotificationSubjec
 export type NotificationStore = {
   /** Inserts, or adds to the member's open row of the same group. */
   add(row: NotificationRow): Promise<void>;
+  /** Whether the automatic rule for this subject is on, and its operator's wording (AIV-P2-192). */
+  rule(subject: NotificationSubject): Promise<{ enabled: boolean; wordingId: string | null }>;
   /** Inserts only where the member has no open row of the group; whether it did. */
   addOnce(row: NotificationRow): Promise<boolean>;
   /** Whether the member ever had a row of this group (open, cleared or closed). */
@@ -53,7 +57,12 @@ export type NotificationStore = {
     limit: number,
   ): Promise<{ rows: NotificationRow[]; total: number }>;
   find(workspaceId: string, userId: string, id: string): Promise<NotificationRow | null>;
-  markSeen(scope: Scope, at: Date, id?: string): Promise<void>;
+  /** Marks the rows seen, or one of them; `pressed` also records that its button was used. */
+  markSeen(scope: Scope, at: Date, id?: string, pressed?: boolean): Promise<void>;
+  /** The newest unread "act now" message from Credalent, for the banner. */
+  banner(scope: Scope): Promise<NotificationRow | null>;
+  /** The rows with the words an operator wrote for them: a message, or a rule's new wording. */
+  words(rows: NotificationRow[]): Promise<(NotificationRow & Pick<InboxNotification, 'words' | 'message'>)[]>;
   setCleared(workspaceId: string, id: string, at: Date | null): Promise<void>;
   /** Joins a cleared row into the group's newer open row and deletes it; false when there is none. */
   mergeIntoOpen(row: NotificationRow): Promise<boolean>;
@@ -98,6 +107,10 @@ export async function addNotification(
   { once = false } = {},
 ) {
   let written = 0;
+  // A rule turned off stores nothing new; what is already there stays.
+  const { enabled, wordingId } = await store.rule(input.subject);
+  // SAFETY: mutation check: removed this return -> "turned off, a rule stores nothing new ..." failed
+  if (!enabled) return written;
   // Always in one order, so two events for the same people never wait on each other's rows in a circle.
   for (const userId of [...new Set(input.userIds)].toSorted()) {
     const row: NotificationRow = {
@@ -119,6 +132,8 @@ export async function addNotification(
       emailedAt: null,
       ownEmailAt: input.ownEmailed?.has(userId) ? input.at : null,
       tellingId: uuidv7(),
+      pressedAt: null,
+      wordingId,
     };
     if (!once) await store.add(row);
     else if (!(await store.addOnce(row))) continue;
@@ -190,6 +205,20 @@ type Ports = WaitingReads & {
   authorize(ctx: WorkspaceContext, action: 'member.self'): Promise<void>;
   now(): Date;
 };
+
+/** A row as the member's screens get it: without what only the store needs. */
+const shownRow = ({
+  workspaceId: _w,
+  userId: _u,
+  groupKey: _g,
+  clearedAt: _c,
+  emailedAt: _e,
+  ownEmailAt: _o,
+  tellingId: _t,
+  pressedAt: _p,
+  wordingId: _i,
+  ...row
+}: NotificationRow): InboxNotification => row;
 
 const onSeen = (rows: NotificationRow[], jobIds: readonly string[]) =>
   rows.filter((r) => !r.jobId || jobIds.includes(r.jobId));
@@ -317,21 +346,13 @@ export function notificationFeed(
       await settle(ctx, onSeen(await openWaiting(ctx), scope.jobIds));
       const offset = (Math.max(1, Math.trunc(page) || 1) - 1) * PAGE_SIZE;
       const found = await store.page(scope, tab, offset, PAGE_SIZE);
-      return {
-        total: found.total,
-        rows: found.rows.map(
-          ({
-            workspaceId: _w,
-            userId: _u,
-            groupKey: _g,
-            clearedAt: _c,
-            emailedAt: _e,
-            ownEmailAt: _o,
-            tellingId: _t,
-            ...row
-          }): InboxNotification => row,
-        ),
-      };
+      return { total: found.total, rows: (await store.words(found.rows)).map(shownRow) };
+    },
+    async banner(ctx) {
+      const scope = await scopeOf(ctx);
+      const store = ports.storeFor(ctx.tx);
+      const row = await store.banner(scope);
+      return row ? ((await store.words([row])).map(shownRow)[0] ?? null) : null;
     },
     // Polled: only the open rows that wait are read, and only their jobs' grants.
     async count(ctx) {
@@ -358,9 +379,9 @@ export function notificationFeed(
       await ports.authorize(ctx, 'member.self');
       await ports.storeFor(ctx.tx).saveChoices(ctx.workspaceId, ctx.userId, choices, ports.now());
     },
-    async markSeen(ctx, id) {
+    async markSeen(ctx, id, { dismissed = false } = {}) {
       const { scope, store } = await own(ctx, id);
-      await store.markSeen(scope, ports.now(), id);
+      await store.markSeen(scope, ports.now(), id, !dismissed);
     },
     async markAllSeen(ctx) {
       await ports.storeFor(ctx.tx).markSeen(await scopeOf(ctx), ports.now());
