@@ -23,6 +23,12 @@ export function identityStore(tx: Tx): IdentityStore {
     findById: (id) => findBy(eq(user.id, id)),
     findByIds: (ids) => tx.select(userColumns).from(user).where(anyOf(user.id, ids)),
     findByEmail: (email) => findBy(eq(user.email, email)),
+    // A short list (the operators), and `anyOf` casts to uuid[].
+    findByEmails: (emails) =>
+      tx
+        .select(userColumns)
+        .from(user)
+        .where(inArray(user.email, [...emails])),
     async findOrInsertByEmail(values) {
       const inserted = await tx
         .insert(user)

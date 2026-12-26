@@ -16,11 +16,12 @@ import {
   pageSchema,
   parse,
   QUEUE_FILTERS,
+  savedAnswerSchema,
   SupportError,
   teamReplySchema,
   type SupportRequest,
 } from '../domain/request.ts';
-import type { Index, Store } from './ports.ts';
+import type { AnswerStore, Index, Store } from './ports.ts';
 
 export type TeamReply = { workspaceId: string; requestId: string; askerUserId: string; messageId: string };
 
@@ -28,6 +29,8 @@ export type ConsolePorts = {
   /** `work` in the workspace's own scoped transaction (`withWorkspace`). */
   inWorkspace<T>(workspaceId: string, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
   index: Index;
+  /** `work` in one transaction with no workspace set: the saved answers. */
+  answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   isActiveMember(tx: Tx, workspaceId: string, userId: string): Promise<boolean>;
   /** Runs in the reply's transaction, before its audit entries: where the asker's notification is stored. */
@@ -51,6 +54,13 @@ export function consoleUseCases(p: ConsolePorts) {
     await p.audit.recordPlatform({ actorId: operatorId, ...entry, after: { ...after, workspaceId } }, tx);
     await p.audit.record({ tx, workspaceId, actor: { type: 'operator', id: operatorId } }, { ...entry, after });
   }
+
+  /** A saved answer belongs to no workspace, so the platform log only, by id. */
+  const recordAnswer = (tx: Tx, operatorId: string, action: PlatformAction, answerId: string) =>
+    p.audit.recordPlatform(
+      { actorId: operatorId, action, subject: { type: 'support_saved_answer', id: answerId } },
+      tx,
+    );
 
   /** `work` on the locked request, in its own workspace. */
   async function onRequest<T>(
@@ -118,6 +128,29 @@ export function consoleUseCases(p: ConsolePorts) {
       };
     },
 
+    /** How many open requests each filter shows: the console menu's count is `all`. */
+    counts: async (operatorId: string) => (await p.index.queue('all', parse(id, operatorId), 1)).counts,
+
+    listSavedAnswers: () => p.answers((store) => store.list()),
+
+    /** Adds the answer, or edits the one with its id. */
+    async saveAnswer(operatorId: string, input: unknown): Promise<void> {
+      parse(id, operatorId);
+      const answer = parse(savedAnswerSchema, input);
+      await p.answers(async (store, tx) => {
+        await store.save(answer, p.now());
+        await recordAnswer(tx, operatorId, 'support.answer_saved', answer.id);
+      });
+    },
+
+    async removeAnswer(operatorId: string, answerId: string): Promise<void> {
+      parse(id, operatorId);
+      parse(id, answerId);
+      await p.answers(async (store, tx) => {
+        if (await store.remove(answerId)) await recordAnswer(tx, operatorId, 'support.answer_removed', answerId);
+      });
+    },
+
     /** Open requests each operator holds, by user id; an operator with none has no key. */
     openCounts: () => p.index.openByAssignee(),
 
@@ -131,7 +164,6 @@ export function consoleUseCases(p: ConsolePorts) {
     async takeRequest(operatorId: string, requestId: string) {
       parse(id, operatorId);
       return onRequest(requestId, async (request, store, tx) => {
-        if (request.status === 'closed') throw new SupportError('closed');
         const taken = await store.take(requestId, operatorId, p.now());
         if (!taken) return { taken: false, assigneeUserId: request.assigneeUserId };
         await record(tx, request, operatorId, 'support.request_assigned', { assigneeUserId: operatorId });
@@ -144,6 +176,7 @@ export function consoleUseCases(p: ConsolePorts) {
       parse(id, operatorId);
       parse(id, assigneeUserId);
       await onRequest(requestId, async (request, store, tx) => {
+        if (request.status === 'closed') throw new SupportError('closed');
         if (request.assigneeUserId === assigneeUserId) return;
         await store.update(requestId, { assigneeUserId, updatedAt: p.now() });
         await record(tx, request, operatorId, 'support.request_assigned', { assigneeUserId });

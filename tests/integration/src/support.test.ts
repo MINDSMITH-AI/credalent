@@ -484,6 +484,35 @@ describe('the one list', () => {
     await expect(team.workspaceFacts(harbour)).resolves.toEqual({ requestsThisMonth: 0, lastRating: null });
   });
 
+  it('the menu counts the open requests only', async () => {
+    const { id } = await ask();
+    await expect(team.counts(PIA)).resolves.toMatchObject({ all: 1 });
+    await as(LAYLA, (ctx) => support.close(ctx, id));
+    await expect(team.counts(PIA)).resolves.toMatchObject({ all: 0 });
+  });
+
+  // AIV-P2-188: the team's saved answers, a platform table; saving and removing are in the platform log, by id only.
+  it('a saved answer is added once, edited, removed, and audited without its words', async () => {
+    const answer = { id: crypto.randomUUID(), title: 'Emails are late', text: 'Synthetic: they are on their way.' };
+    await team.saveAnswer(PIA, answer);
+    await team.saveAnswer(PIA, answer);
+    await expect(team.listSavedAnswers()).resolves.toEqual([answer]);
+    await team.saveAnswer(THEO, { ...answer, text: 'Synthetic: they left at 9.' });
+    await expect(team.listSavedAnswers()).resolves.toEqual([{ ...answer, text: 'Synthetic: they left at 9.' }]);
+    await expect(team.saveAnswer(PIA, { ...answer, title: ' ' })).rejects.toThrow(new SupportError('invalid_input'));
+    await team.removeAnswer(PIA, answer.id);
+    await team.removeAnswer(PIA, answer.id);
+    await expect(team.listSavedAnswers()).resolves.toEqual([]);
+    const logged = await platformEntries(answer.id);
+    expect(logged.map((e) => e['action'])).toEqual([
+      'support.answer_saved',
+      'support.answer_saved',
+      'support.answer_saved',
+      'support.answer_removed',
+    ]);
+    expect(JSON.stringify(logged)).not.toMatch(/Synthetic|Emails are late/);
+  });
+
   it('the index holds nothing anybody typed', async () => {
     const { id } = await ask();
     await reply(LAYLA, id, 'Synthetic typed words.');

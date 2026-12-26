@@ -7,7 +7,7 @@ import { consoleUseCases, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
 import { purgeRequests } from './application/purge.ts';
 import type { SupportConsole, SupportContract } from './contracts/index.ts';
-import { supportIndex, supportStore } from './infrastructure/repository.ts';
+import { answerStore, supportIndex, supportStore } from './infrastructure/repository.ts';
 
 export { supportErasure as personErasure } from './infrastructure/erasure.ts';
 
@@ -49,6 +49,7 @@ export function createSupportConsole(
     ...config,
     inWorkspace: scoped(db),
     index: indexOn(db),
+    answers: (work) => db.transaction((tx) => work(answerStore(tx), tx)),
     audit,
     now: config.now ?? (() => new Date()),
   });

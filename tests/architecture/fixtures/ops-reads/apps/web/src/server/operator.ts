@@ -3,3 +3,4 @@ import { createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { getDb } from './db';
 
 export const reads = () => createWorkspaceDirectory(getDb());
+import '@credalent/candidates';

@@ -316,6 +316,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: removed the ops-metadata-contracts-only check -> this test failed
   // SAFETY: mutation check: added 'candidates' to OPS_CONTRACTS -> this test failed (features/ops/services/x.ts missing)
   // SAFETY: mutation check: allowed every app server file (only server/db refused) -> this test failed (@/server/workspace missing)
+  // SAFETY: mutation check: removed the OPERATOR_NEVER check -> this test failed (server/operator.ts missing)
+  // SAFETY: mutation check: imported @credalent/candidates/composition in server/operator.ts -> 'the repository has no violations' failed
   it('console code importing a candidate-bearing module, a composition root, the pool or app server code other than operator.ts is reported', () => {
     expect(
       findViolations(fixture('ops-reads'))
@@ -327,6 +329,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/ops/services/x.ts @/server/db',
       'apps/web/src/features/ops/services/x.ts @/server/workspace',
       'apps/web/src/features/ops/services/x.ts @credalent/candidates',
+      'apps/web/src/server/operator.ts @credalent/candidates',
       'apps/web/src/server/opsReads.ts @credalent/db/client',
       'apps/web/src/server/opsReads.ts @credalent/workspaces/composition',
     ]);
