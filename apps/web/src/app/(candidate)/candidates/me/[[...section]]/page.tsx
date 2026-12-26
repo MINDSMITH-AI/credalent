@@ -6,6 +6,7 @@ import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts'
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { getMyApplications } from '@/server/candidateApplications';
+import { claimGuestApplications } from '@/server/candidateMutes';
 import { MyApplicationsView } from './MyApplicationsView.tsx';
 
 // Serves /candidates/me and every path under it, so ../layout.tsx (the server-side candidate session check) wraps them
@@ -26,10 +27,8 @@ export default async function MyApplicationsPage({ params }: PageProps<'/candida
   // Applications sent as a guest with this account's email join it first (AIV-P3-009), whether it is new or the candidate
   // was signed out when applying. Identity holds verified emails only.
   const verifiedEmail = await identityEmail(userId);
-  const { fullName } = await accounts.withAccount(userId, async (ctx) => {
-    if (verifiedEmail) await accounts.linkGuestApplications(ctx, verifiedEmail);
-    return accounts.getMyAccount(ctx);
-  });
+  if (verifiedEmail) await claimGuestApplications(userId, verifiedEmail);
+  const { fullName } = await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx));
   return (
     <MyApplicationsView firstName={fullName?.split(' ')[0] ?? ''} applications={await getMyApplications(userId)} />
   );

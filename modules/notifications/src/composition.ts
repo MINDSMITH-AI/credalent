@@ -79,14 +79,8 @@ import { candidateInboxIndex, candidateMute, inbox, message, outbox } from './in
 
 import { createSealer } from './infrastructure/seal.ts';
 
-export { candidateEvents, CHOICE_SUBJECTS, DEFAULT_CHOICES, SWITCHABLE } from './domain/candidate.ts';
-export type {
-  AnswerFacts,
-  ApplicationFacts,
-  CandidateSubject,
-  ChoiceSubject,
-  SwitchableSubject,
-} from './domain/candidate.ts';
+export { candidateEvents, DEFAULT_CHOICES, SWITCHABLE } from './domain/candidate.ts';
+export type { AnswerFacts, ApplicationFacts, CandidateSubject, SwitchableSubject } from './domain/candidate.ts';
 export type { CandidateInbox, CandidateNotification } from './application/candidate.ts';
 export { notificationsErasure as personErasure } from './infrastructure/erasure.ts';
 export type { NewNotification, RecipientReads, WaitingReads } from './application/inbox.ts';

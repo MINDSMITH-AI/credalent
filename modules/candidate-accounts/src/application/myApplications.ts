@@ -38,10 +38,6 @@ export type MyApplicationsPorts = {
   ) => Promise<{ title: string; descriptor: string | null; location: string | null; slug: string | null } | null>;
 };
 
-/**
- * The signed-in candidate's applications, newest first. `accountId` is the candidate session's user. Only a workspace
- * the account is linked to, and only a job it consented to there, is ever read.
- */
 /** One of the account's applications as the module may hand it on: the candidate's view, and the ids behind it. */
 export type LinkedApplication = {
   workspaceId: string;
@@ -97,6 +93,10 @@ export async function readLinkedApplications(
   return [...found.values()].toSorted((a, b) => +b.receivedAt - +a.receivedAt);
 }
 
+/**
+ * The signed-in candidate's applications, newest first. `accountId` is the candidate session's user. Only a workspace
+ * the account is linked to, and only a job it consented to there, is ever read.
+ */
 export const listMyApplications = async (ports: MyApplicationsPorts, accountId: string): Promise<MyApplication[]> =>
   (await readLinkedApplications(ports, accountId)).map(({ view }) => view);
 
@@ -178,6 +178,8 @@ export type LinkPorts = Pick<MyApplicationsPorts, 'survivingPerson'> & {
   sendCode:
     ((tx: Tx, workspaceId: string, personId: string, code: { id: string; code: string }) => Promise<boolean>) | null;
   audit: LinkAudit;
+  /** As in applying: the record just linked takes the account's email switches, in `tx`. */
+  linked: (tx: Tx, accountId: string, workspaceId: string, candidateId: string) => Promise<void>;
 };
 
 /**
@@ -207,7 +209,7 @@ export async function linkAnsweredRequest(
   // SAFETY: a forwarded link or a shared device must not bind another account to the person: only a verified email on
   // file links at once; anyone else proves the address with the code sent there.
   if (await ports.emailOnFile(tx, workspaceId, person, account.verifiedEmail)) {
-    await linkAndAudit(ports, tx, account.id, target, 'email-match');
+    await linkAndAudit(ports, tx, account.id, target, person, 'email-match');
     return 'linked';
   }
   const { sendCode } = ports;
@@ -223,7 +225,7 @@ export async function linkAnsweredRequest(
  * transaction, or says why not. `accounts` runs its own account transaction; `accountsIn` joins the workspace's.
  */
 export async function confirmLinkCode(
-  ports: Pick<LinkPorts, 'survivingPerson' | 'audit'> &
+  ports: Pick<LinkPorts, 'survivingPerson' | 'audit' | 'linked'> &
     Pick<MyApplicationsPorts, 'inWorkspace'> & {
       accounts: CandidateAccountsContract;
       accountsIn: (tx: Tx) => CandidateAccountsContract;
@@ -238,18 +240,20 @@ export async function confirmLinkCode(
     const accounts = ports.accountsIn(tx);
     const target = await accounts.withAccount(accountId, (ctx) => accounts.useLinkCode(ctx, code, workspaceId));
     // The same merge check as at sending: a split since then leads the code to nobody.
-    if (!target || !(await ports.survivingPerson(tx, workspaceId, target.workspaceCandidateId, target.sentAt)))
-      return 'expired';
-    await linkAndAudit({ ...ports, accounts }, tx, accountId, target, 'code');
+    const person = target && (await ports.survivingPerson(tx, workspaceId, target.workspaceCandidateId, target.sentAt));
+    if (!target || !person) return 'expired';
+    await linkAndAudit({ ...ports, accounts }, tx, accountId, target, person, 'code');
     return 'linked';
   });
 }
 
 async function linkAndAudit(
-  { accounts, audit }: Pick<LinkPorts, 'accounts' | 'audit'>,
+  { accounts, audit, linked }: Pick<LinkPorts, 'accounts' | 'audit' | 'linked'>,
   tx: Tx,
   accountId: string,
   { workspaceId, workspaceCandidateId, jobId }: { workspaceId: string; workspaceCandidateId: string; jobId: string },
+  /** Who the link's record now is after any merge: emails about the application carry this id. */
+  person: string,
   method: LinkMethod,
 ): Promise<void> {
   const link = await accounts.withAccount(accountId, async (account) => {
@@ -266,6 +270,7 @@ async function linkAndAudit(
       reason: 'answered_evidence_request',
     });
   });
+  await linked(tx, accountId, workspaceId, person);
   // Last before commit (AGENTS.md 3.6). The link's id, never the account's: the workspace never holds that (ADR-009).
   await audit.record(
     { tx, workspaceId, actor: { type: 'candidate', id: workspaceCandidateId } },

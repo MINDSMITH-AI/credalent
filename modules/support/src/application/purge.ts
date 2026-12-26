@@ -40,8 +40,11 @@ export function purgeRequests(p: {
         } catch (error) {
           // The error's name only: its text can carry a row's values. The next daily run tries it again.
           failed++;
+          // Never a candidate's account id in a log.
+          const { requestId, owner } = row;
+          const workspaceId = 'workspaceId' in owner ? owner.workspaceId : undefined;
           log.error(
-            { area: 'support', ...row, 'error.type': error instanceof Error ? error.name : 'unknown' },
+            { area: 'support', requestId, workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
             'support request retention failed for a request',
           );
         }

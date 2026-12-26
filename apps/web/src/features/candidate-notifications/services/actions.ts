@@ -2,12 +2,8 @@
 
 import { log } from '@credalent/observability';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
-import {
-  askAsMe,
-  clearMyNotification,
-  markMyNotificationsRead,
-  setMyEmailChoice,
-} from '@/server/candidateNotifications';
+import { askAsMe, clearMyNotification, markMyNotificationsRead } from '@/server/candidateNotifications';
+import { setMyEmailChoice } from '@/server/candidateMutes';
 import { candidateSite } from '@/server/flags';
 import { sessionEntry } from '@/server/publicEntry';
 import { choiceInput, idInput, questionInput, type ActionResult, type AskResult } from '../domain/notifications.ts';

@@ -99,8 +99,6 @@ export const expired = ({ at }: Pick<CandidateEvent, 'at'>, now: Date) =>
 
 // The drawn "Email" switches. "interview" is not one of them: every interview email asks the candidate to pick or keep a
 // time, so it is always sent.
-export const CHOICE_SUBJECTS = ['asked', 'interview', 'news', 'card'] as const;
-export type ChoiceSubject = (typeof CHOICE_SUBJECTS)[number];
 export const SWITCHABLE = ['asked', 'news', 'card'] as const;
 export type SwitchableSubject = (typeof SWITCHABLE)[number];
 /** No card email exists yet, and the artboard draws its switch off. */

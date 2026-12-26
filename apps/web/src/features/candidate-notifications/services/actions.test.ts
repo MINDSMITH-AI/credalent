@@ -13,8 +13,8 @@ vi.mock('@/server/candidateNotifications', () => ({
   askAsMe: vi.fn(async () => ({ requestId: 'q' })),
   clearMyNotification: vi.fn(),
   markMyNotificationsRead: vi.fn(),
-  setMyEmailChoice: vi.fn(),
 }));
+vi.mock('@/server/candidateMutes', () => ({ setMyEmailChoice: vi.fn() }));
 beforeEach(() => {
   site.open = true;
   site.reads.mockClear();

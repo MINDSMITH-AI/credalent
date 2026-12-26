@@ -4,7 +4,7 @@ import type { ApplyTarget } from '@credalent/jobs';
 import type { SwitchableSubject } from '@credalent/notifications/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { CANDIDATE_HOME } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
-import { getNotifications, mirrorEmailChoices } from '@/server/notifications';
+import { getNotifications } from '@/server/notifications';
 import { countWord } from '../domain/apply.ts';
 
 /**
@@ -17,8 +17,6 @@ export async function confirmApplication(
   { applicationId, personId, to }: { applicationId: string; personId: string; to: string },
   emailOff: readonly SwitchableSubject[] = [],
 ): Promise<void> {
-  // The new link follows the account's choices from the start (AIV-P2-193).
-  if (emailOff.length) await mirrorEmailChoices(ctx.tx, ctx.workspaceId, personId, emailOff);
   if (emailOff.includes('news')) return;
   const outbound = getNotifications();
   if (!outbound) return;
