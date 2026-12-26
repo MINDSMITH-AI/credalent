@@ -5,6 +5,7 @@ import {
   taskPath,
   type LibraryTaskView,
   type LiveTaskView,
+  type OwnCodeFile,
   type TaskVariant,
 } from '@credalent/interviews';
 import { log } from '@credalent/observability';
@@ -56,7 +57,8 @@ const tasksOf = async (ctx: WorkspaceContext, interviewId: string) => ({
 
 /**
  * "Reveal and copy link": stores the task as the preview shows it and returns its link's path (`/t/<token>`), once, for
- * the interviewer to paste into the call's chat. The scenario is the stored guide's or library's, never the browser's.
+ * the interviewer to paste into the call's chat. The scenario is the server's (the guide's, the
+ * library's or the own-code list's), never the browser's.
  */
 export async function revealTask(
   input: unknown,
@@ -113,6 +115,13 @@ export async function taskLibrary(
   return run('read live task library', async (ctx) => ({
     library: await getInterviews().listTaskLibrary(ctx, id.data),
   }));
+}
+
+/** "Explain your own code" (AIV-P2-103): the lines of the candidate's own files this interview's evidence cites. */
+export async function ownCodeFiles(interviewId: unknown): Promise<{ files: OwnCodeFile[] } | { error: PanelError }> {
+  const id = z.uuid().safeParse(interviewId);
+  if (!id.success) notFound();
+  return run('read own code files', async (ctx) => ({ files: await getInterviews().listOwnCode(ctx, id.data) }));
 }
 
 /** "Save to library": the guide's task as the preview shows it. */

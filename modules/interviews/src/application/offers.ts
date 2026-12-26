@@ -133,8 +133,8 @@ export function offerUseCases(ports: OfferPorts) {
     const times = input.times.toSorted((x, y) => x.getTime() - y.getTime());
     for (const at of times) {
       const slot = { scheduledAt: at, interviewerUserId: input.interviewerUserId };
-      const clashAt = await openSlotClash(ctx, job, interview, slot);
-      if (clashAt) return { status: 'clash' as const, at, clashAt };
+      const [clash] = await openSlotClash(ctx, job, interview, slot);
+      if (clash) return { status: 'clash' as const, at, clashAt: clash.clashAt };
     }
     return { status: 'ready' as const, times };
   }

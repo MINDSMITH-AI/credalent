@@ -23,7 +23,10 @@ const scheduled = async (
 vi.mock('@/server/interviews', () => ({ getInterviews: () => interviews }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (ctx: object) => unknown) => ({ value: await fn({}) }),
+  workspaceSteps: () => async (fn: (ctx: object) => unknown) => fn({}),
 }));
+const createTeamsMeeting = vi.hoisted(() => vi.fn());
+vi.mock('@/server/teams', () => ({ getTeams: () => ({ createTeamsMeeting }) }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const interviewerEmail = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('./interviewerEmail.ts', () => ({ queueInterviewerEmail: interviewerEmail }));
@@ -43,7 +46,7 @@ const input = (over: Record<string, unknown> = {}) => ({
   interviewId: INTERVIEW,
   scheduledAt: '2026-11-21T07:00:00.000Z',
   interviewerUserId: LINA,
-  keepClash: false,
+  keepClashes: [],
   ...over,
 });
 
@@ -51,7 +54,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('the schedule action', () => {
   it('Scenario: No email when no time is confirmed: a clash not kept, or a refusal, queues none (AIV-P2-091)', async () => {
-    interviews.scheduleInterview.mockResolvedValueOnce({ status: 'clash', clashAt: new Date('2026-11-21T07:30:00Z') });
+    interviews.scheduleInterview.mockResolvedValueOnce({
+      status: 'clash',
+      clashes: [{ interviewerUserId: LINA, clashAt: new Date('2026-11-21T07:30:00Z') }],
+    });
     await scheduleInterview(input());
     interviews.scheduleInterview.mockRejectedValueOnce(new ForbiddenError());
     await expect(scheduleInterview(input())).rejects.toThrow('403');
@@ -66,7 +72,7 @@ describe('the schedule action', () => {
       {
         interviewId: INTERVIEW,
         interviewerUserId: LINA,
-        keepClash: false,
+        keepClashes: [],
         scheduledAt: new Date('2026-11-21T07:00:00.000Z'),
       },
       expect.any(Function),
@@ -78,7 +84,7 @@ describe('the schedule action', () => {
   it('returns the clash time, and maps the module refusals to the dialog messages', async () => {
     interviews.scheduleInterview.mockResolvedValueOnce({
       status: 'clash',
-      clashAt: new Date('2026-11-21T07:30:00.000Z'),
+      clashes: [{ interviewerUserId: LINA, clashAt: new Date('2026-11-21T07:30:00.000Z') }],
     });
     expect(await scheduleInterview(input())).toEqual({
       ok: false,
@@ -89,6 +95,18 @@ describe('the schedule action', () => {
     expect(await scheduleInterview(input())).toEqual({ ok: false, error: 'pastTime' });
     interviews.scheduleInterview.mockRejectedValueOnce(new InterviewError('interviewer_not_on_job'));
     expect(await scheduleInterview(input())).toEqual({ ok: false, error: 'notOnJob' });
+  });
+
+  it('passes the clashes the warning showed, and nothing else, as the ones to keep (AIV-P1-313)', async () => {
+    interviews.scheduleInterview.mockImplementationOnce(scheduled);
+    await scheduleInterview(input({ keepClashes: [{ interviewerUserId: LINA, at: '2026-11-21T07:30:00.000Z' }] }));
+    expect(interviews.scheduleInterview).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        keepClashes: [{ interviewerUserId: LINA, clashAt: new Date('2026-11-21T07:30:00.000Z') }],
+      }),
+      expect.any(Function),
+    );
   });
 
   it('asks for an interviewer when none is posted, without calling the module', async () => {
@@ -127,12 +145,62 @@ describe('the schedule action: meeting link (AIV-P1-197)', () => {
   });
 });
 
+/** What the action gave the module to store. */
+const stored = () => interviews.scheduleInterview.mock.calls[0]?.[1];
+
+describe('Create a Teams meeting (AIV-P1-198)', () => {
+  const JOIN = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_synthetic%40thread.v2/0';
+
+  it('asks Microsoft before the scheduling transaction and saves the join link with the time', async () => {
+    const order: string[] = [];
+    createTeamsMeeting.mockImplementationOnce(async () => {
+      order.push('meeting');
+      return { joinUrl: JOIN };
+    });
+    interviews.scheduleInterview.mockImplementationOnce(async (...args: Parameters<typeof scheduled>) => {
+      order.push('schedule');
+      return scheduled(...args);
+    });
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: true });
+    expect(order).toEqual(['meeting', 'schedule']);
+    expect(createTeamsMeeting).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ interviewId: INTERVIEW, interviewerUserId: LINA, keepClashes: [] }),
+    );
+    expect(stored()).toMatchObject({ meetingUrl: JOIN });
+    expect(stored()).not.toHaveProperty('createMeeting');
+  });
+
+  it.each(['not_created', 'reconnect'])('%s: scheduled all the same without a link, and says so', async (problem) => {
+    createTeamsMeeting.mockResolvedValueOnce({ problem });
+    interviews.scheduleInterview.mockImplementationOnce(scheduled);
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: true, teams: problem });
+    expect(stored()).not.toHaveProperty('meetingUrl');
+  });
+
+  it('a pasted link, or an unticked box, asks for no meeting', async () => {
+    interviews.scheduleInterview.mockImplementation(scheduled);
+    await scheduleInterview(input({ createMeeting: true, meetingUrl: 'https://us02web.zoom.us/j/81000000000' }));
+    await scheduleInterview(input());
+    interviews.scheduleInterview.mockReset();
+    expect(createTeamsMeeting).not.toHaveBeenCalled();
+  });
+
+  it('a refusal met before the meeting is the refusal scheduling gives, and nothing is saved', async () => {
+    createTeamsMeeting.mockRejectedValueOnce(new InterviewError('interviewer_not_on_job'));
+    expect(await scheduleInterview(input({ createMeeting: true }))).toEqual({ ok: false, error: 'notOnJob' });
+    createTeamsMeeting.mockRejectedValueOnce(new ForbiddenError());
+    await expect(scheduleInterview(input({ createMeeting: true }))).rejects.toThrow('403');
+    expect(interviews.scheduleInterview).not.toHaveBeenCalled();
+  });
+});
+
 describe('the reschedule action (AIV-P1-310)', () => {
   const move = {
     interviewId: INTERVIEW,
     from: '2026-11-20T10:00:00.000Z',
     scheduledAt: '2026-11-23T07:00:00.000Z',
-    keepClash: false,
+    keepClashes: [],
   };
 
   it('passes both times, and emails each interviewer of the round their updated calendar file', async () => {

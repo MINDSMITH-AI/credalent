@@ -38,6 +38,7 @@ import {
   GitHubAppUnavailable,
   GitHubRateLimited,
   type GitHubPort,
+  type RepositoryRead,
   type RepositoryReadStore,
 } from './repositoryRead.ts';
 
@@ -282,6 +283,37 @@ export type CodeReadingView = Omit<CodeReading, 'workspaceId' | 'candidateId' | 
   url: string;
 };
 
+/** Lines of the candidate's own file a reading cites (AIV-P2-103), under the evidence item that cites them. */
+export type CreditedCode = Pick<CodeReading, 'competencyId' | 'sourceId' | 'commitSha'> &
+  Pick<CodeFinding, 'path' | 'startLine' | 'endLine' | 'excerpt'> & {
+    itemId: string;
+    /** Its place among the item's findings: an item never changes, so the two name these lines. */
+    finding: number;
+  };
+
+// shortcut: the AI code readings are the only lines of a candidate's file kept (at most 20 a finding, and only on a job
+// whose reading is on), so nothing else can be explained; store longer excerpts, which `citedLinesExcerpt` cuts at 4,000
+// characters, when interviewers ask for more of a file.
+export function creditedCode(readings: readonly CodeReading[], reads: readonly RepositoryRead[]): CreditedCode[] {
+  // SAFETY: only a repository with commits matched to the candidate is theirs to explain (AIV-P1-459).
+  const credited = new Set(
+    reads.flatMap((read) => {
+      const authorship = authorshipOf(read);
+      return authorship && classifyAuthorship(authorship) !== 'unmatched' ? [read.sourceId] : [];
+    }),
+  );
+  return readings.flatMap(({ status, itemId, competencyId, sourceId, commitSha, findings }) =>
+    status === 'read' && itemId && credited.has(sourceId)
+      ? findings.flatMap(({ path, startLine, endLine, excerpt }, finding) =>
+          // An excerpt that lost a line no longer says which line is which (AIV-P1-191).
+          excerpt && excerpt.split('\n').length === endLine - startLine + 1
+            ? [{ itemId, finding, competencyId, sourceId, commitSha, path, startLine, endLine, excerpt }]
+            : [],
+        )
+      : [],
+  );
+}
+
 export function codeReadingUseCases(
   ports: Pick<Ports, 'authorize' | 'candidateJob'> & Pick<CodeReadingPorts, 'storeFor' | 'readStoreFor'>,
 ) {
@@ -302,6 +334,19 @@ export function codeReadingUseCases(
         const source = sources.get(reading.sourceId);
         return source ? [{ ...reading, ...source }] : [];
       });
+    },
+
+    /** The lines the candidate may be asked to explain (AIV-P2-103): `creditedCode` of their readings for the job. */
+    async listCreditedCode(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CreditedCode[]> {
+      // SAFETY: authorised as `listCodeReadings`; the readings and the reads are this candidate's only.
+      await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const readings = await ports.storeFor(ctx.tx).list(ctx.workspaceId, candidateId, jobId);
+      if (!readings.length) return [];
+      const reads = await ports.readStoreFor(ctx.tx).listForCandidates(ctx.workspaceId, [candidateId]);
+      return creditedCode(
+        readings,
+        reads.map((r) => r.read),
+      );
     },
   };
 }

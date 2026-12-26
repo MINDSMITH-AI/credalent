@@ -63,6 +63,7 @@ function Harness({
   makeLink,
   copy,
   canCopy = true,
+  createsTeams = false,
 }: {
   schedule: (input: unknown) => Promise<ScheduleResult>;
   send?: Send | undefined;
@@ -70,6 +71,7 @@ function Harness({
   makeLink?: MakeLink | undefined;
   copy?: Copy | undefined;
   canCopy?: boolean;
+  createsTeams?: boolean;
 }) {
   const view = useScheduleController(
     [
@@ -87,6 +89,7 @@ function Harness({
     !!send,
     undefined,
     canCopy,
+    createsTeams,
   );
   return (
     <InterviewsList
@@ -112,7 +115,7 @@ const show = (
   schedule: (input: unknown) => Promise<ScheduleResult>,
   send?: Send,
   row?: InterviewRow,
-  link?: { makeLink?: MakeLink; copy?: Copy; canCopy?: boolean },
+  link?: { makeLink?: MakeLink; copy?: Copy; canCopy?: boolean; createsTeams?: boolean },
 ) =>
   render(
     <IntlProvider {...intl}>
@@ -123,6 +126,7 @@ const show = (
         makeLink={link?.makeLink}
         copy={link?.copy}
         canCopy={link?.canCopy ?? true}
+        createsTeams={link?.createsTeams ?? false}
       />
     </IntlProvider>,
   );
@@ -188,10 +192,12 @@ describe('Schedule dialog', () => {
       interviewerUserId: LINA,
       panel: [],
       pendingGuests: [],
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(schedule).toHaveBeenLastCalledWith(expect.objectContaining({ keepClash: true }));
+    expect(schedule).toHaveBeenLastCalledWith(
+      expect.objectContaining({ keepClashes: [{ interviewerUserId: LINA, at: '2099-11-21T07:00:00.000Z' }] }),
+    );
     // Where email is off the saved time opens the link preview (AIV-P1-307); "Not now" creates nothing.
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Not now' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -231,6 +237,76 @@ describe('Schedule dialog: meeting link (AIV-P1-197)', () => {
     );
     expect(alert.textContent).not.toContain('meetup-join');
     expect(schedule).not.toHaveBeenCalled();
+  });
+});
+
+const video: InterviewRow = { ...daniel, roundFormat: 'video_call' };
+const TEAMS_BOX = 'Create a Teams meeting';
+/** Opens the dialog on `row`, for a member whose Teams is connected or not. */
+const openOn = async (
+  row: InterviewRow,
+  options: { createsTeams?: boolean; canCopy?: boolean },
+  schedule = vi.fn(async (_input: unknown): Promise<ScheduleResult> => ({ ok: true })),
+) => {
+  show(schedule, undefined, row, options);
+  await userEvent.click(screen.getByRole('button', { name: 'Schedule Daniel Novak' }));
+  return { dialog: screen.getByRole('dialog'), schedule };
+};
+const saveAt14 = async (dialog: HTMLElement) => {
+  await chooseOption(userEvent, within(dialog).getByLabelText('Interviewer'), LINA);
+  await userEvent.type(within(dialog).getByLabelText('Date'), '2099-11-21');
+  await userEvent.type(within(dialog).getByLabelText('Time (Gulf time)'), '14:00');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Schedule' }));
+};
+
+describe('Schedule dialog: Create a Teams meeting (AIV-P1-198)', () => {
+  it('Scenario: Scheduling creates the Teams meeting: ticked for a video round, and posted', async () => {
+    const { dialog, schedule } = await openOn(video, { createsTeams: true });
+    const box = within(dialog).getByRole('checkbox', { name: TEAMS_BOX });
+    expect((box as HTMLInputElement).checked).toBe(true);
+    expect(dialog.textContent).toContain(
+      'Credalent adds a Teams meeting to your calendar with you as organiser. Nobody is invited.',
+    );
+    await saveAt14(dialog);
+    expect(schedule).toHaveBeenCalledWith(expect.objectContaining({ createMeeting: true }));
+  });
+
+  it('a pasted link takes its place, and an unticked box posts nothing', async () => {
+    const { dialog, schedule } = await openOn(video, { createsTeams: true });
+    const link = within(dialog).getByLabelText('Meeting link (optional)');
+    await userEvent.type(link, 'https://us02web.zoom.us/j/81000000000');
+    expect(within(dialog).queryByRole('checkbox', { name: TEAMS_BOX })).toBeNull();
+    await userEvent.clear(link);
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: TEAMS_BOX }));
+    await saveAt14(dialog);
+    expect(schedule.mock.calls[0]?.[0]).not.toHaveProperty('createMeeting');
+  });
+
+  it.each([
+    ['a member whose Teams is not connected', video, false],
+    ['a phone round', { ...daniel, roundFormat: 'phone' as const }, true],
+  ])('%s sees only "Meeting link"', async (_who, row, createsTeams) => {
+    const { dialog } = await openOn(row, { createsTeams });
+    expect(within(dialog).queryByRole('checkbox', { name: TEAMS_BOX })).toBeNull();
+    expect(within(dialog).getByLabelText('Meeting link (optional)')).toBeTruthy();
+  });
+
+  it.each([
+    ['not_created', 'Teams could not create the meeting. Paste the link from your Teams invitation.'],
+    ['reconnect', 'Reconnect Microsoft Teams in your account to create meetings.'],
+  ] as const)('Scenario: Creating the meeting falls back to pasting a link: %s', async (teams, message) => {
+    const { dialog } = await openOn(
+      video,
+      { createsTeams: true },
+      vi.fn(async () => ({ ok: true as const, teams })),
+    );
+    await saveAt14(dialog);
+    expect(within(dialog).getByRole('alert').textContent).toContain(message);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
+    // The dialog is gone; the list still says it.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Scheduled.')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(message);
   });
 });
 
@@ -330,7 +406,7 @@ describe('Reschedule', () => {
       interviewId: daniel.id,
       from: '2099-11-20T10:00:00.000Z',
       scheduledAt: '2099-11-23T07:00:00.000Z',
-      keepClash: false,
+      keepClashes: [],
     });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }));
     expect(screen.getByText('Rescheduled.')).toBeTruthy();
@@ -364,9 +440,32 @@ describe('Reschedule', () => {
     expect(warning).toContain('Lina Haddad already has an interview at this time (Mon 23 Nov, 11:00 Gulf time).');
     expect(warning).toContain('An interviewer already has an interview at this time (Mon 23 Nov, 11:30 Gulf time).');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
-    expect(dialog.textContent).toContain(
+    // Scenario: One message at a time (AIV-P1-313): the refusal takes the place of the clash warning.
+    expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
+    expect(within(dialog).getByRole('alert').textContent).toBe(
       'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
     );
+  });
+
+  it('a clash that appears before the answer is warned of too, and the next "Keep this time" keeps both (AIV-P1-313)', async () => {
+    const linas = { interviewerUserId: LINA, at: '2099-11-23T07:00:00.000Z' };
+    const others = { interviewerUserId: '0190d4a2-0000-7000-8000-0000000022bb', at: '2099-11-23T07:30:00.000Z' };
+    const move = vi
+      .fn<(input: unknown) => Promise<ScheduleResult>>()
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas] })
+      .mockResolvedValueOnce({ ok: false, error: 'clash', clashes: [linas, others] })
+      .mockResolvedValueOnce({ ok: true });
+    const dialog = await open(move);
+    await save(dialog);
+    const keep = () => userEvent.click(within(dialog).getByRole('button', { name: 'Keep this time' }));
+    await keep();
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/Lina Haddad .*An interviewer /);
+    await keep();
+    expect(move.mock.calls.map(([posted]) => (posted as { keepClashes: unknown }).keepClashes)).toEqual([
+      [],
+      [linas],
+      [linas, others],
+    ]);
   });
 
   it('then offers the invitation, saying one already sent shows the old time; "Not now" sends nothing', async () => {

@@ -1,13 +1,26 @@
 'use server';
 
-import { InterviewError, meetingUrlSchema, type InterviewErrorCode } from '@credalent/interviews';
+import {
+  InterviewError,
+  meetingUrlSchema,
+  type Clash as StoredClash,
+  type MeetingAttempt,
+  type InterviewErrorCode,
+} from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getInterviews } from '@/server/interviews';
-import { inActiveWorkspace } from '@/server/workspace';
-import { rescheduleSchema, scheduleSchema, type ScheduleError, type ScheduleResult } from '../domain/schedule.ts';
+import { getTeams } from '@/server/teams';
+import { inActiveWorkspace, workspaceSteps } from '@/server/workspace';
+import {
+  rescheduleSchema,
+  scheduleSchema,
+  type Clash,
+  type ScheduleError,
+  type ScheduleResult,
+} from '../domain/schedule.ts';
 import { queueInterviewerEmail } from './interviewerEmail.ts';
 
 // The module's refusals both actions share, as the dialog says them; anything unexpected is logged by name only.
@@ -31,6 +44,14 @@ function refused(error: unknown, message: string): ScheduleResult {
   return { ok: false, error: 'failed' };
 }
 
+const kept = (clashes: Clash[]) =>
+  clashes.map(({ interviewerUserId, at }) => ({ interviewerUserId, clashAt: new Date(at) }));
+const clashed = (clashes: StoredClash[]): ScheduleResult => ({
+  ok: false,
+  error: 'clash',
+  clashes: clashes.map(({ interviewerUserId, clashAt }) => ({ interviewerUserId, at: clashAt.toISOString() })),
+});
+
 /**
  * Gives an interview its time and interviewer (AIV-P2-007). The interviews module authorises it (admins and
  * recruiters on the job), refuses a past time and warns of the interviewer's clash; a hiring owner or interviewer gets
@@ -49,15 +70,29 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
   // The link is never logged or repeated: a refusal names the field only (AIV-P1-197).
   if (parsed.data.meetingUrl && !meetingUrlSchema.safeParse(parsed.data.meetingUrl).success)
     return { ok: false, error: 'linkRefused' };
-  const { scheduledAt, ...rest } = parsed.data;
+  const { createMeeting, ...posted } = parsed.data;
+  const slot = {
+    ...posted,
+    scheduledAt: new Date(posted.scheduledAt),
+    keepClashes: kept(posted.keepClashes),
+  };
+  // Both in the workspace the first finds, should the member switch while Microsoft answers.
+  const step = workspaceSteps();
   let result;
+  let meeting: MeetingAttempt = {};
   try {
-    result = await inActiveWorkspace(async (ctx) => {
+    // The Teams meeting first, outside the transaction (AIV-P1-198); without one the interview is scheduled all the same.
+    if (createMeeting && !slot.meetingUrl) meeting = await getTeams().createTeamsMeeting(step, slot);
+    result = await step(async (ctx) => {
       // Each interviewer's email and calendar file, the panel's too (AIV-P1-281), in the same transaction before its
       // audit (AIV-P2-091); a clash never reaches it.
-      return getInterviews().scheduleInterview(ctx, { ...rest, scheduledAt: new Date(scheduledAt) }, async (ids) => {
-        for (const id of ids) await queueInterviewerEmail(ctx, id);
-      });
+      return getInterviews().scheduleInterview(
+        ctx,
+        { ...slot, ...(meeting.joinUrl && { meetingUrl: meeting.joinUrl }) },
+        async (ids) => {
+          for (const id of ids) await queueInterviewerEmail(ctx, id);
+        },
+      );
     });
   } catch (error) {
     if (error instanceof InterviewError && (error.code === 'not_schedulable' || error.code === 'status_move')) {
@@ -67,17 +102,11 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
     }
     return refused(error, 'schedule interview failed');
   }
-  if (!result) forbidden();
-  if (result.value.status === 'clash')
-    return {
-      ok: false,
-      error: 'clash',
-      clashes: [{ interviewerUserId: rest.interviewerUserId, at: result.value.clashAt.toISOString() }],
-    };
+  if (result.status === 'clash') return clashed(result.clashes);
   log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview scheduled');
   // The Interviews page, its sidebar count and the candidates' round labels read the new time.
   revalidatePath('/app', 'layout');
-  return { ok: true };
+  return { ok: true, ...(meeting.problem && { teams: meeting.problem }) };
 }
 
 /**
@@ -88,13 +117,13 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
 export async function rescheduleInterview(input: unknown): Promise<ScheduleResult> {
   const parsed = rescheduleSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'pastTime' };
-  const { interviewId, from, scheduledAt, keepClash } = parsed.data;
+  const { interviewId, from, scheduledAt, keepClashes } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace((ctx) =>
       getInterviews().rescheduleInterview(
         ctx,
-        { interviewId, from: new Date(from), scheduledAt: new Date(scheduledAt), keepClash },
+        { interviewId, from: new Date(from), scheduledAt: new Date(scheduledAt), keepClashes: kept(keepClashes) },
         async (ids) => {
           for (const id of ids) await queueInterviewerEmail(ctx, id);
         },
@@ -108,15 +137,7 @@ export async function rescheduleInterview(input: unknown): Promise<ScheduleResul
     return refused(error, 'reschedule interview failed');
   }
   if (!result) forbidden();
-  if (result.value.status === 'clash')
-    return {
-      ok: false,
-      error: 'clash',
-      clashes: result.value.clashes.map(({ interviewerUserId, clashAt }) => ({
-        interviewerUserId,
-        at: clashAt.toISOString(),
-      })),
-    };
+  if (result.value.status === 'clash') return clashed(result.value.clashes);
   log.info({ area: 'interviews', interviewId }, 'interview rescheduled');
   revalidatePath('/app', 'layout');
   return { ok: true };

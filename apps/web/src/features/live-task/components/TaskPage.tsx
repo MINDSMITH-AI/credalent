@@ -16,6 +16,8 @@
 // - AIV-P2-102: a multiple-choice warm-up shows its options as the shared RadioGroup instead of the answer box (no
 //   "Answer as", no AI fields), with the line that it is not counted; on the interview page (`heading` "h2") the title is
 //   an h3 under the section's h2 (the page's own h1 above it), and the suggested time reads "(includes extra time)" once any extra time is added;
+// - AIV-P2-103: "explain your own code" shows the candidate's own lines read-only under the question (OwnCode), and the
+//   answer box says it is optional, since they may explain aloud in the call;
 // - AIV-P2-056: on an AI-allowed task once opened, the "AI helper" card sits right under the answer box (the page is one
 //   column at every width, so "next to" is below it): its heading says every prompt and reply is shared, then the trail
 //   as "You:" and "AI helper:" lines, a prompt box with its hint and a secondary "Send" button; at the allowance, or
@@ -25,6 +27,7 @@ import { Button, Input, Label, RadioGroup, SegmentedControl, Textarea, Card } fr
 import { useId } from 'react';
 import { ANSWER_FORMATS, ANSWER_MAX, DISCLOSURE_MAX } from '@credalent/interviews';
 import { clock, PROMPT_MAX, type AnswerFormat, type TaskPageModel } from '../domain/liveTask.ts';
+import { OwnCode } from './OwnCode.tsx';
 import { portalTitle, portalTitleInApp } from '@/features/evidence-portal/domain/portal.ts';
 
 const lead = 'max-w-[62ch] text-lead leading-6 text-text-2';
@@ -58,6 +61,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
       <Card contentClassName="flex flex-col gap-4">
         {/* The server sends the scenario once the page's script has started the time box. */}
         <p className="max-w-[72ch] text-lead leading-6 whitespace-pre-line">{page.scenario ?? t('loading')}</p>
+        {page.code && <OwnCode code={page.code} />}
         <p className="text-body font-bold">{t(`aiPolicy.${page.aiPolicy}`)}</p>
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1 text-body text-text-2">
           <span>
@@ -108,6 +112,7 @@ export function TaskPage({ model, heading: Heading = 'h1' }: { model: TaskPageMo
               className={code ? 'font-mono text-meta leading-5' : undefined}
             />
             <p id={hintId} className="text-meta text-text-2">
+              {page.code && `${t('code.optional')} `}
               {t('answerHint')}
             </p>
           </div>

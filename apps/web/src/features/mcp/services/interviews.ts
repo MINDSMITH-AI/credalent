@@ -2,7 +2,13 @@ import 'server-only';
 import { DbQueryError } from '@credalent/db/client';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { chosenOrDecided, IntakeError } from '@credalent/intake';
-import { InterviewError, meetingToolOf, meetingUrlSchema, type InterviewErrorCode } from '@credalent/interviews';
+import {
+  InterviewError,
+  meetingToolOf,
+  meetingUrlSchema,
+  type Clash,
+  type InterviewErrorCode,
+} from '@credalent/interviews';
 import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
 import { InvitationRefused, invitationFor, sendInvitation } from '@/features/interviews';
@@ -10,7 +16,7 @@ import { getIdentity } from '@/server/auth';
 import { getIntake } from '@/server/intake';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool } from '@/server/mcp';
+import { McpRefusal, mcpOrigin as origin, mcpTool, mcpWriteTool, typedReason } from '@/server/mcp';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import {
@@ -102,23 +108,23 @@ async function checkedSlot(
   interviewerId: string,
 ) {
   const scheduledAt = new Date(startsAt);
-  const { clashAt } = await refusing(() =>
+  const { clashes } = await refusing(() =>
     getInterviews().checkSchedule(ctx, at, { scheduledAt, interviewerUserId: interviewerId }),
   );
   const interviewer = await memberName(t, ctx, interviewerId);
   const timeZone = await workspaceTimeZone(ctx);
   return {
     scheduledAt,
-    clashAt,
+    clashes,
     when: slotText(scheduledAt, timeZone),
     interviewer,
-    clash: clashText(t, interviewer, clashAt, timeZone),
+    clash: clashText(t, interviewer, clashes, timeZone),
   };
 }
 
 /** The clash a confirm met: nothing was written, and the sentence asks again. */
-const clashRefusal = async (ctx: WorkspaceContext, interviewer: string, clashAt: Date) =>
-  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashAt, await workspaceTimeZone(ctx)) });
+const clashRefusal = async (ctx: WorkspaceContext, interviewer: string, clashes: Clash[]) =>
+  new McpRefusal('mcp.interviews.clash', { interviewer, at: clockText(clashes, await workspaceTimeZone(ctx)) });
 
 /** The interview's candidate as the subject, and its job, for an entry the job's trail finds (ids only). */
 async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
@@ -127,16 +133,18 @@ async function interviewSubject(ctx: WorkspaceContext, interviewId: string) {
   return { subject: { type: 'candidate', id: interview.candidateId }, after: { jobId: interview.jobId } };
 }
 
-/** Records that the assistant made a change whose own contract call names no connector, as its last statement. */
-const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string) => {
-  const t = await getTranslations(defaultLocale, defaultTimeZone);
+/**
+ * Records that the assistant made a change whose own contract call names no connector, with the recruiter's reason as
+ * the note, as its last statement.
+ */
+const auditTool = async (ctx: WorkspaceContext, interviewId: string, tool: string, client: string, reason: string) => {
   const { subject, after } = await interviewSubject(ctx, interviewId);
   return getAudit().record(
     { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
     {
       action: 'connector.tool_called',
       subject,
-      note: t('mcp.confirm.auditReason', { client }),
+      note: reason,
       after: { tool, client, ...after },
     },
   );
@@ -195,6 +203,7 @@ type ScheduleArgs = z.output<typeof scheduleInterviewInput>;
 /** The schedule as its preview shows it, every check run and nothing written. */
 async function shownSchedule(ctx: WorkspaceContext, input: ScheduleArgs) {
   const t = await translations();
+  const reason = typedReason(input.reason, 'mcp.interviews.reasonRequired');
   // The link is never echoed: a refusal names the rule only (AIV-P1-197).
   if (input.meetingUrl !== undefined && !meetingUrlSchema.safeParse(input.meetingUrl).success)
     throw new McpRefusal('mcp.interviews.meetingLink');
@@ -209,7 +218,7 @@ async function shownSchedule(ctx: WorkspaceContext, input: ScheduleArgs) {
     meetingTool: input.meetingUrl ? meetingToolText(t, meetingToolOf(input.meetingUrl)) : null,
     clash: slot.clash,
   };
-  return { t, slot, shown };
+  return { t, slot, shown, reason };
 }
 
 /**
@@ -222,23 +231,23 @@ export const scheduleInterview = mcpWriteTool(
   'interview.schedule',
   {
     preview: async (ctx, input) => {
-      const { t, shown } = await shownSchedule(ctx, input);
-      return scheduleInterviewResult(t, shown);
+      const { t, shown, reason } = await shownSchedule(ctx, input);
+      return scheduleInterviewResult(t, shown, reason);
     },
     apply: async (ctx, input, client) => {
-      const { t, slot, shown } = await shownSchedule(ctx, input);
+      const { t, slot, shown, reason } = await shownSchedule(ctx, input);
       const result = await refusing(() =>
         getInterviews().scheduleInterview(ctx, {
           interviewId: input.interviewId,
           scheduledAt: slot.scheduledAt,
           interviewerUserId: input.interviewerId,
-          keepClash: !!input.keepClash && !!slot.clashAt,
+          keepClashes: input.keepClash ? slot.clashes : [],
           ...(input.meetingUrl && { meetingUrl: input.meetingUrl }),
         }),
       );
-      if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashAt);
-      await auditTool(ctx, input.interviewId, 'schedule_interview', client);
-      return scheduleInterviewResult(t, shown, interviewLink(origin(), input.interviewId));
+      if (result.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, result.clashes);
+      await auditTool(ctx, input.interviewId, 'schedule_interview', client, reason);
+      return scheduleInterviewResult(t, shown, reason, interviewLink(origin(), input.interviewId));
     },
   },
   {
@@ -251,7 +260,7 @@ export const scheduleInterview = mcpWriteTool(
     previewAudit: (ctx, { interviewId }) => interviewSubject(ctx, interviewId),
     confirms: async (input, ctx) => ({
       ...input,
-      clashAt: (await shownSchedule(ctx, input)).slot.clashAt?.toISOString() ?? null,
+      clashes: (await shownSchedule(ctx, input)).slot.clashes,
     }),
   },
 );
@@ -368,10 +377,10 @@ export const chooseForInterview = mcpWriteTool(
                     interviewId: chosen.interviewId,
                     scheduledAt: slot.scheduledAt,
                     interviewerUserId,
-                    keepClash: !!input.keepClash && !!slot.clashAt,
+                    keepClashes: input.keepClash ? slot.clashes : [],
                   }),
                 );
-                if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashAt);
+                if (scheduled.status === 'clash') throw await clashRefusal(ctx, slot.interviewer, scheduled.clashes);
               },
             }),
           },
@@ -403,9 +412,7 @@ export const chooseForInterview = mcpWriteTool(
       after: { jobId },
     }),
     confirms: async (input, ctx) =>
-      input.startsAt
-        ? { ...input, clashAt: (await shownChoice(ctx, input)).slot?.clashAt?.toISOString() ?? null }
-        : input,
+      input.startsAt ? { ...input, clashes: (await shownChoice(ctx, input)).slot?.clashes } : input,
   },
 );
 

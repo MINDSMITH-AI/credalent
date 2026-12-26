@@ -526,7 +526,11 @@ describe('Inbox CV mentions', () => {
     await userEvent.click(
       within(rowOf('Anna Schmidt')).getByRole('button', { name: 'Try again to read the CV of Anna Schmidt' }),
     );
-    expect(retry.onRetry).toHaveBeenCalledWith({ kind: 'cv', sourceId: 'src-1' });
+    expect(retry.onRetry).toHaveBeenCalledWith({
+      kind: 'cv',
+      sourceId: 'src-1',
+      jobId: failed('Anna Schmidt')[0]?.jobId,
+    });
     expect(within(rowOf('Anna Schmidt')).getByText('Score: not yet available')).toBeTruthy();
   });
 

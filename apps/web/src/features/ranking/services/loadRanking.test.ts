@@ -93,6 +93,12 @@ const arrangeAssess = () => {
     { candidateId: 'p4', cv: cv('parsed'), mappingFailed: null },
   ]);
 };
+/** The people a row offers to read or assess again. */
+const offered = async () => {
+  const data = await loadRanking(JOB);
+  if (!data || data === 'notFound') throw new Error('no ranking');
+  return data.rows.filter((row) => row.reassess || row.reread || row.cv?.retry).map((row) => row.personId);
+};
 const assessTargets = async () => {
   const data = await loadRanking(JOB);
   if (!data || data === 'notFound') throw new Error('no ranking');
@@ -137,7 +143,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       state: 'unreadable',
       retry: { kind: 'reassess', candidateId: 'p3', jobId: JOB },
     });
-    expect(byId.get('p4')?.cv).toEqual({ state: 'failed', retry: { kind: 'cv', sourceId: 's-failed' } });
+    expect(byId.get('p4')?.cv).toEqual({ state: 'failed', retry: { kind: 'cv', sourceId: 's-failed', jobId: JOB } });
     expect(byId.get('p5')?.cv).toEqual({ state: 'waiting', retry: null });
     expect(byId.get('p6')?.cv).toEqual({
       state: 'couldNotAssess',
@@ -188,6 +194,14 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     expect(data.rows.filter((row) => row.reassess).map((row) => row.reassess)).toEqual([
       { kind: 'reassess', candidateId: 'p1', jobId: JOB },
     ]);
+  });
+
+  // SAFETY: mutation check: dropped `open` from the reassess, reread and cvsOf conditions -> this test failed
+  it('Scenario: A closed job offers no "Re-assess", "Re-read CV and links" or "Try again" (AIV-P1-725)', async () => {
+    setUp();
+    expect(await offered()).toEqual(expect.arrayContaining(['p1', 'p3', 'p4', 'p6']));
+    fake.job.mockResolvedValueOnce({ title: 'Senior AI Engineer', stage: 'closed' });
+    expect(await offered()).toEqual([]);
   });
 
   // AIV-P1-496: "Run first pass" is the CV read and not assessed yet, on an open job, for who may act.

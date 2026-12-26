@@ -166,7 +166,7 @@ beforeEach(() => {
 
 describe('Feature: Request missing evidence from the assistant, sent only after a confirm', () => {
   // SAFETY: mutation check: the preview called sendRequests -> this test failed
-  // SAFETY: mutation check: dropped previewAudit from request_evidence (job or workspace subject) -> this test failed
+  // SAFETY: mutation check: request_evidence's previewAudit answered the job or workspace subject -> this test failed
   it('the preview is audited against the candidate and the job, ids only, no name or message', async () => {
     fake.record.mockClear();
     await call(input);

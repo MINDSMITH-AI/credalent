@@ -17,7 +17,8 @@ import { retrySchema, type RetryResult } from '../domain/cvStatus.ts';
  * job again after mapping failed; and a scored row's "Re-assess" (AIV-P1-201), which assesses it again while the job
  * runs. Evidence authorises it (admins and recruiters) and audits it; a hiring owner or interviewer gets the 403
  * page, another workspace's CV is not found, and a CV that is not failed (a second retry included) or a job the
- * candidate never applied to is refused, changing nothing. Logs the opaque ids and the outcome only, never a name or file name.
+ * candidate never applied to is refused, changing nothing. A closed job is refused too and its page opens, which says so
+ * (AIV-P1-725). Logs the opaque ids and the outcome only, never a name or file name.
  */
 export async function retryCv(input: unknown): Promise<RetryResult> {
   const parsed = retrySchema.safeParse(input);
@@ -27,7 +28,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
   try {
     result = await inActiveWorkspace(async (ctx) => {
       // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
-      if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId);
+      if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId, target.jobId);
       if (target.kind === 'reread') return getEvidence().rereadCv(ctx, target.candidateId, target.jobId);
       // AIV-P5-043: `candidate.create` first (the release and the mapping authorise again), then the quota, which only
       // an application's first check uses; nothing assessed changes either way.

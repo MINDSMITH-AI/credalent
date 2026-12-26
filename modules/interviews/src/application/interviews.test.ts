@@ -157,10 +157,15 @@ describe('scheduleInterview (AIV-P2-007)', () => {
     store.list.mockResolvedValue([other, unscheduled]);
     expect(await useCases.scheduleInterview(ctxAs('recruiter'), input())).toEqual({
       status: 'clash',
-      clashAt: other.scheduledAt,
+      clashes: [{ interviewerUserId: LINA, clashAt: other.scheduledAt }],
     });
     expect(store.schedule).not.toHaveBeenCalled();
-    expect(await useCases.scheduleInterview(ctxAs('recruiter'), input({ keepClash: true }))).toEqual({
+    expect(
+      await useCases.scheduleInterview(
+        ctxAs('recruiter'),
+        input({ keepClashes: [{ interviewerUserId: LINA, clashAt: other.scheduledAt }] }),
+      ),
+    ).toEqual({
       status: 'scheduled',
     });
     expect(store.list).toHaveBeenCalledWith('w1', ['scheduled', 'in_progress'], LINA);
