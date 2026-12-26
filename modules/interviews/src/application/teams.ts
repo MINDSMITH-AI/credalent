@@ -12,6 +12,8 @@ export type TeamsStore = {
   find(workspaceId: string, userId: string): Promise<TeamsConnection | null>;
   /** Stores the member's one connection, replacing an earlier one. */
   save(connection: TeamsConnection): Promise<void>;
+  /** Every connection of the workspace to accounts of one Microsoft tenant (AIV-P2-100). */
+  inTenant(workspaceId: string, tenantId: string): Promise<Pick<TeamsConnection, 'userId' | 'objectId'>[]>;
   /** Replaces the refresh token `from` was read with; one replaced or deleted meanwhile stays as it is. */
   renew(workspaceId: string, userId: string, from: string, to: string): Promise<void>;
   /** Deletes it, only while its token is still `sealed` when given; false when there was nothing to delete. */
@@ -21,6 +23,8 @@ export type TeamsStore = {
 /** Microsoft's sign-in and Graph, the only way out (infrastructure/microsoft.ts); every test stubs it. */
 export type Microsoft = {
   authorizeUrl(request: { state: string; challenge: string }): string;
+  /** Where a Microsoft 365 admin approves the app for their organisation (AIV-P2-100). */
+  adminConsentUrl(state: string): string;
   exchange(grant: {
     code: string;
     verifier: string;
@@ -33,7 +37,14 @@ export type Microsoft = {
   createEvent(accessToken: string, event: TeamsEvent): Promise<string | null>;
 };
 
-export type ConnectState = { workspaceId: string; userId: string; challenge: string; expiresAt: number };
+export type ConnectState = {
+  /** What the member started: their own connection, or the workspace's transcripts (AIV-P2-100). */
+  purpose: 'connect' | 'transcripts';
+  workspaceId: string;
+  userId: string;
+  challenge: string;
+  expiresAt: number;
+};
 
 /** The column key's uses (infrastructure/teamsVault.ts): the sealed refresh token, the signed state, and PKCE. */
 export type TeamsVault = {
@@ -48,6 +59,7 @@ export type TeamsVault = {
 };
 
 export type ConnectOutcome = 'connected' | 'admin_consent' | 'expired' | 'failed';
+export type AllowOutcome = 'allowed' | 'refused' | 'expired';
 export type MeetingAttempt = { joinUrl?: string; problem?: 'not_created' | 'reconnect' };
 
 export type TeamsPorts = Pick<Ports, 'authorize' | 'now'> &
@@ -59,6 +71,8 @@ export type TeamsPorts = Pick<Ports, 'authorize' | 'now'> &
     /** "Interview · Round 1 · Senior AI Engineer". It takes no candidate, so it cannot name one. */
     subject(of: { round: number; roundName: string | null; jobTitle: string }): Promise<string>;
     minutes: number;
+    /** Stores the tenant whose admin approved the app, for admins, audited (the workspaces contract). */
+    allowTranscripts(ctx: WorkspaceContext, tenantId: string): Promise<void>;
     audit(
       ctx: WorkspaceContext,
       action: 'teams.connected' | 'teams.disconnected',
@@ -71,6 +85,34 @@ export function teamsUseCases(ports: TeamsPorts) {
   const { teamsFor, microsoft, now, audit } = ports;
   // SAFETY: admins and recruiters only; an interviewer or hiring owner holds no `interview.schedule` without a job.
   const allowed = (ctx: WorkspaceContext) => ports.authorize(ctx, 'interview.schedule');
+
+  /** A signed state for `purpose`, and the verifier that stays in the browser that started it. */
+  function begin(ctx: WorkspaceContext, purpose: ConnectState['purpose'], vault: TeamsVault) {
+    const verifier = vault.newVerifier();
+    const challenge = vault.challengeOf(verifier);
+    const expiresAt = now().getTime() + CONNECT_MINUTES * 60_000;
+    const state = vault.sign({ purpose, workspaceId: ctx.workspaceId, userId: ctx.userId, challenge, expiresAt });
+    return { state, challenge, verifier };
+  }
+
+  // SAFETY: only the member, workspace and browser that started it, for what they started, and within ten minutes: a state
+  // sent to someone else would tie their Credalent account to the sender's Teams.
+  function began(
+    ctx: WorkspaceContext,
+    purpose: ConnectState['purpose'],
+    vault: TeamsVault,
+    answer: { state: string; verifier: string },
+  ) {
+    const state = vault.read(answer.state);
+    return (
+      state !== null &&
+      state.purpose === purpose &&
+      state.workspaceId === ctx.workspaceId &&
+      state.userId === ctx.userId &&
+      state.challenge === vault.challengeOf(answer.verifier) &&
+      state.expiresAt > now().getTime()
+    );
+  }
 
   async function remove(ctx: WorkspaceContext, userId: string, note?: string, sealed?: string) {
     if (await teamsFor(ctx.tx).remove(ctx.workspaceId, userId, sealed))
@@ -90,14 +132,7 @@ export function teamsUseCases(ports: TeamsPorts) {
       await allowed(ctx);
       if (!microsoft) return null;
       const { api, vault } = microsoft;
-      const verifier = vault.newVerifier();
-      const challenge = vault.challengeOf(verifier);
-      const state = vault.sign({
-        workspaceId: ctx.workspaceId,
-        userId: ctx.userId,
-        challenge,
-        expiresAt: now().getTime() + CONNECT_MINUTES * 60_000,
-      });
+      const { state, challenge, verifier } = begin(ctx, 'connect', vault);
       return { url: api.authorizeUrl({ state, challenge }), verifier };
     },
 
@@ -115,16 +150,7 @@ export function teamsUseCases(ports: TeamsPorts) {
       const { api, vault } = microsoft;
       const expected = await inWorkspace(async (ctx) => {
         await allowed(ctx);
-        const state = vault.read(answer.state);
-        // SAFETY: only the member, workspace and browser that started it, and within ten minutes: a state sent to someone
-        // else would tie their Credalent account to the sender's Teams.
-        return (
-          state !== null &&
-          state.workspaceId === ctx.workspaceId &&
-          state.userId === ctx.userId &&
-          state.challenge === vault.challengeOf(answer.verifier) &&
-          state.expiresAt > now().getTime()
-        );
+        return began(ctx, 'connect', vault, answer);
       });
       if (!expected) return 'expired';
       if (answer.error || !answer.code)
@@ -146,6 +172,27 @@ export function teamsUseCases(ports: TeamsPorts) {
         await audit(ctx, 'teams.connected', ctx.userId);
       });
       return 'connected';
+    },
+
+    /** "Allow Teams transcripts" (AIV-P2-100): admins only; on to the page where their Microsoft 365 admin approves. */
+    async startTranscriptConsent(ctx: WorkspaceContext) {
+      await ports.authorize(ctx, 'workspace.settings');
+      if (!microsoft) return null;
+      const { state, verifier } = begin(ctx, 'transcripts', microsoft.vault);
+      return { url: microsoft.api.adminConsentUrl(state), verifier };
+    },
+
+    async finishTranscriptConsent(
+      ctx: WorkspaceContext,
+      answer: { state: string; verifier: string; tenantId?: string | undefined; error?: string | undefined },
+    ): Promise<AllowOutcome> {
+      await ports.authorize(ctx, 'workspace.settings');
+      if (!microsoft || !began(ctx, 'transcripts', microsoft.vault, answer)) return 'expired';
+      if (answer.error || !answer.tenantId) return 'refused';
+      // SAFETY: the tenant comes from the address, so it proves nothing by itself: a transcript is only ever looked up for
+      // a member who signed in to that same tenant with their own connection (fetchTeamsTranscript).
+      await ports.allowTranscripts(ctx, answer.tenantId);
+      return 'allowed';
     },
 
     async disconnectTeams(ctx: WorkspaceContext) {

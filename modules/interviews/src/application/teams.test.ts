@@ -12,6 +12,7 @@ const AYESHA = '0190d4a2-0000-7000-8000-0000000000a1';
 const ZAID = '0190d4a2-0000-7000-8000-0000000000a2';
 let now = new Date('2026-12-26T08:00:00.000Z');
 const saved: TeamsConnection[] = [];
+const allowed: string[] = [];
 const vault = createTeamsVault(Buffer.alloc(32, 7).toString('base64'));
 const notUsed = async (): Promise<never> => {
   throw new Error('not used');
@@ -23,6 +24,7 @@ const exchange = vi.fn<Microsoft['exchange']>(async () => ({
   refreshToken: 'refresh-token-value',
 }));
 const api: Microsoft = {
+  adminConsentUrl: (state) => `https://login.microsoftonline.example/adminconsent?state=${state}`,
   authorizeUrl: ({ state }) => `https://login.microsoftonline.example/?state=${state}`,
   exchange,
   organisation: async () => 'Meridian Talent',
@@ -31,12 +33,14 @@ const api: Microsoft = {
 };
 const build = (microsoft?: { api: Microsoft; vault: typeof vault }) =>
   teamsUseCases({
-    authorize: async (ctx) => {
-      if (ctx.role !== 'recruiter') throw new ForbiddenError();
+    authorize: async (ctx, action) => {
+      const roles = action === 'workspace.settings' ? ['admin'] : ['admin', 'recruiter'];
+      if (!roles.includes(ctx.role)) throw new ForbiddenError();
     },
     now: () => now,
     teamsFor: () => ({
       find: async () => null,
+      inTenant: notUsed,
       save: async (row) => void saved.push(row),
       renew: notUsed,
       remove: notUsed,
@@ -47,6 +51,7 @@ const build = (microsoft?: { api: Microsoft; vault: typeof vault }) =>
     jobTitle: notUsed,
     subject: notUsed,
     minutes: 45,
+    allowTranscripts: async (_ctx, tenantId) => void allowed.push(tenantId),
     audit: async () => {},
   });
 const teams = build({ api, vault });
@@ -64,6 +69,7 @@ const begin = async () => {
 beforeEach(() => {
   now = new Date('2026-12-26T08:00:00.000Z');
   saved.length = 0;
+  allowed.length = 0;
   vi.clearAllMocks();
 });
 
@@ -111,12 +117,45 @@ describe('Scenario: Connect Microsoft Teams: only who started it finishes it', (
   });
 });
 
+const askAdmin = async (of = as(AYESHA, W1, 'admin')) => {
+  const started = await teams.startTranscriptConsent(of.ctx);
+  if (!started) throw new Error('not started');
+  return { state: new URL(started.url).searchParams.get('state') ?? '', verifier: started.verifier };
+};
+
+describe('Scenario: Allow Teams transcripts once (AIV-P2-100)', () => {
+  it('the admin who asked comes back with the tenant, which is stored', async () => {
+    const answer = { ...(await askAdmin()), tenantId: W2 };
+    expect(await teams.finishTranscriptConsent(as(AYESHA, W1, 'admin').ctx, answer)).toBe('allowed');
+    expect(allowed).toEqual([W2]);
+  });
+
+  it('a refusal at Microsoft, another admin, or a state for a connection stores nothing', async () => {
+    const { ctx } = as(AYESHA, W1, 'admin');
+    expect(await teams.finishTranscriptConsent(ctx, { ...(await askAdmin()), error: 'access_denied' })).toBe('refused');
+    expect(
+      await teams.finishTranscriptConsent(as(ZAID, W1, 'admin').ctx, { ...(await askAdmin()), tenantId: W2 }),
+    ).toBe('expired');
+    expect(await teams.finishTranscriptConsent(ctx, { ...(await begin()), tenantId: W2 })).toBe('expired');
+    expect(allowed).toEqual([]);
+  });
+
+  it('Zaid Recruiter, who is not an admin, can neither start nor finish (403)', async () => {
+    const zaid = as(ZAID).ctx;
+    await expect(teams.startTranscriptConsent(zaid)).rejects.toBeInstanceOf(ForbiddenError);
+    const answer = { ...(await askAdmin()), tenantId: W2 };
+    await expect(teams.finishTranscriptConsent(zaid, answer)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(allowed).toEqual([]);
+  });
+});
+
 describe('without the app registration', () => {
   it('nothing is available, started or created, and Microsoft is never asked', async () => {
     const off = build();
     const { ctx, inWorkspace } = as(AYESHA);
     expect(off.available).toBe(false);
     expect(await off.startTeamsConnect(ctx)).toBeNull();
+    expect(await off.startTranscriptConsent(as(AYESHA, W1, 'admin').ctx)).toBeNull();
     expect(await off.getTeamsConnection(ctx)).toBeNull();
     const slot = { interviewId: W2, scheduledAt: now, interviewerUserId: AYESHA };
     expect(await off.createTeamsMeeting(inWorkspace, slot)).toEqual({});

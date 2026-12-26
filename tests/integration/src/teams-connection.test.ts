@@ -6,9 +6,21 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createConsumer, type Handler } from '@credalent/db/consumer';
+import { newEnvelope } from '@credalent/db/outbox';
 import { createIntake, findApplication } from '@credalent/intake/composition';
-import type { InterviewsContract, TeamsConnections } from '@credalent/interviews';
-import { createInterviews, createTeamsConnections, interviewAuditPorts } from '@credalent/interviews/composition';
+import {
+  InterviewError,
+  TeamsTranscriptRequestedV1,
+  type InterviewsContract,
+  type TeamsConnections,
+} from '@credalent/interviews';
+import {
+  createInterviews,
+  createTeamsConnections,
+  createTeamsTranscriptHandler,
+  interviewAuditPorts,
+} from '@credalent/interviews/composition';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
 import {
   ForbiddenError,
@@ -16,12 +28,12 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createWorkspaces, settingsAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AIV-P1-198 on real PostgreSQL, as the non-owner aivera_app role (ADR-005): connect, schedule and disconnect, with
-// Microsoft's token endpoint and Graph stubbed at `fetch`. Synthetic cast only (docs/00-product/personas.md).
+// Microsoft's token endpoint and Graph stubbed at `fetch`; and the call's transcript, fetched by the worker (AIV-P2-100). Synthetic cast only (docs/00-product/personas.md).
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const dbCli = join(import.meta.dirname, '..', '..', '..', 'packages', 'db', 'src', 'cli.ts');
@@ -60,6 +72,8 @@ const events: Record<string, unknown>[] = [];
 let refresh: () => Response;
 let event: () => Response;
 let calls = 0;
+/** The modules' clock: a transcript test moves it past the call. */
+let clock = NOW;
 const granted = () => ({ access_token: 'access-token-value', refresh_token: `refresh-token-value-${(calls += 1)}` });
 const microsoft: typeof fetch = async (url, init) => {
   const { origin, pathname } = new URL(String(url));
@@ -120,7 +134,7 @@ beforeAll(async () => {
   workspaces = createWorkspaces(app, audit);
   const jobs = createJobs(workspaces, audit, () => NOW);
   const { approvedRubric } = createApprovedRubricReads();
-  interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication, () => NOW, {
+  interviews = createInterviews(workspaces, jobs, approvedRubric, findApplication, () => clock, {
     latestAssessment: unwired,
     previewScoreChange: unwired,
     applyScoreChange: unwired,
@@ -136,11 +150,12 @@ beforeAll(async () => {
       clientId: CLIENT,
       clientSecret: 'client-secret-value',
       callback: 'https://app.credalent.example/api/teams/callback',
+      consentCallback: 'https://app.credalent.example/api/teams/consent',
       encryptionKey: Buffer.alloc(32, 7).toString('base64'),
     },
     subject: async ({ round, roundName, jobTitle }) => `Interview · ${roundName ?? `Round ${round}`} · ${jobTitle}`,
     minutes: 45,
-    now: () => NOW,
+    now: () => clock,
   });
   const newWorkspace = async (name: string) =>
     (
@@ -224,6 +239,7 @@ afterAll(async () => {
 beforeEach(async () => {
   vi.stubGlobal('fetch', microsoft);
   events.length = 0;
+  clock = NOW;
   refresh = () => Response.json(granted());
   event = () => Response.json({ id: 'e1', onlineMeeting: { joinUrl: JOIN } }, { status: 201 });
   // A clean slate per test: nobody connected, and no earlier booking to clash with.
@@ -394,5 +410,440 @@ describe('Scenario: No token or meeting value leaves the database', () => {
       sql`select to_jsonb(e)::text as entry from audit.entry e where workspace_id = ${w1}`,
     );
     expect(JSON.stringify(all)).not.toMatch(/token-value|code-value|meetup-join|client-secret/);
+  });
+});
+
+// AIV-P2-100: the call's transcript, fetched by the worker's own consumer, with Graph stubbed at `fetch`.
+const HELD = new Date('2026-12-28T10:42:00.000Z'); // 28 Dec, 14:42 in Dubai: the call has just ended
+const RAMI_ACCOUNT = '0190d4a2-0000-7000-8000-00000000061e';
+const VTT = [
+  'WEBVTT',
+  '00:00:01.000 --> 00:00:05.000\n<v Rami Panel>How did you evaluate retrieval?</v>',
+  '00:00:06.000 --> 00:00:20.000\n<v Daniel>I built a labelled set of two hundred questions.</v>',
+  '00:30:00.000 --> 00:30:10.000\n<v Daniel>And I shipped it to production in March.</v>',
+].join('\n\n');
+const graphOf = (
+  over: Partial<Record<'token' | 'lookup' | 'list' | 'content', () => Response | Promise<Response>>> = {},
+) => {
+  const asked: string[] = [];
+  const answers = {
+    token: () => Response.json({ access_token: 'app-token-value' }),
+    lookup: () =>
+      Response.json({
+        value: [
+          {
+            id: 'm1',
+            participants: {
+              organizer: { identity: { user: { id: OBJECT, displayName: 'Ayesha Perera' } } },
+              attendees: [
+                { identity: { user: { id: RAMI_ACCOUNT, displayName: 'Rami Panel' } } },
+                { identity: { guest: { displayName: 'Daniel' } } },
+              ],
+            },
+          },
+        ],
+      }),
+    list: () => Response.json({ value: [{ id: 'graph-transcript-1', createdDateTime: '2026-12-28T10:00:00Z' }] }),
+    content: () => new Response(VTT),
+    ...over,
+  };
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(url);
+    if (url.includes('/token')) return answers.token();
+    if (url.endsWith('/content')) return answers.content();
+    if (url.endsWith('/transcripts')) return answers.list();
+    return answers.lookup();
+  });
+  return asked;
+};
+
+const answered = (interviewId: string, transcription: boolean, at: Date) =>
+  withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`insert into interviews.candidate_consents
+      (id, workspace_id, interview_id, transcription, challenges, extra_time, wording_version, answered_at)
+      values (gen_random_uuid(), ${w1}, ${interviewId}, ${transcription}, true, false, 'test', ${at.toISOString()})`),
+  );
+/** Rami's video round with a Teams link, held at 14:00, and the candidate's answer about a transcript. */
+const heldRound = async (agreed: boolean | null = true) => {
+  clock = NOW;
+  const interviewId = await newRound();
+  await as(AYESHA, w1, (ctx) =>
+    interviews.scheduleInterview(ctx, {
+      interviewId,
+      scheduledAt: AT_1400,
+      interviewerUserId: RAMI,
+      meetingUrl: JOIN,
+    }),
+  );
+  if (agreed !== null) await answered(interviewId, agreed, NOW);
+  clock = HELD;
+  return interviewId;
+};
+const ask = (interviewId: string) => as(RAMI, w1, (ctx) => teams.requestTeamsTranscript(ctx, interviewId));
+const shown = (interviewId: string, userId = RAMI) =>
+  as(userId, w1, (ctx) => teams.getTeamsTranscript(ctx, interviewId));
+/** The worker's consumer on one request, as Service Bus delivers it. */
+const deliver = async (interviewId: string, deliveryCount = 1, settings = true) => {
+  const settled: string[] = [];
+  const consumer = createConsumer({
+    db: app,
+    queue: 'assessment',
+    now: () => clock,
+    handlers: [
+      createTeamsTranscriptHandler({
+        settings: settings ? { clientId: CLIENT, clientSecret: 'client-secret-value' } : undefined,
+        teamsTenant: async (tx, workspaceId) =>
+          (await settingsAsSystem(tx, workspaceId)).teamsTranscripts?.tenantId ?? null,
+        now: () => clock,
+      }) as Handler<unknown>,
+    ],
+  });
+  await consumer.handle({
+    body: newEnvelope(TeamsTranscriptRequestedV1, { workspaceId: w1, payload: { interviewId }, occurredAt: clock }),
+    deliveryCount,
+    complete: async () => void settled.push('complete'),
+    abandon: async () => void settled.push('abandon'),
+    deadLetter: async () => void settled.push('dead letter'),
+  });
+  return settled;
+};
+const lines = (interviewId: string) =>
+  withWorkspace(app, w1, (tx) =>
+    tx.execute<{ source: string; role: string; speaker: number | null; text: string }>(sql`
+      select t.source, l.role, l.speaker, l.text from interviews.transcripts t
+      join interviews.transcript_lines l on l.transcript_id = t.id
+      where t.interview_id = ${interviewId} order by l.sequence`),
+  );
+/** When each request for this interview may be sent to the worker. */
+const requests = async (interviewId: string) =>
+  (
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ at: string }>(sql`select next_attempt_at as at from interviews.outbox
+        where type = 'TeamsTranscriptRequested.v1' and payload ->> 'interviewId' = ${interviewId}
+        order by next_attempt_at`),
+    )
+  ).map(({ at }) => new Date(at).toISOString());
+const allow = (userId = AYESHA) => as(userId, w1, (ctx) => workspaces.allowTeamsTranscripts(ctx, TENANT));
+const forbid = () => admin.execute(sql`delete from workspaces.settings`);
+const connected = (userId: string, objectId: string) =>
+  withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`insert into interviews.teams_connections
+      (workspace_id, user_id, tenant_id, object_id, sealed_refresh_token, connected_at)
+      values (${w1}, ${userId}, ${TENANT}, ${objectId}, 'v1.synthetic', ${NOW.toISOString()})`),
+  );
+
+const empty = () => Response.json({ value: [] });
+const gone = () => Response.json({ error_codes: [700016] }, { status: 400 });
+const unknown = () => Response.json({}, { status: 404 });
+const fetchesSeen = (workspaceId: string) =>
+  withWorkspace(app, workspaceId, (tx) => tx.execute(sql`select 1 from interviews.teams_fetches`));
+
+/** Another candidate's round on the same Teams link, `minutes` after this one's time. */
+const elsewhere = (interviewId: string, minutes: number) =>
+  withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id, round,
+      interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, meeting_url, created_by, created_at)
+      select gen_random_uuid(), workspace_id, gen_random_uuid(), job_id, gen_random_uuid(), 1, interviewer_user_id,
+      scheduled_at + ${`${minutes} minutes`}::interval, 'scheduled', rubric_version_id, competency_ids, meeting_url,
+      created_by, created_at from interviews.interview where id = ${interviewId}`),
+  );
+const listOf = (...began: string[]) => ({
+  list: () => Response.json({ value: began.map((at, i) => ({ id: `t${i}`, createdDateTime: at })) }),
+});
+
+describe('Fetch the Teams transcript after the call', () => {
+  beforeEach(async () => {
+    // The other candidates' rounds of a test before (`elsewhere`) have no application behind them.
+    await admin.execute(sql`delete from interviews.interview
+      where application_id not in (select id from intake.application)`);
+    await allow();
+    await connected(AYESHA, OBJECT);
+    await connected(RAMI, RAMI_ACCOUNT);
+  });
+
+  it('Scenario: Allow Teams transcripts once: the tenant is kept on the workspace, audited last; only an admin may', async () => {
+    await forbid();
+    await expect(allow(ZAID)).rejects.toBeInstanceOf(ForbiddenError);
+    const started = await as(AYESHA, w1, (ctx) => teams.startTranscriptConsent(ctx));
+    const state = new URL(started?.url ?? '').searchParams.get('state') ?? '';
+    const back = { state, verifier: started?.verifier ?? '', tenantId: TENANT };
+    expect(await as(AYESHA, w1, (ctx) => teams.finishTranscriptConsent(ctx, back))).toBe('allowed');
+    expect(await lastEntry()).toEqual({
+      action: 'workspace.teams_transcripts_allowed',
+      actor_id: AYESHA,
+      note: null,
+    });
+    const tenantOf = (workspaceId: string) =>
+      withWorkspace(app, workspaceId, async (tx) => (await settingsAsSystem(tx, w1)).teamsTranscripts?.tenantId);
+    // The second reads the first workspace's row from another's scope: row-level security hides it.
+    expect([await tenantOf(w1), await tenantOf(w2)]).toEqual([TENANT, undefined]);
+  });
+
+  it('Scenario: The transcript arrives after the call: by role, with its line count, changing no draft', async () => {
+    const interviewId = await heldRound();
+    graphOf();
+    await ask(interviewId);
+    expect(await shown(interviewId)).toEqual({ status: 'waiting', lines: 0, speakers: [] });
+    expect(await deliver(interviewId)).toEqual(['complete']);
+    expect(await shown(interviewId)).toEqual({ status: 'received', lines: 3, speakers: [] });
+    expect((await lines(interviewId)).map((l) => [l.source, l.role, l.speaker])).toEqual([
+      ['teams', 'interviewer', null],
+      ['teams', 'candidate', null],
+      ['teams', 'candidate', null],
+    ]);
+    const written = await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`select 1 from interviews.scorecard_drafts where interview_id = ${interviewId}
+        union all select 1 from interviews.meeting_summaries where interview_id = ${interviewId}`),
+    );
+    expect(written).toHaveLength(0);
+    // A recruiter who is not its interviewer reads nothing of it.
+    expect(await shown(interviewId, ZAID)).toBeNull();
+  });
+
+  it('it follows fifteen minutes after "End interview and review", once, and not without consent', async () => {
+    const interviewId = await heldRound();
+    for (let i = 0; i < 2; i++) await as(RAMI, w1, (ctx) => teams.followTeamsTranscript(ctx, interviewId));
+    expect(await requests(interviewId)).toEqual(['2026-12-28T10:57:00.000Z']);
+  });
+
+  it('nothing follows an interview whose candidate declined', async () => {
+    const interviewId = await heldRound(false);
+    await as(RAMI, w1, (ctx) => teams.followTeamsTranscript(ctx, interviewId));
+    expect(await requests(interviewId)).toEqual([]);
+  });
+
+  it('Scenario: Fetching twice stores one transcript', async () => {
+    const interviewId = await heldRound();
+    graphOf();
+    await deliver(interviewId);
+    // As when two jobs ran side by side: the second finds no status yet, and the transcript's own id stops it.
+    await admin.execute(sql`delete from interviews.teams_fetches where interview_id = ${interviewId}`);
+    await deliver(interviewId);
+    expect(await lines(interviewId)).toHaveLength(3);
+  });
+
+  // SAFETY: mutation check: dropped the consent check before Graph (left to the one before storing) -> both failed, and
+  // "a candidate who took their agreement back before the call"
+  it.each([
+    ['chose "No, notes only"', false],
+    ['never answered', null],
+  ])('Scenario: No consent, no Graph call: the candidate %s', async (_what, agreed) => {
+    const interviewId = await heldRound(agreed);
+    const asked = graphOf();
+    await expect(ask(interviewId)).rejects.toEqual(new InterviewError('no_transcription_consent'));
+    await deliver(interviewId);
+    expect(asked).toEqual([]);
+    expect((await shown(interviewId))?.status).toBe('no_consent');
+    expect(await lines(interviewId)).toHaveLength(0);
+  });
+
+  it('consent taken back during the call keeps only what was said before it', async () => {
+    const interviewId = await heldRound();
+    await answered(interviewId, false, new Date('2026-12-28T10:10:00.000Z'));
+    graphOf();
+    await deliver(interviewId);
+    expect((await lines(interviewId)).map((l) => l.text)).toEqual([
+      'How did you evaluate retrieval?',
+      'I built a labelled set of two hundred questions.',
+    ]);
+  });
+
+  describe('Scenario Outline: Failures say what to do, and nothing is stored', () => {
+    it.each([
+      ['Teams has no transcript for the meeting', { list: empty }, 'no_transcript'],
+      ["the admin removed Credalent's access", { token: gone }, 'access_removed'],
+      ["the pasted meeting is not on its organiser's calendar", { lookup: empty }, 'not_shared'],
+      ['the meeting was held with a personal Teams account', { lookup: unknown }, 'not_shared'],
+    ])('%s', async (_situation, over, status) => {
+      const interviewId = await heldRound();
+      graphOf(over);
+      await deliver(interviewId);
+      expect((await shown(interviewId))?.status).toBe(status);
+      expect(await lines(interviewId)).toHaveLength(0);
+    });
+
+    it('Teams transcripts are not allowed: Graph is not asked', async () => {
+      const interviewId = await heldRound();
+      await forbid();
+      const asked = graphOf();
+      await deliver(interviewId);
+      expect([(await shown(interviewId))?.status, asked]).toEqual(['not_allowed', []]);
+    });
+
+    it('the meeting took place 70 days ago and has expired', async () => {
+      const interviewId = await heldRound();
+      clock = new Date(HELD.getTime() + 70 * 86_400_000);
+      graphOf({ lookup: empty });
+      await deliver(interviewId);
+      expect((await shown(interviewId))?.status).toBe('expired');
+    });
+
+    // SAFETY: mutation check: looked up every connection, whatever its tenant -> this test failed (a transcript was read)
+    it("nobody connected in the allowed organisation: no one else's account is asked about", async () => {
+      const interviewId = await heldRound();
+      await admin.execute(sql`update interviews.teams_connections set tenant_id = ${CLIENT}`);
+      const asked = graphOf();
+      await deliver(interviewId);
+      expect([(await shown(interviewId))?.status, asked]).toEqual(['not_shared', []]);
+    });
+  });
+
+  // SAFETY: mutation check: took the newest transcript whenever it began -> this test and the next failed (another call's was read)
+  it("a link used again: only the transcript that began around this interview is its candidate's", async () => {
+    const interviewId = await heldRound();
+    await elsewhere(interviewId, 240);
+    clock = new Date('2026-12-28T16:00:00.000Z');
+    const asked = graphOf(listOf('2026-12-28T10:02:00Z', '2026-12-28T14:00:00Z', '2026-12-27T10:00:00Z'));
+    await deliver(interviewId);
+    expect((await shown(interviewId))?.status).toBe('received');
+    expect(asked.at(-1)).toContain('/transcripts/t0/content');
+  });
+
+  it("transcription was off in this call: another call's transcript on the link is not taken for it", async () => {
+    const other = await heldRound();
+    clock = new Date('2026-12-28T16:00:00.000Z');
+    graphOf(listOf('2026-12-28T14:00:00Z'));
+    await deliver(other);
+    expect((await shown(other))?.status).toBe('no_transcript');
+  });
+
+  // SAFETY: mutation check: dropped the check for another candidate on the link -> this test failed (a transcript was stored)
+  it("two candidates back to back on one link: nobody's words are fetched, as they could be the other's", async () => {
+    const interviewId = await heldRound();
+    await elsewhere(interviewId, 60);
+    const asked = graphOf();
+    await deliver(interviewId);
+    expect([(await shown(interviewId))?.status, asked]).toEqual(['not_shared', []]);
+  });
+
+  it('a candidate who agrees as the call begins is taken at their word', async () => {
+    const late = await heldRound(null);
+    await answered(late, true, new Date('2026-12-28T10:01:00.000Z'));
+    graphOf(listOf('2026-12-28T10:03:00Z'));
+    await ask(late);
+    await deliver(late);
+    expect((await shown(late))?.status).toBe('received');
+  });
+
+  it('a candidate who took their agreement back before the call is not asked about', async () => {
+    const withdrawn = await heldRound();
+    await answered(withdrawn, false, new Date(NOW.getTime() + 3_600_000));
+    const asked = graphOf();
+    await deliver(withdrawn);
+    expect([(await shown(withdrawn))?.status, asked]).toEqual(['no_consent', []]);
+  });
+
+  it('a meeting Credalent made lists nobody but its organiser, so the interviewer says who the candidate is', async () => {
+    const interviewId = await heldRound();
+    const organizer = { identity: { user: { id: OBJECT, displayName: 'Ayesha Perera' } } };
+    graphOf({ lookup: () => Response.json({ value: [{ id: 'm1', participants: { organizer, attendees: [] } }] }) });
+    await deliver(interviewId);
+    expect(await shown(interviewId)).toMatchObject({
+      status: 'received',
+      lines: 3,
+      speakers: [{ speaker: 1 }, { speaker: 2 }],
+    });
+  });
+
+  it('a file uploaded after the fetch leaves the Teams transcript what it is', async () => {
+    const interviewId = await heldRound();
+    graphOf();
+    await deliver(interviewId);
+    clock = new Date(clock.getTime() + 60_000);
+    await as(RAMI, w1, (ctx) =>
+      interviews.storeTranscript(ctx, interviewId, [{ role: 'candidate', startMs: 0, endMs: 1, text: 'Uploaded.' }]),
+    );
+    expect(await shown(interviewId)).toMatchObject({ status: 'received', lines: 3 });
+  });
+
+  it('a scorecard closed while Graph answers takes no transcript', async () => {
+    const interviewId = await heldRound();
+    graphOf({
+      content: async () => {
+        await admin.execute(sql`update interviews.interview set status = 'cancelled' where id = ${interviewId}`);
+        return new Response(VTT);
+      },
+    });
+    await deliver(interviewId);
+    expect(await lines(interviewId)).toHaveLength(0);
+  });
+
+  it('a call longer than a kept transcript is said to be, and never cut short', async () => {
+    const interviewId = await heldRound();
+    const cue = '\n\n00:00:01.000 --> 00:00:02.000\n<v Daniel>Yes.</v>';
+    graphOf({ content: () => new Response(`WEBVTT${cue.repeat(2001)}`) });
+    await deliver(interviewId);
+    expect((await shown(interviewId))?.status).toBe('too_long');
+    expect(await lines(interviewId)).toHaveLength(0);
+  });
+
+  it('429: the request is sent again after Retry-After, and the page still waits, for half an hour at most', async () => {
+    const interviewId = await heldRound();
+    graphOf({ list: () => Response.json({}, { status: 429, headers: { 'retry-after': '120' } }) });
+    await ask(interviewId);
+    expect(await deliver(interviewId)).toEqual(['complete']);
+    expect(await requests(interviewId)).toEqual(['2026-12-28T10:42:00.000Z', '2026-12-28T10:44:00.000Z']);
+    expect((await shown(interviewId))?.status).toBe('waiting');
+    clock = new Date(clock.getTime() + 31 * 60_000);
+    await deliver(interviewId);
+    expect(await requests(interviewId)).toHaveLength(2);
+    expect((await shown(interviewId))?.status).toBe('failed');
+  });
+
+  it('a fault at Microsoft says so on the last delivery, and a worker with no settings asks nobody', async () => {
+    const interviewId = await heldRound();
+    graphOf({ list: () => Response.json({}, { status: 503 }) });
+    expect(await deliver(interviewId, 10)).toEqual(['complete']);
+    expect((await shown(interviewId))?.status).toBe('failed');
+    await admin.execute(sql`delete from interviews.teams_fetches`);
+    const asked = graphOf();
+    await deliver(interviewId, 1, false);
+    expect([(await shown(interviewId))?.status, asked]).toEqual(['failed', []]);
+  });
+
+  it('roles that cannot be told are left to the interviewer, by speaker number and never a name', async () => {
+    const interviewId = await heldRound();
+    graphOf({ lookup: () => Response.json({ value: [{ id: 'm1', participants: null }] }) });
+    await deliver(interviewId);
+    expect((await shown(interviewId))?.speakers).toEqual([
+      { speaker: 1, says: 'How did you evaluate retrieval?' },
+      { speaker: 2, says: 'I built a labelled set of two hundred questions.' },
+    ]);
+    expect(JSON.stringify(await lines(interviewId))).not.toMatch(/Rami|Daniel/);
+    const name = (speaker: number) => as(RAMI, w1, (ctx) => teams.nameTranscriptCandidate(ctx, interviewId, speaker));
+    await expect(name(9)).rejects.toEqual(new InterviewError('transcript_not_found'));
+    await name(2);
+    expect((await lines(interviewId)).map((l) => [l.role, l.speaker])).toEqual([
+      ['interviewer', null],
+      ['candidate', null],
+      ['candidate', null],
+    ]);
+  });
+
+  it('Scenario Outline: Who may fetch: an interviewer with no grant on the job is refused (403), and nothing changes', async () => {
+    const interviewId = await heldRound();
+    const jobId = (await stored(interviewId))?.jobId ?? '';
+    // Noor Panel's case: an interviewer whose job is not granted, or no longer.
+    await as(AYESHA, w1, async (ctx) => {
+      for (const grant of await workspaces.listJobGrants(ctx))
+        if (grant.userId === RAMI) await workspaces.revokeJobAccess(ctx, grant.id);
+    });
+    try {
+      await expect(ask(interviewId)).rejects.toBeInstanceOf(ForbiddenError);
+      // Nor a recruiter who is not its interviewer.
+      await expect(as(ZAID, w1, (ctx) => teams.requestTeamsTranscript(ctx, interviewId))).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+      expect(await requests(interviewId)).toEqual([]);
+    } finally {
+      await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: RAMI, jobId }));
+    }
+  });
+
+  // SAFETY: mutation check: row-level security off on teams_fetches -> this test failed (the second workspace saw them)
+  it('another workspace sees no fetch, even with no filter in the query (row-level security)', async () => {
+    await ask(await heldRound());
+    expect((await fetchesSeen(w1)).length).toBeGreaterThan(0);
+    expect(await fetchesSeen(w2)).toHaveLength(0);
   });
 });

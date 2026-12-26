@@ -1,6 +1,6 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, notInArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
 import type { ReminderStore } from '../application/reminders.ts';
 import { candidateLinks, interview, pendingInterviewers, roundPlans, scorecardDrafts } from './schema.ts';
@@ -20,6 +20,22 @@ export function interviewStore(tx: Tx): InterviewStore {
         .from(interview)
         .where(and(eq(interview.workspaceId, workspaceId), eq(interview.id, interviewId)));
       return row ?? null;
+    },
+    // shortcut: compares the links as text, so one meeting pasted in two forms is not seen as shared; compare a normalised
+    // link if recruiters are seen to paste one meeting for candidates back to back.
+    async othersOnLink(workspaceId, meetingUrl, candidateId) {
+      const rows = await tx
+        .select({ at: interview.scheduledAt })
+        .from(interview)
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.meetingUrl, meetingUrl),
+            ne(interview.candidateId, candidateId),
+            isNotNull(interview.scheduledAt),
+          ),
+        );
+      return rows.flatMap(({ at }) => at ?? []);
     },
     async moveStatus(workspaceId, interviewId, from, to) {
       const moved = await tx

@@ -27,6 +27,7 @@ import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@cre
 import { log } from '@credalent/observability';
 import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
 import { effectiveStatus, submittedEarly, type Interview } from './domain/interview.ts';
 import { BUILT_IN_PLAN } from './domain/roundPlan.ts';
 import { generateGuide, guideUseCases, type GuidePorts } from './application/guide.ts';
@@ -51,11 +52,13 @@ import {
 import { remindOverdue, type ReminderPorts } from './application/reminders.ts';
 import { submitUseCases, type SubmitPorts } from './application/submit.ts';
 import { teamsUseCases, type TeamsPorts } from './application/teams.ts';
+import { fetchTeamsTranscript, teamsTranscriptUseCases, type FetchPorts } from './application/teamsTranscripts.ts';
 import { purgeTranscripts, transcriptUseCases } from './application/transcripts.ts';
 import {
   InterviewCompletedV1,
   InterviewScheduledV1,
   MeetingSummarySubmittedV1,
+  TeamsTranscriptRequestedV1,
   type InterviewJoin,
   type InterviewsContract,
   type PageTasks,
@@ -65,10 +68,12 @@ import {
 } from './contracts/index.ts';
 import { wordingParts } from './domain/consent.ts';
 import { consentStore } from './infrastructure/consentRepository.ts';
+import { fetchStore } from './infrastructure/fetchRepository.ts';
 import { guideStore } from './infrastructure/guideRepository.ts';
 import { linkStore } from './infrastructure/linkRepository.ts';
 import { liveTaskStore } from './infrastructure/liveTaskRepository.ts';
 import { createMicrosoft, type MicrosoftSettings } from './infrastructure/microsoft.ts';
+import { createMeetingTranscripts } from './infrastructure/microsoftApp.ts';
 import { offerStore } from './infrastructure/offerRepository.ts';
 import { interviewStore, reminderStore } from './infrastructure/repository.ts';
 import { candidateLinks, inbox, liveTaskAttempt, outbox, timeOffers } from './infrastructure/schema.ts';
@@ -137,6 +142,17 @@ const publishInterviewScheduled = (now: () => Date) => (tx: Tx, interview: Inter
     dedupeKey: `interview-scheduled:${interview.id}`,
     occurredAt: now(),
   });
+
+const requestFetch =
+  (now: () => Date): FetchPorts['requestFetch'] =>
+  (tx, workspaceId, interviewId, key, at) =>
+    enqueue(tx, outbox, TeamsTranscriptRequestedV1, {
+      workspaceId,
+      payload: { interviewId },
+      dedupeKey: `teams-transcript:${interviewId}:${key}`,
+      occurredAt: now(),
+      notBefore: at,
+    });
 
 /**
  * `approvedRubric` is the jobs composition's `createApprovedRubricReads().approvedRubric`; `findApplication` is the intake
@@ -294,7 +310,7 @@ export function createInterviews(
  * nothing can be connected or created. `minutes` is how long the event lasts.
  */
 export function createTeamsConnections(config: {
-  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getSettings' | 'allowTeamsTranscripts'>;
   interviews: Pick<InterviewsContract, 'checkSchedule' | 'getInterview'>;
   jobs: Pick<JobsContract, 'getJob'>;
   audit: Pick<AuditContract, 'record'>;
@@ -304,8 +320,10 @@ export function createTeamsConnections(config: {
   now?: () => Date;
 }): TeamsConnections {
   const { workspaces, interviews, jobs, audit, settings } = config;
-  return teamsUseCases({
-    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+  const now = config.now ?? (() => new Date());
+  const authorize: TeamsPorts['authorize'] = (ctx, action, resource) => workspaces.authorize(ctx, action, resource);
+  const connections = teamsUseCases({
+    authorize,
     checkSchedule: (ctx, at, slot) => interviews.checkSchedule(ctx, at, slot),
     getInterview: (ctx, id) => interviews.getInterview(ctx, id),
     jobTitle: async (ctx, jobId) => (await jobs.getJob(ctx, jobId))?.title ?? null,
@@ -313,11 +331,58 @@ export function createTeamsConnections(config: {
     microsoft: settings && { api: createMicrosoft(settings), vault: createTeamsVault(settings.encryptionKey) },
     subject: config.subject,
     minutes: config.minutes,
-    now: config.now ?? (() => new Date()),
+    now,
+    allowTranscripts: async (ctx, tenantId) => void (await workspaces.allowTeamsTranscripts(ctx, tenantId)),
     audit: async (ctx, action, userId, note) => {
       await audit.record(byUser(ctx), { action, subject: { type: 'member', id: userId }, ...(note && { note }) });
     },
   });
+  const transcriptsOfCalls = teamsTranscriptUseCases({
+    authorize,
+    now,
+    storeFor: interviewStore,
+    fetchesFor: fetchStore,
+    transcriptsFor: transcriptStore,
+    async jobResource(ctx, jobId) {
+      const job = await jobs.getJob(ctx, jobId);
+      return job && { jobId: job.id, clientId: job.clientId };
+    },
+    allowedTenant: async (ctx) => (await workspaces.getSettings(ctx)).teamsTranscripts?.tenantId ?? null,
+    requestFetch: requestFetch(now),
+  });
+  return { ...connections, ...transcriptsOfCalls };
+}
+
+/**
+ * The worker's job `interviews.teams.transcript` (AIV-P2-100), on `SUMMARY_QUEUE`: after `TeamsTranscriptRequested.v1` it
+ * asks Graph for the call's transcript between its transactions and stores it once, or a word that says why there is
+ * none. `settings` undefined: the worker has no Microsoft app, and says it could not. A 429 sends the request again after
+ * Graph's own wait. `teamsTenant` reads the workspaces composition's `settingsAsSystem`.
+ */
+export function createTeamsTranscriptHandler(config: {
+  settings: { clientId: string; clientSecret: string } | undefined;
+  teamsTenant: FetchPorts['allowedTenant'];
+  now?: () => Date;
+}): Handler<z.infer<typeof TeamsTranscriptRequestedV1.payload>> {
+  const now = config.now ?? (() => new Date());
+  const ports: FetchPorts = {
+    storeFor: interviewStore,
+    fetchesFor: fetchStore,
+    transcriptsFor: transcriptStore,
+    teamsFor: teamsStore,
+    allowedTenant: config.teamsTenant,
+    meetingTranscript: config.settings && createMeetingTranscripts(config.settings),
+    requestFetch: requestFetch(now),
+    newId: () => uuidv7(),
+    now,
+  };
+  return {
+    event: TeamsTranscriptRequestedV1,
+    inbox,
+    consumer: 'interviews.teams.transcript',
+    run: (steps, { interviewId }, envelope, delivery) =>
+      fetchTeamsTranscript(ports, steps, envelope.workspaceId, interviewId, delivery?.last ?? false),
+  };
 }
 
 /**

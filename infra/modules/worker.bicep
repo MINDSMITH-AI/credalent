@@ -33,6 +33,8 @@ param aiResourceName string
 param githubAppId string = ''
 @description('The GitHub App installation id: the number at the end of https://github.com/settings/installations/<id>.')
 param githubAppInstallationId string = ''
+@description('Client id of the Microsoft Teams app registration (AIV-P2-100, docs/runbooks/microsoft-teams-app.md). Empty keeps Teams transcripts off.')
+param teamsClientId string = ''
 @description('The Python AI service (modules/ai-service.bicep): the code reading calls it with the app identity (AIV-P1-194). Empty until aiServiceAudience is set: readings stay queued.')
 param aiServiceUrl string = ''
 param aiServiceAudience string = ''
@@ -42,6 +44,17 @@ param samplingRatio string
 // GitHub repository reads (AIV-P1-074): added only once the app exists, because a secret reference to a missing vault
 // secret fails the apply. Both ids or neither: with one set, none of the three settings is added.
 var githubApp = !empty(githubAppId) && !empty(githubAppInstallationId)
+// Microsoft Teams transcripts (AIV-P2-100): added only once the app registration exists, since an apply fails on a missing
+// Key Vault secret.
+var teamsSecrets = empty(teamsClientId)
+  ? []
+  : [{ name: 'teams-client-secret', keyVaultUrl: '${keyVaultUri}secrets/teams-client-secret', identity: appIdentityId }]
+var teamsEnv = empty(teamsClientId)
+  ? []
+  : [
+      { name: 'TEAMS_CLIENT_ID', value: teamsClientId }
+      { name: 'TEAMS_CLIENT_SECRET', secretRef: 'teams-client-secret' }
+    ]
 var githubSecrets = githubApp
   ? [{ name: 'github-app-private-key', keyVaultUrl: '${keyVaultUri}secrets/github-app-private-key', identity: appIdentityId }]
   : []
@@ -88,7 +101,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${keyVaultUri}secrets/notifications-encryption-key'
           identity: appIdentityId
         }
-      ], githubSecrets)
+      ], githubSecrets, teamsSecrets)
     }
     template: {
       containers: [
@@ -124,7 +137,7 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
-          ], githubEnv, aiServiceEnv)
+          ], githubEnv, teamsEnv, aiServiceEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/health' }), periodSeconds: 30, timeoutSeconds: 12 }

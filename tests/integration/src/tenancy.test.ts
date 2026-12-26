@@ -622,6 +622,9 @@ async function seed(
     await interviews.storeTranscript(ctx, interviewId, [
       { role: 'candidate', startMs: 0, endMs: 1000, text: 'Synthetic line.' },
     ]);
+    // Where the fetch of its Teams transcript stands (interviews.teams_fetches, AIV-P2-100).
+    await ctx.tx.execute(sql`insert into interviews.teams_fetches (workspace_id, interview_id, status, at)
+      values (${workspaceId}, ${interviewId}, 'waiting', now())`);
     // Its creator's own Microsoft Teams connection (interviews.teams_connections, AIV-P1-198), the token sealed elsewhere.
     await ctx.tx.execute(sql`insert into interviews.teams_connections
       (workspace_id, user_id, tenant_id, object_id, sealed_refresh_token, connected_at)

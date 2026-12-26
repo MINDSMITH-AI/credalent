@@ -15,6 +15,7 @@ const api = createMicrosoft({
   clientId: CLIENT,
   clientSecret: 'client-secret-value',
   callback: 'https://app.credalent.example/api/teams/callback',
+  consentCallback: 'https://app.credalent.example/api/teams/consent',
 });
 const idToken = (over: object = {}) =>
   `h.${Buffer.from(JSON.stringify({ aud: CLIENT, tid: TENANT, oid: OBJECT, name: 'Ayesha Perera', ...over })).toString('base64url')}.s`;
@@ -97,6 +98,17 @@ describe('sign-in at Microsoft', () => {
     expect(await api.organisation('access-token-value')).toBe('Meridian Talent');
     answer({ error: { code: 'Forbidden' } }, 403);
     expect(await api.organisation('access-token-value')).toBeNull();
+  });
+});
+
+it("AIV-P2-100: the admin's consent page is asked for the registration's application permissions, for any organisation", () => {
+  const url = new URL(api.adminConsentUrl('signed'));
+  expect(url.origin + url.pathname).toBe('https://login.microsoftonline.com/organizations/v2.0/adminconsent');
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    client_id: CLIENT,
+    scope: 'https://graph.microsoft.com/.default',
+    redirect_uri: 'https://app.credalent.example/api/teams/consent',
+    state: 'signed',
   });
 });
 

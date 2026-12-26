@@ -3949,6 +3949,9 @@
     "failed": "Branding was not saved. Try again."
   },
   "settings": {
+    "interviews": {
+      "title": "Interviews"
+    },
     "title": "Settings",
     "readOnly": "Only an admin can change these settings",
     "loading": "Loading settings…",
@@ -4198,7 +4201,20 @@
       "expired": "That took too long, or was started somewhere else. Connect Microsoft Teams again.",
       "failed": "Microsoft Teams was not connected. Try again."
     },
-    "eventSubject": "Interview · {round} · {job}"
+    "eventSubject": "Interview · {round} · {job}",
+    "transcripts": {
+      "title": "Teams transcripts",
+      "purpose": "After a Teams interview, Credalent fetches the transcript for the interviewer, only when the candidate agreed to it. Your Microsoft 365 admin approves this once for your organisation.",
+      "unavailable": "Not available yet. Interviewers can upload the transcript file instead.",
+      "readOnly": "Only a workspace admin can change this.",
+      "allow": "Allow Teams transcripts",
+      "allowAgain": "Ask for approval again",
+      "allowed": "Teams transcripts allowed",
+      "outcome": {
+        "refused": "Your Microsoft 365 admin did not approve it, so nothing changed.",
+        "expired": "That took too long, or was started somewhere else. Choose “Allow Teams transcripts” again."
+      }
+    }
   },
   "connectedApps": {
     "title": "Connected apps",
@@ -7954,6 +7970,24 @@
     "assessedAt": "{at, date, weekday} {at, date, dayMonth}"
   },
   "interviewSummary": {
+    "teams": {
+      "get": "Get the Teams transcript",
+      "analyse": "Analyse the transcript",
+      "whoIsCandidate": "Who is the candidate in this transcript?",
+      "speaker": "Speaker {n}: “{says}”",
+      "status": {
+        "waiting": "Fetching the transcript from Teams…",
+        "received": "Teams transcript received · {lines, plural, one {# line} other {# lines}}",
+        "no_consent": "The candidate did not agree to transcription. Notes only.",
+        "not_allowed": "Allow Teams transcripts in Settings to fetch them, or upload the file.",
+        "no_transcript": "Teams has no transcript for this meeting. Was transcription turned on?",
+        "access_removed": "Teams access was removed by your Microsoft 365 admin.",
+        "not_shared": "Teams cannot share this meeting’s transcript with Credalent. Upload the file instead.",
+        "expired": "This meeting is too old for Teams to share its transcript. Upload the file instead.",
+        "too_long": "This transcript is longer than Credalent keeps: 2,000 lines or 60,000 characters. Upload the part that matters instead.",
+        "failed": "The transcript could not be fetched. Try again, or upload the file."
+      }
+    },
     "excerptSource": "Interview transcript",
     "title": "Meeting summary",
     "upload": "Upload transcript (.txt, .vtt or .docx)",

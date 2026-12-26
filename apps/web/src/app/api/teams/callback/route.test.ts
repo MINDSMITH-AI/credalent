@@ -1,6 +1,11 @@
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
-import { beforeEach, expect, it, vi } from 'vitest';
-import { connectTeams, disconnectTeams } from '@/features/teams-connection/services/connectTeams.ts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  allowTeamsTranscripts,
+  connectTeams,
+  disconnectTeams,
+} from '@/features/teams-connection/services/connectTeams.ts';
+import { GET as consent } from '../consent/route.ts';
 import { GET } from './route.ts';
 
 // AIV-P1-198: "Connect Microsoft Teams" out and back, with the module faked: the verifier stays in one browser's cookie,
@@ -12,6 +17,7 @@ const fake = vi.hoisted(() => ({
   role: 'recruiter',
   finish: vi.fn(),
   disconnect: vi.fn(),
+  allow: vi.fn(),
 }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
@@ -30,22 +36,28 @@ vi.mock('@/server/env', () => ({ env: () => ({ AUTH_URL: 'https://app.credalent.
 vi.mock('@/server/auth', () => ({ getSessionUserId: async () => fake.userId }));
 vi.mock('@/server/workspace', () => ({
   workspaceSteps: () => 'steps',
+  inActiveWorkspace: async (fn: (ctx: string) => Promise<unknown>) => ({ value: await fn('ctx') }),
   workspaceAction: (action: string, handler: (ctx: WorkspaceContext) => Promise<unknown>) => async () => {
-    if (action !== 'interview.schedule' || fake.role === 'interviewer') throw new ForbiddenError();
+    const may = action === 'workspace.settings' ? ['admin'] : ['admin', 'recruiter'];
+    if (!may.includes(fake.role)) throw new ForbiddenError();
     return handler({} as WorkspaceContext);
   },
 }));
 vi.mock('@/server/teams', () => ({
   TEAMS_COOKIE: 'teams-connect',
+  CONSENT_COOKIE: 'teams-consent',
   getTeams: () => ({
     available: fake.available,
     startTeamsConnect: async () =>
       fake.available ? { url: 'https://login.microsoftonline.com/x?state=signed', verifier: 'verifier-value' } : null,
     finishTeamsConnect: fake.finish,
     disconnectTeams: fake.disconnect,
+    startTranscriptConsent: async () => ({ url: 'https://login.microsoftonline.com/admin', verifier: 'consent-value' }),
+    finishTranscriptConsent: fake.allow,
   }),
 }));
 
+const approved = (query: string) => consent(new Request(`https://app.credalent.example/api/teams/consent?${query}`));
 const back = (query: string) => GET(new Request(`https://app.credalent.example/api/teams/callback?${query}`));
 
 beforeEach(() => {
@@ -115,4 +127,36 @@ it('without the app registration nothing starts and the address answers 404', as
   await expect(connectTeams()).resolves.toBeUndefined();
   expect(jar.size).toBe(0);
   expect((await back('code=c&state=signed')).status).toBe(404);
+});
+
+describe('Scenario: Allow Teams transcripts once (AIV-P2-100)', () => {
+  const TENANT = '0190d4a2-0000-7000-8000-0000000007e0';
+  it("an admin goes to Microsoft's consent page and comes back to Settings with one fixed word", async () => {
+    fake.role = 'admin';
+    fake.allow.mockResolvedValue('allowed');
+    await expect(allowTeamsTranscripts()).rejects.toThrow('NEXT_REDIRECT;https://login.microsoftonline.com/admin');
+    const response = await approved(`admin_consent=True&tenant=${TENANT}&state=signed`);
+    expect(fake.allow).toHaveBeenCalledExactlyOnceWith('ctx', {
+      state: 'signed',
+      tenantId: TENANT,
+      verifier: 'consent-value',
+    });
+    expect(response.headers.get('location')).toBe(
+      'https://app.credalent.example/app/settings?transcripts=allowed#interviews',
+    );
+    expect(jar.size).toBe(0);
+  });
+
+  it('Zaid Recruiter, who is not an admin, is refused (403)', async () => {
+    await expect(allowTeamsTranscripts()).rejects.toBeInstanceOf(ForbiddenError);
+    expect(jar.size).toBe(0);
+  });
+
+  it('a browser that did not start it, or a tenant that is no id, stores nothing', async () => {
+    expect((await approved(`tenant=${TENANT}&state=signed`)).headers.get('location')).toContain('transcripts=expired');
+    fake.role = 'admin';
+    await allowTeamsTranscripts().catch(() => {});
+    expect((await approved('tenant=evil&state=signed')).headers.get('location')).toContain('transcripts=expired');
+    expect(fake.allow).not.toHaveBeenCalled();
+  });
 });

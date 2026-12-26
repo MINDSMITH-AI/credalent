@@ -6,11 +6,13 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 import { getInterviews } from '@/server/interviews';
+import { getTeams } from '@/server/teams';
 import { inActiveWorkspace } from '@/server/workspace';
 import {
   declineInput,
   errorKey,
   fillInput,
+  speakerInput,
   submitInput,
   type SummaryErrorKey,
   type SummaryOutcome,
@@ -83,6 +85,49 @@ export async function keepTranscript(input: unknown): Promise<SummaryOutcome> {
   return run('keep transcript', async (ctx) => {
     await getInterviews().storeTranscript(ctx, interviewId, lines);
     await getInterviews().submitTranscriptSummary(ctx, interviewId);
+    return panelAfter(ctx, interviewId);
+  });
+}
+
+const interviewIn = (input: unknown) => {
+  const parsed = z.uuid().safeParse(input);
+  if (!parsed.success) notFound();
+  return parsed.data;
+};
+
+/** "Get the Teams transcript" (AIV-P2-100): asks the worker; nothing is asked of Microsoft without the candidate's consent. */
+export async function fetchTranscript(input: unknown): Promise<SummaryOutcome> {
+  const interviewId = interviewIn(input);
+  return run('ask for the teams transcript', async (ctx) => {
+    await getTeams().requestTeamsTranscript(ctx, interviewId);
+    return panelAfter(ctx, interviewId);
+  });
+}
+
+/** After "End interview and review": the transcript is fetched by itself fifteen minutes later, when it can be. */
+export async function followTranscript(input: unknown): Promise<void> {
+  const interviewId = interviewIn(input);
+  if (!getTeams().available) return;
+  await run('follow the teams transcript', (ctx) => getTeams().followTeamsTranscript(ctx, interviewId));
+}
+
+/** Queues the analysis of the transcript as it is kept (AIV-P2-101): it only proposes, as an uploaded one. */
+export async function analyseTranscript(input: unknown): Promise<SummaryOutcome> {
+  const interviewId = interviewIn(input);
+  return run('analyse the teams transcript', async (ctx) => {
+    await getInterviews().submitTranscriptSummary(ctx, interviewId, 'teams');
+    return panelAfter(ctx, interviewId);
+  });
+}
+
+/** Says which numbered speaker is the candidate, then queues the analysis, in one transaction, as an upload's "Keep". */
+export async function nameCandidate(input: unknown): Promise<SummaryOutcome> {
+  const parsed = speakerInput.safeParse(input);
+  if (!parsed.success) notFound();
+  const { interviewId, speaker } = parsed.data;
+  return run('name the transcript candidate', async (ctx) => {
+    await getTeams().nameTranscriptCandidate(ctx, interviewId, speaker);
+    await getInterviews().submitTranscriptSummary(ctx, interviewId, 'teams');
     return panelAfter(ctx, interviewId);
   });
 }

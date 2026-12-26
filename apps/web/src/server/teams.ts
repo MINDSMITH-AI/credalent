@@ -16,6 +16,9 @@ import { getWorkspaces } from './workspace';
 export const TEAMS_CALLBACK = '/api/teams/callback';
 /** The PKCE verifier of the browser that chose "Connect Microsoft Teams", for the callback only. */
 export const TEAMS_COOKIE = 'teams-connect';
+/** The same two for "Allow Teams transcripts" (AIV-P2-100), the approval of a Microsoft 365 admin. */
+export const CONSENT_CALLBACK = '/api/teams/consent';
+export const CONSENT_COOKIE = 'teams-consent';
 
 function settings() {
   const { AUTH_URL, TEAMS_CLIENT_ID, TEAMS_CLIENT_SECRET, TEAMS_TOKEN_ENCRYPTION_KEY } = env();
@@ -25,6 +28,7 @@ function settings() {
     clientSecret: TEAMS_CLIENT_SECRET,
     encryptionKey: TEAMS_TOKEN_ENCRYPTION_KEY,
     callback: new URL(TEAMS_CALLBACK, AUTH_URL).href,
+    consentCallback: new URL(CONSENT_CALLBACK, AUTH_URL).href,
   };
 }
 

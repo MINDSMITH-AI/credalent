@@ -162,6 +162,8 @@ describe('Scenario Outline: Personal data is redacted', () => {
     expect(JSON.stringify(span?.attributes)).not.toContain('/people');
   });
 
+  // SAFETY: mutation check: removed the originOnly call for client spans -> this test failed (Graph's address, and in it
+  // the join link, exported: AIV-P2-100)
   it("AIV-P1-198: a Teams connect's answer and a Graph call leave no code, state, join link or calendar in a span or log", () => {
     const callback = '/api/teams/callback?code=0.AXkA-code-value&state=eyJ3-state-value.c2ln';
     const inbound = exportSpan(

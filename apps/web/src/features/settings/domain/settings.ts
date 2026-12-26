@@ -18,7 +18,7 @@ export type { NumberSetting, SettingsPatch, WorkspaceSettings };
  * The page's built sections, in the artboard's order. Clients (agencies only) is not drawn and follows Members and
  * roles; Emails, Privacy and data, and Plan and billing are not built, so not offered.
  */
-export const SETTINGS_SECTIONS = ['branding', 'members', 'clients', 'defaults', 'integrations'] as const;
+export const SETTINGS_SECTIONS = ['branding', 'members', 'clients', 'defaults', 'interviews', 'integrations'] as const;
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
 
 // The connector switch is not on these forms: it has its own preview and reason (Integrations, AIV-P1-227).

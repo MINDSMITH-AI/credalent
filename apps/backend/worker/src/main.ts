@@ -28,6 +28,10 @@ const env = z
     GITHUB_APP_ID: z.string().min(1).optional(),
     GITHUB_APP_PRIVATE_KEY: z.string().min(1).optional(),
     GITHUB_APP_INSTALLATION_ID: z.string().min(1).optional(),
+    // Teams transcripts (AIV-P2-100, ADR-020): Credalent's Microsoft app, the web app's own two settings; both or none.
+    // Without them a transcript asked for reads "could not be fetched".
+    TEAMS_CLIENT_ID: z.uuid().optional(),
+    TEAMS_CLIENT_SECRET: z.string().min(1).optional(),
     PORT: z.coerce.number().int().default(8080),
     // Uploads (AIV-P0-016): on and with the blob endpoint, the worker settles each upload from Defender's scan result.
     // Without either it never settles one, so uploads stay pending: fail closed (the worker never skips the scan).
@@ -130,10 +134,12 @@ const {
   PACK_SUMMARY_QUEUE,
   readDecisionsAsSystem,
 } = await import('@credalent/decisions/composition');
-const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1 } = await import('@credalent/interviews');
+const { InterviewCompletedV1, InterviewScheduledV1, MeetingSummarySubmittedV1, TeamsTranscriptRequestedV1 } =
+  await import('@credalent/interviews');
 const {
   createGuideHandlers,
   createSummaryHandlers,
+  createTeamsTranscriptHandler,
   createTimesNotDeliveredHandler,
   createScorecardReminderSweep,
   createTranscriptPurgeJob,
@@ -264,6 +270,8 @@ const QUEUES: Record<string, string> = {
   // A pasted meeting summary to analyse (AIV-P1-115): always consumed; with no model its summary is marked "could not
   // be analysed" instead of waiting for ever.
   [MeetingSummarySubmittedV1.type]: SUMMARY_QUEUE,
+  // A Teams transcript to fetch (AIV-P2-100): always consumed; with no Microsoft app it is marked "could not be fetched".
+  [TeamsTranscriptRequestedV1.type]: SUMMARY_QUEUE,
   // A pack's members to summarise (AIV-P2-011): always consumed; with no model each is stored "Summary unavailable".
   [PackReadyV1.type]: PACK_SUMMARY_QUEUE,
   [PackMembersAddedV1.type]: PACK_SUMMARY_QUEUE,
@@ -490,6 +498,18 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
     identifiersOf,
     memberName: async (userId) => (await identity.getUser(userId))?.displayName ?? null,
     scheduler,
+    now,
+  }),
+);
+// A Teams call's transcript (AIV-P2-100), asked of Graph between short transactions; it changes no score or rating.
+(CONSUMERS[SUMMARY_QUEUE] ??= []).push(
+  createTeamsTranscriptHandler({
+    settings:
+      env.TEAMS_CLIENT_ID && env.TEAMS_CLIENT_SECRET
+        ? { clientId: env.TEAMS_CLIENT_ID, clientSecret: env.TEAMS_CLIENT_SECRET }
+        : undefined,
+    teamsTenant: async (tx, workspaceId) =>
+      (await settingsAsSystem(tx, workspaceId)).teamsTranscripts?.tenantId ?? null,
     now,
   }),
 );

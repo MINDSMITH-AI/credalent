@@ -4,6 +4,7 @@ import { createTeamsVault } from './teamsVault.ts';
 const vault = createTeamsVault(Buffer.alloc(32, 1).toString('base64'));
 const other = createTeamsVault(Buffer.alloc(32, 2).toString('base64'));
 const STATE = {
+  purpose: 'connect' as const,
   workspaceId: '0190d4a2-0000-7000-8000-000000000001',
   userId: '0190d4a2-0000-7000-8000-0000000000a1',
   challenge: 'c',
