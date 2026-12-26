@@ -97,6 +97,7 @@ const attempt = (over: Partial<LiveTaskAttempt>): LiveTaskAttempt => ({
   disclosure: 'Asked an assistant for the SQL syntax.',
   sentToPage: false,
   options: null,
+  code: null,
   ...over,
 });
 describe('Scenario: The extra time a candidate agreed to is not in the evidence text (AIV-P2-102)', () => {
@@ -135,6 +136,27 @@ describe('Scenario: A multiple-choice warm-up is never evidence (AIV-P2-102)', (
     expect(kept).toHaveProperty('liveTask.title', 'Fix the decline mix');
   });
 });
+describe('Scenario: The explanation is linked to the exact code (AIV-P2-103)', () => {
+  it('the payload cites the evidence item, the lines and the attempt; its text names the lines, never the code', () => {
+    const code = { itemId: id(80), path: 'eval/grader.py', startLine: 40, endLine: 92, excerpt: 'synthetic-code' };
+    const explained = attempt({ code, answer: '', aiPolicy: 'not_allowed', disclosure: '' });
+    const [payload] = toInterviewNoteEvidence({
+      ...scorecard(competency({ competencyId: RETRIEVAL, rating: 'clearly_shown', note: NOTE })),
+      attempts: [explained],
+    });
+    expect(payload?.liveTask?.ownCode).toEqual({
+      attemptId: explained.id,
+      itemId: id(80),
+      path: 'eval/grader.py',
+      startLine: 40,
+      endLine: 92,
+    });
+    const text = noteExcerpt({ note: NOTE, liveTask: payload?.liveTask });
+    expect(text).toContain("About the candidate's own code: eval/grader.py, lines 40–92.");
+    expect(JSON.stringify(payload) + text).not.toMatch(/synthetic-code|verified/i);
+  });
+});
+
 describe('Scenario: Notes become interview_note evidence payloads', () => {
   it('a rated competency gives one payload with the author, the rating, the note and the interview', () => {
     expect(toInterviewNoteEvidence(scorecard(rated, competency({})))).toEqual([
