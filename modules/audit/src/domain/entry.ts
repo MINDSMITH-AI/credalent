@@ -367,6 +367,10 @@ export const PLATFORM_ACTIONS = [
   'support.request_solved',
   'support.request_assigned',
   'support.request_viewed',
+  // AIV-P2-198: a change to the operator team, by the operator row's id.
+  'operator.added',
+  'operator.changed',
+  'operator.removed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -375,6 +379,10 @@ export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
  * A new platform action with other values adds its keys here.
  */
 export const PLATFORM_VALUE_KEYS: readonly string[] = [
+  // AIV-P2-198: an operator's role, whether they are paused and their last day; never their email.
+  'operatorRole',
+  'operatorPaused',
+  'operatorLastDay',
   'dailyTokenBudget',
   'status',
   'approvalRequired',
@@ -622,6 +630,7 @@ const day = z.iso.date().nullable();
  * starts and the last day of a complimentary Plus), checked by `day`, not the phone-like test.
  */
 const PLATFORM_DAY_KEYS: readonly string[] = [
+  'operatorLastDay',
   'effectiveFrom',
   'subscriptionStartsOn',
   'subscriptionEndsOn',

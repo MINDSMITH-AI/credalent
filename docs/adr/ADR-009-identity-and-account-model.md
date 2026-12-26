@@ -2,6 +2,7 @@
 
 - **Status:** Accepted, 18 Nov 2026 (owner decision)
 - **Ticket:** AIV-P0-905 (decision); built by AIV-P0-009, AIV-P0-010, AIV-P0-011, AIV-P0-906, AIV-P1-001, AIV-P1-002, AIV-P1-003, AIV-P1-055, AIV-P1-056, AIV-P1-057, AIV-P3-006, AIV-P3-013, AIV-P3-014, AIV-P5-013
+- **Amended by:** [ADR-029](ADR-029-team-model.md): a workspace has one `owner` role, who can hand over to an admin; only the owner, admins and recruiters use a place
 
 ## Context
 

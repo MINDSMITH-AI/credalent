@@ -9,7 +9,7 @@ import { approvalModeSchema, type ApprovalModeRequest } from '../domain/workspac
  * gets a 403 and nothing changes. Approves or rejects nothing on its own.
  */
 export async function setApprovalMode(input: ApprovalModeRequest): Promise<void> {
-  await platformOperator();
+  await platformOperator('approval_mode.switch');
   const { required, reason } = approvalModeSchema.parse(input);
   await setApprovalRequired(required, reason);
   revalidatePath('/ops/approvals');

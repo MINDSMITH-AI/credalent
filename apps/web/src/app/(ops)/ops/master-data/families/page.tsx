@@ -7,7 +7,7 @@ import { catalogueEditorView, platformOperator } from '@/server/operator';
 import { FamiliesClient } from './FamiliesClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.lists.names.families') };
 }
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Job families and their job types (AIV-P1-556), on the live version, reached from Job types. Loading and error: the
 // master data folder's.
 export default async function FamiliesPage() {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const [t, view] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), catalogueEditorView()]);
   const jobTypes = { href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') };
   return (

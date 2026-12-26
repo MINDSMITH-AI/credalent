@@ -10,7 +10,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   // Next also resolves this title when a page's own metadata is refused (403) for someone who is not an operator: that
   // title must neither say "operations" nor "not found", so it is the 403 page's.
-  const operator = await platformOperator().then(
+  const operator = await platformOperator('console.open').then(
     () => true,
     () => false,
   );

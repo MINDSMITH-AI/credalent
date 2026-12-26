@@ -6,6 +6,7 @@ import type {
   WorkspaceSubscriptionFields,
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
+import { OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addFeatureToMaster,
@@ -36,6 +37,7 @@ import {
   setWorkspaceAiBudget,
   startWorkspaceSubscription,
 } from './operator';
+import * as operatorModule from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
@@ -126,6 +128,18 @@ vi.mock('./env', async (actual) => {
   const real = await actual<typeof import('./env')>();
   return { ...real, env: () => ({ platformOperators: real.parseOperatorEmails(config.list) }) };
 });
+// AIV-P2-198: the team's roles, behind its contract: a configured email is an Owner, anyone else holds the role the
+// test gives them here (as ops.operator would), or none.
+const roles = vi.hoisted(() => new Map<string, OperatorRole>());
+vi.mock('./operatorTeam', async () => {
+  const { parseOperatorEmails } = await vi.importActual<typeof import('./env')>('./env');
+  return {
+    getOperatorTeam: () => ({
+      roleOf: async (email: string) =>
+        parseOperatorEmails(config.list).has(email) ? 'owner' : (roles.get(email) ?? null),
+    }),
+  };
+});
 type Proof = { operator: boolean; mfaAt: number | null; google: boolean };
 const MFA: Proof = { operator: true, mfaAt: 1_765_000_000, google: false };
 const operatorSession = vi.fn(async (): Promise<Proof | null> => MFA);
@@ -204,6 +218,7 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  roles.clear();
   config.list = 'pia.platform@example.com,Theo.Platform@example.com';
   pilot.on = false;
   operatorSession.mockResolvedValue(MFA);
@@ -212,23 +227,23 @@ beforeEach(() => {
 describe('platformOperator', () => {
   it('Scenario: An operator opens the console: lets Pia in with her user id', async () => {
     session.mockResolvedValue(PIA);
-    await expect(platformOperator()).resolves.toMatchObject({ userId: PIA });
+    await expect(platformOperator('console.open')).resolves.toMatchObject({ userId: PIA });
   });
 
   it('Scenario: Email matching ignores case: Theo is listed as "Theo.Platform@example.com"', async () => {
     session.mockResolvedValue(THEO);
-    await expect(platformOperator()).resolves.toMatchObject({ userId: THEO });
+    await expect(platformOperator('console.open')).resolves.toMatchObject({ userId: THEO });
   });
 
   it('Scenario: Not signed in: sends to sign-in and back to /ops', async () => {
     session.mockResolvedValue(null);
-    await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops');
   });
 
   // SAFETY: mutation check: removed `if (!user) forbidden()` from platformOperator -> this test failed
   it('Scenario Outline: Everyone else is refused on the server: a signed-in non-operator gets 403', async () => {
     session.mockResolvedValue(ALEX);
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   // AIV-P2-060: a session signed in before Pia was listed has no one-hour idle limit, so she signs in again.
@@ -236,7 +251,7 @@ describe('platformOperator', () => {
   it('an operator whose session was not signed in as one is sent to sign in again', async () => {
     session.mockResolvedValue(PIA);
     operatorSession.mockResolvedValue({ ...MFA, operator: false });
-    await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops');
   });
 
   // Scenario: An operator without MFA is refused the console (AIV-P1-396, ADR-012 point 10).
@@ -244,7 +259,9 @@ describe('platformOperator', () => {
   it('operator-requires-mfa: an operator whose ID token proved no second factor is sent to sign in with one', async () => {
     session.mockResolvedValue(PIA);
     operatorSession.mockResolvedValue({ ...MFA, mfaAt: null });
-    await expect(platformOperator()).rejects.toThrow('NEXT_REDIRECT;/sign-in?next=%2Fops&error=mfa_required');
+    await expect(platformOperator('console.open')).rejects.toThrow(
+      'NEXT_REDIRECT;/sign-in?next=%2Fops&error=mfa_required',
+    );
   });
 
   // Scenario: An operator signed in with Google opens the console (ADR-012 point 10, amended 9 Dec 2026).
@@ -252,14 +269,14 @@ describe('platformOperator', () => {
   it('an operator signed in with Google opens the console', async () => {
     session.mockResolvedValue(THEO);
     operatorSession.mockResolvedValue({ ...MFA, google: true });
-    await expect(platformOperator()).resolves.toMatchObject({ userId: THEO });
+    await expect(platformOperator('console.open')).resolves.toMatchObject({ userId: THEO });
   });
 
   // SAFETY: mutation check: removed the PLATFORM_OPERATOR_EMAILS check (`if (!user) forbidden()`) -> this test failed
   it('a Google sign-in is no way in for someone not on the list', async () => {
     session.mockResolvedValue(ALEX);
     operatorSession.mockResolvedValue({ ...MFA, operator: false, google: true });
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   // A non-operator is refused before the flag is read: the other order would send them to sign in, round and round.
@@ -267,19 +284,141 @@ describe('platformOperator', () => {
   it('a non-operator without the flag still gets 403, never a sign-in loop', async () => {
     session.mockResolvedValue(ALEX);
     operatorSession.mockResolvedValue({ ...MFA, operator: false, mfaAt: null });
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   it('a session whose identity user no longer exists gets 403', async () => {
     session.mockResolvedValue('0190d4a2-0000-7000-8000-00000000a0ff');
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
   });
 
   it('Scenario: Removing an operator takes effect on the next request', async () => {
     session.mockResolvedValue(PIA);
-    await expect(platformOperator()).resolves.toMatchObject({ userId: PIA });
+    await expect(platformOperator('console.open')).resolves.toMatchObject({ userId: PIA });
     config.list = 'theo.platform@example.com';
-    await expect(platformOperator()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+});
+
+/** Whether the call was refused with a 403; any other outcome (served, or a mock that holds nothing) is not. */
+const refused = (call: () => Promise<unknown>) =>
+  call().then(
+    () => false,
+    (error: unknown) => error instanceof Error && error.message === 'NEXT_HTTP_ERROR_FALLBACK;403',
+  );
+
+// AIV-P2-199 (ADR-029 point 6): every read and write of the console, called as each role, against the permission map.
+describe('each operator role reaches only its own part of the console', () => {
+  const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
+  const any = {} as never;
+  const m = operatorModule;
+  const ENTRIES: [keyof typeof operatorModule, OperatorAction, () => Promise<unknown>][] = [
+    ['listWorkspaceFacts', 'workspaces.view', () => m.listWorkspaceFacts(any)],
+    ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
+    ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],
+    ['getWorkspaceSubscription', 'workspaces.view', () => m.getWorkspaceSubscription(DEMO)],
+    ['setWorkspaceAiBudget', 'ai_limit.change', () => m.setWorkspaceAiBudget(any)],
+    ['applyStatusChange', 'workspaces.suspend', () => m.applyStatusChange(DEMO, 'suspend', 'r')],
+    ['applyStatusChange', 'workspaces.reactivate', () => m.applyStatusChange(DEMO, 'reactivate', 'r')],
+    ['applyStatusChange', 'workspaces.approve', () => m.applyStatusChange(DEMO, 'approve', 'r')],
+    ['applyStatusChange', 'workspaces.approve', () => m.applyStatusChange(DEMO, 'reject', 'r')],
+    ['listPendingApprovals', 'workspaces.approve', () => m.listPendingApprovals()],
+    ['approvalRequired', 'workspaces.approve', () => m.approvalRequired()],
+    ['setApprovalRequired', 'approval_mode.switch', () => m.setApprovalRequired(true, 'r')],
+    ['dashboardReads', 'console.open', () => m.dashboardReads()],
+    ['operatorName', 'console.open', () => m.operatorName(PIA)],
+    ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
+    ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
+    ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['qualityReads', 'quality.view', () => m.qualityReads()],
+    ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],
+    ['catalogueEvalRuns', 'quality.view', () => m.catalogueEvalRuns()],
+    ['requestCatalogueEval', 'quality.run', () => m.requestCatalogueEval(any)],
+    ['catalogueEditorView', 'master_data.view', () => m.catalogueEditorView()],
+    ['pendingSkillProposals', 'master_data.view', () => m.pendingSkillProposals()],
+    ['skillProposalById', 'master_data.view', () => m.skillProposalById('p')],
+    ['exportCatalogue', 'master_data.view', () => m.exportCatalogue(any)],
+    ['catalogueUsage', 'master_data.view', () => m.catalogueUsage()],
+    ['listCatalogueVersions', 'master_data.view', () => m.listCatalogueVersions(1)],
+    ['getCatalogueVersion', 'master_data.view', () => m.getCatalogueVersion(1)],
+    ['saveCataloguePack', 'master_data.publish', () => m.saveCataloguePack(any)],
+    ['saveCatalogueCompetency', 'master_data.publish', () => m.saveCatalogueCompetency(any)],
+    ['saveCatalogueJobType', 'master_data.publish', () => m.saveCatalogueJobType(any)],
+    ['saveCatalogueFamily', 'master_data.publish', () => m.saveCatalogueFamily(any)],
+    ['saveCatalogueRoleFamily', 'master_data.publish', () => m.saveCatalogueRoleFamily(any)],
+    ['saveCatalogueSkill', 'master_data.publish', () => m.saveCatalogueSkill(any)],
+    ['saveCataloguePlatformCompetency', 'master_data.publish', () => m.saveCataloguePlatformCompetency(any)],
+    ['mergeCatalogueSkillProposal', 'master_data.publish', () => m.mergeCatalogueSkillProposal(any)],
+    ['rejectSkillProposal', 'master_data.edit', () => m.rejectSkillProposal(any)],
+    ['setCatalogueEntryState', 'master_data.publish', () => m.setCatalogueEntryState(any)],
+    ['previewCatalogueImport', 'master_data.edit', () => m.previewCatalogueImport(any)],
+    ['importCatalogue', 'master_data.publish', () => m.importCatalogue(any)],
+    ['listPlatformAudit', 'audit.read', () => m.listPlatformAudit({})],
+    ['listFeatureMaster', 'plans.manage', () => m.listFeatureMaster()],
+    ['addFeatureToMaster', 'plans.manage', () => m.addFeatureToMaster(any, 'r')],
+    ['editFeatureInMaster', 'plans.manage', () => m.editFeatureInMaster('k', any, 'r')],
+    ['listPlans', 'plans.manage', () => m.listPlans()],
+    ['createDraftPlan', 'plans.manage', () => m.createDraftPlan(any)],
+    ['changeDraftPlan', 'plans.manage', () => m.changeDraftPlan(any)],
+    ['putPlanOnSale', 'plans.manage', () => m.putPlanOnSale('p', 'r')],
+    ['changeDefaultPlan', 'plans.manage', () => m.changeDefaultPlan('p', true, 'r')],
+    ['countWorkspacesPerFeature', 'plans.manage', () => m.countWorkspacesPerFeature()],
+    ['billingConsole', 'plans.manage', () => m.billingConsole('plans.manage')],
+    ['previewWorkspaceSubscription', 'subscription.change', () => m.previewWorkspaceSubscription(any)],
+    ['startWorkspaceSubscription', 'subscription.change', () => m.startWorkspaceSubscription('k', any)],
+    ['previewPlanChange', 'subscription.change', () => m.previewPlanChange(any)],
+    ['previewSubscriptionEnd', 'subscription.change', () => m.previewSubscriptionEnd(any)],
+    ['endWorkspaceSubscription', 'subscription.change', () => m.endWorkspaceSubscription(any)],
+    ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
+    ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
+    ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+  ];
+
+  beforeEach(() => {
+    users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    session.mockResolvedValue(RANIA);
+  });
+
+  it('the table names every read and write the console exports', () => {
+    // The policy itself and what never reads console data.
+    const POLICY = ['platformOperator', 'isPlatformOperator', 'isConsoleOperator', 'getAudit', 'billingScreens'];
+    expect([...new Set(ENTRIES.map(([name]) => name)), ...POLICY].toSorted()).toEqual(
+      Object.keys(operatorModule).toSorted(),
+    );
+  });
+
+  // SAFETY: mutation check: removed `if (!operatorMay(operator.role, action)) forbidden()` from platformOperator -> every refused case failed
+  it.each(OPERATOR_ROLES)(
+    '%s is served what the map allows and gets 403 for the rest, before anything is read',
+    async (role) => {
+      roles.set('rania.k@example.com', role);
+      for (const [name, action, call] of ENTRIES)
+        expect([name, action, await refused(call)]).toEqual([name, action, !operatorMay(role, action)]);
+    },
+  );
+
+  it('a role is read on every request: Support cannot edit a competency, and can once she is Quality', async () => {
+    roles.set('rania.k@example.com', 'support');
+    await expect(m.saveCatalogueCompetency(any)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    roles.set('rania.k@example.com', 'quality');
+    expect(await refused(() => m.saveCatalogueCompetency(any))).toBe(false);
+  });
+
+  it('a paused, ended or removed operator (no role) gets 403 for the console home too', async () => {
+    await expect(platformOperator('console.open')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('the home reads only the figures the role may see', async () => {
+    roles.set('rania.k@example.com', 'marketing');
+    expect(await dashboardReads()).toEqual({ workspaces: undefined, ai: undefined, catalogue: undefined });
+    expect(listStatuses).not.toHaveBeenCalled();
+    expect(catalogue.getEditor).not.toHaveBeenCalled();
+  });
+
+  it('plans and prices of a workspace are not read for a role that may not change a subscription', async () => {
+    roles.set('rania.k@example.com', 'sales');
+    expect(await getWorkspaceSubscription(DEMO)).toBeNull();
+    expect(planContract.list).not.toHaveBeenCalled();
   });
 });
 
@@ -335,7 +474,7 @@ describe('AI token use and the daily budget (AIV-P2-038)', () => {
     });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from setWorkspaceAiBudget (its userId taken from a stub) -> this test failed (budget set)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from setWorkspaceAiBudget (its userId taken from a stub) -> this test failed (budget set)
   it('Scenario: Non-operators are refused: Alex gets 403 and the budget is unchanged', async () => {
     session.mockResolvedValue(ALEX);
     await expect(setWorkspaceAiBudget({ workspaceId: DEMO, dailyBudget: 500_000, reason: 'x' })).rejects.toThrow(
@@ -384,7 +523,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
     expect((await dashboardReads()).catalogue).toEqual({ version: 3 });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from dashboardReads -> this test failed (statuses read)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from dashboardReads -> this test failed (statuses read)
   it('Scenario: Only operators see the dashboard: Riya gets 403 and nothing is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(dashboardReads()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -393,7 +532,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
 });
 
 describe('listWorkspaceFacts: operators only (AIV-P1-359, AIV-P1-390)', () => {
-  // SAFETY: mutation check: removed `await platformOperator()` from listWorkspaceFacts -> this test failed (names and creators read)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listWorkspaceFacts -> this test failed (names and creators read)
   it('a signed-in non-operator gets 403 and no workspace name or creator is read', async () => {
     session.mockResolvedValue(ALEX);
     listSummaries.mockClear();
@@ -448,7 +587,7 @@ describe('applyStatusChange', () => {
     expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, false);
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from applyStatusChange -> this test failed
+  // SAFETY: mutation check: removed `await platformOperator(…)` from applyStatusChange -> this test failed
   it('Scenario: Non-operators cannot suspend: 403 and nothing changes', async () => {
     session.mockResolvedValue(ALEX);
     await expect(applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).rejects.toThrow('403');
@@ -654,7 +793,7 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     expect((await listPlatformAudit({})).rows[0]).toMatchObject({ note: priced.note, after: priced.after });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from listPlatformAudit -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listPlatformAudit -> this test failed (resolved)
   it('refuses a non-operator before reading anything', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listPlatformAudit({})).rejects.toThrow('403');
@@ -666,10 +805,11 @@ describe('the signed-in operator for the shell (AIV-P2-052)', () => {
   it('returns their own name and email from the same identity read as the check', async () => {
     config.list = 'theo.platform@example.com';
     session.mockResolvedValue(THEO);
-    await expect(platformOperator()).resolves.toEqual({
+    await expect(platformOperator('console.open')).resolves.toEqual({
       userId: THEO,
       name: 'Theo Platform',
       email: 'theo.platform@example.com',
+      role: 'owner',
     });
     expect(getUser).toHaveBeenCalledOnce();
   });
@@ -678,7 +818,7 @@ describe('the signed-in operator for the shell (AIV-P2-052)', () => {
     config.list = 'pia.platform@example.com';
     session.mockResolvedValue(PIA);
     getUser.mockResolvedValueOnce({ ...(users[PIA] as User), displayName: null });
-    await expect(platformOperator()).resolves.toMatchObject({ name: 'pia.platform@example.com' });
+    await expect(platformOperator('console.open')).resolves.toMatchObject({ name: 'pia.platform@example.com' });
   });
 });
 
@@ -719,7 +859,7 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     expect(await getCatalogueVersion(99)).toBeNull();
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
   it('Scenario: Only operators can read the history: Riya gets 403 before anything is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listCatalogueVersions(1)).rejects.toThrow('403');
@@ -750,7 +890,7 @@ describe('the feature master (AIV-P5-039)', () => {
     });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator()` from billingConsole -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from billingConsole -> this test failed (resolved)
   it('Scenario: Only operators reach the feature master: a workspace admin gets 403 before anything is read or written', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listFeatureMaster()).rejects.toThrow('403');
@@ -907,7 +1047,7 @@ describe('the plan and trial operations', () => {
       extendWorkspaceTrial({ workspaceId: DEMO, days: 7, expectedEndsOn: '2026-12-10', reason: 'Agreed on a call' }),
   ];
 
-  // SAFETY: mutation check: removed `await platformOperator()` from getWorkspaceSubscription and made billingConsole
+  // SAFETY: mutation check: removed `await platformOperator(…)` from getWorkspaceSubscription and made billingConsole
   // skip it -> this test failed (resolved)
   it('Scenario: Non-operators are refused: a signed-in admin gets 403 from each', async () => {
     session.mockResolvedValue(ALEX);

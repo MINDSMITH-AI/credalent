@@ -6,7 +6,8 @@ import { z } from 'zod';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { sellablePlans } from '@/features/ops/domain/subscriptions.ts';
-import { nextChange } from '@/features/ops/domain/workspaces.ts';
+import { nextChange, statusChangeAction } from '@/features/ops/domain/workspaces.ts';
+import { operatorMay } from '@credalent/ops';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
 import {
   getAudit,
@@ -20,7 +21,7 @@ import { AiBudgetClient } from './AiBudgetClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
 
 export async function generateMetadata({ params }: PageProps<'/ops/workspaces/[id]'>): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('workspaces.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const id = z.uuid().safeParse((await params).id);
   const workspace = id.success ? await getWorkspaceFacts(id.data) : null;
@@ -29,7 +30,7 @@ export async function generateMetadata({ params }: PageProps<'/ops/workspaces/[i
 
 // A workspace's platform facts (AIV-P2-036, ADR-012). The id is opaque; anything that is not a workspace is a 404.
 export default async function WorkspacePage({ params }: PageProps<'/ops/workspaces/[id]'>) {
-  const { userId } = await platformOperator();
+  const { userId, role } = await platformOperator('workspaces.view');
   const id = z.uuid().safeParse((await params).id);
   const workspace = id.success ? await getWorkspaceFacts(id.data) : null;
   if (!workspace) notFound();
@@ -39,7 +40,9 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
     action: 'ops.workspace_viewed',
     subject: { type: 'workspace', id: workspace.id },
   });
-  const change = nextChange(workspace.status);
+  // Only what the role may do is offered (AIV-P2-199); the server refuses the rest whatever the page shows.
+  const next = nextChange(workspace.status);
+  const change = next && operatorMay(role, statusChangeAction(next)) ? next : null;
   const [t, history, account] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     listOperatorActions(workspace.id),
@@ -90,7 +93,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
           )
         }
       >
-        <AiBudgetClient workspaceId={workspace.id} ai={workspace.ai} />
+        <AiBudgetClient workspaceId={workspace.id} ai={workspace.ai} canChange={operatorMay(role, 'ai_limit.change')} />
       </WorkspaceDetail>
     </>
   );

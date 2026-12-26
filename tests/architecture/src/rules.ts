@@ -119,7 +119,8 @@ const OPS_AREA = /[/\\]src[/\\](?:app[/\\]\(ops\)|features[/\\]ops(?:-[^/\\]+)?)
 // template and default render children like a layout; loading, error and not-found render no console data.
 const ROUTE_FILE = /[/\\](?:page|layout|template|default|route)\.tsx?$/;
 const USE_SERVER = /^\s*['"]use server['"]/;
-const PLATFORM_OPERATOR_POLICY = /\bawait platformOperator\(\)/;
+// AIV-P2-199 (ADR-029 point 6): the call names the operator action the entry needs, as a literal.
+const PLATFORM_OPERATOR_POLICY = /\bawait platformOperator\('[a-z_.]+'\)/;
 // shortcut: sees `export [default] [async] function` only, not `export const x = async () =>`; widen it if the console
 // ever exports an entry point that way.
 const EXPORTED_FUNCTION = /\bexport\s+(?:default\s+)?(?:async\s+)?function\b/;
@@ -341,7 +342,7 @@ export function findViolations(root: string): Violation[] {
             rule: 'ops-platform-operator-policy',
             file: rel,
             detail:
-              'every exported /ops page, layout, metadata, route handler and server action awaits platformOperator() (ADR-012)',
+              "every exported /ops page, layout, metadata, route handler and server action awaits platformOperator('<action>'), naming the operator action it needs (ADR-012, ADR-029)",
           });
       }
 

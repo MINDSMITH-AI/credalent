@@ -8,6 +8,7 @@ import {
   type WorkspaceStatus,
   type WorkspaceSummary,
 } from '@credalent/workspaces';
+import type { OperatorAction } from '@credalent/ops';
 import { z } from 'zod';
 
 const PAGE_SIZE = 50;
@@ -93,6 +94,14 @@ export type StatusChangeRequest = z.input<typeof statusChangeSchema>;
  */
 export const nextChange = (status: WorkspaceStatus): StatusChange | null =>
   (({ active: 'suspend', suspended: 'reactivate', pending_approval: null, rejected: null }) as const)[status];
+
+/** The operator action each status change needs (ADR-029 point 6): the server checks it, and the page offers only these. */
+export const statusChangeAction = (change: StatusChange): OperatorAction =>
+  change === 'suspend'
+    ? 'workspaces.suspend'
+    : change === 'reactivate'
+      ? 'workspaces.reactivate'
+      : 'workspaces.approve';
 
 /** Confirm opens only once the reason is long enough, as the server requires. */
 export const reasonReady = (reason: string) => reason.trim().length >= MIN_REASON_LENGTH;

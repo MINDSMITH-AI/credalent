@@ -17,6 +17,9 @@ const matching = (test: (text: string) => boolean) => messages.filter(([, text])
 
 // "Role" is right where it names a workspace member's role, never a job.
 const MEMBER_ROLE_KEYS = new Set([
+  // An operator's role on the platform team (AIV-P2-198, ADR-029), never a job.
+  'access.opsRole',
+  'ops.audit.values.operatorRole',
   'emails.memberInvitation.preheader',
   'members.table.role',
   'members.actions.roleFor',

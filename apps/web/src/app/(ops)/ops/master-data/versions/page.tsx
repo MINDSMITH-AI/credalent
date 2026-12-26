@@ -7,7 +7,7 @@ import { historyPage, historyPageCount } from '@/features/ops/domain/catalogueHi
 import { listCatalogueVersions, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.history.title') };
 }
@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The catalogue version history (AIV-P2-050, ADR-013 point 13), read-only. Loading and error: loading.tsx and
 // error.tsx beside this page. A malformed page number or one past the last page is a 404.
 export default async function CatalogueVersionsPage({ searchParams }: PageProps<'/ops/master-data/versions'>) {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const page = historyPage((await searchParams)['page']);
   if (page === null) notFound();
   const [t, { total, rows }] = await Promise.all([

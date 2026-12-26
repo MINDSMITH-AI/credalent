@@ -8,14 +8,14 @@ import { recordModel } from '../../RecordPage.tsx';
 import { SkillReviewClient } from './SkillReviewClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.review.title') };
 }
 
 // The proposed skills waiting for an operator. Operators only; nothing here is a skill until it is approved.
 export default async function SkillReviewPage() {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const [t, draft, proposals] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     recordModel(),

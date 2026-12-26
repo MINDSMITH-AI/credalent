@@ -6,13 +6,13 @@ import { platformOperator } from '@/server/operator';
 import { RecordPage, recordModel } from '../../RecordPage.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.editor.addJobType') };
 }
 
 export default async function NewJobTypePage() {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const [t, draft] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), recordModel()]);
   return (
     <RecordPage

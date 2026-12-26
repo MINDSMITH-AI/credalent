@@ -6,6 +6,8 @@ import type { ReactNode } from 'react';
 import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
 import {
   activeOpsSection,
+  type BillingSection,
+  type OpsSection,
   BILLING_SECTION_PAGES,
   BILLING_SECTIONS,
   OPS_SECTION_PAGES,
@@ -22,19 +24,22 @@ import { signOut } from '@/features/sign-in/services/signOut.ts';
 export function OpsShellClient({
   operator,
   billing,
+  sections: allowed,
   theme,
   children,
 }: {
   operator: { name: string; email: string };
   /** Whether the billing screens exist here: false while the pilot runs, and then they are not linked. */
   billing: boolean;
+  /** The sections this operator's role may open (AIV-P2-199); the others are not linked. */
+  sections: readonly (OpsSection | BillingSection)[];
   theme: ThemeChoice;
   children: ReactNode;
 }) {
   const t = useTranslations('ops');
   const controller = useShellController(theme);
   const activeId = activeOpsSection(usePathname());
-  const sections = OPS_SECTIONS.map((id) => ({
+  const sections = OPS_SECTIONS.filter((id) => allowed.includes(id)).map((id) => ({
     id,
     href: OPS_SECTION_PAGES[id],
     label: t(`nav.${id}`),
@@ -57,14 +62,16 @@ export function OpsShellClient({
         items: [
           { id: 'home', href: '/ops', label: t('nav.overview'), icon: opsNavIcons.home },
           // The artboard's order: the billing screens follow Workspaces.
-          ...sections.slice(0, 1),
-          ...(billing ? BILLING_SECTIONS : []).map((id) => ({
-            id,
-            href: BILLING_SECTION_PAGES[id],
-            label: t(`nav.${id}`),
-            icon: opsNavIcons[id],
-          })),
-          ...sections.slice(1),
+          ...sections.filter(({ id }) => id === 'workspaces'),
+          ...(billing ? BILLING_SECTIONS : [])
+            .filter((id) => allowed.includes(id))
+            .map((id) => ({
+              id,
+              href: BILLING_SECTION_PAGES[id],
+              label: t(`nav.${id}`),
+              icon: opsNavIcons[id],
+            })),
+          ...sections.filter(({ id }) => id !== 'workspaces'),
         ],
         // Who is acting, on every page: the operator's own name and email (AIV-P2-052).
         who: { ...operator, initials: initials(operator.name) || '·' },

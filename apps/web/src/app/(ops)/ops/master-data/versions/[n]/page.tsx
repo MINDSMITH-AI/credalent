@@ -10,7 +10,7 @@ import { Breadcrumb, PageHeader } from '@credalent/ui';
 import { getCatalogueVersion, platformOperator } from '@/server/operator';
 
 export async function generateMetadata({ params }: PageProps<'/ops/master-data/versions/[n]'>): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const n = versionNumber((await params).n);
   return { title: n ? t('ops.catalogue.history.detailTitle', { version: n }) : t('ops.catalogue.history.title') };
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: PageProps<'/ops/master-data/v
 // One published catalogue version, read-only, with its diff against the version before (AIV-P2-050). Anything that is
 // not a published version number (a draft's included) is a 404: not-found.tsx beside this page.
 export default async function CatalogueVersionPage({ params }: PageProps<'/ops/master-data/versions/[n]'>) {
-  await platformOperator();
+  await platformOperator('master_data.view');
   const n = versionNumber((await params).n);
   const detail = n === null ? null : await getCatalogueVersion(n);
   if (!detail) notFound();

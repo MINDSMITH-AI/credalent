@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BILLING_SECTIONS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
 import { OpsShellClient } from './OpsShellClient.tsx';
 
 // AIV-P1-335, AIV-P1-359: the operator console is the shared shell with its own navigation. Synthetic operator.
@@ -28,13 +29,15 @@ beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
 
-const show = (path = '/ops', billing = false) => {
+const ALL = [...OPS_SECTIONS, ...BILLING_SECTIONS];
+const show = (path = '/ops', billing = false, sections: typeof ALL = ALL) => {
   pathname = path;
   return render(
     <IntlProvider {...intl}>
       <OpsShellClient
         operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
         billing={billing}
+        sections={sections}
         theme="light"
       >
         <p>Page</p>
@@ -77,6 +80,21 @@ describe('The console shell', () => {
       ['Approvals', '/ops/approvals'],
     ]);
     expect(within(nav()).getByRole('link', { name: 'Feature master' }).getAttribute('aria-current')).toBe('page');
+  });
+
+  // AIV-P2-199 Scenario: The menu matches the permissions.
+  it('Support sees no "Master data", "Scoring quality" or "Plans" item', () => {
+    show('/ops', true, sectionsFor('support'));
+    expect(
+      within(nav())
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Credalent Operations', 'Overview', 'Workspaces']);
+  });
+
+  it('an Owner loses nothing: every section is linked', () => {
+    expect(sectionsFor('owner')).toEqual([...OPS_SECTIONS, ...BILLING_SECTIONS]);
+    expect(sectionsFor('marketing')).toEqual([]);
   });
 
   it('marks the current section, also for a nested page', () => {

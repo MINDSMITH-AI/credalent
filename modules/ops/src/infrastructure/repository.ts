@@ -1,8 +1,9 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { sql } from 'drizzle-orm';
+import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import type { OperatorStore } from '../application/operators.ts';
 import type { SettingsStore } from '../application/settings.ts';
-import { platformSetting } from './schema.ts';
+import { operator, platformSetting } from './schema.ts';
 
 /** The settings store over one transaction; the platform audit write joins that transaction. */
 export function settingsStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): SettingsStore {
@@ -20,6 +21,34 @@ export function settingsStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
         .returning({ id: platformSetting.id });
       // No row means migration 0001 did not run: fail rather than audit a change that did not happen.
       if (changed.length === 0) throw new Error('ops.platform_setting has no row');
+    },
+    recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+  };
+}
+
+/** The operator team over one transaction; the platform audit write joins that transaction. */
+export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): OperatorStore {
+  const { createdAt: _, ...columns } = getTableColumns(operator);
+  return {
+    async byEmail(email) {
+      const [row] = await tx.select(columns).from(operator).where(eq(operator.email, email));
+      return row ?? null;
+    },
+    async byId(id) {
+      const [row] = await tx.select(columns).from(operator).where(eq(operator.id, id)).for('update');
+      return row ?? null;
+    },
+    lockOwners: () =>
+      tx.select(columns).from(operator).where(eq(operator.role, 'owner')).orderBy(asc(operator.id)).for('update'),
+    async insert(fields) {
+      const [row] = await tx.insert(operator).values(fields).onConflictDoNothing().returning({ id: operator.id });
+      return row?.id ?? null;
+    },
+    async update(id, fields) {
+      await tx.update(operator).set(fields).where(eq(operator.id, id));
+    },
+    async remove(id) {
+      await tx.delete(operator).where(eq(operator.id, id));
     },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };

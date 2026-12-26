@@ -7,14 +7,14 @@ import { platformOperator } from '@/server/operator';
 import { RecordPage, recordModel } from '../../../RecordPage.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.editor.editJobType') };
 }
 
 // Edit a job type. An unknown key is a 404.
 export default async function EditJobTypePage({ params }: PageProps<'/ops/master-data/job-types/[key]/edit'>) {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const [t, draft, { key }] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     recordModel(),

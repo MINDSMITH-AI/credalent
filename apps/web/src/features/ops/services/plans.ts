@@ -44,7 +44,7 @@ async function refusing<T>(
  * nothing is saved.
  */
 export async function createPlan(input: CreatePlanRequest): Promise<CreatePlanResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const fields = createPlanSchema.parse(input);
   const result = await refusing(() => createDraftPlan(fields));
   return result.ok ? { ok: true, id: result.value } : result;
@@ -55,7 +55,7 @@ export async function createPlan(input: CreatePlanRequest): Promise<CreatePlanRe
  * answered as its own code; anything else the schema refuses throws.
  */
 export async function editPlan(input: EditPlanRequest): Promise<EditPlanResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const parsed = editPlanSchema.safeParse(input);
   if (!parsed.success) {
     if (parsed.error.issues.some((issue) => issue.path.at(-1) === 'currency'))
@@ -69,7 +69,7 @@ export async function editPlan(input: EditPlanRequest): Promise<EditPlanResult> 
 
 /** Puts a draft on sale with a reason; the operator's id is the session's, never the request's. */
 export async function putOnSale(input: PutOnSaleRequest): Promise<PutOnSaleResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const { planId, reason } = putOnSaleSchema.parse(input);
   const result = await refusing(() => putPlanOnSale(planId, reason));
   return result.ok ? { ok: true } : result;
@@ -77,7 +77,7 @@ export async function putOnSale(input: PutOnSaleRequest): Promise<PutOnSaleResul
 
 /** Marks or unmarks the default plan with a reason (AIV-P5-042). Operators only. */
 export async function setDefaultPlan(input: DefaultPlanRequest): Promise<DefaultPlanResult> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const { planId, isDefault, reason } = defaultPlanSchema.parse(input);
   const result = await refusing(() => changeDefaultPlan(planId, isDefault, reason));
   return result.ok ? { ok: true } : result;

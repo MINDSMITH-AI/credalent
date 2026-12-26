@@ -12,7 +12,7 @@ import { invalidResult, type CatalogueSaveResult } from '../domain/catalogueEdit
 
 /** Rejects a proposal with the operator's reason. A proposal already decided or gone is `not_found`. */
 export async function rejectSkillProposalAction(input: unknown): Promise<CatalogueSaveResult> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const parsed = rejectProposalSchema.safeParse(input);
   if (!parsed.success) return invalidResult(parsed.error);
   try {

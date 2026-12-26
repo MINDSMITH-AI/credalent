@@ -4,6 +4,6 @@ export async function generateMetadata() {
 }
 
 export default async function Page() {
-  await platformOperator();
+  await platformOperator('console.open');
   return null;
 }

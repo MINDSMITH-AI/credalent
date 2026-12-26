@@ -3,6 +3,6 @@ import type { WorkspaceSummary } from '@credalent/workspaces';
 import { getDb } from '../../../../server/db';
 
 export default async function Page() {
-  await platformOperator();
+  await platformOperator('console.open');
   return [getDb, null as WorkspaceSummary | null];
 }
