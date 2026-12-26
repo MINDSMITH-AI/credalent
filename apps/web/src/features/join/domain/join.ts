@@ -1,3 +1,4 @@
+import { filterJobs } from '@/features/jobs-list/domain/jobsList.ts';
 import type { Action } from '@credalent/workspaces';
 
 // Joining from an invitation (AIV-P2-217, R-Join). Pure: no React, no I/O (ADR-003).
@@ -42,14 +43,25 @@ export type KnownRole = keyof typeof ROLE_CAN;
 export const roleCan = (role: string): { role: KnownRole; lines: (typeof ROLE_CAN)[KnownRole] } | null =>
   Object.hasOwn(ROLE_CAN, role) ? { role: role as KnownRole, lines: ROLE_CAN[role as KnownRole] } : null;
 
+/**
+ * "Look at your N jobs": the number and the tab it opens must agree. The jobs page opens on its Open tab; a member whose
+ * only jobs are still drafts (a hiring owner asked to approve a scoring guide) is sent to Drafts with that count.
+ */
+export const jobsStep = (jobs: Parameters<typeof filterJobs>[0]): { count: number; href: string } => {
+  const open = filterJobs(jobs, 'active').length;
+  return open > 0
+    ? { count: open, href: '/app/jobs' }
+    : { count: filterJobs(jobs, 'drafts').length, href: '/app/jobs?filter=drafts' };
+};
+
 export type FirstStep = { id: 'jobs' | 'score' | 'notify'; href: string };
 
 /**
  * The welcome step's links, in order. Jobs opens to every role; the score explainer is the public website's; the
  * notification choices are listed only when the member may open that page (the caller asks the shell's `mayOpen`).
  */
-export const firstSteps = (mayOpenNotifications: boolean): FirstStep[] => [
-  { id: 'jobs', href: '/app/jobs' },
+export const firstSteps = (mayOpenNotifications: boolean, jobsHref: string = '/app/jobs'): FirstStep[] => [
+  { id: 'jobs', href: jobsHref },
   { id: 'score', href: '/#why-trust-it' },
   ...(mayOpenNotifications ? [{ id: 'notify' as const, href: '/app/notifications' }] : []),
 ];

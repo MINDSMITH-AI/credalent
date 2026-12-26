@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { JoinPage } from '@/features/join/components/JoinPage.tsx';
 import { FirstSteps } from '@/features/join/components/JoinSteps.tsx';
-import { firstName, firstSteps } from '@/features/join/domain/join.ts';
+import { firstName, firstSteps, jobsStep } from '@/features/join/domain/join.ts';
 import { mayOpen } from '@/features/shell/services/request.ts';
 import { DESK } from '@/features/sign-in/domain/signIn.ts';
 import { getJobs } from '@/server/jobs';
@@ -20,14 +20,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function WelcomePage() {
   const membership = await currentMembership();
   // The jobs this member can see: the jobs module narrows a hiring owner's and an interviewer's to their grants.
-  const jobs = await inActiveWorkspace(async (ctx) => (await getJobs().listJobs(ctx)).length);
+  const jobs = await inActiveWorkspace(async (ctx) => jobsStep(await getJobs().listJobsForDesk(ctx)));
   if (!membership || !jobs) redirect(DESK);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const name = firstName(membership.name);
-  const steps = firstSteps(await mayOpen('notifications')).map(({ id, href }) => ({
+  const steps = firstSteps(await mayOpen('notifications'), jobs.value.href).map(({ id, href }) => ({
     href,
     ...{
-      jobs: { title: t('join.welcome.jobs', { count: jobs.value }), hint: membership.workspaceName },
+      jobs: { title: t('join.welcome.jobs', { count: jobs.value.count }), hint: membership.workspaceName },
       score: { title: t('join.welcome.score'), hint: t('join.welcome.scoreHint') },
       notify: { title: t('join.welcome.notify'), hint: t('join.welcome.notifyHint') },
     }[id],

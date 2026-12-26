@@ -40,8 +40,8 @@ type JoinFormProps = {
   pending: boolean;
   /** The refusal to show, already translated, or null. */
   error: string | null;
-  /** "Your name", asked only of an account that has none; `suggested` is the name the inviter typed, if any. */
-  name: { label: string; suggested: string; maxLength: number } | null;
+  /** "Your name", asked only of an account that has none; it starts as the name the inviter typed, if any. */
+  name: { label: string; value: string; onChange: (value: string) => void; maxLength: number } | null;
   /** "Join <workspace>". */
   label: string;
 };
@@ -60,7 +60,9 @@ export function JoinForm({ action, token, pending, error, name, label }: JoinFor
               autoComplete="name"
               required
               maxLength={name.maxLength}
-              defaultValue={name.suggested}
+              // Controlled: React resets an uncontrolled field when the action answers, and a refusal must keep what was typed.
+              value={name.value}
+              onChange={(event) => name.onChange(event.target.value)}
             />
           )}
         </Field>

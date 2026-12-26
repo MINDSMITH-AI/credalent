@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
@@ -96,20 +97,19 @@ describe('step one, not signed in', () => {
 });
 
 describe('step two, signed in as the invited address', () => {
-  const name = { label: 'Your name', suggested: '', maxLength: 120 };
-  const form = (props: Partial<React.ComponentProps<typeof JoinForm>> = {}) =>
-    frame(
-      2,
+  type FormProps = Omit<React.ComponentProps<typeof JoinForm>, 'name'> & { suggested?: string | null };
+  /** The form with its name held as the page holds it; `suggested: null` is an account that has a name. */
+  function Held({ suggested = '', ...props }: FormProps) {
+    const [typed, setTyped] = useState(suggested ?? '');
+    return (
       <JoinForm
-        action={() => {}}
-        token="t"
-        pending={false}
-        error={null}
-        name={name}
-        label="Join Meridian Talent"
         {...props}
-      />,
+        name={suggested === null ? null : { label: 'Your name', maxLength: 120, value: typed, onChange: setTyped }}
+      />
     );
+  }
+  const form = (props: Partial<FormProps> = {}) =>
+    frame(2, <Held action={() => {}} token="t" pending={false} error={null} label="Join Meridian Talent" {...props} />);
 
   // Scenario: Join.
   it('asks an account with no name for it, and posts it with the token', async () => {
@@ -129,11 +129,22 @@ describe('step two, signed in as the invited address', () => {
   });
 
   it('suggests the name the inviter typed, and asks nothing of an account that has a name', () => {
-    const { rerender } = render(form({ name: { ...name, suggested: 'Hana N' } }));
+    const { rerender } = render(form({ suggested: 'Hana N' }));
     expect((screen.getByRole('textbox', { name: 'Your name' }) as HTMLInputElement).value).toBe('Hana N');
-    rerender(form({ name: null }));
+    rerender(form({ suggested: null }));
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.getByRole('button', { name: 'Join Meridian Talent' })).toBeTruthy();
+  });
+
+  // React resets a form when its action answers, a refusal too: the name must stay as typed, not go back to the suggestion.
+  it('keeps the name as typed when the form is reset after a refused join', async () => {
+    const { container } = render(form({ suggested: 'Hana N' }));
+    const field = screen.getByRole('textbox', { name: 'Your name' }) as HTMLInputElement;
+    const user = userEvent.setup();
+    await user.clear(field);
+    await user.type(field, 'Hana Nasser');
+    container.querySelector('form')?.reset();
+    expect(field.value).toBe('Hana Nasser');
   });
 
   it('announces a refusal, and the button cannot be pressed twice while the join is sent', () => {

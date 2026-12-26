@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { acceptView } from '@/features/members/domain/accept.ts';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
 import { shellMember } from '@/features/shell/domain/shell.ts';
-import { firstName, firstSteps, ROLE_CAN, roleCan } from './join.ts';
+import { firstName, firstSteps, jobsStep, ROLE_CAN, roleCan } from './join.ts';
 
 // AIV-P2-217. Synthetic cast.
 
@@ -18,6 +18,9 @@ const holds = (role: string, action: Parameters<typeof authorize>[1]) =>
     () => 'allowed while suspended: a read, which this check cannot tell apart',
     (error: unknown) => error instanceof WorkspacePausedError,
   );
+
+const job = (stage: string, approved: boolean) =>
+  ({ stage, rubric: { approved } }) as Parameters<typeof jobsStep>[0][number];
 
 describe('"As a <role> you can"', () => {
   it('every role of the workspaces module has its lines, and so has the owner of ADR-029', () => {
@@ -77,6 +80,18 @@ describe('first steps', () => {
   it('the notification choices are listed only to a member who may open them', () => {
     expect(firstSteps(true).map((step) => step.id)).toEqual(['jobs', 'score', 'notify']);
     expect(firstSteps(false).map((step) => step.id)).toEqual(['jobs', 'score']);
+  });
+
+  it('the jobs count and the tab it opens agree: open jobs, or the drafts when none is open yet', () => {
+    expect(jobsStep([job('open', true), job('open', false), job('closed', true)])).toEqual({
+      count: 1,
+      href: '/app/jobs',
+    });
+    expect(jobsStep([job('open', false), job('open', false), job('closed', true)])).toEqual({
+      count: 2,
+      href: '/app/jobs?filter=drafts',
+    });
+    expect(firstSteps(false, '/app/jobs?filter=drafts')[0]).toEqual({ id: 'jobs', href: '/app/jobs?filter=drafts' });
   });
 
   it('greets by first name, and never by an email', () => {

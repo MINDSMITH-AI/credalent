@@ -41,7 +41,13 @@ vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser: async () => fake.user }),
   googleConfigured: () => fake.google,
 }));
-vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: async () => Array.from({ length: fake.jobs }) }) }));
+// Open jobs with an approved guide: the ones the jobs page opens on.
+vi.mock('@/server/jobs', () => ({
+  getJobs: () => ({
+    listJobsForDesk: async () =>
+      Array.from({ length: fake.jobs }, () => ({ stage: 'open', rubric: { approved: true } })),
+  }),
+}));
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => ({ findInvitation: fake.find }),
   currentMembership: async () => fake.membership,
