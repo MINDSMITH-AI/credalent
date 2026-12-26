@@ -5,6 +5,8 @@ import { notificationsHref } from '../domain/links.ts';
 /**
  * The signed-in header's bell (AIV-P2-193). Drawn by the layout on the server and passed to the shell, as the theme
  * switch is, so a visitor who is not signed in downloads nothing for it (the script budget in lighthouserc.cjs).
+ * shortcut: no `aria-current` on the notifications page, as the layout does not know the path; draw it in the shell once
+ * that budget has room.
  */
 export function NotificationsBell({ word, label, count }: { word: string; label: string; count: number | null }) {
   return (
