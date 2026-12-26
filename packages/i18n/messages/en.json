@@ -2213,6 +2213,7 @@
       "waiting": "Waiting for a second person",
       "unknownPerson": "Someone no longer listed",
       "unnamed": "one entry",
+      "inKit": "an entry in the kit {kit}",
       "agree": "Agree",
       "refuse": "Refuse",
       "agreeLabel": "Agree: {what}",

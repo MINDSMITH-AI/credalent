@@ -898,6 +898,9 @@ describe('agreeRequest', () => {
     // A save that would no longer go through says so; a suspension has no master data to show.
     dryRun.mockRejectedValueOnce(new CatalogueError('stale'));
     expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: true });
+    // A read that failed is a failure, never "refuse it": the request may be perfectly good.
+    dryRun.mockRejectedValueOnce(new Error('connection timeout'));
+    await expect(previewRequest(suspension.id)).rejects.toThrow('connection timeout');
     approvals.waiting.mockResolvedValue([suspension]);
     expect(await previewRequest(suspension.id)).toEqual({ changes: null, refused: false });
     expect(saveDraftPack).not.toHaveBeenCalled();

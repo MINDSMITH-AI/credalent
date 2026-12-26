@@ -4,7 +4,20 @@ import { mayAgree, requestSummary } from './secondPerson.ts';
 // AIV-P2-200: what the preview of a waiting request says, from what the request stores. Synthetic values.
 const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000b1';
 
+const state = (input: object) =>
+  requestSummary({ kind: 'entryState', input: { to: 'archived', reason: 'No longer used', ...input } });
+
 describe('requestSummary', () => {
+  // A kit's competency is stored by its kit and position: archiving it must not read as archiving the kit.
+  it('a state change of a kit competency or regional hint is an entry in that kit, not the kit', () => {
+    expect(state({ entry: 'competency', packKey: 'payments_fintech', position: 2 })).toMatchObject({
+      subject: 'payments_fintech',
+      inKit: true,
+    });
+    expect(state({ entry: 'regionalHint', packKey: 'payments_fintech', region: 'ksa' }).inKit).toBe(true);
+    expect(state({ entry: 'pack', packKey: 'payments_fintech' }).inKit).toBeUndefined();
+  });
+
   it('a suspension names the change, the workspace to look up and the reason', () => {
     expect(
       requestSummary({

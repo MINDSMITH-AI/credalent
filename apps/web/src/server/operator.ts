@@ -52,7 +52,16 @@ import type {
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
-import { jobTypeLabel, catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
+import {
+  CatalogueError,
+  CatalogueImportError,
+  jobTypeLabel,
+  catalogueFile,
+  mergeUse,
+  SEED_ACTOR,
+  type CatalogueFile,
+  type FileScope,
+} from '@credalent/jobs';
 import { log } from '@credalent/observability';
 import {
   ApprovalError,
@@ -134,7 +143,7 @@ import {
   type SupportRow,
   type TeamMember,
 } from '@/features/ops/domain/support.ts';
-import { forbidden, notFound, redirect, unstable_rethrow } from 'next/navigation';
+import { forbidden, notFound, redirect } from 'next/navigation';
 import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
@@ -496,9 +505,10 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
     const changes = await wouldChange(change.kind, request.askedBy, change.input);
     return { changes: changes && [...changes], refused: false };
   } catch (error) {
-    unstable_rethrow(error);
+    // Only the save's own refusal means "it would no longer go through"; a failed read must not tell anyone to refuse.
+    if (!(error instanceof CatalogueError || error instanceof CatalogueImportError)) throw error;
     // The name only: a refusal can quote the request's text (AGENTS.md 1.2).
-    log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'request preview refused');
+    log.warn({ area: 'ops', 'error.type': error.name }, 'request preview refused');
     return { changes: null, refused: true };
   }
 }

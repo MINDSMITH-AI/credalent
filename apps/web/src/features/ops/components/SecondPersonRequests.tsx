@@ -35,7 +35,10 @@ export function SecondPersonRequests(view: SecondPersonView) {
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const shown = Math.min(page, pages - 1);
   const what = (request: WaitingRequest) =>
-    t(`what.${request.what}`, { subject: request.subject ?? t('unnamed'), to: request.to ?? '' });
+    t(`what.${request.what}`, {
+      subject: request.inKit ? t('inKit', { kit: request.subject ?? '' }) : (request.subject ?? t('unnamed')),
+      to: request.to ?? '',
+    });
   const rows: Row[] = all.slice(shown * PAGE_SIZE, (shown + 1) * PAGE_SIZE).map((request) => ({
     ...request,
     label: what(request),

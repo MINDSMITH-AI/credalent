@@ -32,6 +32,8 @@ export type WaitingRequest = {
   subject: string | null;
   /** The state an entry would move to, or the family a job type would move to. */
   to?: string;
+  /** The change is about one entry inside the kit that `subject` names (a kit's competency or regional hint), not the kit. */
+  inKit?: true;
   /** The reason the person who asked gave, when the change takes one. */
   reason: string | null;
   askedByName: string | null;
@@ -59,7 +61,7 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 /** What a stored change says it does: its kind, the entry it names, the asker's reason, and the workspace it is about. */
 export function requestSummary(
   change: { kind: string; input: unknown } | null,
-): Pick<WaitingRequest, 'what' | 'subject' | 'reason' | 'to'> & { workspaceId?: string } {
+): Pick<WaitingRequest, 'what' | 'subject' | 'reason' | 'to' | 'inKit'> & { workspaceId?: string } {
   const input = (change?.input && typeof change.input === 'object' ? change.input : {}) as Record<string, unknown>;
   const reason = text(input['reason']);
   if (change?.kind === 'status') {
@@ -75,6 +77,9 @@ export function requestSummary(
     subject: NAMED_BY.map((field) => text(input[field])).find((name) => name !== null) ?? null,
     reason,
     ...(to && { to }),
+    // A kit's competency is stored by its kit and position, a regional hint by its kit and region: neither is the kit.
+    ...(what === 'entryState' &&
+      (typeof input['position'] === 'number' || text(input['region'])) && { inKit: true as const }),
   };
 }
 
