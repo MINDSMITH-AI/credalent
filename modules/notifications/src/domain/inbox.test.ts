@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { daysBefore, isDone, noticeFor, SUBJECTS, subjectsFor, type Happened } from './inbox.ts';
+import { daysBefore, leftOf, noticeFor, SUBJECTS, subjectsFor, type Happened } from './inbox.ts';
 
 const jobId = 'job-1';
 const sara = 'candidate-sara';
@@ -75,11 +75,11 @@ describe('notification rules (AIV-P2-179)', () => {
     expect(subjectsFor('hiring_owner')).not.toContain('proof_answered');
   });
 
-  it('is done when its key no longer waits, and only for a subject that was checked', () => {
+  it('says how much of its key still waits, and only for a subject that was checked', () => {
     const row = { subject: 'scorecard_due' as const, jobId, refId: 'i1' };
-    expect(isDone(row, { scorecard_due: new Set(['i1']) })).toBe(false);
-    expect(isDone(row, { scorecard_due: new Set() })).toBe(true);
-    expect(isDone(row, {})).toBe(false);
+    expect(leftOf(row, { scorecard_due: new Map([['i1', 1]]) })).toBe(1);
+    expect(leftOf(row, { scorecard_due: new Map() })).toBe(0);
+    expect(leftOf(row, {})).toBe(null);
   });
 
   it('counts days back from the injected clock', () => {

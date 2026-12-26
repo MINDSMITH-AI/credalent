@@ -596,8 +596,12 @@ export const createNotificationFeed = ({
  * message): grouped with the member's open row of the same `groupKey`. Not authorised itself: the caller chose the
  * members, and every read checks their role and job grant again.
  */
-export const storeNotification = (ctx: { tx: Tx; workspaceId: string }, input: NewNotification): Promise<void> =>
-  addNotification(notificationStore(ctx.tx), ctx.workspaceId, input);
+export const storeNotification = async (
+  ctx: { tx: Tx; workspaceId: string },
+  input: NewNotification,
+): Promise<void> => {
+  await addNotification(notificationStore(ctx.tx), ctx.workspaceId, input);
+};
 
 /** Records what happened for the people it concerns, in the workspace's transaction. */
 async function record(reads: RecipientReads, tx: Tx, workspaceId: string, happened: Happened, at: Date) {
@@ -704,7 +708,9 @@ export function createInboxHandlers(config: {
     handler('email-returned', EmailNotDeliveredV1, async (tx, w, { messageId, causedBy, template }) => {
       if (template === 'evidence-request' || template === 'evidence-request-reminder') {
         const found = await reads.request(tx, w, causedBy);
-        return found && returned(found.jobId, found.candidateId, found.requestedBy, true);
+        // Only the request's own email is on the desk ("Send again"): a bounced reminder is listed nowhere there, so
+        // nothing done elsewhere may close it.
+        return found && returned(found.jobId, found.candidateId, found.requestedBy, template === 'evidence-request');
       }
       if (template === 'interview-times') {
         const found = await reads.timeOffer(tx, w, causedBy);
@@ -768,11 +774,11 @@ export function createScorecardDueSweep(config: {
       for (const due of await config.due(tx, workspaceId, daysBefore(at, SCORECARD_DUE_DAYS), at)) {
         const notice = noticeFor({ event: 'scorecard_due', interviewer: due.interviewerUserId, ...due });
         const { to: _to, ...row } = notice;
-        for (const userId of await recipientsOf(config.reads, tx, workspaceId, notice)) {
-          if (await store.hasGroup(workspaceId, userId, notice.groupKey)) continue;
-          await addNotification(store, workspaceId, { ...row, userIds: [userId], at });
-          told++;
-        }
+        const userIds = [];
+        for (const userId of await recipientsOf(config.reads, tx, workspaceId, notice))
+          if (!(await store.hasGroup(workspaceId, userId, notice.groupKey))) userIds.push(userId);
+        // `once`: another revision's sweep may be telling the same interview right now.
+        told += await addNotification(store, workspaceId, { ...row, userIds, at }, { once: true });
       }
       return told;
     });

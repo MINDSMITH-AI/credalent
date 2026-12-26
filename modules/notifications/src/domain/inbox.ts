@@ -28,6 +28,9 @@ export const SUBJECTS = {
 } as const satisfies Record<string, { kind: NotificationKind; roles: readonly MemberRole[] }>;
 
 export type NotificationSubject = keyof typeof SUBJECTS;
+
+/** News rather than waiting work: once seen, the next event starts the count again. */
+export const RESTARTS_WHEN_SEEN: readonly NotificationSubject[] = ['cv_received', 'interview_booked', 'guide_approved'];
 export const SUBJECT_NAMES = Object.keys(SUBJECTS) as [NotificationSubject, ...NotificationSubject[]];
 
 export const subjectsFor = (role: MemberRole): NotificationSubject[] =>
@@ -120,23 +123,23 @@ export const KEPT_DAYS = 90;
 export const daysBefore = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
 
 /**
- * What still waits on the member, read through the module contracts My desk reads (never a second rule): jobs with an
- * answered request not yet closed, jobs with a scoring guide sent to them, their interviews with a scorecard open, and
- * jobs with an email to send again.
+ * What still waits on the member, read through the module contracts My desk reads (never a second rule), as how many
+ * things wait by job (answered requests not yet closed, scoring guides sent to them, emails to send again) or, for
+ * `scorecard_due`, by interview.
  */
 export type StillWaiting = {
-  proof_answered?: ReadonlySet<string>;
-  guide_to_approve?: ReadonlySet<string>;
-  scorecard_due?: ReadonlySet<string>;
-  email_not_delivered?: ReadonlySet<string>;
+  proof_answered?: ReadonlyMap<string, number>;
+  guide_to_approve?: ReadonlyMap<string, number>;
+  scorecard_due?: ReadonlyMap<string, number>;
+  email_not_delivered?: ReadonlyMap<string, number>;
 };
 
-/** Whether the work a row asks for was done elsewhere. A subject with nothing to check stays open. */
-export function isDone(
+/** How much of a row's work still waits: 0 when it was done elsewhere, null for a subject with nothing to check. */
+export function leftOf(
   row: { subject: NotificationSubject; jobId: string | null; refId: string | null },
   waiting: StillWaiting,
-): boolean {
-  if (!(row.subject in waiting)) return false;
+): number | null {
+  if (!(row.subject in waiting)) return null;
   const key = row.subject === 'scorecard_due' ? row.refId : row.jobId;
-  return key !== null && !waiting[row.subject as keyof StillWaiting]?.has(key);
+  return key === null ? null : (waiting[row.subject as keyof StillWaiting]?.get(key) ?? 0);
 }

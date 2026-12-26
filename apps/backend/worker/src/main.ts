@@ -726,7 +726,7 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     );
   }
 }
-// shortcut: without the GitHub App, repository reads (and, without CV parsing too, arrivals) wait unsent in their
+// shortcut: without the GitHub App, the repository reads that arrivals queue wait unsent in their
 // outboxes until the owner provisions the app and its Key Vault secrets (AIV-P1-074).
 else log.warn('GitHub App not configured: repository reads are not consumed');
 if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE_BLOB_URL) {
@@ -802,8 +802,11 @@ for (const told of createInboxHandlers({
   },
   reads: inboxReads,
   now,
-}))
-  (CONSUMERS[QUEUES[told.event.type] ?? EVIDENCE_QUEUE] ??= []).push(told as (typeof evidenceHandlers)[number]);
+})) {
+  const queue = QUEUES[told.event.type];
+  if (!queue) throw new Error(`No queue for ${told.event.type}`);
+  (CONSUMERS[queue] ??= []).push(told as (typeof evidenceHandlers)[number]);
+}
 // A CV intake channel's arrival (AIV-P2-167) is filed once its file is clean, or listed for a person when refused. The
 // same modules as the web app, as the system's channel actor; candidates with the merge wiring, so a returning archived
 // person is restored and audited.
