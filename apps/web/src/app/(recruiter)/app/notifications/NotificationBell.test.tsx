@@ -107,6 +107,15 @@ describe('the bell (AIV-P2-180)', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('closes when a row’s button is used, so the panel does not cover the page it opens', async () => {
+    const user = userEvent.setup();
+    show(<Bell />);
+    await user.click(await bell());
+    await user.click((await screen.findAllByRole('link', { name: 'Fill it in' }))[0] as HTMLElement);
+    expect(actions.markNotificationSeen).toHaveBeenCalledWith('1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('clears one with "Undo", and marks all as read without lowering the number', async () => {
     const user = userEvent.setup();
     show(<Bell />);

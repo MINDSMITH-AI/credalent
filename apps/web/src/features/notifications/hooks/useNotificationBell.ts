@@ -50,6 +50,11 @@ export function useNotificationBell(): BellView {
 
   return {
     ...act,
+    // The panel would cover the place just opened.
+    onOpen(id) {
+      setOpen(false);
+      act.onOpen(id);
+    },
     open,
     waiting,
     tab,

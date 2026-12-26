@@ -163,9 +163,9 @@ async function answerAndNotify(workspaceId: string, userId: string, jobId: strin
           returning candidate_id`,
       );
       await tx.execute(sql`insert into notifications.notification (id, workspace_id, user_id, kind, subject, group_key,
-          job_id, candidate_id, created_at, updated_at)
+          count, job_id, candidate_id, created_at, updated_at)
         values (gen_random_uuid(), ${workspaceId}, ${userId}, 'needs_you', 'proof_answered',
-          ${`proof_answered:${jobId}`}, ${jobId}, ${request?.candidate_id ?? null}, now(), now())`);
+          ${`proof_answered:${jobId}`}, 1, ${jobId}, ${request?.candidate_id ?? null}, now(), now())`);
     });
   } finally {
     await db.$client.end();
@@ -204,7 +204,8 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await expect(page).toHaveURL(/\/app$/);
   // AIV-P1-266: a new workspace's desk greets her, needs nothing from her yet and leads with Add a job.
   await expect(page.getByRole('heading', { level: 1, name: 'My desk' })).toBeVisible();
-  await expect(page.getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
+  // Scoped to the content: while the desk streams in, React holds a hidden second copy outside it.
+  await expect(page.locator('#content').getByText(/^\w+day \d{1,2} \w+\. Nothing needs you today\.$/)).toBeVisible();
 
   // Add a job: the fake model drafts its competencies, then Job saved.
   await page.goto('/app/jobs/new');
