@@ -4412,9 +4412,9 @@
       "hide": "Hide details",
       "showFor": "Show details of {name}",
       "hideFor": "Hide details of {name}",
-      "absent": "No {column} on any row.",
+      "absent": "{column}: none on every row.",
       "absentNo": "{column}: no on every row.",
-      "newest": "The newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was."
+      "newest": "Up to the newest 200 emails. An email about a candidate reads “Candidate email”, whatever it was."
     },
     "supportAccess": {
       "title": "Support access",

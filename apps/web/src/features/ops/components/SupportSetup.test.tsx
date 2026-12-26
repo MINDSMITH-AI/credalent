@@ -94,14 +94,18 @@ describe('the setup view', () => {
       .getAllByRole('columnheader')
       .map((header) => header.textContent);
     expect(headers).toEqual(['Job title', 'Stage', 'Details']);
-    for (const line of ['No Client on any row.', 'No Hiring owner on any row.', 'Published: no on every row.'])
+    for (const line of [
+      'Client: none on every row.',
+      'Hiring owner: none on every row.',
+      'Published: no on every row.',
+    ])
       expect(screen.getByText(line)).toBeTruthy();
   });
 
   it('says the email list is the newest 200, and names a candidate email no further', () => {
     show(emailsTable([{ messageId: 'm1', template: 'candidate-email', status: 'sent', at, sentAt: null }]));
-    expect(screen.getByText(/^The newest 200 emails\./)).toBeTruthy();
-    expect(screen.getByText('No Sent on any row.')).toBeTruthy();
+    expect(screen.getByText(/^Up to the newest 200 emails\./)).toBeTruthy();
+    expect(screen.getByText('Sent: none on every row.')).toBeTruthy();
     expect(cells()).toContain('Candidate email');
   });
 
