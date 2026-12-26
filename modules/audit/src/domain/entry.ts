@@ -414,6 +414,10 @@ export const PLATFORM_ACTIONS = [
   'news.changed',
   'news.ended',
   'notification_rule.changed',
+  // AIV-P2-200: a second person's OK, by the request's id: asked, agreed (in the transaction of the change) or refused.
+  'approval.asked',
+  'approval.agreed',
+  'approval.refused',
   // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
   'business.month_saved',
   'business.decision_day_set',
@@ -432,6 +436,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'operatorRole',
   'operatorPaused',
   'operatorLastDay',
+  // AIV-P2-200: the operator action (a name from the permission map) a second person was asked to agree to.
+  'operatorAction',
   'dailyTokenBudget',
   'status',
   // AIV-P2-190, AIV-P2-192: a message's kind and audience size; whether a rule is on and whether its words changed.

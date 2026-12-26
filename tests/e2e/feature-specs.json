@@ -45,6 +45,7 @@
   "interviews": ["interview", "live-interview", "choose-for-interview"],
   "invitations": ["invite-"],
   "job-evidence": ["evidence-page-request"],
+  "join": ["invite-"],
   "job-header": ["job-header", "job-actions"],
   "job-new": ["job-d", "job-industry", "job-save"],
   "jobs-list": [],

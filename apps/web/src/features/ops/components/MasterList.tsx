@@ -80,9 +80,11 @@ export function ListRowActions({
   const copied = entryKey !== undefined && view.copiedKey === entryKey;
   const editName = t('editor.editNamed', { name });
   const pencil = <Pencil aria-hidden="true" className="size-4" />;
+  // A role that may only read gets no Edit and no Change state (their pages and actions answer 403); Copy key stays.
+  if (view.readOnly && entryKey === undefined) return null;
   return (
     <div className="flex items-center justify-end gap-1">
-      {edit && (
+      {edit && !view.readOnly && (
         <RowActions
           actions={[
             'href' in edit
@@ -96,12 +98,16 @@ export function ListRowActions({
           <IconButton label={t('list.more', { name })} icon={<Ellipsis aria-hidden="true" className="size-4" />} />
         }
         items={[
-          {
-            id: 'state',
-            label: t('list.changeState'),
-            icon: <ArrowRightLeft aria-hidden="true" className="size-4" />,
-            onSelect: onState,
-          },
+          ...(view.readOnly
+            ? []
+            : [
+                {
+                  id: 'state',
+                  label: t('list.changeState'),
+                  icon: <ArrowRightLeft aria-hidden="true" className="size-4" />,
+                  onSelect: onState,
+                },
+              ]),
           ...(entryKey
             ? [
                 {

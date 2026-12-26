@@ -5,7 +5,7 @@ import { changeWorkspaceStatus } from './changeWorkspaceStatus.ts';
 const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 const GULF = '0190d4a2-0000-7000-8000-0000000000b2';
 const operator = vi.fn<() => Promise<{ userId: string }>>();
-const applyStatusChange = vi.fn(async (..._args: unknown[]) => {});
+const applyStatusChange = vi.fn(async (..._args: unknown[]): Promise<void | 'waiting'> => {});
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/operator', () => ({
@@ -19,8 +19,11 @@ beforeEach(() => {
 });
 
 describe('changeWorkspaceStatus (server action)', () => {
-  it('Scenario: A suspension is applied and audited: passes the trimmed reason on', async () => {
-    await changeWorkspaceStatus({ workspaceId: GULF, change: 'suspend', reason: ' Pilot ended on 30 Nov 2026 ' });
+  it('Scenario: Ask, then agree: a suspension passes the trimmed reason on and answers that it waits (AIV-P2-200)', async () => {
+    applyStatusChange.mockResolvedValueOnce('waiting');
+    expect(
+      await changeWorkspaceStatus({ workspaceId: GULF, change: 'suspend', reason: ' Pilot ended on 30 Nov 2026 ' }),
+    ).toEqual({ waiting: true });
     expect(applyStatusChange).toHaveBeenCalledWith(GULF, 'suspend', 'Pilot ended on 30 Nov 2026');
   });
 
@@ -32,7 +35,9 @@ describe('changeWorkspaceStatus (server action)', () => {
   });
 
   it('Scenario: The operator approves: approving needs no reason', async () => {
-    await changeWorkspaceStatus({ workspaceId: GULF, change: 'approve', reason: '' });
+    expect(await changeWorkspaceStatus({ workspaceId: GULF, change: 'approve', reason: '' })).toEqual({
+      waiting: false,
+    });
     expect(applyStatusChange).toHaveBeenCalledWith(GULF, 'approve', '');
   });
 

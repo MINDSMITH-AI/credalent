@@ -90,7 +90,7 @@ const OFF_HEIGHT = new RegExp(
 const BUTTON = /packages\/ui\/src\/Button\.tsx$/;
 /** The website, sign-in and candidate-site features: the only places a 52 px button is used. */
 const PUBLIC =
-  /features\/(?:marketing-home|sign-in|workspace-signup|candidate-[a-z-]+|public-jobs|legal-pages|delete-data|oauth-consent|evidence-portal|interview-join|pick-time|live-task|decision-pack\/components\/ClientPage|status-page|gallery)/;
+  /features\/(?:marketing-home|sign-in|workspace-signup|candidate-[a-z-]+|public-jobs|legal-pages|delete-data|oauth-consent|evidence-portal|interview-join|join|pick-time|live-task|decision-pack\/components\/ClientPage|status-page|gallery)/;
 
 const uiScale = {
   meta: {

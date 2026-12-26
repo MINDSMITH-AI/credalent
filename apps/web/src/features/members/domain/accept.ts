@@ -24,6 +24,9 @@ export function acceptView(
 /** The accept page's query string for a token: sign-in returns to `/invite` with it. */
 export const inviteQuery = (token: string) => `?${new URLSearchParams({ token })}`;
 
-export type AcceptError = 'invalid' | 'otherEmail' | 'alreadyMember' | 'paused' | 'failed';
+/** Where a new member lands, step three of joining (AIV-P2-217): no token, name or email in the address. */
+export const WELCOME = '/invite/welcome';
+
+export type AcceptError = 'invalid' | 'otherEmail' | 'alreadyMember' | 'paused' | 'failed' | 'name';
 export type AcceptState = { error: AcceptError | null };
 export const initialAcceptState: AcceptState = { error: null };

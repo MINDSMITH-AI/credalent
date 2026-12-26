@@ -316,6 +316,7 @@ export function RecordForm({
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
+  const ta = useTranslations('ops.secondPerson.ask');
   const error = useFieldError(form);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -367,11 +368,17 @@ export function RecordForm({
         </Button>
         {!publishOnly && (entry === null || entry === 'draft') && (
           <Button variant="secondary" disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
-            {t('saveDraft')}
+            {form.asks ? ta('saveDraft') : t('saveDraft')}
           </Button>
         )}
         <Button type="submit" variant="primary" disabled={pending !== null}>
-          {pending === 'publish' ? t('publishing') : t('publishVersion')}
+          {form.asks
+            ? pending === 'publish'
+              ? ta('asking')
+              : ta('publish')
+            : pending === 'publish'
+              ? t('publishing')
+              : t('publishVersion')}
         </Button>
       </FormFooter>
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />

@@ -91,6 +91,22 @@ function JobTypes({ view, from = model }: { view: EditorViewModel; from?: DraftM
   return <JobTypesList draft={from} view={view} list={list} />;
 }
 
+// AIV-P2-201: a role that may only read master data is offered nothing whose page or action answers 403.
+describe('a role that may only read', () => {
+  it('a row has no Edit and no Change state, only Copy key; the hub has no import link', async () => {
+    show(<JobTypes view={{ ...viewModel(), readOnly: true }} />);
+    expect(screen.queryByRole('link', { name: /^Edit / })).toBeNull();
+    await userEvent.click(screen.getAllByRole('button', { name: /^More actions for / })[0] as HTMLElement);
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Copy key']);
+    cleanup();
+    show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={0} readOnly />);
+    expect(screen.queryByRole('link', { name: 'Import and export' })).toBeNull();
+    cleanup();
+    show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={0} />);
+    expect(screen.getByRole('link', { name: 'Import and export' })).toBeTruthy();
+  });
+});
+
 describe('the hub', () => {
   it('shows one card per list, each a link named by its title, with its count', () => {
     show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={3} />);

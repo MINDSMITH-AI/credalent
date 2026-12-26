@@ -31,6 +31,8 @@ export type ImportPreviewResult =
   { ok: true; version: number; changes: readonly CatalogueChange[] } | ({ ok: false } & ImportRefusal);
 export type ImportResult =
   | { ok: true; version: number; counts: { added: number; edited: number; retired: number } }
+  // Nothing is imported yet: a second person must agree first (AIV-P2-200).
+  | { ok: true; waiting: true }
   | ({ ok: false } & ImportRefusal);
 
 /** "2 added, 3 changed, 1 archived": the preview's and the confirmation's counts. */

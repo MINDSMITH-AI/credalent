@@ -41,6 +41,7 @@ vi.mock('@/server/publicJobs', () => ({
   }),
 }));
 vi.mock('@/server/auth', () => ({ getSessionUserId: async () => null }));
+vi.mock('@/features/join/services/limit.ts', () => ({ inviteAllowed: async () => true }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => ({ findInvitation: async () => null }) }));
 afterEach(cleanup);
 

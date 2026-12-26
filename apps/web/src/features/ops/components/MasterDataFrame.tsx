@@ -183,11 +183,14 @@ export function MasterListFrame({
   list,
   pack,
   pendingSkills,
+  readOnly = false,
   children,
 }: {
   list: MasterDataList | 'kit';
   pack?: PackRow | undefined;
   pendingSkills: number;
+  /** The role may only read master data: no Add and no Edit kit, whose pages answer 403 (ADR-029 point 6). */
+  readOnly?: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue');
@@ -201,7 +204,7 @@ export function MasterListFrame({
     kit: pack && open ? competencyNewHref(pack.key) : undefined,
   };
   const addKey = list in adds ? (list as Addable) : undefined;
-  const add = addKey && adds[addKey];
+  const add = readOnly ? undefined : addKey && adds[addKey];
   const secondary =
     list === 'job-types' ? (
       <Link href={masterDataHref('families') as Route} className={buttonClassName('secondary')}>
@@ -213,7 +216,7 @@ export function MasterListFrame({
         <ListChecks aria-hidden="true" className="size-4" />
         {t('list.review', { count: pendingSkills })}
       </Link>
-    ) : list === 'kit' && pack && open ? (
+    ) : list === 'kit' && pack && open && !readOnly ? (
       <Link href={packEditHref(pack.key) as Route} className={buttonClassName('secondary')}>
         <Pencil aria-hidden="true" className="size-4" />
         {t('editor.editPack')}
@@ -295,7 +298,16 @@ export function EditorHeader({
 }
 
 /** The hub at /ops/master-data: one card per list, the whole card a link named by its title. */
-export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pendingSkills: number }) {
+export function MasterDataHub({
+  counts,
+  pendingSkills,
+  readOnly = false,
+}: {
+  counts: HubCounts;
+  pendingSkills: number;
+  /** The role may only read master data: no link to the import page, which answers 403. */
+  readOnly?: boolean;
+}) {
   const t = useTranslations('ops');
   const count = (card: HubCard) =>
     card === 'industry-packs'
@@ -309,10 +321,12 @@ export function MasterDataHub({ counts, pendingSkills }: { counts: HubCounts; pe
         description={<span className="text-body text-text-2">{t('catalogue.hub.subtitle')}</span>}
         actions={
           <span className="flex flex-wrap gap-3">
-            <Link href={IMPORT_HREF as Route} className={buttonClassName('secondary')}>
-              <ArrowDownUp aria-hidden="true" className="size-4" />
-              {t('catalogue.importExport.title')}
-            </Link>
+            {!readOnly && (
+              <Link href={IMPORT_HREF as Route} className={buttonClassName('secondary')}>
+                <ArrowDownUp aria-hidden="true" className="size-4" />
+                {t('catalogue.importExport.title')}
+              </Link>
+            )}
             <VersionHistoryLink />
           </span>
         }

@@ -57,15 +57,16 @@ export const parseFilter = (value: string | null): JobFilter =>
 
 // Every job is in exactly one tab (AIV-P1-670): Closed is stage `closed` (AIV-P1-206); a draft is an open job whose
 // scoring guide is not approved yet; Open is the open jobs whose guide is.
-const open = (row: JobRow) => row.stage !== 'closed';
+type Tabbed = Pick<JobRow, 'stage' | 'rubric'>;
+const open = (row: Tabbed) => row.stage !== 'closed';
 
-const matches: Record<JobFilter, (row: JobRow) => boolean> = {
+const matches: Record<JobFilter, (row: Tabbed) => boolean> = {
   active: (row) => open(row) && row.rubric.approved,
   drafts: (row) => open(row) && !row.rubric.approved,
   closed: (row) => !open(row),
 };
 
-export const filterJobs = (rows: JobRow[], filter: JobFilter) => rows.filter(matches[filter]);
+export const filterJobs = <T extends Tabbed>(rows: T[], filter: JobFilter) => rows.filter(matches[filter]);
 
 /** Each tab's count of jobs. */
 export const filterCounts = (rows: JobRow[]) =>

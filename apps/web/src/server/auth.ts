@@ -47,6 +47,8 @@ export type SessionLimits = { idleHours: number; maxDays: number };
 // The workspace's limits are read again at most this often: the shortest idle limit is one hour, so a request after an
 // hour or more of inactivity always reads them.
 const LIMITS_EVERY = ONE_HOUR;
+// How often a session records its person as active (AIV-P2-201), in seconds.
+const ACTIVE_EVERY = 5 * 60;
 
 /**
  * Whether a session token is still good at `now` (AIV-P1-398): not signed in before the user's sessions were revoked
@@ -246,7 +248,10 @@ export type SignInSide = {
   flowCookies: string;
   basePath: string;
   signInPage: string;
-  /** Whether the active workspace's session limits apply (recruiters; a candidate belongs to no workspace). */
+  /**
+   * The recruiter side (operators sign in on it too): the active workspace's session limits apply, and a signed-in
+   * request records the person as active. A candidate belongs to no workspace, and their use is never recorded.
+   */
   workspaceLimits?: true;
 };
 
@@ -389,7 +394,24 @@ export function authConfig(
             due ? import('./workspace').then((w) => w.sessionLimits(userId)) : null,
           ]);
           if (!sessionAlive(token, now, validAfter, limits)) return null;
-          return { ...token, lastSeen: now, ...(due && { checkedAt: now }) };
+          // AIV-P2-201: the person's last-active time, at most once every 5 minutes per session; identity's guarded
+          // update keeps it to that per person. Recruiter side only: a member is never shown as active because they used
+          // the candidate site (ADR-009: the two sides do not tell on each other). It is written on the app's main pool
+          // and not waited for, so it can neither hold the probe pool the session checks need nor fail this callback:
+          // a slow or failed write never signs anyone out.
+          const active =
+            side.workspaceLimits === true &&
+            now - (typeof token['activeAt'] === 'number' ? token['activeAt'] : 0) >= ACTIVE_EVERY;
+          if (active)
+            void getIdentity()
+              .markActive(userId)
+              .catch((error: unknown) =>
+                log.warn(
+                  { area: 'auth', 'error.type': error instanceof Error ? error.name : 'unknown' },
+                  'last active not recorded',
+                ),
+              );
+          return { ...token, lastSeen: now, ...(due && { checkedAt: now }), ...(active && { activeAt: now }) };
         }
         const google = account?.provider === 'google';
         // Owner decision (ADR-012 point 10, amended 9 Dec 2026): a Google sign-in counts as the second factor; the
