@@ -240,3 +240,34 @@ describe('the change is audited without the email', () => {
     expect(await platformLog()).toHaveLength(before + 1);
   });
 });
+
+// AIV-P2-201: the team list's read.
+describe('the team list', () => {
+  it('lists each person with role and second factor; a configured Owner is an Owner even before signing in', async () => {
+    await team.signedIn({ email: PIA_EMAIL, userId: PIA, mfaAt: now });
+    await add(RANIA_EMAIL, 'support', '2027-01-31');
+    expect(
+      (await team.list()).map((m) => [
+        m.email,
+        m.role,
+        m.userId,
+        m.mfaAt?.toISOString() ?? null,
+        m.lastDay,
+        m.configured,
+      ]),
+    ).toEqual([
+      [PIA_EMAIL, 'owner', PIA, now.toISOString(), null, true],
+      [RANIA_EMAIL, 'support', null, null, '2027-01-31', false],
+      [THEO_EMAIL, 'owner', null, null, null, true],
+    ]);
+  });
+
+  // SAFETY: mutation check: removed the `configured.has(row.email) || !row.fromConfig` filter from list -> this test failed
+  it("a configured Owner's row shows only while the list names them, and nobody is listed without a list", async () => {
+    await team.signedIn({ email: PIA_EMAIL, userId: PIA, mfaAt: now });
+    configured = new Set([THEO_EMAIL, 'sami.d@example.com']);
+    expect((await team.list()).map((m) => m.email)).toEqual([THEO_EMAIL, 'sami.d@example.com']);
+    configured = new Set();
+    expect(await team.list()).toEqual([]);
+  });
+});

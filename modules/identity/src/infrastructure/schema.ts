@@ -16,6 +16,8 @@ export const user = identity.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     // AIV-P1-398: a session signed in before this time is refused (sign out everywhere); null, none is.
     sessionsValidAfter: timestamp('sessions_valid_after', { withTimezone: true }),
+    // AIV-P2-201: when the person last made a signed-in request, written at most once every 5 minutes; null until then.
+    lastActiveAt: timestamp('last_active_at', { withTimezone: true }),
   },
   (t) => [check('user_email_lower_case', sql`${t.email} = lower(${t.email})`)],
 );

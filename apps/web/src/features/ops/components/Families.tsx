@@ -54,6 +54,9 @@ export function Families({
 }) {
   const t = useTranslations('ops.catalogue.families');
   const tc = useTranslations('ops.catalogue');
+  const ta = useTranslations('ops.secondPerson.ask');
+  // The operator's role may not publish alone: each save here only asks a second person, and its button says so.
+  const asks = editor.draft?.asks ?? false;
   const { model } = view;
   return (
     <div className="flex flex-col gap-6">
@@ -115,7 +118,7 @@ export function Families({
         )}
         <div>
           <Button type="submit" disabled={view.pending}>
-            {view.pending ? t('saving') : t('move.save')}
+            {asks ? (view.pending ? ta('asking') : ta('move')) : view.pending ? t('saving') : t('move.save')}
           </Button>
         </div>
       </form>
@@ -178,7 +181,15 @@ export function Families({
               )}
               <Button onClick={view.onClose}>{t('form.cancel')}</Button>
               <Button type="submit" variant="primary" disabled={view.pending}>
-                {view.pending ? t('saving') : view.form.adding ? t('form.add') : t('form.save')}
+                {asks
+                  ? view.pending
+                    ? ta('asking')
+                    : ta('save')
+                  : view.pending
+                    ? t('saving')
+                    : view.form.adding
+                      ? t('form.add')
+                      : t('form.save')}
               </Button>
             </DialogFooter>
           </form>

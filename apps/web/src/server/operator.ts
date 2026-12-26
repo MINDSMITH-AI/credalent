@@ -25,6 +25,7 @@ import type {
 } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
+  CatalogueChange,
   CatalogueEditor,
   CatalogueEditorView,
   CatalogueUsageReads,
@@ -51,9 +52,24 @@ import type {
   ListingModeration,
   ModerationDecisionInput,
 } from '@credalent/jobs';
-import { jobTypeLabel, catalogueFile, mergeUse, SEED_ACTOR, type CatalogueFile, type FileScope } from '@credalent/jobs';
+import {
+  CatalogueError,
+  CatalogueImportError,
+  jobTypeLabel,
+  catalogueFile,
+  mergeUse,
+  SEED_ACTOR,
+  type CatalogueFile,
+  type FileScope,
+} from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { operatorMay, type OperatorAction as OperatorPermission, type OperatorRole } from '@credalent/ops';
+import {
+  ApprovalError,
+  needsSecondPerson,
+  operatorMay,
+  type OperatorAction as OperatorPermission,
+  type OperatorRole,
+} from '@credalent/ops';
 import {
   createCatalogueEditor,
   createCatalogueUsage,
@@ -132,6 +148,8 @@ import type { VersionRow } from '@/features/ops/domain/catalogueHistory.ts';
 import { cache } from 'react';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
+import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
+import type { TeamRow } from '@/features/ops/domain/team.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -140,7 +158,7 @@ import { getDb } from './db';
 import { env } from './env';
 import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, getTestMessages, outboundOn } from './notifications';
-import { getOperatorTeam } from './operatorTeam';
+import { getApprovals, getOperatorTeam } from './operatorTeam';
 import { supportAnswerEmail } from './supportAnswerEmail';
 import { getSupportAccess } from './supportAccess';
 import { getFeatureMaster } from './featureMaster';
@@ -332,23 +350,212 @@ export async function listOperatorActions(workspaceId: string): Promise<Operator
   );
 }
 
+/** Who a guarded change is applied as: the signed-in operator, or the one who asked once a second person agreed. */
+type Asker = Pick<PlatformOperator, 'userId' | 'name' | 'email'>;
+/** The second person's agreement, run in the change's own transaction (`ApprovalsContract.agree`). */
+type Agreed = (tx: Tx) => Promise<void>;
+
+const live = () => catalogueEditor().live;
+
+/**
+ * Every change that an operator role may need a second person for (AIV-P2-200, ADR-029 point 8), by the kind a request
+ * stores. Nothing else in the console applies them: `guarded` (a role that may do it alone) and `agreeRequest` (a second
+ * person agreed) are the only callers, so there is no route around the agreement.
+ */
+const CHANGES = {
+  // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
+  status: async (by: Asker, input: { workspaceId: string; change: StatusChange; reason: string }, agreed?: Agreed) => {
+    const { workspaceId, change, reason } = input;
+    const pause = change === 'suspend' ? true : change === 'reactivate' ? false : null;
+    const also =
+      pause === null
+        ? await decisionEmail(workspaceId, change, reason, by)
+        : (tx: Tx) => getJobs().pausePublicListings(tx, workspaceId, pause);
+    await getWorkspaces().changeStatus(
+      { operatorId: by.userId, workspaceId, change, reason },
+      // The agreement in the change's own transaction, before its other writes here and its audit entries: a request
+      // that cannot be used throws, and the whole change rolls back.
+      agreed || also ? async (tx) => (await agreed?.(tx), await also?.(tx)) : undefined,
+    );
+  },
+  pack: (by: Asker, input: DraftPackInput, agreed?: Agreed) => live().saveDraftPack(by.userId, input, agreed),
+  competency: (by: Asker, input: DraftCompetencyInput, agreed?: Agreed) =>
+    live().saveDraftCompetency(by.userId, input, agreed),
+  jobType: (by: Asker, input: DraftJobTypeInput, agreed?: Agreed) => live().saveDraftJobType(by.userId, input, agreed),
+  family: (by: Asker, input: DraftFamilyInput, agreed?: Agreed) => live().saveDraftFamily(by.userId, input, agreed),
+  roleFamily: (by: Asker, input: DraftRoleFamilyInput, agreed?: Agreed) =>
+    live().saveDraftRoleFamily(by.userId, input, agreed),
+  skill: (by: Asker, input: DraftSkillInput, agreed?: Agreed) => live().saveDraftSkill(by.userId, input, agreed),
+  platformCompetency: (by: Asker, input: DraftPlatformCompetencyInput, agreed?: Agreed) =>
+    live().saveDraftPlatformCompetency(by.userId, input, agreed),
+  skillAlias: (by: Asker, input: AddSkillAliasInput, agreed?: Agreed) => live().addSkillAlias(by.userId, input, agreed),
+  entryState: (by: Asker, input: EntryStateInput, agreed?: Agreed) => live().setEntryState(by.userId, input, agreed),
+  import: (by: Asker, input: { version: number; reason: string; file: CatalogueFile }, agreed?: Agreed) =>
+    live().importCatalogue(by.userId, { ...input, revision: 0 }, agreed),
+};
+type Kind = keyof typeof CHANGES;
+type InputOf<K extends Kind> = Parameters<(typeof CHANGES)[K]>[1];
+
+// The master data kinds, by the live save each one is.
+const SAVES = {
+  pack: 'saveDraftPack',
+  competency: 'saveDraftCompetency',
+  jobType: 'saveDraftJobType',
+  family: 'saveDraftFamily',
+  roleFamily: 'saveDraftRoleFamily',
+  skill: 'saveDraftSkill',
+  platformCompetency: 'saveDraftPlatformCompetency',
+  skillAlias: 'addSkillAlias',
+  entryState: 'setEntryState',
+  import: 'importCatalogue',
+} as const satisfies Partial<Record<Kind, string>>;
+
+/**
+ * What a master data save would change, from the save itself run and rolled back (nothing is saved, audited or
+ * published); null for a change that is not master data. Throws the save's own refusal, as the save would.
+ */
+const wouldChange = (kind: Kind, operatorId: string, input: unknown): Promise<readonly CatalogueChange[]> | null =>
+  kind in SAVES
+    ? live().dryRun(
+        SAVES[kind as keyof typeof SAVES],
+        operatorId,
+        // The input is the kind's own, validated when asked; an import carries its revision as the save does.
+        (kind === 'import' ? { ...(input as object), revision: 0 } : input) as never,
+      )
+    : null;
+type ResultOf<K extends Kind> = Awaited<ReturnType<(typeof CHANGES)[K]>>;
+
+/** The change was not applied: it waits for a second person to agree (AIV-P2-200). */
+export type Waiting = 'waiting';
+
+// The one cast: `kind` picks the function its input belongs to, which TypeScript cannot follow through the index.
+const apply = <K extends Kind>(kind: K, by: Asker, input: InputOf<K>, agreed?: Agreed) =>
+  (CHANGES[kind] as (by: Asker, input: InputOf<K>, agreed?: Agreed) => Promise<ResultOf<K>>)(by, input, agreed);
+
+/**
+ * The entry to every change in `CHANGES`: a role that may do `action` alone applies it; a role that needs a second
+ * person only asks, and nothing changes until a different operator agrees (ADR-029 point 8). 403 for any other role.
+ * Asking for a master data save first runs it and rolls it back, so a save its rules refuse (a duplicate, a taken key,
+ * a stale version, a fairness rule) is refused to the form and never waits; asking again for a change that is already
+ * waiting stores nothing more.
+ */
+async function guarded<K extends Kind>(
+  action: OperatorPermission,
+  kind: K,
+  input: InputOf<K>,
+): Promise<ResultOf<K> | Waiting> {
+  const operator = await platformOperator(action);
+  if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
+  // Only a save that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
+  await wouldChange(kind, operator.userId, input);
+  await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
+  return 'waiting';
+}
+
+const KINDS = Object.keys(CHANGES) as Kind[];
+/** What a request stores: the kind of change and its input, as it was validated when asked. */
+const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null => {
+  const { kind, input } = (stored ?? {}) as { kind?: unknown; input?: unknown };
+  return typeof kind === 'string' && (KINDS as string[]).includes(kind) ? { kind: kind as Kind, input } : null;
+};
+
+/**
+ * "Agree" on a waiting request (AIV-P2-200): applies exactly the change that was asked, as the operator who asked, with
+ * the agreement marked used in the change's own transaction, before its audit entries, so two clicks apply once and a request that cannot be used
+ * changes nothing. 403 for the person who asked or a role that may not do the action; throws `ApprovalError` for a
+ * request that can no longer be used, or the change's own refusal.
+ */
+export async function agreeRequest(requestId: string): Promise<void> {
+  const decider = await platformOperator('console.open');
+  const request = (await getApprovals().waiting()).find((r) => r.id === requestId);
+  const change = request && storedChange(request.input);
+  if (!request || !change) throw new ApprovalError('not_usable');
+  await platformOperator(request.action);
+  if (request.askedBy === decider.userId) forbidden();
+  const asker = await getIdentity().getUser(request.askedBy);
+  if (!asker) throw new ApprovalError('asker_gone');
+  await apply(
+    change.kind,
+    { userId: asker.id, name: asker.displayName?.trim() || asker.email, email: asker.email },
+    // Validated when it was asked, and by the module that applies it; the agreement binds it by its hash.
+    change.input as InputOf<Kind>,
+    (tx) =>
+      getApprovals().agree(tx, {
+        actorId: decider.userId,
+        requestId,
+        action: request.action,
+        input: request.input,
+      }),
+  );
+}
+
+/**
+ * What agreeing to a waiting request would do, for its preview (AIV-P2-200): a master data save's changes against the
+ * live version, field by field, computed now from the stored input by running the save and rolling it back; `refused`
+ * when the save would no longer go through (the version moved on, the name was taken since). 403 for a role that may
+ * not do the request's action. Platform master data only.
+ */
+export async function previewRequest(requestId: string): Promise<RequestPreview> {
+  await platformOperator('console.open');
+  const request = (await getApprovals().waiting()).find((r) => r.id === requestId);
+  const change = request && storedChange(request.input);
+  if (!request || !change) throw new ApprovalError('not_usable');
+  await platformOperator(request.action);
+  try {
+    const changes = await wouldChange(change.kind, request.askedBy, change.input);
+    return { changes: changes && [...changes], refused: false };
+  } catch (error) {
+    // Only the save's own refusal means "it would no longer go through"; a failed read must not tell anyone to refuse.
+    if (!(error instanceof CatalogueError || error instanceof CatalogueImportError)) throw error;
+    // The name only: a refusal can quote the request's text (AGENTS.md 1.2).
+    log.warn({ area: 'ops', 'error.type': error.name }, 'request preview refused');
+    return { changes: null, refused: true };
+  }
+}
+
+/** "Refuse" on a waiting request: nothing changes, and the request can no longer be agreed. 403 as `agreeRequest`. */
+export async function refuseRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('console.open');
+  await getApprovals().refuse({ actorId: userId, requestId });
+}
+
+/**
+ * The requests waiting for a second person that the caller's role may act on, oldest first, each with what agreeing
+ * would do; null when they could not be read. Platform data only: a workspace's name, the asker's reason, a master data
+ * entry's name, never a candidate or a member.
+ */
+export async function waitingRequests(): Promise<WaitingRequest[] | null> {
+  const { userId, role } = await platformOperator('console.open');
+  const read = async () => {
+    const waiting = (await getApprovals().waiting()).filter((r) => operatorMay(role, r.action));
+    return Promise.all(
+      waiting.map(async ({ id, input, askedBy, askedAt, expiresAt }) => {
+        const { workspaceId, ...summary } = requestSummary(storedChange(input));
+        return {
+          id,
+          ...summary,
+          // A workspace is named by its platform name, read now; a master data entry by the name in the request.
+          ...(workspaceId && { subject: (await opsReads().workspaces.getSummary(workspaceId))?.name ?? null }),
+          askedByName: await nameOf(askedBy),
+          askedAt,
+          expiresAt,
+          mine: askedBy === userId,
+        };
+      }),
+    );
+  };
+  return read().catch(failed('second-person'));
+}
+
 /**
  * Suspends or reactivates a workspace (AIV-P2-037), or approves or rejects one waiting for approval (AIV-P2-039), as the
  * signed-in operator: through the workspaces contract inside withWorkspace(<it>), with its public listings hidden or
- * shown, or the creator's email queued, in the same transaction, and audited in both logs. Checks the policy itself too.
- * Throws `WorkspaceError` from the contract.
+ * shown, or the creator's email queued, in the same transaction, and audited in both logs. A change the role may not do
+ * alone (suspending, ADR-029 point 6) is only asked for: it answers `'waiting'` and nothing changes. Checks the policy
+ * itself too. Throws `WorkspaceError` from the contract.
  */
-export async function applyStatusChange(workspaceId: string, change: StatusChange, reason: string) {
-  const operator = await platformOperator(statusChangeAction(change));
-  // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
-  const pause = change === 'suspend' ? true : change === 'reactivate' ? false : null;
-  await getWorkspaces().changeStatus(
-    { operatorId: operator.userId, workspaceId, change, reason },
-    pause === null
-      ? await decisionEmail(workspaceId, change, reason, operator)
-      : (tx) => getJobs().pausePublicListings(tx, workspaceId, pause),
-  );
-}
+export const applyStatusChange = (workspaceId: string, change: StatusChange, reason: string) =>
+  guarded(statusChangeAction(change), 'status', { workspaceId, change, reason });
 
 /**
  * "Your Credalent workspace is approved" or "… was not approved" (with the reason) to the creator, from the operator,
@@ -360,7 +567,7 @@ async function decisionEmail(
   workspaceId: string,
   change: StatusChange,
   reason: string,
-  operator: PlatformOperator,
+  operator: Asker,
 ): Promise<((tx: Tx) => Promise<void>) | undefined> {
   const email = getNotifications();
   if (!email) return undefined;
@@ -577,56 +784,36 @@ export async function catalogueEditorView(): Promise<CatalogueEditorView> {
 }
 
 /**
- * Each save publishes a version at once (AIV-P2-136), so each names `master_data.publish` (ADR-029 point 6): the action a
- * second person agrees to (AIV-P2-200).
- * The master data saves as the signed-in operator (AIV-P2-045, 136), each live at once: the operator id comes from the
- * session, the input is validated again by the jobs module, and each is audited in the platform log. Each checks the
- * policy too. Throws `CatalogueError` from the contract.
+ * The master data saves as the signed-in operator (AIV-P2-045, 136). Each save publishes a version at once, so each
+ * needs `master_data.publish` (ADR-029 point 6) and goes through `guarded`: a role that needs a second person only asks
+ * (the answer is `'waiting'`, nothing is live), and the save is applied, as the operator who asked, when a different
+ * operator agrees (AIV-P2-200). The input is validated again by the jobs module; each save is audited in the platform
+ * log. Throws `CatalogueError` from the contract.
  */
-export async function saveCataloguePack(input: DraftPackInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftPack(userId, input);
-}
+export const saveCataloguePack = (input: DraftPackInput) => guarded('master_data.publish', 'pack', input);
 
-export async function saveCatalogueCompetency(input: DraftCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftCompetency(userId, input);
-}
+export const saveCatalogueCompetency = (input: DraftCompetencyInput) =>
+  guarded('master_data.publish', 'competency', input);
 
-export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftJobType(userId, input);
-}
+export const saveCatalogueJobType = (input: DraftJobTypeInput) => guarded('master_data.publish', 'jobType', input);
 
-/** Adds a job family or edits its label (AIV-P1-556). Throws `CatalogueError`. */
-export async function saveCatalogueFamily(input: DraftFamilyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftFamily(userId, input);
-}
+/** Adds a job family or edits its label (AIV-P1-556). */
+export const saveCatalogueFamily = (input: DraftFamilyInput) => guarded('master_data.publish', 'family', input);
 
-/** Places a job type, as a role, in a family (AIV-P1-556). Throws `CatalogueError`. */
-export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftRoleFamily(userId, input);
-}
+/** Places a job type, as a role, in a family (AIV-P1-556). */
+export const saveCatalogueRoleFamily = (input: DraftRoleFamilyInput) =>
+  guarded('master_data.publish', 'roleFamily', input);
 
 /** Adds or edits a skill with its aliases and links; with `proposalId` it approves that queue proposal (AIV-P1-558). */
-export async function saveCatalogueSkill(input: DraftSkillInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftSkill(userId, input);
-}
+export const saveCatalogueSkill = (input: DraftSkillInput) => guarded('master_data.publish', 'skill', input);
 
-/** Adds or edits a platform competency with its linked skills (AIV-P1-683). Throws `CatalogueError`. */
-export async function saveCataloguePlatformCompetency(input: DraftPlatformCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.saveDraftPlatformCompetency(userId, input);
-}
+/** Adds or edits a platform competency with its linked skills (AIV-P1-683). */
+export const saveCataloguePlatformCompetency = (input: DraftPlatformCompetencyInput) =>
+  guarded('master_data.publish', 'platformCompetency', input);
 
-/** Merges a queue proposal into a skill as an alias (AIV-P1-558). Throws `CatalogueError`. */
-export async function mergeCatalogueSkillProposal(input: AddSkillAliasInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.addSkillAlias(userId, input);
-}
+/** Merges a queue proposal into a skill as an alias (AIV-P1-558). */
+export const mergeCatalogueSkillProposal = (input: AddSkillAliasInput) =>
+  guarded('master_data.publish', 'skillAlias', input);
 
 let review: SkillReview | undefined;
 // The skills review queue (AIV-P1-558): listing and rejecting are only for /ops, so they are called from this file.
@@ -650,11 +837,8 @@ export async function rejectSkillProposal(input: RejectProposalInput): Promise<v
   await skillReview().rejectProposal(userId, input);
 }
 
-/** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */
-export async function setCatalogueEntryState(input: EntryStateInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.publish');
-  await catalogueEditor().live.setEntryState(userId, input);
-}
+/** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555), through `guarded` as the saves are. */
+export const setCatalogueEntryState = (input: EntryStateInput) => guarded('master_data.publish', 'entryState', input);
 
 /** The published catalogue as a file of `scope` (AIV-P1-567): definitions only, with its version number. */
 export async function exportCatalogue(scope: FileScope): Promise<CatalogueFile> {
@@ -671,12 +855,11 @@ export async function previewCatalogueImport(file: CatalogueFile) {
 
 /**
  * Imports `file` as one new catalogue version with the operator's reason (AIV-P1-567): all of it or none. `version` is
- * the published version the preview showed. Throws `CatalogueError` or `CatalogueImportError` from the contract.
+ * the published version the preview showed. Through `guarded`, as the saves are: `'waiting'` when a second person must
+ * agree first. Throws `CatalogueError` or `CatalogueImportError` from the contract.
  */
-export async function importCatalogue(input: { version: number; reason: string; file: CatalogueFile }) {
-  const { userId } = await platformOperator('master_data.publish');
-  return catalogueEditor().live.importCatalogue(userId, { ...input, revision: 0 });
-}
+export const importCatalogue = (input: { version: number; reason: string; file: CatalogueFile }) =>
+  guarded('master_data.publish', 'import', input);
 
 let usage: CatalogueUsageReads | undefined;
 
@@ -766,6 +949,34 @@ export async function getCatalogueVersion(
 export async function operatorName(userId: string): Promise<string | null> {
   await platformOperator('console.open');
   return nameOf(userId);
+}
+
+/**
+ * The operator team for /ops/team and its roles page (AIV-P2-201): each person's role, when a second factor was last
+ * proven and when they were last active, with their display name from identity. Employees' names and emails, never a
+ * candidate's or a customer's: for the roles that manage the team only. Checks the policy itself too.
+ */
+export async function teamList(): Promise<{ rows: TeamRow[]; now: Date }> {
+  const { userId } = await platformOperator('team.manage');
+  const members = await getOperatorTeam().list();
+  const ids = members.flatMap((member) => (member.userId ? [member.userId] : []));
+  const [names, active] = await Promise.all([
+    Promise.all(ids.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const)),
+    getIdentity().lastActive(ids),
+  ]);
+  const nameOfUser = new Map(names);
+  const rows = members.map(({ id, email, role, paused, mfaAt, userId: member }) => ({
+    key: id,
+    name: (member ? nameOfUser.get(member) : null) ?? null,
+    email,
+    role,
+    paused,
+    mfaAt,
+    lastActiveAt: (member ? active.get(member) : null) ?? null,
+    you: member === userId,
+  }));
+  // The server's time, so "today" reads the same on the server and in the browser.
+  return { rows, now: clock() };
 }
 
 /** Whether new sign-ups wait for approval, for the approvals page. Checks the policy itself too. */

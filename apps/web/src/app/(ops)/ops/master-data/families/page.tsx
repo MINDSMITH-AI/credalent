@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { MasterDataHeader } from '@/features/ops/components/MasterDataFrame.tsx';
 import { familiesModel } from '@/features/ops/domain/families.ts';
 import { masterDataHref, tablesModel } from '@/features/ops/domain/masterData.ts';
+import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { catalogueEditorView, platformOperator } from '@/server/operator';
 import { FamiliesClient } from './FamiliesClient.tsx';
 
@@ -15,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Job families and their job types (AIV-P1-556), on the live version, reached from Job types. Loading and error: the
 // master data folder's.
 export default async function FamiliesPage() {
-  await platformOperator('master_data.view');
+  const { role } = await platformOperator('master_data.view');
   const [t, view] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), catalogueEditorView()]);
   const jobTypes = { href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') };
   return (
@@ -26,7 +27,11 @@ export default async function FamiliesPage() {
         subtitle={t('ops.catalogue.list.subtitles.families')}
         trail={[jobTypes]}
       />
-      <FamiliesClient families={familiesModel(view.published)} draft={tablesModel(view)} />
+      <FamiliesClient
+        families={familiesModel(view.published)}
+        draft={tablesModel(view, null, needsSecondPerson(role, 'master_data.publish'))}
+        readOnly={!operatorMay(role, 'master_data.edit')}
+      />
     </>
   );
 }

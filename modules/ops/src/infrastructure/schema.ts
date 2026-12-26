@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, jsonb, pgSchema, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { OPERATOR_ROLES } from '../domain/permissions.ts';
 
 export const ops = pgSchema('ops');
@@ -49,5 +49,49 @@ export const operator = ops.table(
       sql`${t.role} in ('owner', 'admin', 'sales', 'marketing', 'support', 'quality', 'view_only')`,
     ),
     check('operator_owner_no_last_day', sql`${t.role} <> 'owner' or ${t.lastDay} is null`),
+  ],
+);
+
+// A second person's OK (AIV-P2-200, ADR-029 point 8): one operator asks for an action they may not do alone, another
+// agrees or refuses. Platform data with no workspace (tenancy.test.ts GLOBAL_TABLES). `input` is what agreeing applies:
+// opaque ids, enum values, numbers, the asker's reason and master data text; never a candidate's or a member's data.
+export const approvalRequest = ops.table(
+  'approval_request',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // An OperatorAction name (domain/permissions.ts); text, so a new action needs no migration.
+    action: text().notNull(),
+    input: jsonb().notNull(),
+    // SHA-256 of the input with its keys sorted: the agree step applies only this action with exactly this input.
+    inputHash: text('input_hash').notNull(),
+    // Identity user ids (opaque).
+    askedBy: uuid('asked_by').notNull(),
+    askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    decidedBy: uuid('decided_by'),
+    // `expired`: closed by the next identical ask after its 24 hours, by nobody, so that ask can be stored.
+    decision: text({ enum: ['agreed', 'refused', 'expired'] }),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+    // Set with the agreement, in the transaction of the change it allowed: a request is used once.
+    usedAt: timestamp('used_at', { withTimezone: true }),
+  },
+  (t) => [
+    // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does.
+    check('approval_request_two_people', sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.askedBy}`),
+    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired')`),
+    check(
+      'approval_request_decided_whole',
+      sql`(${t.decision} is null) = (${t.decidedAt} is null) and (${t.decidedBy} is not null) = (${t.decision} is not null and ${t.decision} <> 'expired')`,
+    ),
+    // Only an agreed request is used, and it is used when it is agreed.
+    check(
+      'approval_request_used_when_agreed',
+      sql`(${t.usedAt} is not null) = (${t.decision} is not distinct from 'agreed')`,
+    ),
+    // One open request per action and input (AIV-P2-200 review): a second identical ask is answered with the first,
+    // so no spare agreement is left to apply the same change again later.
+    uniqueIndex('approval_request_open_idx')
+      .on(t.action, t.inputHash)
+      .where(sql`${t.decision} is null`),
   ],
 );
