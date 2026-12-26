@@ -1676,11 +1676,18 @@ describe('Feature: Read a CV written in Arabic (AIV-P1-755)', () => {
   const NAME = 'سارة القحطاني';
   const LED = 'قادت سارة فريقا من خمسة أشخاص في بناء مساعد للتجار';
 
-  // SAFETY: mutation check: isArabicHeading always false in domain/cv.ts -> this test failed (the name was in the prompt)
+  // SAFETY: mutation check: isGiven always true in domain/arabicName.ts -> this test failed (the name was in the prompt)
   it('Scenario: The name is found under its headings and never reaches the model', async () => {
     const personId = await person(UNNAMED_APPLICANT, 'sara.arabic@example.com');
     const asked = models.length;
-    const lines = ['السيرة الذاتية', 'مهندسة برمجيات', NAME, 'الخبرة العملية', LED, 'وللقحطاني خبرة في التقييم'];
+    const lines = [
+      'بسم الله الرحمن الرحيم',
+      'مهندسة برمجيات',
+      NAME,
+      'الخبرة العملية',
+      LED,
+      'وللقحطاني خبرة في التقييم',
+    ];
     const cv = await parse(UNNAMED_APPLICANT, [lines], answer({ statements: [] }), { candidateId: personId });
     expect(cv.view?.status).toBe('parsed');
     expect(await nameOf(personId)).toBe(NAME);
