@@ -38,6 +38,17 @@ describe('How people come', () => {
     expect(await violations(container)).toEqual([]);
   });
 
+  it('says once that no price by source is known while a new company has no source, with no blank column', () => {
+    show(<HowPeopleCome view={howPeopleComeView(fullBook)} />);
+    expect(screen.getByRole('columnheader', { name: 'For each new company' })).toBeTruthy();
+    cleanup();
+    const companies = fullBook.companies.map((c) => ({ ...c, source: null }));
+    show(<HowPeopleCome view={howPeopleComeView({ ...fullBook, companies })} />);
+    expect(screen.queryByRole('columnheader', { name: 'For each new company' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'We spent' })).toBeTruthy();
+    expect(screen.getByText('So the cost of a new company by source is not yet available.')).toBeTruthy();
+  });
+
   it('leaves out spend for a reader without money, and says once that an empty month has no visits', () => {
     show(<HowPeopleCome view={howPeopleComeView({ ...fullBook, money: false })} />);
     expect(screen.queryByRole('columnheader', { name: 'We spent' })).toBeNull();

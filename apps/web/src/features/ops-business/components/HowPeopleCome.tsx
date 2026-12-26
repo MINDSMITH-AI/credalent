@@ -63,8 +63,11 @@ function sourceColumns(
       ? [{ id: 'new', header: t('people.newCustomers'), numeric: true, cell: (r: Row) => optional(r.customers) }]
       : []),
     ...(sources.showSpend
+      ? [{ id: 'spent', header: t('people.spent'), numeric: true, cell: (r: Row) => optional(r.spentMinor, aed) }]
+      : []),
+    // Blank on every row while a new company's source is unknown: the note above the table says so once.
+    ...(sources.rows.some((r) => r.perCustomerMinor !== null)
       ? [
-          { id: 'spent', header: t('people.spent'), numeric: true, cell: (r: Row) => optional(r.spentMinor, aed) },
           {
             id: 'each',
             header: t('people.perCustomer'),
@@ -128,6 +131,11 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
         {sources.spentMinor !== null && (
           <p className="text-meta text-text-2">{t('people.spentTotal', { amount: aed(sources.spentMinor) })}</p>
         )}
+        {notes.map((note) => (
+          <p key={note} className="text-meta text-text-2">
+            {note}
+          </p>
+        ))}
         {columns.length > 1 && (
           <DataTable
             caption={t('people.whereTitle')}
@@ -138,11 +146,6 @@ export function HowPeopleCome({ view }: { view: HowPeopleComeView }) {
             footer={observed}
           />
         )}
-        {notes.map((note) => (
-          <p key={note} className="text-meta text-text-2">
-            {note}
-          </p>
-        ))}
       </Card>
       <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {card(
