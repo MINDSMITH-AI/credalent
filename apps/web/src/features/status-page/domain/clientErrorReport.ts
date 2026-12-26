@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { DIGEST, ERROR_SURFACES, ROUTE_SEGMENTS } from './errorSurface.ts';
+import { DIGEST, ERROR_SURFACES } from './errorSurface.ts';
+import { ROUTE_SEGMENTS } from './routeTemplate.ts';
 
 // Apart from errorSurface.ts, which browser code imports: zod there was shipped to and run on every public page (AIV-P5-006).
 

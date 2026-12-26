@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { intlConfig } from '@credalent/i18n';
 import { clientErrorReport } from './clientErrorReport.ts';
-import { CRASH_STRINGS, errorDigest, ROUTE_SEGMENTS, routeTemplate } from './errorSurface.ts';
+import { CRASH_STRINGS, errorDigest } from './errorSurface.ts';
+import { ROUTE_SEGMENTS, routeTemplate } from './routeTemplate.ts';
 
 const ok = (route: string) => clientErrorReport.safeParse({ surface: 'site', route }).success;
 
