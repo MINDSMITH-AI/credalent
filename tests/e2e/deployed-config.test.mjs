@@ -56,7 +56,8 @@ test('a long run of addresses without a query is read in linear time', () => {
   const message = 'http://'.repeat(100_000);
   const started = performance.now();
   new HideSignInValues().onError({ message });
-  assert.ok(performance.now() - started < 5_000);
+  const elapsed = performance.now() - started;
+  assert.ok(elapsed < 5_000, `took ${Math.round(elapsed)} ms`);
 });
 
 /** Without colour codes and backslashes, so a coloured or escaped value is found too. */
@@ -69,8 +70,8 @@ const plain = (text) => stripVTControlCharacters(text.replaceAll('\\u001b', '\u0
 // URL query rule -> this test failed each time
 // SAFETY: mutation check: dropped the colour codes, the JSON-escaped form, the subtitle's query rule, the step params, then made the
 // subtitle rule match any "?" -> this test failed each time
-// SAFETY: mutation check: removed captureGitInfo from the config, then only its diff setting, then allowed only one colour parameter
-// -> this test failed each time
+// SAFETY: mutation check: removed captureGitInfo from the config, then only its diff setting (both in a depth-1 clone, as in CI),
+// then allowed only one colour parameter -> this test failed each time
 const typedNowhere = (colour) => {
   const email = 'recruiter@example.com';
   const password = 'Dummy+"(pass)/word$1';
@@ -110,7 +111,9 @@ for (const fails of [false, true])
   });`,
     );
     // As on a pull request in GitHub Actions, where Playwright would add the last commit and the diff to the report.
-    writeFileSync(join(dir, 'event.json'), JSON.stringify({ pull_request: { base: { sha: 'HEAD~1' } } }));
+    // The base is git's empty tree: a depth-1 clone, as in CI, has no parent commit to compare with.
+    const base = { sha: '4b825dc642cb6eb9a060e54bf8d69288fbee4904' };
+    writeFileSync(join(dir, 'event.json'), JSON.stringify({ pull_request: { base } }));
     const cli = join(import.meta.dirname, 'node_modules/@playwright/test/cli.js');
     const run = spawnSync(process.execPath, [cli, 'test', '-c', dir], {
       encoding: 'utf8',
