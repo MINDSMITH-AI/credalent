@@ -4,7 +4,8 @@ import { strToU8, zipSync } from 'fflate';
 export type Line = [x: number, y: number, text: string];
 /** A link annotation: its box in points from the bottom left, and where it points. */
 export type LinkAnnotation = [x0: number, y0: number, x1: number, y1: number, url: string];
-export type Page = { lines: Line[]; image?: boolean; links?: LinkAnnotation[] };
+/** `raw`: PDF drawing operators added after the lines, for text a fixture must hide. */
+export type Page = { lines: Line[]; image?: boolean; links?: LinkAnnotation[]; raw?: string };
 
 /** A tiny A4 PDF: Helvetica lines at points from the bottom left, and an optional one-pixel image. */
 export function pdf(pages: Page[]): Uint8Array {
@@ -12,10 +13,11 @@ export function pdf(pages: Page[]): Uint8Array {
   objects.push(
     '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Length 1 >>\nstream\nA\nendstream',
   );
-  const kids = pages.map(({ lines, image, links = [] }) => {
-    const text = lines
-      .map(([x, y, line]) => `BT /F1 10 Tf ${x} ${y} Td (${line.replace(/[\\()]/g, '\\$&')}) Tj ET`)
-      .join('\n');
+  const kids = pages.map(({ lines, image, links = [], raw }) => {
+    const text = [
+      ...lines.map(([x, y, line]) => `BT /F1 10 Tf ${x} ${y} Td (${line.replace(/[\\()]/g, '\\$&')}) Tj ET`),
+      ...(raw ? [raw] : []),
+    ].join('\n');
     const content = image ? `${text}\nq 100 0 0 100 300 300 cm /Im1 Do Q` : text;
     objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
     const annots = links.length

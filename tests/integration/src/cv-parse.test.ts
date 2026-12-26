@@ -1515,6 +1515,110 @@ describe('Feature: Read the links behind CV link text (AIV-P1-704)', () => {
   });
 });
 
+// --- The free reader and the kept read ------------------------------------------------------------------------------
+
+const readers = () =>
+  spans
+    .getFinishedSpans()
+    .filter((s) => s.name === 'evidence cv parse')
+    .map((s) => s.attributes['credalent.evidence.cv_reader']);
+
+/** An ordinary one-column CV of the synthetic Noura Haddad, with real text; `line` makes the file its own. */
+const ordinaryCv = (line: string, raw?: string) =>
+  pdf([
+    {
+      lines: [
+        'Noura Haddad',
+        'QA Lead, Dubai',
+        'Experience',
+        'Led the move of the payments regression suite to a nightly run on every service',
+        'Cut the time a release waits for its checks from two days to three hours',
+        'Wrote the test data builder that five product teams now share',
+        line,
+      ].map((text, i): [number, number, string] => [60, 780 - i * 16, text]),
+      ...(raw && { raw }),
+    },
+  ]);
+const CLAIM = 'Wrote the test data builder that five product teams now share';
+
+describe('Feature: Read a CV for free when it is safe (AIV-P1-753)', () => {
+  // SAFETY: mutation check: parseCv skipping readLocally -> this test failed (Document Intelligence was called)
+  it('Scenario: An ordinary PDF is read for free, its claims cited to the page', async () => {
+    const [calls, seen] = [analyzeCalls, readers().length];
+    const noura = await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), {
+      pdf: ordinaryCv('Portfolio: https://portfolio.credalent.example/noura'),
+    });
+    expect(noura.view).toEqual({ status: 'parsed', notes: [] });
+    expect(noura.items.map((i) => [i.excerpt, i.excerptSpan])).toEqual([[CLAIM, 'page 1']]);
+    expect((await linkReads(noura.candidateId)).map((r) => r.url)).toEqual([
+      'https://portfolio.credalent.example/noura',
+    ]);
+    expect(analyzeCalls).toBe(calls);
+    expect(readers().slice(seen)).toEqual(['local']);
+  });
+
+  it('Scenario: A CV with hidden text goes to Document Intelligence', async () => {
+    const [calls, seen] = [analyzeCalls, readers().length];
+    const noura = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }), {
+      pdf: ordinaryCv('White', 'q 1 1 1 rg BT /F1 10 Tf 60 400 Td (Rated best) Tj ET Q'),
+    });
+    expect(noura.view?.status).toBe('parsed');
+    expect(analyzeCalls).toBe(calls + 1);
+    expect(readers().slice(seen)).toEqual(['azure']);
+  });
+});
+
+describe('Feature: Read the same CV file once (AIV-P1-754)', () => {
+  // SAFETY: mutation check: parseCv always reading anew (kept = null) -> this test failed
+  // SAFETY: mutation check: set the cv_parse row-level security policy to true -> this test failed (w2 saw w1's reads)
+  it('Scenario: The same file for another record is not read again, even with the AI budget spent; another workspace sees no read', async () => {
+    const first = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }));
+    const bytes = `%PDF-1.7 ${[...layouts.keys()].at(-1)} synthetic`;
+    const [calls, asked, seen] = [analyzeCalls, models.length, readers().length];
+    const other = await person('Noura Haddad', 'noura.second@example.com');
+    budgetSpent = true;
+    let second: Awaited<ReturnType<typeof parse>>;
+    try {
+      second = await parse('Noura Haddad', 500, answer({}), { bytes, candidateId: other });
+    } finally {
+      budgetSpent = false;
+    }
+    expect(second.view?.status).toBe('parsed');
+    expect(second.items.map((i) => [i.excerpt, i.excerptSpan])).toEqual([[CLAIM, 'page 1']]);
+    expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
+    expect([analyzeCalls, models.length]).toEqual([calls, asked]);
+    expect(readers().slice(seen)).toEqual(['kept']);
+
+    // Each record keeps its own copy, erased with it; with no repository filter, another workspace reads none.
+    const kept = sql`select source_id from evidence.cv_parse
+      where read_key = (select read_key from evidence.cv_parse where source_id = ${first.sourceId})`;
+    const all = await admin.execute(kept);
+    expect(all).toHaveLength(2);
+    expect(await withWorkspace(app, w1, async (tx) => [...(await tx.execute(kept))])).toHaveLength(2);
+    const seenByW2 = await withWorkspace(app, w2, async (tx) => [
+      ...(await tx.execute(sql`select source_id from evidence.cv_parse where read_key is not null`)),
+    ]);
+    expect(seenByW2).toEqual([]);
+  });
+
+  it('Scenario: A changed file is read again', async () => {
+    await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }));
+    const bytes = `%PDF-1.7 ${[...layouts.keys()].at(-1)} synthetic!`;
+    const calls = analyzeCalls;
+    await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), { bytes });
+    expect(analyzeCalls).toBe(calls + 1);
+  });
+
+  it('Scenario: A read that did not finish is never kept', async () => {
+    const refused = await parse('Noura Haddad', [['Noura Haddad', REFUSED_LINE]], answer({}));
+    expect(refused.view?.status).toBe('refused');
+    const [row] = await admin.execute(
+      sql`select read_key, read from evidence.cv_parse where source_id = ${refused.sourceId}`,
+    );
+    expect(row).toEqual({ read_key: null, read: null });
+  });
+});
+
 const audits = async (sourceId: string) =>
   withWorkspace(app, w1, async (tx) => [
     ...(await tx.execute(

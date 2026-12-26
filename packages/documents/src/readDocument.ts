@@ -5,11 +5,12 @@
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8, unzipSync } from 'fflate';
 import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
+import { hasColumns } from './columns.ts';
 
 /** One run of text on a PDF page, in points from the page's top left. */
 export type TextBox = { x0: number; x1: number; y0: number; y1: number; text: string };
 
-export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number };
+export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number; columns: boolean };
 
 export type DocumentExtraction = {
   kind: 'pdf' | 'docx';
@@ -27,6 +28,8 @@ export type DocumentExtraction = {
   textBoxText: string;
   /** Header and footer text. */
   marginText: string;
+  /** Some text a reader may not see: white, transparent, invisible, painted over in white, under 4 pt or turned. Off-page text is never read. */
+  hiddenText: boolean;
 };
 
 /** Not a PDF or Word file we can read, or one too large to read safely. Says nothing about the content. */
@@ -46,6 +49,11 @@ const MAX_PAGES = 10;
 const MAX_ITEMS_PER_PAGE = 2_000;
 const MAX_UNZIPPED_BYTES = 5 * 1024 * 1024;
 const MAX_TEXT_CHARACTERS = 100_000;
+
+/** Text shorter than 4 pt is not meant to be read. */
+const MIN_TEXT_POINTS = 4;
+/** How far each colour channel may be from 255 and still pass for the white of the page. */
+const NEAR_WHITE = 48;
 
 type Item = { str: string; transform: number[]; width: number; height: number };
 
@@ -73,6 +81,40 @@ function boxesOf(items: Item[], toPage: (x: number, y: number) => number[]): Tex
   return boxes;
 }
 
+const nearWhite = (hex: unknown) =>
+  typeof hex === 'string' && [1, 3, 5].every((i) => 255 - parseInt(hex.slice(i, i + 2), 16) < NEAR_WHITE);
+
+/** True when the page draws text in white, transparent or invisible, or paints white over text already drawn. */
+// shortcut: text in the colour of a band behind it, or under an image or a coloured shape, is not noticed; compare each
+// text run with what is painted around it if a CV hides text that way.
+function drawsHiddenText(OPS: Record<string, number>, fnArray: number[], argsArray: unknown[]): boolean {
+  const fills = new Set([OPS['fill'], OPS['eoFill'], OPS['fillStroke'], OPS['eoFillStroke']]);
+  const saves = new Set([OPS['save'], OPS['paintFormXObjectBegin'], OPS['beginGroup']]);
+  const restores = new Set([OPS['restore'], OPS['paintFormXObjectEnd'], OPS['endGroup']]);
+  const shows = new Set([OPS['showText'], OPS['showSpacedText']]);
+  let state = { white: false, faint: false, mode: 0 };
+  const stack: (typeof state)[] = [];
+  let drawn = false;
+  for (const [i, fn] of fnArray.entries()) {
+    const args = argsArray[i] as unknown[] | null;
+    if (saves.has(fn)) stack.push(state);
+    else if (restores.has(fn)) state = stack.pop() ?? state;
+    else if (fn === OPS['setFillRGBColor']) state = { ...state, white: nearWhite(args?.[0]) };
+    // A pattern or no colour at all: what it looks like is not known here, so it counts as unseen.
+    else if (fn === OPS['setFillColorN'] || fn === OPS['setFillTransparent']) state = { ...state, white: true };
+    else if (fn === OPS['setTextRenderingMode']) state = { ...state, mode: Number(args?.[0]) };
+    else if (fn === OPS['setGState']) {
+      const alpha = (args?.[0] as [string, unknown][] | undefined)?.find(([key]) => key === 'ca');
+      if (alpha) state = { ...state, faint: Number(alpha[1]) < 0.5 };
+    } else if (shows.has(fn)) {
+      // The odd modes do not fill the glyphs: outlined, invisible or clipping only.
+      if (state.white || state.faint || state.mode % 2 === 1) return true;
+      drawn = true;
+    } else if (drawn && fn === OPS['constructPath'] && state.white && fills.has(Number(args?.[0]))) return true;
+  }
+  return false;
+}
+
 async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
   const { OPS } = await getResolvedPDFJS();
   const paint = new Set<number>([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject]);
@@ -81,18 +123,27 @@ async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
   try {
     const pages: PageLayout[] = [];
     let truncated = pdf.numPages > MAX_PAGES;
+    let hiddenText = false;
     for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n += 1) {
       const page = await pdf.getPage(n);
       const view = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
       const items = content.items.filter((item) => 'str' in item);
       truncated ||= items.length > MAX_ITEMS_PER_PAGE;
-      const { fnArray } = await page.getOperatorList();
+      const { fnArray, argsArray } = await page.getOperatorList();
+      const { width, height } = view;
+      const boxes = boxesOf(items.slice(0, MAX_ITEMS_PER_PAGE), (x, y) => view.convertToViewportPoint(x, y));
+      hiddenText ||=
+        drawsHiddenText(OPS, fnArray, argsArray) ||
+        items.some(
+          ({ str, height: size, transform: [, b, c] }) => str.trim() && (size < MIN_TEXT_POINTS || b !== 0 || c !== 0),
+        );
       pages.push({
-        width: view.width,
-        height: view.height,
-        boxes: boxesOf(items.slice(0, MAX_ITEMS_PER_PAGE), (x, y) => view.convertToViewportPoint(x, y)),
+        width,
+        height,
+        boxes,
         images: fnArray.filter((fn) => paint.has(fn)).length,
+        columns: hasColumns({ width, height, boxes }),
       });
     }
     return {
@@ -106,6 +157,7 @@ async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
       tables: 0,
       textBoxText: '',
       marginText: '',
+      hiddenText,
     };
   } finally {
     await pdf.loadingTask.destroy();
@@ -122,7 +174,7 @@ const xml = new XMLParser({
   maxNestedTags: 500,
 });
 
-type Found = { tables: number; images: number; columns: number; textBoxText: string };
+type Found = { tables: number; images: number; columns: number; textBoxText: string; hiddenText: boolean };
 
 /** A Word XML tree as plain text, one line a paragraph and a table row's cells joined by " | ". */
 function textOf(nodes: Node[], found: Found): string {
@@ -142,6 +194,14 @@ function textOf(nodes: Node[], found: Found): string {
       out += `${cells.filter(Boolean).join(' | ')}\n`;
     } else {
       if (tag === 'w:tbl') found.tables += 1;
+      // As drawsHiddenText, from the run's own properties. shortcut: a style that hides text (w:rStyle) is not followed.
+      const value = (node[':@'] as Record<string, string> | undefined)?.['@_w:val'] ?? '';
+      if (
+        tag === 'w:vanish' ||
+        (tag === 'w:color' && nearWhite(`#${value}`)) ||
+        (tag === 'w:sz' && Number(value) < 2 * MIN_TEXT_POINTS)
+      )
+        found.hiddenText = true;
       if (tag === 'pic:pic' || tag === 'v:imagedata') found.images += 1;
       if (tag === 'w:cols') {
         const attributes = node[':@'] as Record<string, string> | undefined;
@@ -168,7 +228,7 @@ function readDocx(bytes: Uint8Array): DocumentExtraction {
     },
   });
   if (!files['word/document.xml']) throw new DocumentUnreadable();
-  const found: Found = { tables: 0, images: 0, columns: 1, textBoxText: '' };
+  const found: Found = { tables: 0, images: 0, columns: 1, textBoxText: '', hiddenText: false };
   const read = (name: string) => {
     const source = strFromU8(files[name] ?? new Uint8Array());
     // Word writes no DTD; one could define entities that expand without end.
@@ -193,6 +253,7 @@ function readDocx(bytes: Uint8Array): DocumentExtraction {
     tables: body.tables,
     textBoxText: body.textBoxText,
     marginText,
+    hiddenText: found.hiddenText,
   };
 }
 

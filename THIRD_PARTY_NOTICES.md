@@ -88,7 +88,7 @@ SOFTWARE.
 
 - Source: the checks, heading synonyms, text normalisation and extraction rules of Resume-Matcher's
   `apps/backend/app/services/ats_parse/` (`checks.py`, `headings.py`, `normalize.py`, `extract.py`).
-- Used in: `modules/candidate-accounts/src/domain/cv-check/checks.ts`,
+- Used in: `modules/candidate-accounts/src/domain/cv-check/checks.ts`, `packages/documents/src/columns.ts`,
   `modules/candidate-accounts/src/domain/cv-check/headings.ts` and
   `packages/documents/src/readDocument.ts` (the free CV check, AIV-P3-010, and Add a job, AIV-P1-670).
 - Modified: rewritten in TypeScript over unpdf, fflate and fast-xml-parser; thresholds kept; results carry ids, statuses,

@@ -101,6 +101,7 @@ import { createDocumentIntelligence, type DocumentIntelligenceConfig } from './i
 import { documentReadStore } from './infrastructure/documentReadStore.ts';
 import { createGitHub, type GitHubConfig } from './infrastructure/github.ts';
 import { createLinkFetcher } from './infrastructure/linkFetch.ts';
+import { readLocally } from './infrastructure/localLayout.ts';
 import { linkReadStore } from './infrastructure/linkReadStore.ts';
 import { profileExpansionStore } from './infrastructure/profileExpansionStore.ts';
 import { hasMappingRun, mappingStore } from './infrastructure/mappingStore.ts';
@@ -1783,6 +1784,8 @@ export function createFileReadHandlers(config: {
         readQueues(now).profile(tx, workspaceId, input),
       ),
     documentIntelligence: createDocumentIntelligence(config.documentIntelligence),
+    readLocally,
+    sha256: (data) => createHash('sha256').update(data).digest('hex'),
     readLinks: readDocumentLinks,
     // Every stored CV claim is a slice of the CV text at its citation's offsets, so no placeholder reaches a recruiter.
     extract: async (workspaceId, _candidateId, sourceId, text, names, applicant) =>
