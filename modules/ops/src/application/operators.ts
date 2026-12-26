@@ -1,5 +1,8 @@
 import type { NewPlatformEntry } from '@credalent/audit';
+import type { Tx } from '@credalent/db/client';
+import type { OperatorInvitation } from '../domain/invitations.ts';
 import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, teamRole, type Operator } from '../domain/operators.ts';
+import { isConfiguredOwner } from '../domain/teamRules.ts';
 import { operatorMay, type OperatorAction, type OperatorRole } from '../domain/permissions.ts';
 
 /** The operator table and the platform audit write, in one transaction. */
@@ -19,6 +22,26 @@ export type OperatorStore = {
   remove(id: string): Promise<void>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
+  /** The transaction itself, for what must commit with a team change: its email, a second person's agreement, a hand-over. */
+  tx: Tx;
+  /** The person's row by identity user id, locked `for share` until commit: their role cannot change under the check. */
+  byUserId(userId: string): Promise<Operator | null>;
+  /** When the row was made: the day the person joined. */
+  joinedAt(id: string): Promise<Date | null>;
+  /** Null when the address already holds a pending invitation (the unique index). */
+  insertInvitation(
+    invitation: Pick<OperatorInvitation, 'email' | 'role' | 'lastDay' | 'invitedBy' | 'createdAt' | 'expiresAt'> & {
+      tokenHash: string;
+    },
+  ): Promise<OperatorInvitation | null>;
+  /** One invitation, locked for the change, by id or by its link's hash. */
+  invitation(by: { id: string } | { tokenHash: string } | { pendingEmail: string }): Promise<OperatorInvitation | null>;
+  /** Invitations neither accepted nor taken back, oldest first; expired ones included. */
+  pendingInvitations(): Promise<OperatorInvitation[]>;
+  /** Marks a pending invitation accepted or taken back. False when it was no longer pending. */
+  closeInvitation(id: string, as: 'acceptedAt' | 'revokedAt', at: Date): Promise<boolean>;
+  /** A new link for a pending invitation: the old hash is replaced, so the old link opens nothing. False when not pending. */
+  replaceInvitationLink(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
 };
 
 export type OperatorPorts = {
@@ -26,7 +49,18 @@ export type OperatorPorts = {
   /** PLATFORM_OPERATOR_EMAILS, lower-case: the first owners and the way back in. Empty: nobody is an operator. */
   configuredOwners(): ReadonlySet<string>;
   now(): Date;
+  /**
+   * The open work a person holds (support requests, AIV-P2-203), in the removal's transaction: moves it to `toUserId`
+   * when one is named and answers how many the person held. Without it there is no work to hand over.
+   */
+  handOver?(tx: Tx, input: { actorId: string; fromUserId: string; toUserId: string | null }): Promise<number>;
 };
+
+/**
+ * Runs on the locked row before a change is written, in its transaction: the team rules for the person who acts, and
+ * what must commit with the change. Throws to refuse it.
+ */
+export type Allowed = (target: Operator) => Promise<void>;
 
 /** The operator's id comes from the session, never the form. */
 export type AddOperatorInput = { actorId: string; email: string; role: OperatorRole; lastDay: string | null };
@@ -66,14 +100,16 @@ const member = (row: Omit<Operator, 'fromConfig'>, isConfigured: boolean): TeamM
 
 export function operatorUseCases({ inTransaction, configuredOwners, now }: OperatorPorts) {
   /**
-   * The row to change, locked; never an Owner named in configuration (ADR-029 point 2). The Owner rows are locked
+   * The row to change, locked, once `allowed` (the team rules, with who acts) lets it be changed; a write with no actor
+   * (the seed, a test) still never changes an Owner named in configuration (ADR-029 point 2). The Owner rows are locked
    * first, in one order, so two changes that each would leave one Owner wait for each other and the second sees the first.
    */
-  const changeable = async (store: OperatorStore, operatorId: string) => {
+  const changeable = async (store: OperatorStore, operatorId: string, allowed?: Allowed) => {
     const ownerRows = await store.lockOwners();
     const target = await store.byId(operatorId);
     if (!target) throw new OperatorError('not_found');
-    if (configuredOwners().has(target.email) || target.fromConfig) throw new OperatorError('configured_owner');
+    if (allowed) await allowed(target);
+    else if (isConfiguredOwner(target, configuredOwners())) throw new OperatorError('configured_owner');
     /** Refuses a change that takes the target out of the active Owners when fewer than two would be left. */
     const keepTwoOwners = () => {
       const owners = new Set(configuredOwners());
@@ -87,6 +123,60 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
   const roleNow = (email: string, row: Operator | null): OperatorRole | null => {
     if (configuredOwners().has(email)) return 'owner';
     return row && teamRole(row, configuredOwners(), now());
+  };
+
+  const within = {
+    async add(store: OperatorStore, { actorId, email, role, lastDay }: AddOperatorInput): Promise<string> {
+      if (role === 'owner' && lastDay !== null) throw new OperatorError('owner_no_last_day');
+      let id = await store.insert({ email, role, lastDay, fromConfig: false });
+      if (!id) {
+        // The left-over row of an Owner since taken off the configured list is theirs to be added again on.
+        const old = await store.byEmail(email);
+        if (!old?.fromConfig || configuredOwners().has(email)) throw new OperatorError('already_on_team');
+        await store.update(old.id, { role, lastDay, paused: false, fromConfig: false });
+        id = old.id;
+      }
+      await store.recordPlatform({
+        actorId,
+        action: 'operator.added',
+        subject: { type: 'operator', id },
+        after: values({ role, paused: false, lastDay }),
+      });
+      return id;
+    },
+
+    async change(
+      store: OperatorStore,
+      { actorId, operatorId, ...fields }: ChangeOperatorInput,
+      allowed?: Allowed,
+    ): Promise<void> {
+      const { target: before, keepTwoOwners } = await changeable(store, operatorId, allowed);
+      const after = { ...before, ...fields };
+      if (after.role === before.role && after.paused === before.paused && after.lastDay === before.lastDay)
+        throw new OperatorError('unchanged');
+      if (after.role === 'owner' && after.lastDay !== null) throw new OperatorError('owner_no_last_day');
+      if (isActiveOwner(before) && !isActiveOwner(after)) keepTwoOwners();
+      await store.update(operatorId, { role: after.role, paused: after.paused, lastDay: after.lastDay });
+      await store.recordPlatform({
+        actorId,
+        action: 'operator.changed',
+        subject: { type: 'operator', id: operatorId },
+        before: values(before),
+        after: values(after),
+      });
+    },
+
+    async remove(store: OperatorStore, { actorId, operatorId }: RemoveOperatorInput, allowed?: Allowed): Promise<void> {
+      const { target: before, keepTwoOwners } = await changeable(store, operatorId, allowed);
+      if (isActiveOwner(before)) keepTwoOwners();
+      await store.remove(operatorId);
+      await store.recordPlatform({
+        actorId,
+        action: 'operator.removed',
+        subject: { type: 'operator', id: operatorId },
+        before: values(before),
+      });
+    },
   };
 
   return {
@@ -145,58 +235,10 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
       });
     },
 
-    async add({ actorId, email, role, lastDay }: AddOperatorInput): Promise<string> {
-      if (role === 'owner' && lastDay !== null) throw new OperatorError('owner_no_last_day');
-      return inTransaction(async (store) => {
-        let id = await store.insert({ email, role, lastDay, fromConfig: false });
-        if (!id) {
-          // The left-over row of an Owner since taken off the configured list is theirs to be added again on.
-          const old = await store.byEmail(email);
-          if (!old?.fromConfig || configuredOwners().has(email)) throw new OperatorError('already_on_team');
-          await store.update(old.id, { role, lastDay, paused: false, fromConfig: false });
-          id = old.id;
-        }
-        await store.recordPlatform({
-          actorId,
-          action: 'operator.added',
-          subject: { type: 'operator', id },
-          after: values({ role, paused: false, lastDay }),
-        });
-        return id;
-      });
-    },
-
-    async change({ actorId, operatorId, ...fields }: ChangeOperatorInput): Promise<void> {
-      await inTransaction(async (store) => {
-        const { target: before, keepTwoOwners } = await changeable(store, operatorId);
-        const after = { ...before, ...fields };
-        if (after.role === before.role && after.paused === before.paused && after.lastDay === before.lastDay)
-          throw new OperatorError('unchanged');
-        if (after.role === 'owner' && after.lastDay !== null) throw new OperatorError('owner_no_last_day');
-        if (isActiveOwner(before) && !isActiveOwner(after)) keepTwoOwners();
-        await store.update(operatorId, { role: after.role, paused: after.paused, lastDay: after.lastDay });
-        await store.recordPlatform({
-          actorId,
-          action: 'operator.changed',
-          subject: { type: 'operator', id: operatorId },
-          before: values(before),
-          after: values(after),
-        });
-      });
-    },
-
-    async remove({ actorId, operatorId }: RemoveOperatorInput): Promise<void> {
-      await inTransaction(async (store) => {
-        const { target: before, keepTwoOwners } = await changeable(store, operatorId);
-        if (isActiveOwner(before)) keepTwoOwners();
-        await store.remove(operatorId);
-        await store.recordPlatform({
-          actorId,
-          action: 'operator.removed',
-          subject: { type: 'operator', id: operatorId },
-          before: values(before),
-        });
-      });
-    },
+    add: (input: AddOperatorInput): Promise<string> => inTransaction((store) => within.add(store, input)),
+    change: (input: ChangeOperatorInput): Promise<void> => inTransaction((store) => within.change(store, input)),
+    remove: (input: RemoveOperatorInput): Promise<void> => inTransaction((store) => within.remove(store, input)),
+    /** The same three writes on a transaction the caller holds (application/team.ts): one copy of each. */
+    within,
   };
 }

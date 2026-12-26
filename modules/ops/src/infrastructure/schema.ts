@@ -116,6 +116,42 @@ export const companySource = ops.table(
   (t) => [check('company_source_check', sql`${t.source} in ${oneOf(SOURCES)}`)],
 );
 
+// An invitation to the operator team (AIV-P2-202): one email, one role, an optional last day. Platform data with no
+// workspace (tenancy.test.ts GLOBAL_TABLES). It holds an employee's email, never a candidate's or a customer's, and only
+// the SHA-256 of its single-use link, so a database read never yields a working link.
+export const operatorInvitation = ops.table(
+  'operator_invitation',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    email: text().notNull(),
+    role: text({ enum: OPERATOR_ROLES }).notNull(),
+    lastDay: date('last_day', { mode: 'string' }),
+    // The inviter's identity user id (opaque).
+    invitedBy: uuid('invited_by').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    // Created or last sent + 7 days, from the injected clock.
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    // "Take back", or closed by a new invitation to the same address after it expired.
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('operator_invitation_email_lower', sql`${t.email} = lower(${t.email})`),
+    // Must list exactly OPERATOR_ROLES (domain/permissions.ts); changing it needs a new migration.
+    check(
+      'operator_invitation_role_check',
+      sql`${t.role} in ('owner', 'admin', 'sales', 'marketing', 'support', 'quality', 'view_only')`,
+    ),
+    check('operator_invitation_owner_no_last_day', sql`${t.role} <> 'owner' or ${t.lastDay} is null`),
+    check('operator_invitation_closed_once', sql`${t.acceptedAt} is null or ${t.revokedAt} is null`),
+    // One open invitation per address: confirming twice, or two people inviting at once, makes one.
+    uniqueIndex('operator_invitation_open_idx')
+      .on(t.email)
+      .where(sql`${t.acceptedAt} is null and ${t.revokedAt} is null`),
+  ],
+);
+
 // A second person's OK (AIV-P2-200, ADR-029 point 8): one operator asks for an action they may not do alone, another
 // agrees or refuses. Platform data with no workspace (tenancy.test.ts GLOBAL_TABLES). `input` is what agreeing applies:
 // opaque ids, enum values, numbers, the asker's reason and master data text; never a candidate's or a member's data.

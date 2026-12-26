@@ -43,6 +43,22 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   await nav.getByRole('link', { name: 'Team' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
   await expect(page.getByRole('table', { name: 'The platform team' })).toContainText('pia.platform (you)');
+  // AIV-P2-202, one step: invite a person and see the row. Sending is on here, so the email is queued in the same
+  // transaction and no link is shown; who may invite whom and the link's rules are tests/integration/src/ops-team.test.ts.
+  await page.getByRole('link', { name: 'Add people' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add people to your team' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Work email' }).fill('zain.invited@example.com');
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await page
+    .getByRole('dialog', { name: 'Invite 1 person as Sales?' })
+    .getByRole('button', { name: 'Send invitation' })
+    .click();
+  await expect(page.getByRole('status')).toContainText('1 invitation sent.');
+  await page.getByRole('link', { name: 'Back to the team' }).click();
+  const invited = page.getByRole('row', { name: /zain\.invited@example\.com/ });
+  await expect(invited).toContainText('Invited by pia.platform');
+  await expect(invited).toContainText('Sales');
+  await expect(invited).toContainText('Not joined yet');
   expect(
     urls
       .filter((url) => new URL(url).origin !== TENANT_ORIGIN)

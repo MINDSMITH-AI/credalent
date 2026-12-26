@@ -93,6 +93,19 @@ Every operator can do everything and is added by editing a secret. A company has
 
 Answers 1 to 4 are the owner's own assumptions; 5 to 8 are the answers proposed in AIV-P2-197, adopted when he ordered the epic built.
 
+## Settled while building the operator team's screens (AIV-P2-202, AIV-P2-203, 27 Dec 2026)
+
+Each follows from the points above; the owner can change any of them.
+
+1. **What "making or removing an Owner" covers (point 6, marked "2"):** an Owner invitation, a role change to Owner, a role change from Owner, and removing an Owner. Pausing, resuming and signing out an Owner, and sending an agreed Owner invitation again or taking it back, an Owner does alone: each is undone in one step, gives nobody new access, the two-owner rule still holds, and each is audited. An Admin does none of them to an Owner.
+2. **Signing out is not changing.** "Sign out everywhere" may be used on oneself and on an Owner named in configuration (by an Owner): it ends sessions and takes no access away.
+3. **An invitation** is one single-use link per address, stored as its SHA-256 only, valid 7 days from when it was made or last sent. It is accepted by a session whose verified email is the invited one and whose sign-in proved a second factor (point 5); a Google sign-in counts as it does for the console (ADR-012 point 10). The accept page says only the role, and only while the link is open; another address, a used, expired or taken-back link all read "This invitation is no longer valid."
+4. **Who acts is read from the team, not from the caller.** Every team change reads the acting person's role from their own `ops.operator` row under a lock, in the change's transaction, and applies the team rules there (`modules/ops/src/domain/teamRules.ts`, the only copy). The web layer still checks `platformOperator('<action>')` first.
+5. **A request for a second person holds who it is about:** the invited addresses, or the person's team row id. They are employees' own, kept in `ops.approval_request.input` with the rest of the request, shown only to roles that may make an Owner, and never repeated in an audit entry (point 8).
+6. **Removing someone hands over their open support requests** to a person who answers support now, in the removal's transaction; with open requests and nobody chosen, the removal is refused. The shared saved answers belong to nobody and need no hand-over. A person moved off Support by a role change keeps the requests they hold until someone passes them on (A-TeamPerson's "Her open requests stay with her" is not promised on the page, because she can no longer answer them).
+7. **The role's "can" lists** on the add-people form and a person's page are generated from the permission map; an action that no page or server action checks yet (today: setting up a workspace for a customer, a message to more than 500 people, more places for a company, changing a company's owner) is left out until it is built.
+8. **A last day is set when a person is invited;** it is not edited from their page yet.
+
 ## Consequences
 
 - A new operator role cannot be built from the console; adding one is a code change to the permission map and this table.

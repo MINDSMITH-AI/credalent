@@ -76,6 +76,8 @@ const routes: Entry[] = [
   at('/app/help/[requestId]', 'recruiter', `/app/help/${NONE}`),
   at('/invite', 'public', '/invite'),
   at('/invite/welcome', 'recruiter', '/invite/welcome'),
+  // An operator invitation (AIV-P2-202): with no token it reads "no longer valid".
+  at('/invite/team', 'public', '/invite/team'),
   at('/candidates', 'public', '/candidates'),
   at('/jobs', 'public', '/jobs'),
   at('/jobs/[slug]', 'public', (i) => `/jobs/${i.slug}`),
@@ -161,6 +163,7 @@ const routes: Entry[] = [
   at('/ops/quality', 'operator', '/ops/quality'),
   at('/ops/team', 'operator', '/ops/team'),
   at('/ops/team/roles', 'operator', '/ops/team/roles'),
+  at('/ops/team/new', 'operator', '/ops/team/new'),
 ];
 
 /** The routes screens.md names: every backticked path, without its query. A prose path may write the job id as <id>: the same route. Prose paths (files, packages) do not start with "/app" etc. */

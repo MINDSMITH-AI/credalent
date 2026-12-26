@@ -69,3 +69,9 @@ export const firstSteps = (mayOpenNotifications: boolean, jobsHref: string = '/a
 /** "Hana" of "Hana Nasser"; null when the only name known is an email, which is never shown as a name. */
 export const firstName = (name: string | null): string | null =>
   !name || name.includes('@') ? null : (name.trim().split(/\s+/)[0] ?? null) || null;
+
+/** The accept page of an invitation to Credalent's own operator team (AIV-P2-202): the token travels in its query string. */
+export const TEAM_INVITE = '/invite/team';
+
+/** Why joining the operator team did not happen: the link, the second step at sign-in, or a failure to try again. */
+export type JoinTeamState = { error: 'invalid' | 'secondFactor' | 'failed' | null };

@@ -48,6 +48,15 @@ const MESSAGES = {
   owner_no_last_day: 'An owner has no last day.',
   two_owners: 'There must always be two owners.',
   unchanged: 'Nothing would change.',
+  role_refused: 'Your role may not change the team.',
+  self: 'Nobody changes their own role, pauses or removes themselves.',
+  owner_only: 'Only an owner acts on an owner.',
+  second_person: 'A second person must agree to this.',
+  invitation_invalid: 'This invitation is no longer valid.',
+  invitation_email: 'This invitation was sent to another email address.',
+  second_factor: 'Joining the team needs two-step sign-in.',
+  hand_over_first: 'First hand over the work this person holds.',
+  receiver_gone: 'The person chosen to take the work can no longer take it.',
 } as const;
 
 export type OperatorErrorCode = keyof typeof MESSAGES;

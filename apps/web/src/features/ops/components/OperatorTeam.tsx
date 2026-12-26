@@ -1,17 +1,38 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Avatar, Card, Chip, DataTable, FilterTabs, Pager, type DataTableColumn } from '@credalent/ui';
+import {
+  Avatar,
+  Button,
+  buttonClassName,
+  Card,
+  Chip,
+  DataTable,
+  FilterTabs,
+  Pager,
+  PreviewConfirmCard,
+  SuccessBanner,
+  type DataTableColumn,
+} from '@credalent/ui';
 import { CirclePause, ShieldAlert, ShieldCheck } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { dayWord, TEAM_FILTERS, TEAM_PAGE_SIZE, type TeamRow, type TeamView } from '../domain/team.ts';
+import { CopyLinkRow } from './TeamParts.tsx';
 
 /*
- * The operator team, from docs/01-design/artboards/A-Team.dc.html (9.1, AIV-P2-201). Deviations:
- * - No "Add people" button, no "Open" on a row, and no invited row with "Send again" and "Take back": AIV-P2-202 and
- *   AIV-P2-203 build them. "Invited" is a filter that holds nobody yet ("Nobody is waiting to join.").
+ * The operator team, from docs/01-design/artboards/A-Team.dc.html (9.1, AIV-P2-201; "Add people", "Open" and the
+ * invited rows with "Send again" and "Take back": AIV-P2-202, AIV-P2-203). Deviations:
+ * - An invited row says "Invited by Pia Platform" where a name would be, with the address in the Email column, not the
+ *   address as the name with "Invited by Lina" under it: every row is one line (AGENTS.md 4). The inviter's whole
+ *   name is shown, as the ticket's Gherkin words it.
+ * - "Take back" is confirmed in the shared preview card first: it ends a link a person may be about to use. Where no
+ *   email is sent (OUTBOUND off), "Send again" reads "New link" and the new link is shown once to copy.
+ * - An invitation whose 7 days have passed says so ("Link expired") in place of "Not joined yet".
+ * - A configured Owner who has not signed in yet has no "Open": they have no team row, and an address never carries an
+ *   email.
+ * - No "Find a person" search: the list is 10 rows a page with its filters, and the team is small.
  * - No banner "Tom B has not set up two-step sign-in. He loses access on 29 December" and no "Remind him": the app cannot
  *   see whether a second factor is set up, and there is no grace period (ADR-029 point 5). The column says when one was
  *   last used on a console sign-in, or "Not used yet", in place of the artboard's "On" and "Not set up".
@@ -24,8 +45,8 @@ import { dayWord, TEAM_FILTERS, TEAM_PAGE_SIZE, type TeamRow, type TeamView } fr
  *   (ADR-030), never a CV or a score, so the sentence would promise what no role gets. The Roles page says it.
  */
 
-type Row = TeamRow & { now: Date };
-type ColumnId = 'person' | 'email' | 'role' | 'twoStep' | 'lastActive';
+type Row = TeamRow & { now: Date; actions: ReactNode };
+type ColumnId = 'person' | 'email' | 'role' | 'twoStep' | 'lastActive' | 'actions';
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
@@ -34,6 +55,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
   { id: 'role', nowrap: true, cell: (row) => <RoleCell row={row} /> },
   { id: 'twoStep', nowrap: true, cell: (row) => <TwoStepCell row={row} /> },
   { id: 'lastActive', nowrap: true, cell: (row) => <LastActiveCell row={row} /> },
+  { id: 'actions', actions: true, cell: (row) => row.actions },
 ];
 
 /** "People" and "Roles": two pages of one section, so links, with the current one marked. */
@@ -70,8 +92,26 @@ export function OperatorTeam({
   const t = useTranslations('ops.team');
   const tp = useTranslations('pager');
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const done = view?.done;
   return (
     <div className="flex flex-col gap-4">
+      {view && (
+        <SuccessBanner>
+          {done?.what === 'sent' && t('invited.sentAgain', { email: done.email })}
+          {done?.what === 'taken_back' && t('invited.takenBack', { email: done.email })}
+          {done?.what === 'link' && (
+            <span className="flex min-w-0 flex-1 flex-col gap-2">
+              {t('invited.newLink', { email: done.email })}
+              <CopyLinkRow label={t('invited.linkFor', { email: done.email })} link={done.link} onCopy={view.onCopy} />
+            </span>
+          )}
+        </SuccessBanner>
+      )}
+      {(done?.what === 'gone' || done?.what === 'failed') && (
+        <p role="alert" className="text-body text-err-text">
+          {t(`invited.${done.what}`, { email: done.email })}
+        </p>
+      )}
       {view && (
         <FilterTabs
           label={t('filterLabel')}
@@ -83,7 +123,9 @@ export function OperatorTeam({
       <DataTable
         caption={t('caption')}
         columns={columns}
-        rows={view ? view.rows.map((row) => ({ ...row, now: view.now })) : []}
+        rows={
+          view ? view.rows.map((row) => ({ ...row, now: view.now, actions: <RowActions row={row} view={view} /> })) : []
+        }
         getRowId={(row) => row.key}
         emptyMessage={view?.filter === 'invited' ? t('emptyInvited') : t('empty')}
         {...(state && 'loading' in state && { loading: true, loadingLabel: t('loading') })}
@@ -108,7 +150,62 @@ export function OperatorTeam({
           )
         }
       />
+      {view && (
+        <PreviewConfirmCard
+          title={view.takingBack ? t('invited.takeBackTitle', { email: view.takingBack.email }) : ''}
+          open={view.takingBack !== null}
+          onOpenChange={(next) => !next && view.onTakeBack(null)}
+          closeLabel={t('close')}
+          confirmLabel={t('invited.takeBack')}
+          pendingLabel={t('saving')}
+          cancelLabel={t('cancel')}
+          errorMessage={t('invited.failed', { email: view.takingBack?.email ?? '' })}
+          consequence={t('invited.takeBackConsequence')}
+          onConfirm={view.onConfirmTakeBack}
+          onCancel={noop}
+        />
+      )}
     </div>
+  );
+}
+
+const noop = () => {};
+
+/** "Open" on a person; "Send again" and "Take back" on an invitation. */
+function RowActions({ row, view }: { row: TeamRow; view: TeamView }) {
+  const t = useTranslations('ops.team');
+  if (row.invited)
+    return (
+      <span className="flex justify-end gap-2">
+        <Button
+          size="compact"
+          disabled={view.pending === row.key}
+          aria-label={t(view.emails ? 'invited.sendAgainTo' : 'invited.newLinkFor', { email: row.email })}
+          onClick={() => view.onSendAgain(row)}
+        >
+          {t(view.emails ? 'invited.sendAgain' : 'invited.newLinkButton')}
+        </Button>
+        <Button
+          size="compact"
+          variant="ghost"
+          disabled={view.pending === row.key}
+          aria-label={t('invited.takeBackFrom', { email: row.email })}
+          onClick={() => view.onTakeBack(row)}
+        >
+          {t('invited.takeBack')}
+        </Button>
+      </span>
+    );
+  return (
+    row.openId && (
+      <Link
+        href={`/ops/team/${row.openId}` as Route}
+        aria-label={t('openPerson', { name: row.name ?? row.email })}
+        className={buttonClassName('secondary', 'compact')}
+      >
+        {t('open')}
+      </Link>
+    )
   );
 }
 
@@ -128,6 +225,13 @@ export function TeamNotes() {
 
 function PersonCell({ row }: { row: Row }) {
   const t = useTranslations('ops.team');
+  if (row.invited)
+    return (
+      <span className="flex items-center gap-3 text-text-2">
+        <Avatar name={row.email} />
+        {row.invited.by ? t('invited.by', { name: row.invited.by }) : t('invited.byNobody')}
+      </span>
+    );
   const name = row.name ?? t('noName');
   return (
     <span className="flex items-center gap-3">
@@ -159,7 +263,7 @@ function RoleCell({ row }: { row: Row }) {
 }
 
 /** "Today 09:20 Gulf time", "Yesterday 17:05 Gulf time" or the date, in the viewer's time zone. */
-function useWhen(prefix: 'twoStep' | 'lastActive') {
+function useWhen(prefix: 'twoStep' | 'lastActive' | 'invited.at') {
   const t = useTranslations('ops.team');
   const timeZone = useTimeZone();
   return (at: Date, now: Date) =>
@@ -169,6 +273,8 @@ function useWhen(prefix: 'twoStep' | 'lastActive') {
 function TwoStepCell({ row }: { row: Row }) {
   const t = useTranslations('ops.team');
   const when = useWhen('twoStep');
+  if (row.invited)
+    return <span className="text-text-2">{t(row.invited.expired ? 'invited.expired' : 'invited.notJoined')}</span>;
   return row.mfaAt
     ? withIcon(<ShieldCheck aria-hidden="true" className="size-4 shrink-0 text-ok-text" />, when(row.mfaAt, row.now))
     : withIcon(<ShieldAlert aria-hidden="true" className="size-4 shrink-0 text-warn-text" />, t('twoStep.never'));
@@ -177,6 +283,8 @@ function TwoStepCell({ row }: { row: Row }) {
 function LastActiveCell({ row }: { row: Row }) {
   const t = useTranslations('ops.team');
   const when = useWhen('lastActive');
+  const invitedWhen = useWhen('invited.at');
+  if (row.invited) return invitedWhen(row.invited.at, row.now);
   return row.lastActiveAt ? (
     when(row.lastActiveAt, row.now)
   ) : (

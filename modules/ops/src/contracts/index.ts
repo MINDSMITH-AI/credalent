@@ -10,6 +10,7 @@ import type {
 } from '../application/operators.ts';
 import type { businessUseCases } from '../application/business.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
+import type { teamUseCases } from '../application/team.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
 export { OpsError } from '../domain/settings.ts';
@@ -34,6 +35,19 @@ export type {
   RemoveOperatorInput,
   TeamMember,
 } from '../application/operators.ts';
+export type { InviteInput, Invited, TeamOptions, TeamPerson } from '../application/team.ts';
+export { INVITATION_DAYS } from '../domain/invitations.ts';
+export type { OperatorInvitation } from '../domain/invitations.ts';
+export { TEAM_ACTIONS, TEAM_REFUSALS, teamRule } from '../domain/teamRules.ts';
+export type { TeamAction, TeamActor, TeamRefusal, TeamRuling, TeamTarget } from '../domain/teamRules.ts';
+
+/**
+ * What the console does to the operator team (AIV-P2-202, AIV-P2-203): invitations by email, a role change, a pause, a
+ * removal with its hand-over, a sign-out. Each use case reads the acting person's role from their own row and asks the
+ * team rules (`teamRule`) before it writes, runs a second person's agreement where the rules need one, and audits last.
+ * Callers check the platformOperator policy first; the use cases refuse (`OperatorError`) whatever the caller checked.
+ */
+export type TeamConsoleContract = ReturnType<typeof teamUseCases>;
 
 export {
   AUDIENCES,
@@ -99,7 +113,11 @@ export interface OperatorTeamContract {
    * shows only while the list names them. Holds employees' emails: for the roles that manage the team only.
    */
   list(): Promise<TeamMember[]>;
-  /** Adds a person, audited `operator.added` last. Throws `OperatorError` (`already_on_team`, `owner_no_last_day`). */
+  /**
+   * `add`, `change` and `remove` are the writes with no acting person, for the seed and tests: they check no team rule
+   * but the configured Owners and the two-owner count. The console changes the team through `TeamConsoleContract` only.
+   * Adds a person, audited `operator.added` last. Throws `OperatorError` (`already_on_team`, `owner_no_last_day`).
+   */
   add(input: AddOperatorInput): Promise<string>;
   /**
    * Changes a person's role, pause or last day under a row lock, audited `operator.changed` last with the values before

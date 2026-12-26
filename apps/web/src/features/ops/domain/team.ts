@@ -23,6 +23,10 @@ export type TeamRow = {
   lastActiveAt: Date | null;
   /** The signed-in operator's own row. */
   you: boolean;
+  /** What their page opens by: the team row's id. Null for an invitation, and for a configured Owner yet to sign in. */
+  openId: string | null;
+  /** An invitation not accepted yet (AIV-P2-202): who sent it, when, and whether its link has run out. */
+  invited?: { by: string | null; at: Date; expired: boolean };
 };
 
 export const TEAM_FILTERS = ['all', 'owners', 'admins', 'sales_marketing', 'support_quality', 'invited'] as const;
@@ -35,13 +39,13 @@ const FILTER_ROLES: Record<Exclude<TeamFilter, 'all' | 'invited'>, readonly Oper
   support_quality: ['support', 'quality'],
 };
 
-/** The rows a filter shows. "Invited" holds nobody until invitations exist (AIV-P2-202). */
+/** The rows a filter shows: an invitation shows under "All" and "Invited" only, as A-Team.dc.html draws it. */
 export const inTeamFilter = (rows: readonly TeamRow[], filter: TeamFilter): TeamRow[] =>
   filter === 'all'
     ? [...rows]
     : filter === 'invited'
-      ? []
-      : rows.filter((row) => FILTER_ROLES[filter].includes(row.role));
+      ? rows.filter((row) => row.invited)
+      : rows.filter((row) => !row.invited && FILTER_ROLES[filter].includes(row.role));
 
 export const TEAM_PAGE_SIZE = 10;
 
@@ -58,7 +62,10 @@ export function dayWord(at: Date, now: Date, timeZone: string): 'today' | 'yeste
 /** Who holds each role, for the role cards: names, or the email of someone with no name yet. */
 export const roleHolders = (rows: readonly TeamRow[]): Record<OperatorRole, string[]> =>
   Object.fromEntries(
-    OPERATOR_ROLES.map((role) => [role, rows.filter((row) => row.role === role).map((row) => row.name ?? row.email)]),
+    OPERATOR_ROLES.map((role) => [
+      role,
+      rows.filter((row) => !row.invited && row.role === role).map((row) => row.name ?? row.email),
+    ]),
   ) as Record<OperatorRole, string[]>;
 
 export type RoleCell = 'yes' | 'second_person' | 'no';
@@ -76,6 +83,28 @@ export const ROLE_TABLE: { action: OperatorAction; cells: Record<OperatorRole, R
   }),
 );
 
+/**
+ * The actions of the permission map that no page or server action checks yet, so no role can do them today: a role's
+ * "can" lists (AIV-P2-202, AIV-P2-203) leave them out. `team.test.ts` keeps this true by reading the app's source: an
+ * action is built when a server entry names it (`platformOperator('<action>')`, `guarded('<action>', …)`).
+ */
+export const UNBUILT_ACTIONS: readonly OperatorAction[] = [
+  'workspaces.set_up',
+  'news.send_many',
+  'places.give',
+  'company.owner',
+];
+
+/** What a role can do alone, only with a second person, and cannot, from the permission map; built actions only. */
+export const roleCan = (role: OperatorRole): Record<RoleCell, OperatorAction[]> => {
+  const built = ROLE_TABLE.filter((row) => !UNBUILT_ACTIONS.includes(row.action));
+  const of = (cell: RoleCell) => built.filter((row) => row.cells[role] === cell).map((row) => row.action);
+  return { yes: of('yes'), second_person: of('second_person'), no: of('no') };
+};
+
+/** What "Send again" and "Take back" answer: the new link to copy where no email is sent, or why nothing changed. */
+export type InvitationResult = { ok: true; link: string | null } | { ok: false; error: 'gone' | 'failed' };
+
 /** The team list's view model: the filter with its counts and the page of rows. */
 export type TeamView = {
   filter: TeamFilter;
@@ -88,4 +117,22 @@ export type TeamView = {
   onPage: (page: number) => void;
   /** The server's time when the page was made, so "today" is the same on the server and in the browser. */
   now: Date;
+  /** Whether invitations go out by email here; where they do not, "Send again" gives a new link to copy. */
+  emails: boolean;
+  /** The invitation "Take back" is being confirmed for. */
+  takingBack: TeamRow | null;
+  onTakeBack: (row: TeamRow | null) => void;
+  /** Resolves to `false` when the server refused: the card then says so and stays open. */
+  onConfirmTakeBack: () => Promise<boolean>;
+  onSendAgain: (row: TeamRow) => void;
+  /** The invitation whose request is being sent. */
+  pending: string | null;
+  /** Copies a new link shown once. */
+  onCopy: (link: string) => void;
+  /** What the last "Send again" or "Take back" did, for the line above the list. */
+  done:
+    | { email: string; what: 'sent' | 'taken_back' }
+    | { email: string; what: 'link'; link: string }
+    | { email: string; what: 'gone' | 'failed' }
+    | null;
 };

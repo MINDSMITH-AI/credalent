@@ -1,8 +1,17 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { needsSecondPerson, OPERATOR_ACTIONS, OPERATOR_ROLES, operatorMay } from '@credalent/ops';
 import { describe, expect, it } from 'vitest';
-import { dayWord, inTeamFilter, ROLE_TABLE, roleHolders, TEAM_FILTERS, type TeamRow } from './team.ts';
+import {
+  dayWord,
+  inTeamFilter,
+  ROLE_TABLE,
+  roleCan,
+  roleHolders,
+  TEAM_FILTERS,
+  UNBUILT_ACTIONS,
+  type TeamRow,
+} from './team.ts';
 
 // AIV-P2-201: the team list's filters and the roles table. Synthetic people (personas.md).
 const person = (name: string, role: TeamRow['role'], over: Partial<TeamRow> = {}): TeamRow => ({
@@ -14,6 +23,7 @@ const person = (name: string, role: TeamRow['role'], over: Partial<TeamRow> = {}
   mfaAt: null,
   lastActiveAt: null,
   you: false,
+  openId: name,
   ...over,
 });
 const team = [
@@ -45,6 +55,59 @@ describe('Scenario: The team list (filters and counts)', () => {
     expect(holders.owner).toEqual(['Pia Platform', 'Theo Platform']);
     expect(holders.sales).toEqual(['Adam W', 'zain@example.com']);
     expect(roleHolders([]).view_only).toEqual([]);
+  });
+});
+
+// AIV-P2-202: an invitation that nobody has accepted yet.
+const invited = (email: string, role: TeamRow['role']) =>
+  person(email, role, {
+    name: null,
+    email,
+    openId: null,
+    invited: { by: 'Pia Platform', at: new Date('2026-12-25T10:00:00Z'), expired: false },
+  });
+describe('Scenario: Invite two people (the list)', () => {
+  const rows = [...team, invited('adam@example.com', 'sales'), invited('priya@example.com', 'sales')];
+
+  it('an invitation shows under "All" and "Invited" only, never under its role or on a role card', () => {
+    expect(inTeamFilter(rows, 'all')).toHaveLength(10);
+    expect(inTeamFilter(rows, 'invited').map((row) => row.email)).toEqual(['adam@example.com', 'priya@example.com']);
+    expect(inTeamFilter(rows, 'sales_marketing').map((row) => row.name)).toEqual(['Adam W', 'Priya N']);
+    expect(roleHolders(rows).sales).toEqual(['Adam W']);
+  });
+});
+
+describe("a role's lists on the add-people form and a person's page", () => {
+  it('come from the permission map: what the role does alone, only with a second person, and cannot', () => {
+    const sales = roleCan('sales');
+    expect(sales.yes).toEqual(['console.open', 'workspaces.view']);
+    expect(sales.second_person).toEqual([]);
+    expect(sales.no).toContain('support.answer');
+    expect(roleCan('owner').second_person).toEqual(['workspaces.suspend', 'master_data.publish', 'team.owner']);
+    expect(roleCan('owner').no).toEqual([]);
+    for (const role of OPERATOR_ROLES)
+      for (const [cell, actions] of Object.entries(roleCan(role)))
+        for (const action of actions)
+          expect([role, action, cell]).toEqual([
+            role,
+            action,
+            !operatorMay(role, action) ? 'no' : needsSecondPerson(role, action) ? 'second_person' : 'yes',
+          ]);
+  });
+
+  // An action is built when a server entry names it. The app's source is read, so adding the first check of an action
+  // (or removing the last) fails here until UNBUILT_ACTIONS says the same.
+  it('leave out exactly the actions that no page or server action checks yet', () => {
+    const src = join(import.meta.dirname, '../../..');
+    const sources = (readdirSync(src, { recursive: true }) as string[])
+      .filter((file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && !file.endsWith('ops/domain/team.ts'))
+      .map((file) => readFileSync(join(src, file), 'utf8'))
+      .join('\n');
+    expect(OPERATOR_ACTIONS.filter((action) => !sources.includes(`'${action}'`))).toEqual(UNBUILT_ACTIONS);
+    for (const role of OPERATOR_ROLES)
+      expect(Object.values(roleCan(role)).flat().toSorted()).toEqual(
+        OPERATOR_ACTIONS.filter((action) => !UNBUILT_ACTIONS.includes(action)).toSorted(),
+      );
   });
 });
 

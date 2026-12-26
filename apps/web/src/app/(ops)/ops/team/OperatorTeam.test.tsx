@@ -11,8 +11,20 @@ import { OperatorTeam, TeamNotes, TeamTabs } from '@/features/ops/components/Ope
 import { roleHolders, type TeamRow } from '@/features/ops/domain/team.ts';
 import { OperatorTeamClient } from './OperatorTeamClient.tsx';
 
-// AIV-P2-201: the operator team list and the roles page. Synthetic people (personas.md); 10:00 Gulf time on 26 Dec.
+// AIV-P2-201: the operator team list and the roles page; AIV-P2-202: its invitations. Synthetic people (personas.md);
+// 10:00 Gulf time on 26 Dec.
 afterEach(cleanup);
+// The server actions are replaced: what each does is tests/integration/src/ops-team.test.ts.
+const actions = vi.hoisted(() => ({
+  resend: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, link: null })),
+  takeBack: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, link: null })),
+  copy: vi.fn(async (_link: string) => {}),
+}));
+vi.mock('@/features/ops/services/team.ts', () => ({
+  resendInvitationAction: actions.resend,
+  takeBackInvitationAction: actions.takeBack,
+}));
+vi.mock('@/features/ops/services/copyLink.ts', () => ({ copyLink: actions.copy }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -36,6 +48,7 @@ const person = (name: string, role: TeamRow['role'], over: Partial<TeamRow> = {}
   mfaAt: null,
   lastActiveAt: null,
   you: false,
+  openId: name,
   ...over,
 });
 const team = [
@@ -52,7 +65,9 @@ const team = [
   person('Tom B', 'support', { paused: true }),
 ];
 
-const Team = ({ rows = team }: { rows?: TeamRow[] }) => <OperatorTeamClient rows={rows} now={NOW} />;
+const Team = ({ rows = team, emails = true }: { rows?: TeamRow[]; emails?: boolean }) => (
+  <OperatorTeamClient rows={rows} now={NOW} emails={emails} />
+);
 const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 const cellsOf = (name: string) =>
   within(screen.getByRole('row', { name: new RegExp(name) }))
@@ -67,16 +82,17 @@ describe('Scenario: The team list', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
-    ).toEqual(['Person', 'Email', 'Role', 'Two-step sign-in', 'Last active']);
+    ).toEqual(['Person', 'Email', 'Role', 'Two-step sign-in', 'Last active', 'Actions']);
     expect(cellsOf('Pia Platform')).toEqual([
       'PPPia Platform (you)',
       'pia.platform@example.com',
       'Owner',
       'On, last used yesterday 17:05 Gulf time',
       'Today 09:58 Gulf time',
+      'Open',
     ]);
-    expect(cellsOf('Theo Platform').slice(2)).toEqual(['Owner', 'Not used yet', 'Yesterday 14:00 Gulf time']);
-    expect(cellsOf('Rania K').at(-1)).toBe('20 December 2026');
+    expect(cellsOf('Theo Platform').slice(2, 5)).toEqual(['Owner', 'Not used yet', 'Yesterday 14:00 Gulf time']);
+    expect(cellsOf('Rania K').at(-2)).toBe('20 December 2026');
   });
 
   it('choosing "Support and quality" shows the two support people only, by keyboard, with the counts on the filters', async () => {
@@ -123,6 +139,99 @@ describe('Scenario: The team list', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(11);
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+  });
+});
+
+// AIV-P2-202 and AIV-P2-203: "Open" on a person, and the invitations nobody has accepted yet.
+describe('Scenario: Invite two people (the list shows each as invited)', () => {
+  const ID = '0190d4a2-0000-7000-8000-0000000000a1';
+  const invited = (email: string, over: Partial<NonNullable<TeamRow['invited']>> = {}) =>
+    person(email, 'sales', {
+      key: `invitation-${email}`,
+      name: null,
+      email,
+      openId: null,
+      invited: { by: 'Pia Platform', at: new Date('2026-12-25T10:00:00Z'), expired: false, ...over },
+    });
+  const rows = [
+    person('Rania K', 'support', { openId: ID }),
+    person('Theo Platform', 'owner', { openId: null }),
+    invited('adam@example.com'),
+    invited('priya@example.com', { expired: true }),
+  ];
+
+  it('reads "Invited by Pia Platform", "Sales", "Not joined yet", under All and Invited', async () => {
+    show(<Team rows={rows} />);
+    expect(cellsOf('adam@example.com')).toEqual([
+      'AInvited by Pia Platform',
+      'adam@example.com',
+      'Sales',
+      'Not joined yet',
+      'Invited yesterday 14:00 Gulf time',
+      'Send againTake back',
+    ]);
+    expect(cellsOf('priya@example.com')[3]).toBe('Not joined, link expired');
+    await userEvent.click(screen.getByRole('radio', { name: /^Invited/ }));
+    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+    await userEvent.click(screen.getByRole('radio', { name: /^Sales and marketing/ }));
+    expect(screen.getByText('Nobody on the team is in this group.')).toBeTruthy();
+  });
+
+  it('"Open" goes to the person by their team row’s id, never an email; a person with no row has none', () => {
+    show(<Team rows={rows} />);
+    expect(screen.getByRole('link', { name: 'Open Rania K' }).getAttribute('href')).toBe(`/ops/team/${ID}`);
+    expect(screen.queryByRole('link', { name: 'Open Theo Platform' })).toBeNull();
+    for (const link of screen.getAllByRole('link')) expect(link.getAttribute('href')).not.toContain('@');
+  });
+
+  it('"Send again" sends at once and says the old link no longer works', async () => {
+    show(<Team rows={rows} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to adam@example.com again' }));
+    expect(actions.resend).toHaveBeenCalledWith({ invitationId: 'invitation-adam@example.com' });
+    expect(screen.getByRole('status').textContent).toBe(
+      'A new invitation was sent to adam@example.com. The old link no longer works.',
+    );
+  });
+
+  it('where no email is sent, "New link" shows the link once, to copy', async () => {
+    actions.resend.mockResolvedValueOnce({ ok: true, link: 'https://credalent.example/invite/team?token=c3lu' });
+    show(<Team rows={rows} emails={false} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Make a new link for adam@example.com' }));
+    const link = screen.getByRole('textbox', { name: 'Invitation link for adam@example.com' }) as HTMLInputElement;
+    expect(link.value).toBe('https://credalent.example/invite/team?token=c3lu');
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(actions.copy).toHaveBeenCalledWith('https://credalent.example/invite/team?token=c3lu');
+  });
+
+  it('"Take back" asks first, by keyboard, and Cancel sends nothing', async () => {
+    show(<Team rows={rows} />);
+    screen.getByRole('button', { name: 'Take back the invitation to adam@example.com' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Take back the invitation to adam@example.com?' });
+    expect(dialog.textContent).toContain('The link stops working at once.');
+    // Focus starts on Cancel, never on the button that takes it back.
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    await userEvent.keyboard('{Enter}');
+    expect(actions.takeBack).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Take back the invitation to adam@example.com' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take back' }));
+    expect(actions.takeBack).toHaveBeenCalledWith({ invitationId: 'invitation-adam@example.com' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('The invitation to adam@example.com was taken back.');
+  });
+
+  it('an invitation already accepted or taken back says so, and nothing changed', async () => {
+    actions.resend.mockResolvedValueOnce({ ok: false, error: 'gone' });
+    show(<Team rows={rows} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to adam@example.com again' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The invitation to adam@example.com was already accepted or taken back. Nothing changed.',
+    );
+  });
+
+  it('has no axe violation with invited rows', async () => {
+    const { container } = show(<Team rows={rows} />);
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 });
 

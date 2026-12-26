@@ -64,15 +64,31 @@ The console shows platform facts and counts only, never a member, a candidate or
 
 ## The team and its roles
 
-"Team" in the menu (`/ops/team`, AIV-P2-201) is for Owners and Admins; every other role gets the 403 page and no name or email. "People" lists everyone on the operator team: name (your own row reads "(you)"), email, role (with "Paused" when paused), when a second factor was last used on a console sign-in ("Not used yet" until then; the app cannot see whether one is set up, only that a sign-in used one), and when the person was last active. Last active is `identity.user.last_active_at`, written at most once every 5 minutes per person on a signed-in request, so it can lag by up to 5 minutes. The filters show Owners, Admins, Sales and marketing, Support and quality; "Invited" is empty until invitations exist (AIV-P2-202). An Owner named in `PLATFORM_OPERATOR_EMAILS` is listed even before their first sign-in, without a name.
+"Team" in the menu (`/ops/team`, AIV-P2-201) is for Owners and Admins; every other role gets the 403 page and no name or email. "People" lists everyone on the operator team: name (your own row reads "(you)"), email, role (with "Paused" when paused), when a second factor was last used on a console sign-in ("Not used yet" until then; the app cannot see whether one is set up, only that a sign-in used one), and when the person was last active. Last active is `identity.user.last_active_at`, written at most once every 5 minutes per person on a signed-in request, so it can lag by up to 5 minutes. The filters show Owners, Admins, Sales and marketing, Support and quality, and "Invited": the invitations nobody has accepted yet, each as "Invited by <name>", the role and "Not joined yet" (or "Not joined, link expired"), with "Send again" and "Take back". An Owner named in `PLATFORM_OPERATOR_EMAILS` is listed even before their first sign-in, without a name.
 
-"Roles" (`/ops/team/roles`) shows the seven roles with who holds each, and every action against every role: "Yes", "Only when a second person agrees" or "No". The table is generated from the permission map the server checks (`OPERATOR_PERMISSIONS`), so it cannot say something the server does not do. Adding people, changing a role and removing someone come with AIV-P2-202 and AIV-P2-203.
+"Roles" (`/ops/team/roles`) shows the seven roles with who holds each, and every action against every role: "Yes", "Only when a second person agrees" or "No". The table is generated from the permission map the server checks (`OPERATOR_PERMISSIONS`), so it cannot say something the server does not do. Adding people is below.
+
+### Adding someone (AIV-P2-202)
+
+Nobody edits the secret to add a person any more. `PLATFORM_OPERATOR_EMAILS` is only the first Owners and the way back in; everyone else is invited from the console.
+
+1. "Team" > "Add people" (`/ops/team/new`), Owners and Admins. Type the work email (several with a comma between them, at most 20), choose the role, and "No end date" or "Until a day" with the last day (a UTC day: access works through it and stops by itself the next day; an Owner has none). The right-hand card lists what the role can do alone, only with a second person, and cannot, from the permission map; an action no page checks yet is left out.
+2. The button opens a preview of who gets which role. On confirm each person gets one email, from you, with a single-use link that works for 7 days. An address that is incomplete, written twice or already on the team is named under the field and nothing is sent to anyone.
+3. **An Admin cannot invite an Owner** (403). **An Owner invitation only asks**: the button reads "Ask a second person to agree", and nothing is sent and no link exists until a second Owner agrees on the console home (a second person's OK, below).
+4. The person opens the link (`/invite/team?token=…`), signs in **with the invited email and two-step sign-in**, and presses "Join the team". The console then asks them to sign in once more, as it asks anyone who became an operator after signing in. A sign-in with one step is told to sign out and sign in with two; another email, a used, expired or taken-back link all read "This invitation is no longer valid." Joining gives nothing in any workspace.
+5. Until they join, the list shows them under "Invited". "Send again" makes a new link and ends the old one (the 7 days restart); "Take back" ends it at once.
+
+Where `OUTBOUND` is off (the pilot), no email is sent: after sending, each link is shown once to copy and send yourself, and "Send again" reads "New link". An Owner invitation agreed there has no link on anyone's screen; use "New link" on its row. The tenant must ask the invited person for a second step: put them in the "Credalent operators" group first ([recruiter sign-in](recruiter-sign-in.md#second-factor-owner)), or they sign in with Google.
+
+Only the SHA-256 of a link is stored (`ops.operator_invitation`). The platform audit log holds `operator.invited`, `operator.invitation_resent`, `operator.invitation_withdrawn` and `operator.invitation_accepted` (with `operator.added` in the inviter's name) by the invitation's id and the role, never an email.
+
+Changing a role, pausing, signing out and removing someone come with AIV-P2-203.
 
 On the master data pages, a role that may only read (Admin, View only) is offered no Add, Edit, Change state, import or review decision: those pages and actions answer 403 for it.
 
 ## A second person's OK
 
-Some actions are never done by one person (ADR-029 points 6 and 8): suspending a workspace and publishing master data, which today is every master data save. For a role the table marks "2", the action's own button only **asks**: nothing changes, and the request waits for 24 hours.
+Some actions are never done by one person (ADR-029 points 6 and 8): suspending a workspace, publishing master data, which today is every master data save, and making or removing an Owner of the operator team (an Owner invitation, a role change to or from Owner, removing an Owner). For a role the table marks "2", the action's own button only **asks**: nothing changes, and the request waits for 24 hours.
 
 - The console home lists "Waiting for a second person": what will happen, who asked and until when it is open. Each operator sees only the requests their role may do. The person who asked sees "Waiting for a second person" on their own request and cannot decide it.
 - A master data save is checked before it is asked: it is run and rolled back, so a duplicate, a taken key, a stale version or a fairness rule is refused on the form as before, and only a save that would go through waits. Its button reads "Ask a second person to publish" (and "Ask a second person to agree" in the suspend dialog). Asking again for a change that is already waiting adds nothing.

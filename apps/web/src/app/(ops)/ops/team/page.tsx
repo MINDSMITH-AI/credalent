@@ -14,11 +14,11 @@ export async function generateMetadata(): Promise<Metadata> {
 // The operator team (AIV-P2-201, A-Team.dc.html): who is on it, with which role. Loading and error: this folder's.
 export default async function TeamPage() {
   await platformOperator('team.manage');
-  const { rows, now } = await teamList();
+  const { rows, now, emails } = await teamList();
   return (
     <>
       <TeamHeader current="people" />
-      <OperatorTeamClient rows={rows} now={now} />
+      <OperatorTeamClient rows={rows} now={now} emails={emails} />
       <TeamNotes />
     </>
   );

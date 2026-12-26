@@ -109,7 +109,34 @@ const supportConsole = vi.hoisted(() => ({
   groupRequest: vi.fn(),
   answerProblem: vi.fn(),
   fixProblem: vi.fn(),
+  heldBy: vi.fn(async (_userId: string): Promise<{ requestId: string; number: string }[]> => []),
+  handOver: vi.fn(async (_tx: unknown, _input: unknown) => 0),
 }));
+// AIV-P2-202, AIV-P2-203: what the console does to the team, behind its contract, and the ports it is built with.
+const teamConsole = vi.hoisted(() => ({
+  invite: vi.fn(async (_input: unknown, _options?: unknown): Promise<unknown[]> => []),
+  resendInvitation: vi.fn(async (_input: unknown, _withLink?: unknown) => ({ token: 'new-token' })),
+  takeBackInvitation: vi.fn(async (_input: unknown) => {}),
+  invitations: vi.fn(async (): Promise<unknown[]> => []),
+  person: vi.fn(async (_operatorId: string): Promise<unknown> => null),
+  changeRole: vi.fn(async (_input: unknown, _options?: unknown) => {}),
+  setPaused: vi.fn(async (_input: unknown) => {}),
+  remove: vi.fn(async (_input: unknown, _options?: unknown) => {}),
+  signOut: vi.fn(async (_input: unknown, _revoke: (userId: string) => Promise<void>) => true),
+}));
+const teamPorts = vi.hoisted(() => ({
+  handOver: undefined as ((tx: unknown, input: unknown) => Promise<number>) | undefined,
+}));
+vi.mock('@credalent/ops/composition', () => ({
+  createTeamConsole: (_db: unknown, _audit: unknown, ports: { handOver: (typeof teamPorts)['handOver'] }) => {
+    teamPorts.handOver = ports.handOver;
+    return teamConsole;
+  },
+}));
+const queueOperatorEmail = vi.hoisted(() =>
+  vi.fn(async (_notifications: unknown, _tx: unknown, _input: unknown) => {}),
+);
+const revokeSessions = vi.fn(async (_userId: string) => {});
 // AIV-P5-083: each module's read of the setup, told apart by name.
 const noRows = vi.hoisted(() => () => vi.fn(async (..._args: unknown[]): Promise<unknown> => []));
 const reads = vi.hoisted(() => {
@@ -143,6 +170,7 @@ vi.mock('@credalent/interviews/composition', async (actual) => ({
 vi.mock('@credalent/notifications/composition', async (actual) => ({
   ...(await actual<object>()),
   supportDeliveriesAsSystem: reads.supportDeliveriesAsSystem,
+  queueOperatorEmail,
 }));
 vi.mock('@credalent/support/composition', () => ({
   createSupportConsole: () => supportConsole,
@@ -232,7 +260,13 @@ vi.mock('@credalent/jobs/composition', () => ({
 // The list is parsed on every env() call here, so changing `config.list` is "the app reloads its configuration".
 vi.mock('./env', async (actual) => {
   const real = await actual<typeof import('./env')>();
-  return { ...real, env: () => ({ platformOperators: real.parseOperatorEmails(config.list) }) };
+  return {
+    ...real,
+    env: () => ({
+      platformOperators: real.parseOperatorEmails(config.list),
+      AUTH_URL: 'https://app.credalent.example',
+    }),
+  };
 });
 // AIV-P2-198: the team's roles, behind its contract: a configured email is an Owner, anyone else holds the role the
 // test gives them here (as ops.operator would), or none.
@@ -272,6 +306,7 @@ vi.mock('./auth', () => ({
     getUsers,
     findUsersByEmails,
     lastActive: (ids: readonly string[]) => lastActive(ids),
+    revokeSessions: (userId: string) => revokeSessions(userId),
   }),
   sessionProof: () => operatorSession(),
 }));
@@ -561,6 +596,15 @@ describe('each operator role reaches only its own part of the console', () => {
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
+    // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).
+    ['inviteOperators', 'team.manage', () => m.inviteOperators(any)],
+    ['resendOperatorInvitation', 'team.manage', () => m.resendOperatorInvitation('i')],
+    ['takeBackOperatorInvitation', 'team.manage', () => m.takeBackOperatorInvitation('i')],
+    ['teamPerson', 'team.manage', () => m.teamPerson('o')],
+    ['changeOperatorRole', 'team.manage', () => m.changeOperatorRole('o', 'sales')],
+    ['pauseOperator', 'team.manage', () => m.pauseOperator('o', true)],
+    ['signOutOperator', 'team.manage', () => m.signOutOperator('o')],
+    ['removeOperator', 'team.manage', () => m.removeOperator('o', null)],
     ['waitingRequests', 'console.open', () => m.waitingRequests()],
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
     ['previewRequest', 'console.open', () => m.previewRequest('r')],
@@ -1018,7 +1062,13 @@ const member = (over: object) => ({ paused: false, lastDay: null, mfaAt: null, c
 describe('teamList', () => {
   const members = [
     member({ id: 'row-pia', email: 'pia.platform@example.com', userId: PIA, role: 'owner', configured: true }),
-    member({ id: 'theo.platform@example.com', email: 'theo.platform@example.com', userId: null, role: 'owner' }),
+    member({
+      id: 'theo.platform@example.com',
+      email: 'theo.platform@example.com',
+      userId: null,
+      role: 'owner',
+      configured: true,
+    }),
     member({ id: 'row-nadia', email: 'nadia@example.com', userId: NADIA, role: 'support', paused: true }),
   ];
 
@@ -1037,9 +1087,17 @@ describe('teamList', () => {
         mfaAt: null,
         lastActiveAt: seen,
         you: true,
+        openId: 'row-pia',
       },
-      // Not signed in yet: no identity user, so no name and no last-active time.
-      expect.objectContaining({ key: 'theo.platform@example.com', name: null, lastActiveAt: null, you: false }),
+      // Not signed in yet: no identity user, so no name and no last-active time; and no page, since the only key of a
+      // configured Owner with no row is their email, which no address may carry.
+      expect.objectContaining({
+        key: 'theo.platform@example.com',
+        name: null,
+        lastActiveAt: null,
+        you: false,
+        openId: null,
+      }),
       expect.objectContaining({ key: 'row-nadia', name: 'Nadia Freelance', role: 'support', paused: true }),
     ]);
     expect(lastActive).toHaveBeenCalledWith([PIA, NADIA]);
@@ -1053,6 +1111,327 @@ describe('teamList', () => {
     await expect(teamList()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(teamMembers).not.toHaveBeenCalled();
     expect(getUser).not.toHaveBeenCalledWith(PIA);
+  });
+});
+
+// AIV-P2-202, AIV-P2-203: the console's changes to the operator team. The team module is replaced: who may act on whom
+// is tests/integration/src/ops-team.test.ts; here, which permission each change asks for, what is queued with it, and
+// what a second person's agreement applies.
+describe('the operator team: invitations, roles and removals', () => {
+  const LINA = '0190d4a2-0000-7000-8000-00000000a007';
+  const ROW = '0190d4a2-0000-7000-8000-0000000000d1';
+  const pia = { name: 'Pia Platform', shortName: 'Pia', email: 'pia.platform@example.com', workspace: 'Credalent' };
+  const sales = { emails: ['adam@example.com'], role: 'sales' as const, lastDay: '2027-01-31' };
+  const owner = { emails: ['sami@example.com'], role: 'owner' as const, lastDay: null };
+  const invitation = {
+    id: 'inv-1',
+    email: 'adam@example.com',
+    role: 'sales',
+    lastDay: '2027-01-31',
+    expiresAt: new Date('2027-01-02T09:00:00Z'),
+  };
+  const person = (over: object = {}) => ({
+    id: ROW,
+    email: 'nadia@example.com',
+    userId: NADIA,
+    role: 'support',
+    paused: false,
+    lastDay: null,
+    mfaAt: null,
+    configured: false,
+    joinedAt: new Date('2026-11-03T08:00:00Z'),
+    ...over,
+  });
+
+  beforeEach(() => {
+    users[LINA] = { id: LINA, email: 'lina.h@example.com', displayName: 'Lina H', createdAt: new Date(0) };
+    roles.set('lina.h@example.com', 'admin');
+    notifications.on = true;
+    session.mockResolvedValue(PIA);
+    teamConsole.invite.mockResolvedValue([{ invitation, token: 'secret-token' }]);
+    teamConsole.person.mockResolvedValue(person());
+    approvals.waiting.mockResolvedValue([]);
+  });
+
+  it('Scenario: Invite two people: the invitation is applied as the caller, with its email queued in its transaction', async () => {
+    expect(await operatorModule.inviteOperators(sales)).toEqual([
+      // Sending is on: the link goes by email and is never given to the page.
+      { email: 'adam@example.com', link: null, sent: true },
+    ]);
+    const [input, options] = teamConsole.invite.mock.calls[0] as [unknown, { withLink: Function; agreed?: unknown }];
+    expect(input).toEqual({ actorId: PIA, ...sales });
+    expect(options.agreed).toBeUndefined();
+    await options.withLink('tx', invitation, 'secret-token');
+    expect(queueOperatorEmail).toHaveBeenCalledWith(expect.anything(), 'tx', {
+      template: 'operator-invitation',
+      to: 'adam@example.com',
+      causedBy: 'inv-1',
+      sender: pia,
+      data: {
+        role: 'sales',
+        lastDay: new Date('2027-01-31T12:00:00.000Z'),
+        expiresAt: invitation.expiresAt,
+        link: 'https://app.credalent.example/invite/team?token=secret-token',
+      },
+    });
+    expect(approvals.ask).not.toHaveBeenCalled();
+  });
+
+  it('where sending is off, nothing is queued and each new link is given once to copy; an address already invited gets none', async () => {
+    notifications.on = false;
+    teamConsole.invite.mockResolvedValue([
+      { invitation, token: 'secret-token' },
+      { invitation: { ...invitation, email: 'priya@example.com' }, token: null },
+    ]);
+    expect(await operatorModule.inviteOperators(sales)).toEqual([
+      { email: 'adam@example.com', link: 'https://app.credalent.example/invite/team?token=secret-token', sent: true },
+      { email: 'priya@example.com', link: null, sent: false },
+    ]);
+    expect(teamConsole.invite.mock.calls[0]?.[1]).not.toHaveProperty('withLink');
+    expect(queueOperatorEmail).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: inviteOperators asked for 'team.manage' whatever the role -> this test failed (the invitation was applied)
+  it('Scenario: Who may invite whom: Lina H, an Admin, gets 403 for an Owner invitation and nothing is asked or sent', async () => {
+    session.mockResolvedValue(LINA);
+    await expect(operatorModule.inviteOperators(owner)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(teamConsole.invite).not.toHaveBeenCalled();
+    expect(approvals.ask).not.toHaveBeenCalled();
+    // Every other role she invites alone.
+    expect(await refused(() => operatorModule.inviteOperators(sales))).toBe(false);
+  });
+
+  it('Scenario: A new Owner needs a second person: Pia only asks; the invitation is checked, not made, and nothing is sent', async () => {
+    expect(await operatorModule.inviteOperators(owner)).toBe('waiting');
+    // Run and rolled back first, so an invitation its rules refuse never waits.
+    expect(teamConsole.invite.mock.calls).toEqual([[{ actorId: PIA, ...owner }, { check: true }]]);
+    expect(approvals.ask).toHaveBeenCalledWith({
+      actorId: PIA,
+      action: 'team.owner',
+      input: { kind: 'teamInvite', input: owner },
+    });
+    expect(queueOperatorEmail).not.toHaveBeenCalled();
+  });
+
+  it('an Owner invitation its rules refuse (already on the team) is refused to the form and never waits', async () => {
+    teamConsole.invite.mockRejectedValue(new Error('already on the team'));
+    await expect(operatorModule.inviteOperators(owner)).rejects.toThrow('already on the team');
+    expect(approvals.ask).not.toHaveBeenCalled();
+  });
+
+  it('when Theo agrees, the invitation is sent as Pia, with the agreement run in its transaction', async () => {
+    const request = {
+      id: 'r-owner',
+      action: 'team.owner',
+      input: { kind: 'teamInvite', input: owner },
+      askedBy: PIA,
+      askedAt: new Date('2026-12-26T09:00:00Z'),
+      expiresAt: new Date('2026-12-27T09:00:00Z'),
+    };
+    approvals.waiting.mockResolvedValue([request]);
+    session.mockResolvedValue(THEO);
+    await agreeRequest('r-owner');
+    const [input, options] = teamConsole.invite.mock.calls[0] as [unknown, { agreed: Function; withLink: Function }];
+    expect(input).toEqual({ actorId: PIA, ...owner });
+    await options.agreed('tx');
+    expect(approvals.agree).toHaveBeenCalledWith('tx', {
+      actorId: THEO,
+      requestId: 'r-owner',
+      action: 'team.owner',
+      input: request.input,
+    });
+    // The email is from the person who asked.
+    await options.withLink('tx', invitation, 't');
+    expect(queueOperatorEmail.mock.calls[0]?.[2]).toMatchObject({ sender: pia });
+    // The home names who would be invited, to the roles that may make an Owner only.
+    expect(await waitingRequests()).toEqual([
+      expect.objectContaining({ what: 'teamInvite', subject: 'sami@example.com', askedByName: 'Pia Platform' }),
+    ]);
+    session.mockResolvedValue(LINA);
+    expect(await waitingRequests()).toEqual([]);
+    await expect(agreeRequest('r-owner')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('"Send again" makes a new link as the caller and emails it; where sending is off the link is given once', async () => {
+    expect(await operatorModule.resendOperatorInvitation('inv-1')).toEqual({ ok: true, link: null });
+    const [input, withLink] = teamConsole.resendInvitation.mock.calls[0] as [unknown, Function];
+    expect(input).toEqual({ actorId: PIA, invitationId: 'inv-1' });
+    await withLink('tx', invitation, 'new-token');
+    expect(queueOperatorEmail.mock.calls[0]?.[2]).toMatchObject({ template: 'operator-invitation', causedBy: 'inv-1' });
+    notifications.on = false;
+    expect(await operatorModule.resendOperatorInvitation('inv-1')).toEqual({
+      ok: true,
+      link: 'https://app.credalent.example/invite/team?token=new-token',
+    });
+    await operatorModule.takeBackOperatorInvitation('inv-1');
+    expect(teamConsole.takeBackInvitation).toHaveBeenCalledWith({ actorId: PIA, invitationId: 'inv-1' });
+  });
+
+  it('Scenario: Change a role: applied alone, with "your role changed" queued in the same transaction', async () => {
+    await operatorModule.changeOperatorRole(ROW, 'quality');
+    const [input, options] = teamConsole.changeRole.mock.calls[0] as [unknown, { told: Function }];
+    expect(input).toEqual({ actorId: PIA, operatorId: ROW, role: 'quality' });
+    await options.told('tx', person());
+    expect(queueOperatorEmail).toHaveBeenCalledWith(expect.anything(), 'tx', {
+      template: 'operator-role-changed',
+      to: 'nadia@example.com',
+      causedBy: ROW,
+      sender: pia,
+      data: { from: 'support', to: 'quality', link: 'https://app.credalent.example/ops' },
+    });
+    // Where sending is off the change goes through and the person is simply not emailed.
+    notifications.on = false;
+    teamConsole.changeRole.mockClear();
+    await operatorModule.changeOperatorRole(ROW, 'sales');
+    expect(teamConsole.changeRole.mock.calls[0]?.[1]).not.toHaveProperty('told');
+  });
+
+  // SAFETY: mutation check: changeOperatorRole and removeOperator asked for 'team.manage' whatever the roles -> this test failed
+  it('Scenario Outline: Refused on the server: an Admin gets 403 for making, demoting or removing an Owner', async () => {
+    session.mockResolvedValue(LINA);
+    await expect(operatorModule.changeOperatorRole(ROW, 'owner')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    teamConsole.person.mockResolvedValue(person({ role: 'owner' }));
+    await expect(operatorModule.changeOperatorRole(ROW, 'admin')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    await expect(operatorModule.removeOperator(ROW, null)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(teamConsole.changeRole).not.toHaveBeenCalled();
+    expect(teamConsole.remove).not.toHaveBeenCalled();
+    expect(approvals.ask).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Removing an Owner needs two people: Pia only asks, after the removal is checked; a refusal never waits', async () => {
+    teamConsole.person.mockResolvedValue(person({ role: 'owner' }));
+    expect(await operatorModule.removeOperator(ROW, null)).toBe('waiting');
+    expect(teamConsole.remove.mock.calls).toEqual([
+      [{ actorId: PIA, operatorId: ROW, toUserId: null }, { check: true }],
+    ]);
+    expect(approvals.ask).toHaveBeenCalledWith({
+      actorId: PIA,
+      action: 'team.owner',
+      input: { kind: 'teamRemove', input: { operatorId: ROW, toUserId: null } },
+    });
+    // With only two Owners the check refuses, and nothing is asked.
+    approvals.ask.mockClear();
+    teamConsole.remove.mockRejectedValueOnce(new Error('There must always be two owners.'));
+    await expect(operatorModule.removeOperator(ROW, null)).rejects.toThrow('There must always be two owners.');
+    expect(approvals.ask).not.toHaveBeenCalled();
+    // Making an Owner asks too, and the home names the person by name.
+    teamConsole.person.mockResolvedValue(person());
+    expect(await operatorModule.changeOperatorRole(ROW, 'owner')).toBe('waiting');
+    approvals.waiting.mockResolvedValue([
+      {
+        id: 'r-role',
+        action: 'team.owner',
+        input: { kind: 'teamRole', input: { operatorId: ROW, role: 'owner' } },
+        askedBy: PIA,
+        askedAt: new Date(0),
+        expiresAt: new Date(1),
+      },
+    ]);
+    expect(await waitingRequests()).toEqual([
+      expect.objectContaining({ what: 'teamRole', subject: 'Nadia Freelance', to: 'owner' }),
+    ]);
+  });
+
+  it('Scenario: Hand over, then remove: applied alone for a non-Owner, with the support hand-over wired into its transaction', async () => {
+    await operatorModule.removeOperator(ROW, THEO);
+    expect(teamConsole.remove).toHaveBeenCalledWith({ actorId: PIA, operatorId: ROW, toUserId: THEO }, {});
+    const moving = { actorId: PIA, fromUserId: NADIA, toUserId: THEO };
+    supportConsole.handOver.mockResolvedValue(2);
+    expect(await teamPorts.handOver?.('tx', moving)).toBe(2);
+    expect(supportConsole.handOver).toHaveBeenCalledWith('tx', moving);
+  });
+
+  it('a person who is no longer on the team is refused before anything is asked or applied', async () => {
+    teamConsole.person.mockResolvedValue(null);
+    await expect(operatorModule.changeOperatorRole(ROW, 'quality')).rejects.toThrow(
+      'This person is no longer on the team.',
+    );
+    await expect(operatorModule.removeOperator(ROW, null)).rejects.toThrow('This person is no longer on the team.');
+    expect(teamConsole.changeRole).not.toHaveBeenCalled();
+    expect(teamConsole.remove).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Pause and sign out: both as the caller; signing out ends the person’s sessions through identity', async () => {
+    await operatorModule.pauseOperator(ROW, true);
+    expect(teamConsole.setPaused).toHaveBeenCalledWith({ actorId: PIA, operatorId: ROW, paused: true });
+    await operatorModule.signOutOperator(ROW);
+    const [input, revoke] = teamConsole.signOut.mock.calls[0] as [unknown, (userId: string) => Promise<void>];
+    expect(input).toEqual({ actorId: PIA, operatorId: ROW });
+    await revoke(NADIA);
+    expect(revokeSessions).toHaveBeenCalledWith(NADIA);
+  });
+
+  it('the team list shows the invitations nobody accepted yet, after the team, with who sent each', async () => {
+    teamMembers.mockResolvedValue([]);
+    teamConsole.invitations.mockResolvedValue([
+      {
+        id: 'inv-1',
+        email: 'adam@example.com',
+        role: 'sales',
+        invitedBy: PIA,
+        createdAt: new Date('2026-12-25T10:00:00Z'),
+        expiresAt: new Date('2000-01-01T00:00:00Z'),
+      },
+    ]);
+    const list = await teamList();
+    expect(list.emails).toBe(true);
+    expect(list.rows).toEqual([
+      {
+        key: 'inv-1',
+        name: null,
+        email: 'adam@example.com',
+        role: 'sales',
+        paused: false,
+        mfaAt: null,
+        lastActiveAt: null,
+        you: false,
+        openId: null,
+        invited: { by: 'Pia Platform', at: new Date('2026-12-25T10:00:00Z'), expired: true },
+      },
+    ]);
+    teamConsole.invitations.mockResolvedValue([]);
+  });
+
+  it('a person’s page: who they are, what the caller may do, the requests they hold, who could take them, and "Lately"', async () => {
+    supportConsole.heldBy.mockResolvedValue([
+      { requestId: 'q1', number: 'CR-2041' },
+      { requestId: 'q2', number: 'CR-2043' },
+    ]);
+    supportConsole.openCounts.mockResolvedValue({});
+    roles.set('nadia@example.com', 'support');
+    const at = new Date('2026-12-26T05:12:00Z');
+    listPlatformEntries.mockResolvedValue({
+      entries: [{ id: 'e1', action: 'support.team_replied', occurredAt: at, after: { workspaceId: DEMO }, note: 'n' }],
+      nextCursor: null,
+    });
+    const page = await operatorModule.teamPerson(ROW);
+    expect(page).toMatchObject({
+      id: ROW,
+      name: 'Nadia Freelance',
+      email: 'nadia@example.com',
+      role: 'support',
+      you: false,
+      signedIn: true,
+      held: ['CR-2041', 'CR-2043'],
+      // What and when only: no value and no reason of an entry reaches the page.
+      lately: [{ id: 'e1', action: 'support.team_replied', at }],
+      userId: NADIA,
+      emails: true,
+    });
+    expect(listPlatformEntries).toHaveBeenCalledWith({ actorId: NADIA, pageSize: 5 });
+    // Whoever answers support now, never the person themselves.
+    expect(page?.receivers.map((r) => r.name).toSorted()).toEqual(['Lina H', 'Pia Platform', 'Theo Platform']);
+    expect(page?.may).toMatchObject({ pause: true, signOut: true, remove: 'yes' });
+    expect(page?.may.roles.owner).toBe('second_person');
+    // An Admin is offered no Owner; someone who never signed in has nothing held and no log to read.
+    session.mockResolvedValue(LINA);
+    expect((await operatorModule.teamPerson(ROW))?.may.roles.owner).toBe('no');
+    listPlatformEntries.mockClear();
+    teamConsole.person.mockResolvedValue(person({ userId: null }));
+    expect(await operatorModule.teamPerson(ROW)).toMatchObject({ signedIn: false, held: [], lately: [], name: null });
+    expect(listPlatformEntries).not.toHaveBeenCalled();
+    teamConsole.person.mockResolvedValue(null);
+    expect(await operatorModule.teamPerson(ROW)).toBeNull();
   });
 });
 

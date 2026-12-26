@@ -4,6 +4,7 @@ import type { Db, Tx } from '@credalent/db/client';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { insertExampleRequest, type ExampleRequest } from './infrastructure/exampleSeed.ts';
+import { sql } from 'drizzle-orm';
 import { candidateUseCases } from './application/candidate.ts';
 import { consoleUseCases, type CandidateReply, type ProblemFixed, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
@@ -99,6 +100,21 @@ export function createSupportConsole(
     ...config,
     inOwner: scoped(db),
     index: indexOn(db),
+    onTx: (tx) => {
+      // Transaction-local, as withWorkspace sets them; '' is no scope (the policies read it as null).
+      const scope = (workspace: string, account: string) =>
+        tx.execute(
+          sql`select set_config('app.workspace_id', ${workspace}, true), set_config('app.candidate_account_id', ${account}, true)`,
+        );
+      return {
+        index: supportIndex((work) => work(tx)),
+        async scoped(owner) {
+          await ('accountId' in owner ? scope('', owner.accountId) : scope(owner.workspaceId, ''));
+          return supportStore(tx, owner);
+        },
+        unscoped: async () => void (await scope('', '')),
+      };
+    },
     answers: (work) => db.transaction((tx) => work(answerStore(tx), tx)),
     problems: (work) => db.transaction((tx) => work(problemStore(tx), tx)),
     audit,

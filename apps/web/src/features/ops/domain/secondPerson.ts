@@ -2,12 +2,16 @@
 import type { CatalogueChange } from '@credalent/jobs';
 import { z } from 'zod';
 
-/** What agreeing would do: a workspace status change by its name, or a master data save by its kind. */
+/** The operator team's changes that need a second person (AIV-P2-202, AIV-P2-203): each makes or removes an Owner. */
+export const TEAM_REQUESTS = ['teamInvite', 'teamRole', 'teamRemove'] as const;
+
+/** What agreeing would do: a workspace status change by its name, a team change, or a master data save by its kind. */
 export const REQUEST_KINDS = [
   'suspend',
   'reactivate',
   'approve',
   'reject',
+  ...TEAM_REQUESTS,
   'pack',
   'competency',
   'jobType',
@@ -22,7 +26,7 @@ export const REQUEST_KINDS = [
 ] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 /** The kinds that are a master data save. */
-export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4, -1);
+export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length, -1);
 
 /** A request waiting for a second person, as the console home lists it. Platform data only, never a candidate. */
 export type WaitingRequest = {
@@ -30,7 +34,7 @@ export type WaitingRequest = {
   what: RequestKind;
   /** The workspace's name or the master data entry's; null when the request names none. */
   subject: string | null;
-  /** The state an entry would move to, or the family a job type would move to. */
+  /** The state an entry would move to, the family a job type would move to, or the role a person would get. */
   to?: string;
   /** The change is about one entry inside the kit that `subject` names (a kit's competency or regional hint), not the kit. */
   inKit?: true;
@@ -59,9 +63,13 @@ const NAMED_BY = [
 const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : null);
 
 /** What a stored change says it does: its kind, the entry it names, the asker's reason, and the workspace it is about. */
-export function requestSummary(
-  change: { kind: string; input: unknown } | null,
-): Pick<WaitingRequest, 'what' | 'subject' | 'reason' | 'to' | 'inKit'> & { workspaceId?: string } {
+export function requestSummary(change: { kind: string; input: unknown } | null): Pick<
+  WaitingRequest,
+  'what' | 'subject' | 'reason' | 'to' | 'inKit'
+> & {
+  workspaceId?: string;
+  operatorId?: string;
+} {
   const input = (change?.input && typeof change.input === 'object' ? change.input : {}) as Record<string, unknown>;
   const reason = text(input['reason']);
   if (change?.kind === 'status') {
@@ -70,6 +78,16 @@ export function requestSummary(
     return { what, subject: null, reason, ...(workspaceId && { workspaceId }) };
   }
   const what = REQUEST_KINDS.find((kind) => kind === change?.kind) ?? 'unknown';
+  // A team change names people: the invited addresses (employees' own), or a person by their team row's id, whom the
+  // caller names. Only the roles that may make an Owner are shown these.
+  if (what === 'teamInvite') {
+    const emails = Array.isArray(input['emails']) ? input['emails'].flatMap((email) => text(email) ?? []) : [];
+    return { what, subject: emails.join(', ') || null, reason };
+  }
+  if (what === 'teamRole' || what === 'teamRemove') {
+    const [operatorId, role] = [text(input['operatorId']), text(input['role'])];
+    return { what, subject: null, reason, ...(role && { to: role }), ...(operatorId && { operatorId }) };
+  }
   // The second name of a change that has two: the state an entry moves to, the family a job type moves to.
   const to = what === 'entryState' ? text(input['to']) : what === 'roleFamily' ? text(input['family']) : null;
   return {
