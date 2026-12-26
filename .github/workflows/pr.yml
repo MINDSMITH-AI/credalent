@@ -214,12 +214,13 @@ jobs:
       - run: test "$SMOKE" = success || { test "$SMOKE" = skipped && { test "$APP" = false || test "$EVENT" = push; }; }
 
   # The integration tests on PostgreSQL (Testcontainers on the runner's Docker), on a runner of their own so they do not
-  # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web".
+  # share its cores with the unit tests in "unit" (AIV-P0-936). Required through "web". 20 minutes: the suite takes 8 to
+  # 13, and at 15 a slow runner was cancelled with no test failing (run 51888787095, AIV-P1-573).
   integration:
     needs: [changes, lint, typecheck, unit]
     if: needs.changes.outputs.app == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
