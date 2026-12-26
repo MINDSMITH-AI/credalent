@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, newEnvelope, withWorkspace, type Db, type Envelope, type EventDefinition } from '@credalent/db';
-import { createConsumer } from '@credalent/db/consumer';
+import { createConsumer, type Handler } from '@credalent/db/consumer';
 import { EvidenceRequestAnsweredV1 } from '@credalent/evidence';
 import { createEvidence, readRequestAsSystem } from '@credalent/evidence/composition';
 import { ApplicationReceivedV1 } from '@credalent/intake';
@@ -20,8 +20,15 @@ import {
 } from '@credalent/interviews/composition';
 import { RubricApprovedV1, RubricSubmittedV1, type JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
-import { EmailNotDeliveredV1, type NotificationFeed } from '@credalent/notifications';
 import {
+  EmailNotDeliveredV1,
+  EmailQueuedV1,
+  type MemberTemplate,
+  type NotificationFeed,
+  type QueueEmailInput,
+} from '@credalent/notifications';
+import {
+  createEmailHandler,
   createInboxHandlers,
   createNeedsYouSweep,
   createNotificationFeed,
@@ -42,6 +49,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P2-179 against real PostgreSQL as the non-owner aivera_app role (ADR-005, ADR-028): the worker's notification
 // handlers on the real consumer, wired as apps/backend/worker wires them, and the bell's contract over the real jobs,
@@ -205,7 +213,7 @@ beforeAll(async () => {
     evidence: createEvidence(workspaces, audit, now),
     interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
       applicationStages,
-    } as never),
+    }),
     now,
   });
   const handlers = createInboxHandlers({
@@ -791,11 +799,12 @@ async function waitingFor(
   return { id: row?.id ?? '', ref };
 }
 
-type SweepOver = { outbound?: boolean; timeZone?: () => Promise<string> };
+type SweepOver = { outbound?: boolean; summary?: boolean; timeZone?: () => Promise<string> };
 const emailSweep = (over: SweepOver = {}) =>
   createNeedsYouSweep({
     db: app,
     outbound: over.outbound ?? true,
+    summary: over.summary ?? true,
     origin: ORIGIN,
     synthetic: true,
     encryptionKey: KEY,
@@ -821,15 +830,26 @@ const chosen = (userId: string) => as(userId, (ctx) => feed.choices(ctx));
 const choiceRows = (workspaceId: string) =>
   withWorkspace(app, workspaceId, async (tx) => [...(await tx.execute(sql`select 1 from notifications.choice`))]);
 
-const emails = () =>
+const emails = (summary = true) =>
   createNotifications({
+    summary,
     encryptionKey: KEY,
     origin: ORIGIN,
     synthetic: true,
     now,
     timeZone: async () => 'Asia/Dubai',
   });
+const answerEmail = (requestId: string) => ({
+  template: 'evidence-request-answered' as const,
+  to: 'layla.haddad@example.com',
+  causedBy: requestId,
+  jobId: falcon,
+  sender: { name: 'Layla Haddad', shortName: 'Layla', email: 'layla.haddad@example.com', workspace: 'Gulf Talent' },
+  data: { jobTitle: 'Staff Backend Engineer', link: `${ORIGIN}/app/jobs/${falcon}` },
+});
+const COMPETENCIES = [{ name: 'Retrieval and evaluation', weightPercent: 100, levelNeeded: 3 }];
 const booked = (causedBy: string) => ({
+  jobId: falcon,
   template: 'interview-scheduled' as const,
   to: 'lina.interviewer@example.com',
   causedBy,
@@ -849,6 +869,57 @@ const queueFor = (causedBy: string, latest?: Date) =>
   withWorkspace(app, ws, (tx) =>
     emails().queueMemberEmail({ tx, workspaceId: ws }, LINA, { ...booked(causedBy), ...(latest && { latest }) }),
   );
+
+/** The answer's own email, queued as the portal does, then the event the worker makes a row of. */
+async function answeredWithItsEmail(summary: boolean) {
+  const candidate = randomUUID();
+  const requestId = await request({ candidate });
+  await withWorkspace(app, ws, (tx) =>
+    emails(summary).queueMemberEmail({ tx, workspaceId: ws }, LAYLA, answerEmail(requestId)),
+  );
+  await send(EvidenceRequestAnsweredV1, { requestId, candidateId: candidate, jobId: falcon });
+}
+const needsYou = async () => (await messages()).filter((m) => m.template === 'needs-you');
+
+/** Hands the queued email to the worker's send handler, as the queue would. */
+async function deliverEmail(messageId: string) {
+  const sent: string[] = [];
+  const handler = createEmailHandler({
+    encryptionKey: KEY,
+    recheck: recheckReads,
+    now,
+    acs: {
+      endpoint: 'https://acs-aivera-dev.communication.azure.com',
+      senderAddress: 'DoNotReply@credalent.example',
+      token: async () => 'test-token',
+      fetch: async () => {
+        sent.push(messageId);
+        return Response.json({ id: `acs-${messageId}`, status: 'Running' }, { status: 202 });
+      },
+    },
+  });
+  const consumer = createConsumer({ db: app, queue: 'notifications', handlers: [handler as Handler<unknown>], now });
+  await consumer.handle({
+    body: newEnvelope(EmailQueuedV1, { workspaceId: ws, payload: { messageId }, occurredAt: clock }),
+    deliveryCount: 1,
+    complete: async () => {},
+    abandon: async () => {},
+    deadLetter: async () => {},
+  });
+  return sent.length;
+}
+const heldFor = async (userId: string) => {
+  clock = gulf(17, '20:00');
+  const causedBy = randomUUID();
+  await withWorkspace(app, ws, (tx) => emails().queueMemberEmail({ tx, workspaceId: ws }, userId, booked(causedBy)));
+  clock = gulf(18, '09:00');
+  const [row] = await admin.execute<{ id: string }>(
+    sql`select id from notifications.message where caused_by = ${causedBy}`,
+  );
+  return row?.id ?? '';
+};
+const statusOf = async (id: string) =>
+  (await admin.execute<{ status: string }>(sql`select status from notifications.message where id = ${id}`))[0]?.status;
 
 describe('Feature: Choose how Credalent tells me (AIV-P2-182)', () => {
   it('a choice is the member’s own: saved once however often, and a colleague’s is unchanged', async () => {
@@ -899,7 +970,9 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     expect(more).toEqual([]);
     expect(email).toMatchObject({
       template: 'needs-you',
-      causedBy: id,
+      causedBy: (await admin.execute(sql`select telling_id from notifications.notification where id = ${id}`))[0]?.[
+        'telling_id'
+      ],
       to: `${LAYLA}@example.com`,
       subject: 'Support replied to you',
     });
@@ -946,20 +1019,77 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     expect(`${first?.subject}${first?.text}`).not.toMatch(new RegExp(`${SARA}|Sara`));
   });
 
-  it('never twice: an event its own email tells gets no second one; the summary takes it over only when chosen', async () => {
-    await request({ candidate: SARA });
+  // SAFETY: mutation check: `!!r.ownEmailAt ||` removed from emailsDue, then `ownEmailed` left out of `record` -> this
+  // test failed
+  it('never twice: what its own email told is not told again, with the summary on, off, or switched on later', async () => {
+    clock = gulf(17, '11:00');
     await choose(LAYLA, { digest: false });
-    await waitingFor(LAYLA, 'proof_answered', { job: falcon, candidate: SARA });
-    await waitingFor(LINA, 'interview_booked', { job: falcon });
-    clock = gulf(17, '09:00');
-    expect((await emailSweep()).queued).toBe(0);
-    // Turning the summary on does not repeat what was already told.
+    await answeredWithItsEmail(true);
     await choose(LAYLA, { digest: true });
+    clock = gulf(18, '09:00');
     expect((await emailSweep()).queued).toBe(0);
+    // The day the setting is switched on: sent alone while it was off, whatever the member chose.
     await admin.execute(sql`delete from notifications.notification`);
-    await waitingFor(LAYLA, 'proof_answered', { job: falcon, candidate: SARA });
+    await choose(LAYLA, { digest: true });
+    await answeredWithItsEmail(false);
+    clock = gulf(19, '09:00');
+    expect((await emailSweep()).queued).toBe(0);
+  });
+
+  it('switching the summary off does not tell again what it told', async () => {
+    clock = gulf(17, '11:00');
+    await answer();
     clock = gulf(18, '09:00');
     expect((await emailSweep()).queued).toBe(1);
+    await choose(LAYLA, { digest: false });
+    expect((await emailSweep()).queued).toBe(0);
+  });
+
+  it('turning the summary off and on marks nothing told that was not', async () => {
+    clock = gulf(17, '11:00');
+    await answer();
+    await choose(LAYLA, { digest: false });
+    await choose(LAYLA, { digest: true });
+    clock = gulf(18, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+  });
+
+  // SAFETY: mutation check: `untold` replaced by `isNull(emailedAt)` in unsentMembers and markEmailed, `causedBy:
+  // first.id` restored -> this test failed
+  it('two answers on one job, two mornings: two emails', async () => {
+    clock = gulf(17, '11:00');
+    await answer();
+    clock = gulf(18, '09:00');
+    expect((await emailSweep()).queued).toBe(1);
+    clock = gulf(18, '11:00');
+    await answer();
+    clock = gulf(19, '09:00');
+    expect(await emailSweep()).toEqual({ queued: 1, failed: 0 });
+    expect(await emailSweep()).toEqual({ queued: 0, failed: 0 });
+    expect(await needsYou()).toHaveLength(2);
+    expect(await rows('proof_answered')).toHaveLength(1);
+  });
+
+  it('an overdue scorecard reminder that was queued speaks for its row', async () => {
+    const causedBy = randomUUID();
+    const interviewId = randomUUID();
+    await queueFor(causedBy);
+    await withWorkspace(app, ws, (tx) =>
+      storeNotification(
+        { tx, workspaceId: ws },
+        { userIds: [LINA], subject: 'scorecard_due', groupKey: 'due', jobId: falcon, refId: interviewId, at: clock },
+      ),
+    );
+    await choose(LINA, { digest: false });
+    await withWorkspace(app, ws, (tx) =>
+      createReminderQueue({ encryptionKey: KEY, now }).queueReminder(
+        { tx, workspaceId: ws },
+        { causedBy, last: false, template: 'interview-scheduled', userId: LINA, jobId: falcon, refId: interviewId },
+      ),
+    );
+    expect([
+      ...(await admin.execute(sql`select own_email_at is not null as told from notifications.notification`)),
+    ]).toEqual([{ told: true }]);
   });
 
   // SAFETY: mutation check: dropped the unique index `message_needs_you_key` -> this test failed
@@ -1040,7 +1170,7 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     await queueFor(causedBy);
     const remind = () =>
       withWorkspace(app, ws, (tx) =>
-        createReminderQueue({ encryptionKey: KEY, now }).queueReminder(
+        createReminderQueue({ encryptionKey: KEY, now, summary: true }).queueReminder(
           { tx, workspaceId: ws },
           { causedBy, last: false, template: 'interview-scheduled', userId: LINA },
         ),
@@ -1048,5 +1178,101 @@ describe('Feature: Email what needs me when I have not seen it (AIV-P2-183)', ()
     expect(await remind()).toBeNull();
     await choose(LINA, { digest: false });
     expect(await remind()).toEqual({ messageId: expect.any(String) });
+  });
+});
+
+describe('Feature: A member email goes as they chose, checked again when it goes (AIV-P2-182)', () => {
+  // SAFETY: mutation check: `inForce` made to return the choices unchanged -> this test failed
+  it('without NEEDS_YOU_SUMMARY, the default choices still queue all four emails, and no summary goes', async () => {
+    clock = gulf(17, '11:00');
+    const jobId = falcon;
+    const sender = booked(randomUUID()).sender;
+    const link = `${ORIGIN}/app/jobs/${jobId}`;
+    const queue = <T extends MemberTemplate>(input: QueueEmailInput<T> & { jobId: string }) =>
+      withWorkspace(app, ws, (tx) => emails(false).queueMemberEmail({ tx, workspaceId: ws }, LAYLA, input));
+    const common = () => ({ to: 'layla.haddad@example.com', causedBy: randomUUID(), jobId, sender });
+    expect(await queue(answerEmail(randomUUID()))).toBe(true);
+    const title = 'Staff Backend Engineer';
+    expect(
+      await queue({
+        ...common(),
+        template: 'rubric-approval',
+        data: { jobTitle: title, version: 1, competencies: COMPETENCIES, changes: null, link },
+      }),
+    ).toBe(true);
+    expect(
+      await queue({
+        ...common(),
+        template: 'rubric-approved',
+        data: { jobTitle: title, version: 1, approvedAt: clock, link },
+      }),
+    ).toBe(true);
+    const causedBy = randomUUID();
+    await queueFor(causedBy);
+    expect(
+      await withWorkspace(app, ws, (tx) =>
+        createReminderQueue({ encryptionKey: KEY, now }).queueReminder(
+          { tx, workspaceId: ws },
+          { causedBy, last: false, template: 'interview-scheduled', userId: LINA, jobId },
+        ),
+      ),
+    ).not.toBeNull();
+    await answer();
+    clock = gulf(18, '09:00');
+    await emailSweep({ summary: false });
+    expect((await messages()).filter((m) => m.text.includes(`${ORIGIN}/app/notifications`))).toEqual([]);
+  });
+
+  // SAFETY: mutation check: `memberStillWants` removed from the send handler -> this test failed
+  it('a held email is not sent to someone who left, lost the job or turned its subject off', async () => {
+    const kept = await heldFor(LINA);
+    expect(await deliverEmail(kept)).toBe(1);
+    const changes = [
+      [
+        () => admin.execute(sql`update workspaces.member set status = 'removed' where user_id = ${LINA}`),
+        () => admin.execute(sql`update workspaces.member set status = 'active' where user_id = ${LINA}`),
+      ],
+      [
+        () => admin.execute(sql`delete from workspaces.job_grant where user_id = ${LINA}`),
+        () =>
+          admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+          values (${randomUUID()}, ${ws}, ${LINA}, ${falcon}, ${AYESHA})`),
+      ],
+      [() => choose(LINA, { emailOff: ['interviews'] }), () => admin.execute(sql`delete from notifications.choice`)],
+    ] as const;
+    for (const [change, undo] of changes) {
+      const id = await heldFor(LINA);
+      await change();
+      try {
+        expect(await deliverEmail(id), String(change)).toBe(0);
+        expect(await statusOf(id)).toBe('cancelled');
+      } finally {
+        await undo();
+      }
+    }
+  });
+
+  // SAFETY: mutation check: `- SOON_MS` removed -> this test failed
+  it('is sent at once where the interview starts before, or soon after, the hold ends', async () => {
+    clock = gulf(17, '20:00');
+    await queueFor(randomUUID(), gulf(18, '12:00'));
+    await queueFor(randomUUID(), gulf(18, '14:00'));
+    expect((await messages()).map((m) => m.sendAfter && new Date(m.sendAfter))).toEqual([null, gulf(18, '09:00')]);
+  });
+
+  // SAFETY: mutation check: `&& !row.memberId` removed from the returned-email handler -> this test failed
+  it('a member email that bounces tells no recruiter, though it names its job', async () => {
+    clock = gulf(17, '11:00');
+    await queueFor(randomUUID());
+    const [row] = await admin.execute<{ id: string; caused_by: string }>(
+      sql`select id, caused_by from notifications.message`,
+    );
+    await send(EmailNotDeliveredV1, {
+      messageId: row?.id ?? '',
+      causedBy: row?.caused_by ?? '',
+      template: 'interview-scheduled',
+      status: 'bounced',
+    });
+    expect(await rows('candidate_email_not_delivered')).toEqual([]);
   });
 });

@@ -49,6 +49,7 @@ export async function queueCalendarFile(
     interview.interviewerUserId,
     {
       latest: at,
+      jobId: interview.jobId,
       template: 'interview-scheduled',
       to: interviewer.email,
       causedBy: slotId(interview, at),

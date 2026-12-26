@@ -44,6 +44,7 @@ async function tellTheTeam(
     template: 'interview-time-picked',
     to: recruiter.email,
     causedBy: offerId,
+    jobId: interview.jobId,
     sender: credalent,
     data: { jobTitle, round: interview.round, scheduledAt: at, link: `${email.origin}/app/interviews` },
   });

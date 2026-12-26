@@ -154,6 +154,34 @@ const requestFetch =
       notBefore: at,
     });
 
+/** What an app may wire into `createInterviews`; a reader of the lists alone needs `applicationStages` only. */
+type Wiring = DecisionPorts &
+  Partial<
+    Pick<SubmitPorts, 'suggestedQuestions'> &
+      Pick<
+        Ports,
+        | 'interviewGaps'
+        | 'auditMeetingLink'
+        | 'auditPanel'
+        | 'auditRescheduled'
+        | 'auditScheduled'
+        | 'cancelReminder'
+        | 'cancelInvitation'
+      > &
+      Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
+      Pick<LiveTaskPorts, 'ownCode'> & {
+        /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
+        variants: {
+          ai: Pick<AiClient, 'generateStructured'>;
+          identifiersOf(ctx: WorkspaceContext, candidateId: string): Promise<Identifiers | undefined>;
+        };
+      }
+  >;
+
+/** Whether all of the assessment's and evidence's ports are there: the scorecard submit and summaries need them. */
+const decides = (wiring: Partial<Wiring> | undefined): wiring is Wiring =>
+  !!(wiring?.latestAssessment && wiring.previewScoreChange && wiring.applyScoreChange && wiring.recordSummaryEvidence);
+
 /**
  * `approvedRubric` is the jobs composition's `createApprovedRubricReads().approvedRubric`; `findApplication` is the intake
  * composition's `findApplication`. Both are unauthorised reads this module calls only for the job it then authorises.
@@ -175,22 +203,7 @@ export function createInterviews(
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
   now: () => Date = () => new Date(),
-  decisions?: DecisionPorts &
-    Partial<
-      Pick<SubmitPorts, 'suggestedQuestions'> &
-        Pick<
-          Ports,
-          'interviewGaps' | 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled' | 'cancelReminder'
-        > &
-        Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
-        Pick<LiveTaskPorts, 'ownCode'> & {
-          /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
-          variants: {
-            ai: Pick<AiClient, 'generateStructured'>;
-            identifiersOf(ctx: WorkspaceContext, candidateId: string): Promise<Identifiers | undefined>;
-          };
-        }
-    >,
+  decisions?: Partial<Wiring>,
 ): InterviewsContract {
   const interviewers: OfferPorts['interviewers'] = async (ctx) => {
     const members = new Map((await workspaces.listMembers(ctx)).map((m) => [m.userId, m]));
@@ -237,6 +250,7 @@ export function createInterviews(
     ...(decisions?.auditRescheduled && { auditRescheduled: decisions.auditRescheduled }),
     ...(decisions?.auditScheduled && { auditScheduled: decisions.auditScheduled }),
     ...(decisions?.cancelReminder && { cancelReminder: decisions.cancelReminder }),
+    ...(decisions?.cancelInvitation && { cancelInvitation: decisions.cancelInvitation }),
     ...(decisions?.auditTimesOffered && { auditTimesOffered: decisions.auditTimesOffered }),
     newToken,
     newId: () => uuidv7(),
@@ -263,7 +277,7 @@ export function createInterviews(
     ...consentUseCases({ ...ports, consentsFor: consentStore }),
     ...transcriptUseCases({ ...ports, transcriptsFor: transcriptStore }),
     ...guideUseCases({ ...ports, guidesFor: guideStore }, interviewReads),
-    ...(decisions?.suggestedQuestions
+    ...(decides(decisions) && decisions.suggestedQuestions
       ? submitUseCases({
           ...ports,
           ...decisions,
@@ -279,7 +293,7 @@ export function createInterviews(
             }),
         })
       : { submitScorecard: notWired }),
-    ...(decisions
+    ...(decides(decisions)
       ? summaryUseCases({
           ...ports,
           ...decisions,
@@ -791,7 +805,14 @@ export function createScorecardReminderSweep(config: {
   reminders: {
     queueReminder(
       ctx: { tx: Tx; workspaceId: string },
-      input: { causedBy: string; last: boolean; template: 'interview-scheduled'; userId: string },
+      input: {
+        causedBy: string;
+        last: boolean;
+        template: 'interview-scheduled';
+        userId: string;
+        jobId: string;
+        refId: string;
+      },
     ): Promise<{ messageId: string } | null>;
   };
   maxReminders: ReminderPorts['maxReminders'];
@@ -815,6 +836,8 @@ export function createScorecardReminderSweep(config: {
           last: false,
           template: 'interview-scheduled',
           userId: interview.interviewerUserId,
+          jobId: interview.jobId,
+          refId: interview.id,
         },
       )) !== null,
     now: config.now ?? (() => new Date()),

@@ -65,7 +65,15 @@ import {
   type Happened,
   type NotificationSubject,
 } from './domain/inbox.ts';
-import { emailsDue, memberEmailAt } from './domain/choices.ts';
+import {
+  emailsDue,
+  inForce,
+  memberEmailAt,
+  MEMBER_EMAILS,
+  SOON_MS,
+  SPOKEN_BY,
+  type MemberTemplate,
+} from './domain/choices.ts';
 import { morningOf } from './domain/schedule.ts';
 import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
 import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
@@ -303,6 +311,8 @@ export function createNotifications(config: {
   synthetic: boolean;
   branding?: (ctx: { tx: Tx; workspaceId: string }) => Promise<Branding>;
   timeZone?: QueuePorts['timeZone'];
+  /** NEEDS_YOU_SUMMARY: the worker sends the 09:00 summary here. Off, the default, its emails go one by one. */
+  summary?: boolean;
   /** What "Cancel" on a scheduled email needs (AIV-P2-075): the job as the member may see it, the policy and the audit. */
   cancel?: {
     job(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
@@ -407,14 +417,18 @@ export function createNotifications(config: {
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
     async queueMemberEmail(ctx, userId, { latest, ...input }) {
-      const choices = await readChoices(ctx.tx, ctx.workspaceId, userId);
+      const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, userId), !!config.summary);
       const at = now();
       let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
       // SAFETY: mutation check: queued whatever `when` is -> "a member email follows their choices ..." failed
       if (!when) return false;
-      // Held past what it is about (an interview), it would be no use: it goes now.
-      if (latest && when >= latest) when = at;
-      await queueEmail(queuePorts, ctx, { ...input, ...(when > at && !input.notBefore && { notBefore: when }) });
+      // Held to just before what it is about (an interview), or past it, it would be of little use: it goes now.
+      if (latest && when.getTime() >= latest.getTime() - SOON_MS) when = at;
+      await queueEmail(queuePorts, ctx, {
+        ...input,
+        memberId: userId,
+        ...(when > at && !input.notBefore && { notBefore: when }),
+      });
       return true;
     },
     queueTeamEmail: (db, { to, data }) =>
@@ -466,19 +480,21 @@ export function createReminderQueue(config: {
   now?: () => Date;
   /** The workspace's zone, for an overdue reminder's quiet time (AIV-P2-182); without it, Gulf time. */
   timeZone?: QueuePorts['timeZone'];
+  /** NEEDS_YOU_SUMMARY, as `createNotifications`. */
+  summary?: boolean;
 }): ReminderQueue {
   const sealer = createSealer(config.encryptionKey);
   const now = config.now ?? (() => new Date());
   return {
     queueReminder: async (ctx, input) => {
       if (input.userId && input.template === 'interview-scheduled') {
-        const choices = await readChoices(ctx.tx, ctx.workspaceId, input.userId);
+        const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, input.userId), !!config.summary);
         const at = now();
         const when = memberEmailAt('scorecard-overdue', choices, at, (await config.timeZone?.(ctx)) ?? defaultTimeZone);
         // Nothing now: the sweep asks again, so one held by quiet time goes after it.
         if (!when || when > at) return null;
       }
-      return queueReminder(
+      const queued = await queueReminder(
         {
           findRequestEmail: async (tx, workspaceId, causedBy, template) =>
             (
@@ -505,6 +521,16 @@ export function createReminderQueue(config: {
         ctx,
         input,
       );
+      // The overdue email is the scorecard notification's own: no "needs you" email repeats it.
+      if (queued && input.userId && input.refId)
+        await notificationStore(ctx.tx).markOwnEmail(
+          ctx.workspaceId,
+          input.userId,
+          'scorecard_due',
+          input.refId,
+          now(),
+        );
+      return queued;
     },
   };
 }
@@ -529,6 +555,7 @@ export function createNeedsYouSweep({
   workspaceName,
   timeZone,
   workspaceIds,
+  summary = false,
   now = () => new Date(),
   ...reads
 }: WaitingReads & {
@@ -539,6 +566,8 @@ export function createNeedsYouSweep({
   origin: string;
   synthetic: boolean;
   encryptionKey: string;
+  /** NEEDS_YOU_SUMMARY: off, no summary is sent and what has no email of its own goes one by one. */
+  summary?: boolean;
   workspaces: Pick<WorkspacesContract, 'authorize' | 'withWorkspace'>;
   /** The member's work email (identity's `getUser`); null with no such user. */
   email(tx: Tx, userId: string): Promise<string | null>;
@@ -574,26 +603,31 @@ export function createNeedsYouSweep({
       const rows = await feed.unsent(ctx);
       const at = now();
       const zone = await timeZone(ctx);
-      const choices = await store.readChoices(workspaceId, userId);
+      const choices = inForce(await store.readChoices(workspaceId, userId), summary);
       const summed = choices.digest && (await store.emailedSince(workspaceId, userId, morningOf(at, zone)));
       const due = emailsDue(rows, choices, at, zone, summed);
       const to = due.length ? await email(ctx.tx, userId) : null;
       if (!to) return 0;
       const name = (await workspaceName(ctx.tx, workspaceId)) ?? 'Credalent';
       for (const group of due) {
-        const [first] = group.toSorted((a, b) => a.id.localeCompare(b.id));
+        const [first] = group.toSorted((a, b) => a.tellingId.localeCompare(b.tellingId));
         if (!first) continue;
         await queueEmail(ports, ctx, {
           template: 'needs-you',
           to,
-          causedBy: first.id,
+          causedBy: first.tellingId,
           sender: credalentSender(name),
           data: {
             what: [...new Set(group.map((r) => r.subject))],
             link: `${origin}${group.length === 1 ? pathOf(first) : '/app/notifications'}`,
           },
         });
-        await store.markEmailed(workspaceId, userId, { ids: group.map((r) => r.id) }, at);
+        await store.markEmailed(
+          workspaceId,
+          userId,
+          group.map((r) => r.id),
+          at,
+        );
       }
       return due.length;
     });
@@ -667,14 +701,25 @@ export function createEmailHandler(config: {
             ),
           publishNotDelivered: publishNotDelivered(now),
           // The candidate's own switch first (AIV-P2-193), then whether the application still stands.
+          // A member's own email is checked again too: a held one may wait a weekend (AIV-P2-182).
           stillDue: async (tx, row) =>
-            !(await turnedOff(isMuted, config.recheck, tx, row)) && (await stillDue(config.recheck, tx, row)),
+            (await memberStillWants(config.recheck, tx, row)) &&
+            !(await turnedOff(isMuted, config.recheck, tx, row)) &&
+            (await stillDue(config.recheck, tx, row)),
           now,
         },
         steps,
         messageId,
       ),
   };
+}
+
+/** Whether the member an email is for is still one, still sees its job and still wants email about its subject. */
+async function memberStillWants(reads: Pick<RecheckReads, 'member'>, tx: Tx, row: MessageRow) {
+  if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
+  if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
+  const { emailOff } = await readChoices(tx, row.workspaceId, row.memberId);
+  return !emailOff.includes(MEMBER_EMAILS[row.template as MemberTemplate].choice);
 }
 
 /** Why an answer email was not queued: the request id and a fixed reason only (AGENTS.md 1.2). */
@@ -723,6 +768,7 @@ export function createAnswerNotice(config: {
       template: 'evidence-request-answered',
       to,
       causedBy: requestId,
+      jobId,
       sender: credalentSender((await config.workspaceName(tx, workspaceId)) ?? 'Credalent'),
       data: { jobTitle, link: `${config.origin}/app/candidates/${candidateId}?job=${jobId}` },
     });
@@ -798,11 +844,29 @@ export const settleRead = async (
 };
 
 /** Records what happened for the people it concerns, in the workspace's transaction. */
-async function record(reads: RecipientReads, tx: Tx, workspaceId: string, happened: Happened, at: Date) {
+async function record(
+  reads: RecipientReads,
+  tx: Tx,
+  workspaceId: string,
+  happened: Happened,
+  at: Date,
+  /** The action that happened, as the subject's own email names it (`causedBy`). */
+  cause?: string,
+) {
   const notice = noticeFor(happened);
   const userIds = await recipientsOf(reads, tx, workspaceId, notice);
   const { to: _to, ...row } = notice;
-  await storeNotification({ tx, workspaceId }, { ...row, userIds, at });
+  // Whose own email was queued, in the action's transaction, before this event was relayed.
+  const template = SPOKEN_BY[notice.subject];
+  const told =
+    template && cause
+      ? await tx
+          .select({ memberId: message.memberId })
+          .from(message)
+          .where(and(eq(message.workspaceId, workspaceId), eq(message.template, template), eq(message.causedBy, cause)))
+      : [];
+  const ownEmailed = new Set(told.flatMap((r) => r.memberId ?? []));
+  await storeNotification({ tx, workspaceId }, { ...row, userIds, ownEmailed, at });
 }
 
 /** What the handlers read, as the system, from the modules that own it. A record no longer there gives null. */
@@ -845,8 +909,8 @@ const returned = (jobId: string, candidateId: string | null, sentBy: string | nu
 export function createInboxHandlers(config: {
   events: {
     requestAnswered: EventDefinition<{ requestId: string }>;
-    rubricSubmitted: EventDefinition<{ jobId: string }>;
-    rubricApproved: EventDefinition<{ jobId: string }>;
+    rubricSubmitted: EventDefinition<{ jobId: string; rubricVersionId: string }>;
+    rubricApproved: EventDefinition<{ jobId: string; rubricVersionId: string }>;
     applicationReceived: EventDefinition<{ sourceId: string }>;
     interviewScheduled: EventDefinition<{ interviewId: string }>;
   };
@@ -859,6 +923,7 @@ export function createInboxHandlers(config: {
     name: string,
     event: EventDefinition<P>,
     happened: (tx: Tx, workspaceId: string, payload: P) => Promise<Happened | null>,
+    causeOf?: (payload: P) => string,
   ) =>
     ({
       event,
@@ -866,22 +931,39 @@ export function createInboxHandlers(config: {
       consumer: `notifications.inbox.${name}`,
       async handle(tx, payload, { workspaceId }) {
         const found = await happened(tx, workspaceId, payload);
-        if (found) await record(reads, tx, workspaceId, found, now());
+        if (found) await record(reads, tx, workspaceId, found, now(), causeOf?.(payload));
       },
     }) satisfies Handler<P>;
 
   return [
-    handler('proof-sent', events.requestAnswered, async (tx, w, { requestId }) => {
-      const found = await reads.request(tx, w, requestId);
-      return (
-        found && { event: 'proof_sent', jobId: found.jobId, candidateId: found.candidateId, askedBy: found.requestedBy }
-      );
-    }),
-    handler('guide-sent', events.rubricSubmitted, async (_tx, _w, { jobId }) => ({ event: 'guide_sent', jobId })),
-    handler('guide-approved', events.rubricApproved, async (_tx, _w, { jobId }) => ({
-      event: 'guide_approved',
-      jobId,
-    })),
+    handler(
+      'proof-sent',
+      events.requestAnswered,
+      async (tx, w, { requestId }) => {
+        const found = await reads.request(tx, w, requestId);
+        return (
+          found && {
+            event: 'proof_sent',
+            jobId: found.jobId,
+            candidateId: found.candidateId,
+            askedBy: found.requestedBy,
+          }
+        );
+      },
+      (p) => p.requestId,
+    ),
+    handler(
+      'guide-sent',
+      events.rubricSubmitted,
+      async (_tx, _w, { jobId }) => ({ event: 'guide_sent', jobId }),
+      (p) => p.rubricVersionId,
+    ),
+    handler(
+      'guide-approved',
+      events.rubricApproved,
+      async (_tx, _w, { jobId }) => ({ event: 'guide_approved', jobId }),
+      (p) => p.rubricVersionId,
+    ),
     handler('cv-arrived', events.applicationReceived, async (tx, w, { sourceId }) => {
       const found = await reads.arrival(tx, w, sourceId);
       // A link a member added by hand is not a CV that came in.
@@ -913,10 +995,11 @@ export function createInboxHandlers(config: {
       // shortcut: any other email is told only when its row names its job (decision emails, recruiter messages); an
       // interview invitation or a client's pack link names none. Give those sends a `jobId` if recruiters miss them.
       const [row] = await tx
-        .select({ jobId: message.jobId, candidateId: message.candidateId })
+        .select({ jobId: message.jobId, candidateId: message.candidateId, memberId: message.memberId })
         .from(message)
         .where(eq(message.id, messageId));
-      return row?.jobId ? returned(row.jobId, row.candidateId, null, false) : null;
+      // A member's own email names its job only to be checked when it goes: nobody else is told it bounced.
+      return row?.jobId && !row.memberId ? returned(row.jobId, row.candidateId, null, false) : null;
     }),
   ];
 }

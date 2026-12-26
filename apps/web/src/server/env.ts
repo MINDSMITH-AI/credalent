@@ -115,6 +115,9 @@ const webEnvSchema = z
     // AIV-P1-165: whether anything leaves the app (an email, an invitation, a public job listing). Off unless set to on,
     // so the pilot sends nothing; the send tickets (P2) turn it on.
     OUTBOUND: z.enum(['on', 'off']).default('off'),
+    // AIV-P2-182: the worker sends the 09:00 summary, so the emails it replaces are left to it. Set by the same Bicep
+    // change on web and worker; unset, each of those emails goes alone, as before.
+    NEEDS_YOU_SUMMARY: z.enum(['on', 'off']).default('off'),
     // AIV-P5-014: Credalent's own team inbox, where the website's "Tell us the role you need" goes. Unset (or OUTBOUND
     // off), the button is hidden and nothing is sent.
     // shortcut: not in infra/modules/web.bicep yet, so an Azure environment shows no button; add it as a parameter there

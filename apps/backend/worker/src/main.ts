@@ -25,6 +25,9 @@ const env = z
     OUTBOUND: z.enum(['on', 'off']).default('off'),
     APP_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
     APP_ENV: z.string().default('local'),
+    // AIV-P2-182, AIV-P2-183: the 09:00 summary, set with the web app's own by one Bicep change. Unset, the worker sends
+    // no summary and the web app sends each of the emails it would replace alone.
+    NEEDS_YOU_SUMMARY: z.enum(['on', 'off']).default('off'),
     // Email (AIV-P0-017): the ACS endpoint, its verified-domain sender, and the send log's column key (Key Vault).
     ACS_ENDPOINT: z.url({ protocol: /^https$/ }),
     EMAIL_SENDER: z.email(),
@@ -178,6 +181,7 @@ const {
   readApplicationStageAsSystem,
 } = await import('@credalent/intake/composition');
 const {
+  activeMemberAsSystem,
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
@@ -436,6 +440,11 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
           (await readApplicationStageAsSystem(tx, workspaceId, personId, jobId))?.stage ?? null,
         person: contactableAsSystem,
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
+        member: async (tx, workspaceId, userId, jobId) => {
+          if (!jobId) return activeMemberAsSystem(tx, workspaceId, userId);
+          const job = await readJobAsSystem(tx, workspaceId, jobId);
+          return !!job && canSeeJobAsSystem(tx, workspaceId, userId, { jobId, clientId: job.clientId });
+        },
       },
       acs: {
         endpoint: env.ACS_ENDPOINT,
@@ -780,8 +789,8 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
 else log.warn('Document Intelligence not configured: CV parses, document reads and link reads are not consumed');
 // Automatic follow-ups (AIV-P1-040) in every environment: reminders go only to requests a person emailed with follow-up
 // on, which exist only where the web app may send (OUTBOUND, AIV-P1-165); a link request is only ever flagged quiet.
-// shortcut: the worker reads no OUTBOUND, so an environment switched from on to off still reminds requests emailed
-// before; give the worker OUTBOUND (worker.bicep) and a null queueReminder when off if an environment is ever switched.
+// shortcut: the reminders do not read the worker's OUTBOUND, so an environment switched from on to off still reminds
+// requests emailed before; give them a null queueReminder when off if an environment is ever switched.
 evidenceHandlers.push(
   ...createFollowUpHandlers({
     scheduler,
@@ -965,8 +974,8 @@ const PURGE_EVERY_MS = 24 * 60 * 60_000;
 let purgedAt = 0;
 
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
-// links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (as the evidence follow-ups'
-// shortcut above says, the worker reads no OUTBOUND).
+// links whose email was queued are reminded: where OUTBOUND is off none was, so nothing is (see the evidence
+// follow-ups' shortcut above).
 const remindShortlists = systemConsumer(
   'remind shared shortlists past their answer-by day: every active workspace in its own transaction, under its RLS',
   createPackReminderSweep({
@@ -993,6 +1002,7 @@ const remindScorecards = systemConsumer(
       encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
       now,
       timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
+      summary: env.NEEDS_YOU_SUMMARY === 'on',
     }),
     maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
     readJob: readJobAsSystem,
@@ -1027,6 +1037,7 @@ const emailWhatNeedsYou = (() => {
     createNeedsYouSweep({
       db: appDb,
       outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
+      summary: env.NEEDS_YOU_SUMMARY === 'on',
       origin: env.APP_ORIGIN ?? '',
       // The synthetic-data band on every environment but the pilot and production (AGENTS.md 1.1).
       synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
@@ -1036,7 +1047,7 @@ const emailWhatNeedsYou = (() => {
       evidence: createEvidence(workspaces, audit, now),
       interviews: createInterviews(workspaces, jobs, createApprovedRubricReads().approvedRubric, findApplication, now, {
         applicationStages,
-      } as never),
+      }),
       email: async (tx, userId) => (await identity.getUser(userId, { tx }))?.email ?? null,
       workspaceName: workspaceNameAsSystem,
       timeZone: (ctx) => timeZoneAsSystem(ctx.tx, ctx.workspaceId),
@@ -1084,6 +1095,8 @@ let remapped = !remap;
 
 const relayPass = createRelayLoop(relayOnce, () => now().getTime());
 log.info('worker started');
+if (env.NEEDS_YOU_SUMMARY === 'off')
+  log.info('NEEDS_YOU_SUMMARY is off: no summary email, member emails go one by one');
 while (!stop.signal.aborted) {
   const wait = await relayPass();
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.

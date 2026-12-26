@@ -3,7 +3,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { InboxNotification, NotificationFeed, NotificationTab } from '../contracts/index.ts';
-import { CHOICE_OF, SPOKEN_BY, type Choices } from '../domain/choices.ts';
+import { CHOICE_OF, type Choices } from '../domain/choices.ts';
 import {
   leftOf,
   SUBJECTS,
@@ -22,6 +22,8 @@ export type NotificationRow = InboxNotification & {
   groupKey: string;
   clearedAt: Date | null;
   emailedAt: Date | null;
+  ownEmailAt: Date | null;
+  tellingId: string;
 };
 
 const tally = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
@@ -58,11 +60,14 @@ export type NotificationStore = {
   purge(workspaceId: string, before: Date): Promise<number>;
   readChoices(workspaceId: string, userId: string): Promise<Choices>;
   saveChoices(workspaceId: string, userId: string, choices: Choices, at: Date): Promise<void>;
-  /** Marks the member's rows as told by email: these ids, or their unseen rows of these subjects. */
-  markEmailed(
+  /** Marks these rows of the member as told by the "needs you" email. */
+  markEmailed(workspaceId: string, userId: string, ids: string[], at: Date): Promise<void>;
+  /** Records that the subject's own email was queued for the member's open row about `refId`. */
+  markOwnEmail(
     workspaceId: string,
     userId: string,
-    which: { ids: string[] } | { subjects: NotificationSubject[] },
+    subject: NotificationSubject,
+    refId: string,
     at: Date,
   ): Promise<void>;
   /** Members with a waiting row, unseen and not emailed, changed since `since`. */
@@ -80,6 +85,8 @@ export type NewNotification = {
   jobId?: string | null | undefined;
   candidateId?: string | null | undefined;
   refId?: string | null | undefined;
+  /** The members whose own email about this is already queued (AIV-P2-182). */
+  ownEmailed?: ReadonlySet<string> | undefined;
   at: Date;
 };
 
@@ -110,6 +117,8 @@ export async function addNotification(
       clearedAt: null,
       closedAt: null,
       emailedAt: null,
+      ownEmailAt: input.ownEmailed?.has(userId) ? input.at : null,
+      tellingId: uuidv7(),
     };
     if (!once) await store.add(row);
     else if (!(await store.addOnce(row))) continue;
@@ -311,8 +320,16 @@ export function notificationFeed(
       return {
         total: found.total,
         rows: found.rows.map(
-          ({ workspaceId: _w, userId: _u, groupKey: _g, clearedAt: _c, emailedAt: _e, ...row }): InboxNotification =>
-            row,
+          ({
+            workspaceId: _w,
+            userId: _u,
+            groupKey: _g,
+            clearedAt: _c,
+            emailedAt: _e,
+            ownEmailAt: _o,
+            tellingId: _t,
+            ...row
+          }): InboxNotification => row,
         ),
       };
     },
@@ -329,7 +346,9 @@ export function notificationFeed(
       // Work done elsewhere is closed first, so nothing finished is emailed.
       await settle(ctx, await onSeeing(ctx, await openRows(ctx)));
       // SAFETY: mutation check: returned the rows without `onSeeing` -> "a member whose job grant was removed ..." failed
-      return (await onSeeing(ctx, await openRows(ctx))).filter((r) => !r.seenAt && !r.emailedAt);
+      return (await onSeeing(ctx, await openRows(ctx))).filter(
+        (r) => !r.seenAt && (!r.emailedAt || r.emailedAt < r.updatedAt),
+      );
     },
     async choices(ctx) {
       await ports.authorize(ctx, 'member.self');
@@ -337,17 +356,7 @@ export function notificationFeed(
     },
     async saveChoices(ctx, choices) {
       await ports.authorize(ctx, 'member.self');
-      const store = ports.storeFor(ctx.tx);
-      const before = await store.readChoices(ctx.workspaceId, ctx.userId);
-      await store.saveChoices(ctx.workspaceId, ctx.userId, choices, ports.now());
-      // What an email of its own already told, while the summary was off, is not repeated by the summary.
-      if (choices.digest && !before.digest)
-        await store.markEmailed(
-          ctx.workspaceId,
-          ctx.userId,
-          { subjects: Object.keys(SPOKEN_BY) as NotificationSubject[] },
-          ports.now(),
-        );
+      await ports.storeFor(ctx.tx).saveChoices(ctx.workspaceId, ctx.userId, choices, ports.now());
     },
     async markSeen(ctx, id) {
       const { scope, store } = await own(ctx, id);

@@ -7,6 +7,7 @@ import {
   createPageTasks,
   createTaskLinks,
   createTimePicks,
+  slotId,
 } from '@credalent/interviews/composition';
 import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
@@ -62,6 +63,14 @@ export const getInterviews = (): InterviewsContract =>
       // Where sending is off no reminder was queued. One already sent stays sent.
       cancelReminder: async (ctx, interviewId) => {
         await getNotifications()?.notifications.cancelQueued(ctx, interviewId, 'scorecard-reminder');
+      },
+      cancelInvitation: async (ctx, interview) => {
+        if (interview.scheduledAt)
+          await getNotifications()?.notifications.cancelQueued(
+            ctx,
+            slotId(interview, interview.scheduledAt),
+            'interview-scheduled',
+          );
       },
       // A submitted scorecard (AIV-P2-006) is judged on the questions its page shows, read as the page reads them.
       suggestedQuestions: async (ctx, candidateId, jobId, rubricVersionId, interviewId) => {

@@ -43,8 +43,10 @@ export type QueueEmailInput<T extends TemplateName> = {
   notBefore?: Date;
   /** The candidate an email to a candidate is about, an opaque id: their timeline lists it (AIV-P2-073). */
   candidateId?: string;
-  /** The job a candidate email is about, an opaque id (AIV-P2-073). */
+  /** The job a candidate email is about (AIV-P2-073), or a member's, an opaque id. */
   jobId?: string;
+  /** The member an email about their own work goes to: checked again when it goes. */
+  memberId?: string;
   /**
    * Sealed and stored but never sent itself (`held`): an evidence request a person sent by link, kept so its automatic
    * reminders reach the candidate's email on file (AIV-P2-163). No EmailQueued.v1 is written.
@@ -62,6 +64,7 @@ export type MessageRow = {
   causedBy: string;
   candidateId?: string | null;
   jobId?: string | null;
+  memberId?: string | null;
   createdAt: Date;
   sendAfter?: Date | null;
 };
@@ -136,7 +139,7 @@ export async function queueEmail<T extends TemplateName>(
 ): Promise<{ messageId: string }> {
   // SAFETY: every email is caused by a person's confirmed action; nothing contacts a candidate on its own (AGENTS.md 1.5).
   if (!causedBy.safeParse(input.causedBy).success) throw new EmailError('no_cause');
-  for (const key of ['candidateId', 'jobId'] as const)
+  for (const key of ['candidateId', 'jobId', 'memberId'] as const)
     if (input[key] !== undefined && !causedBy.safeParse(input[key]).success)
       throw new EmailError('invalid_data', [key]);
   const schema = TEMPLATES[input.template];
@@ -207,6 +210,7 @@ export async function queueEmail<T extends TemplateName>(
     causedBy: input.causedBy,
     candidateId: input.candidateId ?? null,
     jobId: input.jobId ?? null,
+    memberId: input.memberId ?? null,
     createdAt: sentAt,
     ...(input.notBefore && { sendAfter: input.notBefore }),
   };
@@ -246,7 +250,7 @@ export type ReminderPorts = Pick<QueuePorts, 'seal' | 'insert' | 'publishQueued'
 export async function queueReminder(
   ports: ReminderPorts,
   ctx: { tx: Tx; workspaceId: string },
-  input: { causedBy: string; last: boolean; template?: RemindedTemplate },
+  input: { causedBy: string; last: boolean; template?: RemindedTemplate; userId?: string; jobId?: string },
 ): Promise<{ messageId: string } | null> {
   const template = input.template ?? 'evidence-request';
   const original = await ports.findRequestEmail(ctx.tx, ctx.workspaceId, input.causedBy, template);
@@ -263,6 +267,8 @@ export async function queueReminder(
     sealed: ports.seal({ to, replyTo, ...reminder }),
     status: 'queued',
     causedBy: input.causedBy,
+    ...(input.userId && { memberId: input.userId }),
+    ...(input.jobId && { jobId: input.jobId }),
     createdAt: ports.now(),
   };
   await ports.insert(ctx.tx, row);
@@ -342,6 +348,8 @@ export type RecheckReads = {
   person(tx: Tx, workspaceId: string, candidateId: string): Promise<boolean>;
   /** The job's stage (the jobs module), or null when there is none: an email about a closed job is not sent (AIV-P1-517). */
   jobStage(tx: Tx, workspaceId: string, jobId: string): Promise<string | null>;
+  /** Whether the member is still active and, for a job, may still see it (the workspaces module). */
+  member(tx: Tx, workspaceId: string, userId: string, jobId: string | null): Promise<boolean>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
   requestCandidate(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
 };

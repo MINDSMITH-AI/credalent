@@ -75,6 +75,7 @@ describe('Scenario: Remind me about a scorecard', () => {
       template: 'scorecard-reminder',
       to: 'lina.interviewer@example.com',
       causedBy: INTERVIEW,
+      jobId: 'j-ai',
       sender: { name: 'Credalent', shortName: 'Credalent', email: null, workspace: 'Meridian Talent' },
       notBefore: new Date('2026-12-07T13:00:00.000Z'),
       data: {

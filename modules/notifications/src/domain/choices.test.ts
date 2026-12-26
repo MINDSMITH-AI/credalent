@@ -19,6 +19,7 @@ const row = (subject: NotificationSubject, updatedAt: Date, kind = 'needs_you' a
   subject,
   updatedAt,
   kind,
+  ownEmailAt: null as Date | null,
 });
 const due = (rows: ReturnType<typeof row>[], now: Date, choices = each(), summed = false, timeZone = zone) =>
   emailsDue(rows, choices, now, timeZone, summed).map((group) => group.map((r) => r.subject));
@@ -119,12 +120,26 @@ describe('what the sweep emails (AIV-P2-183)', () => {
   it('Scenario: Act now: at once on a Saturday night', () => {
     expect(due([row('support_reply', at(21, '22:00'), 'act_now')], at(21, '22:00'))).toEqual([['support_reply']]);
   });
-  it('leaves what another email tells, unless the summary replaced it', () => {
-    const rows = (Object.keys(SPOKEN_BY) as NotificationSubject[]).map((s) => row(s, at(17, '15:00')));
+  it('never repeats what the subject’s own email told, with or without the summary', () => {
+    const rows = (Object.keys(SPOKEN_BY) as NotificationSubject[]).map((s) => ({
+      ...row(s, at(17, '15:00')),
+      ownEmailAt: at(17, '15:00'),
+    }));
     expect(due(rows, at(18, '09:00'))).toEqual([]);
+    expect(due(rows, at(18, '09:00'), each({ digest: true }))).toEqual([]);
+  });
+  it('tells what no email of its own did; an overdue scorecard’s still comes without the summary', () => {
+    const rows = (Object.keys(SPOKEN_BY) as NotificationSubject[]).map((s) => row(s, at(17, '15:00')));
+    expect(due(rows, at(18, '09:00'))).toEqual([['proof_answered'], ['guide_to_approve'], ['guide_approved']]);
     expect(due(rows, at(18, '09:00'), each({ digest: true }))).toEqual([
       ['proof_answered', 'guide_to_approve', 'guide_approved', 'scorecard_due'],
     ]);
+  });
+  // "Act now" must reach someone: the subject's email choice does not stop it (who may not be emailed at all is the
+  // sweep's to check: OUTBOUND, membership, job grant and address).
+  it('Scenario: an operator’s act-now message goes though News email is off', () => {
+    expect(due([row('operator_message', at(21, '22:00'), 'act_now')], at(21, '22:00'))).toEqual([['operator_message']]);
+    expect(due([row('operator_message', at(17, '15:00'))], at(18, '09:00'))).toEqual([]);
   });
   it('one summary a day, one email each without it, none for a turned-off subject', () => {
     const rows = [stored, row('email_not_delivered', at(17, '15:00'))];

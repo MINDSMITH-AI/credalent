@@ -213,6 +213,11 @@ export type Ports = {
    * transaction: the scorecard is in, or no longer theirs. Undefined in an app that sends no email.
    */
   cancelReminder?(ctx: WorkspaceContext, interviewId: string): Promise<void>;
+  /**
+   * Takes back the booking email with its calendar file for `interview` at the time it holds, if it still waits for its
+   * interviewer's quiet time to end (AIV-P2-182): it moved, or they no longer take part. In the caller's transaction.
+   */
+  cancelInvitation?(ctx: WorkspaceContext, interview: Interview): Promise<void>;
   newId(): string;
   now(): Date;
 };
@@ -829,6 +834,7 @@ export function interviewUseCases(ports: Ports) {
         if (!(await store.move(ctx.workspaceId, id, from, scheduledAt))) throw new InterviewError('status_move');
       // SAFETY: the old time's page link, and with it its meeting link, closes; the new invitation brings a new one.
       await store.closeLinks(ctx.workspaceId, ids, now());
+      for (const other of moving) await ports.cancelInvitation?.(ctx, other);
       // No InterviewScheduled.v1: the guide is written once per interview, and no consumer reads the time.
       await alongside?.(ids);
       // After every write (AGENTS.md 3.6).
@@ -1022,6 +1028,7 @@ export function interviewUseCases(ports: Ports) {
       if (remaining) await storeFor(ctx.tx).moveLinks(ctx.workspaceId, interview.id, remaining.id);
       else await storeFor(ctx.tx).closeLinks(ctx.workspaceId, [interview.id], now());
       await ports.cancelReminder?.(ctx, interviewId);
+      await ports.cancelInvitation?.(ctx, interview);
       await ports.auditPanel(ctx, {
         ...onJob(interview),
         interviewerUserId: interview.interviewerUserId,

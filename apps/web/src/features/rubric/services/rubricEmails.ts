@@ -47,6 +47,7 @@ export async function queueApprovalRequest(ctx: WorkspaceContext, sent: RubricVe
     template: 'rubric-approval',
     to: owner.email,
     causedBy: sent.id,
+    jobId: job.id,
     sender: await senderFor(ctx),
     data: {
       jobTitle: job.title,
@@ -81,9 +82,10 @@ export async function queueDecisionEmail(ctx: WorkspaceContext, jobId: string, v
   const common = {
     to: recipient.email,
     causedBy: version.id,
+    jobId: job.id,
     sender: await senderFor(ctx),
   };
-  const queue = <T extends 'rubric-approved' | 'rubric-returned'>(input: QueueEmailInput<T>) =>
+  const queue = <T extends 'rubric-approved' | 'rubric-returned'>(input: QueueEmailInput<T> & { jobId: string }) =>
     email.notifications.queueMemberEmail({ tx: ctx.tx, workspaceId: ctx.workspaceId }, recipientId, input);
   if (version.status === 'approved' && version.approvedAt)
     return void (await queue({

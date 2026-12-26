@@ -16,6 +16,8 @@ export async function readChoices(tx: Tx, workspaceId: string, userId: string): 
 }
 
 const open = and(isNull(n.clearedAt), isNull(n.closedAt));
+// Something was added since the last "needs you" email, or none went.
+const untold = or(isNull(n.emailedAt), lt(n.emailedAt, n.updatedAt));
 // SAFETY: mutation check: dropped the userId condition -> "a crafted write to another member's row ..." failed
 const mine = (workspaceId: string, userId: string) => and(eq(n.workspaceId, workspaceId), eq(n.userId, userId));
 
@@ -55,8 +57,11 @@ export function notificationStore(tx: Tx): NotificationStore {
             candidateId: sql`case when ${fresh} or ${n.candidateId} = excluded.candidate_id then excluded.candidate_id end`,
             refId: sql`case when ${fresh} or ${n.refId} = excluded.ref_id then excluded.ref_id end`,
             updatedAt: sql`excluded.updated_at`,
-            // Something new in it: it is new again.
+            // Something new in it: it is new again, and a new telling.
             seenAt: null,
+            tellingId: sql`excluded.telling_id`,
+            // Left out of email only when everything untold in the row has had the subject's own.
+            ownEmailAt: sql`case when ${n.ownEmailAt} is null and ${n.seenAt} is null and ${untold} then null else excluded.own_email_at end`,
           },
         });
     },
@@ -164,32 +169,23 @@ export function notificationStore(tx: Tx): NotificationStore {
         .values({ workspaceId, userId, ...choices, updatedAt: at })
         .onConflictDoUpdate({ target: [choice.workspaceId, choice.userId], set: { ...choices, updatedAt: at } });
     },
-    async markEmailed(workspaceId, userId, which, at) {
+    async markEmailed(workspaceId, userId, ids, at) {
       await tx
         .update(n)
         .set({ emailedAt: at })
-        .where(
-          and(
-            mine(workspaceId, userId),
-            isNull(n.emailedAt),
-            'ids' in which ? inArray(n.id, which.ids) : and(inArray(n.subject, which.subjects), isNull(n.seenAt)),
-          ),
-        );
+        .where(and(mine(workspaceId, userId), inArray(n.id, ids), untold));
+    },
+    async markOwnEmail(workspaceId, userId, subject, refId, at) {
+      await tx
+        .update(n)
+        .set({ ownEmailAt: at })
+        .where(and(mine(workspaceId, userId), eq(n.subject, subject), eq(n.refId, refId), open));
     },
     async unsentMembers(workspaceId, since) {
       const rows = await tx
         .selectDistinct({ userId: n.userId })
         .from(n)
-        .where(
-          and(
-            eq(n.workspaceId, workspaceId),
-            waiting,
-            open,
-            isNull(n.seenAt),
-            isNull(n.emailedAt),
-            gt(n.updatedAt, since),
-          ),
-        );
+        .where(and(eq(n.workspaceId, workspaceId), waiting, open, isNull(n.seenAt), untold, gt(n.updatedAt, since)));
       return rows.map((r) => r.userId);
     },
     async emailedSince(workspaceId, userId, since) {

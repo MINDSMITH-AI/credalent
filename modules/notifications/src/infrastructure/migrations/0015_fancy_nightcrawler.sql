@@ -12,7 +12,13 @@ CREATE TABLE "notifications"."choice" (
 );
 --> statement-breakpoint
 ALTER TABLE "notifications"."choice" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+ALTER TABLE "notifications"."message" ADD COLUMN "member_id" uuid;--> statement-breakpoint
 ALTER TABLE "notifications"."notification" ADD COLUMN "emailed_at" timestamp with time zone;--> statement-breakpoint
+-- Custom: rows stored before this column had their own email already where they were to have one, so none is told again.
+-- A default on ADD COLUMN fills them without a read or write that row-level security would hide from the migrator.
+ALTER TABLE "notifications"."notification" ADD COLUMN "own_email_at" timestamp with time zone DEFAULT now();--> statement-breakpoint
+ALTER TABLE "notifications"."notification" ALTER COLUMN "own_email_at" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "notifications"."notification" ADD COLUMN "telling_id" uuid DEFAULT gen_random_uuid() NOT NULL;--> statement-breakpoint
 CREATE UNIQUE INDEX "message_needs_you_key" ON "notifications"."message" USING btree ("workspace_id","caused_by") WHERE "notifications"."message"."template" = 'needs-you';--> statement-breakpoint
 CREATE POLICY "choice_tenant_isolation" ON "notifications"."choice" AS PERMISSIVE FOR ALL TO public USING ("notifications"."choice"."workspace_id" = nullif(current_setting('app.workspace_id', true), '')::uuid) WITH CHECK ("notifications"."choice"."workspace_id" = nullif(current_setting('app.workspace_id', true), '')::uuid);
 --> statement-breakpoint

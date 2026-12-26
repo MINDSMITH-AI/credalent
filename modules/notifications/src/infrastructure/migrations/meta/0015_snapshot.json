@@ -1,5 +1,5 @@
 {
-  "id": "0f343d31-a7d1-4372-9504-66b49d61306b",
+  "id": "ba53fa7a-b5c3-4928-8555-2676ec9f5f45",
   "prevId": "e3467da8-d23b-46da-9dd5-ec2201f3274c",
   "version": "7",
   "dialect": "postgresql",
@@ -446,6 +446,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "member_id": {
+          "name": "member_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "job_id": {
           "name": "job_id",
           "type": "uuid",
@@ -857,6 +863,19 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "own_email_at": {
+          "name": "own_email_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telling_id": {
+          "name": "telling_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
         }
       },
       "indexes": {

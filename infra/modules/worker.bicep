@@ -45,9 +45,9 @@ param aiServiceAudience string = ''
 @description('TELEMETRY_SAMPLING_RATIO: the share of traces exported (AIV-P1-124, main.bicep).')
 param samplingRatio string
 
+var originEnv = empty(appOrigin) ? [] : [{ name: 'APP_ORIGIN', value: appOrigin }]
 // GitHub repository reads (AIV-P1-074): added only once the app exists, because a secret reference to a missing vault
 // secret fails the apply. Both ids or neither: with one set, none of the three settings is added.
-var originEnv = empty(appOrigin) ? [] : [{ name: 'APP_ORIGIN', value: appOrigin }]
 var githubApp = !empty(githubAppId) && !empty(githubAppInstallationId)
 // Microsoft Teams transcripts (AIV-P2-100): added only once the app registration exists, since an apply fails on a missing
 // Key Vault secret.
@@ -121,6 +121,8 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'AZURE_CLIENT_ID', value: appIdentityClientId }
             { name: 'APP_ENV', value: env }
             { name: 'OUTBOUND', value: outbound ? 'on' : 'off' }
+            // AIV-P2-182: the same value as the web app's (modules/web.bicep).
+            { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             // Every span and log names its environment, and the cloud role name its app (AIV-P1-124).
             { name: 'OTEL_RESOURCE_ATTRIBUTES', value: 'deployment.environment=${env}' }
             { name: 'OTEL_SERVICE_NAME', value: '${brand}-worker-${env}' }

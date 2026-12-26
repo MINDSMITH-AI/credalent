@@ -55,6 +55,7 @@ export async function remindAboutScorecard(input: unknown): Promise<ReminderResu
           template: 'scorecard-reminder',
           to: user.email,
           causedBy: interview.id,
+          jobId: interview.jobId,
           sender: credalentSender(workspace.name),
           notBefore: at,
           data: {

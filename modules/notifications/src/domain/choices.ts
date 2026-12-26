@@ -77,12 +77,12 @@ export function memberEmailAt(template: MemberTemplate, choices: Choices, now: D
   return choices.quiet ? quietUntil(now, timeZone) : now;
 }
 
-type Waiting = { subject: NotificationSubject; kind: NotificationKind; updatedAt: Date };
+type Waiting = { subject: NotificationSubject; kind: NotificationKind; updatedAt: Date; ownEmailAt: Date | null };
 
 /**
  * The "something needs you" emails that are due for rows a member has not seen (AIV-P2-183), one entry per email: "act
  * now" at once; "needs you" at the first work-day 09:00 after it was stored, together in one where they chose the
- * summary. A subject another email already tells is left to that one, unless the summary replaced it.
+ * summary. What the subject's own email already told, or will tell (an overdue scorecard), is left to it.
  */
 export function emailsDue<R extends Waiting>(
   rows: R[],
@@ -92,16 +92,29 @@ export function emailsDue<R extends Waiting>(
   /** Today's "needs you" email already went. */
   summed: boolean,
 ): R[][] {
-  const wanted = rows.filter((r) => !choices.emailOff.includes(CHOICE_OF[r.subject]));
-  const atOnce = wanted.filter((r) => r.kind === 'act_now').map((r) => [r]);
+  // "Act now" is sent whatever the subject's choice: it must reach someone.
+  const atOnce = rows.filter((r) => r.kind === 'act_now').map((r) => [r]);
+  const covered = (r: R) =>
+    !!SPOKEN_BY[r.subject] && (!!r.ownEmailAt || (!choices.digest && r.subject === 'scorecard_due'));
   const waiting = !workingHours(now, timeZone)
     ? []
-    : wanted.filter(
+    : rows.filter(
         (r) =>
           r.kind === 'needs_you' &&
-          (choices.digest || !SPOKEN_BY[r.subject]) &&
+          !choices.emailOff.includes(CHOICE_OF[r.subject]) &&
+          !covered(r) &&
           nextMorning(r.updatedAt, timeZone) <= now,
       );
   if (!choices.digest) return [...atOnce, ...waiting.map((r) => [r])];
   return summed || !waiting.length ? atOnce : [...atOnce, waiting];
 }
+
+/**
+ * The choices as they apply while this app sends no summary (NEEDS_YOU_SUMMARY, set by the change that gives the worker
+ * what it needs to send one): each email goes alone, so none is left to a summary that never comes.
+ */
+export const inForce = (choices: Choices, summary: boolean): Choices =>
+  summary ? choices : { ...choices, digest: false };
+
+/** A held email that would be of no use after `latest` (an interview) goes now instead. */
+export const SOON_MS = 4 * 60 * 60_000;

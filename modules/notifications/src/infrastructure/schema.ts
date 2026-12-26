@@ -53,7 +53,9 @@ export const message = notifications
        * on every other email. Never a name or an address.
        */
       candidateId: uuid('candidate_id'),
-      /** The job a candidate email is about (AIV-P2-073), an opaque id; null on every other email. */
+      /** The member an email about their own work goes to (AIV-P2-182): checked again when it goes. */
+      memberId: uuid('member_id'),
+      /** The job a candidate email is about (AIV-P2-073), or a member's (checked when it goes); an opaque id. */
       jobId: uuid('job_id'),
       createdAt: timestamp('created_at', tz).notNull(),
       sentAt: timestamp('sent_at', tz),
@@ -154,8 +156,12 @@ export const notification = notifications
       seenAt: timestamp('seen_at', tz),
       clearedAt: timestamp('cleared_at', tz),
       closedAt: timestamp('closed_at', tz),
-      /** When an email told the member about it (AIV-P2-183): never a second one. */
+      /** When the "needs you" email told the member (AIV-P2-183): not again until something new is added. */
       emailedAt: timestamp('emailed_at', tz),
+      /** When the subject's own email (`SPOKEN_BY`) was queued for what the row holds: no second one is sent. */
+      ownEmailAt: timestamp('own_email_at', tz),
+      /** A new id for each thing added: the cause of the one "needs you" email that may tell it. */
+      tellingId: uuid('telling_id').notNull().defaultRandom(),
     },
     (t) => [
       check('notification_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),

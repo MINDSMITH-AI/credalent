@@ -62,12 +62,13 @@ export interface NotificationsContract {
   /**
    * `queueEmail` for an email to a member about their own work, as they chose to be told (AIV-P2-182): nothing is queued
    * where their email choice for its subject is off or their one 09:00 email carries it, and in their quiet time it
-   * waits for the next work-day 09:00, unless that is after `latest`. Whether it was queued.
+   * waits for the next work-day 09:00, unless that is less than four hours before `latest` or later. Membership, the
+   * job grant and the email choice are read again when it goes. Whether it was queued.
    */
   queueMemberEmail<T extends MemberTemplate>(
     ctx: { tx: Tx; workspaceId: string },
     userId: string,
-    input: QueueEmailInput<T> & { latest?: Date },
+    input: QueueEmailInput<T> & { jobId: string; latest?: Date },
   ): Promise<boolean>;
   /**
    * The signed "Ask us to delete your data" link for a candidate's email (AIV-P2-090): `<origin>/l/delete/<token>`,
@@ -133,6 +134,9 @@ export interface ReminderQueue {
       template?: RemindedTemplate;
       /** The member an overdue-scorecard reminder goes to: it follows their choices (AIV-P2-182). */
       userId?: string;
+      /** With `userId`: the job, checked again when it goes, and the interview whose notification it speaks for. */
+      jobId?: string;
+      refId?: string;
     },
   ): Promise<{ messageId: string } | null>;
 }

@@ -1540,6 +1540,8 @@ describe('AIV-P1-310: move a booked interview', () => {
   let at = NOW;
   let moves: InterviewsContract;
   let application: string;
+  /** The interviews whose held booking email was taken back, with the time it was for (AIV-P2-182). */
+  const takenBack: [string, string | null][] = [];
   const build = (db: Db, on: WorkspacesContract) => {
     const audit = createAudit(db);
     return createInterviews(on, jobs, createApprovedRubricReads().approvedRubric, findApplication, () => at, {
@@ -1547,6 +1549,7 @@ describe('AIV-P1-310: move a booked interview', () => {
       previewScoreChange: unwired,
       applyScoreChange: unwired,
       recordSummaryEvidence: unwired,
+      cancelInvitation: async (_ctx, i) => void takenBack.push([i.id, i.scheduledAt?.toISOString() ?? null]),
       auditPanel: async () => {},
       auditRescheduled: (ctx, { interviewId, from, to }) =>
         audit.record(
@@ -1626,6 +1629,23 @@ describe('AIV-P1-310: move a booked interview', () => {
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update interviews.interview set status = 'cancelled' where scheduled_at >= '2026-12-01'`),
     );
+  });
+
+  // SAFETY: mutation check: removed cancelInvitation from rescheduleInterview, then from withdrawInterviewer -> this
+  // test failed
+  it('a held booking email is taken back for the old time on a move, and for a withdrawn interviewer', async () => {
+    const [first = '', second = ''] = await book(BOOKED, [AYESHA]);
+    takenBack.length = 0;
+    await move(AYESHA, first);
+    expect(takenBack.toSorted()).toEqual(
+      [
+        [first, BOOKED.toISOString()],
+        [second, BOOKED.toISOString()],
+      ].toSorted(),
+    );
+    takenBack.length = 0;
+    await as(AYESHA, w1, (ctx) => moves.withdrawInterviewer(ctx, second, 'Travelling that day'));
+    expect(takenBack).toEqual([[second, NEW_TIME.toISOString()]]);
   });
 
   it('Scenario: Reschedule: the new time, the audit entry last with both times, and nobody emailed', async () => {

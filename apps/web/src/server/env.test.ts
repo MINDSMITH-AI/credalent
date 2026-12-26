@@ -19,6 +19,7 @@ describe('parseWebEnv', () => {
     expect(parseWebEnv(valid)).toEqual({
       ...valid,
       MALWARE_SCANNING: 'on',
+      NEEDS_YOU_SUMMARY: 'off',
       ADMIN_SECOND_FACTOR: 'on',
       AZURE_STORAGE_EMULATOR: 'off',
       OAUTH_TEST_CLIENT: 'off',
