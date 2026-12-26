@@ -69,6 +69,7 @@ export const problemSchema = z
   .strict();
 export type Problem = z.infer<typeof problemSchema> & { status: ProblemStatus; startedAt: Date };
 /** One answer for the requests the operator was shown in the preview, and no others. */
+// shortcut: at most 200 requests an answer, sent one after another in one call; queue it in the worker if a problem grows past that.
 export const problemAnswerSchema = z.object({ text, requestIds: z.array(z.uuid()).min(1).max(200) }).strict();
 
 /** The same answer to the same problem has one message key, so no request gets it twice, whoever sends it again. */
