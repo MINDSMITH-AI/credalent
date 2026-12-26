@@ -65,26 +65,30 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
     return { target, keepTwoOwners };
   };
 
+  /** The one rule of who holds which role now; the caller has checked that the configured list is not empty. */
+  const roleNow = (email: string, row: Operator | null): OperatorRole | null => {
+    if (configuredOwners().has(email)) return 'owner';
+    // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
+    return row && !row.fromConfig ? activeRole(row, now()) : null;
+  };
+
   return {
     async roleOf(email: string): Promise<OperatorRole | null> {
-      const configured = configuredOwners();
       // No list, an empty list or an invalid one: nobody is an operator, whatever the table holds (ADR-012 point 2).
-      if (configured.size === 0) return null;
-      if (configured.has(email)) return 'owner';
-      const row = await inTransaction((store) => store.byEmail(email));
-      // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
-      return row && !row.fromConfig ? activeRole(row, now()) : null;
+      if (configuredOwners().size === 0) return null;
+      if (configuredOwners().has(email)) return 'owner';
+      return roleNow(email, await inTransaction((store) => store.byEmail(email)));
     },
 
     async emailsWhoMay(action: OperatorAction): Promise<string[]> {
       const configured = configuredOwners();
       if (configured.size === 0) return [];
       const rows = await inTransaction((store) => store.all());
-      const team = new Map<string, OperatorRole | null>([
-        ...rows.map((row) => [row.email, row.fromConfig ? null : activeRole(row, now())] as const),
-        ...[...configured].map((email) => [email, 'owner'] as const),
-      ]);
-      return [...team].flatMap(([email, role]) => (role && operatorMay(role, action) ? [email] : []));
+      const byEmail = new Map(rows.map((row) => [row.email, row]));
+      return [...new Set([...configured, ...byEmail.keys()])].filter((email) => {
+        const role = roleNow(email, byEmail.get(email) ?? null);
+        return role !== null && operatorMay(role, action);
+      });
     },
 
     async signedIn({ email, userId, mfaAt }: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean> {

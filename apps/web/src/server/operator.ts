@@ -967,15 +967,15 @@ const supportConsole = (): SupportConsole =>
     now: clock,
   }));
 
-/** An operator as their colleagues see them: the display name, else the start of the sign-in email. */
-const colleagueName = (user: { displayName: string | null; email: string }) =>
-  user.displayName?.trim() || (user.email.split('@')[0] ?? '');
-
 /** The name a member gave, never an email: a sign-in may have set the email as the name (ADR-028 point 3). */
 const memberName = (user: { displayName: string | null } | null) => {
   const name = user?.displayName?.trim();
   return name && !name.includes('@') ? name : null;
 };
+
+/** An operator as their colleagues see them: the name they gave, else the start of the sign-in email. */
+const colleagueName = (user: { displayName: string | null; email: string }) =>
+  memberName(user) ?? user.email.split('@')[0] ?? '';
 
 /**
  * Everyone on the operator team now whose role answers support, with their open requests, the least busy first. Someone

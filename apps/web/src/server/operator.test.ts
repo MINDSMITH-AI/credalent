@@ -1184,6 +1184,14 @@ describe('support', () => {
     expect((await supportQueue({ filter: 'all', page: 1 })).rows).toMatchObject([{ asker: null }]);
   });
 
+  it('names a colleague whose name is their email by the start of it', async () => {
+    const theo = users[THEO] as User;
+    users[THEO] = { ...theo, displayName: theo.email };
+    const { team } = await supportQueue({ filter: 'all', page: 1 });
+    users[THEO] = theo;
+    expect(team[0]).toEqual({ id: THEO, name: 'theo.platform', open: 0 });
+  });
+
   // SAFETY: mutation check: removed the team check in assignSupportRequest -> this test failed
   it('passes a request only to someone on the platform team', async () => {
     await expect(assignSupportRequest(REQUEST, ALEX)).resolves.toBe(false);

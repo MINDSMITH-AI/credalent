@@ -256,14 +256,15 @@ describe('one request', () => {
     expect(await violations()).toEqual([]);
   });
 
-  // SAFETY: mutation check: made onPickAnswer call onSend -> this test failed
   it('leaves the plan out, not "No plan", when it may not be shown', () => {
-    show(<RequestClient request={detail({ facts: { ...detail().facts, plan: undefined } })} answers={answers} />);
+    const facts = { ...detail().facts, plan: undefined, trialEndsOn: '2026-12-31' };
+    show(<RequestClient request={detail({ facts })} answers={answers} />);
     expect(card('Gulf Talent Partners').textContent).toBe(
       'Gulf Talent PartnersMembers8Requests this month3Last answer ratedGreat',
     );
   });
 
+  // SAFETY: mutation check: made onPickAnswer call onSend -> this test failed
   it('a saved answer fills the box after what was typed and sends nothing', async () => {
     const user = userEvent.setup();
     show(<RequestClient request={detail()} answers={answers} />);
