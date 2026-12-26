@@ -1647,6 +1647,26 @@ describe('operator messages', () => {
     expect(JSON.stringify(await operator().messages.list())).not.toContain(LAYLA);
   });
 
+  it('emails an unseen "act now" message once, under its own title, and a test goes to the operator only', async () => {
+    clock = gulf(17, '11:00');
+    await operator().messages.create(PIA, message({ kind: 'act_now' }));
+    await fanOut();
+    await emailSweep({ summary: false });
+    await emailSweep({ summary: false });
+    const mine = (await messages()).filter((m) => m.to === `${LAYLA}@example.com`);
+    expect(mine.map((m) => [m.template, m.subject])).toEqual([['needs-you', 'Interviews move to a new page']]);
+    await admin.execute(sql`delete from notifications.message`);
+    await emails().queueTestMessage(app, {
+      to: 'pia.platform@example.com',
+      data: {
+        what: ['operator_message'],
+        messages: [{ title: 'A test', body: 'Synthetic.' }],
+        link: `${ORIGIN}/app`,
+      },
+    });
+    expect((await messages()).map((m) => [m.to, m.subject])).toEqual([['pia.platform@example.com', 'A test']]);
+  });
+
   it('refuses nobody, a past time and more than 500 people, writing nothing', async () => {
     const refused = (input: ComposeInput, code: string, candidates = 0) =>
       expect(operator(candidates).messages.create(PIA, input)).rejects.toThrow(code);
