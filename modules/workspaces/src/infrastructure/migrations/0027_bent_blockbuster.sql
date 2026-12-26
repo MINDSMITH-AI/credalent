@@ -12,7 +12,8 @@ CREATE TABLE "workspaces"."support_access" (
 	"ended_by" uuid,
 	"ended_at" timestamp with time zone,
 	CONSTRAINT "support_access_status_check" CHECK ("workspaces"."support_access"."status" in ('requested', 'approved', 'refused', 'ended', 'lapsed')),
-	CONSTRAINT "support_access_reason_check" CHECK (char_length("workspaces"."support_access"."reason") between 1 and 500)
+	CONSTRAINT "support_access_reason_check" CHECK (char_length("workspaces"."support_access"."reason") between 1 and 500),
+	CONSTRAINT "support_access_approval_check" CHECK ("workspaces"."support_access"."status" <> 'approved' or ("workspaces"."support_access"."answered_by" is not null and "workspaces"."support_access"."answered_at" is not null))
 );
 --> statement-breakpoint
 ALTER TABLE "workspaces"."support_access" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint

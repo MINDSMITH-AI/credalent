@@ -23,6 +23,7 @@ const panel = (over: Partial<Panel> = {}): Panel => ({
   until: null,
   admins: ['Omar Agency'],
   mine: true,
+  canAsk: true,
   ...over,
 });
 const view = () => ({ busy: false, error: undefined, onAsk: vi.fn(), onTakeBack: vi.fn() });
@@ -72,6 +73,12 @@ describe('what the panel reads', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('a workspace that is not active: no form to ask with', () => {
+    show(panel({ canAsk: false }));
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it.each([
     ['refused', 'Refused by the workspace admin'],
     ['ended', 'Ended by the workspace admin'],
@@ -96,7 +103,7 @@ describe('what the panel reads', () => {
       answeredAt: until,
       endedAt: until,
     };
-    const state = (endedBy: string | null) => accessPanelOf('w', { ...access, endedBy }, 'pia', []).state;
+    const state = (endedBy: string | null) => accessPanelOf('w', { ...access, endedBy }, 'pia', [], true).state;
     expect([state('omar'), state('pia'), state(null)]).toEqual(['ended', 'taken_back', 'expired']);
   });
 });

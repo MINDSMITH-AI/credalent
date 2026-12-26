@@ -1,7 +1,7 @@
 # ADR-030: Support access to a workspace: asked, approved by the workspace admin, read-only, setup only, 24 hours
 
 - **Status:** Accepted, 11 Dec 2026. Decider: the owner, who chose option 2 on [#1361](https://github.com/MINDSMITH-AI/credalent/issues/1361). Whether scoring guide content is readable (point 3) was left to this record: it says no, our default, which the owner can change.
-- **Ticket:** AIV-P5-035 (#1361); built by AIV-P5-060 (#1369) and the follow-up for the read-only view
+- **Ticket:** AIV-P5-035 (#1361); built by AIV-P5-060 (#1369) and AIV-P5-083 (#1980) for the read-only view
 - **Amends:** [ADR-012](ADR-012-operator-console.md) point 3, by one time-limited, approved, read-only view of a workspace's setup. Point 7 stays whole.
 
 ## Context
@@ -50,4 +50,5 @@ Until the read-only view (point 3) is built, an approved grant opens nothing, an
 - ADR-012 point 3 now allows one time-limited read that the customer approves. Points 1 to 2 and 4 to 10 are unchanged.
 - The setup view is a list of contracts to keep narrow: a field added to one of them is a field support can read.
 - An operator who is also a workspace's admin cannot approve access to it; another admin of that workspace must.
+- A reason that names a candidate cannot be erased: it is the note of platform and workspace audit entries, and a person's erasure removes only notes filed about them. Accepted; the form asks the operator not to name a candidate.
 - A workspace export from the console (AIV-P5-058, #1368) is not decided here.

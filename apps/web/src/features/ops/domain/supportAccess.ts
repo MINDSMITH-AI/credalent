@@ -13,6 +13,8 @@ export type SupportAccessPanel = {
   admins: string[];
   /** The signed-in operator asked: they may take it back. */
   mine: boolean;
+  /** The workspace is active: only then can an admin approve, so only then is asking offered. */
+  canAsk: boolean;
 };
 
 export function accessPanelOf(
@@ -20,6 +22,7 @@ export function accessPanelOf(
   access: SupportAccess | null,
   operatorId: string,
   admins: (string | null)[],
+  canAsk: boolean,
 ): SupportAccessPanel {
   const state: AccessState = !access
     ? 'none'
@@ -36,6 +39,7 @@ export function accessPanelOf(
     until: access && ['requested', 'approved', 'expired'].includes(state) ? access.expiresAt : null,
     admins: admins.filter((name) => name !== null),
     mine: access?.operatorId === operatorId,
+    canAsk,
   };
 }
 

@@ -15,7 +15,10 @@ vi.mock('@/features/settings/services/supportAccess.ts', () => ({
   refuseSupportAccess: vi.fn(async () => ({})),
   endSupportAccess: vi.fn(async () => ({})),
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -29,7 +32,8 @@ const request: AccessRequestView = {
   reason: 'Ticket 4418: email not delivered',
   requestedAt: new Date('2026-11-21T05:12:00Z'),
   until: new Date('2026-11-22T05:12:00Z'),
-  wouldEnd: new Date('2026-11-22T05:20:00Z'),
+  hours: 24,
+  operatorSelf: false,
   workspace: 'Gulf Talent Partners',
 };
 
@@ -46,6 +50,8 @@ describe('the admin approves after a preview', () => {
   it('shows the reason, previews the end time and what support can open, and sends only on confirm', async () => {
     const user = userEvent.setup();
     show();
+    // The page was loaded earlier: the end is worked out when the preview opens.
+    vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-11-21T05:20:00Z').getTime());
     expect(screen.getByRole('heading').textContent).toBe(
       'Pia P from Credalent support asks to look at your workspace for 24 hours',
     );
@@ -70,6 +76,14 @@ describe('the admin approves after a preview', () => {
     await user.click(screen.getByRole('button', { name: 'Approve for 24 hours' }));
     await user.click(screen.getByRole('button', { name: 'Approve' }));
     expect(await screen.findByText('That did not work. Nothing changed.')).toBeTruthy();
+  });
+});
+
+describe('an admin who is also on Credalent’s team', () => {
+  it('is told another admin must answer, with nothing to press', () => {
+    show({ ...request, operatorSelf: true });
+    expect(screen.getByText(/another admin of this workspace must answer/)).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 

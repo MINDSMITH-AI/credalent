@@ -1,5 +1,5 @@
 {
-  "id": "8607a41a-fdad-4dee-8c99-a12d70bc4cbf",
+  "id": "339561d3-3917-42ab-8dbd-dda7fcd8649a",
   "prevId": "f8c61865-1e72-439f-914c-df29dd9e127c",
   "version": "7",
   "dialect": "postgresql",
@@ -1048,6 +1048,10 @@
         "support_access_reason_check": {
           "name": "support_access_reason_check",
           "value": "char_length(\"workspaces\".\"support_access\".\"reason\") between 1 and 500"
+        },
+        "support_access_approval_check": {
+          "name": "support_access_approval_check",
+          "value": "\"workspaces\".\"support_access\".\"status\" <> 'approved' or (\"workspaces\".\"support_access\".\"answered_by\" is not null and \"workspaces\".\"support_access\".\"answered_at\" is not null)"
         }
       },
       "isRLSEnabled": true

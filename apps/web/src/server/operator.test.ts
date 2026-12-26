@@ -779,6 +779,8 @@ const entry = (id: string, actorId: string) => ({
   after: { status: 'suspended' },
 });
 
+const RANIA_ID = '0190d4a2-0000-7000-8000-00000000a005';
+
 describe('listPlatformAudit (AIV-P2-054)', () => {
   it('names each operator by display name only, never an email, and lists the operators in the log for the filter', async () => {
     session.mockResolvedValue(THEO);
@@ -801,6 +803,25 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
       { id: THEO, name: 'Theo Platform' },
     ]);
     expect(JSON.stringify(result)).not.toContain('@example.com');
+  });
+
+  // SAFETY: mutation check: `query.actorId` added to the names for every role -> this test failed
+  it('keeps a customer admin’s name from a role that may not see a company’s people, filtered by their id too', async () => {
+    users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    roles.set('rania.k@example.com', 'view_only');
+    session.mockResolvedValue(RANIA_ID);
+    const approved = { ...entry('e1', ALEX), action: 'support_access.approved' };
+    listPlatformEntries.mockResolvedValue({ entries: [approved], nextCursor: null });
+    for (const query of [{}, { actorId: ALEX }]) {
+      const result = await listPlatformAudit(query);
+      expect(result.rows[0]?.operatorName).toBeNull();
+      expect(result.operators).toEqual([]);
+    }
+    listPlatformEntries.mockResolvedValue({ entries: [], nextCursor: null });
+    expect((await listPlatformAudit({ actorId: ALEX })).operators).toEqual([]);
+    session.mockResolvedValue(PIA);
+    listPlatformEntries.mockResolvedValue({ entries: [approved], nextCursor: null });
+    expect((await listPlatformAudit({})).rows[0]?.operatorName).toBe('Alex Recruiter');
   });
 
   it('scans at most 10 pages of the log for the operator filter', async () => {

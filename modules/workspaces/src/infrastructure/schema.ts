@@ -342,6 +342,11 @@ export const supportAccess = workspaces
       // Must list exactly SUPPORT_ACCESS_STATUSES (domain/supportAccess.ts).
       check('support_access_status_check', sql`${t.status} in ('requested', 'approved', 'refused', 'ended', 'lapsed')`),
       check('support_access_reason_check', sql`char_length(${t.reason}) between 1 and 500`),
+      // An approval always names who gave it and when.
+      check(
+        'support_access_approval_check',
+        sql`${t.status} <> 'approved' or (${t.answeredBy} is not null and ${t.answeredAt} is not null)`,
+      ),
       // One open request or grant per workspace, also when two operators ask at once.
       uniqueIndex('support_access_open_idx')
         .on(t.workspaceId)

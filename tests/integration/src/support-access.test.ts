@@ -18,6 +18,7 @@ import {
   createSupportAccess,
   createSupportAccessSweep,
   createWorkspaces,
+  supportAccessWaitsAsSystem,
   type SupportAccessContract,
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -181,6 +182,7 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     expect(await openRows()).toEqual([]);
     const both = await Promise.allSettled([ask(PIA), ask(THEO)]);
     expect(both.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(both.find((r) => r.status === 'rejected')).toMatchObject({ reason: code('already_open') });
     await expect(ask()).rejects.toEqual(code('already_open'));
     await expect(rows(sql`select status from workspaces.support_access`)).resolves.toEqual([{ status: 'requested' }]);
     await expect(ask(PIA, 'Another workspace', harbour)).resolves.toMatchObject({ status: 'requested' });
@@ -295,6 +297,45 @@ describe('Feature: Ask a workspace admin for time-limited support access', () =>
     } finally {
       await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
     }
+  });
+
+  it('cannot be asked of a suspended workspace, whose admin could not approve', async () => {
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${gulf}`);
+    try {
+      await expect(ask()).rejects.toEqual(code('not_available'));
+      await expect(access.console.currentAccess(gulf)).resolves.toMatchObject({ canAsk: false });
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
+    }
+  });
+
+  // What the worker re-checks when a held access email comes due.
+  it('a held email waits only while the request does and its member is an admin', async () => {
+    const { id } = await ask();
+    const waits = (userId: string) =>
+      withWorkspace(app, gulf, (tx) => supportAccessWaitsAsSystem(tx, gulf, id, userId, now));
+    await expect(waits(OMAR)).resolves.toBe(true);
+    await expect(waits(LAYLA)).resolves.toBe(false);
+    now = after(24);
+    await expect(waits(OMAR)).resolves.toBe(false);
+    now = ASKED;
+    await access.console.takeBackAccess({ operatorId: PIA, workspaceId: gulf });
+    await expect(waits(OMAR)).resolves.toBe(false);
+  });
+
+  it('goes with a purged demo workspace', async () => {
+    const demo = await workspaces.createWorkspace({
+      name: 'Demo Hiring Co',
+      company: 'Demo Hiring Co',
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: TARIQ,
+    });
+    await ask(PIA, 'Ticket 4418', demo.id);
+    await as(TARIQ, (ctx) => workspaces.purgeSyntheticWorkspace(ctx), { workspaceId: demo.id });
+    await expect(rows(sql`select id from workspaces.support_access where workspace_id = ${demo.id}`)).resolves.toEqual(
+      [],
+    );
   });
 
   it('is invisible to another workspace also with the repository filter removed', async () => {

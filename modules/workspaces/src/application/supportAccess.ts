@@ -44,7 +44,7 @@ export type SupportAccessPorts = {
   audit: AuditContract;
   authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
   /** Whether the person is on Credalent's operator team: they never answer (ADR-030 point 2). */
-  isOperator(userId: string): Promise<boolean>;
+  isOperator(userId: string, tx: Tx): Promise<boolean>;
   hooks: SupportAccessHooks;
   newId(): string;
   now(): Date;
@@ -94,7 +94,7 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
   async function answer(ctx: WorkspaceContext, id: string, status: 'approved' | 'refused') {
     const found = await own(ctx, id);
     // An operator never answers, neither the one who asked nor another, also as this workspace's admin.
-    if (found.operatorId === ctx.userId || (await ports.isOperator(ctx.userId)))
+    if (found.operatorId === ctx.userId || (await ports.isOperator(ctx.userId, ctx.tx)))
       throw new SupportAccessError('operator_cannot_answer');
     const at = now();
     if (found.status !== 'requested' || !isOpen(found, at)) throw new SupportAccessError('not_open');
@@ -127,8 +127,8 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
         await settle(input.workspaceId);
         return ports.inWorkspace(input.workspaceId, async ({ store, status, adminIds }, tx) => {
           if (!status) throw new SupportAccessError('not_found');
-          // A waiting or rejected workspace's admin sees no app to answer in.
-          if (status !== 'active' && status !== 'suspended') throw new SupportAccessError('not_available');
+          // Only an active workspace's admin can approve: a suspended one is read-only, a waiting one sees no app.
+          if (status !== 'active') throw new SupportAccessError('not_available');
           const at = now();
           const latest = await store.latest(input.workspaceId);
           if (latest && isOpen(latest, at)) throw new SupportAccessError('already_open');
@@ -168,10 +168,16 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
         });
       },
 
-      /** The workspace's newest request as it stands now, and its admins: the console's panel. */
-      async currentAccess(workspaceId: string): Promise<{ access: SupportAccess | null; adminUserIds: string[] }> {
+      /** The workspace's newest request as it stands now, its admins and whether one may be asked: the console's panel. */
+      async currentAccess(
+        workspaceId: string,
+      ): Promise<{ access: SupportAccess | null; adminUserIds: string[]; canAsk: boolean }> {
         const access = await settle(workspaceId);
-        return ports.inWorkspace(workspaceId, async ({ adminIds }) => ({ access, adminUserIds: await adminIds() }));
+        return ports.inWorkspace(workspaceId, async ({ status, adminIds }) => ({
+          access,
+          adminUserIds: await adminIds(),
+          canAsk: status === 'active',
+        }));
       },
     },
 

@@ -183,7 +183,39 @@ const detail: RequestDetail = {
 };
 const step = () => document.querySelector('[aria-current=step]')?.textContent;
 
+// AIV-P5-060: R-Ticket's card on the request support asked from.
+vi.mock('@/features/settings/services/supportAccess.ts', () => ({
+  approveSupportAccess: vi.fn(),
+  refuseSupportAccess: vi.fn(),
+  endSupportAccess: vi.fn(),
+}));
+
+const primary = () => [...document.querySelectorAll('button.bg-action')].map((b) => b.textContent);
+
 describe('My request', () => {
+  it('shows a waiting access request, its button the one primary, Send secondary beside it', async () => {
+    const access = {
+      id: 'a',
+      status: 'requested' as const,
+      who: 'Pia P',
+      reason: 'Looking at CR-2041',
+      requestedAt: detail.createdAt,
+      until: new Date('2026-11-25T04:20:00Z'),
+      hours: 24,
+      operatorSelf: false,
+      workspace: 'Gulf Talent Partners',
+    };
+    const { container } = show(<RequestClient request={detail} access={access} />);
+    expect(primary()).toEqual(['Approve for 24 hours']);
+    await clean(container);
+    cleanup();
+    show(<RequestClient request={{ ...detail, status: 'fixed', waiting: false }} access={access} />);
+    expect(primary()).toEqual(['Approve for 24 hours']);
+    cleanup();
+    show(<RequestClient request={detail} />);
+    expect(primary()).toEqual(['Send']);
+  });
+
   it('shows the step, the conversation and who is helping', async () => {
     const { container } = show(<RequestClient request={detail} />);
     expect(step()).toContain('Working on it');

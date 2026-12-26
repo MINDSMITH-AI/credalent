@@ -5,5 +5,5 @@ import type { AccessRequestView } from '@/features/settings/domain/supportAccess
 import { useSupportAccessController } from '@/features/settings/hooks/useSupportAccessController.ts';
 
 export function SupportAccessClient({ request }: { request: AccessRequestView }) {
-  return <SupportAccessCard request={request} view={useSupportAccessController(request.id)} />;
+  return <SupportAccessCard request={request} view={useSupportAccessController(request.id, request.hours)} />;
 }

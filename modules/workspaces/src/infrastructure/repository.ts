@@ -27,6 +27,7 @@ import {
   supportAccess,
   workspace,
 } from './schema.ts';
+import { SupportAccessError } from '../domain/supportAccess.ts';
 
 const memberColumns = {
   userId: member.userId,
@@ -159,6 +160,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(aiTokenUsage).where(eq(aiTokenUsage.workspaceId, workspaceId));
       await tx.delete(settings).where(eq(settings.workspaceId, workspaceId));
       await tx.delete(branding).where(eq(branding.workspaceId, workspaceId));
+      await tx.delete(supportAccess).where(accessOf(workspaceId));
       await tx.delete(connectorConfirmation).where(eq(connectorConfirmation.workspaceId, workspaceId));
       await tx.delete(jobGrant).where(eq(jobGrant.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
@@ -534,7 +536,15 @@ const accessOf = (workspaceId: string) => eq(supportAccess.workspaceId, workspac
 /** Support access over a workspace-scoped transaction: the filter here, row-level security behind it. */
 export function supportAccessStore(tx: Tx): SupportAccessStore {
   return {
-    insert: async (access) => void (await tx.insert(supportAccess).values(access)),
+    async insert(access) {
+      try {
+        await tx.insert(supportAccess).values(access);
+      } catch (error) {
+        // Two operators asking at once: the open-row index refuses the second.
+        if (error instanceof DbQueryError && error.code === '23505') throw new SupportAccessError('already_open');
+        throw error;
+      }
+    },
     async latest(workspaceId) {
       const [row] = await tx
         .select()

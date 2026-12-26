@@ -13,12 +13,16 @@ export type AccessRequestView = {
   requestedAt: Date;
   /** While waiting or granted, when it ends; over, when the clock would have. */
   until: Date;
-  /** When an approval made now would end: what the preview says. */
-  wouldEnd: Date;
+  /** How long an approval lasts: the preview works out the end when it opens. */
+  hours: number;
+  /** The signed-in admin is on Credalent's team, so another admin must answer (ADR-030 point 2). */
+  operatorSelf: boolean;
   workspace: string;
 };
 
 export type AccessStepController = {
+  /** When an approval made from the open preview would end. */
+  wouldEnd: Date;
   /** Whose preview is open. */
   open: AccessStep | null;
   onOpenChange: (step: AccessStep | null) => void;

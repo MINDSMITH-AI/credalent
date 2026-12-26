@@ -27,6 +27,7 @@ import {
   turnedOff,
   type MessageRow,
   type QueuePorts,
+  type QueueEmailInput,
   type RecheckReads,
   type SealedEmail,
   type SendPorts,
@@ -413,7 +414,11 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
-    async queueMemberEmail(ctx, userId, { latest, ...input }) {
+    async queueMemberEmail(
+      ctx: { tx: Tx; workspaceId: string },
+      userId: string,
+      { latest, ...input }: QueueEmailInput<MemberTemplate> & { jobId?: string; latest?: Date },
+    ) {
       const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, userId), !!config.summary);
       const at = now();
       let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
@@ -716,9 +721,19 @@ export function createEmailHandler(config: {
  * Whether the member an email is for is still one, still sees its job and still wants email about its subject; and, for
  * an answered request, whether its proof still waits and they have not read of it since.
  */
-async function memberStillWants(reads: Pick<RecheckReads, 'member' | 'requestWaits'>, tx: Tx, row: MessageRow) {
+async function memberStillWants(
+  reads: Pick<RecheckReads, 'member' | 'requestWaits' | 'supportAccessWaits'>,
+  tx: Tx,
+  row: MessageRow,
+) {
   if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
   if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
+  // Refused, taken back, lapsed or no longer an admin: nothing to answer (AIV-P5-060).
+  if (
+    row.template === 'support-access-request' &&
+    !(await reads.supportAccessWaits(tx, row.workspaceId, row.causedBy, row.memberId))
+  )
+    return false;
   if (row.template === 'evidence-request-answered') {
     if (!(await reads.requestWaits(tx, row.workspaceId, row.causedBy))) return false;
     const [seen] = await tx

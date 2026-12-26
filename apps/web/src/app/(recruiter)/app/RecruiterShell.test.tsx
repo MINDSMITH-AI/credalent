@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
@@ -513,5 +513,14 @@ describe('Recruiter app shell', () => {
     cleanup();
     renderShell();
     expect(document.querySelector('#content')?.textContent).not.toContain('Support cannot open');
+  });
+
+  it('Scenario: The support access banner goes when the grant runs out, without a reload', () => {
+    vi.useFakeTimers({ now: new Date('2026-11-22T05:19:59Z') });
+    renderShell({ supportAccess: { until: new Date('2026-11-22T05:20:00Z'), manage: true } });
+    expect(screen.getByRole('link', { name: 'Manage' })).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    vi.useRealTimers();
   });
 });

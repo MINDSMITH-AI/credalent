@@ -4290,7 +4290,7 @@
       "over": {
         "refused": "Refused by the workspace admin",
         "ended": "Ended by the workspace admin",
-        "taken_back": "You or a colleague took it back",
+        "taken_back": "Taken back by Credalent support",
         "lapsed": "No answer in 24 hours. Ask again if needed"
       },
       "lead": {
@@ -4549,10 +4549,11 @@
     },
     "supportAccess": {
       "title": "Support access",
-      "description": "Credalent staff look at your workspace’s setup only when an admin allows it, for 24 hours, and cannot change anything.",
+      "description": "Credalent support opens your workspace only when an admin allows it, for 24 hours, and cannot change anything.",
       "none": "Credalent support has not asked for access.",
       "asks": "{who} from Credalent support asks to look at your workspace for 24 hours",
       "someone": "Someone",
+      "anotherAdmin": "You are on Credalent’s team, so another admin of this workspace must answer.",
       "canLook": "They could look, not change. They never see candidates, CVs or scores.",
       "askedAt": "Asked on {at, date, fullDate} {at, time, clock} {zone}",
       "reason": "Their reason: {reason}",

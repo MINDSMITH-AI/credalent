@@ -1,20 +1,23 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Field, FieldError, Note, Textarea } from '@credalent/ui';
-import { useId, useState } from 'react';
+import { Button, Card, Field, Note, Textarea } from '@credalent/ui';
+import { useState } from 'react';
 import type { AccessView, SupportAccessPanel as Panel } from '../domain/supportAccess.ts';
 
-// "Support access" (AIV-P5-060, ADR-030): 2.2 Workspace detail (AWorkspace) and 8.5 "Look inside their workspace"
-// (A-Ticket). Deviations from the boards: no "by default" (staff never see candidates); no pre-filled reason; the reason
-// is a field on 8.5 too, since a request needs one; 8.5's "every page you open is logged" waits for the read-only view.
+// "Support access" (AIV-P5-060, ADR-030): 2.2 Workspace detail (A-Workspace) and 8.5 "Look inside their workspace"
+// (A-Ticket). Deviations from the boards: one panel for both, titled "Support access", where 2.2 draws an "Ask for
+// access" button in the header and 8.5 the title "Look inside their workspace"; no "by default" (staff never see
+// candidates); no pre-filled reason, and the reason is a field on 8.5 too, since a request needs one; the button reads
+// "Ask for 24 hours of access", not "Ask for 24 hours"; after asking it says who was asked and when the request lapses,
+// not "Asked just now ... in their bell and in this request"; "Take it back", "Ran out", refused and lapsed states and
+// the suspended workspace's missing form are drawn by no board.
 
 export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; view: AccessView; primary?: boolean }) {
   const t = useTranslations('ops.supportAccess');
   const zone = zoneLabel(useTimeZone());
   const [reason, setReason] = useState('');
-  const errorId = useId();
-  const { state, until, admins, mine } = panel;
+  const { state, until, admins, mine, canAsk } = panel;
   const open = state === 'requested' || state === 'approved';
   const names = admins.length ? admins.join(', ') : t('theAdmin');
   const at = until ? { until, zone } : null;
@@ -35,7 +38,7 @@ export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; vie
           {t('takeBack')}
         </Button>
       )}
-      {!open && (
+      {!open && canAsk && (
         <form
           noValidate
           className="flex w-full flex-col items-start gap-3"
@@ -66,7 +69,9 @@ export function SupportAccessPanel({ panel, view, primary }: { panel: Panel; vie
         </form>
       )}
       {view.error && view.error !== 'reason_required' && (
-        <FieldError id={errorId}>{t(`errors.${view.error}`)}</FieldError>
+        <p role="alert" className="text-meta font-bold text-err-text">
+          {t(`errors.${view.error}`)}
+        </p>
       )}
     </Card>
   );

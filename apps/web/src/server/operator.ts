@@ -941,7 +941,8 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
     return ids;
   };
   const [page, actorIds] = await Promise.all([getAudit().listPlatformEntries(query), scanOperators()]);
-  if (query.actorId) actorIds.add(query.actorId);
+  // A role that may not see a company's people gets no name for an id it only typed into the address.
+  if (query.actorId && operatorMay(role, 'company.people')) actorIds.add(query.actorId);
   for (const entry of page.entries) if (!customerStep(entry)) actorIds.add(entry.actorId);
   const names = new Map(
     await Promise.all(
@@ -1301,9 +1302,9 @@ export async function fixSupportProblem(problemId: string): Promise<{ failed: nu
 
 /** The console's panel: the newest request as it stands, and the admins' names, never their emails. */
 async function accessPanel(workspaceId: string, operatorId: string): Promise<SupportAccessPanel> {
-  const { access, adminUserIds } = await getSupportAccess().console.currentAccess(workspaceId);
+  const { access, adminUserIds, canAsk } = await getSupportAccess().console.currentAccess(workspaceId);
   const admins = await Promise.all(adminUserIds.map(async (id) => memberName(await getIdentity().getUser(id))));
-  return accessPanelOf(workspaceId, access, operatorId, admins);
+  return accessPanelOf(workspaceId, access, operatorId, admins, canAsk);
 }
 
 export async function supportAccessPanel(workspaceId: string): Promise<SupportAccessPanel> {

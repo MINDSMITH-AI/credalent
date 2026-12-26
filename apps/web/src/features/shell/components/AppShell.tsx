@@ -26,7 +26,7 @@ import { Clock } from 'lucide-react';
 import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { Route } from 'next';
 import type { NavigationEntry, ScreenId } from '../domain/navigation.ts';
 import type { Member, SwitcherOption, Theme } from '../domain/shell.ts';
@@ -172,6 +172,15 @@ export function AppShell({
   const t = useTranslations('shell');
   const zone = zoneLabel(useTimeZone());
   const navId = useId();
+  // The banner goes when the grant runs out, without a reload.
+  // shortcut: a member sees a new banner only on their next full load; poll it (usePolling) if that is too slow.
+  const [lapsed, setLapsed] = useState<number | null>(null);
+  const accessEnds = supportAccess?.until.getTime();
+  useEffect(() => {
+    if (accessEnds === undefined) return;
+    const wait = setTimeout(() => setLapsed(accessEnds), Math.max(0, accessEnds - Date.now()));
+    return () => clearTimeout(wait);
+  }, [accessEnds]);
   const menuRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -503,7 +512,7 @@ export function AppShell({
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
-          {supportAccess && (
+          {supportAccess && lapsed !== accessEnds && (
             <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
               {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}
               {supportAccess.manage && (

@@ -13,10 +13,11 @@ export function RequestClient({ request, access }: { request: RequestDetail; acc
       request={request}
       view={useRequestController(request.id)}
       access={access && <Access request={access} />}
+      accessWaits={access?.status === 'requested' && !access.operatorSelf}
     />
   );
 }
 
 function Access({ request }: { request: AccessRequestView }) {
-  return <SupportAccessCard request={request} view={useSupportAccessController(request.id)} />;
+  return <SupportAccessCard request={request} view={useSupportAccessController(request.id, request.hours)} />;
 }

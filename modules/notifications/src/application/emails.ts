@@ -354,6 +354,8 @@ export type RecheckReads = {
   records(tx: Tx, workspaceId: string, candidateId: string): Promise<string[]>;
   /** Whether the request's answer still waits to be reviewed (the evidence module). */
   requestWaits(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
+  /** Whether a support access request still waits and that member is still an admin (the workspaces module). */
+  supportAccessWaits(tx: Tx, workspaceId: string, accessId: string, userId: string): Promise<boolean>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
   requestCandidate(tx: Tx, workspaceId: string, requestId: string): Promise<string | null>;
 };

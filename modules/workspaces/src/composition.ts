@@ -12,6 +12,7 @@ import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
 import { trialEnded } from './domain/trial.ts';
+import { isOpen } from './domain/supportAccess.ts';
 import { supportAccessUseCases, type SupportAccessHooks } from './application/supportAccess.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
@@ -112,7 +113,8 @@ export function createSupportAccess(
   db: Db,
   audit: AuditContract,
   ports: {
-    isOperator(userId: string): Promise<boolean>;
+    /** Read in the answer's own transaction: it must never take a second pool connection (AIV-P2-061). */
+    isOperator(userId: string, tx: Tx): Promise<boolean>;
     hooks?: SupportAccessHooks;
     now?: () => Date;
   },
@@ -162,6 +164,22 @@ export function createSupportAccessSweep(config: {
     for (const workspaceId of await config.workspaceIds()) await access.sweep(workspaceId).catch(() => failed++);
     return { failed };
   };
+}
+
+/**
+ * Whether a support access request still waits and its email's member is still an admin, as the system: a held email is
+ * not sent otherwise (AIV-P5-060).
+ */
+export async function supportAccessWaitsAsSystem(
+  tx: Tx,
+  workspaceId: string,
+  accessId: string,
+  userId: string,
+  now: Date,
+): Promise<boolean> {
+  const found = await supportAccessStore(tx).find(workspaceId, accessId);
+  if (found?.status !== 'requested' || !isOpen(found, now)) return false;
+  return (await readAccess(tx, workspaceId, userId)).role === 'admin';
 }
 
 /** The candidate site's context (AIV-P3-008): the workspace's scoped transaction, the workspace's status, no member. */

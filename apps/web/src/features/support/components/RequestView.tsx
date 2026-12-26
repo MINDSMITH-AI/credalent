@@ -67,11 +67,14 @@ export function RequestView({
   request,
   view,
   access,
+  accessWaits = false,
 }: {
   request: RequestDetail;
   view: RequestController;
   /** Support's request to look at the workspace (AIV-P5-060), for an admin; composed by the page. */
   access?: ReactNode;
+  /** The access card waits for an answer: its button is then the page's one primary (DESIGN.md). */
+  accessWaits?: boolean;
 }) {
   const t = useTranslations('help.request');
   const th = useTranslations('help');
@@ -162,7 +165,7 @@ export function RequestView({
                   )}
                   <Button
                     type="submit"
-                    variant={fixed ? 'secondary' : 'primary'}
+                    variant={fixed || accessWaits ? 'secondary' : 'primary'}
                     disabled={view.pending}
                     className="self-end"
                   >
@@ -177,7 +180,11 @@ export function RequestView({
         <div className="flex flex-col gap-5">
           {fixed && (
             <Card title={t('solved.title')} level={2} contentClassName="flex flex-wrap gap-2">
-              <Button variant="primary" onClick={() => view.onSolved(true)} disabled={view.pending}>
+              <Button
+                variant={accessWaits ? 'secondary' : 'primary'}
+                onClick={() => view.onSolved(true)}
+                disabled={view.pending}
+              >
                 <Check aria-hidden="true" className="size-4" />
                 {t('solved.yes')}
               </Button>

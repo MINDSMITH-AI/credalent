@@ -1,7 +1,7 @@
 import type { Tx } from '@credalent/db/client';
 import type { SupportAccess } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { supportAccessHooks } from './supportAccess';
+import { isOperator, supportAccessHooks } from './supportAccess';
 
 // AIV-P5-060: what the admins are told when support asks. Synthetic opaque ids and reason.
 const access: SupportAccess = {
@@ -28,14 +28,17 @@ vi.mock('@credalent/workspaces/composition', () => ({
   createSupportAccess: vi.fn(),
   workspaceNameAsSystem: async () => 'Gulf Talent Partners',
 }));
-vi.mock('./auth', () => ({ getIdentity: () => ({ getUser: async () => ({ email: 'omar@example.com' }) }) }));
+const getUser = vi.hoisted(() => vi.fn(async () => ({ email: 'omar@example.com' })));
+const createOperatorTeam = vi.hoisted(() => vi.fn(() => ({ roleOf: async () => 'support' })));
+vi.mock('./auth', () => ({ getIdentity: () => ({ getUser }) }));
+vi.mock('@credalent/ops/composition', () => ({ createOperatorTeam }));
+vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({}) }));
 vi.mock('./notifications', () => ({
   getNotifications: () =>
     outbound.on ? { notifications: { queueMemberEmail }, origin: 'https://credalent.example' } : null,
 }));
 vi.mock('./db', () => ({ getDb: vi.fn() }));
-vi.mock('./env', () => ({ env: () => ({ platformOperators: new Set() }) }));
-vi.mock('./operatorTeam', () => ({ getOperatorTeam: vi.fn() }));
+vi.mock('./env', () => ({ env: () => ({ platformOperators: new Set(['pia.platform@example.com']) }) }));
 vi.mock('./clock', () => ({ clock: () => new Date(0) }));
 
 const tx = {} as Tx;
@@ -77,4 +80,11 @@ describe('the admin is told', () => {
       expect.objectContaining({ ownEmailed: new Set() }),
     );
   });
+});
+
+// SAFETY: mutation check: read the user without `tx` -> this test failed
+it('asks whether someone is an operator on the answer’s own transaction, never a second connection (AIV-P2-061)', async () => {
+  await expect(isOperator(OMAR, tx)).resolves.toBe(true);
+  expect(getUser).toHaveBeenCalledWith(OMAR, { tx });
+  expect(createOperatorTeam).toHaveBeenCalledWith(tx, expect.anything(), expect.anything());
 });

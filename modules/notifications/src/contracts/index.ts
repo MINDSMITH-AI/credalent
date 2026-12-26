@@ -68,8 +68,13 @@ export interface NotificationsContract {
   queueMemberEmail<T extends MemberTemplate>(
     ctx: { tx: Tx; workspaceId: string },
     userId: string,
-    // No `jobId` for an email about the workspace itself (support access, AIV-P5-060).
-    input: QueueEmailInput<T> & { jobId?: string; latest?: Date },
+    input: QueueEmailInput<T> & { jobId: string; latest?: Date },
+  ): Promise<boolean>;
+  /** The one member email about the workspace itself, so it names no job (support access, AIV-P5-060). */
+  queueMemberEmail(
+    ctx: { tx: Tx; workspaceId: string },
+    userId: string,
+    input: QueueEmailInput<'support-access-request'> & { latest?: Date },
   ): Promise<boolean>;
   /**
    * The signed "Ask us to delete your data" link for a candidate's email (AIV-P2-090): `<origin>/l/delete/<token>`,
