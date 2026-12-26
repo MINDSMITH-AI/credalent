@@ -16,10 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ReportPage({ searchParams }: PageProps<'/ops/business/report'>) {
   await platformOperator('business.view');
   notInPilot();
-  const { book, ...frame } = shownBook(await businessBook(), await searchParams);
+  const params = await searchParams;
+  const { book, ...frame } = shownBook(await businessBook(), params);
   return (
     <BusinessFrame page="report" {...frame}>
-      <Report view={reportView(book)} />
+      <Report view={reportView(book, params, frame.real)} />
     </BusinessFrame>
   );
 }

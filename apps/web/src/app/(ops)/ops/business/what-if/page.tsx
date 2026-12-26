@@ -1,7 +1,7 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
 import { BusinessFrame } from '@/features/ops-business/components/BusinessFrame.tsx';
-import { WhatIf } from '@/features/ops-business/components/WhatIf.tsx';
+import { WhatIfClient } from './WhatIfClient.tsx';
 import { shownBook } from '@/features/ops-business/domain/shown.ts';
 import { whatIfView } from '@/features/ops-business/domain/whatIf.ts';
 import { businessBook, notInPilot, platformOperator } from '@/server/operator';
@@ -19,7 +19,7 @@ export default async function WhatIfPage({ searchParams }: PageProps<'/ops/busin
   const { book, ...frame } = shownBook(await businessBook(), await searchParams);
   return (
     <BusinessFrame page="whatIf" {...frame}>
-      <WhatIf view={whatIfView(book)} />
+      <WhatIfClient view={whatIfView(book)} />
     </BusinessFrame>
   );
 }

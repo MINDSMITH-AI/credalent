@@ -10,6 +10,7 @@ import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { getCatalogue } from '@/server/jobs';
 import { sessionEntry } from '@/server/publicEntry';
+import { countSignUp } from '@/server/visits';
 import { parseSignUpForm, signUpNext, type SignUpState } from '../domain/signup.ts';
 
 /**
@@ -40,6 +41,8 @@ export const completeSignUp = sessionEntry(
     const accounts = getCandidateAccounts();
     try {
       await accounts.withAccount(userId, (ctx) => accounts.signUp(ctx, parsed.input));
+      // Once an account: a second sign-up is refused above (AIV-P2-224).
+      await countSignUp('candidate');
     } catch (error) {
       // Signed up already (another tab, a double submit): nothing changed, so carry on to where they were going.
       if (!(error instanceof CandidateAccountError && error.code === 'already_signed_up')) {

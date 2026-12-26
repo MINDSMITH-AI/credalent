@@ -11,6 +11,8 @@ vi.mock('@/server/auth', () => ({
     getUser: async () => ({ id: 'u1', email: 'nadia@example.com', displayName: 'Nadia Freelance' }),
   }),
 }));
+const countSignUp = vi.hoisted(() => vi.fn());
+vi.mock('@/server/visits', () => ({ countSignUp }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
 vi.mock('@/server/jobs', () => ({
   getCatalogue: () => ({
@@ -44,6 +46,15 @@ beforeEach(() => {
 });
 
 describe('createWorkspace (server action)', () => {
+  // AIV-P2-224: counted once the workspace exists, never before.
+  it('counts a company sign-up for the new workspace only when it was created', async () => {
+    workspaces.createWorkspace.mockRejectedValueOnce(new Error('down'));
+    await submit({ company: '', hiringFocus: 'sales' });
+    expect(countSignUp).not.toHaveBeenCalled();
+    await expect(submit({ company: '', hiringFocus: 'sales' })).rejects.toThrow('NEXT_REDIRECT;/app');
+    expect(countSignUp).toHaveBeenCalledExactlyOnceWith('company', 'w1');
+  });
+
   it('creates the workspace for the session user, named after them with no company, and lands on My desk', async () => {
     await expect(submit({ company: '', hiringFocus: 'sales' })).rejects.toThrow('NEXT_REDIRECT;/app');
     expect(workspaces.createWorkspace).toHaveBeenCalledWith({
