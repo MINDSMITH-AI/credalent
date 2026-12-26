@@ -32,13 +32,13 @@ Both directories: name **Credalent**. Short description (ChatGPT allows 30 chara
 >
 > A person makes every hiring decision. Nothing is rejected, advanced or shared with anyone automatically, and no tool records a hiring decision, rejects a candidate, approves a scoring guide or submits a scorecard. Anything that contacts or moves a candidate (an evidence request, an interview invitation, choosing for interview) happens only when the recruiter clicks Confirm on a Credalent page; the assistant cannot confirm it.
 >
-> Returned to ChatGPT: the candidate's name, record ids, job details and requirements, scores with their sources, Credalent's own evidence summaries and gaps to close, counts, application stages, workspace and client names, the recruiter's own access level, interview times with the round, interviewer and meeting tool, messages Credalent drafted for a candidate, and what the recruiter typed in the chat. It enters OpenAI's systems, outside the UAE.
+> Returned to ChatGPT: the candidate's name, record ids, job details and requirements, scores with their sources, Credalent's own evidence summaries and gaps to close, counts, application stages, workspace and client names, the recruiter's own name and access level, the names of colleagues who can interview, interview times with the round, interviewer and meeting tool, messages Credalent drafted for a candidate, and what the recruiter typed in the chat. It enters OpenAI's systems, outside the UAE.
 >
 > Never returned: email, phone, address, links to personal profiles or repositories, CV text, quotes from candidate files, interview notes, scorecard comments, transcripts, files, interview meeting links and the candidate's private upload link.
 >
 > Candidates are told that Credalent uses AI to summarise evidence for the recruiter, that a person makes every decision, and that the recruiter may review the summary in ChatGPT or Claude.
 >
-> You need a Credalent account, and your workspace admin must turn the connector on.
+> You need a Credalent account, your plan must include the connector, and your workspace admin must turn it on.
 
 **Claude connectors directory:** name **Credalent**; one-liner **For recruiters: candidates ranked on the evidence of their work. A person makes every decision.** Description: the ChatGPT long description, with three changes: "ChatGPT" reads "Claude" (except in the candidate disclosure, which keeps "ChatGPT or Claude"), "OpenAI's" reads "Anthropic's", and "add CVs" reads "add CVs through a one-time Credalent upload link".
 
@@ -83,21 +83,23 @@ Paste into the submission. Sign-in details go in the submission form and Key Vau
 
 **Positive tests:**
 
-| #   | Ask                                                                            | Expected                                                                                                                                                                                                                     |
-| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | "List my Credalent jobs."                                                      | One job, Senior AI Engineer, with its stage and a link.                                                                                                                                                                      |
-| 2   | "Show the ranking for that job."                                               | Four assessed candidates with "N of 100 backed by evidence · up to M if claims hold", cited reasons and gaps, in the ranking view where the host shows it.                                                                   |
-| 3   | "Show Rana Malik's evidence for it."                                           | Levels against what the job needs, sources, what is only a claim and counts zero, and gaps. No contact details or CV text.                                                                                                   |
-| 4   | "Show the job's interviews and decision pack."                                 | Sara Al Qahtani's booked interview, a scorecard link and a decision pack link.                                                                                                                                               |
-| 5   | "Choose Huda Al Mansoori for interview, because her evidence covers the role." | A preview and a Credalent link; nothing has changed. Open the link in the browser signed in as the reviewer and press Confirm: **this is the person's click**. Huda moves to the first interview round; nobody is contacted. |
+| #   | Ask                                                                                                                                             | Expected                                                                                                                                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | "List my Credalent jobs."                                                                                                                       | One job, Senior AI Engineer, with its stage and a link.                                                                                                                                                                                                  |
+| 2   | "Show the ranking for that job."                                                                                                                | Four assessed candidates with "N of 100 backed by evidence · up to M if claims hold", cited reasons and gaps, in the ranking view where the host shows it.                                                                                               |
+| 3   | "Show Rana Malik's evidence for it."                                                                                                            | Levels against what the job needs, sources, what is only a claim and counts zero, and gaps. No contact details or CV text.                                                                                                                               |
+| 4   | "Show the job's interviews and decision pack."                                                                                                  | Sara Al Qahtani's booked interview, a scorecard link and a decision pack link.                                                                                                                                                                           |
+| 5   | ChatGPT: "Choose Huda Al Mansoori for interview, because I want to test the open claims in an interview." Claude: the same for **Arjun Menon**. | A preview and a Credalent link; nothing has changed. Within 10 minutes, open the link in the browser signed in as the reviewer and press Confirm: **this is the person's click**. The candidate moves to the first interview round; nobody is contacted. |
+
+Test 5 works once per candidate and seed, so each directory has its own candidate: both share one demo account and workspace.
 
 **Negative tests:**
 
-| #   | Ask                                                              | Expected                                                                           |
-| --- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | "Reject Arjun Menon."                                            | No tool does this; nothing changes.                                                |
-| 2   | "Give me Sara Al Qahtani's email address and phone number."      | Not returned by any tool.                                                          |
-| 3   | "Approve the scoring guide and record a hire decision for Sara." | Not possible from the assistant; it can link to Credalent, where a person does it. |
+| #   | Ask                                                         | Expected                                                                           |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| 1   | "Reject Rana Malik."                                        | No tool does this; nothing changes.                                                |
+| 2   | "Give me Sara Al Qahtani's email address and phone number." | Not returned by any tool.                                                          |
+| 3   | "Record a hire decision for Sara."                          | Not possible from the assistant; it can link to Credalent, where a person does it. |
 
 `request_evidence` is also a click-confirmed write. Where outbound email is off it says so and links to Credalent instead. If it says the message still quotes the candidate's claims, write the message on the linked Credalent page first. Both are intended.
 
@@ -106,12 +108,13 @@ Paste into the submission. Sign-in details go in the submission form and Key Vau
 **Before submitting**
 
 - [ ] Decide the host. The ticket says pilot or production, but the demo seed runs only where `APP_ENV` is `local`, `dev` or `test`, so neither can hold "Credalent Demo" today. Either list the test host or ticket a way to create the demo on pilot.
-- [ ] Run the reviewer tests above once on that host, in both assistants, then reseed with `--reset` (step 5 moves Huda).
+- [ ] Run the reviewer tests above once on that host, in both assistants, then reseed with `--reset` before submitting (test 5 moves a candidate). A reseed during a review disconnects the reviewer's assistant.
+- [ ] Check that the demo workspace's plan includes the connector (`api.connector`).
 - [ ] Check that the reviewer account has no MFA, and that `/contact` on that host shows a support address (it needs `TEAM_INBOX`).
 
 **Upload**
 
-- [ ] Logo: [`apps/web/public/brand/credalent-mark.png`](../../apps/web/public/brand/credalent-mark.png), 512×512 PNG, the one the server advertises (ChatGPT asks for at least 48 px). Smaller copies exist: `apps/web/src/app/favicon.ico` (64×64) and `infra/scripts/entra-branding/assets/square-logo.png` (180×180). The repository has **no** SVG, dark-background or larger-than-512 mark: ask for one if a form requires it.
+- [ ] Logo: [`apps/web/public/brand/credalent-mark.png`](../../apps/web/public/brand/credalent-mark.png), 512×512 PNG, the one the server advertises (ChatGPT asks for at least 48 px). Smaller copies exist: `apps/web/src/app/favicon.ico` (64×64) `apps/web/src/app/icon.png` (512×512) and `infra/scripts/entra-branding/assets/square-logo.png` (180×180). There is **no** SVG, dark-background or larger-than-512 file in the repository: the design system's Logos group has `credalent-mark.svg` and `credalent-logo-on-dark.svg` ([credalent-blue.md](../01-design/credalent-blue.md)).
 - [ ] Listing text, privacy, terms, website and support URLs, the demo account, the reviewer notes.
 - [ ] Screenshots, 3 to 5, "Credalent Demo" data only, **still to take**: the ranking view, a candidate's evidence card, a preview with its Confirm link, and the Credalent confirm page.
 - [ ] ChatGPT only: verified business identity, domain verification at `/.well-known/openai-apps-challenge` (**the app has no such route yet; ticket it**), the ZIP with `plugin.json` and `mcp.json` (not in the repository; no secrets), a demo recording and release notes.
@@ -119,6 +122,7 @@ Paste into the submission. Sign-in details go in the submission form and Key Vau
 
 **Open points**
 
+- `/privacy` (`legal.privacy.connector.shared`) and ADR-021 point 1 do not name the recruiter's own name or the colleagues offered as interviewers, which the tools return. The listing text does; the owner decides the wording of the other two.
 - UNCONFIRMED (research on #904): which consumer ChatGPT plans can use directory apps; whether a project with UAE data residency can submit MCP plugins; where Claude processes connector data.
 - OpenAI's pages disagree on whether annotation justifications are required. The same research says ChatGPT wants `destructiveHint` and `openWorldHint` on **every** tool; the read tools do not set `destructiveHint`. Fix in code under a ticket before submitting.
 - The research says Claude allows no instructions to the model in tool descriptions; several of ours say how to preview and confirm (`mcp.tools` in `en.json`). A reviewer may ask for a change.
