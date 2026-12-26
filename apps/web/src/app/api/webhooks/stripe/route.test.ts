@@ -20,9 +20,8 @@ vi.mock('@/server/plusPayments', () => ({
   getPlusPayments: () =>
     h.configured
       ? ({
-          startCheckout: vi.fn(),
           applyStripeEvent: async (body, signature) => h.apply(gateway.verify(body, signature)),
-        } satisfies PlusPayments)
+        } satisfies Pick<PlusPayments, 'applyStripeEvent'>)
       : null,
 }));
 
