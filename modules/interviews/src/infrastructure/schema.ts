@@ -635,6 +635,28 @@ export const liveTaskPrompt = interviews
   )
   .enableRLS();
 
+// A member's own Microsoft Teams connection in one workspace (AIV-P1-198, ADR-020). The refresh token is sealed
+// (teamsVault.ts); the tenant and object ids are opaque. The Microsoft account's name and email are never stored.
+export const teamsConnections = interviews
+  .table(
+    'teams_connections',
+    {
+      workspaceId: uuid('workspace_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      tenantId: uuid('tenant_id').notNull(),
+      objectId: uuid('object_id').notNull(),
+      organisation: text(),
+      sealedRefreshToken: text('sealed_refresh_token').notNull(),
+      // From the injected clock (AGENTS.md 3.9).
+      connectedAt: timestamp('connected_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId] }),
+      tenantPolicy('teams_connections_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 export const outbox = outboxTable(interviews);
 
 // Handled message ids of the summary analysis consumer (AIV-P0-015).

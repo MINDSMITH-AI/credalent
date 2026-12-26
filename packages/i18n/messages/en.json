@@ -4184,6 +4184,22 @@
       "failed": "That did not go through."
     }
   },
+  "teams": {
+    "title": "Microsoft Teams",
+    "purpose": "Credalent uses this only to create interview meetings in your calendar. It does not read your other events.",
+    "unavailable": "Connecting Microsoft Teams is not available yet. Paste the meeting link when you schedule an interview.",
+    "connect": "Connect Microsoft Teams",
+    "connectedAs": "Connected as a work account in {organisation}",
+    "connectedNoName": "Connected with your work account",
+    "disconnect": "Disconnect",
+    "removeHint": "Disconnecting deletes Credalent’s access and keeps the meetings already created. You can also remove Credalent in your Microsoft account settings.",
+    "outcome": {
+      "admin_consent": "Your Microsoft 365 admin must approve Credalent before you can connect Teams. Until then, paste the meeting link when you schedule.",
+      "expired": "That took too long, or was started somewhere else. Connect Microsoft Teams again.",
+      "failed": "Microsoft Teams was not connected. Try again."
+    },
+    "eventSubject": "Interview · {round} · {job}"
+  },
   "connectedApps": {
     "title": "Connected apps",
     "caption": "Apps connected to your account",
@@ -7311,6 +7327,12 @@
         "linked": "Link created. Send it to the candidate yourself."
       },
       "meetingLink": "Meeting link (optional)",
+      "createMeeting": "Create a Teams meeting",
+      "createMeetingHelp": "Credalent adds a Teams meeting to your calendar with you as organiser. Nobody is invited.",
+      "teams": {
+        "not_created": "Teams could not create the meeting. Paste the link from your Teams invitation.",
+        "reconnect": "Reconnect Microsoft Teams in your account to create meetings."
+      },
       "move": "Reschedule",
       "moveFor": "Reschedule {name}",
       "moveTitle": "Reschedule {round}",

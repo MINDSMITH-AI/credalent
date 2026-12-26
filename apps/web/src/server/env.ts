@@ -99,6 +99,15 @@ const webEnvSchema = z
       .string()
       .regex(/^[1-9][0-9]{0,4}$/)
       .optional(),
+    // Microsoft Teams (AIV-P1-198, ADR-020, docs/runbooks/microsoft-teams-app.md): Credalent's app registration and the key
+    // (base64 of 32 bytes, Key Vault teams-token-encryption-key) that seals the refresh tokens; all three or none. Unset,
+    // nobody can connect Teams and the Schedule dialog takes a pasted link only.
+    TEAMS_CLIENT_ID: z.uuid().optional(),
+    TEAMS_CLIENT_SECRET: z.string().min(1).optional(),
+    TEAMS_TOKEN_ENCRYPTION_KEY: z
+      .string()
+      .regex(/^[A-Za-z0-9+/]{43}=$/)
+      .optional(),
     AUTH_URL: z.url({ protocol: /^https?$/ }).optional(),
     // AIV-P1-224: the end-to-end tests' stand-in MCP client (server/oauth.ts), whose metadata cannot be fetched from
     // localhost through the SSRF guard. Local only.
@@ -154,6 +163,11 @@ const webEnvSchema = z
   .refine((e) => !e.GITHUB_PROOF_MOCK_PORT || e.APP_ENV === 'local', { path: ['GITHUB_PROOF_MOCK_PORT'] })
   .refine((e) => Boolean(e.GITHUB_PROOF_CLIENT_ID) === Boolean(e.GITHUB_PROOF_CLIENT_SECRET), {
     path: ['GITHUB_PROOF_CLIENT_ID'],
+  })
+  .superRefine((e, ctx) => {
+    const teams = ['TEAMS_CLIENT_ID', 'TEAMS_CLIENT_SECRET', 'TEAMS_TOKEN_ENCRYPTION_KEY'] as const;
+    if (teams.some((key) => e[key]))
+      for (const key of teams) if (!e[key]) ctx.addIssue({ code: 'custom', path: [key], message: '' });
   })
   .refine((e) => e.OAUTH_TEST_CLIENT === 'off' || e.APP_ENV === 'local', { path: ['OAUTH_TEST_CLIENT'] })
   .refine((e) => e.DELETE_LINK_KEYS || !e.NOTIFICATIONS_ENCRYPTION_KEY || !['pilot', 'prod'].includes(e.APP_ENV), {

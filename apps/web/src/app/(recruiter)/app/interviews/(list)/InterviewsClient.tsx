@@ -89,6 +89,7 @@ export function InterviewsClient({
     data.canInvite,
     calendar.onSaved,
     data.canCopy,
+    data.createsTeams,
   );
   const start = useStartController();
   const planNext = usePlanNextController();
