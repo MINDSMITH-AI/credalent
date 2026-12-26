@@ -431,15 +431,25 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ]);
   });
 
-  // AIV-P4-002: the candidate site and the operator console are the only places whose copy names Plus.
-  // SAFETY: mutation check: added "Plus" to a `ranking` message in en.json -> this test failed
+  // AIV-P4-002: the candidate site and the operator console are the only places whose copy names Plus, with the email to a
+  // candidate whose renewal failed and the privacy page's line on who takes the payment (AIV-P4-005), each by its key.
+  // SAFETY: mutation check: added "Plus" to a `ranking` message, and to another `emails` one, in en.json -> this test failed
   it('no recruiter copy says "Plus"', () => {
-    const messages = JSON.parse(readFileSync(join(repoRoot, 'packages/i18n/messages/en.json'), 'utf8')) as object;
-    expect(
-      Object.entries(messages)
-        .filter(([, copy]) => /\bplus\b/i.test(JSON.stringify(copy)))
-        .map(([area]) => area),
-    ).toEqual(['candidate', 'ops']);
+    const {
+      candidate: _site,
+      ops: _console,
+      ...others
+    } = JSON.parse(readFileSync(join(repoRoot, 'packages/i18n/messages/en.json'), 'utf8')) as Record<string, unknown>;
+    const naming = (copy: unknown, key: string): string[] =>
+      typeof copy === 'string'
+        ? /\bplus\b/i.test(copy)
+          ? [key]
+          : []
+        : Object.entries(copy as object).flatMap(([name, inner]) => naming(inner, key ? `${key}.${name}` : name));
+    expect(naming(others, '').filter((key) => !key.startsWith('emails.plusPaymentFailed.'))).toEqual([
+      'legal.privacy.processors.body',
+      'emails.layout.reasonPlus',
+    ]);
   });
 
   // SAFETY: mutation check: made findViolations return [] -> every case below failed
