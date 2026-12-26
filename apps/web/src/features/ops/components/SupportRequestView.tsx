@@ -341,7 +341,7 @@ function Facts({ facts }: { facts: NonNullable<SupportDetail['facts']> }) {
   const { company, plan, trialEndsOn, members, requestsThisMonth, lastRating } = facts;
   const trial = trialEndsOn && t('trial', { date: new Date(`${trialEndsOn}T00:00:00Z`) });
   // A plan that may not be shown has no line: "No plan" would be untrue.
-  const planText = plan ?? (trial || (plan === null && t('noPlan')));
+  const planText = plan === undefined ? null : (plan ?? (trial || t('noPlan')));
   return (
     <Rows
       title={company ?? ts('noCompany')}
