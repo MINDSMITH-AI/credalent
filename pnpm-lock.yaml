@@ -1586,6 +1586,9 @@ importers:
       '@credalent/audit':
         specifier: workspace:*
         version: link:../../modules/audit
+      '@credalent/billing':
+        specifier: workspace:*
+        version: link:../../modules/billing
       '@credalent/candidates':
         specifier: workspace:*
         version: link:../../modules/candidates
@@ -1613,6 +1616,12 @@ importers:
       '@credalent/jobs':
         specifier: workspace:*
         version: link:../../modules/jobs
+      '@credalent/ops':
+        specifier: workspace:*
+        version: link:../../modules/ops
+      '@credalent/support':
+        specifier: workspace:*
+        version: link:../../modules/support
       '@credalent/workspaces':
         specifier: workspace:*
         version: link:../../modules/workspaces

@@ -25,6 +25,7 @@ import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
+import { insertExamplePlusMembers } from './infrastructure/exampleSeed.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
@@ -40,6 +41,12 @@ import {
 } from './infrastructure/subscriptionStore.ts';
 import { usageStore } from './infrastructure/usageStore.ts';
 import { vatStore } from './infrastructure/vatStore.ts';
+
+/** The business seed's Plus members (AIV-P2-225), marked `example`, in batches. Used by `tools/seed` only. */
+export async function seedExamplePlusMembers(db: Db, members: Parameters<typeof insertExamplePlusMembers>[1]) {
+  for (let from = 0; from < members.length; from += 500)
+    await db.transaction((tx) => insertExamplePlusMembers(tx, members.slice(from, from + 500)));
+}
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
 export function createBilling(db: Db, now: () => Date = () => new Date()): BillingContract {
