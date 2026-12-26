@@ -5,6 +5,7 @@ import { createWorkspaceDirectory, membersByRoleAsSystem } from '@credalent/work
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
 import { signIn, signInOperator } from './auth.ts';
+import { choose } from './choose.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { approvedWorkspace, PIA } from './workspaces.ts';
 
@@ -45,7 +46,7 @@ test('Feature: A message from Credalent: an operator sends it and a member finds
   const admins = page.getByRole('checkbox', { name: /^Workspace admins/ });
   await hydrated(admins);
   await admins.check();
-  await page.getByRole('combobox', { name: 'Workspaces' }).selectOption('chosen');
+  await choose(page.getByRole('combobox', { name: 'Workspaces' }), 'chosen');
   const workspace = page.getByRole('checkbox', { name: company });
   while (!(await workspace.isVisible())) await page.getByRole('button', { name: 'Next' }).click();
   await workspace.check();

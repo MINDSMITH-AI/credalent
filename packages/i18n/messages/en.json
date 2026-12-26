@@ -4509,7 +4509,7 @@
       "again": "Send again",
       "end": "End it",
       "ending": "Ending",
-      "endNamed": "End {title}",
+      "endNamed": "End it: {title}",
       "endTitle": "End “{title}”?",
       "endConsequence": "The banner and every unread notification of it disappear. Anything not sent yet is not sent. An email already sent, or queued to go, cannot be recalled.",
       "figures": {
@@ -4631,7 +4631,7 @@
           "on": "On"
         },
         "edit": "Edit text",
-        "editNamed": "Edit the words for “{rule}”",
+        "editNamed": "Edit text: {rule}",
         "close": "Close",
         "words": "Words people read in the app",
         "help": "{count} of {max} letters. You can use: {names}",

@@ -183,7 +183,7 @@ describe('the sent messages', () => {
     const actions = listActions();
     const { container } = show(<MessagesList view={list([row()])} actions={actions} />);
     expect(screen.getAllByText(/58 of 60 saw it/).length).toBeGreaterThan(0);
-    await userEvent.click(screen.getAllByRole('button', { name: /End .*New page/ })[0] as HTMLElement);
+    await userEvent.click(screen.getAllByRole('button', { name: /^End it: New page/ })[0] as HTMLElement);
     expect(actions.onEnd).toHaveBeenCalled();
     expect(await violations(container)).toEqual([]);
   });
@@ -216,8 +216,8 @@ describe('the sent messages', () => {
     );
     expect(screen.queryByText(/1 of 1/)).toBeNull();
     expect(screen.getAllByText('Too few to show').length).toBeGreaterThanOrEqual(3);
-    expect(screen.getAllByRole('button', { name: /End .*New page/ }).length).toBeGreaterThan(0);
-    expect(screen.queryByRole('button', { name: /End .*Old/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /^End it: New page/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /^End it: Old/ })).toBeNull();
     expect(screen.getAllByText('Ended').length).toBeGreaterThan(0);
     expect(screen.getByText(/would pass 500/)).toBeTruthy();
   });
@@ -250,6 +250,13 @@ describe('the automatic messages', () => {
     expect(actions.onSwitch).toHaveBeenCalledWith(expect.objectContaining({ key: 'cv_received' }), false);
     expect(screen.queryByRole('checkbox', { name: /support/i })).toBeNull();
     expect(await violations(container)).toEqual([]);
+  });
+
+  // WCAG 2.5.3: what is spoken starts with what is seen.
+  it('names each "Edit text" button by its visible words first', () => {
+    show(<NotificationRules rules={rules} mayChange actions={ruleActions()} />);
+    for (const button of screen.getAllByRole('button', { name: /^Edit/ }))
+      expect(button.getAttribute('aria-label')?.startsWith(button.textContent ?? '')).toBe(true);
   });
 
   it('keeps the typed words when a save fails', () => {
