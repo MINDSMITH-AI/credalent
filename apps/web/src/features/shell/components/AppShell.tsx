@@ -8,12 +8,11 @@
 // loses reachability; from 768 px up the bar is as before. Nothing here is recruiter-only: a later operator console is
 // composed through this frame with its own screens, search and assistant.
 // AIV-P1-335: the operator console is composed through this same frame: `operator` replaces the recruiter sections with
-// its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Deviations from AOverview: no
-// "System health" or "Privacy requests" items, and of "Billing and plans" only Plans and Feature master (the Billing and
-// Invoices screens are not built, AIV-P5-047 onward), after Workspaces as drawn and only while the pilot is off. That
-// group has no "Billing and plans" heading: this frame's navigation is one flat list, shared with the recruiter app.
-// Feature master has its own icon (the artboard repeats Overview's). No
-// "Credalent website" link, no search box and no "Synthetic demo data" chip in the bar; Approvals is an extra item.
+// its own, and `member`, `search` and `assistant` are left out (no workspace, no search). Its menu is the groups of
+// A-Notify.dc.html (AIV-P2-221). Deviations: pages that are not built are not listed (System health, Team, Privacy
+// requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
+// it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
+// the support count is plain text, as the recruiter's counts. No search box and no "Operator console" label in the bar.
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
 // Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
@@ -40,7 +39,11 @@ export type OperatorFrame = {
   /** The navigation landmark's name. */
   navLabel: string;
   /** `icon` is the inside of a 24 px, 1.75 stroke svg. */
-  items: readonly { id: string; href: Route; label: string; icon: ReactNode; count?: number | undefined }[];
+  groups: readonly {
+    id: string;
+    label: string;
+    items: readonly { id: string; href: Route; label: string; icon: ReactNode; count?: number | undefined }[];
+  }[];
   activeId: string | undefined;
   /** The signed-in operator's own name and email only: the list of operators is never shown (ADR-012 point 1). */
   who: { name: string; email: string; initials: string };
@@ -84,10 +87,12 @@ export type AppShellProps = {
   children: ReactNode;
 };
 
-const navLink =
+const navItem =
   'flex h-11 items-center gap-3 rounded-control px-3 font-normal text-text-2 pointer-coarse:min-h-11 ' +
-  'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text ' +
-  'aria-[current=page]:bg-action aria-[current=page]:font-bold aria-[current=page]:text-on-action';
+  'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-[current=page]:font-bold';
+const navLink = `${navItem} aria-[current=page]:bg-action aria-[current=page]:text-on-action`;
+// AIV-P2-221: the operator artboards mark the current page with the subtle brand tint.
+const operatorLink = `${navItem} aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text`;
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
@@ -390,24 +395,33 @@ export function AppShell({
           )}
         </Link>
         <ul ref={listRef} className="flex flex-col gap-1">
-          {operator?.items.map(({ id, href, label, icon: itemIcon, count }) => (
-            <li key={id}>
-              <Link
-                href={href}
-                onClick={onCloseNav}
-                aria-current={id === operator.activeId ? 'page' : undefined}
-                className={navLink}
-              >
-                <svg {...navIcon}>{itemIcon}</svg>
-                {label}
-                {/* The space keeps the link's name "Support 7" for assistive technology. */}
-                {!!count && (
-                  <>
-                    {' '}
-                    <span className="ms-auto text-meta tabular-nums">{count}</span>
-                  </>
-                )}
-              </Link>
+          {operator?.groups.map((group) => (
+            <li key={group.id} className="not-first:mt-4">
+              <p id={`${navId}-${group.id}`} className="mb-1 px-3 text-eyebrow text-text-3 uppercase">
+                {group.label}
+              </p>
+              <ul aria-labelledby={`${navId}-${group.id}`} className="flex flex-col gap-1">
+                {group.items.map(({ id, href, label, icon: itemIcon, count }) => (
+                  <li key={id}>
+                    <Link
+                      href={href}
+                      onClick={onCloseNav}
+                      aria-current={id === operator.activeId ? 'page' : undefined}
+                      className={operatorLink}
+                    >
+                      <svg {...navIcon}>{itemIcon}</svg>
+                      {label}
+                      {/* The space keeps the link's name "Support 7" for assistive technology. */}
+                      {!!count && (
+                        <>
+                          {' '}
+                          <span className="ms-auto text-meta tabular-nums">{count}</span>
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </li>
           ))}
           {sections.map(({ id, path }) => (

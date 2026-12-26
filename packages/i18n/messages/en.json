@@ -2199,6 +2199,14 @@
     },
     "nav": {
       "label": "Operations",
+      "groups": {
+        "platform": "Platform",
+        "customers": "Customers",
+        "messages": "Messages",
+        "trust": "Trust",
+        "quality": "Quality",
+        "subscription": "Subscription"
+      },
       "overview": "Overview",
       "workspaces": "Workspaces",
       "approvals": "Approvals",
