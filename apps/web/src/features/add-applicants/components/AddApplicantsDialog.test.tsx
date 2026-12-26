@@ -324,7 +324,7 @@ describe('A zip or a folder (AIV-P2-166)', () => {
     });
     const list = screen.getByRole('region', { name: '2 files left out' });
     expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      'notes.txtPDF, Word, JPG or PNG only',
+      'notes.txtPDF or Word only',
       'big.pdf10 MB per file',
     ]);
     const { violations } = await axe.run(baseElement, {
@@ -336,7 +336,7 @@ describe('A zip or a folder (AIV-P2-166)', () => {
   it.each([
     ['zipProtected', 'This zip is password protected.'],
     ['zipDamaged', 'This zip could not be opened.'],
-    ['zipEmpty', 'No PDF, Word, JPG or PNG files in this zip.'],
+    ['zipEmpty', 'No PDF or Word files in this zip.'],
     ['tooMany', 'Add up to 1,000 CVs at a time.'],
   ] as const)('says why a pick was refused: %s', (pickError, message) => {
     show({ pickErrors: [{ name: 'sample.zip', error: pickError }], rows: [] });

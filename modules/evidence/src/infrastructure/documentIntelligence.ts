@@ -110,7 +110,7 @@ export function createDocumentIntelligence(config: DocumentIntelligenceConfig): 
   const base = new URL(config.endpoint);
   const wait = config.wait ?? ((ms: number) => sleep(ms));
   return {
-    async analyze(data, contentType) {
+    async analyze(data, contentType, photoOfPage = false) {
       const token = await config.token();
       const analyze = new URL('/documentintelligence/documentModels/prebuilt-layout:analyze', base);
       // The service takes add-on features for PDF and images only; with
@@ -119,7 +119,9 @@ export function createDocumentIntelligence(config: DocumentIntelligenceConfig): 
       // DOCX's own run colours if pilot CVs hide text that way.
       analyze.search = new URLSearchParams({
         'api-version': API_VERSION,
-        ...((contentType === 'application/pdf' || contentType.startsWith('image/')) && { features: 'styleFont' }),
+        ...((contentType === 'application/pdf' || (photoOfPage && contentType.startsWith('image/'))) && {
+          features: 'styleFont',
+        }),
       }).toString();
       const started = await call(analyze.href, token, {
         method: 'POST',

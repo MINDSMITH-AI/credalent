@@ -122,7 +122,9 @@ describe('Add CVs, ported to R-Intake (AIV-P1-509, from AIV-P1-267)', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Drop CVs' })).toBeTruthy();
-    expect(screen.getByText('PDF, Word, JPG or PNG, or a zip or folder of them, up to 1,000 at once.')).toBeTruthy();
+    expect(
+      screen.getByText('PDF, Word, JPG or PNG, or a zip or folder of PDF and Word files, up to 1,000 at once.'),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Import an export' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Choose a file' }).getAttribute('href')).toBe('/app/jobs/j1/import/sheet');

@@ -15,7 +15,7 @@ import { PracticalDetails } from './PracticalDetails.tsx';
 // one template, with the job's title and its two heaviest competencies as props. Deviations:
 // - no Plus rows until Plus can be bought (AIV-P1-331); the tailored CV (AIV-P4-013) and portfolio attach (AIV-P4-018) bring them back;
 // - the CV picker is the shared FilePicker, whose progress, status and error lines the artboard does not draw; it is
-//   a drop zone with a selected-file row (AIV-P1-376), which the artboard does not draw;
+//   a drop zone with a selected-file row (AIV-P1-376), which the artboard does not draw; its hint names JPG and PNG too (AIV-P1-757);
 // - optional fields carry the word "Optional" and Send stays disabled until the consent box is ticked, with the reason
 //   shown (AIV-P1-376); the artboard marks neither;
 // - applying needs an account, by owner decision (AIV-P3-016), so the lead drops "New here? Create a free account to

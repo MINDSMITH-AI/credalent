@@ -574,13 +574,13 @@ describe('A zip, a folder and more than one save (AIV-P2-166)', () => {
       result.current.onSelectFolder(
         Promise.resolve([
           { file: pdf(1), path: 'cvs/a/cv-sample-1.pdf' },
-          { file: gif, path: 'cvs/photo-sample.gif' },
+          { file: new File(['x'], 'photo-sample.png'), path: 'cvs/photo-sample.png' },
           { file: new File(['x'], '.DS_Store'), path: 'cvs/.DS_Store' },
         ]),
       ),
     );
     expect(result.current.rows.map((r) => r.name)).toEqual(['cv-sample-1.pdf']);
-    expect(result.current.leftOut).toEqual([{ name: 'photo-sample.gif', reason: 'type' }]);
+    expect(result.current.leftOut).toEqual([{ name: 'photo-sample.png', reason: 'type' }]);
     // The next pick lists only its own.
     await pick(result, [pdf(2)]);
     expect(result.current.leftOut).toEqual([]);

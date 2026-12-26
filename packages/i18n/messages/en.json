@@ -6530,7 +6530,7 @@
     "title": "Add CVs",
     "close": "Close",
     "choose": "browse files",
-    "limits": "PDF, Word, JPG or PNG, or a zip of them · 10 MB per file · Up to {max, number} CVs",
+    "limits": "PDF, Word, JPG or PNG, or a zip of PDF and Word files · 10 MB per file · Up to {max, number} CVs",
     "source": "Application source",
     "sources": {
       "linkedin": "LinkedIn",
@@ -6605,15 +6605,15 @@
     "leftOutMore": "{count, plural, one {and # more} other {and # more}}",
     "pickErrorNamed": "{name}: {why}",
     "leftOutReason": {
-      "type": "PDF, Word, JPG or PNG only",
+      "type": "PDF or Word only",
       "size": "10 MB per file"
     },
     "pickErrors": {
       "zipProtected": "This zip is password protected.",
       "zipDamaged": "This zip could not be opened.",
       "zipNotLoaded": "The zip could not be opened. Reload the page and try again.",
-      "zipEmpty": "No PDF, Word, JPG or PNG files in this zip.",
-      "folderEmpty": "No PDF, Word, JPG or PNG files in this folder.",
+      "zipEmpty": "No PDF or Word files in this zip.",
+      "folderEmpty": "No PDF or Word files in this folder.",
       "folderUnreadable": "This folder could not be read.",
       "tooMany": "Add up to {max, number} CVs at a time.",
       "tooLarge": "This is more than 1 GB of CVs. Add them in smaller parts."
@@ -6635,7 +6635,7 @@
       "dropHint": "Up to 10 MB each.",
       "subtitle": "Add CVs here, or let candidates apply through the job link. All of them end in the same inbox.",
       "wayDrop": "Drop CVs",
-      "wayDropHint": "PDF, Word, JPG or PNG, or a zip or folder of them, up to 1,000 at once.",
+      "wayDropHint": "PDF, Word, JPG or PNG, or a zip or folder of PDF and Word files, up to 1,000 at once.",
       "waySheet": "Import an export",
       "chooseFile": "Choose a file",
       "agent": {
