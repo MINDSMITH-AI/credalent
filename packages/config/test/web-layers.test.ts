@@ -82,7 +82,7 @@ describe('web layer lint rules', () => {
 
 // AIV-P4-002: a module that ranks sees billing refused in the editor, by its contract and its composition, and keeps the
 // contracts-only rule; the jobs import on line 4 passes.
-// SAFETY: mutation check: removed the billing group from ranking.json -> this test failed
+// SAFETY: mutation check: renamed billing in the group of ranking.json -> this test failed
 it('ranking.json refuses billing and portfolio, and an import past a contract', () => {
   const found = lintFixtures('ranking', 'ranking').get('test/fixtures/ranking/x.ts') ?? [];
   expect(found.filter((d) => d.startsWith('eslint(no-restricted-imports) at')).toSorted()).toEqual(

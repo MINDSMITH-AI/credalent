@@ -415,6 +415,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
 
   // AIV-P4-002: no recruiter page, response or worker job can carry the plan, because no other file reads it.
   // SAFETY: mutation check: removed the candidate-plan-candidate-only check -> this test failed
+  // SAFETY: mutation check: dropped the pgSchema part of CANDIDATE_PLAN -> this test failed (planTable.ts missing)
   // SAFETY: mutation check: dropped the billing.subscription half of CANDIDATE_PLAN -> this test failed (both queries missing)
   it("any code outside billing but server/candidateBilling.ts reading a candidate's plan, by contract or by query, is reported", () => {
     expect(
@@ -426,6 +427,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/server/ranking.ts',
       'apps/web/src/server/rankingQuery.ts',
       'modules/files/src/infrastructure/plan.ts',
+      'modules/files/src/infrastructure/planTable.ts',
     ]);
   });
 

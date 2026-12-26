@@ -95,7 +95,8 @@ const CANDIDATE_DATA_READERS =
 // AIV-P4-002: outside billing, one file reads a candidate's Free or Plus, on the candidate's own session: no other names
 // the contract or queries the table. The rule above keeps recruiter code from importing that file.
 // shortcut: a text check; a table name built from parts slips past, where row-level security still returns no row.
-const CANDIDATE_PLAN = /\b(?:createBilling|BillingContract)\b|\bbilling"?\."?subscription\b/;
+const CANDIDATE_PLAN =
+  /\b(?:createBilling|BillingContract)\b|\bbilling"?\."?subscription\b|pgSchema\(\s*['"]billing['"]/;
 const CANDIDATE_PLAN_READER = /[/\\]src[/\\]server[/\\]candidateBilling\.ts$/;
 // AIV-P3-002: the public API reaches the jobs contract and the public reads, nothing else of the app or the modules.
 const PUBLIC_API = /[/\\]src[/\\]app[/\\]api[/\\]public[/\\]/;
