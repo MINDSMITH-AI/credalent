@@ -153,6 +153,11 @@ export async function renderEmail<T extends TemplateName>(
   // Only a candidate's email carries their signed "Ask us to delete your data" link; a member's has none.
   const deleteData = 'deleteUrl' in data &&
     data.deleteUrl && { label: t('emails.layout.deleteData'), href: data.deleteUrl };
+  // AIV-P1-241 (ADR-021 point 6): every evidence request says AI is used; the Privacy link below is its link.
+  const notice =
+    template === 'evidence-request' || template === 'evidence-request-reminder'
+      ? t('emails.layout.aiDisclosure')
+      : null;
   const credalentMark = `${ctx.origin}/brand/credalent-mark.png`;
   const branded = !CREDALENT_OWN.has(template);
   const branding = ctx.branding ?? { name: ctx.sender.workspace, accent: 'ink', logoUrl: null };
@@ -174,6 +179,7 @@ export async function renderEmail<T extends TemplateName>(
       workspace: ctx.sender.workspace,
       reason,
       replies,
+      notice,
       links: [{ label: t('emails.layout.privacy'), href: privacyUrl }, ...(deleteData ? [deleteData] : [])],
     },
     copyLinkLabel: t('emails.layout.copyLink'),
@@ -191,6 +197,7 @@ export async function renderEmail<T extends TemplateName>(
     ctx.sender.workspace,
     reason,
     replies,
+    ...(notice ? [notice] : []),
     `${t('emails.layout.privacy')}: ${privacyUrl}`,
     ...(deleteData ? [`${deleteData.label}: ${deleteData.href}`] : []),
     ...(branded ? ['', poweredBy] : []),

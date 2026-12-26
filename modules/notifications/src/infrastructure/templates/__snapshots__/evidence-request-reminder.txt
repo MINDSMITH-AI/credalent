@@ -19,6 +19,7 @@ You will get one more reminder at most. Replies go to Layla.
 Gulf Talent Partners
 You are receiving this because you applied for a job through this workspace.
 Replies go to Layla Haddad.
+Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.
 Privacy: https://credalent.example/privacy
 Ask us to delete your data: https://credalent.example/l/delete-9fK2xQ
 

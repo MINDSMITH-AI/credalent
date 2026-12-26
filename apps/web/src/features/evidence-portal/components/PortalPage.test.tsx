@@ -456,3 +456,15 @@ describe('the portal page: skills asked for', () => {
     within(screen.getByRole('group', { name: 'You told us' })).getByLabelText(note);
   });
 });
+
+describe('the upload page says AI is used (AIV-P1-241)', () => {
+  it('shows the disclosure with the privacy notice linked', () => {
+    show(model());
+    expect(
+      screen.getByText(
+        /^Credalent uses AI to summarise evidence for the recruiter\. A person makes every decision\. Your recruiter may review this summary in ChatGPT or Claude\./,
+      ),
+    ).toBeDefined();
+    expect(screen.getByRole('link', { name: /privacy notice/ }).getAttribute('href')).toBe('/privacy');
+  });
+});

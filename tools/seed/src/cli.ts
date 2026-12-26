@@ -1,5 +1,6 @@
 // pnpm db:seed [--reset]. Connects as DATABASE_URL (the app role, under row-level security) from the environment or
-// .env.local; refused unless APP_ENV is local, dev or test. SEED_ADMIN_EMAILS (optional) adds admins (AIV-P0-931).
+// .env.local; refused unless APP_ENV is local, dev or test. SEED_ADMIN_EMAILS (optional) adds admins (AIV-P0-931);
+// SEED_REVIEWER_EMAIL (optional) also seeds "Credalent Demo" for the directory reviewers (AIV-P1-241).
 import { createDb } from '@credalent/db/client';
 import { parseAdminEmails, SeedRefused, seedDemo } from './seed.ts';
 
@@ -11,14 +12,21 @@ if (!url) {
 const db = createDb(url, { max: 1 });
 try {
   const adminEmails = process.env['SEED_ADMIN_EMAILS'];
+  const reviewerEmail = process.env['SEED_REVIEWER_EMAIL'];
   const id = await seedDemo(db, {
     appEnv: process.env['APP_ENV'],
     reset: process.argv.includes('--reset'),
     adminEmails,
+    reviewerEmail,
   });
   // The count only, never the addresses (AGENTS.md 1.2).
   console.log(
     `Seeded the synthetic demo workspace ${id}; ${parseAdminEmails(adminEmails).length} admins added from SEED_ADMIN_EMAILS.`,
+  );
+  console.log(
+    reviewerEmail?.trim()
+      ? 'Seeded "Credalent Demo" with its reviewer account from SEED_REVIEWER_EMAIL.'
+      : '"Credalent Demo" not seeded: SEED_REVIEWER_EMAIL is unset.',
   );
 } catch (error) {
   // The message and name only: a database error's detail can echo row values (AGENTS.md 1.2).

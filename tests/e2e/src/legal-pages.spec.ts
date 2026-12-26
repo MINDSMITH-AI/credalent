@@ -16,6 +16,7 @@ test('Scenario: every link on the public pages resolves', async ({ page, request
   for (const href of hrefs) if ((await request.get(href)).status() === 404) broken.push(href);
   expect(broken).toEqual([]);
   await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: 'When a recruiter uses ChatGPT or Claude' })).toBeVisible();
   await expectAccessible(page);
 });
 

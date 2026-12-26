@@ -25,6 +25,10 @@ import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import {
   CANDIDATES,
+  DEMO_ADMIN,
+  DEMO_INTERVIEWS,
+  DEMO_JOB,
+  DEMO_WORKSPACE,
   EVIDENCE,
   PACK,
   HIRING_OWNERS,
@@ -38,13 +42,24 @@ import {
   WORKSPACE,
   type CastCandidate,
   type CastCompetency,
+  type CastIndustryJob,
+  type CastInterview,
+  type CastJob,
   type CastUser,
 } from './cast.ts';
-import { adminSubject, parseAdminEmails } from './admins.ts';
-import { COHORTS, DECIDED_PACKS, HELD_ARRIVALS, historyId, INTERVIEW_HISTORY } from './history.ts';
+import { adminSubject, parseAdminEmails, parseReviewerEmail } from './admins.ts';
+import {
+  COHORTS,
+  DECIDED_PACKS,
+  HELD_ARRIVALS,
+  historyId,
+  INTERVIEW_HISTORY,
+  type CastCohort,
+  type CastDecidedPack,
+} from './history.ts';
 import { addLeadershipJobTypes } from './job-types.ts';
 
-export { parseAdminEmails, SeedAdminEmailInvalid } from './admins.ts';
+export { parseAdminEmails, SeedAdminEmailInvalid, SeedReviewerEmailInvalid } from './admins.ts';
 
 /** The cast's sign-in method: no real issuer, so no one can sign in as a seeded user. */
 // Kept after the Credalent rename: seeded identities on dev are keyed by this issuer; a new one would duplicate them.
@@ -64,25 +79,97 @@ export class SeedRefused extends Error {
   }
 }
 
+/** What one synthetic workspace holds; both are written by the same steps (`seedWorkspace`). */
+type Plan = {
+  workspace: { name: string; company: string; hiringFocus: 'several'; synthetic: true };
+  /** Its creator and admin; the workspace is found again as their active one. */
+  recruiter: CastUser;
+  owners: CastUser[];
+  candidates: CastCandidate[];
+  industryJobs: CastIndustryJob[];
+  jobs: CastJob[];
+  cohorts: CastCohort[];
+  arrivals: typeof HELD_ARRIVALS;
+  interviews: CastInterview[];
+  decidedPacks: CastDecidedPack[];
+  historyApplications: number;
+  /** ChatGPT and Claude turned on (ADR-021 point 2). */
+  connector: boolean;
+};
+
+const MERIDIAN: Plan = {
+  workspace: WORKSPACE,
+  recruiter: RECRUITER,
+  owners: HIRING_OWNERS,
+  candidates: CANDIDATES,
+  industryJobs: INDUSTRY_JOBS,
+  jobs: JOBS,
+  cohorts: COHORTS,
+  arrivals: HELD_ARRIVALS,
+  interviews: INTERVIEWS,
+  decidedPacks: DECIDED_PACKS,
+  historyApplications: INTERVIEW_HISTORY.applications,
+  connector: false,
+};
+
+// AIV-P1-241: the directory reviewers' workspace (cast.ts).
+const DIRECTORY: Plan = {
+  workspace: DEMO_WORKSPACE,
+  recruiter: DEMO_ADMIN,
+  owners: HIRING_OWNERS.filter((o) => JOBS.some((j) => j.title === DEMO_JOB && j.hiringOwner === o.key)),
+  candidates: CANDIDATES.filter((c) => EVIDENCE.some((e) => e.candidate === c.displayName)),
+  industryJobs: [],
+  jobs: JOBS.filter((j) => j.title === DEMO_JOB),
+  cohorts: [],
+  arrivals: [],
+  interviews: DEMO_INTERVIEWS,
+  decidedPacks: [],
+  historyApplications: 0,
+  connector: true,
+};
+
+/** A sign-in address made an active member of the workspace, which becomes their active one. */
+type Invited = { email: string; role: 'admin' | 'recruiter' };
+
+type Options = { appEnv: string | undefined; reset?: boolean; now?: Date };
+
 /**
  * Seeds the demo workspace, or tops it up: running it again adds and changes nothing. `reset` first purges the demo
  * workspace (the recruiter's active workspace), which each module refuses unless it is flagged synthetic.
- * `now` sets the day the demo interviews count from. Returns the demo workspace id.
+ * `now` sets the day the demo interviews count from. `reviewerEmail` also seeds "Credalent Demo" (AIV-P1-241) with that
+ * sign-in as its recruiter; without it that workspace is left as it is, so a plain reseed never removes the reviewer.
+ * Returns the demo workspace id.
  */
 export async function seedDemo(
   db: Db,
   {
-    appEnv,
-    reset = false,
-    now = new Date(),
     adminEmails,
-  }: { appEnv: string | undefined; reset?: boolean; now?: Date; adminEmails?: string | undefined },
+    reviewerEmail,
+    ...options
+  }: Options & { adminEmails?: string | undefined; reviewerEmail?: string | undefined },
 ) {
   // shortcut: trusts APP_ENV, not the database; APP_ENV=local against a pilot DATABASE_URL would add (never purge) a
   // synthetic workspace there. Check the server's environment marker once databases carry one.
-  if (!SYNTHETIC_ENVS.includes(appEnv ?? '')) throw new SeedRefused();
+  if (!SYNTHETIC_ENVS.includes(options.appEnv ?? '')) throw new SeedRefused();
   // AIV-P0-931: validated before anything is written.
   const admins = parseAdminEmails(adminEmails);
+  const reviewer = parseReviewerEmail(reviewerEmail);
+  const id = await seedWorkspace(
+    db,
+    MERIDIAN,
+    options,
+    admins.map((email) => ({ email, role: 'admin' })),
+  );
+  if (reviewer) await seedWorkspace(db, DIRECTORY, options, [{ email: reviewer, role: 'recruiter' }]);
+  return id;
+}
+
+async function seedWorkspace(
+  db: Db,
+  plan: Plan,
+  { appEnv, reset = false, now = new Date() }: Options,
+  invited: Invited[],
+) {
   const identity = createIdentity(db, { trustedIssuer: SEED_ISSUER });
   const audit = createAudit(db);
   const workspaces = createWorkspaces(db, audit);
@@ -107,7 +194,7 @@ export async function seedDemo(
       })
     ).id;
 
-  const recruiter = await userId(RECRUITER);
+  const recruiter = await userId(plan.recruiter);
   const session = { userId: recruiter };
   // AIV-P1-483: before the jobs, which read the published catalogue. On dev a platform operator adds them in the console.
   if (appEnv !== 'dev')
@@ -130,28 +217,28 @@ export async function seedDemo(
     });
     workspaceId = null;
   }
-  workspaceId ??= (await workspaces.createWorkspace({ ...WORKSPACE, creatorUserId: recruiter })).id;
+  workspaceId ??= (await workspaces.createWorkspace({ ...plan.workspace, creatorUserId: recruiter })).id;
 
   // Read before the transaction below: it holds the seed's one connection (cli.ts max: 1), so a read on `db` inside it
   // would wait for a connection that never frees and the seed would hang.
   const catalogue = await createCatalogueReads(db).getPublishedCatalogue();
-  const owners = await Promise.all(HIRING_OWNERS.map(userId));
+  const owners = await Promise.all(plan.owners.map(userId));
   // ADR-009 point 4: one user per verified email, so a later real sign-in with that email attaches to this user.
-  const adminIds = await Promise.all(
-    admins.map(
-      async (email) =>
-        (
-          await identity.upsertUserFromIdToken({
-            issuer: SEED_ISSUER,
-            subject: adminSubject(email),
-            email,
-            emailVerified: true,
-            displayName: null,
-          })
-        ).id,
-    ),
+  const joining = await Promise.all(
+    invited.map(async ({ email, role }) => ({
+      role,
+      id: (
+        await identity.upsertUserFromIdToken({
+          issuer: SEED_ISSUER,
+          subject: adminSubject(email),
+          email,
+          emailVerified: true,
+          displayName: null,
+        })
+      ).id,
+    })),
   );
-  const ownerOf = (key: string) => owners[HIRING_OWNERS.findIndex((o) => o.key === key)] ?? null;
+  const ownerOf = (key: string) => owners[plan.owners.findIndex((o) => o.key === key)] ?? null;
   const asRecruiter = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) =>
     workspaces.withWorkspace(session, workspaceId, fn);
   const seeded = await asRecruiter(async (ctx) => {
@@ -159,10 +246,10 @@ export async function seedDemo(
     // active member, and gets the job's grant, audited, as the job is saved (AIV-P1-056).
     // AIV-P2-002: each with their title, which the Interviews list and My desk name them by ("CPO, Payments").
     for (const [i, owner] of owners.entries())
-      await workspaces.addSyntheticMember(ctx, owner, 'hiring_owner', HIRING_OWNERS[i]?.title);
-    // AIV-P0-931: the listed admins, here only because this is the seed's one membership step.
-    for (const id of adminIds) await workspaces.addSyntheticMember(ctx, id, 'admin');
-    for (const c of CANDIDATES) await candidates.findOrCreatePerson(ctx, personOf(c));
+      await workspaces.addSyntheticMember(ctx, owner, 'hiring_owner', plan.owners[i]?.title);
+    // AIV-P0-931: the listed admins and the reviewer, here only because this is the seed's one membership step.
+    for (const { id, role } of joining) await workspaces.addSyntheticMember(ctx, id, role);
+    for (const c of plan.candidates) await candidates.findOrCreatePerson(ctx, personOf(c));
     // AIV-P1-065: a job is found again by its title; each new one gets its draft rubric v1, audited as `job.created`.
     // shortcut: a demo job renamed in the app is seeded again on the next run; match on a seed key if that matters.
     const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
@@ -173,7 +260,7 @@ export async function seedDemo(
       createAudit(db, () => earlier),
       () => earlier,
     );
-    for (const job of INDUSTRY_JOBS)
+    for (const job of plan.industryJobs)
       if (!jobIds.has(job.title)) {
         const created = await industryJobs.createJobWithDraftRubric(ctx, {
           title: job.title,
@@ -191,7 +278,7 @@ export async function seedDemo(
   });
   // After the commit (the seed's one connection, cli.ts max: 1): an admin of older workspaces would otherwise sign in to one
   // of those, not the demo (ADR-009 point 4). A rerun that finds the demo already active adds no audit entry.
-  for (const id of adminIds)
+  for (const { id } of joining)
     if ((await workspaces.activeWorkspace(id)) !== workspaceId)
       // An admin removed from the demo is not made a member again, so the switch is refused: leave their pointer alone.
       await workspaces.switchWorkspace({ userId: id }, workspaceId).catch((e: unknown) => {
@@ -207,7 +294,7 @@ export async function seedDemo(
   const at = (date: string, hour: number) => (seedTime = new Date(`${date}T${String(hour).padStart(2, '0')}:00:00Z`));
   const clock = () => seedTime;
   const designJobs = createJobs(workspaces, createAudit(db, clock), clock);
-  for (const job of JOBS.filter((j) => !seeded.has(j.title))) {
+  for (const job of plan.jobs.filter((j) => !seeded.has(j.title))) {
     const owner = ownerOf(job.hiringOwner);
     if (!owner) throw new Error(`No hiring owner ${job.hiringOwner}`);
     const versions = [...(job.supersedes ? [job.supersedes] : []), job.rubric];
@@ -320,7 +407,7 @@ export async function seedDemo(
   await asRecruiter(async (ctx) => {
     const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
     const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
-    for (const cohort of COHORTS) {
+    for (const cohort of plan.cohorts) {
       const jobId = jobIds.get(cohort.job);
       const rubric = jobId ? await approvedRubric(ctx.tx, ctx.workspaceId, jobId) : null;
       if (!jobId || !rubric) throw new Error(`The demo job ${cohort.job} has no approved rubric to rank on`);
@@ -377,7 +464,7 @@ export async function seedDemo(
   await asRecruiter(async (ctx) => {
     const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
     const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
-    for (const arrival of HELD_ARRIVALS) {
+    for (const arrival of plan.arrivals) {
       const jobId = jobIds.get(arrival.job);
       const candidateId = people.get(arrival.name);
       const candidate = CANDIDATES.find((c) => c.displayName === arrival.name);
@@ -418,7 +505,8 @@ export async function seedDemo(
     const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
     const jobId = (await jobs.listJobs(ctx)).find((j) => j.title === 'Senior AI Engineer')?.id;
     if (!jobId) throw new Error('Missing seed job');
-    for (const [index, { candidate, ...read }] of REPOSITORY_READS.entries()) {
+    const reads = REPOSITORY_READS.filter((r) => plan.candidates.some((c) => c.displayName === r.candidate));
+    for (const [index, { candidate, ...read }] of reads.entries()) {
       const candidateId = people.get(candidate);
       if (!candidateId) throw new Error('A repository read names a candidate the cast lacks');
       await seedRepositoryRead(ctx.tx, ctx.workspaceId, {
@@ -442,7 +530,7 @@ export async function seedDemo(
         ...(await interviews.listInterviews(ctx, 'completed')),
       ].map((i) => [i.applicationId, i.id]),
     );
-    for (const i of INTERVIEWS) {
+    for (const i of plan.interviews) {
       const jobId = jobIds.get(i.job);
       const candidate = CANDIDATES.find((c) => c.displayName === i.candidate);
       if (!jobId || !candidate) throw new Error('A demo interview names a job or candidate the cast lacks');
@@ -506,7 +594,7 @@ export async function seedDemo(
   await asRecruiter(async (ctx) => {
     const people = new Map((await candidates.listPeople(ctx)).map((p) => [p.displayName, p.id]));
     const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
-    for (const p of DECIDED_PACKS) {
+    for (const p of plan.decidedPacks) {
       const jobId = jobIds.get(p.job);
       if (!jobId) throw new Error(`No demo job ${p.job}`);
       const members = p.members.map((m) => ({ name: m.name, candidateId: people.get(m.name), decision: m.decision }));
@@ -531,7 +619,7 @@ export async function seedDemo(
     }
   });
   // AIV-P1-217: the recruiter records the decisions; the hiring owner reviews.
-  for (const p of DECIDED_PACKS) {
+  for (const p of plan.decidedPacks) {
     const packId = packIds.get(p.name);
     const decided = decisionOf.get(p.name);
     if (!packId || !decided) throw new Error(`No pack for ${p.job}`);
@@ -556,7 +644,7 @@ export async function seedDemo(
   await asRecruiter(async (ctx) => {
     const write = readModelWriter(ctx.tx);
     const jobIds = new Map((await jobs.listJobs(ctx)).map((j) => [j.title, j.id]));
-    const ready = [...DECIDED_PACKS, { job: 'Senior AI Engineer', name: PACK.name, readyAt: PACK.preparedAt }];
+    const ready = [...plan.decidedPacks, { job: 'Senior AI Engineer', name: PACK.name, readyAt: PACK.preparedAt }];
     for (const r of ready) {
       const jobId = jobIds.get(r.job);
       const packId = jobId && (await decisions.listPacks(ctx, jobId)).find((x) => x.name === r.name)?.id;
@@ -581,7 +669,7 @@ export async function seedDemo(
         byHiringOwner: o.byHiringOwner,
       });
     const heldAt = new Date(INTERVIEW_HISTORY.heldAt);
-    for (let k = 0; k < INTERVIEW_HISTORY.applications; k++) {
+    for (let k = 0; k < plan.historyApplications; k++) {
       const jobId = jobIds.get(INTERVIEW_HISTORY.jobs[k % INTERVIEW_HISTORY.jobs.length] ?? '');
       if (!jobId) throw new Error('A history job is missing from the demo');
       const applicationId = historyId(1, k);
@@ -594,6 +682,9 @@ export async function seedDemo(
         });
     }
   });
+  // AIV-P1-241: on last, once there is something to read; a rerun finds it on and writes nothing.
+  if (plan.connector)
+    await asRecruiter((ctx) => workspaces.setConnector(ctx, { enabled: true, reason: 'Demo seed: directory review.' }));
   return workspaceId;
 }
 

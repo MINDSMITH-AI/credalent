@@ -561,6 +561,8 @@ export type LayoutCopy = {
   footer: {
     workspace: string;
     reason: string;
+    /** A line the recipient must be told, above the footer's links (the AI disclosure, AIV-P1-241). */
+    notice?: string | null;
     replies: string;
     links: { label: string; href: string }[];
   };
@@ -770,6 +772,12 @@ export function EmailLayout({ copy, children }: { copy: LayoutCopy; children: Re
                         {copy.footer.reason}
                         <br />
                         {copy.footer.replies}
+                        {copy.footer.notice && (
+                          <>
+                            <br />
+                            {copy.footer.notice}
+                          </>
+                        )}
                         <br />
                         <span style={{ display: 'inline-block', paddingTop: '10px' }}>
                           {copy.footer.links.map((link, i) => (
