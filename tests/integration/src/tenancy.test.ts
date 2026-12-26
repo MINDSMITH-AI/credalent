@@ -70,8 +70,8 @@ const GLOBAL_TABLES: Record<string, string> = {
     'The values agreed for one workspace subscription (AIV-P5-041): the subscription id, a feature key, a value and its last day; no tenant data, no personal data (ADR-012 point 6).',
   'notifications.broadcast':
     "An operator's hand-written message (AIV-P2-190): platform text, audience choices and counts; no tenant data, never who was told.",
-  'notifications.broadcast_workspace':
-    'The fan-out claim of a message per workspace: two opaque ids and a time, written by the worker.',
+  'notifications.broadcast_recipient':
+    'Who was told of a hand-written message, so nobody is told twice: a message id and a user id, written by the worker.',
   'notifications.rule': 'Which automatic messages are on (AIV-P2-192): platform settings, no tenant or personal data.',
   'notifications.wording': "An operator's words for an automatic message: platform text, no tenant or personal data.",
   'ops.operator':

@@ -178,7 +178,9 @@ const queueEmail = vi.hoisted(() => vi.fn(async (_ctx: unknown, _input: unknown)
 const notifications = vi.hoisted(() => ({
   on: true as boolean,
 }));
+const queueTestMessage = vi.hoisted(() => vi.fn(async (_db: unknown, _input: { to: string }) => {}));
 vi.mock('./notifications', () => ({
+  getTestMessages: () => ({ inbox: { queueTestMessage }, origin: 'https://app.credalent.example' }),
   getNotifications: () =>
     notifications.on ? { notifications: { queueEmail }, origin: 'https://app.credalent.example' } : null,
 }));
@@ -417,7 +419,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['endMessage', 'news.write', () => m.endMessage('b')],
     ['sendTestMessage', 'news.write', () => m.sendTestMessage(any)],
     ['listNotificationRules', 'news.write', () => m.listNotificationRules()],
-    ['changeNotificationRule', 'news.write', () => m.changeNotificationRule(any)],
+    ['changeNotificationRule', 'news.act_now', () => m.changeNotificationRule(any)],
     ['listWorkspaceFacts', 'workspaces.view', () => m.listWorkspaceFacts(any)],
     ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
     ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],
@@ -513,6 +515,25 @@ describe('each operator role reaches only its own part of the console', () => {
     expect([...new Set(ENTRIES.map(([name]) => name)), ...POLICY].toSorted()).toEqual(
       Object.keys(operatorModule).toSorted(),
     );
+  });
+
+  // AIV-P2-190 Scenario: Test to me.
+  it('a test email goes to the operator who pressed and to no other address', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    await m.sendTestMessage({
+      roles: ['admin'],
+      scope: 'all',
+      problemId: null,
+      workspaceIds: [],
+      service: false,
+      kind: 'good_to_know',
+      title: 'A test',
+      body: 'Synthetic.',
+      button: 'Open',
+      target: 'help',
+      at: null,
+    });
+    expect(queueTestMessage.mock.calls.map(([, input]) => input.to)).toEqual(['rania.k@example.com']);
   });
 
   // SAFETY: mutation check: removed `if (!operatorMay(operator.role, action)) forbidden()` from platformOperator -> every refused case failed

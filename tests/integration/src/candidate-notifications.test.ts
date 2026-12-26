@@ -646,6 +646,33 @@ async function waitsEmptyHanded(write: () => Promise<unknown>, table: 'account' 
 }
 
 describe('Applying or linking while the account is deleted (AIV-P2-193)', () => {
+  // SAFETY: mutation check: listed `news` whatever `alive` says -> this test failed
+  it('Scenario: an account deleted while its list is read gets no row back, news to all candidates included', async () => {
+    await readMyNotifications(OTHER);
+    await admin.execute(sql`insert into notifications.broadcast (id, title, body, button, target, kind, roles, scope,
+        workspace_ids, service, send_at, created_by, created_at, started_at, expected_count)
+      values (gen_random_uuid(), 'Careers pages move', 'Synthetic service news.', 'Open', 'notifications',
+        'good_to_know', '{candidate}', 'all', '{}', true, ${NOW.toISOString()}, ${PIA}, ${NOW.toISOString()},
+        ${NOW.toISOString()}, 0)`);
+    const holder = createDb(container.getConnectionUri(), { max: 1 });
+    let read: Promise<unknown> = Promise.resolve();
+    try {
+      await holder.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`candidate-account:${OTHER}`}, 0))`);
+        read = readMyNotifications(OTHER);
+        await waiting(1);
+        await tx.execute(sql`delete from notifications.candidate_notification where account_id = ${OTHER}`);
+        await tx.execute(sql`delete from candidate_accounts.profile where account_id = ${OTHER}`);
+        await tx.execute(sql`delete from candidate_accounts.account where identity_user_id = ${OTHER}`);
+      });
+    } finally {
+      await read;
+      await holder.$client.end();
+      await admin.execute(sql`delete from notifications.broadcast`);
+    }
+    expect(await rows(sql`select 1 from notifications.candidate_notification where account_id = ${OTHER}`)).toEqual([]);
+  });
+
   // SAFETY: mutation check: `lockAccount` removed from submitApplication -> this test failed
   it('Scenario: an application takes the account’s turn before it writes under the account', async () => {
     const jobId = sara.applications[0]?.jobId ?? '';

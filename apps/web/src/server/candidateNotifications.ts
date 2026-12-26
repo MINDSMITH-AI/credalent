@@ -88,7 +88,15 @@ export const readMyNotifications = cache(async (userId: string) => {
     const asked = await createCandidateQuestions(tx, userId).list();
     const inbox = createCandidateInbox(tx, userId);
     // An operator's service news (AIV-P2-190): platform rows, read here because no worker may name an account.
-    const news = await candidateMessages(tx, clock());
+    // Listed only while the account is there: one deleted while this waited for the lock gets no row back.
+    const alive = await candidateAccountsIn(tx)
+      .getMyAccount({ accountId: userId, tx })
+      .then(
+        () => true,
+        () => false,
+      );
+    // SAFETY: mutation check: listed `news` whatever `alive` says -> "an account deleted while the list is read ..." failed
+    const news = alive ? await candidateMessages(tx, clock()) : [];
     await inbox.sync(candidateEvents(current.map(facts), answered(asked), news));
     return { rows: await inbox.list(), choices: await inbox.choices(), questions: asked, messages: news };
   });

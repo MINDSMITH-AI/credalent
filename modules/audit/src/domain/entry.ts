@@ -431,6 +431,10 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   // AIV-P2-190, AIV-P2-192: a message's kind and audience size; whether a rule is on and whether its words changed.
   'notificationKind',
   'recipients',
+  'audienceRoles',
+  'audienceScope',
+  'serviceNews',
+  'ruleKey',
   'ruleEnabled',
   'ruleReworded',
   'approvalRequired',

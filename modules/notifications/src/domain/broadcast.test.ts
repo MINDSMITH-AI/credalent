@@ -25,7 +25,7 @@ describe('a hand-written message', () => {
 
   it('reads a planned time as Gulf time', () => {
     expect(sendTime({ day: '2026-11-22', time: '09:00' }, new Date(0)).toISOString()).toBe('2026-11-22T05:00:00.000Z');
-    const b = { sendAt: new Date(10), startedAt: null, finishedAt: null, endedAt: null };
+    const b = { sendAt: new Date(10), startedAt: null, finishedAt: null, endedAt: null, heldAt: null };
     expect([statusOf(b, new Date(0)), statusOf(b, new Date(10))]).toEqual(['planned', 'sending']);
   });
 

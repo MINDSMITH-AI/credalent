@@ -1,29 +1,37 @@
 // Write a message (AIV-P2-190), ported from A-NotifyNew.dc.html. Deviations:
-// - No phone option or preview (phone is AIV-P2-195) and no Arabic ("Also in Arabic. Drafted for you" left out).
+// - No phone option or preview (phone is AIV-P2-195) and no "Also in Arabic. Drafted for you" (Arabic is not built).
+// - Candidates cannot be picked yet: a send to them cannot be counted or agreed by a second person (#1950).
+// - "Is it service news?" (drawn nowhere) shows only once candidates can be picked.
 // - "Ask Rania to approve" is not built: over 500 people the send is refused (a second operator's OK is AIV-P2-200).
-// - "Is it service news?" is drawn nowhere: candidates get service news only (ADR-028 point 8), and only with "all".
-// - "Opens" is a fixed list of app pages, and "A page in the app" and "Help and support" are two of them.
+// - The role choices are checkboxes, not toggle tiles. "Opens" is a fixed list of app pages that every chosen role may
+//   open, and "A page in the app" and "Help and support" are two of them.
 // - "Choose from a list" is offered only to a role that may see workspaces.
+// - The email preview names no recipient ("To Ayesha Perera"): the console shows counts, never names.
+// - No breadcrumb, as on the other console pages.
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   AUDIENCE_ROLES,
   BODY_MAX,
   BUTTON_MAX,
+  CANDIDATES_OPEN,
   NOTIFICATION_KINDS,
   SCOPES,
-  TARGET_KEYS,
+  sendTime,
+  targetsFor,
   TITLE_MAX,
+  type AudienceRole,
 } from '@credalent/notifications';
 import {
   Button,
   Card,
+  CardRadioGroup,
   Checkbox,
   Field,
   Input,
   Note,
   Pager,
   PreviewConfirmCard,
-  RadioGroup,
+  SegmentedControl,
   Select,
   Textarea,
 } from '@credalent/ui';
@@ -31,6 +39,19 @@ import { useState } from 'react';
 import { needsSecondPerson, type ComposeFacts, type ComposeView } from '../domain/messages.ts';
 
 const PAGE = 10;
+type MemberRole = Exclude<AudienceRole, 'candidate'>;
+
+const step = (number: number, title: string) => (
+  <span className="flex items-center gap-2">
+    <span
+      aria-hidden="true"
+      className="grid size-6 place-items-center rounded-full border border-border-strong text-meta"
+    >
+      {number}
+    </span>
+    {title}
+  </span>
+);
 
 function Workspaces({ names, view }: { names: NonNullable<ComposeFacts['names']>; view: ComposeView }) {
   const t = useTranslations('ops.messages.compose');
@@ -74,8 +95,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
   const { form, count, onChange } = view;
   const zone = zoneLabel('Asia/Dubai');
   const tooMany = needsSecondPerson(count);
-  const roleCount = (role: (typeof AUDIENCE_ROLES)[number]) =>
-    role === 'candidate' ? facts.candidates : facts.workspaces.reduce((sum, w) => sum + w[role], 0);
+  const roleCount = (role: MemberRole) => new Set(facts.workspaces.flatMap((w) => w[role])).size;
   const scopes = SCOPES.filter((s) => (s === 'chosen' ? facts.names : s === 'problem' ? facts.problems.length : true));
   const kinds = NOTIFICATION_KINDS.filter((k) => k !== 'act_now' || facts.mayActNow);
   return (
@@ -87,14 +107,19 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
           view.onReview();
         }}
       >
-        <Card as="section" level={2} title={t('who')}>
+        <Card as="section" level={2} title={step(1, t('who'))}>
           <div className="flex flex-col gap-4">
             <fieldset className="flex flex-col">
               <legend className="sr-only">{t('who')}</legend>
               {AUDIENCE_ROLES.map((role) => (
                 <Checkbox
                   key={role}
-                  label={t('roleCount', { role: tm(`role.${role}`), count: roleCount(role) })}
+                  label={
+                    role === 'candidate'
+                      ? t('candidatesUnavailable', { role: tm(`role.${role}`) })
+                      : t('roleCount', { role: tm(`role.${role}`), count: roleCount(role) })
+                  }
+                  disabled={role === 'candidate' && !CANDIDATES_OPEN}
                   checked={form.roles.includes(role)}
                   onChange={(e) =>
                     onChange({
@@ -104,12 +129,21 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
                 />
               ))}
             </fieldset>
-            <RadioGroup
-              legend={t('workspaces')}
-              value={form.scope}
-              onValueChange={(scope) => onChange({ scope: scope as typeof form.scope })}
-              options={scopes.map((s) => ({ value: s, label: tm(`scope.${s}`) }))}
-            />
+            <Field label={t('workspaces')}>
+              {(control) => (
+                <Select
+                  {...control}
+                  value={form.scope}
+                  onChange={(e) => onChange({ scope: e.target.value as typeof form.scope })}
+                >
+                  {scopes.map((s) => (
+                    <option key={s} value={s}>
+                      {tm(`scope.${s}`)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
             {form.scope === 'problem' && (
               <Field label={t('problem')}>
                 {(control) => (
@@ -125,25 +159,35 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
               </Field>
             )}
             {form.scope === 'chosen' && facts.names && <Workspaces names={facts.names} view={view} />}
-            <Checkbox
-              label={t('service')}
-              checked={form.service}
-              onChange={(e) => onChange({ service: e.target.checked })}
-            />
-            {form.roles.includes('candidate') && (!form.service || form.scope !== 'all') && (
-              <Note>{t('candidatesLeftOut')}</Note>
+            {CANDIDATES_OPEN && (
+              <Checkbox
+                label={t('service')}
+                checked={form.service}
+                onChange={(e) => onChange({ service: e.target.checked })}
+              />
             )}
           </div>
         </Card>
-        <Card as="section" level={2} title={t('importance')}>
-          <RadioGroup
-            legend={<span className="sr-only">{t('importance')}</span>}
-            value={form.kind}
-            onValueChange={(kind) => onChange({ kind: kind as typeof form.kind })}
-            options={kinds.map((k) => ({ value: k, label: `${tm(`kind.${k}`)}: ${tm(`where.${k}`)}` }))}
-          />
+        <Card as="section" level={2} title={step(2, t('importance'))}>
+          <div className="flex flex-col gap-3">
+            <CardRadioGroup
+              legend={<span className="sr-only">{t('importance')}</span>}
+              value={form.kind}
+              onValueChange={(kind) => onChange({ kind: kind as typeof form.kind })}
+              options={kinds.map((k) => ({
+                value: k,
+                label: (
+                  <>
+                    <span className="font-bold">{tm(`kind.${k}`)}</span>
+                    <span className="text-meta text-text-2">{tm(`where.${k}`)}</span>
+                  </>
+                ),
+              }))}
+            />
+            {form.kind === 'act_now' && <Note>{t('actNowIgnoresChoices')}</Note>}
+          </div>
         </Card>
-        <Card as="section" level={2} title={t('say')}>
+        <Card as="section" level={2} title={step(3, t('say'))}>
           <div className="flex flex-col gap-4">
             <Field label={t('titleLabel')}>
               {(control) => (
@@ -186,7 +230,7 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
                   value={form.target}
                   onChange={(e) => onChange({ target: e.target.value as typeof form.target })}
                 >
-                  {TARGET_KEYS.map((k) => (
+                  {targetsFor(form.roles).map((k) => (
                     <option key={k} value={k}>
                       {t(`target.${k}`)}
                     </option>
@@ -196,9 +240,9 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
             </Field>
           </div>
         </Card>
-        <Card as="section" level={2} title={t('when')}>
+        <Card as="section" level={2} title={step(4, t('when'))}>
           <div className="flex flex-col gap-4">
-            <RadioGroup
+            <SegmentedControl
               legend={<span className="sr-only">{t('when')}</span>}
               value={form.when}
               onValueChange={(when) => onChange({ when: when as typeof form.when })}
@@ -264,7 +308,12 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
       <PreviewConfirmCard
         open={view.confirming}
         onOpenChange={(open) => !open && view.onCancel()}
-        title={form.when === 'now' ? t('confirmNow') : t('confirmLater', { day: form.day, time: form.time, zone })}
+        title={
+          // Only a complete day and time can be confirmed.
+          form.when === 'now' || !(form.day && form.time)
+            ? t('confirmNow')
+            : t('confirmLater', { at: sendTime({ day: form.day, time: form.time }, new Date(0)), zone })
+        }
         confirmLabel={form.when === 'now' ? t('sendNow') : t('planIt')}
         pendingLabel={t('sending')}
         cancelLabel={t('cancel')}
@@ -286,11 +335,15 @@ function Preview({ view }: { view: ComposeView }) {
   const t = useTranslations('ops.messages.compose');
   const { kind, title, body, button } = view.form;
   const shown = { title: title || t('titleLabel'), body: body || t('bodyLabel'), button: button || t('button') };
-  const places = [
-    'bell',
-    ...(kind === 'act_now' ? ['banner' as const] : []),
-    ...(kind === 'good_to_know' ? [] : ['email' as const]),
-  ] as ('bell' | 'banner' | 'email')[];
+  const forCandidates = view.form.roles.includes('candidate');
+  const forMembers = !forCandidates || view.form.roles.length > 1;
+  const places: ('bell' | 'banner' | 'email')[] = forMembers
+    ? [
+        'bell',
+        ...(kind === 'act_now' ? ['banner' as const] : []),
+        ...(kind === 'good_to_know' ? [] : ['email' as const]),
+      ]
+    : [];
   return (
     <Card as="aside" level={2} title={t('preview')}>
       <div className="flex flex-col gap-3">
@@ -301,9 +354,18 @@ function Preview({ view }: { view: ComposeView }) {
             <p className="text-body font-bold break-words text-text">{shown.title}</p>
             <p className="text-body break-words text-text">{shown.body}</p>
             <p className="text-label font-bold text-action-text">{shown.button}</p>
+            {place === 'email' && <p className="text-meta text-text-2">{t('emailReason')}</p>}
           </section>
         ))}
-        {kind !== 'act_now' && kind !== 'good_to_know' && <p className="text-meta text-text-2">{t('emailChoice')}</p>}
+        {forCandidates && (
+          // Theirs is a row in their list: no banner, no email and no button.
+          <section aria-label={t('place.candidate')} className="rounded-control border border-border p-3">
+            <h3 className="text-meta font-bold text-text-2">{t('place.candidate')}</h3>
+            <p className="text-body font-bold break-words text-text">{shown.title}</p>
+            <p className="text-body break-words text-text">{shown.body}</p>
+          </section>
+        )}
+        {kind === 'needs_you' && forMembers && <p className="text-meta text-text-2">{t('emailChoice')}</p>}
       </div>
     </Card>
   );

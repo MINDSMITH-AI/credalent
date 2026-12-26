@@ -60,7 +60,7 @@ export async function sendMeATest(input: ComposeInput): Promise<MessageResult> {
 }
 
 export async function saveRule(input: { rule: RuleKey; enabled?: boolean; words?: string }): Promise<RuleResult> {
-  await platformOperator('news.write');
+  await platformOperator('news.act_now');
   try {
     const { rule, enabled, words } = ruleChangeSchema.parse(input);
     await changeNotificationRule({

@@ -1,6 +1,7 @@
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { targetsFor } from '@credalent/notifications';
 import { usePending } from '@/features/pending';
 import {
   audienceCount,
@@ -36,7 +37,11 @@ export function useComposeController(facts: ComposeFacts, initial: ComposeForm, 
     onChange(change: Partial<ComposeForm>) {
       setError(null);
       setTested(false);
-      setForm((old) => ({ ...old, ...change }));
+      setForm((old) => {
+        const next = { ...old, ...change };
+        // A page one of the chosen roles cannot open is not offered, so it is not kept.
+        return targetsFor(next.roles).includes(next.target) ? next : { ...next, target: 'notifications' };
+      });
     },
     onTest: () =>
       void run(async () => {

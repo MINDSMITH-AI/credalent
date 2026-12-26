@@ -79,7 +79,7 @@ import { broadcastConsole, broadcastSweep, ruleConsole, type BroadcastReads } fr
 import { TARGETS } from './domain/broadcast.ts';
 import { ruleOfEmail } from './domain/rules.ts';
 import { morningOf } from './domain/schedule.ts';
-import { readMessages, readRule } from './infrastructure/broadcastStore.ts';
+import { forgetRecipients, readMessages, readRule } from './infrastructure/broadcastStore.ts';
 import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
 import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
 import { candidateInbox, type CandidateInbox } from './application/candidate.ts';
@@ -443,6 +443,10 @@ export function createNotifications(config: {
       // SAFETY: mutation check: removed this return -> "turned off, a rule queues no email of its own, ..." failed
       if (rule && !(await readRule(ctx.tx, rule)).enabled) return false;
       const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, userId), !!config.summary);
+      // With its notification off the summary has no row to carry this email, so it goes on its own.
+      // SAFETY: mutation check: removed this line -> "with 'a candidate sends evidence' off, its email still goes" failed
+      if (input.template === 'evidence-request-answered' && !(await readRule(ctx.tx, 'proof_answered')).enabled)
+        choices.digest = false;
       const at = now();
       let when = memberEmailAt(input.template, choices, at, await timeZone(ctx));
       // SAFETY: mutation check: queued whatever `when` is -> "a member email follows their choices ..." failed
@@ -521,7 +525,9 @@ export function createReminderQueue(config: {
   return {
     queueReminder: async (ctx, input) => {
       if (input.userId && input.template === 'interview-scheduled') {
-        if (!(await readRule(ctx.tx, 'scorecard_due')).enabled) return null;
+        const overdue = await readRule(ctx.tx, 'scorecard_due');
+        // Off, or fell due before it was turned on again: no backlog.
+        if (!overdue.enabled || (input.dueAt && overdue.enabledAt && input.dueAt < overdue.enabledAt)) return null;
         const choices = inForce(await readChoices(ctx.tx, ctx.workspaceId, input.userId), !!config.summary);
         const at = now();
         const when = memberEmailAt('scorecard-overdue', choices, at, (await config.timeZone?.(ctx)) ?? defaultTimeZone);
@@ -1157,7 +1163,12 @@ export function createScorecardDueSweep(config: {
       const at = now();
       const store = notificationStore(tx);
       let told = 0;
-      for (const due of await config.due(tx, workspaceId, daysBefore(at, SCORECARD_DUE_DAYS), at)) {
+      // Turned on again, it starts from then: what fell due while it was off is not sent now.
+      const { enabledAt } = await readRule(tx, 'scorecard_due');
+      const earliest = daysBefore(at, SCORECARD_DUE_DAYS);
+      // SAFETY: mutation check: used `earliest` alone -> "turned on again, the backlog is not sent" failed
+      const from = enabledAt && enabledAt > earliest ? enabledAt : earliest;
+      for (const due of await config.due(tx, workspaceId, from, at)) {
         const notice = noticeFor({ event: 'scorecard_due', interviewer: due.interviewerUserId, ...due });
         const { to: _to, ...row } = notice;
         const userIds = [];
@@ -1176,7 +1187,12 @@ export function createNotificationPurge(config: { db: Db; workspaceIds(): Promis
   return () =>
     eachWorkspace(config, 'notification purge', (tx, workspaceId) =>
       notificationStore(tx).purge(workspaceId, daysBefore(now(), KEPT_DAYS)),
-    );
+    ).then(forgetOldRecipients);
+  // Who a message reached is kept no longer than its notifications (ADR-028 point 7).
+  async function forgetOldRecipients(swept: { workspaces: number; done: number }) {
+    await config.db.transaction((tx) => forgetRecipients(tx, daysBefore(now(), KEPT_DAYS)));
+    return swept;
+  }
 }
 
 // A candidate's notifications and email choices (AIV-P2-193, AIV-P2-194). No recruiter side calls these: only the
@@ -1313,12 +1329,6 @@ export const createMessageSweep = (ports: { db: Db; reads: BroadcastReads; now?:
     now: ports.now ?? (() => new Date()),
   });
 
-/** How many candidate accounts hold notifications: who service news reaches, as far as the platform can count. */
-// shortcut: an account that has never opened the site's notifications is not counted, though it will see the message;
-// count accounts through candidate-accounts if the difference ever matters for the 500 limit.
-export const countCandidateAccounts = async (db: Db): Promise<number> =>
-  (await db.select({ n: count() }).from(candidateInboxIndex))[0]?.n ?? 0;
-
 /** Service news for candidates that has gone out and has not been ended, for their site to list on its next read. */
 export const candidateMessages = async (tx: Tx, now: Date) =>
   (
@@ -1329,7 +1339,8 @@ export const candidateMessages = async (tx: Tx, now: Date) =>
         and(
           // Only service news is ever stored with this role (`rolesReached`).
           sql`'candidate' = any(${broadcast.roles})`,
-          sql`${broadcast.finishedAt} is not null`,
+          // From its start: a workspace that keeps failing must not keep it from candidates.
+          sql`${broadcast.startedAt} is not null`,
           isNull(broadcast.endedAt),
           gt(broadcast.sendAt, daysBefore(now, KEPT_DAYS)),
         ),

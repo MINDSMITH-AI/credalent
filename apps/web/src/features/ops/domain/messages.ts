@@ -2,16 +2,17 @@
 import {
   rolesReached,
   SECOND_PERSON_OVER,
+  targetsFor,
   type AudienceRole,
+  type BroadcastErrorCode,
   type BroadcastStatus,
   type ComposeInput,
+  type NotificationKind,
   type RuleErrorCode,
   type RuleKey,
   type Scope,
   type Target,
-  type BroadcastErrorCode,
 } from '@credalent/notifications';
-import type { NotificationKind } from '@credalent/notifications';
 
 export type MessageRowView = {
   id: string;
@@ -25,8 +26,9 @@ export type MessageRowView = {
   sendAt: Date;
   expected: number;
   sent: number;
-  seen: number;
-  pressed: number;
+  /** Null for an audience too small to show a figure for. */
+  seen: number | null;
+  pressed: number | null;
 };
 
 export type MessagesView = {
@@ -34,7 +36,7 @@ export type MessagesView = {
   filter: MessageFilter;
   page: number;
   total: number;
-  week: { messages: number; sent: number; seen: number; pressed: number };
+  week: { messages: number; sent: number; seen: number | null; pressed: number | null };
 };
 
 export const MESSAGE_FILTERS = ['all', 'live', 'planned', 'sent'] as const;
@@ -46,8 +48,8 @@ export const messagesHref = (filter: MessageFilter, page = 1) => {
 export const composeHref = (how: 'edit' | 'from', id: string) => `/ops/notifications/new?${how}=${id}`;
 
 export type ComposeFacts = {
-  workspaces: { id: string; admin: number; recruiter: number; hiring_owner: number }[];
-  candidates: number;
+  /** Each role's members as numbers made up for this page, so a member of two workspaces counts once. */
+  workspaces: { id: string; admin: number[]; recruiter: number[]; hiring_owner: number[] }[];
   /** Null for a role that may not see workspaces: it cannot choose from a list. */
   names: { id: string; name: string }[] | null;
   problems: { id: string; title: string; workspaceIds: string[] }[];
@@ -107,7 +109,7 @@ export const gulfFields = (at: Date) => {
   return { day: iso.slice(0, 10), time: iso.slice(11, 16) };
 };
 
-/** How many people the form reaches now; the server counts again and is the control. */
+/** How many people the form reaches now, each once; the server counts again and is the control. */
 export function audienceCount(facts: ComposeFacts, form: ComposeForm): number {
   const roles = rolesReached(toInput(form));
   const ids =
@@ -118,10 +120,44 @@ export function audienceCount(facts: ComposeFacts, form: ComposeForm): number {
             ? form.workspaceIds
             : facts.problems.find((p) => p.id === form.problemId)?.workspaceIds,
         );
-  let total = roles.includes('candidate') ? facts.candidates : 0;
+  const people = new Set<number>();
   for (const workspace of facts.workspaces)
-    if (!ids || ids.has(workspace.id)) for (const role of roles) if (role !== 'candidate') total += workspace[role];
-  return total;
+    if (!ids || ids.has(workspace.id))
+      for (const role of roles) if (role !== 'candidate') for (const person of workspace[role]) people.add(person);
+  return people.size;
+}
+
+/** A saved message, as the write page needs it. */
+export type SavedMessage = Omit<ComposeForm, 'when' | 'day' | 'time' | 'problemId'> & {
+  problemId: string | null;
+  sendAt: Date;
+};
+
+/**
+ * The write page filled from a saved message: to change a planned one, or "Send again". What this operator may not
+ * pick is not carried over, so their send is never refused after the words are typed; an audience they cannot name is
+ * left empty rather than widened.
+ */
+export function formFrom(
+  m: SavedMessage,
+  how: 'edit' | 'from',
+  can: { mayActNow: boolean; chooseWorkspaces: boolean },
+): ComposeForm {
+  const lostScope = m.scope === 'chosen' && !can.chooseWorkspaces;
+  const roles = lostScope ? [] : m.roles.filter((r) => r !== 'candidate');
+  return {
+    roles,
+    scope: lostScope ? 'all' : m.scope,
+    problemId: m.problemId ?? '',
+    workspaceIds: lostScope ? [] : m.workspaceIds,
+    service: m.service,
+    kind: m.kind === 'act_now' && !can.mayActNow ? 'needs_you' : m.kind,
+    title: m.title,
+    body: m.body,
+    button: m.button,
+    target: targetsFor(roles).includes(m.target) ? m.target : 'notifications',
+    ...(how === 'edit' ? { when: 'later', ...gulfFields(m.sendAt) } : { when: 'now', day: '', time: '' }),
+  };
 }
 
 export const needsSecondPerson = (count: number) => count > SECOND_PERSON_OVER;

@@ -60,7 +60,7 @@ export type NotificationStore = {
   /** Marks the rows seen, or one of them; `pressed` also records that its button was used. */
   markSeen(scope: Scope, at: Date, id?: string, pressed?: boolean): Promise<void>;
   /** The newest unread "act now" message from Credalent, for the banner. */
-  banner(scope: Scope): Promise<NotificationRow | null>;
+  banner(workspaceId: string, userId: string): Promise<NotificationRow | null>;
   /** The rows with the words an operator wrote for them: a message, or a rule's new wording. */
   words(rows: NotificationRow[]): Promise<(NotificationRow & Pick<InboxNotification, 'words' | 'message'>)[]>;
   setCleared(workspaceId: string, id: string, at: Date | null): Promise<void>;
@@ -258,7 +258,10 @@ export function notificationFeed(
     const rows = await openRows(ctx);
     if (!rows.length) return rows;
     const subjects = await shown(ctx);
-    return rows.filter((r) => subjects.includes(r.subject));
+    // An operator's "act now" comes through whatever is turned off (ADR-028).
+    return rows.filter(
+      (r) => subjects.includes(r.subject) || (r.subject === 'operator_message' && r.kind === 'act_now'),
+    );
   }
   /** What still waits, asked only of the subjects the member has open rows for. */
   async function stillWaiting(ctx: WorkspaceContext, rows: NotificationRow[]): Promise<StillWaiting> {
@@ -349,9 +352,9 @@ export function notificationFeed(
       return { total: found.total, rows: (await store.words(found.rows)).map(shownRow) };
     },
     async banner(ctx) {
-      const scope = await scopeOf(ctx);
+      await ports.authorize(ctx, 'member.self');
       const store = ports.storeFor(ctx.tx);
-      const row = await store.banner(scope);
+      const row = await store.banner(ctx.workspaceId, ctx.userId);
       return row ? ((await store.words([row])).map(shownRow)[0] ?? null) : null;
     },
     // Polled: only the open rows that wait are read, and only their jobs' grants.

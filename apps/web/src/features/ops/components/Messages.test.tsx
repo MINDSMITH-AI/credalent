@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   audienceCount,
   emptyForm,
+  formFrom,
   type ComposeFacts,
   type ComposeView,
   type MessageRowView,
@@ -33,10 +34,10 @@ const violations = async (element: Element) =>
 
 const facts: ComposeFacts = {
   workspaces: [
-    { id: 'a', admin: 1, recruiter: 3, hiring_owner: 2 },
-    { id: 'b', admin: 1, recruiter: 0, hiring_owner: 0 },
+    { id: 'a', admin: [0], recruiter: [1, 2, 3], hiring_owner: [4, 5] },
+    // Its admin is the first workspace's too.
+    { id: 'b', admin: [0], recruiter: [], hiring_owner: [] },
   ],
-  candidates: 9,
   names: null,
   problems: [{ id: 'p', title: 'Uploads fail', workspaceIds: ['b'] }],
   mayActNow: false,
@@ -60,11 +61,63 @@ const compose = (over: Partial<ComposeView> = {}): ComposeView => ({
 });
 
 describe('write a message', () => {
-  it('counts people, never candidates for news or members outside the problem', () => {
-    const form = { ...emptyForm, roles: ['admin', 'candidate'] as const };
-    expect(audienceCount(facts, { ...form, roles: [...form.roles] })).toBe(2);
-    expect(audienceCount(facts, { ...form, roles: [...form.roles], service: true })).toBe(11);
-    expect(audienceCount(facts, { ...form, roles: [...form.roles], scope: 'problem', problemId: 'p' })).toBe(1);
+  it('counts each person once, and no members outside the problem', () => {
+    const form = { ...emptyForm, roles: ['admin' as const, 'recruiter' as const] };
+    expect(audienceCount(facts, form)).toBe(4);
+    expect(audienceCount(facts, { ...form, scope: 'problem', problemId: 'p' })).toBe(1);
+  });
+
+  it('asks who should know first, and offers no candidates yet', () => {
+    show(<ComposeMessage facts={facts} view={compose({ count: 0, form: emptyForm })} />);
+    expect(screen.getByText('Choose who should know first.')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /^Candidates: not available yet/ })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Send now' })).toHaveProperty('disabled', true);
+  });
+
+  it('shows a candidate a list row only, with no banner, email or button', () => {
+    const form = { ...compose().form, roles: ['candidate' as const], kind: 'act_now' as const };
+    show(<ComposeMessage facts={facts} view={compose({ form })} />);
+    const row = screen.getByRole('region', { name: 'Candidates’ list' });
+    expect(row.textContent).not.toContain('Open');
+    for (const name of ['Bell', 'Banner on every page', 'Email'])
+      expect(screen.queryByRole('region', { name })).toBeNull();
+  });
+
+  it('keeps the draft when the send fails, and says so', () => {
+    show(<ComposeMessage facts={facts} view={compose({ error: 'failed' })} />);
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveProperty('value', 'New page');
+    expect(screen.getAllByRole('status').some((s) => /did not work/i.test(s.textContent ?? ''))).toBe(true);
+  });
+
+  it('offers no Settings to hiring owners, and says "act now" ignores email choices', () => {
+    const form = { ...compose().form, roles: ['hiring_owner' as const], kind: 'act_now' as const };
+    show(<ComposeMessage facts={{ ...facts, mayActNow: true }} view={compose({ form })} />);
+    expect(screen.queryByRole('option', { name: 'Settings', hidden: true })).toBeNull();
+    expect(screen.getByText(/turned news, or its email, off/)).toBeTruthy();
+  });
+
+  it('prefills "Send again", without what this operator may not pick', () => {
+    const sent = {
+      ...compose().form,
+      problemId: null,
+      scope: 'chosen' as const,
+      workspaceIds: ['a'],
+      kind: 'act_now' as const,
+      sendAt: new Date('2026-11-16T06:00:00Z'),
+    };
+    const form = formFrom(sent, 'from', { mayActNow: true, chooseWorkspaces: true });
+    expect(form).toMatchObject({ title: 'New page', body: 'It moves on Sunday.', workspaceIds: ['a'], when: 'now' });
+    expect(formFrom(sent, 'from', { mayActNow: false, chooseWorkspaces: false })).toMatchObject({
+      title: 'New page',
+      kind: 'needs_you',
+      roles: [],
+      workspaceIds: [],
+    });
+    expect(formFrom(sent, 'edit', { mayActNow: true, chooseWorkspaces: true })).toMatchObject({
+      when: 'later',
+      day: '2026-11-16',
+      time: '10:00',
+    });
   });
 
   it('previews the bell and the email, and hides "act now" from a role that may not send it', async () => {
@@ -128,9 +181,38 @@ describe('the sent messages', () => {
     expect(await violations(container)).toEqual([]);
   });
 
-  it('asks before ending, and says when there is nothing', () => {
-    show(<MessagesList view={list([])} actions={listActions({ ending: row() })} />);
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^End/ })).toBeTruthy();
+  it('asks before ending, and says a queued email cannot be recalled', () => {
+    show(<MessagesList view={list([row()])} actions={listActions({ ending: row() })} />);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: /^End/ })).toBeTruthy();
+    expect(dialog.getByText(/cannot be recalled/)).toBeTruthy();
+  });
+
+  it('says when there is nothing, and what is not available yet', () => {
+    const week = { messages: 0, sent: 0, seen: 0, pressed: 0 };
+    show(<MessagesList view={{ ...list([]), week }} actions={listActions()} />);
+    expect(screen.getByText(/No messages yet/i)).toBeTruthy();
+    expect(screen.getAllByText(/not yet available/i)).toHaveLength(4);
+  });
+
+  it('shows no figure for an audience under five, offers End on a sent one and none on an ended one', () => {
+    const rows = [
+      row({ sent: 1, seen: null, pressed: null, expected: 1, kind: 'good_to_know', live: false }),
+      row({ id: 'm2', title: 'Old', status: 'ended', live: false }),
+      row({ id: 'm3', title: 'Big', status: 'held', live: false, sent: 0 }),
+    ];
+    show(
+      <MessagesList
+        view={{ ...list(rows), week: { messages: 1, sent: 1, seen: null, pressed: null } }}
+        actions={listActions()}
+      />,
+    );
+    expect(screen.queryByText(/1 of 1/)).toBeNull();
+    expect(screen.getAllByText('Too few to show').length).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByRole('button', { name: /End .*New page/ }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /End .*Old/ })).toBeNull();
+    expect(screen.getAllByText('Ended').length).toBeGreaterThan(0);
+    expect(screen.getByText(/grown past 500/)).toBeTruthy();
   });
 });
 
@@ -154,7 +236,7 @@ const ruleActions = (over: Partial<RulesActions> = {}): RulesActions => ({
 describe('the automatic messages', () => {
   it('switches a rule by keyboard, and gives a locked or unbuilt one no switch', async () => {
     const actions = ruleActions();
-    const { container } = show(<NotificationRules rules={rules} actions={actions} />);
+    const { container } = show(<NotificationRules rules={rules} mayChange actions={actions} />);
     const switches = screen.getAllByRole('checkbox');
     (switches[0] as HTMLElement).focus();
     await userEvent.keyboard(' ');
@@ -163,9 +245,22 @@ describe('the automatic messages', () => {
     expect(await violations(container)).toEqual([]);
   });
 
+  it('keeps the typed words when a save fails', () => {
+    const editing = { row: rules[0] as RuleRowView, text: '{count} CVs' };
+    show(<NotificationRules rules={rules} mayChange actions={ruleActions({ editing, error: 'failed' })} />);
+    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveProperty('value', '{count} CVs');
+    expect(screen.getByRole('dialog').textContent).toContain('did not save');
+  });
+
+  it('changes nothing for an operator who is not an Owner or Admin', () => {
+    show(<NotificationRules rules={rules} mayChange={false} actions={ruleActions()} />);
+    expect(screen.getAllByRole('checkbox').every((box) => (box as HTMLInputElement).disabled)).toBe(true);
+    expect(screen.queryByRole('button', { name: /^Edit/ })).toBeNull();
+  });
+
   it('previews new words with the placeholders filled before saving', () => {
     const editing = { row: rules[0] as RuleRowView, text: '{count} CVs for {job}' };
-    show(<NotificationRules rules={rules} actions={ruleActions({ editing })} />);
+    show(<NotificationRules rules={rules} mayChange actions={ruleActions({ editing })} />);
     expect(screen.getByRole('dialog').textContent).toContain('3 CVs for');
   });
 });

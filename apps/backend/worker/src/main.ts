@@ -223,7 +223,6 @@ const {
   createNeedsYouSweep,
   createNotificationPurge,
   closeNotifications,
-  countCandidateAccounts,
   createMessageSweep,
   createReminderQueue,
   createScorecardDueSweep,
@@ -1094,7 +1093,6 @@ const sendMessages = systemConsumer(
       inWorkspace: (workspaceId, work) => withWorkspace(appDb, workspaceId, work),
       members: membersByRoleAsSystem,
       problemWorkspaces: (problemId) => appDb.transaction((tx) => problemWorkspaces(tx, problemId)),
-      candidates: () => countCandidateAccounts(appDb),
     },
   }),
 );

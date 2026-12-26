@@ -100,9 +100,15 @@ import {
 } from '@/features/ops/domain/setup.ts';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
-import { BroadcastError, composeSchema, TARGETS, type ComposeInput, type RuleKey } from '@credalent/notifications';
 import {
-  countCandidateAccounts,
+  BroadcastError,
+  composeSchema,
+  TARGETS,
+  type ComposeInput,
+  type RuleKey,
+  statusOf,
+} from '@credalent/notifications';
+import {
   createMessageConsole,
   storeNotification,
   supportDeliveriesAsSystem,
@@ -1456,7 +1462,6 @@ const messageReads: BroadcastReads = {
   inWorkspace: (workspaceId, work) => withWorkspace(getDb(), workspaceId, work),
   members: membersByRoleAsSystem,
   problemWorkspaces: (problemId) => getDb().transaction((tx) => problemWorkspaces(tx, problemId)),
-  candidates: () => countCandidateAccounts(getDb()),
 };
 let messaging: ReturnType<typeof createMessageConsole> | undefined;
 const messageConsole = () =>
@@ -1471,7 +1476,8 @@ export async function listMessages(query: { filter: ListFilter; page: number }) 
 
 export async function getMessage(id: string) {
   await platformOperator('news.write');
-  return messageConsole().messages.get(id);
+  const found = await messageConsole().messages.get(id);
+  return found && { ...found, status: statusOf(found, clock()) };
 }
 
 /**
@@ -1489,8 +1495,7 @@ export async function composeFacts() {
       : null,
   ]);
   return {
-    workspaces: counts.workspaces,
-    candidates: counts.candidates,
+    workspaces: counts,
     names: names?.summaries.map(({ id, name }) => ({ id, name })) ?? null,
     problems: await Promise.all(
       problems.map(async ({ id, title }) => ({
@@ -1545,11 +1550,12 @@ export async function sendTestMessage(input: ComposeInput): Promise<void> {
 }
 
 export async function listNotificationRules() {
-  await platformOperator('news.write');
-  return messageConsole().rules.list();
+  const { role } = await platformOperator('news.write');
+  return { rules: await messageConsole().rules.list(), mayChange: operatorMay(role, 'news.act_now') };
 }
 
+/** A rule changes what every workspace hears, so an Owner or Admin makes it, as "act now" (ADR-029). */
 export async function changeNotificationRule(input: { rule: RuleKey; enabled?: boolean; words?: string }) {
-  const { userId } = await platformOperator('news.write');
+  const { userId } = await platformOperator('news.act_now');
   await messageConsole().rules.change(userId, input);
 }

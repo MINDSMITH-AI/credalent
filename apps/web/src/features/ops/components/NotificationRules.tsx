@@ -3,13 +3,15 @@
 // - Each kind and limit says what the app does today: "Interview booked or moved" is "Needs you", not "Act now", "A
 //   decision was made" is "Good to know", and only a limit that exists is named.
 // - "AI limit is 80% used" is not built: it reads "Not yet available".
+// - The tabs are links to the two pages. A locked rule reads "Cannot be turned off"; only an Owner or Admin changes one.
 // - A switch is a labelled checkbox. Edited words change the title people read in the app; emails keep their own words.
 import { useTranslations } from '@credalent/i18n/react';
-import { fillWords, RULE_GROUPS, RULE_KEYS, ruleAt, WORDS_MAX } from '@credalent/notifications';
+import { fillWords, NOTIFICATION_KINDS, RULE_GROUPS, RULE_KEYS, ruleAt, WORDS_MAX } from '@credalent/notifications';
 import {
   Button,
   Card,
   Checkbox,
+  Chip,
   DataTable,
   Dialog,
   DialogClose,
@@ -19,9 +21,11 @@ import {
   Textarea,
   type DataTableColumn,
 } from '@credalent/ui';
+import { Lock } from 'lucide-react';
 import type { RuleRowView, RulesActions } from '../domain/messages.ts';
+import { KindChip } from './KindChip.tsx';
 
-type Row = RuleRowView & { actions: RulesActions };
+type Row = RuleRowView & { actions: RulesActions; mayChange: boolean };
 
 function Name({ row }: { row: Row }) {
   return <span className="font-bold text-text">{useTranslations('ops.messages.rules')(`rule.${row.key}.name`)}</span>;
@@ -30,14 +34,14 @@ function Tell({ row }: { row: Row }) {
   return useTranslations('ops.messages.rules')(`rule.${row.key}.tell`);
 }
 function Kind({ row }: { row: Row }) {
-  return useTranslations('ops.messages')(`kind.${ruleAt(row.key).kind}`);
+  return <KindChip kind={ruleAt(row.key).kind} />;
 }
 function Limit({ row }: { row: Row }) {
   return useTranslations('ops.messages.rules')(`rule.${row.key}.limit`);
 }
 function Words({ row }: { row: Row }) {
   const t = useTranslations('ops.messages.rules');
-  if (ruleAt(row.key).unbuilt) return null;
+  if (ruleAt(row.key).unbuilt || !row.mayChange) return null;
   return (
     <Button
       variant="secondary"
@@ -53,12 +57,17 @@ function On({ row }: { row: Row }) {
   const t = useTranslations('ops.messages.rules');
   const { locked, unbuilt } = ruleAt(row.key);
   if (unbuilt) return t('unbuilt');
-  if (locked) return t('locked');
+  if (locked)
+    return (
+      <Chip tone="neutral" icon={<Lock aria-hidden="true" />}>
+        {t('locked')}
+      </Chip>
+    );
   return (
     <Checkbox
       label={<span className="sr-only">{t(`rule.${row.key}.name`)}</span>}
       checked={row.enabled}
-      disabled={row.actions.busy}
+      disabled={row.actions.busy || !row.mayChange}
       onChange={(e) => row.actions.onSwitch(row, e.target.checked)}
     />
   );
@@ -76,16 +85,32 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & {
   { id: 'on', nowrap: true, actions: true, cell: (row) => <On row={row} /> },
 ];
 
-export function NotificationRules({ rules, actions }: { rules: RuleRowView[]; actions: RulesActions }) {
+type Props = { rules: RuleRowView[]; mayChange: boolean; actions: RulesActions };
+
+export function NotificationRules({ rules, mayChange, actions }: Props) {
   const t = useTranslations('ops.messages.rules');
   const tm = useTranslations('ops.messages');
   const tc = useTranslations('tableCards');
-  const byKey = new Map<string, Row>(rules.map((r) => [r.key, { ...r, actions }]));
+  const byKey = new Map<string, Row>(rules.map((r) => [r.key, { ...r, actions, mayChange }]));
   const columns: DataTableColumn<Row>[] = cells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`) }));
   const editing = actions.editing;
   return (
     <div className="flex flex-col gap-5">
       {actions.error && !editing && <Note as="output" tone="err" lead={t(`errors.${actions.error}`)} />}
+      <ul className="grid gap-3 md:grid-cols-3">
+        {NOTIFICATION_KINDS.map((kind) => (
+          <li key={kind}>
+            <Card>
+              <div className="flex flex-col items-start gap-1">
+                <KindChip kind={kind} />
+                <p className="text-body font-bold text-text">{tm(`where.${kind}`)}</p>
+                <p className="text-meta text-text-2">{tm(`kindNote.${kind}`)}</p>
+              </div>
+            </Card>
+          </li>
+        ))}
+      </ul>
+      {!mayChange && <Note lead={t('readOnly')} />}
       {RULE_GROUPS.map((group) => (
         <Card as="section" level={2} key={group} title={t(`group.${group}`)}>
           <DataTable

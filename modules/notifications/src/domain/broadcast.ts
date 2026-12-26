@@ -20,12 +20,24 @@ export const TARGETS = {
 export type Target = keyof typeof TARGETS;
 export const TARGET_KEYS = Object.keys(TARGETS) as [Target, ...Target[]];
 
-export const TITLE_MAX = 80;
+export const TITLE_MAX = 60;
 export const BODY_MAX = 160;
 export const BUTTON_MAX = 30;
 
 /** Above this many people a second operator must agree (ADR-029 point 8). */
 export const SECOND_PERSON_OVER = 500;
+
+// shortcut: candidates cannot be picked. Every account sees their news, so the 500 limit cannot be kept until a second
+// operator can agree (AIV-P2-200, #1950) and candidate accounts are counted truly; then turn this on, count them in the
+// fan-out's limit and check `rolesReached`, `candidateMessages` and the page's preview, which are built for it.
+export const CANDIDATES_OPEN: boolean = false;
+
+/** Fewer people than this and what they did would point at a person: no seen or pressed figure is shown. */
+export const SMALL_AUDIENCE = 5;
+
+/** The pages every one of these roles may open: a hiring owner has no Settings (the app's navigation). */
+export const targetsFor = (roles: readonly AudienceRole[]): Target[] =>
+  TARGET_KEYS.filter((target) => target !== 'settings' || !roles.includes('hiring_owner'));
 
 export const composeSchema = z.strictObject({
   roles: z.array(z.enum(AUDIENCE_ROLES)).max(AUDIENCE_ROLES.length),
@@ -57,7 +69,14 @@ export const rolesReached = (audience: Audience): AudienceRole[] =>
   audience.roles.filter((role) => role !== 'candidate' || (audience.service && audience.scope === 'all'));
 
 export type BroadcastErrorCode =
-  'no_audience' | 'needs_second_person' | 'past_time' | 'not_planned' | 'not_found' | 'email_off';
+  | 'no_audience'
+  | 'needs_second_person'
+  | 'candidates_unavailable'
+  | 'bad_target'
+  | 'past_time'
+  | 'not_planned'
+  | 'not_found'
+  | 'email_off';
 
 export class BroadcastError extends Error {
   readonly code: BroadcastErrorCode;
@@ -68,21 +87,33 @@ export class BroadcastError extends Error {
   }
 }
 
+/** What a message may be addressed to and where its button may lead, before anyone is counted. */
+export function assertAudience(roles: readonly AudienceRole[], target: Target): void {
+  // SAFETY: mutation check: removed this refusal -> "refuses nobody, a past time, candidates ..." failed
+  if (!CANDIDATES_OPEN && roles.includes('candidate')) throw new BroadcastError('candidates_unavailable');
+  if (!targetsFor(roles).includes(target)) throw new BroadcastError('bad_target');
+}
+
 /** The one place that decides how big a send may be. */
 // shortcut: a send over 500 people is refused until a second operator can agree to it (AIV-P2-200, #1950); replace the
-// refusal with that approval, bound to the exact words and audience. Counted when it is confirmed, not when it goes.
+// refusal with that approval, bound to the exact words and audience. Counted when it is confirmed, and again before the
+// first delivery: one that has grown past it is held.
 export function assertSendable(recipients: number): void {
   if (recipients === 0) throw new BroadcastError('no_audience');
   // SAFETY: mutation check: removed this refusal -> "refuses nobody and more than 500" failed
   if (recipients > SECOND_PERSON_OVER) throw new BroadcastError('needs_second_person');
 }
 
-export type BroadcastStatus = 'planned' | 'sending' | 'sent' | 'ended';
+export type BroadcastStatus = 'planned' | 'held' | 'sending' | 'sent' | 'ended';
 export const statusOf = (
-  b: { sendAt: Date; startedAt: Date | null; finishedAt: Date | null; endedAt: Date | null },
+  b: { sendAt: Date; startedAt: Date | null; finishedAt: Date | null; endedAt: Date | null; heldAt: Date | null },
   now: Date,
-): BroadcastStatus =>
-  b.endedAt ? 'ended' : b.finishedAt ? 'sent' : b.startedAt || b.sendAt <= now ? 'sending' : 'planned';
+): BroadcastStatus => {
+  if (b.endedAt) return 'ended';
+  if (b.finishedAt) return 'sent';
+  if (b.heldAt) return 'held';
+  return b.startedAt || b.sendAt <= now ? 'sending' : 'planned';
+};
 
 /** Still in front of people: going out, or an "act now" banner nobody has ended. */
 export const isLive = (status: BroadcastStatus, kind: string) =>

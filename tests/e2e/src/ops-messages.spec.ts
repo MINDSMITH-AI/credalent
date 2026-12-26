@@ -21,7 +21,6 @@ const sweep = async () => {
         inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, work),
         members: membersByRoleAsSystem,
         problemWorkspaces: async () => [],
-        candidates: async () => 0,
       },
     })();
   } finally {
@@ -46,7 +45,7 @@ test('Feature: A message from Credalent: an operator sends it and a member finds
   const admins = page.getByRole('checkbox', { name: /^Workspace admins/ });
   await hydrated(admins);
   await admins.check();
-  await page.getByRole('radio', { name: 'Chosen from a list' }).check();
+  await page.getByRole('combobox', { name: 'Workspaces' }).selectOption('chosen');
   const workspace = page.getByRole('checkbox', { name: company });
   while (!(await workspace.isVisible())) await page.getByRole('button', { name: 'Next' }).click();
   await workspace.check();

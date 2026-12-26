@@ -1,9 +1,8 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { statusOf } from '@credalent/notifications';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
-import { emptyForm, gulfFields, type ComposeForm } from '@/features/ops/domain/messages.ts';
+import { emptyForm, formFrom } from '@/features/ops/domain/messages.ts';
 import { composeFacts, getMessage, platformOperator } from '@/server/operator';
 import { ComposeClient } from './ComposeClient.tsx';
 
@@ -23,21 +22,8 @@ export default async function NewMessagePage({ searchParams }: PageProps<'/ops/n
   const [facts, found] = await Promise.all([composeFacts(), id ? getMessage(id) : null]);
   if (id && !found) notFound();
   // A message that has gone cannot be edited: the server refuses it too.
-  if (edit && found && statusOf(found, new Date()) !== 'planned') notFound();
-  const form: ComposeForm = found
-    ? {
-        roles: found.roles,
-        scope: found.scope,
-        problemId: found.problemId ?? '',
-        workspaceIds: found.workspaceIds,
-        service: found.service,
-        kind: found.kind,
-        title: found.title,
-        body: found.body,
-        button: found.button,
-        target: found.target,
-        ...(edit ? { when: 'later', ...gulfFields(found.sendAt) } : { when: 'now', day: '', time: '' }),
-      }
-    : emptyForm;
+  if (edit && found && found.status !== 'planned' && found.status !== 'held') notFound();
+  const can = { mayActNow: facts.mayActNow, chooseWorkspaces: facts.names !== null };
+  const form = found ? formFrom(found, edit ? 'edit' : 'from', can) : emptyForm;
   return <ComposeClient facts={facts} initial={form} editing={edit ?? null} />;
 }

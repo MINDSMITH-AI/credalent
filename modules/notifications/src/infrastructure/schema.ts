@@ -305,6 +305,8 @@ export const broadcast = notifications.table(
     startedAt: timestamp('started_at', tz),
     finishedAt: timestamp('finished_at', tz),
     endedAt: timestamp('ended_at', tz),
+    /** Grown past what one operator may send before its first delivery: it waits to be changed or ended. */
+    heldAt: timestamp('held_at', tz),
     /** How many people it was for when it was confirmed, then counts only of what happened. Never who. */
     expectedCount: integer('expected_count').notNull(),
     sentCount: integer('sent_count').notNull().default(0),
@@ -320,16 +322,18 @@ export const broadcast = notifications.table(
   ],
 );
 
-/** Which workspaces a message has already reached: the once-only key of the fan-out. */
-export const broadcastWorkspace = notifications.table(
-  'broadcast_workspace',
+/**
+ * Who a message has reached: once per person, across workspaces, retries and crashes. Ids only; deleted 90 days after
+ * the message went, with its notifications.
+ */
+export const broadcastRecipient = notifications.table(
+  'broadcast_recipient',
   {
     broadcastId: uuid('broadcast_id').notNull(),
-    workspaceId: uuid('workspace_id').notNull(),
-    doneAt: timestamp('done_at', tz).notNull(),
+    userId: uuid('user_id').notNull(),
   },
-  // SAFETY: mutation check: removed the fan-out's skip of a claimed workspace -> "tells each member once per workspace, ..." failed
-  (t) => [primaryKey({ name: 'broadcast_workspace_pkey', columns: [t.broadcastId, t.workspaceId] })],
+  // SAFETY: mutation check: told every member instead of the ids this insert returns -> "tells each person once, ..." failed
+  (t) => [primaryKey({ name: 'broadcast_recipient_pkey', columns: [t.broadcastId, t.userId] })],
 );
 
 /** An automatic rule an operator changed; a rule with no row is on, in the app's own words. */
@@ -340,6 +344,8 @@ export const rule = notifications.table(
     key: text({ enum: RULE_KEYS }).notNull(),
     enabled: boolean().notNull(),
     wordingId: uuid('wording_id'),
+    /** When it was last turned on again: nothing that fell due while it was off is sent afterwards. */
+    enabledAt: timestamp('enabled_at', tz),
     updatedAt: timestamp('updated_at', tz).notNull(),
   },
   (t) => [uniqueIndex('rule_key').on(t.key)],

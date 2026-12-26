@@ -21,6 +21,9 @@ export {
   rolesReached,
   SCOPES,
   SECOND_PERSON_OVER,
+  CANDIDATES_OPEN,
+  SMALL_AUDIENCE,
+  targetsFor,
   sendTime,
   statusOf,
   TARGET_KEYS,
@@ -177,6 +180,8 @@ export interface ReminderQueue {
       template?: RemindedTemplate;
       /** The member an overdue-scorecard reminder goes to: it follows their choices (AIV-P2-182). */
       userId?: string;
+      /** With `userId`: when what it chases fell due. */
+      dueAt?: Date;
       /** With `userId`: the job, checked again when it goes, and the interview whose notification it speaks for. */
       jobId?: string;
       refId?: string;

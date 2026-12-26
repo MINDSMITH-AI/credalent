@@ -1,3 +1,4 @@
+import { fillWords } from '@credalent/notifications';
 import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, buttonClassName, Card, Empty, IconButton, Note, PageHeader, FilterTabs, Tile } from '@credalent/ui';
 import { Calendar, Check, GitBranch, Mail, MessageCircle } from 'lucide-react';
@@ -139,7 +140,7 @@ function Row({ item, now, primary, model }: RowProps) {
   const zone = zoneLabel(useTimeZone());
   const Icon = ICONS[item.subject];
   const { title: own, detail, action } = words(item, t, format, zone);
-  const title = item.words?.replaceAll('{job}', item.jobTitle) ?? own;
+  const title = item.words ? fillWords(item.words, { job: item.jobTitle }) : own;
   return (
     <li
       className={`grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3.5 border-t border-border px-5 py-4 ${item.isNew ? 'bg-brand-subtle' : ''}`}

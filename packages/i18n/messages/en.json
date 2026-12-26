@@ -4471,8 +4471,6 @@
       "description": "What we tell people, and whether it helped",
       "loading": "Loading messages…",
       "write": "Write a message",
-      "automatic": "Automatic messages",
-      "sentList": "Messages sent",
       "cancel": "Cancel",
       "filterLabel": "Show",
       "filters": {
@@ -4488,6 +4486,7 @@
         "to": "To",
         "when": "When",
         "result": "Result",
+        "where": "Where",
         "action": "Action"
       },
       "countsOnly": "Counts only. We never see who read it.",
@@ -4499,8 +4498,10 @@
       "notAvailable": "Not yet available",
       "status": {
         "planned": "Planned",
+        "held": "Held",
         "sending": "Sending",
-        "ended": "Ended before it went"
+        "sent": "Sent",
+        "ended": "Ended"
       },
       "detail": "{body} Shown in: {where}. To: {to}. {scope}.",
       "edit": "Edit",
@@ -4509,7 +4510,7 @@
       "ending": "Ending",
       "endNamed": "End {title}",
       "endTitle": "End “{title}”?",
-      "endConsequence": "The banner and every unread notification of it disappear. Anything not sent yet is not sent. An email already sent cannot be taken back.",
+      "endConsequence": "The banner and every unread notification of it disappear. Anything not sent yet is not sent. An email already sent, or queued to go, cannot be recalled.",
       "figures": {
         "sent": "Sent this week",
         "sentValue": "{people, plural, one {# person} other {# people}} in {messages, plural, one {# message} other {# messages}} by hand",
@@ -4518,7 +4519,8 @@
         "off": "Turned off",
         "observed": "Observed",
         "notAvailable": "Not yet available",
-        "percent": "{value, number, percent}"
+        "percent": "{value, number, percent}",
+        "tooFew": "Too few to show"
       },
       "kind": {
         "good_to_know": "Good to know",
@@ -4549,7 +4551,9 @@
         "not_found": "This message no longer exists.",
         "email_off": "Email is off here.",
         "invalid": "Check the form: something is missing or too long.",
-        "failed": "That did not work. Try again."
+        "failed": "That did not work. Try again.",
+        "candidates_unavailable": "Candidates cannot be picked yet.",
+        "bad_target": "One of the people you chose cannot open that page."
       },
       "compose": {
         "title": "Write a message",
@@ -4562,7 +4566,6 @@
         "chooseProblem": "Choose a problem",
         "chooseList": "Choose workspaces",
         "service": "This is service news: it affects how they use Credalent",
-        "candidatesLeftOut": "Candidates are left out. They get service news only, and only with all workspaces: none has agreed to other news.",
         "importance": "How important is it?",
         "say": "What do you want to say?",
         "titleLabel": "Title",
@@ -4587,7 +4590,8 @@
         "place": {
           "bell": "Bell",
           "banner": "Banner on every page",
-          "email": "Email"
+          "email": "Email",
+          "candidate": "Candidates’ list"
         },
         "from": "From Credalent",
         "emailChoice": "The email goes only to people who have email for news switched on.",
@@ -4602,7 +4606,10 @@
         "sending": "Sending",
         "cancel": "Cancel",
         "confirmNow": "Send this now?",
-        "confirmLater": "Plan this for {day} at {time} ({zone})?"
+        "confirmLater": "Plan this for {at, date, fullDate}, {at, time, clock} {zone}?",
+        "candidatesUnavailable": "{role}: not available yet. A send to them cannot be counted or agreed by a second person until that is built.",
+        "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
+        "emailReason": "You get this because you use Credalent. Change what we send you."
       },
       "rules": {
         "title": "Automatic notifications",
@@ -4718,7 +4725,22 @@
             "tell": "Workspace admin",
             "limit": "Once a day"
           }
-        }
+        },
+        "readOnly": "Only an Owner or Admin changes these."
+      },
+      "tabs": {
+        "label": "Notifications",
+        "messages": "Messages",
+        "automatic": "Automatic"
+      },
+      "tooFew": "Too few to show",
+      "seenBar": "Seen",
+      "audience": "{roles} · {scope}",
+      "heldNote": "A held message has grown past 500 people, so it was not sent. Change who it is for, or end it.",
+      "kindNote": {
+        "good_to_know": "Waits until they look.",
+        "needs_you": "Email at 09:00 if not seen.",
+        "act_now": "Also in quiet time. Use it rarely."
       }
     }
   },

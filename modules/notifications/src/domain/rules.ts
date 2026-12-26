@@ -59,6 +59,8 @@ export const RULES = {
     kind: 'needs_you',
     subjects: ['email_not_delivered', 'candidate_email_not_delivered'],
     placeholders: ['job'],
+    // Off, a failed send would be heard of nowhere.
+    locked: true,
   },
   candidate_received: {
     group: 'candidates',
@@ -74,7 +76,14 @@ export const RULES = {
   },
   candidate_interview: { group: 'candidates', kind: 'needs_you', candidate: 'interview', placeholders: ['job'] },
   candidate_decision: { group: 'candidates', kind: 'good_to_know', candidate: 'news', placeholders: ['job'] },
-  support_reply: { group: 'workspace', kind: 'needs_you', subjects: ['support_reply'], placeholders: [] },
+  // Locked: an answer to someone's own request is never dropped.
+  support_reply: {
+    group: 'workspace',
+    kind: 'needs_you',
+    subjects: ['support_reply'],
+    placeholders: [],
+    locked: true,
+  },
   support_access: {
     group: 'workspace',
     kind: 'needs_you',

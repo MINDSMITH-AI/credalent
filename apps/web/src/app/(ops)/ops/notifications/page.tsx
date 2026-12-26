@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { isLive, statusOf } from '@credalent/notifications';
+import { isLive, SMALL_AUDIENCE, statusOf } from '@credalent/notifications';
 import type { Metadata } from 'next';
 import { z } from 'zod';
 import { MESSAGE_FILTERS } from '@/features/ops/domain/messages.ts';
@@ -28,7 +28,12 @@ export default async function NotificationsSentPage({ searchParams }: PageProps<
         filter,
         page,
         total,
-        week,
+        week: {
+          ...week,
+          // Too few people and a figure would point at them: it does not leave the server.
+          seen: week.sent < SMALL_AUDIENCE ? null : week.seen,
+          pressed: week.sent < SMALL_AUDIENCE ? null : week.pressed,
+        },
         // Named fields only: nothing but words and counts leaves (never who).
         rows: rows.map((b) => {
           const status = statusOf(b, now);
@@ -44,8 +49,8 @@ export default async function NotificationsSentPage({ searchParams }: PageProps<
             sendAt: b.sendAt,
             expected: b.expectedCount,
             sent: b.sentCount,
-            seen: b.seenCount,
-            pressed: b.pressedCount,
+            seen: b.sentCount < SMALL_AUDIENCE ? null : b.seenCount,
+            pressed: b.sentCount < SMALL_AUDIENCE ? null : b.pressedCount,
           };
         }),
       }}

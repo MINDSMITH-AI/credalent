@@ -29,10 +29,14 @@ const notEnded = sql`not (${n.subject} = 'operator_message' and ${n.seenAt} is n
   select 1 from ${broadcast} where ${broadcast.id} = ${n.refId} and ${broadcast.endedAt} is not null))`;
 
 // SAFETY: mutation check: removed the `or(job ...)` condition -> "Huda has nothing about another job ..." failed
+// "Act now" from an operator comes through also where the member turned news off in the app (ADR-028).
+const actNow = and(eq(n.subject, 'operator_message'), eq(n.kind, 'act_now'));
+
 const visible = ({ workspaceId, userId, subjects, jobIds }: Parameters<NotificationStore['page']>[0]) =>
   and(
     mine(workspaceId, userId),
-    inArray(n.subject, subjects),
+    // SAFETY: mutation check: removed `actNow` -> "act now comes through with news turned off" failed
+    or(inArray(n.subject, subjects), actNow),
     or(isNull(n.jobId), jobIds.length ? inArray(n.jobId, [...jobIds]) : undefined),
     isNull(n.clearedAt),
     notEnded,
@@ -65,6 +69,8 @@ export function notificationStore(tx: Tx): NotificationStore {
             candidateId: sql`case when ${fresh} or ${n.candidateId} = excluded.candidate_id then excluded.candidate_id end`,
             refId: sql`case when ${fresh} or ${n.refId} = excluded.ref_id then excluded.ref_id end`,
             updatedAt: sql`excluded.updated_at`,
+            // The words in force now, not those of the row's first event.
+            wordingId: sql`excluded.wording_id`,
             // Something new in it: it is new again, and a new telling.
             seenAt: null,
             tellingId: sql`excluded.telling_id`,
@@ -100,7 +106,7 @@ export function notificationStore(tx: Tx): NotificationStore {
       tx
         .select()
         .from(n)
-        .where(and(mine(workspaceId, userId), inArray(n.subject, subjects), waiting, open, notEnded)),
+        .where(and(mine(workspaceId, userId), or(inArray(n.subject, subjects), actNow), waiting, open, notEnded)),
     async close(workspaceId, rows, at) {
       const closed = await tx
         .update(n)
@@ -164,11 +170,12 @@ export function notificationStore(tx: Tx): NotificationStore {
         used.map((r) => r.message),
       );
     },
-    async banner(scope) {
+    // An operator's message has no job and "act now" no switch, so nothing else of the member's is read here.
+    async banner(workspaceId, userId) {
       const [row] = await tx
         .select()
         .from(n)
-        .where(and(visible(scope), eq(n.subject, 'operator_message'), eq(n.kind, 'act_now'), isNull(n.seenAt)))
+        .where(and(mine(workspaceId, userId), actNow, isNull(n.seenAt), isNull(n.clearedAt), notEnded))
         .orderBy(desc(n.updatedAt), desc(n.id))
         .limit(1);
       return row ?? null;

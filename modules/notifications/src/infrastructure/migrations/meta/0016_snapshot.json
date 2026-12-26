@@ -1,5 +1,5 @@
 {
-  "id": "14a733dc-2c67-49ce-aea5-243fd3327551",
+  "id": "1285b365-a028-40a7-a38c-72e4e94adad2",
   "prevId": "ba53fa7a-b5c3-4928-8555-2676ec9f5f45",
   "version": "7",
   "dialect": "postgresql",
@@ -110,6 +110,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "held_at": {
+          "name": "held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "expected_count": {
           "name": "expected_count",
           "type": "integer",
@@ -162,7 +168,7 @@
       "checkConstraints": {
         "broadcast_title_check": {
           "name": "broadcast_title_check",
-          "value": "char_length(\"notifications\".\"broadcast\".\"title\") between 1 and 80"
+          "value": "char_length(\"notifications\".\"broadcast\".\"title\") between 1 and 60"
         },
         "broadcast_body_check": {
           "name": "broadcast_body_check",
@@ -179,8 +185,8 @@
       },
       "isRLSEnabled": false
     },
-    "notifications.broadcast_workspace": {
-      "name": "broadcast_workspace",
+    "notifications.broadcast_recipient": {
+      "name": "broadcast_recipient",
       "schema": "notifications",
       "columns": {
         "broadcast_id": {
@@ -189,15 +195,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "workspace_id": {
-          "name": "workspace_id",
+        "user_id": {
+          "name": "user_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "done_at": {
-          "name": "done_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true
         }
@@ -205,11 +205,11 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "broadcast_workspace_pkey": {
-          "name": "broadcast_workspace_pkey",
+        "broadcast_recipient_pkey": {
+          "name": "broadcast_recipient_pkey",
           "columns": [
             "broadcast_id",
-            "workspace_id"
+            "user_id"
           ]
         }
       },
@@ -1371,6 +1371,12 @@
         "wording_id": {
           "name": "wording_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "enabled_at": {
+          "name": "enabled_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

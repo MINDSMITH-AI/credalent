@@ -12,5 +12,5 @@ export async function generateMetadata(): Promise<Metadata> {
 // The messages the app sends by itself (AIV-P2-192).
 export default async function AutomaticPage() {
   await platformOperator('news.write');
-  return <RulesClient rules={await listNotificationRules()} />;
+  return <RulesClient {...await listNotificationRules()} />;
 }

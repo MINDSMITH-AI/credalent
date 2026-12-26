@@ -4,6 +4,7 @@ import { useTranslations } from '@credalent/i18n/react';
 import { buttonClassName, PageHeader } from '@credalent/ui';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
+import { MessageTabs } from '@/features/ops/components/MessageTabs.tsx';
 import { MessagesList } from '@/features/ops/components/MessagesList.tsx';
 import type { MessagesView } from '@/features/ops/domain/messages.ts';
 import { useMessagesController } from '@/features/ops/hooks/useMessagesController.ts';
@@ -18,9 +19,6 @@ export function MessagesClient({ view }: { view: MessagesView }) {
         description={t('description')}
         actions={
           <>
-            <Link href="/ops/notifications/automatic" className={buttonClassName('secondary')}>
-              {t('automatic')}
-            </Link>
             <Link href="/ops/notifications/new" className={buttonClassName('primary')}>
               <Plus aria-hidden="true" className="size-4" />
               {t('write')}
@@ -28,6 +26,7 @@ export function MessagesClient({ view }: { view: MessagesView }) {
           </>
         }
       />
+      <MessageTabs current="messages" />
       <MessagesList view={view} actions={actions} />
     </>
   );

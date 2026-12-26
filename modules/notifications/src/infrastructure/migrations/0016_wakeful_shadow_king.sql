@@ -16,21 +16,21 @@ CREATE TABLE "notifications"."broadcast" (
 	"started_at" timestamp with time zone,
 	"finished_at" timestamp with time zone,
 	"ended_at" timestamp with time zone,
+	"held_at" timestamp with time zone,
 	"expected_count" integer NOT NULL,
 	"sent_count" integer DEFAULT 0 NOT NULL,
 	"seen_count" integer DEFAULT 0 NOT NULL,
 	"pressed_count" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "broadcast_title_check" CHECK (char_length("notifications"."broadcast"."title") between 1 and 80),
+	CONSTRAINT "broadcast_title_check" CHECK (char_length("notifications"."broadcast"."title") between 1 and 60),
 	CONSTRAINT "broadcast_body_check" CHECK (char_length("notifications"."broadcast"."body") between 1 and 160),
 	CONSTRAINT "broadcast_button_check" CHECK (char_length("notifications"."broadcast"."button") between 1 and 30),
 	CONSTRAINT "broadcast_kind_check" CHECK ("notifications"."broadcast"."kind" in ('good_to_know', 'needs_you', 'act_now'))
 );
 --> statement-breakpoint
-CREATE TABLE "notifications"."broadcast_workspace" (
+CREATE TABLE "notifications"."broadcast_recipient" (
 	"broadcast_id" uuid NOT NULL,
-	"workspace_id" uuid NOT NULL,
-	"done_at" timestamp with time zone NOT NULL,
-	CONSTRAINT "broadcast_workspace_pkey" PRIMARY KEY("broadcast_id","workspace_id")
+	"user_id" uuid NOT NULL,
+	CONSTRAINT "broadcast_recipient_pkey" PRIMARY KEY("broadcast_id","user_id")
 );
 --> statement-breakpoint
 CREATE TABLE "notifications"."rule" (
@@ -38,6 +38,7 @@ CREATE TABLE "notifications"."rule" (
 	"key" text NOT NULL,
 	"enabled" boolean NOT NULL,
 	"wording_id" uuid,
+	"enabled_at" timestamp with time zone,
 	"updated_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint

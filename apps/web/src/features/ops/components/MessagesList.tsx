@@ -1,21 +1,29 @@
 // Notifications sent (AIV-P2-191), ported from A-Notify.dc.html. Deviations:
 // - "Sent this week" counts messages written by hand and the people they reached; the app's own are not counted across
-//   workspaces, and "Turned off" is not measured, so both read "not yet available".
-// - Results count members only: a candidate's read of service news is not counted.
-// - The message's text opens under its row; "Seen within 20 minutes" is not measured.
+//   workspaces, so there is no "5 by hand, 407 automatic" line.
+// - "Turned off" and its "most often" line are not measured: "not yet available". So is "half within 20 minutes".
+// - "Where" has no phone (AIV-P2-195). "To" is a count: who it was for sits under the message's title.
+// - "4 approved" and "19 opened it" are one figure, how many pressed the button.
+// - Fewer than 5 people: "too few to show" instead of what they did.
+// - A live message's row reads its seen figure, not a "live" chip; "Live now" is the filter.
+// - The message's text opens under its row.
+// - The page head's breadcrumb "Messages / Notifications" is left out, as on the other console pages.
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   buttonClassName,
   Button,
   Card,
+  Chip,
   DataTable,
   FilterTabs,
   Note,
   Pager,
   PreviewConfirmCard,
   ValueBasis,
+  type ChipTone,
   type DataTableColumn,
 } from '@credalent/ui';
+import { Bell, Check, CircleStop, Clock, Mail, PanelTop, PauseCircle, Send, type LucideIcon } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import {
@@ -26,18 +34,22 @@ import {
   type MessagesActions,
   type MessagesView,
 } from '../domain/messages.ts';
+import { KindChip } from './KindChip.tsx';
 
 const PAGE = 10;
 
 function Figures({ week }: { week: MessagesView['week'] }) {
   const t = useTranslations('ops.messages.figures');
-  const share = (part: number) => (week.sent ? t('percent', { value: part / week.sent }) : null);
+  const share = (part: number | null) =>
+    week.sent && part !== null ? t('percent', { value: part / week.sent }) : null;
   const figures = [
     ['sent', week.messages ? t('sentValue', { people: week.sent, messages: week.messages }) : null],
     ['seen', share(week.seen)],
     ['action', share(week.pressed)],
     ['off', null],
   ] as const;
+  // A share of fewer than five people would point at them.
+  const withheld = (id: string) => (id === 'seen' || id === 'action') && week.sent > 0 && week.seen === null;
   return (
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {figures.map(([id, value]) => (
@@ -46,7 +58,7 @@ function Figures({ week }: { week: MessagesView['week'] }) {
             <p className="text-meta text-text-2">{t(id)}</p>
             <div className="flex flex-col gap-1">
               {value === null ? (
-                <ValueBasis basis="not-available" label={t('notAvailable')} />
+                <ValueBasis basis="not-available" label={t(withheld(id) ? 'tooFew' : 'notAvailable')} />
               ) : (
                 <>
                   <span className="text-section font-bold text-text">{value}</span>
@@ -63,34 +75,57 @@ function Figures({ week }: { week: MessagesView['week'] }) {
 
 type Row = MessageRowView & { onEnd: (row: MessageRowView) => void };
 
+const STATES: Record<MessageRowView['status'], [LucideIcon, ChipTone]> = {
+  planned: [Clock, 'info'],
+  held: [PauseCircle, 'warn'],
+  sending: [Send, 'info'],
+  sent: [Check, 'ok'],
+  ended: [CircleStop, 'neutral'],
+};
+
 function Result({ row }: { row: Row }) {
   const t = useTranslations('ops.messages');
-  if (row.status === 'planned') return t('status.planned');
-  if (row.status === 'ended' && !row.sent) return t('status.ended');
-  if (!row.sent) return t(row.status === 'sending' ? 'status.sending' : 'notAvailable');
+  const [Icon, tone] = STATES[row.status];
   return (
     <span className="flex items-center gap-2">
-      {t('saw', { seen: row.seen, sent: row.sent, pressed: row.pressed })}
-      <ValueBasis basis="observed" label={t('figures.observed')} />
+      <Chip tone={tone} icon={<Icon aria-hidden="true" />}>
+        {t(`status.${row.status}`)}
+      </Chip>
+      {row.sent > 0 &&
+        (row.seen === null ? (
+          <span className="text-meta text-text-2">{t('tooFew')}</span>
+        ) : (
+          <>
+            {t('saw', { seen: row.seen, sent: row.sent, pressed: row.pressed ?? 0 })}
+            <progress
+              value={row.seen}
+              max={row.sent}
+              aria-label={t('seenBar')}
+              className="h-1 w-16 accent-text max-lg:hidden"
+            />
+            <ValueBasis basis="observed" label={t('figures.observed')} />
+          </>
+        ))}
     </span>
   );
 }
 
 function RowActions({ row }: { row: Row }) {
   const t = useTranslations('ops.messages');
+  const waiting = row.status === 'planned' || row.status === 'held';
   return (
     <span className="flex items-center justify-end gap-2">
-      {row.status === 'planned' && (
+      {waiting && (
         <Link href={composeHref('edit', row.id) as Route} className={buttonClassName('secondary')}>
           {t('edit')}
         </Link>
       )}
-      {(row.live || row.status === 'planned') && (
+      {row.status !== 'ended' && (
         <Button variant="secondary" aria-label={t('endNamed', { title: row.title })} onClick={() => row.onEnd(row)}>
           {t('end')}
         </Button>
       )}
-      {row.status !== 'planned' && !row.live && (
+      {(row.status === 'sent' || row.status === 'ended') && (
         <Link href={composeHref('from', row.id) as Route} className={buttonClassName('secondary')}>
           {t('again')}
         </Link>
@@ -99,11 +134,43 @@ function RowActions({ row }: { row: Row }) {
   );
 }
 
-function Kind({ row }: { row: Row }) {
-  return useTranslations('ops.messages')(`kind.${row.kind}`);
+function Message({ row }: { row: Row }) {
+  const t = useTranslations('ops.messages');
+  const roles = row.roles.map((role) => t(`role.${role}`)).join(', ');
+  return (
+    <span className="flex max-w-64 flex-col">
+      <span className="truncate font-bold text-text">{row.title}</span>
+      <span className="truncate text-meta text-text-2">
+        {row.scope === 'all' ? roles : t('audience', { roles, scope: t(`scope.${row.scope}`) })}
+      </span>
+    </span>
+  );
+}
+const PLACES: Record<MessageRowView['kind'], ('bell' | 'banner' | 'email')[]> = {
+  good_to_know: ['bell'],
+  needs_you: ['bell', 'email'],
+  act_now: ['bell', 'banner', 'email'],
+};
+const PLACE_ICONS = { bell: Bell, banner: PanelTop, email: Mail };
+function Where({ row }: { row: Row }) {
+  const t = useTranslations('ops.messages.compose.place');
+  return (
+    <span className="flex gap-1.5 text-text-2">
+      {PLACES[row.kind].map((place) => {
+        const Icon = PLACE_ICONS[place];
+        return (
+          <span key={place}>
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="sr-only">{t(place)}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
 }
 function To({ row }: { row: Row }) {
-  const count = row.status === 'planned' ? row.expected : row.sent || row.expected;
+  const waiting = row.status === 'planned' || row.status === 'held';
+  const count = waiting ? row.expected : row.sent || row.expected;
   return useTranslations('ops.messages')('people', { count });
 }
 function When({ row }: { row: Row }) {
@@ -113,11 +180,12 @@ function When({ row }: { row: Row }) {
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<Row>, 'header'> & {
-  id: 'message' | 'kind' | 'to' | 'when' | 'result' | 'action';
+  id: 'message' | 'kind' | 'to' | 'where' | 'when' | 'result' | 'action';
 })[] = [
-  { id: 'message', cell: (row) => <span className="block max-w-64 truncate font-bold text-text">{row.title}</span> },
-  { id: 'kind', nowrap: true, cell: (row) => <Kind row={row} /> },
+  { id: 'message', cell: (row) => <Message row={row} /> },
+  { id: 'kind', nowrap: true, cell: (row) => <KindChip kind={row.kind} /> },
   { id: 'to', nowrap: true, cell: (row) => <To row={row} /> },
+  { id: 'where', nowrap: true, cell: (row) => <Where row={row} /> },
   { id: 'when', nowrap: true, cell: (row) => <When row={row} /> },
   { id: 'result', nowrap: true, cell: (row) => <Result row={row} /> },
   { id: 'action', nowrap: true, actions: true, cell: (row) => <RowActions row={row} /> },
@@ -135,6 +203,7 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
   return (
     <div className="flex flex-col gap-5">
       <Figures week={week} />
+      {rows.some((row) => row.status === 'held') && <Note tone="warn" lead={t('heldNote')} />}
       {actions.error && <Note as="output" tone="err" lead={t(`errors.${actions.error}`)} />}
       <FilterTabs
         label={t('filterLabel')}

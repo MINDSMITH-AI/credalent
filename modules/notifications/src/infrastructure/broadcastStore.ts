@@ -1,18 +1,18 @@
 // The platform rows of operator messages and automatic rules, over any transaction (they have no row-level security).
 import type { Tx } from '@credalent/db';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { eq, inArray, lt, sql } from 'drizzle-orm';
 import type { RuleKey } from '../domain/rules.ts';
-import { broadcast, rule, wording } from './schema.ts';
+import { broadcast, broadcastRecipient, rule, wording } from './schema.ts';
 
-export type RuleState = { enabled: boolean; wordingId: string | null };
+export type RuleState = { enabled: boolean; wordingId: string | null; enabledAt: Date | null };
 
 /** A rule nobody changed is on, in the app's own words. */
 export async function readRule(tx: Tx, key: RuleKey): Promise<RuleState> {
   const [row] = await tx
-    .select({ enabled: rule.enabled, wordingId: rule.wordingId })
+    .select({ enabled: rule.enabled, wordingId: rule.wordingId, enabledAt: rule.enabledAt })
     .from(rule)
     .where(eq(rule.key, key));
-  return row ?? { enabled: true, wordingId: null };
+  return row ?? { enabled: true, wordingId: null, enabledAt: null };
 }
 
 export async function readWords(tx: Tx, ids: readonly string[]): Promise<Map<string, string>> {
@@ -47,3 +47,14 @@ export async function countUp(tx: Tx, column: 'seenCount' | 'pressedCount', ids:
       .set({ [column]: sql`${broadcast[column]} + ${n}` })
       .where(eq(broadcast.id, id));
 }
+
+/** Drops who was told for every message that went before `before`. */
+export const forgetRecipients = (tx: Tx, before: Date) =>
+  tx
+    .delete(broadcastRecipient)
+    .where(
+      inArray(
+        broadcastRecipient.broadcastId,
+        tx.select({ id: broadcast.id }).from(broadcast).where(lt(broadcast.sendAt, before)),
+      ),
+    );

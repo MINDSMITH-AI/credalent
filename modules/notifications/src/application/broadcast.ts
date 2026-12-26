@@ -6,11 +6,13 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { log } from '@credalent/observability';
 import { and, count, desc, eq, gt, gte, isNotNull, isNull, lte, or, sql, sum } from 'drizzle-orm';
 import {
+  assertAudience,
   assertSendable,
   BroadcastError,
   composeSchema,
   rolesReached,
   sendTime,
+  SECOND_PERSON_OVER,
   statusOf,
   type Audience,
   type AudienceRole,
@@ -19,7 +21,7 @@ import {
 import { RULE_KEYS, ruleAt, RuleError, ruleChangeSchema, wordsProblem, type RuleKey } from '../domain/rules.ts';
 import { readWords } from '../infrastructure/broadcastStore.ts';
 import { notificationStore } from '../infrastructure/inboxStore.ts';
-import { broadcast, broadcastWorkspace, rule, wording } from '../infrastructure/schema.ts';
+import { broadcast, broadcastRecipient, rule, wording } from '../infrastructure/schema.ts';
 import { addNotification } from './inbox.ts';
 
 export type MemberRole = Exclude<AudienceRole, 'candidate'>;
@@ -31,8 +33,6 @@ export type BroadcastReads = {
   members(tx: Tx, workspaceId: string, roles: readonly MemberRole[]): Promise<{ userId: string; role: MemberRole }[]>;
   /** The workspaces a known problem hit. */
   problemWorkspaces(problemId: string): Promise<string[]>;
-  /** How many candidate accounts news can reach. */
-  candidates(): Promise<number>;
 };
 
 /** One transaction on the platform tables: composition holds the pool, this code only the transaction. */
@@ -52,20 +52,32 @@ async function targets(reads: BroadcastReads, { scope, problemId, workspaceIds }
   return [...new Set(workspaceIds)].filter((id) => known.has(id));
 }
 
+/** How many people it reaches: a member of two workspaces is one. */
 async function recipients(reads: BroadcastReads, audience: Audience): Promise<number> {
-  const roles = rolesReached(audience);
-  let total = roles.includes('candidate') ? await reads.candidates() : 0;
-  const forMembers = memberRoles(roles);
-  if (!forMembers.length) return total;
+  const forMembers = memberRoles(rolesReached(audience));
+  if (!forMembers.length) return 0;
+  const people = new Set<string>();
   for (const workspaceId of await targets(reads, audience))
-    total += (await reads.inWorkspace(workspaceId, (tx) => reads.members(tx, workspaceId, forMembers))).length;
-  return total;
+    for (const member of await reads.inWorkspace(workspaceId, (tx) => reads.members(tx, workspaceId, forMembers)))
+      people.add(member.userId);
+  return people.size;
 }
 
-const entry = (operatorId: string, id: string, b: { kind: string; expectedCount: number }) => ({
+/** What the audit log says of a message: never its words, and who only as roles. */
+const entry = (
+  operatorId: string,
+  id: string,
+  b: { kind: string; expectedCount: number; roles: string[]; scope: string; service: boolean },
+) => ({
   actorId: operatorId,
   subject: { type: 'broadcast', id },
-  after: { notificationKind: b.kind, recipients: b.expectedCount },
+  after: {
+    notificationKind: b.kind,
+    recipients: b.expectedCount,
+    audienceRoles: b.roles.join(' '),
+    audienceScope: b.scope,
+    serviceNews: b.service,
+  },
 });
 
 const lockedMessage = async (tx: Tx, id: string) => {
@@ -88,6 +100,7 @@ export function broadcastConsole(ports: {
     const at = now();
     const sendAt = sendTime(input.at, at);
     if (input.at && sendAt <= at) throw new BroadcastError('past_time');
+    assertAudience(input.roles, input.target);
     const expectedCount = await recipients(reads, input);
     assertSendable(expectedCount);
     const { at: _at, roles, workspaceIds, problemId, ...words } = input;
@@ -102,20 +115,24 @@ export function broadcastConsole(ports: {
   }
 
   return {
-    /** Per workspace, how many active members hold each role: the compose page counts with these. Numbers only. */
-    async audienceCounts(): Promise<{
-      workspaces: (Record<MemberRole, number> & { id: string })[];
-      candidates: number;
-    }> {
+    /**
+     * Per workspace, the active members of each role as numbers made up for this one answer: the compose page counts
+     * people once across workspaces and no id leaves the server.
+     */
+    async audienceCounts(): Promise<(Record<MemberRole, number[]> & { id: string })[]> {
+      const numbers = new Map<string, number>();
       const workspaces = [];
       for (const id of await reads.workspaceIds()) {
         const members = await reads.inWorkspace(id, (tx) =>
           reads.members(tx, id, ['admin', 'recruiter', 'hiring_owner']),
         );
-        const n = (role: MemberRole) => members.filter((m) => m.role === role).length;
-        workspaces.push({ id, admin: n('admin'), recruiter: n('recruiter'), hiring_owner: n('hiring_owner') });
+        const of = (role: MemberRole) =>
+          members
+            .filter((m) => m.role === role)
+            .map((m) => numbers.get(m.userId) ?? numbers.set(m.userId, numbers.size).size - 1);
+        workspaces.push({ id, admin: of('admin'), recruiter: of('recruiter'), hiring_owner: of('hiring_owner') });
       }
-      return { workspaces, candidates: await reads.candidates() };
+      return workspaces;
     },
     problemWorkspaces: (problemId: string) => reads.problemWorkspaces(problemId),
 
@@ -129,14 +146,19 @@ export function broadcastConsole(ports: {
       return id;
     },
 
-    /** Only while it is planned: once the worker takes it, or its time passes, its words are what people get. */
+    /**
+     * Only while it is planned or held: once the worker takes it, or its time passes, its words are what people get.
+     */
     async change(operatorId: string, id: string, raw: ComposeInput): Promise<void> {
       const values = await checked(raw);
       await inTx(async (tx) => {
         const found = await lockedMessage(tx, id);
         // SAFETY: mutation check: removed this refusal -> "a planned message can be changed until it goes, and only the new words are sent" failed
-        if (statusOf(found, now()) !== 'planned') throw new BroadcastError('not_planned');
-        await tx.update(broadcast).set(values).where(eq(broadcast.id, id));
+        if (!['planned', 'held'].includes(statusOf(found, now()))) throw new BroadcastError('not_planned');
+        await tx
+          .update(broadcast)
+          .set({ ...values, heldAt: null, startedAt: null })
+          .where(eq(broadcast.id, id));
         await audit.recordPlatform({ action: 'news.changed', ...entry(operatorId, id, values) }, tx);
       });
     },
@@ -162,12 +184,14 @@ export function broadcastConsole(ports: {
       const open = isNull(broadcast.endedAt);
       const where = {
         all: undefined,
-        live: and(open, due, or(isNull(broadcast.finishedAt), eq(broadcast.kind, 'act_now'))),
-        planned: and(open, isNull(broadcast.startedAt), gt(broadcast.sendAt, at)),
+        live: and(open, due, isNull(broadcast.heldAt), or(isNull(broadcast.finishedAt), eq(broadcast.kind, 'act_now'))),
+        planned: and(open, isNull(broadcast.startedAt), or(isNotNull(broadcast.heldAt), gt(broadcast.sendAt, at))),
         sent: isNotNull(broadcast.finishedAt),
       }[filter];
       return inTx(async (tx) => {
         const [total] = await tx.select({ n: count() }).from(broadcast).where(where);
+        // Counts only, never who (ADR-028).
+        // SAFETY: mutation check: added the recipients' ids to each row -> "counts who saw and pressed it once each ..." failed
         const rows = await tx
           .select()
           .from(broadcast)
@@ -204,25 +228,28 @@ export function broadcastConsole(ports: {
 }
 
 /**
- * The worker's fan-out: each due message, one workspace a transaction. The workspace's claim is written with its
- * notifications, so a retry, a crash halfway or a second worker never tells anyone twice. A workspace that fails leaves
- * the message unfinished and is tried again; one ended on the way stops the rest.
+ * The worker's fan-out: each due message, one workspace a transaction. Who has been told is written with their
+ * notifications, once per person, so a retry, a crash halfway or a second worker never tells anyone twice. A workspace
+ * that fails leaves the message unfinished and is tried again without holding back the rest or the other messages; one
+ * ended on the way stops the rest.
  */
 export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; reads: BroadcastReads; now(): Date }) {
   async function deliver(id: string, workspaceId: string): Promise<boolean> {
     return reads.inWorkspace(workspaceId, async (tx) => {
       const [b] = await tx.select().from(broadcast).where(eq(broadcast.id, id)).for('update');
-      // SAFETY: mutation check: removed this return -> "ending a message stops the rest of the fan-out" failed
+      // SAFETY: mutation check: removed this return -> "ending a message stops the rest of the fan-out ..." failed
       if (!b || b.endedAt) return false;
-      const claimed = await tx
-        .insert(broadcastWorkspace)
-        .values({ broadcastId: id, workspaceId, doneAt: now() })
-        .onConflictDoNothing()
-        .returning({ id: broadcastWorkspace.broadcastId });
-      if (!claimed.length) return true;
       const members = await reads.members(tx, workspaceId, memberRoles(b.roles));
+      // In one order, so two writers never wait on each other in a circle.
+      const userIds = [...new Set(members.map((m) => m.userId))].toSorted();
+      if (!userIds.length) return true;
+      const unTold = await tx
+        .insert(broadcastRecipient)
+        .values(userIds.map((userId) => ({ broadcastId: id, userId })))
+        .onConflictDoNothing()
+        .returning({ userId: broadcastRecipient.userId });
       const sent = await addNotification(notificationStore(tx), workspaceId, {
-        userIds: members.map((m) => m.userId),
+        userIds: unTold.map((r) => r.userId),
         subject: 'operator_message',
         kind: b.kind,
         groupKey: `operator_message:${id}`,
@@ -237,43 +264,79 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
     });
   }
 
+  /** Before anyone is told: the audience as it is today, against what one operator may send. */
+  async function heldBack(b: Broadcast): Promise<boolean> {
+    const [first] = await inTx((tx) =>
+      tx.select().from(broadcastRecipient).where(eq(broadcastRecipient.broadcastId, b.id)).limit(1),
+    );
+    // SAFETY: mutation check: returned false -> "a planned send that has grown past 500 is held" failed
+    if (first || (await recipients(reads, b)) <= SECOND_PERSON_OVER) return false;
+    await inTx((tx) => tx.update(broadcast).set({ heldAt: now(), startedAt: null }).where(eq(broadcast.id, b.id)));
+    return true;
+  }
+
+  async function send(id: string, swept: { sent: number; failed: number }): Promise<void> {
+    // Taken before anything is read from it: from here an edit is refused. Only if it is still due, so one moved to
+    // later in between stays a planned message.
+    await inTx((tx) =>
+      tx
+        .update(broadcast)
+        .set({ startedAt: now() })
+        .where(
+          and(
+            eq(broadcast.id, id),
+            isNull(broadcast.startedAt),
+            isNull(broadcast.endedAt),
+            isNull(broadcast.heldAt),
+            // SAFETY: mutation check: removed this condition -> "a message moved to later while it is taken ..." failed
+            lte(broadcast.sendAt, now()),
+          ),
+        ),
+    );
+    // Read again: an edit that committed just before the claim is what goes.
+    const [b] = await inTx((tx) => tx.select().from(broadcast).where(eq(broadcast.id, id)));
+    if (!b?.startedAt || b.endedAt || (await heldBack(b))) return;
+    let failed = 0;
+    const ids = memberRoles(b.roles).length ? await targets(reads, b) : [];
+    for (const workspaceId of ids) {
+      try {
+        if (!(await deliver(id, workspaceId))) break;
+      } catch (error) {
+        failed++;
+        log.warn(
+          { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
+          'message not delivered to a workspace',
+        );
+      }
+    }
+    swept.failed += failed;
+    if (failed) return;
+    await inTx((tx) => tx.update(broadcast).set({ finishedAt: now() }).where(eq(broadcast.id, id)));
+    swept.sent++;
+  }
+
   return async function sweep(): Promise<{ sent: number; failed: number }> {
     const swept = { sent: 0, failed: 0 };
     const due = await inTx((tx) =>
       tx
-        .select()
+        .select({ id: broadcast.id })
         .from(broadcast)
-        .where(and(isNull(broadcast.finishedAt), isNull(broadcast.endedAt), lte(broadcast.sendAt, now()))),
+        .where(
+          and(
+            isNull(broadcast.finishedAt),
+            isNull(broadcast.endedAt),
+            isNull(broadcast.heldAt),
+            lte(broadcast.sendAt, now()),
+          ),
+        ),
     );
-    for (const b of due) {
-      // Taken before anything is read from it: from here an edit is refused.
-      await inTx((tx) =>
-        tx
-          .update(broadcast)
-          .set({ startedAt: now() })
-          .where(and(eq(broadcast.id, b.id), isNull(broadcast.startedAt), isNull(broadcast.endedAt))),
-      );
-      // Read again: an edit that committed just before the claim is what goes.
-      const [claimed] = await inTx((tx) => tx.select().from(broadcast).where(eq(broadcast.id, b.id)));
-      if (!claimed?.startedAt || claimed.sendAt > now()) continue;
-      let failed = 0;
-      const ids = memberRoles(claimed.roles).length ? await targets(reads, claimed) : [];
-      for (const workspaceId of ids) {
-        try {
-          if (!(await deliver(b.id, workspaceId))) break;
-        } catch (error) {
-          failed++;
-          log.warn(
-            { area: 'notifications', 'workspace.id': workspaceId, 'error.type': (error as Error).name },
-            'message not delivered to a workspace',
-          );
-        }
+    for (const { id } of due)
+      try {
+        await send(id, swept);
+      } catch (error) {
+        swept.failed++;
+        log.warn({ area: 'notifications', 'error.type': (error as Error).name }, 'message not sent');
       }
-      swept.failed += failed;
-      if (failed) continue;
-      await inTx((tx) => tx.update(broadcast).set({ finishedAt: now() }).where(eq(broadcast.id, b.id)));
-      swept.sent++;
-    }
     return swept;
   };
 }
@@ -317,6 +380,8 @@ export function ruleConsole({ inTx, audit, now }: { inTx: InTransaction; audit: 
         const before = found?.wordingId ? (await readWords(tx, [found.wordingId])).get(found.wordingId) : undefined;
         const enabled = input.enabled ?? found?.enabled ?? true;
         const reworded = text !== undefined && text !== before;
+        // Turned on again: from now, not from when it was turned off.
+        const turnedOn = enabled && found?.enabled === false;
         if (enabled === (found?.enabled ?? true) && !reworded) return;
         const at = now();
         let wordingId = found?.wordingId ?? null;
@@ -328,13 +393,16 @@ export function ruleConsole({ inTx, audit, now }: { inTx: InTransaction; audit: 
         await tx
           .insert(rule)
           .values({ id, key: input.rule, enabled, wordingId, updatedAt: at })
-          .onConflictDoUpdate({ target: rule.key, set: { enabled, wordingId, updatedAt: at } });
+          .onConflictDoUpdate({
+            target: rule.key,
+            set: { enabled, wordingId, updatedAt: at, ...(turnedOn && { enabledAt: at }) },
+          });
         await audit.recordPlatform(
           {
             actorId: operatorId,
             action: 'notification_rule.changed',
             subject: { type: 'notification_rule', id },
-            after: { ruleEnabled: enabled, ruleReworded: reworded },
+            after: { ruleKey: input.rule, ruleEnabled: enabled, ruleReworded: reworded },
           },
           tx,
         );
