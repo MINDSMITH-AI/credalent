@@ -38,7 +38,7 @@ test('Scenario: Setting an override and a reset', async ({ page }) => {
 
   // Setting an override: the shared preview, applied only by Confirm.
   await page.getByRole('textbox', { name: 'New daily budget (tokens)' }).fill('500,000');
-  await page.getByRole('textbox', { name: 'Reason' }).fill(reason);
+  await page.getByRole('textbox', { name: 'Reason', exact: true }).fill(reason);
   await page.getByRole('button', { name: 'Preview change' }).click();
   const preview = page.getByRole('dialog', { name: 'Preview: change the daily AI budget' });
   await expect(preview).toContainText(/to 500,000 tokens per UTC day\./);
@@ -51,7 +51,7 @@ test('Scenario: Setting an override and a reset', async ({ page }) => {
   // Both audit entries are written in the change's transaction: tests/integration/src/ai-token-budget.test.ts.
 
   // Reset to the platform default, with a reason.
-  await page.getByRole('textbox', { name: 'Reason' }).fill(reason);
+  await page.getByRole('textbox', { name: 'Reason', exact: true }).fill(reason);
   await page.getByRole('button', { name: 'Reset to default' }).click();
   await preview.getByRole('button', { name: 'Confirm change' }).click();
   await expect(
