@@ -551,7 +551,10 @@ export function subscriptionUseCases({
         await store.lock(checked.accountId);
         // shortcut: a complimentary Plus never extends or replaces a Plus that is still on; ending or extending one
         // belongs with the subscriptions list (AIV-P5-017, #298).
-        if (entitlementsAt(await store.get(checked.accountId), now()).plan === 'plus')
+        const held = await store.get(checked.accountId);
+        // SAFETY: a renewal that failed is Free once its month is over, but Stripe still holds that subscription and tries
+        // the card again: a grant over it would leave the candidate paying for a Plus nothing here knows.
+        if (entitlementsAt(held, now()).plan === 'plus' || (held?.status === 'past_due' && held.stripeSubscriptionId))
           throw new SubscriptionError('already_plus');
         await store.grantPlusUntil(checked.accountId, plusEndsAt(checked.endsOn), now());
         await store.recordPlatform({

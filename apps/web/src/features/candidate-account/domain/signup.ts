@@ -27,9 +27,6 @@ export function signUpHref(value: string) {
     : (`${CANDIDATE_SIGN_UP}?next=${encodeURIComponent(next)}` as const);
 }
 
-/** Shows "Create account and start Plus" once Plus payment exists (AIV-P4-004); off until then. */
-export const PLUS_SIGN_UP_FLAG = 'candidatePlusSignUp';
-
 /**
  * What `/candidates/signup` shows, decided on the server from the candidate session: the sign-up panel when signed out,
  * the full name and work type form until the account has them, else My applications.

@@ -1,0 +1,56 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { startPlusCheckout } from './startPlusCheckout.ts';
+
+const h = vi.hoisted(() => ({
+  userId: null as string | null,
+  open: true,
+  startCheckout: vi.fn(),
+  error: vi.fn(),
+}));
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect ${to}`);
+  },
+}));
+vi.mock('@credalent/observability', () => ({ log: { error: h.error } }));
+vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: async () => h.userId }));
+vi.mock('@/server/flags', () => ({
+  candidateSite: () => {
+    if (!h.open) throw new Error('404');
+  },
+}));
+vi.mock('@/server/plusPayments', () => ({
+  getPlusPayments: () => ({ startCheckout: h.startCheckout }),
+}));
+
+const SARA = '0190d4a2-0000-7000-8000-00000000c501';
+beforeEach(() => {
+  vi.resetAllMocks();
+  h.userId = SARA;
+  h.open = true;
+});
+
+describe('startPlusCheckout (AIV-P4-004)', () => {
+  it('opens the page for the session’s own account', async () => {
+    h.startCheckout.mockResolvedValue({ url: 'https://checkout.stripe.example/c/1' });
+    expect(await startPlusCheckout()).toEqual({ url: 'https://checkout.stripe.example/c/1' });
+    expect(h.startCheckout).toHaveBeenCalledWith(SARA);
+  });
+  // SAFETY: mutation check: removed the session check -> this test failed (startCheckout was called)
+  it('a signed-out visitor is sent to sign in, and Stripe is not asked', async () => {
+    h.userId = null;
+    await expect(startPlusCheckout()).rejects.toThrow(
+      'redirect /candidates/sign-in?next=%2Fcandidates%2Fplus%2Fcheckout',
+    );
+    expect(h.startCheckout).not.toHaveBeenCalled();
+  });
+  it('is closed with the candidate site', async () => {
+    h.open = false;
+    await expect(startPlusCheckout()).rejects.toThrow('404');
+  });
+  it('a Stripe failure answers failed and logs only the error’s name', async () => {
+    h.startCheckout.mockRejectedValue(new Error('No such customer: cus_1'));
+    expect(await startPlusCheckout()).toBe('failed');
+    expect(JSON.stringify(h.error.mock.calls)).not.toContain('cus_1');
+  });
+});

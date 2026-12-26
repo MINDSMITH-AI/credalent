@@ -234,6 +234,7 @@ export const LISTED = {
     'listing-moderated',
     'needs-you',
     'question-answered',
+    'plus-payment-failed',
     'support-access-request',
     'job-invitation',
   ],

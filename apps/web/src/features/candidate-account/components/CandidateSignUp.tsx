@@ -1,7 +1,8 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, CheckIcon, Input, Label, Select, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
-import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { PLUS_CHECKOUT } from '@/features/candidate-plus/domain/checkout.ts';
+import { CANDIDATE_HOME, signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { signUpHref, type SignUpState, type SignUpStep } from '../domain/signup.ts';
 
 export type CandidateSignUpProps = {
@@ -13,8 +14,8 @@ export type CandidateSignUpProps = {
   next: string;
   /** The job types the published catalogue offers, with their stored label. */
   workTypes: readonly { value: string; label: string }[];
-  /** Shows "Create account and start Plus" (feature flag, until AIV-P4-004). */
-  plusEnabled: boolean;
+  /** The price on "Create account and start Plus" (AIV-P4-004); null, hiding it, where Plus cannot be bought. */
+  plusPrice: string | null;
   /** The profile form's posted action, its last result and whether it is running. */
   action: (form: FormData) => void;
   state: SignUpState;
@@ -24,7 +25,7 @@ export type CandidateSignUpProps = {
 const PERKS = ['jobs', 'applications', 'requests'] as const;
 
 // Deviation from the CSignUp artboard: no "A CV check against one job at a time." perk until the CV check is built (AIV-P1-492, AIV-P3-011).
-// Deviation from the CSignUp artboard: the Plus button carries no price ("AED 49 a month") until AIV-P4-004.
+// Deviation from the CSignUp artboard: a visitor who chose Plus on Plans gets the Plus button first, as the primary one.
 // The CSignUp artboard: the form on the start side, "What you get, free" beside it (stacked when narrow). Email,
 // password and verification are on the tenant's page, so the app shows no email or password field.
 export function CandidateSignUp(props: CandidateSignUpProps) {
@@ -51,17 +52,55 @@ export function CandidateSignUp(props: CandidateSignUpProps) {
   );
 }
 
-function Start({ startAction, next }: CandidateSignUpProps) {
+/**
+ * "Create free account" and, where Plus can be bought, "Create account and start Plus": each posts as `next` where it
+ * leads, so the free one never ends on the payment page.
+ */
+function CreateButtons({
+  next,
+  plusPrice,
+  disabled,
+  to = (path) => path,
+}: Pick<CandidateSignUpProps, 'next' | 'plusPrice'> & { disabled?: boolean; to?: (path: string) => string }) {
+  const t = useTranslations('candidate.signup');
+  const wantsPlus = plusPrice !== null && next === PLUS_CHECKOUT;
+  const free = (
+    <Button
+      key="free"
+      type="submit"
+      name="next"
+      value={to(wantsPlus ? CANDIDATE_HOME : next)}
+      size="large"
+      variant={wantsPlus ? 'secondary' : 'primary'}
+      disabled={disabled}
+    >
+      {t('create')}
+    </Button>
+  );
+  const plus = plusPrice !== null && (
+    <Button
+      key="plus"
+      type="submit"
+      name="next"
+      value={to(PLUS_CHECKOUT)}
+      size="large"
+      variant={wantsPlus ? 'primary' : 'secondary'}
+      disabled={disabled}
+    >
+      {t('createWithPlus', { price: plusPrice })}
+    </Button>
+  );
+  return wantsPlus ? [plus, free] : [free, plus];
+}
+
+function Start({ startAction, next, plusPrice }: CandidateSignUpProps) {
   const t = useTranslations('candidate.signup');
   return (
     <>
       {/* Both open the candidate user flow, where email with password or Google is chosen; no email in the URL. */}
       <form action={startAction} className="flex flex-col gap-3">
-        <input type="hidden" name="next" value={signUpHref(next)} />
-        <Button type="submit" size="large" variant="primary">
-          {t('create')}
-        </Button>
-        <Button type="submit" size="large">
+        <CreateButtons next={next} plusPrice={plusPrice} to={signUpHref} />
+        <Button type="submit" name="next" value={signUpHref(next)} size="large">
           {t('google')}
         </Button>
       </form>
@@ -75,7 +114,7 @@ function Start({ startAction, next }: CandidateSignUpProps) {
   );
 }
 
-function Profile({ next, workTypes, plusEnabled, action, state, pending }: CandidateSignUpProps) {
+function Profile({ next, workTypes, plusPrice, action, state, pending }: CandidateSignUpProps) {
   const t = useTranslations();
   const error = (field: keyof SignUpState['errors']) => {
     const key = state.errors[field];
@@ -97,7 +136,6 @@ function Profile({ next, workTypes, plusEnabled, action, state, pending }: Candi
       {/* Validated on the server (the same zod schema), so each message comes from i18n, next to its field. Keyed on
           the result, so a refused submit shows the fields again with what was typed. */}
       <form key={JSON.stringify(state)} action={action} noValidate className="flex flex-col gap-4">
-        <input type="hidden" name="next" value={next} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="signup-fullName">{t('candidate.signup.fullName')}</Label>
           <Input
@@ -136,15 +174,7 @@ function Profile({ next, workTypes, plusEnabled, action, state, pending }: Candi
           </p>
           {error('workType')}
         </div>
-        <Button type="submit" variant="primary" disabled={pending}>
-          {t('candidate.signup.create')}
-        </Button>
-        {/* shortcut: submits the same free sign-up; AIV-P4-004 sends it on to payment before its flag is turned on. */}
-        {plusEnabled && (
-          <Button type="submit" disabled={pending}>
-            {t('candidate.signup.createWithPlus')}
-          </Button>
-        )}
+        <CreateButtons next={next} plusPrice={plusPrice} disabled={pending} />
       </form>
     </>
   );

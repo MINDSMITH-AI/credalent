@@ -25,6 +25,8 @@ param googleClientId string = ''
 
 @description('Enable only after the proof OAuth client id and secret are in Key Vault.')
 param githubProofEnabled bool = false
+@description('Payments for candidate Plus (AIV-P4-004, docs/runbooks/plus-payments.md): false until the owner writes stripe-secret-key and stripe-webhook-secret to the vault.')
+param stripeEnabled bool = false
 @description('Client id of the Microsoft Teams app registration (AIV-P1-198, docs/runbooks/microsoft-teams-app.md). Empty until the owner registers it and writes teams-client-secret and teams-token-encryption-key to the vault: Teams stays off.')
 param teamsClientId string = ''
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the acr value the tenant sets after a second factor, when its ID token does not list mfa in amr (docs/runbooks/apply-auth-hardening.md). Empty leaves the setting out: only amr counts.')
@@ -89,6 +91,16 @@ var proofSecrets = githubProofEnabled ? [
 var proofEnv = githubProofEnabled ? [
   { name: 'GITHUB_PROOF_CLIENT_ID', secretRef: 'github-proof-id' }
   { name: 'GITHUB_PROOF_CLIENT_SECRET', secretRef: 'github-proof-secret' }
+] : []
+
+// Stripe (AIV-P4-004): added only once its secrets exist, for the same reason.
+var stripeSecrets = stripeEnabled ? [
+  { name: 'stripe-secret-key', keyVaultUrl: '${keyVaultUri}secrets/stripe-secret-key', identity: appIdentityId }
+  { name: 'stripe-webhook-secret', keyVaultUrl: '${keyVaultUri}secrets/stripe-webhook-secret', identity: appIdentityId }
+] : []
+var stripeEnv = stripeEnabled ? [
+  { name: 'STRIPE_SECRET_KEY', secretRef: 'stripe-secret-key' }
+  { name: 'STRIPE_WEBHOOK_SECRET', secretRef: 'stripe-webhook-secret' }
 ] : []
 
 // Microsoft Teams (AIV-P1-198): added only once the app registration exists, for the same reason.
@@ -175,7 +187,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
         // The delete-data links' own versioned keys (AIV-P1-408). Must exist in the vault before an apply; the pilot and
         // production refuse to start without them.
         { name: 'delete-link-keys', keyVaultUrl: '${keyVaultUri}secrets/delete-link-keys', identity: appIdentityId }
-      ], candidateSecrets, googleSecrets, proofSecrets, teamsSecrets)
+      ], candidateSecrets, googleSecrets, proofSecrets, stripeSecrets, teamsSecrets)
     }
     template: {
       containers: [
@@ -222,7 +234,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
             { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

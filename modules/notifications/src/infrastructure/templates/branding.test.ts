@@ -107,6 +107,7 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'workspace-rejected': { reason: 'The company could not be confirmed.' },
   'link-code': { code: '042917', deleteUrl },
   'question-answered': { link },
+  'plus-payment-failed': { link },
   'support-access-request': { reason: 'Ticket 4418: email not delivered', link },
   'role-family-request': {
     name: 'Nadia Rahman',
@@ -154,6 +155,7 @@ const CREDALENT_OWN: TemplateName[] = [
   'role-family-request',
   'listing-moderated',
   'question-answered',
+  'plus-payment-failed',
   'support-access-request',
 ];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));

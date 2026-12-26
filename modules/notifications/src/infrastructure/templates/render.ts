@@ -24,6 +24,7 @@ import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { jobInvitation } from './JobInvitation.tsx';
+import { plusPaymentFailed } from './PlusPaymentFailed.tsx';
 import { questionAnswered } from './QuestionAnswered.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
 import { roleFamilyRequest } from './RoleFamilyRequest.tsx';
@@ -109,6 +110,7 @@ const TEMPLATES: {
   'role-family-request': roleFamilyRequest,
   'listing-moderated': listingModerated,
   'question-answered': questionAnswered,
+  'plus-payment-failed': plusPaymentFailed,
   'support-access-request': supportAccessRequest,
 };
 
@@ -144,6 +146,7 @@ const REASONS = {
   'role-family-request': 'emails.layout.reasonTeam',
   'listing-moderated': 'emails.layout.reasonListing',
   'question-answered': 'emails.layout.reasonQuestion',
+  'plus-payment-failed': 'emails.layout.reasonPlus',
   'support-access-request': 'emails.layout.reasonMember',
 } as const satisfies Record<Exclude<TemplateName, 'needs-you'>, string>;
 

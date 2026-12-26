@@ -435,16 +435,22 @@ describe('A complimentary Plus (AIV-P5-028)', () => {
   });
 
   // SAFETY: mutation check: put `stripeCustomerId: null` back in the upsert's `set` -> this test failed (the customer id was null)
-  it('keeps the Stripe ids of a subscription that has ended: only the plan, status and end change', async () => {
+  // SAFETY: mutation check: AIV-P4-005: dropped `stripeSubscriptionId: null` from the upsert's values -> this test failed (the old id was kept)
+  it('keeps the Stripe customer of a subscription that has ended, and not the subscription, whose late events must not match', async () => {
     const ACCOUNT = '0190d4a2-0000-7000-8000-0000000000b4';
     await admin.execute(sql`insert into billing.subscription
       (candidate_account_id, plan, status, current_period_end, stripe_customer_id, stripe_subscription_id, created_at, updated_at)
       values (${ACCOUNT}, 'plus', 'ended', '2026-10-01T00:00:00Z', 'cus_synthetic', 'sub_synthetic', now(), now())`);
     await grant(ACCOUNT, '2027-02-28', reason);
-    const [row] = await admin.execute<{ plan: string; status: string; stripe_customer_id: string | null }>(
-      sql`select plan, status, stripe_customer_id from billing.subscription where candidate_account_id = ${ACCOUNT}`,
+    const [row] = await admin.execute<Record<string, string | null>>(
+      sql`select plan, status, stripe_customer_id, stripe_subscription_id from billing.subscription where candidate_account_id = ${ACCOUNT}`,
     );
-    expect(row).toEqual({ plan: 'plus', status: 'cancel_at_period_end', stripe_customer_id: 'cus_synthetic' });
+    expect(row).toEqual({
+      plan: 'plus',
+      status: 'cancel_at_period_end',
+      stripe_customer_id: 'cus_synthetic',
+      stripe_subscription_id: null,
+    });
   });
 });
 

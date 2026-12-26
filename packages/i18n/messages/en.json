@@ -62,7 +62,7 @@
       },
       "processors": {
         "title": "Who processes it for us",
-        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above."
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above. If you buy Plus, you pay on Stripe’s own page: Stripe receives the email and card details you type there, and Credalent sends it only an account number."
       }
     },
     "terms": {
@@ -300,7 +300,43 @@
   },
   "candidate": {
     "plus": {
-      "required": "This is part of Plus"
+      "required": "This is part of Plus",
+      "already": "You are already on Plus",
+      "productName": "Credalent Plus",
+      "features": {
+        "portfolio": "Portfolio page at your own address",
+        "tailored_cv": "CV tailored to each job",
+        "gap_report": "Gap report before you apply",
+        "unlimited_cv_checks": "Unlimited CV checks",
+        "interview_prep": "Interview preparation from your own gaps",
+        "ranked_alerts": "Job alerts ranked by fit",
+        "feedback": "Feedback if you are not taken forward, where the employer allows it"
+      },
+      "checkout": {
+        "title": "Start Credalent Plus",
+        "breadcrumb": "Breadcrumb",
+        "crumb": "Start Plus",
+        "payment": "Payment",
+        "onStripe": "You pay on Stripe’s secure page. Credalent never sees or stores your card number.",
+        "pay": "Pay {price} and start Plus",
+        "opening": "Opening the payment page…",
+        "renews": "Renews at {price} each month until you cancel. Cancel any time from My applications. You keep Plus until the end of the paid month.",
+        "failed": "We could not open the payment page. Try again.",
+        "nothing_due": "Stripe has no payment open for you right now. Try again later.",
+        "order": "Your order",
+        "item": "Credalent Plus, monthly",
+        "rule": "Paying never changes how recruiters rank you.",
+        "unavailable": "Plus cannot be bought here yet.",
+        "unavailableHint": "Applying for jobs and following your applications is free.",
+        "confirming": "Confirming your payment",
+        "confirmingHint": "This page changes by itself when it is done. You will not be charged twice, and you can leave this page: Plus starts either way.",
+        "paid": "Payment received. You are on Credalent Plus.",
+        "paidHint": "You can see your plan from My applications at any time.",
+        "toApplications": "Go to My applications",
+        "pastDue": "Your last Plus payment did not go through",
+        "pastDueHint": "Pay for this month with another card on Stripe’s secure page to carry on with Plus.",
+        "payUnpaid": "Pay with another card"
+      }
     },
     "notifications": {
       "title": "Notifications",
@@ -604,7 +640,7 @@
       "newTitle": "New this week",
       "noNew": "No new jobs this week. Check back soon.",
       "allJobs": "All jobs",
-      "plusBody": "Credalent Plus, with a portfolio page and a CV tailored to each job, is not open yet.",
+      "plusBody": "Credalent Plus is an optional paid plan for help showing your work. Its tools, such as a portfolio page and a CV tailored to each job, are still being built. You never need it to apply.",
       "payRule": "Paying never changes how recruiters rank you.",
       "eyebrow": "For candidates",
       "location": "DIFC, Dubai",
@@ -677,7 +713,7 @@
       "workType": "What kind of work do you do?",
       "workTypeHint": "Used to show you jobs that fit.",
       "choose": "Choose one",
-      "createWithPlus": "Create account and start Plus",
+      "createWithPlus": "Create account and start Plus, {price} a month",
       "perks": {
         "title": "What you get, free",
         "jobs": "Every job, with what it needs shown before you apply.",
@@ -3411,7 +3447,8 @@
         "subscription": {
           "created": "Workspace subscription started",
           "ended": "Workspace subscription ended",
-          "complimentary_granted": "Complimentary Plus given to a candidate account"
+          "complimentary_granted": "Complimentary Plus given to a candidate account",
+          "plus_changed": "A candidate’s Plus changed after a Stripe payment event"
         },
         "skill_proposal": {
           "approved": "Proposed skill approved",
@@ -3986,7 +4023,7 @@
         "vat_missing": "No UAE VAT rule is in force on that day. Add one in the countries and VAT master data first.",
         "account_invalid": "Enter the account id of the candidate.",
         "account_not_found": "No account has that id.",
-        "already_plus": "This account already has Plus.",
+        "already_plus": "This account already has Plus, or a payment for it that Stripe is still trying to take.",
         "ends_on_required": "Complimentary plans always have an end date.",
         "ends_on_invalid": "Choose an end date after today.",
         "reason_required": "Reason (required, kept in the audit log). At least 10 characters.",
@@ -5818,6 +5855,7 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonQuestion": "You are receiving this because you asked us a question from your Credalent account.",
+      "reasonPlus": "You are receiving this because you pay for Credalent Plus.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
@@ -6005,6 +6043,14 @@
       "heading": "Your question has an answer",
       "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
       "button": "Read the answer"
+    },
+    "plusPaymentFailed": {
+      "subject": "We could not renew Credalent Plus",
+      "preheader": "Pay with another card to carry on with Plus.",
+      "sentBy": "Sent by Credalent",
+      "heading": "Your Plus payment did not go through",
+      "body": "Credalent could not take the payment for your next month of Plus. Plus stops at the end of the month you have paid for, and starts again as soon as a payment goes through. Update your card by paying with another one. Your applications and evidence are not affected.",
+      "button": "Pay with another card"
     },
     "supportAccessRequest": {
       "subject": "Credalent support asks to look at your workspace",

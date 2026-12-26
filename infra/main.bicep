@@ -33,6 +33,8 @@ param googleClientId string = ''
 
 @description('Enable only after the proof OAuth client id and secret are in Key Vault.')
 param githubProofEnabled bool = false
+@description('Payments for candidate Plus (AIV-P4-004, docs/runbooks/plus-payments.md). On only once stripe-secret-key and stripe-webhook-secret are in the vault.')
+param stripeEnabled bool = false
 @description('Client id of the Microsoft Teams app registration (AIV-P1-198, docs/runbooks/microsoft-teams-app.md); empty keeps Teams off.')
 param teamsClientId string = ''
 @description('AUTH_ENTRA_MFA_ACR (AIV-P1-396): the tenant\'s second-factor acr, when its ID token does not list mfa in amr; empty leaves it unset (docs/runbooks/apply-auth-hardening.md).')
@@ -229,6 +231,7 @@ module web 'modules/web.bicep' = {
     entraCandidateClientId: entraCandidateClientId
     googleClientId: googleClientId
     githubProofEnabled: githubProofEnabled
+    stripeEnabled: stripeEnabled
     teamsClientId: teamsClientId
     entraMfaAcr: entraMfaAcr
     blobUrl: blobUrl

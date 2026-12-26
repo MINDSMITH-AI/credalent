@@ -1237,20 +1237,26 @@ async function isMuted(tx: Tx, workspaceId: string, candidateIds: string[], subj
 }
 
 /**
- * A Credalent email to a candidate account about nothing of any workspace (AIV-P2-194: "Your question has an answer"), in
- * the caller's transaction and the reserved Credalent tenant, which no workspace can read. `candidateId` on the row is
+ * A Credalent email to a candidate account about nothing of any workspace (AIV-P2-194: "Your question has an answer";
+ * AIV-P4-005: a Plus renewal that failed), in the caller's transaction and the reserved Credalent tenant, which no workspace can read. `candidateId` on the row is
  * the account id, so deleting the account deletes it.
  */
 export async function queueAccountEmail(
   notifications: Pick<NotificationsContract, 'queueEmail'>,
   tx: Tx,
-  input: { accountId: string; to: string; link: string; causedBy: string },
+  input: {
+    template: 'question-answered' | 'plus-payment-failed';
+    accountId: string;
+    to: string;
+    link: string;
+    causedBy: string;
+  },
 ): Promise<void> {
   await inCredalentTenant(tx, () =>
     notifications.queueEmail(
       { tx, workspaceId: CREDALENT_TENANT },
       {
-        template: 'question-answered',
+        template: input.template,
         to: input.to,
         causedBy: input.causedBy,
         candidateId: input.accountId,

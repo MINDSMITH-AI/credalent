@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
 import { getCandidateAccounts, identityEmail } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
+import { getPlusPlan } from '@/server/candidateBilling';
 import { candidateSite } from '@/server/flags';
 import { getMyApplications } from '@/server/candidateApplications';
 import { claimGuestApplications } from '@/server/candidateMutes';
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations(defaultLocale, defaultTimeZone))('candidate.shell.myApplications') };
 }
 
-export default async function MyApplicationsPage({ params }: PageProps<'/candidates/me/[[...section]]'>) {
+export default async function MyApplicationsPage({ params, searchParams }: PageProps<'/candidates/me/[[...section]]'>) {
   candidateSite();
   if ((await params).section) notFound();
   // Checked here too: a layout and its page render side by side, so the layout's redirect does not guard this read.
@@ -30,6 +31,10 @@ export default async function MyApplicationsPage({ params }: PageProps<'/candida
   if (verifiedEmail) await claimGuestApplications(userId, verifiedEmail);
   const { fullName } = await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx));
   return (
-    <MyApplicationsView firstName={fullName?.split(' ')[0] ?? ''} applications={await getMyApplications(userId)} />
+    <MyApplicationsView
+      firstName={fullName?.split(' ')[0] ?? ''}
+      applications={await getMyApplications(userId)}
+      alreadyPlus={(await searchParams)['plus'] === 'already' && (await getPlusPlan(userId)).plus}
+    />
   );
 }

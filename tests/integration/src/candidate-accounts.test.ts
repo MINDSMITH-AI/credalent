@@ -302,6 +302,9 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       where table_schema not in ('candidate_accounts', 'migrations', 'information_schema', 'pg_catalog')
         and (column_name like '%account%' or column_name in ('headline', 'identity_user_id'))`);
     expect(columns.map((c) => ({ name: c.name })).toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
+      // AIV-P4-005: the Stripe events applied to the account's own subscription, and their outbox, under its own policy.
+      { name: 'billing.outbox.candidate_account_id' },
+      { name: 'billing.stripe_events.candidate_account_id' },
       { name: 'billing.subscription.candidate_account_id' },
       // GitHub's account id, not a Credalent account: the workspace's proof of control (AIV-P2-111).
       { name: 'evidence.github_proof.account_id' },
