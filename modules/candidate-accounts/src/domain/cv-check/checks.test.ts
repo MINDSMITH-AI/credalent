@@ -30,7 +30,7 @@ const doc = (over: Partial<CvExtraction> = {}): CvExtraction => ({
   tables: 0,
   textBoxText: '',
   marginText: '',
-  hiddenText: false,
+  doubt: false,
   ...over,
 });
 const status = (over: Partial<CvExtraction>, id: CheckId) => parseChecks(doc(over)).find((c) => c.id === id)?.status;

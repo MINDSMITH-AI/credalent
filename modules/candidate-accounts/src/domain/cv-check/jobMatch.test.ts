@@ -18,7 +18,7 @@ const doc = (lines: string[]): CvExtraction => ({
   tables: 0,
   textBoxText: '',
   marginText: '',
-  hiddenText: false,
+  doubt: false,
 });
 
 const job: CvJob = {

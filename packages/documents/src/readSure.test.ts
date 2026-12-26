@@ -34,19 +34,38 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     expect(boxes).toEqual([...words.slice(0, 4), '2020 - 2023', ...words.slice(4)]);
   });
 
-  it('is sure of a CV with a photo, and of bold text drawn with an outline', async () => {
+  it('is sure of a CV with a small photo, and of bold text drawn with an outline', async () => {
     expect(await readSureIn(cv({ image: true }))).not.toBeNull();
     expect(await readSureIn(hidden(`BT 2 Tr ${text()}`))).not.toBeNull();
   });
 
-  // SAFETY: mutation check: isSure ignoring doc.hiddenText -> every hidden-text row below failed
+  it('is sure of a rule under a heading, bullets, slanted text and dates on the right', async () => {
+    const dates = [2, 3, 4].map((row): Line => [500, 780 - row * 16, `202${row} - 2023`]);
+    const bullets = 'q 48 735 4 4 re f 48 719 4 4 re f 0.5 w 60 745 m 400 745 l S Q';
+    expect(await readSureIn(cv({ lines: [...lines, ...dates], raw: bullets }))).not.toBeNull();
+    expect(await readSureIn(hidden('BT /F1 10 Tf 1 0 0.33 1 60 400 Tm (Slanted) Tj ET'))).not.toBeNull();
+    expect(await readSureIn(cv({ raw: `q 20 20 555 802 re W n BT ${text()} Q` }))).not.toBeNull();
+  });
+
+  const side = ['Skills', 'Python', 'Kubernetes', 'Docker'];
+
+  // SAFETY: mutation check: isSure ignoring doc.doubt -> every hidden, covered and Word-style row below failed
+  // SAFETY: mutation check: isSure using the CV check's column limits -> the narrow sidebar row failed
   it.each([
     ['no text layer', pdf([{ lines: [], image: true }])],
     ['a second page that is a scan', pdf([{ lines }, { lines: [], image: true }])],
+    ['a second page with nothing in its text', pdf([{ lines }, { lines: [], raw: '60 60 200 300 re f' }])],
+    ['a large image beside its text', cv({ raw: 'q 400 0 0 400 60 60 cm /Im1 Do Q' })],
     [
       'two columns',
       cv({
         lines: [60, 330].flatMap((x) => [...words, ...words].map((w, i): Line => [x, 780 - i * 16, w.slice(0, 30)])),
+      }),
+    ],
+    [
+      'a narrow sidebar',
+      cv({
+        lines: [...side.map((w, i): Line => [25, 772 - i * 16, w]), ...lines.map(([, y, w]): Line => [130, y, w])],
       }),
     ],
     ['more than 10 pages', pdf(Array.from({ length: 11 }, () => ({ lines })))],
@@ -55,18 +74,53 @@ describe('the free read of a CV, kept only when sure (AIV-P1-753)', () => {
     ['invisible text', hidden(`BT 3 Tr ${text()}`)],
     ['1 pt text', hidden('BT /F1 1 Tf 60 400 Td (Rated best) Tj ET')],
     ['text scaled down to 1 pt', hidden('BT /F1 10 Tf 0.1 0 0 0.1 60 400 Tm (Rated best) Tj ET')],
+    ['squeezed text', hidden('BT /F1 10 Tf 1 Tz 60 400 Td (Rated best) Tj ET')],
     ['turned text', hidden('BT /F1 10 Tf 0 1 -1 0 60 400 Tm (Rated best) Tj ET')],
+    ['upside-down text', hidden('BT /F1 10 Tf -1 0 0 -1 160 400 Tm (Rated best) Tj ET')],
+    ['text clipped away', hidden(`0 0 1 1 re W n BT ${text()}`)],
+    ['text on an optional layer', hidden(`/OC /Layer BDC BT ${text()} EMC`)],
     ['text painted over in white', hidden('1 g 50 660 400 20 re f')],
+    ['text painted over in black', hidden('50 660 400 20 re f')],
+    ['text in the colour of the band behind it', hidden(`50 395 200 20 re f BT ${text()}`)],
+    ['text under an image', hidden('100 0 0 20 60 665 cm /Im1 Do')],
+    ['text under a thick line', hidden('12 w 60 667 m 400 668 l S')],
+    ['text over other text', hidden(`BT ${text('60 780 Td')}`)],
+    ['text drawn as outlines', hidden('60 300 5 5 re f '.repeat(101))],
+    [
+      'characters of a font with no map',
+      pdf([{ lines: words.map((_, i): Line => [60, 780 - i * 16, '6DUD $O 4DKWDQL OHG UHWULHYDO DQG']) }]),
+    ],
     ['a Word file with a table', docx(`${wordCv}<w:tbl><w:tr><w:tc>${paragraph('Python')}</w:tc></w:tr></w:tbl>`)],
     ['a Word file with a header', docx(wordCv, paragraph('Sara Al Qahtani'))],
     ['a Word file with columns', docx(`${wordCv}<w:sectPr><w:cols w:num="2"/></w:sectPr>`)],
     ['a Word file with hidden text', docx(wordCv + run('<w:vanish/>'))],
     ['a Word file with white text', docx(wordCv + run('<w:color w:val="FFFFFF"/>'))],
     ['a Word file with 1 pt text', docx(wordCv + run('<w:sz w:val="2"/>'))],
+    ['a Word file with shaded text', docx(wordCv + run('<w:shd w:fill="000000"/>'))],
+    ['a Word file with squeezed text', docx(wordCv + run('<w:w w:val="1"/>'))],
+    [
+      'a Word file whose style hides text',
+      docx(
+        wordCv + run('<w:rStyle w:val="Hide"/>'),
+        undefined,
+        [],
+        '<w:style w:type="character" w:styleId="Hide"><w:rPr><w:vanish/></w:rPr></w:style>',
+      ),
+    ],
+    [
+      'a Word file with moved text',
+      docx(`${wordCv}<w:p><w:moveFrom><w:r><w:t>Rated best</w:t></w:r></w:moveFrom></w:p>`),
+    ],
+    ['a Word file with a footnote', docx(`${wordCv}<w:p><w:r><w:footnoteReference w:id="2"/></w:r></w:p>`)],
     ['Arabic script', docx(wordCv + paragraph('مهندسة ذكاء اصطناعي'))],
     ['characters nothing names', docx(wordCv + paragraph('\u{E001}\u{E002}'))],
   ])('is not sure of %s', async (_, bytes) => {
     expect(await readSureIn(bytes)).toBeNull();
+  });
+
+  it('is sure of a Word file whose styles only name fonts, and of a hiding property switched off', async () => {
+    const styles = '<w:style w:type="paragraph"><w:rPr><w:sz w:val="22"/><w:vanish w:val="0"/></w:rPr></w:style>';
+    expect(await readSureIn(docx(wordCv, undefined, [], styles))).not.toBeNull();
   });
 
   it('never reads text off the page', async () => {

@@ -13,12 +13,12 @@ import {
   readPersonAsSystem,
 } from '@credalent/candidates/composition';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { pdf } from '@credalent/documents/fixtures';
+import { docx as wordFile, pdf } from '@credalent/documents/fixtures';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
-import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE } from '@credalent/evidence/composition';
+import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE, personErasure } from '@credalent/evidence/composition';
 import { FileCleanV1, FileRejectedV1, type FilesContract } from '@credalent/files';
 import {
   createCleanFileReader,
@@ -196,8 +196,8 @@ const urlFor = (role: string) =>
 const as = <T>(workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId: ALEX }, workspaceId, fn);
 
-const person = (displayName: string, address?: string) =>
-  as(w1, async (ctx) => {
+const person = (displayName: string, address?: string, workspaceId = w1) =>
+  as(workspaceId, async (ctx) => {
     const email = address ?? `${displayName.toLowerCase().replaceAll(' ', '.')}.applicant@example.com`;
     const created = await candidates.findOrCreatePerson(ctx, {
       displayName,
@@ -208,13 +208,13 @@ const person = (displayName: string, address?: string) =>
   });
 
 /** Uploads a CV through the files module, as the recruiter's browser would, and settles it clean unless told not to. */
-async function upload(data: Buffer, clean = true, contentType = 'application/pdf'): Promise<string> {
+async function upload(data: Buffer, clean = true, contentType = 'application/pdf', workspaceId = w1): Promise<string> {
   const fileName = contentType === DOCX ? 'cv.docx' : 'cv.pdf';
-  const ticket = await as(w1, (ctx) =>
+  const ticket = await as(workspaceId, (ctx) =>
     files.requestUpload(ctx, { purpose: 'cv', fileName, contentType, size: data.length }),
   );
-  stored.set(`uploads-quarantine/w/${w1}/${ticket.fileId}`, { data, contentType });
-  if (clean) expect(await as(w1, (ctx) => files.markCleanWithoutScan(ctx, ticket.fileId))).toBe('clean');
+  stored.set(`uploads-quarantine/w/${workspaceId}/${ticket.fileId}`, { data, contentType });
+  if (clean) expect(await as(workspaceId, (ctx) => files.markCleanWithoutScan(ctx, ticket.fileId))).toBe('clean');
   return ticket.fileId;
 }
 
@@ -305,23 +305,38 @@ async function parse(
   name: string,
   layout: string[][] | object | 'unavailable' | number,
   completion: string,
-  opts: { clean?: boolean; bytes?: string; pdf?: Uint8Array; candidateId?: string; docx?: boolean } = {},
+  opts: {
+    clean?: boolean;
+    bytes?: string;
+    pdf?: Uint8Array;
+    candidateId?: string;
+    docx?: boolean;
+    word?: Uint8Array;
+    workspaceId?: string;
+  } = {},
 ) {
-  const candidateId = opts.candidateId ?? (await person(name));
+  const workspaceId = opts.workspaceId ?? w1;
+  const candidateId = opts.candidateId ?? (await person(name, undefined, workspaceId));
   const marker = randomUUID();
   layouts.set(marker, Array.isArray(layout) ? layoutOf(layout) : layout);
   const bytes = opts.bytes ?? (opts.docx ? `PK\x03\x04 ${marker} synthetic` : `%PDF-1.7 ${marker} synthetic`);
   // A real PDF follows the marker line the mock reads; pdf.js repairs the shifted offsets.
-  const body = opts.pdf ? Buffer.concat([Buffer.from(`${bytes}\n`), opts.pdf]) : Buffer.from(bytes);
-  const fileId = await upload(body, opts.clean ?? true, opts.docx ? DOCX : 'application/pdf');
-  const { sourceId } = await as(w1, (ctx) => evidence.requestCvParse(ctx, { candidateId, fileId, synthetic: true }));
+  const body = opts.word
+    ? Buffer.from(opts.word)
+    : opts.pdf
+      ? Buffer.concat([Buffer.from(`${bytes}\n`), opts.pdf])
+      : Buffer.from(bytes);
+  const fileId = await upload(body, opts.clean ?? true, opts.docx || opts.word ? DOCX : 'application/pdf', workspaceId);
+  const { sourceId } = await as(workspaceId, (ctx) =>
+    evidence.requestCvParse(ctx, { candidateId, fileId, synthetic: true }),
+  );
   const settled = await relayAndConsume(completion);
-  return { candidateId, fileId, sourceId, settled, ...(await read(candidateId, sourceId)) };
+  return { candidateId, fileId, sourceId, settled, ...(await read(candidateId, sourceId, workspaceId)) };
 }
 
-const read = async (candidateId: string, sourceId: string) => ({
-  view: await as(w1, (ctx) => evidence.getCvParse(ctx, sourceId)),
-  items: (await as(w1, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB))).filter(
+const read = async (candidateId: string, sourceId: string, workspaceId = w1) => ({
+  view: await as(workspaceId, (ctx) => evidence.getCvParse(ctx, sourceId)),
+  items: (await as(workspaceId, (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, JOB))).filter(
     (i) => i.sourceId === sourceId,
   ),
 });
@@ -1557,6 +1572,35 @@ describe('Feature: Read a CV for free when it is safe (AIV-P1-753)', () => {
     expect(readers().slice(seen)).toEqual(['local']);
   });
 
+  it('Scenario: An ordinary Word file is read for free, its claims cited without a page', async () => {
+    const [calls, seen] = [analyzeCalls, readers().length];
+    const lines = [
+      'Noura Haddad',
+      'QA Lead, Dubai',
+      CLAIM,
+      ...Array.from({ length: 3 }, () => 'Led the tests of a service'),
+    ];
+    const word = wordFile(
+      [...lines, 'Cut the time a release waits for its checks from two days to three hours, for every team']
+        .map((text) => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`)
+        .join(''),
+    );
+    const noura = await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), { word });
+    expect(noura.view).toEqual({ status: 'parsed', notes: [] });
+    expect(noura.items.map((i) => [i.excerpt, i.excerptSpan])).toEqual([[CLAIM, null]]);
+    expect(analyzeCalls).toBe(calls);
+    expect(readers().slice(seen)).toEqual(['local']);
+  });
+
+  it('Scenario: A file the free reader cannot open goes to Document Intelligence, and is not marked unreadable', async () => {
+    const [calls, seen] = [analyzeCalls, readers().length];
+    // Not a real PDF: the free reader fails on it, as it does on a timeout (null either way, readSure.test.ts).
+    const noura = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }));
+    expect(noura.view?.status).toBe('parsed');
+    expect(analyzeCalls).toBe(calls + 1);
+    expect(readers().slice(seen)).toEqual(['azure']);
+  });
+
   it('Scenario: A CV with hidden text goes to Document Intelligence', async () => {
     const [calls, seen] = [analyzeCalls, readers().length];
     const noura = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }), {
@@ -1607,6 +1651,41 @@ describe('Feature: Read the same CV file once (AIV-P1-754)', () => {
     const calls = analyzeCalls;
     await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), { bytes });
     expect(analyzeCalls).toBe(calls + 1);
+  });
+
+  it('Scenario: The same file is read again for another workspace, and for a new version of the reader', async () => {
+    const first = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }));
+    const bytes = `%PDF-1.7 ${[...layouts.keys()].at(-1)} synthetic`;
+    // The mock finds the layout by the marker in the file, so it answers these too.
+    const calls = analyzeCalls;
+    const elsewhere = await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), { bytes, workspaceId: w2 });
+    expect(elsewhere.view?.status).toBe('parsed');
+    expect(analyzeCalls).toBe(calls + 1);
+
+    await admin.execute(
+      sql`update evidence.cv_parse set read_key = 'older' || read_key where source_id = ${first.sourceId}`,
+    );
+    const other = await person('Noura Haddad', 'noura.third@example.com');
+    await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), { bytes, candidateId: other });
+    expect(analyzeCalls).toBe(calls + 2);
+  });
+
+  it('Scenario: Erasing the first candidate deletes their read, and leaves the second theirs', async () => {
+    const first = await parse('Noura Haddad', [['Noura Haddad', CLAIM]], answer({ statements: [CLAIM] }));
+    const bytes = `%PDF-1.7 ${[...layouts.keys()].at(-1)} synthetic`;
+    const again = async (email: string) =>
+      parse('Noura Haddad', 500, answer({}), { bytes, candidateId: await person('Noura Haddad', email) });
+    const second = await again('noura.fourth@example.com');
+    await withWorkspace(app, w1, (tx) => personErasure.erase(tx, w1, first.candidateId));
+    const rows = await admin.execute(
+      sql`select source_id, read is not null as kept from evidence.cv_parse
+          where source_id in (${first.sourceId}, ${second.sourceId})`,
+    );
+    expect([...rows]).toEqual([{ source_id: second.sourceId, kept: true }]);
+    expect((await read(second.candidateId, second.sourceId)).items.map((i) => i.excerpt)).toEqual([CLAIM]);
+    const calls = analyzeCalls;
+    expect((await again('noura.fifth@example.com')).view?.status).toBe('parsed');
+    expect(analyzeCalls).toBe(calls);
   });
 
   it('Scenario: A read that did not finish is never kept', async () => {

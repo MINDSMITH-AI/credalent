@@ -45,7 +45,7 @@ export function pdf(pages: Page[]): Uint8Array {
 export const paragraph = (text: string) => `<w:p><w:r><w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
 
 /** A DOCX of the given body XML, with an optional header's XML and external hyperlink relationships. */
-export function docx(body: string, header?: string, links: [id: string, url: string][] = []): Uint8Array {
+export function docx(body: string, header?: string, links: [id: string, url: string][] = [], styles = ''): Uint8Array {
   return zipSync({
     ...(links.length
       ? {
@@ -55,6 +55,7 @@ export function docx(body: string, header?: string, links: [id: string, url: str
         }
       : {}),
     'word/document.xml': strToU8(`<?xml version="1.0"?><w:document><w:body>${body}</w:body></w:document>`),
+    ...(styles ? { 'word/styles.xml': strToU8(`<?xml version="1.0"?><w:styles>${styles}</w:styles>`) } : {}),
     ...(header ? { 'word/header1.xml': strToU8(`<?xml version="1.0"?><w:hdr>${header}</w:hdr>`) } : {}),
   });
 }

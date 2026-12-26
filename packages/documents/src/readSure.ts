@@ -1,6 +1,7 @@
 // The free read of a CV, kept only when nothing about the file casts doubt on it (AIV-P1-753). Anything else goes to a
 // paid reader, so every rule here errs towards "not sure": a wrong read would put wrong words in someone's evidence.
 import { Worker } from 'node:worker_threads';
+import { ANY_COLUMN, hasColumns } from './columns.ts';
 import { readDocument, type DocumentExtraction, type TextBox } from './readDocument.ts';
 import { inThread, THREAD_MAX_HEAP_MB, THREAD_TIMEOUT_MS } from './thread.ts';
 
@@ -11,19 +12,32 @@ const GARBLED = /\(cid:\d+\)|\u{FFFD}|[\u{E000}-\u{F8FF}]|(?![\t\n])\p{Cc}/u;
 // shortcut: right-to-left text is not trusted, its order in a PDF is the file's own; read it here once Arabic CVs prove it.
 const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 
-const visible = (text: string) => text.replace(/\s/g, '').length;
+/** Common words of English prose: a font with no character map reads as letters, but not as these. */
+// shortcut: a CV in another language, or in capitals, goes to the paid reader.
+const ENGLISH = /\b(?:a|and|by|for|from|in|of|on|the|to|with)\b/g;
+const MIN_ENGLISH = 3;
 
-export function isSure(doc: DocumentExtraction): boolean {
-  if (doc.truncated || doc.hiddenText || GARBLED.test(doc.text) || RIGHT_TO_LEFT.test(doc.text)) return false;
-  if (visible(doc.text) < MIN_TEXT) return false;
+const visible = (text: string) => text.replace(/\s/g, '').length;
+/** Not a bullet or a list number, which stand apart from their text without being a column. */
+const isWords = (box: TextBox) => /[\p{L}\p{N}]{2}/u.test(box.text);
+
+function isSure(doc: DocumentExtraction): boolean {
+  if (doc.truncated || doc.doubt || GARBLED.test(doc.text) || RIGHT_TO_LEFT.test(doc.text)) return false;
+  if (visible(doc.text) < MIN_TEXT || (doc.text.match(ENGLISH)?.length ?? 0) < MIN_ENGLISH) return false;
   if (doc.kind === 'docx') return doc.columns === 1 && !doc.tables && !doc.textBoxText && !doc.marginText;
-  return doc.pages.every(
-    (page) => !page.columns && !(page.images && visible(page.boxes.map((b) => b.text).join('')) < MIN_TEXT),
-  );
+  return doc.pages.every((page) => {
+    const text = visible(page.boxes.map((b) => b.text).join(''));
+    // A last page may hold a line or two, but not nothing, nor an image with a line of text.
+    return (
+      text > 0 &&
+      !(page.images && text < MIN_TEXT) &&
+      !hasColumns({ ...page, boxes: page.boxes.filter(isWords) }, ANY_COLUMN)
+    );
+  });
 }
 
 /** One column reads top to bottom, then left to right, whatever order the file draws it in. */
-export function inReadingOrder(boxes: readonly TextBox[]): TextBox[] {
+function inReadingOrder(boxes: readonly TextBox[]): TextBox[] {
   const rows: TextBox[][] = [];
   for (const box of boxes.toSorted((a, b) => a.y1 - b.y1)) {
     const first = rows.at(-1)?.[0];
