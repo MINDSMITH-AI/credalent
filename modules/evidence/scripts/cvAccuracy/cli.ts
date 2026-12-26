@@ -16,7 +16,8 @@ export const PRICE = { page: 0.016, tokens: 1.6 / 1_000_000 };
 /** A CV's model call, for the estimate only: every token at the dearer output price, so it errs high. */
 const TOKENS_PER_CV = 8000;
 
-const pagesOf = (c: Case) => (c.kind === 'two-page' ? 2 : 1);
+/** The pages in a file, which is what Document Intelligence charges for; a Word file here is one. */
+export const pagesOf = (data: Buffer) => data.toString('latin1').match(/\/Type \/Page\b/g)?.length ?? 1;
 export type File = { case: Case; name: string; data: Buffer };
 
 export async function measure(input: {
@@ -32,11 +33,16 @@ export async function measure(input: {
     return 2;
   }
   const files: File[] = [];
-  const free = [];
+  const free: { case: Case; pages: number; read: boolean; broken: number }[] = [];
   for await (const file of input.files) {
     files.push(file);
     const layout = await readLocally(file.data);
-    free.push({ case: file.case, read: !!layout, broken: layout ? outOfOrder(file.case, layout.content).length : 0 });
+    free.push({
+      case: file.case,
+      pages: pagesOf(file.data),
+      read: !!layout,
+      broken: layout ? outOfOrder(file.case, layout.content).length : 0,
+    });
   }
   const read = free.filter((f) => f.read);
   const broken = read.filter((f) => f.broken);
@@ -49,7 +55,7 @@ export async function measure(input: {
   write(
     `total        ${files.length} files · ${read.length} read for free, ${broken.length} incomplete or out of order`,
   );
-  const pages = free.filter((f) => !f.read).reduce((sum, f) => sum + pagesOf(f.case), 0);
+  const pages = free.filter((f) => !f.read).reduce((sum, f) => sum + f.pages, 0);
   const cost = pages * PRICE.page + files.length * TOKENS_PER_CV * PRICE.tokens;
   write(`Paid run · estimate about USD ${cost.toFixed(2)} (${pages} pages, ${files.length} model calls, list prices)`);
   if (!input.paid) {
@@ -65,11 +71,12 @@ export async function measure(input: {
     const analyze: CountPorts['analyze'] = async (data, type) =>
       (await readLocally(Buffer.from(data))) ?? ports.analyze(data, type);
     const row = await countCv({ data: file.data, contentType }, { ...ports, analyze });
+    const ok = row.outcome === 'ok';
     rows.push({
       case: file.case,
-      ok: row.outcome === 'ok',
+      ok,
       tokens: row.tokens,
-      score: scoreClaims(file.case, row.name, row.claims),
+      score: scoreClaims(file.case, ok ? row.name : null, row.claims),
     });
   }
   write(`Whole read · measured on ${rows.length} synthetic files · found/missed/wrong`);

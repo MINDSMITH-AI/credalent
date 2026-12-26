@@ -96,6 +96,7 @@ const ARABIC_MONTHS = ['يناير', 'مارس', 'يونيو', 'سبتمبر', '
 function caseOf(kind: Kind, n: number, i: number): Case {
   const arabic = kind.startsWith('arabic');
   const months = arabic ? ARABIC_MONTHS : MONTHS;
+  const people = arabic ? ARABIC_PEOPLE : PEOPLE;
   const month = (at: number) => months[at % months.length];
   const count = kind === 'two-page' ? 11 : 2 + (n % 2);
   // No year repeats within a CV, so every role's dates are its own.
@@ -111,7 +112,7 @@ function caseOf(kind: Kind, n: number, i: number): Case {
   return {
     id: `${kind}-${String(i + 1).padStart(2, '0')}`,
     kind,
-    name: pick(arabic ? ARABIC_PEOPLE : PEOPLE, n, 1)[0] ?? '',
+    name: people[n % people.length] ?? '',
     roles,
     skills: pick(SKILLS, n, 5 + (n % 4)),
     arabic,

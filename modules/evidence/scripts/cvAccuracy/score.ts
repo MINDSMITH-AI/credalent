@@ -36,18 +36,26 @@ const compare = (expected: string[], got: string[]): Tally => {
   return { found, missed: expected.length - found, wrong: left.length };
 };
 
-/** The stored claims of one read against the CV it was made from. */
+/** A stored role's title and dates; dates left on the role's own line stay in its excerpt (cv.ts `cvClaims`). */
+function titleAndDates(c: Case, role: CvClaim): { title: string; dates: string | null } {
+  const line = plain(role.excerpt);
+  const inLine = c.roles.map((r) => plain(r.dates)).find((dates) => line.includes(dates));
+  if (!inLine) return { title: line, dates: role.dateExcerpt ?? null };
+  return { title: line.replace(inLine, '').replace(/^[\s,|()·-]+|[\s,|()·-]+$/g, ''), dates: inLine };
+}
+
+/** The stored claims of one read against the CV it was made from. Dates count only with the role they belong to. */
 export function scoreClaims(c: Case, name: string | null, claims: CvClaim[]): Record<Field, Tally> {
-  const roles = claims.filter((claim) => claim.limit === CV_ROLE_LIMIT);
+  const roles = claims.filter((claim) => claim.limit === CV_ROLE_LIMIT).map((role) => titleAndDates(c, role));
   return {
     name: compare([c.name], name ? [name] : []),
     roles: compare(
       c.roles.map((r) => r.title),
-      roles.map((r) => r.excerpt),
+      roles.map((r) => r.title),
     ),
     dates: compare(
-      c.roles.map((r) => r.dates),
-      roles.flatMap((r) => r.dateExcerpt ?? []),
+      c.roles.map((r) => `${r.title} ${r.dates}`),
+      roles.flatMap((r) => (r.dates ? [`${r.title} ${r.dates}`] : [])),
     ),
     skills: compare(
       c.skills,

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { CV_ROLE_LIMIT, CV_SKILL_LIMIT, type CvClaim } from '../../src/domain/cv.ts';
 import { readLocally } from '../../src/infrastructure/localLayout.ts';
 import { CASES, HOW_MANY } from './cases.ts';
-import { measure, SAMPLE, type File } from './cli.ts';
+import { measure, pagesOf, SAMPLE, type File } from './cli.ts';
 import { outOfOrder, perKind, scoreClaims } from './score.ts';
 
 // AIV-P1-756: the reader measured on synthetic CVs. `sample/` holds one file of each kind, drawn by
@@ -25,11 +25,14 @@ async function* filesOf(files: File[]) {
 const claim = (excerpt: string, limit: string, dateExcerpt: string | null = null) =>
   ({ excerpt, limit, dateExcerpt }) as CvClaim;
 
+const EMPTY = JSON.stringify({ contact: { emails: [], phones: [] }, workHistory: [], skills: [], statements: [] });
+
 describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
   it('has 100 different cases in the kinds it names', () => {
     expect(CASES).toHaveLength(100);
     expect(Object.values(HOW_MANY).reduce((a, b) => a + b)).toBe(100);
     expect(new Set(CASES.map((c) => JSON.stringify({ ...c, id: '' }))).size).toBe(100);
+    expect(new Set(CASES.filter((c) => c.arabic).map((c) => c.name)).size).toBe(3);
     for (const c of CASES) expect(new Set(c.roles.map((r) => r.dates)).size, c.id).toBe(c.roles.length);
   });
 
@@ -39,20 +42,16 @@ describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
     // Which kinds are free is what a CV costs: a change here is meant, or a fault.
     expect(layout !== null).toBe(['plain', 'linked', 'photo', 'two-page', 'word'].includes(file.case.kind));
     if (layout) expect(outOfOrder(file.case, layout.content)).toEqual([]);
+    expect(pagesOf(file.data)).toBe(file.case.kind === 'two-page' ? 2 : 1);
   });
 
-  const run = async (paid: boolean, env = 'local') => {
+  const run = async (paid: boolean, env = 'local', completion = EMPTY) => {
     const lines: string[] = [];
     const analyze = vi.fn();
     const ports = vi.fn(() => ({
       analyze,
       provider: fakeProvider({
-        completion: JSON.stringify({
-          contact: { emails: [], phones: [] },
-          workHistory: [],
-          skills: [],
-          statements: [],
-        }),
+        completion,
       }),
     }));
     const files = filesOf(samples.filter((s) => s.case.kind === 'plain'));
@@ -78,6 +77,10 @@ describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
       for (const part of [c.name, ...c.skills, ...c.roles.map((r) => r.title)]) expect(text).not.toContain(part);
   });
 
+  it('a CV the model did not read counts nothing as found', async () => {
+    expect((await run(true, 'local', '{}')).text).toMatch(/plain +1 files · 1 not read · name 0\/1\/0 · roles 0\/2\/0/);
+  });
+
   it('runs on a developer machine only', async () => {
     expect((await run(true, 'dev')).code).toBe(2);
   });
@@ -94,6 +97,21 @@ describe('Feature: Measure the CV reader (AIV-P1-756)', () => {
     expect(score.roles).toEqual({ found: 1, missed: c.roles.length - 1, wrong: 0 });
     expect(score.dates).toEqual({ found: 1, missed: c.roles.length - 1, wrong: 0 });
     expect(score.skills).toEqual({ found: 1, missed: 1, wrong: 2 });
+  });
+
+  it('counts dates only with their own role, on its line or stored apart', () => {
+    const c = SAMPLE[0] as (typeof SAMPLE)[number];
+    const [a, b] = c.roles as [(typeof c.roles)[number], (typeof c.roles)[number]];
+    const dates = (...roles: CvClaim[]) => scoreClaims({ ...c, roles: [a, b] }, c.name, roles);
+    const swapped = dates(claim(a.title, CV_ROLE_LIMIT, b.dates), claim(b.title, CV_ROLE_LIMIT, a.dates));
+    expect(swapped.roles).toEqual({ found: 2, missed: 0, wrong: 0 });
+    expect(swapped.dates).toEqual({ found: 0, missed: 2, wrong: 2 });
+    const inLine = dates(
+      claim(`${a.title} | ${a.dates}`, CV_ROLE_LIMIT),
+      claim(`${b.title} (${b.dates})`, CV_ROLE_LIMIT),
+    );
+    expect(inLine.roles).toEqual({ found: 2, missed: 0, wrong: 0 });
+    expect(inLine.dates).toEqual({ found: 2, missed: 0, wrong: 0 });
   });
 
   it('a kind with no file says "not measured"', () => {

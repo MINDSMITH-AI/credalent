@@ -81,7 +81,7 @@ export async function* render(cases: readonly Case[]): AsyncGenerator<{ case: Ca
         case: c,
         name: `${c.id}.pdf`,
         data: await print(
-          `<body style="margin:0;background:${phone ? '#4b4038' : '#fff'}"><img style="width:100%;${look}" src="data:image/jpeg;base64,${picture}"></body>`,
+          `<body style="margin:0;height:100vh;overflow:hidden;background:${phone ? '#4b4038' : '#fff'}"><img style="display:block;width:100%;height:100vh;${look}" src="data:image/jpeg;base64,${picture}"></body>`,
           '0px',
         ),
       };
