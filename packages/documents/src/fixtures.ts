@@ -46,18 +46,22 @@ export const paragraph = (text: string) => `<w:p><w:r><w:t xml:space="preserve">
 
 /** A DOCX of the given body XML, with an optional header's XML and external hyperlink relationships. */
 export function docx(body: string, header?: string, links: [id: string, url: string][] = [], styles = ''): Uint8Array {
-  return zipSync({
-    ...(links.length
-      ? {
-          'word/_rels/document.xml.rels': strToU8(
-            `<?xml version="1.0"?><Relationships>${links.map(([id, url]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${url}" TargetMode="External"/>`).join('')}</Relationships>`,
-          ),
-        }
-      : {}),
-    'word/document.xml': strToU8(`<?xml version="1.0"?><w:document><w:body>${body}</w:body></w:document>`),
-    ...(styles ? { 'word/styles.xml': strToU8(`<?xml version="1.0"?><w:styles>${styles}</w:styles>`) } : {}),
-    ...(header ? { 'word/header1.xml': strToU8(`<?xml version="1.0"?><w:hdr>${header}</w:hdr>`) } : {}),
-  });
+  return zipSync(
+    {
+      ...(links.length
+        ? {
+            'word/_rels/document.xml.rels': strToU8(
+              `<?xml version="1.0"?><Relationships>${links.map(([id, url]) => `<Relationship Id="${id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${url}" TargetMode="External"/>`).join('')}</Relationships>`,
+            ),
+          }
+        : {}),
+      'word/document.xml': strToU8(`<?xml version="1.0"?><w:document><w:body>${body}</w:body></w:document>`),
+      ...(styles ? { 'word/styles.xml': strToU8(`<?xml version="1.0"?><w:styles>${styles}</w:styles>`) } : {}),
+      ...(header ? { 'word/header1.xml': strToU8(`<?xml version="1.0"?><w:hdr>${header}</w:hdr>`) } : {}),
+    },
+    // A fixed time, so the same content is the same bytes.
+    { mtime: new Date(2026, 0, 1) },
+  );
 }
 
 /** A DOCX whose word/document.xml inflates past the 5 MB cap. */

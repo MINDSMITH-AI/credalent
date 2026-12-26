@@ -10,7 +10,8 @@
     "lint": "oxlint --deny-warnings .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "cv:counts": "node scripts/cvStepCounts.ts"
+    "cv:counts": "node scripts/cvStepCounts.ts",
+    "cv:accuracy": "node scripts/cvAccuracy/cli.ts"
   },
   "dependencies": {
     "@credalent/ai": "workspace:*",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
+    "@playwright/test": "1.65.2",
     "@types/node": "26.6.11",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",
