@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { PreparedInput } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -19,6 +20,14 @@ export const hashInput = (input: unknown) =>
     )
     .digest('hex');
 
+export type PreparedConfirmation = PreparedInput & {
+  tool: string;
+  /** Unused and unexpired. */
+  open: boolean;
+  /** Whether `input` is what the preview was bound to (`hashInput`). */
+  matches(input: unknown): boolean;
+};
+
 export type ConfirmationPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   newId(): string;
@@ -27,16 +36,33 @@ export type ConfirmationPorts<Tx> = {
 
 export function confirmationsUseCases<Tx>({ storeFor, newId, now }: ConfirmationPorts<Tx>) {
   return {
-    async prepareConfirmation(ctx: WorkspaceContext<Tx>, tool: string, input: unknown): Promise<string> {
+    async prepareConfirmation(
+      ctx: WorkspaceContext<Tx>,
+      tool: string,
+      input: unknown,
+      forPerson?: PreparedInput,
+    ): Promise<string> {
       const id = newId();
       await storeFor(ctx.tx).insertConfirmation(ctx.workspaceId, {
         id,
         userId: ctx.userId,
         tool,
         inputHash: hashInput(input),
+        input: forPerson ?? null,
         expiresAt: new Date(now().getTime() + CONFIRMATION_TTL_MS),
       });
       return id;
+    },
+
+    async readConfirmation(ctx: WorkspaceContext<Tx>, id: string): Promise<PreparedConfirmation | null> {
+      const found = await storeFor(ctx.tx).findConfirmation(ctx.workspaceId, id, ctx.userId);
+      if (!found?.input) return null;
+      return {
+        ...found.input,
+        tool: found.tool,
+        open: found.usedAt === null && found.expiresAt > now(),
+        matches: (input) => hashInput(input) === found.inputHash,
+      };
     },
 
     useConfirmation(ctx: WorkspaceContext<Tx>, id: string, tool: string, input: unknown): Promise<boolean> {

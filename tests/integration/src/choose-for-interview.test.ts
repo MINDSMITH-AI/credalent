@@ -470,7 +470,11 @@ const interviewRows = async () =>
 
 describe('From the assistant (AIV-P1-247, AIV-P1-236)', () => {
   const SLOT = new Date('2026-12-08T06:00:00.000Z');
-  const CONNECTOR = { client: 'Claude', tool: 'choose_for_interview' };
+  const CONNECTOR = {
+    client: 'Claude',
+    tool: 'choose_for_interview',
+    confirmed: 'Confirmed in Credalent, prepared in Claude',
+  };
 
   beforeAll(async () => {
     for (const name of ['Rana Malik', 'Karim Nasser', 'Anjali Iyer', 'Rana Khoury']) await applicant(name);
@@ -548,7 +552,8 @@ describe('From the assistant (AIV-P1-247, AIV-P1-236)', () => {
     const [entry] = await auditsOf('Karim Nasser');
     expect(entry).toMatchObject({
       actor: ZAID,
-      note: REASON,
+      // The person's own reason, then how it was confirmed (AIV-P1-548).
+      note: `${REASON} · Confirmed in Credalent, prepared in Claude`,
       after: { stage: 'interview', via: 'connector', client: 'Claude', tool: 'choose_for_interview' },
     });
     // The stage entry is the transaction's last audit statement (AGENTS.md 3.6).

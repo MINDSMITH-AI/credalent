@@ -127,6 +127,7 @@ export const addCvsFromChat = mcpWriteTool(
     name: 'add_cvs_from_chat',
     input: addCvsFromChatInput,
     output: addCvsFromChatOutput,
+    confirmedBy: 'model',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
     meta: CHAT_CVS_META,
     confirms: chatCvsConfirms,
