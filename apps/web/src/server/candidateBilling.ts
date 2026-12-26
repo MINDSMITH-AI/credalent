@@ -12,6 +12,13 @@ import { unauthorizedJson } from './unauthorizedJson';
 let billing: BillingContract | undefined;
 const getBilling = (): BillingContract => (billing ??= createBilling(getDb()));
 
+/** The plan of the signed-in candidate, for the Plans page (AIV-P4-003); `visitor` with no candidate session. */
+export async function myPlan(entitlements: BillingContract = getBilling()): Promise<'visitor' | 'free' | 'plus'> {
+  const accountId = await getCandidateSessionUserId();
+  if (!accountId) return 'visitor';
+  return (await entitlements.getEntitlements(accountId, accountId))?.plan ?? 'free';
+}
+
 /**
  * Null when the candidate may use `feature`; otherwise the response to return: 401 with no candidate session, 403 with
  * "This is part of Plus" for Free. Check it before any work is queued.
