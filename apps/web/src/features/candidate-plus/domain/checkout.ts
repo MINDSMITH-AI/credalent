@@ -25,7 +25,7 @@ export type CheckoutStep = 'order' | 'unavailable' | 'confirming' | 'paid' | 'pa
 
 /** What the page shows, from the stored plan. `back` is that the address says Stripe sent them here, which proves nothing. */
 export function checkoutStep(plan: PlusPlan, { back, available }: { back: boolean; available: boolean }): CheckoutStep {
-  if (plan.status === 'past_due') return back ? 'confirming' : 'past_due';
+  if (plan.status === 'past_due') return 'past_due';
   if (plan.plus) return back && plan.paid ? 'paid' : 'already_plus';
   if (back && plan.status === 'pending') return 'confirming';
   return available ? 'order' : 'unavailable';

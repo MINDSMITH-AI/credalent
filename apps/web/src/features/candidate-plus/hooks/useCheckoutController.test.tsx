@@ -10,8 +10,9 @@ vi.mock('../services/startPlusCheckout.ts', () => ({ startPlusCheckout: vi.fn() 
 
 const startPlusCheckout = vi.fn();
 const leaveTo = vi.fn();
-const mount = (step: CheckoutStep = 'order') =>
-  renderHook((s: CheckoutStep) => useCheckoutController(s, { startPlusCheckout, leaveTo }), { initialProps: step });
+type Step = Exclude<CheckoutStep, 'already_plus'>;
+const mount = (step: Step = 'order') =>
+  renderHook((s: Step) => useCheckoutController(s, { startPlusCheckout, leaveTo }), { initialProps: step });
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -42,6 +43,17 @@ describe('useCheckoutController (AIV-P4-004)', () => {
     const { result } = mount();
     await act(() => result.current.onPay());
     expect(result.current).toMatchObject({ failed: answer, pending: false });
+  });
+  it('a failed renewal already paid is confirmed on this page, and polls until Plus is back', async () => {
+    startPlusCheckout.mockResolvedValue('confirming');
+    const { result, rerender } = mount('past_due');
+    await act(() => result.current.onPay());
+    expect(result.current.step).toBe('confirming');
+    expect(router.push).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(router.refresh).toHaveBeenCalledOnce();
+    rerender('paid');
+    expect(result.current.step).toBe('paid');
   });
   it('a request that never arrived says so too', async () => {
     startPlusCheckout.mockRejectedValue(new Error('offline'));

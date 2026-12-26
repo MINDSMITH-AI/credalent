@@ -19,7 +19,8 @@ describe('checkoutStep (AIV-P4-004)', () => {
     ['complimentary Plus, never paid', { ...member, paid: false }, true, 'already_plus'],
     ['the renewal failed, the month still on', { ...member, status: 'past_due' }, false, 'past_due'],
     ['the renewal failed, the month over', { ...member, plus: false, status: 'past_due' }, false, 'past_due'],
-    ['the failed renewal was just paid', { ...member, plus: false, status: 'past_due' }, true, 'confirming'],
+    // The first purchase's address, kept in a tab: a renewal that failed later is still there to pay.
+    ['the renewal failed, at the old paid address', { ...member, plus: false, status: 'past_due' }, true, 'past_due'],
     ['Plus ended', { ...member, plus: false, status: 'ended' }, false, 'order'],
   ] as const)('%s', (_what, plan, back, step) => {
     expect(checkoutStep(plan, { back, available: true })).toBe(step);
