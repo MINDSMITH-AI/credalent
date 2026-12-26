@@ -217,7 +217,7 @@ describe('the sent messages', () => {
     const part = row({ status: 'held', live: false, sent: 40, seen: 1, pressed: 0 });
     show(<MessagesList view={{ ...list([part]), stopped: true }} actions={listActions()} />);
     expect(screen.getByRole('table').textContent).toContain('40 told');
-    expect(screen.getByText(/End it, then use Send again/)).toBeTruthy();
+    expect(screen.getByText(/End it, then send it again to fewer people/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /^Edit/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Send again/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'End it: New page' })).toBeTruthy();
