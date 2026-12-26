@@ -2,24 +2,27 @@
 import { listedStatus, type AiTokenUse, type ListedStatus, type WorkspaceStatusFact } from '@credalent/workspaces';
 import { daysWaiting } from './workspaces.ts';
 
-/** Each read on its own: `null` means that read failed, so only its tile shows the error. */
+/**
+ * Each read on its own: `null` means that read failed, so only its tile shows the error; `undefined` means the
+ * operator's role may not see it (AIV-P2-199), so it was not read and its tile is not drawn.
+ */
 export type DashboardReads = {
-  workspaces: WorkspaceStatusFact[] | null;
+  workspaces: WorkspaceStatusFact[] | null | undefined;
   /** Today's usage per workspace (null for one gone since the list); null when any read failed. */
-  ai: (AiTokenUse | null)[] | null;
+  ai: (AiTokenUse | null)[] | null | undefined;
   /** The live master data version. */
-  catalogue: { version: number } | null;
+  catalogue: { version: number } | null | undefined;
 };
 
 export type DashboardView = {
   /** Every status with its count, in STATUS_TILES order; null when the read failed. */
-  statuses: { status: ListedStatus; count: number }[] | null;
+  statuses: { status: ListedStatus; count: number }[] | null | undefined;
   /** Whole days the oldest workspace waiting for approval has waited; null when none waits. */
   oldestWaitingDays: number | null;
   /** `tokens` null: no AI call today, "Not yet available", never an invented 0. */
-  ai: { tokens: number | null; nearBudget: number; atBudget: number } | null;
+  ai: { tokens: number | null; nearBudget: number; atBudget: number } | null | undefined;
   /** The live version. */
-  catalogue: { version: number } | null;
+  catalogue: { version: number } | null | undefined;
 };
 
 /** The status tiles in the order an operator acts on them (AIV-P2-051). */

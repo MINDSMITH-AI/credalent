@@ -42,6 +42,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // AIV-P2-035 (ADR-012): every /ops entry point declares the platformOperator policy.
   // SAFETY: mutation check: removed the ops-platform-operator-policy check -> this test failed
   // SAFETY: mutation check: tested the whole file for the policy instead of each exported function -> this test failed (page.tsx, x.ts missing)
+  // SAFETY: mutation check: let PLATFORM_OPERATOR_POLICY match `platformOperator()` with no action -> this test failed (unnamed.ts missing)
   it('an /ops page, metadata, route handler or server action without `await platformOperator()` is reported', () => {
     expect(
       findViolations(fixture('ops-policy'))
@@ -51,6 +52,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'apps/web/src/app/(ops)/ops/page.tsx',
       'apps/web/src/app/(ops)/ops/workspaces/route.ts',
+      // AIV-P2-199: awaits the policy but names no operator action.
+      'apps/web/src/features/ops/services/unnamed.ts',
       'apps/web/src/features/ops/services/x.ts',
     ]);
   });

@@ -59,7 +59,7 @@ function refusal(error: unknown): { ok: false } & ImportRefusal {
 
 /** "Check file": what the import would add, change and archive. Nothing is saved. */
 export async function previewImportAction(form: FormData): Promise<ImportPreviewResult> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const read = await fileOf(form);
   if (!('file' in read)) return read;
   try {
@@ -71,7 +71,7 @@ export async function previewImportAction(form: FormData): Promise<ImportPreview
 
 /** "Import": the previewed file becomes one new catalogue version with the operator's reason, or nothing changes. */
 export async function confirmImportAction(form: FormData): Promise<ImportResult> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const reason = importReasonSchema.safeParse(form.get('reason'));
   const version = Number(form.get('version'));
   if (!reason.success) return { ok: false, error: 'reason' };

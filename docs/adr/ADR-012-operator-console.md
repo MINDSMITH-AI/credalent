@@ -2,7 +2,7 @@
 
 - **Status:** Accepted, 19 Nov 2026; point 10 closed by AIV-P1-396, 8 Dec 2026, and amended by AIV-P1-456, 9 Dec 2026 (a Google sign-in counts as the second factor)
 - **Ticket:** AIV-P2-035, for epic AIV-P2-E08 (AIV-P2-035 to 039, AIV-P5-015 to 018)
-- **Amended by:** [ADR-013](ADR-013-catalogue-in-the-database.md) (proposed): operators edit the catalogue through a draft, an eval run and a published version; who is an operator is unchanged; [ADR-028](ADR-028-notifications-and-support-storage.md): operators read a support request's asker name, text and messages (points 6 and 7)
+- **Amended by:** [ADR-013](ADR-013-catalogue-in-the-database.md) (proposed): operators edit the catalogue through a draft, an eval run and a published version; who is an operator is unchanged; [ADR-028](ADR-028-notifications-and-support-storage.md): operators read a support request's asker name, text and messages (points 6 and 7); [ADR-029](ADR-029-team-model.md): operators are kept in the database with a role each, checked per action; the email list stays as the first owners and the way back in (points 1, 2 and 5), and an operator whose role allows it may read a company's member names, emails, role and last visit, never a candidate (points 6 and 7)
 
 ## Context
 

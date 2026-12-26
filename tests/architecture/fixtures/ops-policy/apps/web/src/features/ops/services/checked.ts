@@ -1,5 +1,5 @@
 'use server';
 
 export async function checked() {
-  await platformOperator();
+  await platformOperator('console.open');
 }

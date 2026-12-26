@@ -7,7 +7,7 @@ import { platformOperator } from '@/server/operator';
 import { RecordPage, recordModel } from '../../../../../RecordPage.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.editor.editCompetency') };
 }
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function EditCompetencyPage({
   params,
 }: PageProps<'/ops/master-data/industry-packs/[key]/competencies/[position]/edit'>) {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const [t, draft, { key, position }] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     recordModel(),

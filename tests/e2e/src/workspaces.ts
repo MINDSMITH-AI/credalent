@@ -9,6 +9,8 @@ import type { RoundPlan } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import type { Competency } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs } from '@credalent/jobs/composition';
+import { OperatorError, type OperatorRole } from '@credalent/ops';
+import { createOperatorTeam } from '@credalent/ops/composition';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, type Browser, type Page } from '@playwright/test';
 import { sql } from 'drizzle-orm';
@@ -269,3 +271,21 @@ export const syntheticUser = async (db: Db, email: string) =>
       displayName: email.slice(0, email.indexOf('@')),
     })
   ).id;
+
+/**
+ * Puts `email` on the operator team with `role` through the ops contract (AIV-P2-198), as an invitation will; a person
+ * already on the team from an earlier run stays as they are.
+ */
+export async function onOperatorTeam(email: string, role: OperatorRole) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    await createOperatorTeam(db, createAudit(db), { configuredOwners: () => new Set([PIA]), now: () => new Date() })
+      // A synthetic operator id as the actor: the audit log takes any opaque id.
+      .add({ actorId: '0190d4a2-0000-7000-8000-000000000009', email, role, lastDay: null })
+      .catch((error: unknown) => {
+        if (!(error instanceof OperatorError && error.code === 'already_on_team')) throw error;
+      });
+  } finally {
+    await db.$client.end();
+  }
+}

@@ -5,7 +5,7 @@ import { catalogueEditorView, platformOperator } from '@/server/operator';
 import { ImportClient } from './ImportClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.catalogue.importExport.title') };
 }
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Import and export the platform catalogue (AIV-P1-567). Operators only. Loading and error: loading.tsx and error.tsx
 // of the master data pages.
 export default async function CatalogueImportPage() {
-  await platformOperator();
+  await platformOperator('master_data.edit');
   const [t, { published }] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     catalogueEditorView(),

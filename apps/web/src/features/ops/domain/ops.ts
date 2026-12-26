@@ -1,4 +1,5 @@
 // The operator console (AIV-P2-035, ADR-012). Pure: no React, no I/O (ADR-003).
+import { operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 
 /** The console's built sections; each is a link. */
 export const OPS_SECTIONS = ['workspaces', 'approvals', 'moderation', 'master-data', 'audit', 'quality'] as const;
@@ -27,6 +28,22 @@ export const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' 
   plans: '/ops/billing/plans',
   features: '/ops/billing/features',
 };
+
+/** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
+const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
+  workspaces: 'workspaces.view',
+  approvals: 'workspaces.approve',
+  moderation: 'listings.moderate',
+  'master-data': 'master_data.view',
+  audit: 'audit.read',
+  quality: 'quality.view',
+  plans: 'plans.manage',
+  features: 'plans.manage',
+};
+
+/** The sections the role may open: the menu shows only these (AIV-P2-199). The server refuses the rest anyway. */
+export const sectionsFor = (role: OperatorRole): (OpsSection | BillingSection)[] =>
+  [...OPS_SECTIONS, ...BILLING_SECTIONS].filter((id) => operatorMay(role, SECTION_ACTIONS[id]));
 
 /** The section a console path belongs to, for the sidebar's current item: `home` for /ops itself. */
 export function activeOpsSection(pathname: string): OpsSection | BillingSection | 'home' | undefined {

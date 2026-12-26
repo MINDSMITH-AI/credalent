@@ -1,0 +1,99 @@
+# ADR-029: The team model: operator roles, one Owner per company, groups and a second person's OK
+
+- **Status:** Accepted, 26 Dec 2026. Decider: the owner, who ordered epic AIV-P2-E12 built on his four assumptions and on the answers proposed in AIV-P2-197 ("decide", 26 Dec 2026); each answer below can still be changed by him, and a changed answer is copied to the affected tickets before they are built.
+- **Ticket:** AIV-P2-197 (#1947), epic AIV-P2-E12 (#1927)
+- **Amends:** [ADR-012](ADR-012-operator-console.md) points 1, 2, 5, 6 and 7 (who is an operator, and the member facts an operator may read); [ADR-005](ADR-005-workspace-tenancy.md) point 6 and [ADR-009](ADR-009-identity-and-account-model.md) (the `owner` workspace role, and groups)
+
+## Context
+
+Every operator can do everything and is added by editing a secret. A company has no accountable owner, its members are added one at a time, and removing someone does not move their work. The owner's design of 26 Dec 2026 (artboards `A-Roles`, `A-Team`, `R-Roles`, `R-Team`, `R-Groups`) gives each person a role with only its part of the work.
+
+## Decision
+
+1. **Operators are kept in the database with one role each.** Table `ops.operator`: lower-case email, the identity user id once known, role, paused, last day, and the time a second factor was last proven on a console sign-in. It is platform data with no workspace (`GLOBAL_TABLES`). It holds employees' emails, never a candidate's or a customer's; the email never goes to a log or an audit value (the audit log names an operator by opaque id).
+2. **`PLATFORM_OPERATOR_EMAILS` stays as the first owners and the way back in.** Each listed email is an Owner whatever the table says, and cannot be paused, demoted, given a last day or removed from the console. Unset, empty or invalid still means nobody is an operator, even with rows in the table (ADR-012 point 2).
+3. **The role is read on every request** and is never cached in the session. A paused or removed operator, or one whose last day has passed, gets 403. The last day is a UTC calendar day: access works through that day and stops at 00:00 UTC the next. An Owner has no last day.
+4. **Always two active Owners.** A change that would leave fewer than two Owners who are not paused is refused, under a row lock. Owners named in configuration count.
+5. **Every operator needs two-step sign-in**, as `platformOperator()` enforces today (ADR-012 point 10). No grace period.
+6. **The operator role table.** "Yes" is allowed alone; "2" is allowed only when a second person agrees (point 8); "–" is refused on the server. One permission map in `modules/ops/src/domain` is the only copy in code; the roles page is generated from it.
+
+   | Action                                    | Owner | Admin | Sales | Marketing | Support | Quality | View only |
+   | ----------------------------------------- | ----- | ----- | ----- | --------- | ------- | ------- | --------- |
+   | Open the console home                     | Yes   | Yes   | Yes   | Yes       | Yes     | Yes     | Yes       |
+   | See workspaces and usage                  | Yes   | Yes   | Yes   | –         | Yes     | Yes     | Yes       |
+   | Set up a new workspace, start a trial     | Yes   | Yes   | Yes   | –         | –       | –       | –         |
+   | Approve a new workspace                   | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Change an AI limit                        | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Suspend a workspace                       | 2     | 2     | –     | –         | –       | –       | –         |
+   | Reactivate a workspace                    | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Switch approval mode                      | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Moderate job listings                     | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Write news for users                      | Yes   | Yes   | –     | Yes       | –       | –       | –         |
+   | Send news to more than 500 people         | 2     | 2     | –     | 2         | –       | –       | –         |
+   | Send "act now" messages                   | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Answer support requests                   | Yes   | Yes   | –     | –         | Yes     | –       | –         |
+   | Ask to look inside a workspace            | Yes   | –     | –     | –         | Yes     | –       | –         |
+   | Read master data                          | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Edit skills and competencies              | Yes   | –     | –     | –         | –       | Yes     | –         |
+   | Publish master data                       | 2     | –     | –     | –         | –       | 2       | –         |
+   | Read scoring quality and evaluations      | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Run the quality check                     | Yes   | Yes   | –     | –         | –       | Yes     | –         |
+   | See the team and add or remove people     | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Make or remove an owner                   | 2     | –     | –     | –         | –       | –       | –         |
+   | Read the audit log                        | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Plans and prices                          | Yes   | –     | –     | –         | –       | –       | –         |
+   | Change a subscription                     | Yes   | –     | –     | –         | –       | –       | –         |
+   | Give a company more places                | Yes   | 2     | –     | –         | –       | –       | –         |
+   | Extend a trial                            | Yes   | –     | –     | –         | –       | –       | –         |
+   | See a company's people, help them sign in | Yes   | Yes   | –     | –         | Yes     | –       | –         |
+   | Change a company's owner                  | 2     | –     | –     | –         | –       | –       | –         |
+
+   Rows the artboard does not draw, and their answers: the console home is for every role (each sees only the figures its role may read); reading master data and scoring quality is for the roles that work on them plus View only, which "reads numbers"; moderation, approval mode and reactivation are Owner and Admin; subscriptions, plans, prices and trials are the Owner's alone; more places for a company are the Owner's, or an Admin's when a second person agrees (assumption 4); an Admin never invites, changes, pauses, removes or signs out an Owner. Nobody changes their own role or removes themselves.
+
+7. **What no operator role sees.** A CV, a score, a ranking, evidence, an interview note, a decision, rubric content or any other candidate data (ADR-012 point 7, unchanged). New for AIV-P2-204: an operator whose role allows it may read a company's member names, emails, workspace role and last visit, to help them sign in, each read audited; never a candidate.
+8. **A second person's OK.** An action marked "2" is never applied by the person who asked. It needs a request that a different operator, whose role may do the action, agreed to; the request names the exact action and input, is used once, and expires 24 hours after it was asked. Both people are named in the platform audit log.
+9. **The company role table.** A workspace gets an `owner` role next to `admin`, `recruiter`, `hiring_owner` and `interviewer`.
+
+   | Action                           | Owner | Admin | Recruiter                        | Hiring owner | Interviewer |
+   | -------------------------------- | ----- | ----- | -------------------------------- | ------------ | ----------- |
+   | Create and edit a job            | Yes   | Yes   | Yes                              | –            | –           |
+   | Approve the scoring guide        | Yes   | Yes   | Yes                              | Yes          | –           |
+   | See every job                    | Yes   | Yes   | Yes, or their group's (point 11) | –            | –           |
+   | Add CVs and ask for proof        | Yes   | Yes   | Yes                              | –            | –           |
+   | See scores and proof             | Yes   | Yes   | Yes                              | Yes          | Own only    |
+   | Fill in a scorecard              | Yes   | Yes   | Yes                              | Yes          | Yes         |
+   | Decide who goes forward          | Yes   | Yes   | Yes                              | Yes          | –           |
+   | Add and remove people            | Yes   | Yes   | –                                | –            | –           |
+   | Branding and privacy             | Yes   | Yes   | –                                | –            | –           |
+   | Connect Claude or ChatGPT        | Yes   | Yes   | Yes                              | –            | –           |
+   | Plan and payments                | Yes   | –     | –                                | –            | –           |
+   | Hand over or close the workspace | Yes   | –     | –                                | –            | –           |
+
+   Two cells differ from the artboard on purpose: recruiters still approve scoring guides ([ADR-014](ADR-014-recruiters-approve-rubrics.md)) and still record decisions (#677). Hiring owners and interviewers stay job-scoped (ADR-005 point 6). An Owner can do everything an Admin can.
+
+10. **One Owner per company, who can hand over to an Admin.** A unique index allows one active `owner` member per workspace. The workspace's creator is its Owner; existing workspaces get their earliest active admin as Owner in the migration. Handing over makes the chosen Admin the Owner and the old Owner an Admin in one transaction. Only an operator Owner, with a second person's OK, replaces an Owner who has left (point 6).
+11. **Groups narrow what a recruiter sees.** A recruiter in one or more groups sees only those groups' jobs and the candidates on them, one record each; a recruiter in no group sees every job, as today. A grouped recruiter does not see a person who is on no job. Owners and Admins see everything. Groups are a third scope next to the job scope, enforced in the repository filter and in row-level security, never in the UI alone.
+12. **Places.** Only the Owner, Admins and Recruiters use a place; hiring owners and interviewers are free. An open invitation counts for the role it invites.
+13. **What does not move.** Both layers of workspace isolation ([ADR-005](ADR-005-workspace-tenancy.md)), second factors, and that a person makes every hiring decision (AGENTS.md 1.5). No role, group or operator action ranks, rejects, advances or contacts a candidate.
+
+## The owner's assumptions and answers
+
+| #   | Question                                                        | Answer                                                                    | Date        |
+| --- | --------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------- |
+| 1   | Who uses a place?                                               | The Owner, Admins and Recruiters; hiring owners and interviewers are free | 26 Dec 2026 |
+| 2   | How many Owners per company?                                    | One, who can hand over to an Admin                                        | 26 Dec 2026 |
+| 3   | Does every operator need two-step sign-in?                      | Yes                                                                       | 26 Dec 2026 |
+| 4   | Who gives a company more places?                                | The operator Owner alone, or an operator Admin with a second person's OK  | 26 Dec 2026 |
+| 5   | Who moderates listings, switches approval mode and reactivates? | Owner and Admin                                                           | 26 Dec 2026 |
+| 6   | Who changes a subscription and extends a trial?                 | Owner only (places: answer 4)                                             | 26 Dec 2026 |
+| 7   | How long does a second person's request stay open?              | 24 hours                                                                  | 26 Dec 2026 |
+| 8   | Does a grouped recruiter see a person who is on no job?         | No                                                                        | 26 Dec 2026 |
+
+Answers 1 to 4 are the owner's own assumptions; 5 to 8 are the answers proposed in AIV-P2-197, adopted when he ordered the epic built.
+
+## Consequences
+
+- A new operator role cannot be built from the console; adding one is a code change to the permission map and this table.
+- `ops.operator` holds employees' emails in the database, which ADR-012 point 1 kept out of it. The secret stays the recovery path: with the table lost or wrong, the listed Owners still get in.
+- The architecture rule `ops-platform-operator-policy` also fails an `/ops` entry that names no action (AIV-P2-199).
+- Not possible as drawn, and left out: device names and sign-in places, "Continue with Microsoft", our own second-step screen, a grace period for two-step sign-in, building a new role.

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted, 18 Nov 2026
 - **Ticket:** AIV-P0-001 (decision), AIV-P0-002 (database helper), workspaces module ticket (module); job scope and agency clients AIV-P0-905 ([ADR-009](ADR-009-identity-and-account-model.md)), built in AIV-P0-010 and AIV-P0-906
+- **Amended by:** [ADR-029](ADR-029-team-model.md): groups narrow which jobs and candidates a recruiter sees, as a scope next to the job scope (point 6)
 
 ## Context
 

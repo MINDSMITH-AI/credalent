@@ -29,6 +29,14 @@ vi.mock('@credalent/identity/composition', () => ({
 }));
 vi.mock('./workspace', () => ({ sessionLimits: (id: string) => limits(id) }));
 vi.mock('./db', () => ({ getDb: () => ({}), getProbeDb: () => ({}) }));
+// AIV-P2-198: the operator team, behind its contract: the sign-in asks it who is an operator and tells it the second
+// factor's time.
+const teamSignedIn = vi.hoisted(() =>
+  vi.fn(
+    async (input: { email: string; userId: string; mfaAt: Date | null }) => input.email === 'theo.platform@example.com',
+  ),
+);
+vi.mock('./operatorTeam', () => ({ getOperatorTeam: () => ({ signedIn: teamSignedIn }) }));
 vi.mock('./env', () => ({
   env: () => ({
     auth: { issuer: 'https://tenant.credalent.example/v2.0' },
@@ -477,6 +485,12 @@ describe('second factor (AIV-P1-396)', () => {
       profile,
     } as never);
     expect(token).toMatchObject({ google: true, operator: true });
+    // AIV-P2-198: the team row learns who signed in and when the second factor was proven.
+    expect(teamSignedIn).toHaveBeenLastCalledWith({
+      email: 'theo.platform@example.com',
+      userId: 'user-2',
+      mfaAt: expect.any(Date),
+    });
   });
 
   // Scenario: The browser cannot learn who is an operator.

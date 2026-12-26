@@ -5,7 +5,7 @@ import { countWorkspacesPerFeature, listFeatureMaster, listPlans, platformOperat
 import { FeatureFormClient } from './FeatureFormClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.features.title') };
 }
@@ -13,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // The feature master (AIV-P5-039): operators only, and not found while the pilot runs (listFeatureMaster, server/operator.ts). Loading and error: loading.tsx
 // and error.tsx beside this page.
 export default async function FeatureMasterPage() {
-  await platformOperator();
+  await platformOperator('plans.manage');
   const [features, plans, workspacesPerFeature] = await Promise.all([
     listFeatureMaster(),
     listPlans(),

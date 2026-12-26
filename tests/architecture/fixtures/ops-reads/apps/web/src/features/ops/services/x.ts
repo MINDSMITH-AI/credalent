@@ -7,6 +7,6 @@ import { listWorkspaceFacts } from '@/server/operator';
 import { getWorkspaces } from '@/server/workspace';
 
 export async function read() {
-  await platformOperator();
+  await platformOperator('console.open');
   return [getDb, getWorkspaces, listWorkspaceFacts, null as CandidatesContract | JobCounts | null];
 }

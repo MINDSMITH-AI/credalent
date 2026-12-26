@@ -9,7 +9,7 @@ import { statusChangeSchema, workspaceHref, type StatusChangeRequest } from '../
  * and nothing changes. The reason is checked here again, whatever the browser allowed.
  */
 export async function changeWorkspaceStatus(input: StatusChangeRequest): Promise<void> {
-  await platformOperator();
+  await platformOperator('workspaces.view');
   const { workspaceId, change, reason } = statusChangeSchema.parse(input);
   await applyStatusChange(workspaceId, change, reason);
   revalidatePath(workspaceHref(workspaceId));

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, pgSchema, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, date, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { OPERATOR_ROLES } from '../domain/permissions.ts';
 
 export const ops = pgSchema('ops');
 
@@ -17,4 +18,33 @@ export const platformSetting = ops.table(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [check('platform_setting_single_row', sql`${t.id}`)],
+);
+
+// The operator team (AIV-P2-198, ADR-029 point 1): one row per person with one role. Platform data with no workspace
+// (tenancy.test.ts GLOBAL_TABLES). It holds employees' emails, never a candidate's or a customer's.
+export const operator = ops.table(
+  'operator',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // Verified and lower-case, as the identity user's (ADR-009 point 4): what an invitation and the list are matched on.
+    email: text().notNull().unique(),
+    // The identity user id (opaque), known from the first console sign-in.
+    userId: uuid('user_id').unique(),
+    role: text({ enum: OPERATOR_ROLES }).notNull(),
+    paused: boolean().notNull().default(false),
+    // A UTC calendar day: access works through it and stops the next day.
+    lastDay: date('last_day', { mode: 'string' }),
+    // When a second factor was last proven on a console sign-in; null until then.
+    mfaAt: timestamp('mfa_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check('operator_email_lower', sql`${t.email} = lower(${t.email})`),
+    // Must list exactly OPERATOR_ROLES (domain/permissions.ts); changing it needs a new migration.
+    check(
+      'operator_role_check',
+      sql`${t.role} in ('owner', 'admin', 'sales', 'marketing', 'support', 'quality', 'view_only')`,
+    ),
+    check('operator_owner_no_last_day', sql`${t.role} <> 'owner' or ${t.lastDay} is null`),
+  ],
 );

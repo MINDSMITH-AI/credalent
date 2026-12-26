@@ -8,7 +8,7 @@ import { StatusChangeClient } from '../StatusChangeClient.tsx';
 import { ApprovalModeClient } from './ApprovalModeClient.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('workspaces.approve');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: t('ops.approvals.title') };
 }
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Approve or reject new workspaces while the pilot runs (AIV-P2-039, ADR-012). Loading and error: loading.tsx and
 // error.tsx beside this page.
 export default async function ApprovalsPage() {
-  await platformOperator();
+  await platformOperator('workspaces.approve');
   const [t, required, pending] = await Promise.all([
     getTranslations(defaultLocale, defaultTimeZone),
     approvalRequired(),

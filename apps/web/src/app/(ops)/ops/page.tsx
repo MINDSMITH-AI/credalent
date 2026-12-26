@@ -6,14 +6,14 @@ import { PageHeader } from '@credalent/ui';
 import { dashboardReads, platformOperator } from '@/server/operator';
 
 export async function generateMetadata(): Promise<Metadata> {
-  await platformOperator();
+  await platformOperator('console.open');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return { title: { absolute: t('ops.title') } };
 }
 
 // The console home (AIV-P2-051): platform counts with links to act. Each tile handles its own failed read.
 export default async function OpsHomePage() {
-  await platformOperator();
+  await platformOperator('console.open');
   const [t, reads] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), dashboardReads()]);
   return (
     <>
