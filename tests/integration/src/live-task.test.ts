@@ -324,6 +324,7 @@ describe('Scenario: The candidate answers on the signed link without signing in'
       // No scenario off the clock: a fetch that runs no script cannot read the task before its time starts.
       scenario: null,
       options: null,
+      code: null,
       aiPolicy: 'allowed_with_disclosure',
       minutes: 10,
       extraMinutes: 0,
