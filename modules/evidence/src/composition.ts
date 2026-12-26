@@ -1432,6 +1432,9 @@ export function createEvidenceMappingHandlers(config: {
       event: EvidenceRecordedV1,
       inbox,
       consumer: 'evidence.mapping.recorded',
+      // shortcut: every job the candidate is on, closed ones too (as assessment's `assessment.evidence-recorded`), so
+      // evidence read again from an open job re-maps and re-scores them on a closed one; leave closed jobs out with
+      // AIV-P1-747 (#1910).
       async handle(tx, { candidateId, classifierVersion, githubProven }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
           await requestMapping(tx, envelope, candidateId, jobId, classifierVersion, githubProven);

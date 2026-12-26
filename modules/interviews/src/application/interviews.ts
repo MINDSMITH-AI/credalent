@@ -271,7 +271,11 @@ export const rescheduleInterviewInputSchema = z.strictObject({
 export type RescheduleInterviewInput = z.input<typeof rescheduleInterviewInputSchema>;
 
 /** A time and interviewer to check before scheduling, writing nothing (AIV-P1-236). */
-const scheduleSlotSchema = scheduleInterviewInputSchema.pick({ scheduledAt: true, interviewerUserId: true });
+const scheduleSlotSchema = scheduleInterviewInputSchema.pick({
+  scheduledAt: true,
+  interviewerUserId: true,
+  panel: true,
+});
 export type ScheduleSlot = z.input<typeof scheduleSlotSchema>;
 
 /** A meeting link to store, or null to remove it (AIV-P1-197). */
@@ -419,11 +423,17 @@ export function interviewUseCases(ports: Ports) {
     ctx: WorkspaceContext,
     job: JobResource,
     interview: Interview | null,
-    slot: { scheduledAt: Date; interviewerUserId: string },
+    { panel, ...slot }: { scheduledAt: Date; interviewerUserId: string; panel: string[] },
   ) {
     await authorize(ctx, 'interview.schedule', job);
     await ports.jobOpen(ctx, job.jobId);
-    return openSlotClash(ctx, job, interview, slot);
+    const clashes = await openSlotClash(ctx, job, interview, slot);
+    for (const interviewerUserId of new Set(panel)) {
+      if (interviewerUserId === slot.interviewerUserId) continue;
+      if (!(await ports.canInterview(ctx, interviewerUserId, job))) throw new InterviewError('interviewer_not_on_job');
+      clashes.push(...(await interviewerClash(ctx, { ...slot, interviewerUserId }, [])));
+    }
+    return clashes;
   }
 
   /** The round's interviews of `interview`'s application that are not cancelled, itself included. */
@@ -727,8 +737,6 @@ export function interviewUseCases(ports: Ports) {
       // candidate may have booked it meanwhile (AIV-P1-312).
       const { interview, job } = await scheduledOn(ctx, input.interviewId);
       const clashes = await slotClash(ctx, job, interview, input);
-      for (const interviewerUserId of panel)
-        clashes.push(...(await interviewerClash(ctx, { scheduledAt: input.scheduledAt, interviewerUserId }, [])));
       if (!allKept(clashes, input.keepClashes)) return { status: 'clash', clashes };
       if (
         !(await store.schedule(

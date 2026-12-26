@@ -7,8 +7,15 @@ import {
 } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import * as assessmentTools from '@/features/mcp/services/assessment';
+import * as interviewTools from '@/features/mcp/services/interviews';
+import * as jobTools from '@/features/mcp/services/jobs';
+import * as requestEvidenceTools from '@/features/mcp/services/requestEvidence';
+import * as uploadTools from '@/features/mcp/services/uploads';
+import * as whoamiTools from '@/features/mcp/services/whoami';
+import * as workspaceTools from '@/features/mcp/services/workspaces';
 import { POST } from '../app/api/mcp/route';
-import { mcpEndpoint, mcpTool } from './mcp';
+import { mcpEndpoint, mcpTool, noAudit } from './mcp';
 
 // AIV-P1-226: the MCP endpoint and its bearer-token workspace guard, through the real SDK transport, with the token
 // store and the workspaces module faked (the store is tests/integration/src/oauth.test.ts; the workspace chain on
@@ -148,7 +155,7 @@ const jobTool = mcpEndpoint([
     input: z.object({ applicationId: z.string() }),
     output: z.object({ title: z.string() }),
     annotations: { readOnlyHint: true },
-    audit: null,
+    audit: noAudit('A test tool: no candidate data.'),
     resource: jobOf,
   }),
 ]);
@@ -288,7 +295,7 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
         input: z.object({ workspaceId: z.string() }),
         output: z.object({ workspace: z.string() }),
         annotations: { readOnlyHint: true },
-        audit: null,
+        audit: noAudit('A test tool: no candidate data.'),
       }),
     ]);
     const result = await callTool(named, 't-ayesha', 'whoami', { workspaceId: DEMO });
@@ -481,7 +488,7 @@ const candidateTool = (handler: () => Promise<{ name: string }>) =>
       input: z.object({ candidateId: z.string() }),
       output: z.object({ name: z.string() }),
       annotations: { readOnlyHint: true },
-      audit: null,
+      audit: noAudit('A test tool: no candidate data.'),
     }),
   ]);
 /** Everything the call put on spans and in logs. */
@@ -607,7 +614,7 @@ const governed = mcpEndpoint([
     input: z.object({}),
     output: z.object({ titles: z.array(z.string()) }),
     annotations: { readOnlyHint: true },
-    audit: null,
+    audit: noAudit('A test tool: no candidate data.'),
   }),
 ]);
 const OFF = 'ChatGPT and Claude are off for Meridian Talent. Ask your workspace admin to turn them on in Settings.';
@@ -704,7 +711,7 @@ const standIn = mcpEndpoint([
     input: z.strictObject({}),
     output: z.object({ workspace: z.string() }),
     annotations: { readOnlyHint: true },
-    audit: null,
+    audit: noAudit('A test tool: no candidate data.'),
   }),
 ]);
 const NO_WORKSPACE =
@@ -773,7 +780,7 @@ describe('Scenario: Narrow connector grants', () => {
       input: z.strictObject({}),
       output: z.object({ workspace: z.string() }),
       annotations: { readOnlyHint: false, destructiveHint: false },
-      audit: null,
+      audit: noAudit('A test tool: no candidate data.'),
     }),
   ]);
 
@@ -882,7 +889,7 @@ describe('Scenario Outline: A workspace that is not open says why', () => {
       input: z.strictObject({}),
       output: z.object({ id: z.string() }),
       annotations: { readOnlyHint: false },
-      audit: null,
+      audit: noAudit('A test tool: no candidate data.'),
     }),
   ]);
   beforeEach(() => {
@@ -932,5 +939,68 @@ describe('Scenario: The workspace never comes from the tool input', () => {
     expect(result.content[0]?.text).toContain('workspaceId');
     expect(h.workspaces.withWorkspace).not.toHaveBeenCalled();
     expect(h.workspaces.listMyWorkspaces).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-547: the audit choice is named in the code, and candidate data is never returned without an entry.
+describe('Every tool makes a named audit choice', () => {
+  const declared = [
+    assessmentTools,
+    interviewTools,
+    jobTools,
+    requestEvidenceTools,
+    uploadTools,
+    whoamiTools,
+    workspaceTools,
+  ].flatMap((module) => Object.values(module));
+  /** Whether any property of the JSON Schema, at any depth, is a candidate's id or name. */
+  const namesACandidate = (schema: unknown): boolean =>
+    typeof schema === 'object' &&
+    schema !== null &&
+    Object.entries(schema).some(
+      ([key, value]) =>
+        (key === 'properties' && Object.keys(value as object).some((name) => /^(candidate|applicant)/.test(name))) ||
+        namesACandidate(value),
+    );
+
+  it('covers every tool the server registers', async () => {
+    const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
+    const { tools } = ((await response.json()) as { result: { tools: { name: string }[] } }).result;
+    expect(declared.map((tool) => tool.name).toSorted()).toEqual(tools.map((tool) => tool.name).toSorted());
+  });
+
+  // SAFETY: mutation check: declared noAudit on get_candidate_evidence -> this test failed
+  it('no tool whose output carries a candidate id or name declares noAudit', () => {
+    const withCandidates = declared.filter((tool) => namesACandidate(z.toJSONSchema(tool.config.outputSchema)));
+    expect(withCandidates.map((tool) => tool.name)).toContain('get_candidate_evidence');
+    expect(withCandidates.filter((tool) => tool.noAudit !== null).map((tool) => tool.name)).toEqual([]);
+  });
+
+  it('the tools with no entry of their own are exactly these, each with its reason', () => {
+    const exempt = declared.filter((tool) => tool.noAudit !== null);
+    expect(exempt.map((tool) => tool.name).toSorted()).toEqual([
+      'create_job_draft',
+      'get_job',
+      'get_job_progress',
+      'list_job_types',
+      'list_jobs',
+      'list_workspaces',
+      'switch_workspace',
+      'whoami',
+    ]);
+    for (const tool of exempt) expect(tool.noAudit?.trim(), tool.name).not.toBe('');
+  });
+
+  it('a tool declared with no choice does not type-check', () => {
+    const options = {
+      name: 'whoami' as const,
+      input: z.object({}),
+      output: z.object({}),
+      annotations: { readOnlyHint: true },
+    };
+    // Never run: `pnpm typecheck` is the test.
+    // @ts-expect-error `audit` is required: an entry builder or noAudit(why).
+    const undeclared = () => mcpTool('member.self', async () => ({}), options);
+    expect(undeclared).toBeTypeOf('function');
   });
 });

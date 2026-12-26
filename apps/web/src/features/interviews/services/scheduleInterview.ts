@@ -4,6 +4,7 @@ import {
   InterviewError,
   meetingUrlSchema,
   type Clash as StoredClash,
+  type MeetingAttempt,
   type InterviewErrorCode,
 } from '@credalent/interviews';
 import { log } from '@credalent/observability';
@@ -11,7 +12,8 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getInterviews } from '@/server/interviews';
-import { inActiveWorkspace } from '@/server/workspace';
+import { getTeams } from '@/server/teams';
+import { inActiveWorkspace, workspaceSteps } from '@/server/workspace';
 import {
   rescheduleSchema,
   scheduleSchema,
@@ -68,15 +70,25 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
   // The link is never logged or repeated: a refusal names the field only (AIV-P1-197).
   if (parsed.data.meetingUrl && !meetingUrlSchema.safeParse(parsed.data.meetingUrl).success)
     return { ok: false, error: 'linkRefused' };
-  const { scheduledAt, keepClashes, ...rest } = parsed.data;
+  const { createMeeting, ...posted } = parsed.data;
+  const slot = {
+    ...posted,
+    scheduledAt: new Date(posted.scheduledAt),
+    keepClashes: kept(posted.keepClashes),
+  };
+  // Both in the workspace the first finds, should the member switch while Microsoft answers.
+  const step = workspaceSteps();
   let result;
+  let meeting: MeetingAttempt = {};
   try {
-    result = await inActiveWorkspace(async (ctx) => {
+    // The Teams meeting first, outside the transaction (AIV-P1-198); without one the interview is scheduled all the same.
+    if (createMeeting && !slot.meetingUrl) meeting = await getTeams().createTeamsMeeting(step, slot);
+    result = await step(async (ctx) => {
       // Each interviewer's email and calendar file, the panel's too (AIV-P1-281), in the same transaction before its
       // audit (AIV-P2-091); a clash never reaches it.
       return getInterviews().scheduleInterview(
         ctx,
-        { ...rest, scheduledAt: new Date(scheduledAt), keepClashes: kept(keepClashes) },
+        { ...slot, ...(meeting.joinUrl && { meetingUrl: meeting.joinUrl }) },
         async (ids) => {
           for (const id of ids) await queueInterviewerEmail(ctx, id);
         },
@@ -90,12 +102,11 @@ export async function scheduleInterview(input: unknown): Promise<ScheduleResult>
     }
     return refused(error, 'schedule interview failed');
   }
-  if (!result) forbidden();
-  if (result.value.status === 'clash') return clashed(result.value.clashes);
+  if (result.status === 'clash') return clashed(result.clashes);
   log.info({ area: 'interviews', interviewId: parsed.data.interviewId }, 'interview scheduled');
   // The Interviews page, its sidebar count and the candidates' round labels read the new time.
   revalidatePath('/app', 'layout');
-  return { ok: true };
+  return { ok: true, ...(meeting.problem && { teams: meeting.problem }) };
 }
 
 /**

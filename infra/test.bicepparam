@@ -18,4 +18,6 @@ param alertEmail = readEnvironmentVariable('ALERT_EMAIL')
 param entraTenantId = readEnvironmentVariable('ENTRA_TENANT_ID')
 param entraRecruiterClientId = readEnvironmentVariable('ENTRA_RECRUITER_CLIENT_ID')
 param googleClientId = readEnvironmentVariable('GOOGLE_CLIENT_ID', '')
+// AIV-P1-198: once set, every later apply must pass it too, or that apply turns Teams off (docs/runbooks/microsoft-teams-app.md).
+param teamsClientId = readEnvironmentVariable('TEAMS_CLIENT_ID', '')
 param aiServiceAudience = readEnvironmentVariable('AI_SERVICE_AUDIENCE', '')

@@ -126,7 +126,7 @@ const six = [
   scoredRow(1, 'Sara Al Qahtani', 68, 84, []),
   unscored(2, { state: 'reading', retry: null }, 'cv-a.pdf'),
   unscored(3, { state: 'unreadable', retry: null }, 'cv-b.pdf'),
-  unscored(4, { state: 'failed', retry: { kind: 'cv', sourceId: SOURCE } }, 'cv-c.pdf'),
+  unscored(4, { state: 'failed', retry: { kind: 'cv', sourceId: SOURCE, jobId: JOB } }, 'cv-c.pdf'),
   unscored(5, { state: 'waiting', retry: null }, 'cv-d.pdf'),
   unscored(6, { state: 'assessing', retry: null }, 'cv-f.pdf'),
 ];
@@ -1548,7 +1548,7 @@ describe('Feature: CV reading status (AIV-P1-165 §7)', () => {
     fake.retry.mockResolvedValueOnce({ ok: true });
     showRanking(six);
     await userEvent.click(screen.getByRole('button', { name: 'Try again for Name not read yet, cv-c.pdf' }));
-    expect(fake.retry).toHaveBeenCalledWith({ kind: 'cv', sourceId: SOURCE });
+    expect(fake.retry).toHaveBeenCalledWith({ kind: 'cv', sourceId: SOURCE, jobId: JOB });
     expect(fake.refresh).toHaveBeenCalled();
   });
 
