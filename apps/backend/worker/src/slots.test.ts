@@ -110,6 +110,7 @@ it('these open short transactions and call outside between them', () => {
     'candidates.erasure.intake',
     'candidates.erasure.interviews',
     'candidates.erasure.notifications',
+    'candidates.erasure.support',
     'candidates.erasure.workspaces',
     'evidence.code-reading',
     'evidence.cv.parse',

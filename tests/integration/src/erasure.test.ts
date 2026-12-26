@@ -28,6 +28,7 @@ import {
 } from '@credalent/intake/composition';
 import { personErasure as interviews } from '@credalent/interviews/composition';
 import { personErasure as notifications } from '@credalent/notifications/composition';
+import { personErasure as support } from '@credalent/support/composition';
 import { seedDemo } from '@credalent/seed';
 import { ForbiddenError } from '@credalent/workspaces';
 import { createWorkspaces, personErasure as workspaceConfirmations } from '@credalent/workspaces/composition';
@@ -80,6 +81,7 @@ const handlers = () =>
       interviews,
       decisions,
       notifications,
+      support,
       workspaceConfirmations,
       auditNotes,
       candidates,
@@ -351,7 +353,16 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
     expect(await deliver(envelope)).toEqual(['abandon']);
     const firstRound = (await erasedEntries()).map((e) => e.participant);
     expect(firstRound.toSorted()).toEqual(
-      ['assessment', 'audit', 'candidates', 'decisions', 'interviews', 'notifications', 'workspaces'].toSorted(),
+      [
+        'assessment',
+        'audit',
+        'candidates',
+        'decisions',
+        'interviews',
+        'notifications',
+        'support',
+        'workspaces',
+      ].toSorted(),
     );
     const progress = await createWorkspaces(app, audit).withWorkspace({ userId: adminUser }, ws, (ctx) =>
       wired().erasureProgress(ctx, cara),
@@ -381,6 +392,7 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
         'interviews',
         'intake',
         'notifications',
+        'support',
         'workspaces',
       ].toSorted(),
     );
@@ -397,7 +409,7 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       where e.action = 'application.stage_changed' and e.after ->> 'candidateId' = ${cara}`);
     expect([...stageReasons]).toEqual([{ note: null, text: null }]);
     const erased = await outboxOf('PersonErased.v1');
-    expect(erased).toHaveLength(10);
+    expect(erased).toHaveLength(11);
     for (const { payload } of erased)
       expect(Object.keys(payload).toSorted()).toEqual(['participant', 'personId', 'requestId']);
   });

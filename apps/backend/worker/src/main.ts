@@ -210,6 +210,7 @@ const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
 const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
+const { createSupportPurge } = await import('@credalent/support/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
 // ticket adds its schema, its events and their queue (infra/modules/messaging.bicep).
@@ -897,6 +898,11 @@ const purgeTranscripts = systemConsumer(
     now,
   }),
 );
+// Support requests closed for 24 months (AIV-P2-184, ADR-028 point 7), on the same daily pass.
+const purgeSupport = systemConsumer(
+  'purge support requests closed for 24 months: each in its own workspace transaction, under its RLS',
+  createSupportPurge(appDb, createAudit(appDb, now), now),
+);
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
 let purgedAt = 0;
 
@@ -965,6 +971,12 @@ while (!stop.signal.aborted) {
       log.info(await purgeTranscripts(), 'transcripts past retention purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'transcript purge failed');
+    }
+    try {
+      // A count only.
+      log.info(await purgeSupport(), 'closed support requests purged');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
     }
   }
   if (now().getTime() - remindedAt >= REMIND_EVERY_MS) {
