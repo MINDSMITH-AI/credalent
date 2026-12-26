@@ -1,5 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
-import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, type Operator } from '../domain/operators.ts';
+import { activeRole, isActiveOwner, MIN_OWNERS, OperatorError, teamRole, type Operator } from '../domain/operators.ts';
 import { operatorMay, type OperatorAction, type OperatorRole } from '../domain/permissions.ts';
 
 /** The operator table and the platform audit write, in one transaction. */
@@ -39,11 +39,29 @@ export type ChangeOperatorInput = {
 };
 export type RemoveOperatorInput = { actorId: string; operatorId: string };
 
+/**
+ * One person as the team list shows them (AIV-P2-201). `id` is their row's id, or their email while a configured Owner
+ * has not signed in yet. `configured`: named in PLATFORM_OPERATOR_EMAILS, so always an Owner and never changed here.
+ */
+export type TeamMember = Omit<Operator, 'fromConfig'> & { configured: boolean };
+
 // Audit values: the role, paused and the last day only, never the email (AGENTS.md 1.2). A day key holds a day or is left out.
 const values = ({ role, paused, lastDay }: Pick<Operator, 'role' | 'paused' | 'lastDay'>) => ({
   operatorRole: role,
   operatorPaused: paused,
   ...(lastDay !== null && { operatorLastDay: lastDay }),
+});
+
+/** A row as the team list shows it: a configured Owner is an Owner, never paused and with no last day. */
+const member = (row: Omit<Operator, 'fromConfig'>, isConfigured: boolean): TeamMember => ({
+  id: row.id,
+  email: row.email,
+  userId: row.userId,
+  role: isConfigured ? 'owner' : row.role,
+  paused: !isConfigured && row.paused,
+  lastDay: isConfigured ? null : row.lastDay,
+  mfaAt: row.mfaAt,
+  configured: isConfigured,
 });
 
 export function operatorUseCases({ inTransaction, configuredOwners, now }: OperatorPorts) {
@@ -68,8 +86,7 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
   /** The one rule of who holds which role now; the caller has checked that the configured list is not empty. */
   const roleNow = (email: string, row: Operator | null): OperatorRole | null => {
     if (configuredOwners().has(email)) return 'owner';
-    // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
-    return row && !row.fromConfig ? activeRole(row, now()) : null;
+    return row && teamRole(row, configuredOwners(), now());
   };
 
   return {
@@ -89,6 +106,26 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
         const role = roleNow(email, byEmail.get(email) ?? null);
         return role !== null && operatorMay(role, action);
       });
+    },
+
+    /**
+     * Everyone on the team, oldest row first, then the configured Owners who have not signed in yet. A configured
+     * Owner's row shows only while the list names them (ADR-029 point 2); nobody is on the team without a list.
+     */
+    async list(): Promise<TeamMember[]> {
+      const configured = configuredOwners();
+      if (configured.size === 0) return [];
+      const rows = await inTransaction((store) => store.all());
+      const listed = rows.filter((row) => configured.has(row.email) || !row.fromConfig);
+      const seen = new Set(listed.map((row) => row.email));
+      return [
+        ...listed.map((row) => member(row, configured.has(row.email))),
+        ...[...configured]
+          .filter((email) => !seen.has(email))
+          .map((email) =>
+            member({ id: email, email, userId: null, role: 'owner', paused: false, lastDay: null, mfaAt: null }, true),
+          ),
+      ];
     },
 
     async signedIn({ email, userId, mfaAt }: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean> {

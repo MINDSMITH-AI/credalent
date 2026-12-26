@@ -7,7 +7,7 @@ import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { sellablePlans } from '@/features/ops/domain/subscriptions.ts';
 import { nextChange, statusChangeAction } from '@/features/ops/domain/workspaces.ts';
-import { operatorMay } from '@credalent/ops';
+import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
 import {
   getAudit,
@@ -69,7 +69,13 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
         title={workspace.name}
         description={<WorkspaceTags workspace={workspace} />}
         actions={
-          change && <StatusChangeClient workspace={{ id: workspace.id, name: workspace.name }} change={change} />
+          change && (
+            <StatusChangeClient
+              workspace={{ id: workspace.id, name: workspace.name }}
+              change={change}
+              asks={needsSecondPerson(role, statusChangeAction(change))}
+            />
+          )
         }
       />
       <WorkspaceDetail

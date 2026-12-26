@@ -317,6 +317,29 @@ describe('revokeSessions', () => {
   });
 });
 
+// AIV-P2-201: last active is written sparingly, by one guarded update.
+const at = (time: string) =>
+  createIdentity(app, { trustedIssuer: ISSUER, now: () => new Date(`2026-12-26T${time}:00.000Z`) });
+
+describe('markActive', () => {
+  // SAFETY: mutation check: removed the `or(isNull(…), lte(user.lastActiveAt, before))` guard from markActive -> this test failed (10:02 moved the time)
+  it('Scenario: Last active is written sparingly: 10:00 stays through 10:02, and 10:06 moves it', async () => {
+    const rania = await identity.upsertUserFromIdToken(
+      token({ subject: 'rania-active', email: 'rania.k@example.com' }),
+    );
+    const tom = await identity.upsertUserFromIdToken(token({ subject: 'tom-active', email: 'tom.b@example.com' }));
+    expect(await identity.lastActive([rania.id, tom.id])).toEqual(new Map());
+    await at('10:00').markActive(rania.id);
+    await at('10:02').markActive(rania.id);
+    expect(await identity.lastActive([rania.id])).toEqual(new Map([[rania.id, new Date('2026-12-26T10:00:00.000Z')]]));
+    await at('10:06').markActive(rania.id);
+    // Only her own row moved; someone never seen is absent.
+    expect(await identity.lastActive([rania.id, tom.id])).toEqual(
+      new Map([[rania.id, new Date('2026-12-26T10:06:00.000Z')]]),
+    );
+  });
+});
+
 describe('emailExists', () => {
   it('AIV-P1-531: true for a stored address in any case or padding, false for an unknown one', async () => {
     await identity.upsertUserFromIdToken(token({ subject: 'exists-1', email: 'known@example.com' }));

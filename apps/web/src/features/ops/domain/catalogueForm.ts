@@ -370,6 +370,8 @@ export const checkCompetency = (
 
 /** What a record form shows and does: the controller's view model (hooks/useCatalogueFormController.ts). */
 export type RecordFormView<V extends object> = {
+  /** The save only asks a second person (the operator's role may not publish alone): the buttons say so. */
+  asks?: boolean;
   formRef: { current: HTMLFormElement | null };
   values: V;
   /** The fields with an error to show: found on blur or on submit, cleared when the field is edited. */

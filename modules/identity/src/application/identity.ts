@@ -28,7 +28,13 @@ export type IdentityStore = {
   setDisplayName(userId: string, displayName: string): Promise<void>;
   setSessionsValidAfter(userId: string, at: Date): Promise<void>;
   sessionsValidAfter(userId: string): Promise<Date | null>;
+  /** One guarded update, no read first: sets the time only when none is stored or the stored one is `before` or older. */
+  markActive(userId: string, at: Date, before: Date): Promise<void>;
+  lastActive(ids: readonly string[]): Promise<{ id: string; at: Date }[]>;
 };
+
+/** A person's last-active time moves at most this often (AIV-P2-201). */
+export const ACTIVE_EVERY_MS = 5 * 60_000;
 
 export type Ports<Tx> = {
   inTransaction<T>(work: (store: IdentityStore) => Promise<T>): Promise<T>;
@@ -106,6 +112,16 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, 
 
     sessionsValidAfter(userId: string): Promise<Date | null> {
       return inTransaction((store) => store.sessionsValidAfter(userId));
+    },
+
+    markActive(userId: string): Promise<void> {
+      const at = now();
+      return inTransaction((store) => store.markActive(userId, at, new Date(at.getTime() - ACTIVE_EVERY_MS)));
+    },
+
+    async lastActive(ids: readonly string[]): Promise<Map<string, Date>> {
+      const rows = ids.length === 0 ? [] : await inTransaction((store) => store.lastActive(ids));
+      return new Map(rows.map((row) => [row.id, row.at]));
     },
   };
 }

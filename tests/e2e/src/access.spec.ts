@@ -76,6 +76,8 @@ test('Scenario: The refusal page: a Support operator opens Master data by URL', 
   const nav = page.getByRole('navigation', { name: 'Operations' });
   await expect(nav.getByRole('link', { name: 'Workspaces' })).toBeVisible();
   await expect(nav.getByRole('link', { name: /Master data|Scoring quality|Plans/ })).toHaveCount(0);
+  // AIV-P2-201: the team pages too, with no name or email in the response (the refusal page below is the same one).
+  expect((await page.goto('/ops/team'))?.status()).toBe(403);
   expect((await page.goto('/ops/master-data'))?.status()).toBe(403);
   await expect(
     page.getByRole('heading', { level: 1, name: 'Your role on the platform team does not include this page.' }),
