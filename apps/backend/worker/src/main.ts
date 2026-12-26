@@ -118,6 +118,7 @@ const {
   createRepositoryReadHandler,
   createRequestAnsweredHandler,
   readCheckedSinceAsSystem,
+  readRequestAsSystem,
   recordMappingFailureAsSystem,
   createRepositoryRefreshHandler,
   EVIDENCE_QUEUE,
@@ -143,6 +144,9 @@ const {
   createTimesNotDeliveredHandler,
   createScorecardReminderSweep,
   createTranscriptPurgeJob,
+  readDueScorecardsAsSystem,
+  readInterviewAsSystem,
+  readTimeOfferAsSystem,
   isInterviewerAsSystem,
   readInterviewJobAsSystem,
   readSubmittedRecommendationsAsSystem,
@@ -170,11 +174,18 @@ const {
   createAiTokenBudget,
   createWorkspaceDirectory,
   createWorkspaces,
+  recruitersAsSystem,
   settingsAsSystem,
   timeZoneAsSystem,
 } = await import('@credalent/workspaces/composition');
-const { CatalogueEvalRequestedV1, JobCodeReadingOnV1, JobPublishedV1, JobUnpublishedV1, RubricApprovedV1 } =
-  await import('@credalent/jobs');
+const {
+  CatalogueEvalRequestedV1,
+  JobCodeReadingOnV1,
+  JobPublishedV1,
+  JobUnpublishedV1,
+  RubricApprovedV1,
+  RubricSubmittedV1,
+} = await import('@credalent/jobs');
 const {
   CATALOGUE_EVAL_QUEUE,
   createApprovedRubricReads,
@@ -187,8 +198,14 @@ const {
 } = await import('@credalent/jobs/composition');
 const { evaluateCatalogue, runBudget } = await import('@credalent/ai/evals');
 const { EmailNotDeliveredV1, EmailQueuedV1 } = await import('@credalent/notifications');
-const { createEmailHandler, createReminderQueue, NOTIFICATIONS_QUEUE } =
-  await import('@credalent/notifications/composition');
+const {
+  createEmailHandler,
+  createInboxHandlers,
+  createNotificationPurge,
+  createReminderQueue,
+  createScorecardDueSweep,
+  NOTIFICATIONS_QUEUE,
+} = await import('@credalent/notifications/composition');
 const { FileCleanV1, FileRejectedV1 } = await import('@credalent/files');
 const {
   createBlobStore,
@@ -263,7 +280,8 @@ const QUEUES: Record<string, string> = {
   [EvidenceRecordedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   // A person picked a held application (AIV-P2-160): kept reads are queued, and it is mapped or scored.
   [ApplicationReleasedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
-  [EvidenceMappingRequestedV1.type]: EVIDENCE_QUEUE,
+  // Only with mapping: no handler otherwise, so it waits in evidence.outbox rather than dead-letter.
+  ...(mapping && { [EvidenceMappingRequestedV1.type]: EVIDENCE_QUEUE }),
   [EvidenceMappedV1.type]: ASSESSMENT_QUEUE,
   [EvidenceMappingFailedV1.type]: ASSESSMENT_QUEUE,
   [ContradictionResolvedV1.type]: ASSESSMENT_QUEUE,
@@ -315,9 +333,13 @@ const QUEUES: Record<string, string> = {
     [RepositoryRefreshRequestedV1.type]: EVIDENCE_QUEUE,
     [GitHubProfileExpandRequestedV1.type]: EVIDENCE_QUEUE,
   }),
-  // Arrivals queue repository reads (AIV-P1-076) and CV parses (AIV-P1-079), so they are consumed once either is; the
-  // other kind's requests wait in evidence.outbox until its integration is configured.
-  ...((githubApp || fileReading) && { [ApplicationReceivedV1.type]: EVIDENCE_QUEUE }),
+  // Arrivals queue repository reads (AIV-P1-076) and CV parses (AIV-P1-079), which wait in evidence.outbox until their
+  // integration is configured; always consumed, as the recruiters are told of every new CV (AIV-P2-179).
+  [ApplicationReceivedV1.type]: EVIDENCE_QUEUE,
+  // A candidate's sent answers become evidence (AIV-P1-042), and whoever asked is told (AIV-P2-179): always consumed.
+  [EvidenceRequestAnsweredV1.type]: EVIDENCE_QUEUE,
+  // A scoring guide sent to its hiring owner, who is told (AIV-P2-179): the pack summaries' queue, as above.
+  [RubricSubmittedV1.type]: PACK_SUMMARY_QUEUE,
   // CV parsing and document reads (AIV-P1-025, AIV-P1-028): each waits for its file's scan; a clean file runs it, a
   // rejected one ends it.
   ...(fileReading && {
@@ -325,16 +347,13 @@ const QUEUES: Record<string, string> = {
     [DocumentReadRequestedV1.type]: EVIDENCE_QUEUE,
     // Link reads (AIV-P1-077) are switched on with the other evidence reads.
     [LinkReadRequestedV1.type]: EVIDENCE_QUEUE,
-    // A candidate's sent answers become evidence (AIV-P1-042) only where their files and links can be read.
-    [EvidenceRequestAnsweredV1.type]: EVIDENCE_QUEUE,
     [FileCleanV1.type]: EVIDENCE_QUEUE,
     [FileRejectedV1.type]: EVIDENCE_QUEUE,
   }),
   // A sent request's automatic follow-ups (AIV-P1-040): always consumed, as the quiet flag needs no email.
   [EvidenceRequestSentV1.type]: EVIDENCE_QUEUE,
   // shortcut: nothing consumes a request's other outcomes yet, so they are completed on arrival like PersonCreated.v1;
-  // My desk (AIV-P2-017) reads the request's status, and a consumer of its own maps them. Answered.v1 goes to the
-  // evidence queue with file reading on (AIV-P1-042, above), and otherwise waits in evidence.outbox.
+  // My desk (AIV-P2-017) reads the request's status, and a consumer of its own maps them.
   [EvidenceRequestOpenedV1.type]: UNHANDLED_QUEUE,
   [EvidenceRequestQuietV1.type]: UNHANDLED_QUEUE,
 };
@@ -661,16 +680,16 @@ if (model)
 (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
   createReleasedReadsHandler({ now }) as (typeof evidenceHandlers)[number],
 );
-if (githubApp || fileReading)
-  evidenceHandlers.push(
-    createApplicationReceivedHandler({
-      readArrival: readApplicationSourceAsSystem,
-      readPerson: readPersonAsSystem,
-      readFilePurpose: readFilePurposeAsSystem,
-      personHeld: readPersonHeldAsSystem,
-      now,
-    }),
-  );
+evidenceHandlers.push(
+  createApplicationReceivedHandler({
+    readArrival: readApplicationSourceAsSystem,
+    readPerson: readPersonAsSystem,
+    readFilePurpose: readFilePurposeAsSystem,
+    personHeld: readPersonHeldAsSystem,
+    now,
+  }),
+  createRequestAnsweredHandler({ now, readPerson: readPersonAsSystem }),
+);
 if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATION_ID) {
   const github = {
     appId: env.GITHUB_APP_ID,
@@ -738,7 +757,6 @@ if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE
       now,
     }),
     createLinkReadHandler({ now }),
-    createRequestAnsweredHandler({ now, readPerson: readPersonAsSystem }),
   );
 }
 // shortcut: without Document Intelligence, CV parses, document reads and link reads stay pending and their events wait unsent in
@@ -762,6 +780,29 @@ evidenceHandlers.push(
   createTimesNotDeliveredHandler({ event: EmailNotDeliveredV1, now }) as (typeof evidenceHandlers)[number],
 );
 CONSUMERS[EVIDENCE_QUEUE] = evidenceHandlers;
+// What happened, told to the people it concerns (AIV-P2-179): each a second handler on its event's own queue. After
+// the handlers that record a bounce, so a member never reads the row before the desk's own task exists.
+const inboxReads = {
+  recruiters: recruitersAsSystem,
+  canSee: canSeeJobAsSystem,
+  job: readJobAsSystem,
+  request: readRequestAsSystem,
+  arrival: readApplicationSourceAsSystem,
+  interview: readInterviewAsSystem,
+  timeOffer: readTimeOfferAsSystem,
+};
+for (const told of createInboxHandlers({
+  events: {
+    requestAnswered: EvidenceRequestAnsweredV1,
+    rubricSubmitted: RubricSubmittedV1,
+    rubricApproved: RubricApprovedV1,
+    applicationReceived: ApplicationReceivedV1,
+    interviewScheduled: InterviewScheduledV1,
+  },
+  reads: inboxReads,
+  now,
+}))
+  (CONSUMERS[QUEUES[told.event.type] ?? EVIDENCE_QUEUE] ??= []).push(told as (typeof evidenceHandlers)[number]);
 // A CV intake channel's arrival (AIV-P2-167) is filed once its file is clean, or listed for a person when refused. The
 // same modules as the web app, as the system's channel actor; candidates with the merge wiring, so a returning archived
 // person is restored and audited.
@@ -935,6 +976,28 @@ const remindScorecards = systemConsumer(
   }),
 );
 
+// "A scorecard is due" (AIV-P2-179), on the same pass: the notification, which needs no email.
+const tellScorecardsDue = systemConsumer(
+  'tell interviewers a scorecard is due: every active workspace in its own transaction, under its RLS',
+  createScorecardDueSweep({
+    db: appDb,
+    reads: inboxReads,
+    due: readDueScorecardsAsSystem,
+    workspaceIds: async () =>
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+    now,
+  }),
+);
+// Notifications are kept 90 days after their last change (ADR-028 point 7), on the transcripts' daily pass.
+const purgeNotifications = systemConsumer(
+  'purge notifications past retention: every workspace in its own transaction, under its RLS',
+  createNotificationPurge({
+    db: appDb,
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    now,
+  }),
+);
+
 // After a release changes the mapping method (AIV-P1-744): on start, and again on the 10-minute pass only while a
 // workspace's sweep failed. A sweep queues only the pairs never requested under this method.
 const remap =
@@ -966,6 +1029,11 @@ while (!stop.signal.aborted) {
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'transcript purge failed');
     }
+    try {
+      log.info(await purgeNotifications(), 'notifications past retention purged');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'notification purge failed');
+    }
   }
   if (now().getTime() - remindedAt >= REMIND_EVERY_MS) {
     remindedAt = now().getTime();
@@ -996,6 +1064,12 @@ while (!stop.signal.aborted) {
       log.info(await remindScorecards(), 'scorecard reminders swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard reminder sweep failed');
+    }
+    try {
+      // Counts only (AGENTS.md 1.2).
+      log.info(await tellScorecardsDue(), 'scorecard due notifications swept');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'scorecard due sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).

@@ -37,6 +37,7 @@ import {
   endTrialAsSystem,
   readClients,
   readCreator,
+  readRecruiters,
   readSettings,
   readStatus,
   readSummary,
@@ -209,6 +210,9 @@ export const recruitsAsSystem = async (tx: Tx, workspaceId: string, userId: stri
   const { role } = await readAccess(tx, workspaceId, userId);
   return role !== null && !JOB_SCOPED_ROLES.includes(role);
 };
+
+/** The workspace's active admins and recruiters as the system reads them: who is told what happened (AIV-P2-179). */
+export const recruitersAsSystem = readRecruiters;
 
 /** The workspace's clients as the system reads them in its scoped transaction: the listing backfill's name guard (AIV-P1-668). */
 export const clientsAsSystem = readClients;

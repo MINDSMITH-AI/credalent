@@ -840,6 +840,35 @@ export const readInterviewJobAsSystem = async (tx: Tx, workspaceId: string, inte
   (await interviewStore(tx).find(workspaceId, interviewId))?.jobId ?? null;
 
 /**
+ * One interview's job, person and interviewer as the system reads them, or null: who is told it was booked
+ * (AIV-P2-179). Not authorised itself.
+ */
+export const readInterviewAsSystem = async (tx: Tx, workspaceId: string, interviewId: string) => {
+  const found = await interviewStore(tx).find(workspaceId, interviewId);
+  return found && { jobId: found.jobId, candidateId: found.candidateId, interviewerUserId: found.interviewerUserId };
+};
+
+/** The offer of times with this id (an `interview-times` email's cause), with its job and person, or null (AIV-P2-179). */
+export async function readTimeOfferAsSystem(tx: Tx, workspaceId: string, offerId: string) {
+  const offer = (await offerStore(tx).list(workspaceId)).find((o) => o.id === offerId);
+  const found = offer && (await interviewStore(tx).find(workspaceId, offer.interviewId));
+  return found ? { jobId: found.jobId, candidateId: found.candidateId, offeredBy: offer.offeredBy } : null;
+}
+
+/**
+ * The interviews whose time passed between `from` and `to` with no scorecard: who to tell one is due (AIV-P2-179, the
+ * worker's sweep). Not authorised itself.
+ */
+export async function readDueScorecardsAsSystem(tx: Tx, workspaceId: string, from: Date, to: Date) {
+  const open = await interviewStore(tx).list(workspaceId, ['scheduled', 'in_progress', 'scorecard_due']);
+  return open.flatMap(({ id, jobId, candidateId, interviewerUserId, scheduledAt }) =>
+    scheduledAt && scheduledAt > from && scheduledAt <= to
+      ? [{ interviewId: id, jobId, candidateId, interviewerUserId, scheduledAt }]
+      : [],
+  );
+}
+
+/**
  * Whether the interview's interviewer is `userId` (the job's hiring owner, for the insights read model's hiring manager
  * hours, AIV-P2-026), as the system reads it. Not authorised itself.
  */
