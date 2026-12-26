@@ -17,6 +17,9 @@ export const FORBIDDEN_MODULE_IMPORTS: Record<string, string[]> = {
   decisions: ['billing', 'portfolio', 'ops'],
   // The assistant reads rankings and proposes stage moves (AIV-P2-028): what a candidate pays for never reaches it.
   assistant: ['billing', 'portfolio', 'ops'],
+  // What a recruiter reads about candidates (AIV-P4-002): the People list, which the talent pool grows from, and the value page.
+  candidates: ['billing', 'portfolio', 'ops'],
+  insights: ['billing', 'portfolio', 'ops'],
 };
 
 /**
@@ -27,10 +30,8 @@ export const NOT_RANKING_MODULES = [
   'audit',
   'billing',
   'candidate-accounts',
-  'candidates',
   'files',
   'identity',
-  'insights',
   'notifications',
   'ops',
   'support',
@@ -47,7 +48,7 @@ const BILLING_TABLE =
 // flagged: rename it, or narrow this pattern. Words these modules use for other things are not banned: "quotable",
 // Azure's `insufficient_quota` error, an interview plan's `planId`, a `liveJobs` list.
 const PAID_VALUE =
-  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded)\b/;
+  /[Ee]ntitlement|(?<![Ii]nsufficient_?)[Qq]uota(?!tion|ble)|\b(?:FeatureKey|PlanFeatures|PlanFields|SubscriptionExtras|membersIncluded|PlusFeature|(?:is|has|on)Plus)\b/;
 // The words left out of PAID_VALUE (a module's own `planId` or `liveJobs` list is fine) may still never be a numeric
 // parameter: that is a plan or limit value handed to a function (ADR-023 point 7). `limit` alone is paging.
 // shortcut: a parameter, or a property of its inline type, annotated with `number`; `planId` (an id, as an interview
@@ -91,6 +92,12 @@ const RECRUITER_SESSION =
 const CANDIDATE_DATA = /^@credalent\/candidate-accounts(?:\/|$)|(?:^@|[/\\]src)[/\\]server[/\\]candidate[^/\\.]*/;
 const CANDIDATE_DATA_READERS =
   /[/\\]src[/\\](?:app[/\\]\(candidate(?:-auth)?\)[/\\]|features[/\\]candidate-[^/\\]+[/\\]|server[/\\]candidate[^/\\]*$|app[/\\]api[/\\]candidate-auth[/\\]|proxy\.ts$|instrumentation\.ts$)/;
+// AIV-P4-002: outside billing, one file reads a candidate's Free or Plus, on the candidate's own session: no other names
+// the contract or queries the table. The rule above keeps recruiter code from importing that file.
+// shortcut: a text check; a table name built from parts slips past, where row-level security still returns no row.
+const CANDIDATE_PLAN =
+  /\b(?:createBilling|BillingContract)\b|\bbilling"?\."?subscription\b|pgSchema\(\s*['"]billing['"]/;
+const CANDIDATE_PLAN_READER = /[/\\]src[/\\]server[/\\]candidateBilling\.ts$/;
 // AIV-P3-002: the public API reaches the jobs contract and the public reads, nothing else of the app or the modules.
 const PUBLIC_API = /[/\\]src[/\\]app[/\\]api[/\\]public[/\\]/;
 const PUBLIC_API_ALLOWED = new Set([
@@ -285,6 +292,40 @@ function unitOf(root: string, path: string): string | undefined {
   return top && name && ['apps', 'modules', 'packages'].includes(top) ? `${top}/${name}` : undefined;
 }
 
+/** For each module and package, the units its code imports, each with the first file that does (AIV-P4-002). */
+function importGraph(root: string): Map<string, Map<string, string>> {
+  const graph = new Map<string, Map<string, string>>();
+  for (const top of ['modules', 'packages']) {
+    for (const name of dirsIn(join(root, top))) {
+      const targets = new Map<string, string>();
+      for (const file of walk(join(root, top, name))) {
+        if (!SOURCE.test(file) || /\.test\.tsx?$/.test(file)) continue;
+        for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+          const target = /^@credalent\/([^/]+)/.exec(match[1] ?? match[2] ?? match[3] ?? '')?.[1];
+          if (target && target !== name && !targets.has(target)) targets.set(target, relative(root, file));
+        }
+      }
+      graph.set(name, targets);
+    }
+  }
+  return graph;
+}
+
+/** The shortest import chain from `from` to `to` through at least one other unit, or undefined. */
+function chainThrough(graph: Map<string, Map<string, string>>, from: string, to: string): string[] | undefined {
+  const seen = new Set([from, to]);
+  const queue = [[from]];
+  for (const chain of queue) {
+    for (const next of graph.get(chain.at(-1) ?? '')?.keys() ?? []) {
+      if (next === to && chain.length > 1) return [...chain, to];
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push([...chain, next]);
+    }
+  }
+  return undefined;
+}
+
 export function findViolations(root: string): Violation[] {
   const modules = new Set(dirsIn(join(root, 'modules')));
   const apps = [
@@ -298,6 +339,20 @@ export function findViolations(root: string): Violation[] {
     }),
   );
   const violations: Violation[] = [];
+
+  // AIV-P4-002: through another module or package is as good as directly; the direct import is reported with its file below.
+  const graph = importGraph(root);
+  for (const [name, forbidden] of Object.entries(FORBIDDEN_MODULE_IMPORTS)) {
+    for (const target of forbidden) {
+      const chain = chainThrough(graph, name, target);
+      if (chain)
+        violations.push({
+          rule: 'paying-never-changes-ranking',
+          file: graph.get(name)?.get(chain[1] ?? '') ?? '',
+          detail: `${chain.join(' -> ')}: ${name} may not reach ${target} through another package (AGENTS.md 1.8)`,
+        });
+    }
+  }
 
   for (const top of ['apps', 'modules', 'packages']) {
     for (const file of walk(join(root, top))) {
@@ -338,6 +393,19 @@ export function findViolations(root: string): Violation[] {
             detail: `${name} may not take an entitlement, plan or quota value (AGENTS.md 1.8, ADR-023 point 7)`,
           });
       }
+      if (
+        unit !== 'modules/billing' &&
+        RANKING_SOURCE.test(file) &&
+        !CANDIDATE_PLAN_READER.test(file) &&
+        !/\.test\.tsx?$/.test(file) &&
+        CANDIDATE_PLAN.test(readFileSync(file, 'utf8'))
+      )
+        violations.push({
+          rule: 'candidate-plan-candidate-only',
+          file: rel,
+          detail:
+            "outside billing, a candidate's plan is read only by server/candidateBilling.ts, never by recruiter code or the worker (AGENTS.md 1.8)",
+        });
       if (!SOURCE.test(file)) continue;
 
       if (kind === 'apps' && OPS_AREA.test(file) && !/\.test\.tsx?$/.test(file)) {
