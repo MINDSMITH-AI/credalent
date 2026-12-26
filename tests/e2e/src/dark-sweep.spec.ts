@@ -32,6 +32,8 @@ const routes: Entry[] = [
   at('/candidates/sign-in', 'public', '/candidates/sign-in'),
   at('/app', 'recruiter', '/app'),
   at('/app/account', 'recruiter', '/app/account'),
+  // The page with a change to confirm is read in both themes in mcp-journey.spec.ts, which can prepare one.
+  at('/app/connector/confirm/[confirmationId]', 'recruiter', `/app/connector/confirm/${NONE}`),
   at('/app/jobs', 'recruiter', '/app/jobs'),
   at('/app/jobs/new', 'recruiter', '/app/jobs/new'),
   at('/app/jobs/[jobId]/rubric', 'recruiter', (i) => `/app/jobs/${i.jobId}/rubric`),

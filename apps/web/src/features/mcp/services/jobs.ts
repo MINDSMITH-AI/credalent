@@ -142,6 +142,7 @@ export const createJobDraft = mcpWriteTool(
     name: 'create_job_draft',
     input: createJobDraftInput,
     output: createJobDraftOutput,
+    confirmedBy: 'model',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     previewAudit: noAudit('The preview returns only what the recruiter typed; the confirm is audited job.created.'),
   },

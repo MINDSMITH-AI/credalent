@@ -1,0 +1,1 @@
+ALTER TABLE "workspaces"."connector_confirmations" ADD COLUMN "input" jsonb;
