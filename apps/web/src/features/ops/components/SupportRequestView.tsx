@@ -53,9 +53,22 @@ type Props = {
   notice: TakeNotice;
   onTake: (requestId: string) => void;
   onAssign: (target: AssignTarget) => void;
+  /** "Support access" for the request's workspace (AIV-P5-060), composed by the page. */
+  access?: ReactNode;
 };
 
-export function SupportRequestView({ request, answers, reply, group, solve, taking, notice, onTake, onAssign }: Props) {
+export function SupportRequestView({
+  request,
+  answers,
+  reply,
+  group,
+  solve,
+  taking,
+  notice,
+  onTake,
+  onAssign,
+  access,
+}: Props) {
   const t = useTranslations('ops.support');
   const tr = useTranslations('ops.support.request');
   const timeLeft = useTimeLeft();
@@ -172,6 +185,7 @@ export function SupportRequestView({ request, answers, reply, group, solve, taki
         <div className="flex flex-col gap-5">
           <Sent request={request} />
           {request.facts && <Facts facts={request.facts} />}
+          {access}
           <ProblemCard request={request} view={group} />
         </div>
       </div>

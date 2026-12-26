@@ -131,6 +131,7 @@ const ALLOWED = [
   'credalent.evidence.remap_workspaces',
   'credalent.evidence.remap_requested',
   'credalent.evidence.remap_failed',
+  'credalent.support_access.failed',
   // CVs attached in ChatGPT that were stored but never linked (AIV-P1-232): a count, never a file name.
   'credalent.mcp.left_out',
   // Why a sign-in failed: the cause's class name and code (AIV-P0-930). Trusted only because apps/web auth.ts
@@ -233,6 +234,7 @@ export const LISTED = {
     'listing-moderated',
     'needs-you',
     'question-answered',
+    'support-access-request',
     'job-invitation',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it

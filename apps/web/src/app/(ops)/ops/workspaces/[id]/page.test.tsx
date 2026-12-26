@@ -1,4 +1,4 @@
-import type { OperatorRole } from '@credalent/ops';
+import { operatorMay, type OperatorRole } from '@credalent/ops';
 import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WorkspacePage from './page.tsx';
@@ -11,6 +11,7 @@ const getWorkspaceFacts = vi.fn(async (id: string) =>
   id === GULF ? { id: GULF, name: 'Gulf Talent Partners', status: 'active', ai: null } : null,
 );
 const recordPlatform = vi.fn(async (_entry: unknown) => undefined);
+const supportAccessPanel = vi.fn(async (id: string) => ({ workspaceId: id }));
 
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
@@ -18,6 +19,7 @@ vi.mock('@/server/operator', () => ({
   getAudit: () => ({ recordPlatform }),
   listOperatorActions: async () => [],
   getWorkspaceSubscription: async () => null,
+  supportAccessPanel: (id: string) => supportAccessPanel(id),
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -59,10 +61,12 @@ describe('the workspace detail page (server)', () => {
     ['view_only', false, false],
   ] as const)('%s: "Suspend" offered %s, the AI limit form %s', async (role, suspend, limit) => {
     operator.mockResolvedValue({ userId: PIA, role });
-    type Node = ReactElement<{ actions?: unknown; children?: ReactElement<{ canChange: boolean }> }>;
+    type Node = ReactElement<{ actions?: unknown; children?: [ReactElement<{ canChange: boolean }>, unknown] }>;
     const [header, detail] = ((await open(GULF)) as ReactElement<{ children: [Node, Node] }>).props.children;
     expect(Boolean(header.props.actions)).toBe(suspend);
-    expect(detail.props.children?.props.canChange).toBe(limit);
+    expect(detail.props.children?.[0].props.canChange).toBe(limit);
+    // Support access is offered to, and read for, only a role that may look inside (AIV-P5-060).
+    expect(supportAccessPanel.mock.calls.length).toBe(operatorMay(role, 'workspace.look_inside') ? 1 : 0);
   });
 
   // SAFETY: mutation check: removed `await platformOperator()` from the detail page -> this test failed (facts read)

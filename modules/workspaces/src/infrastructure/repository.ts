@@ -1,6 +1,7 @@
 import type { AuditContract } from '@credalent/audit';
 import { DbQueryError, type Tx } from '@credalent/db/client';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import type { SupportAccessStore } from '../application/supportAccess.ts';
 import type { WorkspaceStore } from '../application/workspaces.ts';
 import {
   AI_DAILY_TOKEN_BUDGET,
@@ -23,6 +24,7 @@ import {
   jobGrant,
   member,
   settings,
+  supportAccess,
   workspace,
 } from './schema.ts';
 
@@ -525,6 +527,49 @@ export async function readAccess(tx: Tx, workspaceId: string, userId: string) {
     .from(jobGrant)
     .where(and(eq(jobGrant.workspaceId, workspaceId), eq(jobGrant.userId, userId)));
   return { role: found?.role ?? null, grants };
+}
+
+const accessOf = (workspaceId: string) => eq(supportAccess.workspaceId, workspaceId);
+
+/** Support access over a workspace-scoped transaction: the filter here, row-level security behind it. */
+export function supportAccessStore(tx: Tx): SupportAccessStore {
+  return {
+    insert: async (access) => void (await tx.insert(supportAccess).values(access)),
+    async latest(workspaceId) {
+      const [row] = await tx
+        .select()
+        .from(supportAccess)
+        .where(accessOf(workspaceId))
+        .orderBy(desc(supportAccess.requestedAt), desc(supportAccess.id))
+        .limit(1);
+      return row ?? null;
+    },
+    async find(workspaceId, id) {
+      const [row] = await tx
+        .select()
+        .from(supportAccess)
+        .where(and(accessOf(workspaceId), eq(supportAccess.id, id)));
+      return row ?? null;
+    },
+    async move(access, from, change) {
+      const rows = await tx
+        .update(supportAccess)
+        .set(change)
+        .where(and(accessOf(access.workspaceId), eq(supportAccess.id, access.id), eq(supportAccess.status, from)))
+        .returning({ id: supportAccess.id });
+      return rows.length > 0;
+    },
+  };
+}
+
+/** The workspace's active admins, over its scoped transaction. */
+export async function readAdmins(tx: Tx, workspaceId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ userId: member.userId })
+    .from(member)
+    .where(and(inWorkspace(workspaceId), eq(member.status, 'active'), eq(member.role, 'admin')))
+    .orderBy(asc(member.createdAt), asc(member.userId));
+  return rows.map((r) => r.userId);
 }
 
 /** The workspace's active admins and recruiters, over its scoped transaction. */

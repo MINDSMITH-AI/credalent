@@ -103,6 +103,13 @@ const supportConsole = vi.hoisted(() => ({
   fixProblem: vi.fn(),
 }));
 vi.mock('@credalent/support/composition', () => ({ createSupportConsole: () => supportConsole }));
+// AIV-P5-060: support access, behind its contract.
+const supportAccess = vi.hoisted(() => ({
+  askAccess: vi.fn(),
+  takeBackAccess: vi.fn(),
+  currentAccess: vi.fn(async () => ({ access: null, adminUserIds: [] })),
+}));
+vi.mock('./supportAccess', () => ({ getSupportAccess: () => ({ console: supportAccess }) }));
 const findUsersByEmails = vi.fn(async (emails: string[]) =>
   Object.values(users).filter((u) => emails.includes(u.email)),
 );
@@ -404,6 +411,10 @@ describe('each operator role reaches only its own part of the console', () => {
     ['supportSavedAnswers', 'support.answer', () => m.supportSavedAnswers()],
     ['saveSupportAnswer', 'support.answer', () => m.saveSupportAnswer(any)],
     ['removeSupportAnswer', 'support.answer', () => m.removeSupportAnswer(DEMO)],
+    ['supportAccessPanel', 'workspace.look_inside', () => m.supportAccessPanel(DEMO)],
+    ['askSupportAccess', 'workspace.look_inside', () => m.askSupportAccess(DEMO, 'r')],
+    ['askSupportAccessFromRequest', 'workspace.look_inside', () => m.askSupportAccessFromRequest(DEMO, 'r')],
+    ['takeBackSupportAccess', 'workspace.look_inside', () => m.takeBackSupportAccess(DEMO)],
     ['supportProblem', 'support.answer', () => m.supportProblem(DEMO)],
     ['openSupportProblem', 'support.answer', () => m.openSupportProblem(any)],
     ['groupSupportRequest', 'support.answer', () => m.groupSupportRequest(DEMO, DEMO)],

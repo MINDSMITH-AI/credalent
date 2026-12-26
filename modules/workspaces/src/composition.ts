@@ -12,6 +12,7 @@ import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
 import { trialEnded } from './domain/trial.ts';
+import { supportAccessUseCases, type SupportAccessHooks } from './application/supportAccess.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
 import { workspacesUseCases } from './application/workspaces.ts';
@@ -36,11 +37,13 @@ import {
   readAccess,
   endTrialAsSystem,
   readClients,
+  readAdmins,
   readCreator,
   readRecruiters,
   readSettings,
   readStatus,
   readSummary,
+  supportAccessStore,
   workspaceStore,
 } from './infrastructure/repository.ts';
 
@@ -95,6 +98,69 @@ export function createWorkspaces(
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
     ...statusUseCases({ inWorkspace, now }),
+  };
+}
+
+export type SupportAccessContract = ReturnType<typeof supportAccessUseCases>;
+
+/**
+ * Time-limited support access (AIV-P5-060, ADR-030): the console's steps (the caller checks the operator policy), the
+ * admin's and every member's reads and steps on the request context, and `activeSupportGrant` for what reads the
+ * workspace during a grant. `hooks` tell the admins, in the step's own transaction.
+ */
+export function createSupportAccess(
+  db: Db,
+  audit: AuditContract,
+  ports: {
+    isOperator(userId: string): Promise<boolean>;
+    hooks?: SupportAccessHooks;
+    now?: () => Date;
+  },
+) {
+  const context = createWorkspaces(db, audit, ports.now);
+  return supportAccessUseCases({
+    inWorkspace: (workspaceId, work) =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        const found = await workspaceStore(tx, audit).findWorkspace(workspaceId);
+        return work(
+          {
+            store: supportAccessStore(tx),
+            status: found?.status ?? null,
+            adminIds: () => readAdmins(tx, workspaceId),
+          },
+          tx,
+        );
+      }),
+    storeFor: supportAccessStore,
+    audit,
+    authorize: (ctx, action) => context.authorize(ctx, action),
+    isOperator: ports.isOperator,
+    hooks: ports.hooks ?? {},
+    newId,
+    now: ports.now ?? (() => new Date()),
+  });
+}
+
+/**
+ * The worker's pass (AIV-P5-060): every workspace in its own transaction, so a lapsed request or an ended grant is
+ * audited when nobody is looking. How many workspaces failed.
+ */
+export function createSupportAccessSweep(config: {
+  db: Db;
+  audit: AuditContract;
+  workspaceIds(): Promise<string[]>;
+  closed: NonNullable<SupportAccessHooks['closed']>;
+  now?: () => Date;
+}) {
+  const access = createSupportAccess(config.db, config.audit, {
+    isOperator: async () => false,
+    hooks: { closed: config.closed },
+    ...(config.now && { now: config.now }),
+  });
+  return async () => {
+    let failed = 0;
+    for (const workspaceId of await config.workspaceIds()) await access.sweep(workspaceId).catch(() => failed++);
+    return { failed };
   };
 }
 

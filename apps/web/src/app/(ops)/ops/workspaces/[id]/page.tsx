@@ -15,9 +15,11 @@ import {
   getWorkspaceSubscription,
   listOperatorActions,
   platformOperator,
+  supportAccessPanel,
 } from '@/server/operator';
 import { AccountActionsClient } from './AccountActionsClient.tsx';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
+import { SupportAccessClient } from './SupportAccessClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
 
 export async function generateMetadata({ params }: PageProps<'/ops/workspaces/[id]'>): Promise<Metadata> {
@@ -43,7 +45,9 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
   // Only what the role may do is offered (AIV-P2-199); the server refuses the rest whatever the page shows.
   const next = nextChange(workspace.status);
   const change = next && operatorMay(role, statusChangeAction(next)) ? next : null;
-  const [t, history, account] = await Promise.all([
+  const [access, t, history, account] = await Promise.all([
+    // Only an operator whose role may ask sees it (ADR-029 point 6).
+    operatorMay(role, 'workspace.look_inside') ? supportAccessPanel(workspace.id) : null,
     getTranslations(defaultLocale, defaultTimeZone),
     listOperatorActions(workspace.id),
     getWorkspaceSubscription(workspace.id),
@@ -94,6 +98,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
         }
       >
         <AiBudgetClient workspaceId={workspace.id} ai={workspace.ai} canChange={operatorMay(role, 'ai_limit.change')} />
+        {access && <SupportAccessClient panel={access} primary={!change} />}
       </WorkspaceDetail>
     </>
   );

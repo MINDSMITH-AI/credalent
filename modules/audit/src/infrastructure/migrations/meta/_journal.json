@@ -778,6 +778,13 @@
       "when": 1798282359291,
       "tag": "0110_dark_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798284793367,
+      "tag": "0111_rich_jack_power",
+      "breakpoints": true
     }
   ]
 }

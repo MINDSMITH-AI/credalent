@@ -277,6 +277,16 @@ export const ACTIONS = [
   'support.request_grouped',
   'support.problem_opened',
   'support.problem_fixed',
+  // AIV-P5-060 (ADR-030): support access. An operator asks and may take it back, an admin answers or ends it
+  // (`ended` is the admin's, `withdrawn` the operator's), and the
+  // clock lapses a request or ends a grant; the subject is the workspace and the operator's reason is the note.
+  'support_access.requested',
+  'support_access.approved',
+  'support_access.refused',
+  'support_access.ended',
+  'support_access.withdrawn',
+  'support_access.lapsed',
+  'support_access.expired',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -386,6 +396,14 @@ export const PLATFORM_ACTIONS = [
   'operator.added',
   'operator.changed',
   'operator.removed',
+  // AIV-P5-060: every step of support access; the actor is who took it (for the clock's, the operator who asked).
+  'support_access.requested',
+  'support_access.approved',
+  'support_access.refused',
+  'support_access.ended',
+  'support_access.withdrawn',
+  'support_access.lapsed',
+  'support_access.expired',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

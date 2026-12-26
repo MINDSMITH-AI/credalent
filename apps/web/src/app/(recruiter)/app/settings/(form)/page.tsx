@@ -23,6 +23,7 @@
 //   is drawn until the tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
+import Link from 'next/link';
 import { featureState } from '@/server/features';
 import { personLabel } from '@credalent/identity';
 import { defaultLocale, defaultTimeZone, formatDate, getTranslations } from '@credalent/i18n';
@@ -213,6 +214,11 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
             {t('settings.areas.data.region')}
           </Chip>
           <p className="text-meta text-text-2">{t('settings.areas.data.body')}</p>
+          {canEdit && (
+            <Link href="/app/settings/support-access" className="text-body font-bold text-action underline">
+              {t('settings.supportAccess.title')}
+            </Link>
+          )}
         </div>
       ),
     },

@@ -84,6 +84,7 @@ const renderShell = ({
   capabilities = member.capabilities,
   secondFactorMissing = false,
   trialEnded = false,
+  supportAccess = null as { until: Date; manage: boolean } | null,
 } = {}) =>
   render(
     <RecruiterShell
@@ -96,6 +97,7 @@ const renderShell = ({
       counts={{ inbox: 20, interviews: 5 }}
       clients={clients}
       workspaces={workspaces}
+      supportAccess={supportAccess}
     >
       <p>Page body</p>
     </RecruiterShell>,
@@ -494,5 +496,22 @@ describe('Recruiter app shell', () => {
     await userEvent.keyboard('{Enter}');
     expect(switchWorkspace).toHaveBeenCalledWith('gulf');
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  // AIV-P5-060: every member is told while support is allowed in; only an admin gets the way to stop it.
+  it('Scenario: The support access banner says until when, and that nothing can be opened yet', () => {
+    const until = new Date('2026-11-22T05:20:00Z');
+    renderShell({ supportAccess: { until, manage: true } });
+    expect(document.querySelector('#content')?.textContent).toMatch(
+      /until 22 November 2026 09:20 Gulf time\. Support cannot open anything yet\./,
+    );
+    expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/app/settings/support-access');
+    cleanup();
+    renderShell({ supportAccess: { until, manage: false } });
+    expect(document.querySelector('#content')?.textContent).toContain('Support cannot open anything yet.');
+    expect(screen.queryByRole('link', { name: 'Manage' })).toBeNull();
+    cleanup();
+    renderShell();
+    expect(document.querySelector('#content')?.textContent).not.toContain('Support cannot open');
   });
 });

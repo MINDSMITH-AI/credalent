@@ -144,7 +144,9 @@ export type OperatorActionRow = {
     | 'ai_budget.changed'
     | 'workspace.plan_changed'
     | 'workspace.trial_extended'
-    | 'subscription.ended';
+    | 'subscription.ended'
+    | 'support_access.requested'
+    | 'support_access.withdrawn';
   occurredAt: Date;
   reason: string | null;
 };

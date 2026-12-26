@@ -853,6 +853,23 @@ export const storeNotification = async (
   await addNotification(notificationStore(ctx.tx), ctx.workspaceId, input);
 };
 
+/** What a "Needs you" row asked for is no longer open (support access answered or lapsed): closed for every member. */
+export const closeNotifications = async (
+  ctx: { tx: Tx; workspaceId: string },
+  { subject, refId, at }: { subject: NotificationSubject; refId: string; at: Date },
+): Promise<void> =>
+  void (await ctx.tx
+    .update(notification)
+    .set({ closedAt: at })
+    .where(
+      and(
+        eq(notification.workspaceId, ctx.workspaceId),
+        eq(notification.subject, subject),
+        eq(notification.refId, refId),
+        isNull(notification.closedAt),
+      ),
+    ));
+
 /** The member opened what their own "Needs you" row points at (a support reply), so it no longer waits. */
 export const settleRead = async (
   ctx: { tx: Tx; workspaceId: string; userId: string },

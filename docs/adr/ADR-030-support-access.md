@@ -19,7 +19,7 @@ The console draws a "Support access" panel. ADR-012 gave an operator no membersh
 
 ## Decision
 
-1. **Who asks.** An operator whose role may "Ask to look inside a workspace" ([ADR-029](ADR-029-team-model.md) point 6: Owner and Support), under `platformOperator('workspace.look_inside')`, with a required reason of up to 500 characters that the workspace admin sees. It starts from the workspace's console page or from a support request. One request or grant per workspace is open at a time; the operator can take a waiting request back.
+1. **Who asks.** An operator whose role may "Ask to look inside a workspace" ([ADR-029](ADR-029-team-model.md) point 6: Owner and Support), under `platformOperator('workspace.look_inside')`, with a required reason of up to 500 characters that the workspace admin sees. It starts from the workspace's console page or from a support request. One request or grant per workspace is open at a time; the operator who asked, and only they, can take it back, while it waits or while it is allowed.
 2. **Who approves.** A workspace admin with a second factor proven at most 12 hours ago (ADR-012 point 10) approves or refuses, after a preview. Never an operator, neither the one who asked nor any other, also when they are an admin of that workspace. An unanswered request lapses after 24 hours.
 3. **What an operator can read** during a grant, through named read-only contract methods, one per row. Nothing else.
 

@@ -76,9 +76,11 @@ import {
   createAiBudgetConsole,
   createWorkspaceDirectory,
 } from '@credalent/workspaces/composition';
+import { SupportAccessError } from '@credalent/workspaces';
 import { SupportError, type SupportConsole, type SupportRequest } from '@credalent/support';
 import { createSupportConsole } from '@credalent/support/composition';
 import { storeNotification } from '@credalent/notifications/composition';
+import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
   type CustomerRequest,
@@ -105,6 +107,7 @@ import { getJobs } from './jobs';
 import { getNotifications, outboundOn } from './notifications';
 import { getOperatorTeam } from './operatorTeam';
 import { supportAnswerEmail } from './supportAnswerEmail';
+import { getSupportAccess } from './supportAccess';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
 import { createConsoleSubscriptions } from './subscriptions';
@@ -262,13 +265,17 @@ type OperatorActionName =
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
   | 'workspace.trial_extended'
-  | 'subscription.ended';
+  | 'subscription.ended'
+  | 'support_access.requested'
+  | 'support_access.withdrawn';
 const OPERATOR_ACTIONS: readonly string[] = [
   ...Object.values(STATUS_CHANGES).map((c) => c.action),
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
   'subscription.ended',
+  'support_access.requested',
+  'support_access.withdrawn',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
 const PRICED_ACTION = /^workspace\.(?:plan_changed|trial_extended)$|^subscription\./;
@@ -918,12 +925,16 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   const { role } = await platformOperator('audit.read');
   // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
   const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
+  // A company's admin answers and ends support access (AIV-P5-060): their name is for the roles that may see a
+  // company's people (ADR-029 point 7). Everyone else reads who did what from the action.
+  const customerStep = (entry: PlatformEntry) =>
+    !operatorMay(role, 'company.people') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;
     for (let page = 0; page < OPERATOR_SCAN_PAGES; page++) {
       const result = await getAudit().listPlatformEntries(cursor ? { cursor } : {});
-      for (const entry of result.entries) ids.add(entry.actorId);
+      for (const entry of result.entries) if (!customerStep(entry)) ids.add(entry.actorId);
       cursor = result.nextCursor;
       if (!cursor) break;
     }
@@ -931,7 +942,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   };
   const [page, actorIds] = await Promise.all([getAudit().listPlatformEntries(query), scanOperators()]);
   if (query.actorId) actorIds.add(query.actorId);
-  for (const entry of page.entries) actorIds.add(entry.actorId);
+  for (const entry of page.entries) if (!customerStep(entry)) actorIds.add(entry.actorId);
   const names = new Map(
     await Promise.all(
       [...actorIds].map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
@@ -940,7 +951,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   return {
     rows: page.entries.map((entry) => ({
       ...entry,
-      operatorName: names.get(entry.actorId) ?? null,
+      operatorName: customerStep(entry) ? null : (names.get(entry.actorId) ?? null),
       ...(withhold && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
     })),
     nextCursor: page.nextCursor,
@@ -1093,7 +1104,7 @@ export async function supportOpenCount(): Promise<number | null> {
 
 /** One request with its conversation (notes too) and its workspace's counts; null when there is none. */
 export async function supportRequest(requestId: string): Promise<SupportDetail | null> {
-  const { userId } = await platformOperator('support.answer');
+  const { userId, role } = await platformOperator('support.answer');
   const found = await supportConsole()
     .getRequestAsTeam(userId, requestId)
     .catch((error: unknown) => {
@@ -1131,6 +1142,10 @@ export async function supportRequest(requestId: string): Promise<SupportDetail |
     team,
     me: userId,
     // A fixed problem with everyone told is no longer current: the card goes.
+    access:
+      request.workspaceId && operatorMay(role, 'workspace.look_inside')
+        ? await accessPanel(request.workspaceId, userId)
+        : null,
     problem: problems.find((p) => p.id === request.problemId) ?? null,
     openProblems: problems.filter((p) => p.status === 'open').map(({ id, title }) => ({ id, title })),
     facts,
@@ -1279,4 +1294,42 @@ export async function answerSupportProblem(problemId: string, answer: { text: st
 export async function fixSupportProblem(problemId: string): Promise<{ failed: number }> {
   const { userId } = await platformOperator('support.answer');
   return supportConsole().fixProblem(userId, problemId);
+}
+
+// Support access (AIV-P5-060, ADR-030): the console asks a workspace's admins; only they approve. Nothing of the
+// workspace is read through a grant here (the follow-up ticket's).
+
+/** The console's panel: the newest request as it stands, and the admins' names, never their emails. */
+async function accessPanel(workspaceId: string, operatorId: string): Promise<SupportAccessPanel> {
+  const { access, adminUserIds } = await getSupportAccess().console.currentAccess(workspaceId);
+  const admins = await Promise.all(adminUserIds.map(async (id) => memberName(await getIdentity().getUser(id))));
+  return accessPanelOf(workspaceId, access, operatorId, admins);
+}
+
+export async function supportAccessPanel(workspaceId: string): Promise<SupportAccessPanel> {
+  const { userId } = await platformOperator('workspace.look_inside');
+  return accessPanel(workspaceId, userId);
+}
+
+export async function askSupportAccess(workspaceId: string, reason: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  await getSupportAccess().console.askAccess({ operatorId, workspaceId, reason });
+}
+
+/** Asked from a support request: the workspace is the request's own, read here, never taken from the caller. */
+export async function askSupportAccessFromRequest(requestId: string, reason: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  const { request } = await supportConsole().getRequestAsTeam(operatorId, requestId);
+  if (!request.workspaceId) throw new SupportAccessError('not_found');
+  await getSupportAccess().console.askAccess({
+    operatorId,
+    workspaceId: request.workspaceId,
+    reason,
+    supportRequestId: request.id,
+  });
+}
+
+export async function takeBackSupportAccess(workspaceId: string): Promise<void> {
+  const { userId: operatorId } = await platformOperator('workspace.look_inside');
+  await getSupportAccess().console.takeBackAccess({ operatorId, workspaceId });
 }

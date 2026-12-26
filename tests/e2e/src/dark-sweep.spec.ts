@@ -68,6 +68,7 @@ const routes: Entry[] = [
   at('/app/jobs/[jobId]/add-from-candidates', 'recruiter', (i) => `/app/jobs/${i.jobId}/add-from-candidates`),
   at('/app/value', 'recruiter', '/app/value'),
   at('/app/settings/members', 'recruiter', '/app/settings/members'),
+  at('/app/settings/support-access', 'recruiter', '/app/settings/support-access'),
   at('/app/notifications', 'recruiter', '/app/notifications'),
   at('/app/help', 'recruiter', '/app/help'),
   at('/app/help/new', 'recruiter', '/app/help/new'),

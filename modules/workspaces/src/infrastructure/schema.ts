@@ -6,6 +6,7 @@ import {
   check,
   date,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgPolicy,
@@ -26,6 +27,7 @@ import {
   WORKSPACE_TYPES,
   type PreparedInput,
 } from '../domain/workspace.ts';
+import { SUPPORT_ACCESS_STATUSES } from '../domain/supportAccess.ts';
 
 export const workspaces = pgSchema('workspaces');
 
@@ -312,5 +314,40 @@ export const connectorConfirmation = workspaces
       usedAt: timestamp('used_at', { withTimezone: true }),
     },
     (t) => [tenantPolicy('connector_confirmations_tenant_isolation', t.workspaceId)],
+  )
+  .enableRLS();
+
+// Requests for, and grants of, time-limited support access (AIV-P5-060, ADR-030). The operator's and the admin's ids are
+// identity users; `support_request_id` is the support module's opaque id (no foreign key across modules).
+export const supportAccess = workspaces
+  .table(
+    'support_access',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      operatorId: uuid('operator_id').notNull(),
+      reason: text().notNull(),
+      supportRequestId: uuid('support_request_id'),
+      status: text({ enum: SUPPORT_ACCESS_STATUSES }).notNull(),
+      requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      answeredBy: uuid('answered_by'),
+      answeredAt: timestamp('answered_at', { withTimezone: true }),
+      endedBy: uuid('ended_by'),
+      endedAt: timestamp('ended_at', { withTimezone: true }),
+    },
+    (t) => [
+      // Must list exactly SUPPORT_ACCESS_STATUSES (domain/supportAccess.ts).
+      check('support_access_status_check', sql`${t.status} in ('requested', 'approved', 'refused', 'ended', 'lapsed')`),
+      check('support_access_reason_check', sql`char_length(${t.reason}) between 1 and 500`),
+      // One open request or grant per workspace, also when two operators ask at once.
+      uniqueIndex('support_access_open_idx')
+        .on(t.workspaceId)
+        .where(sql`${t.status} in ('requested', 'approved')`),
+      index('support_access_workspace_idx').on(t.workspaceId, t.requestedAt),
+      tenantPolicy('support_access_tenant_isolation', t.workspaceId),
+    ],
   )
   .enableRLS();

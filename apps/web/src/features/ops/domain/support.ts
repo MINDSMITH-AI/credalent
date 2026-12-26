@@ -19,6 +19,7 @@ import {
   type SupportErrorCode,
 } from '@credalent/support';
 import { z } from 'zod';
+import type { SupportAccessPanel } from './supportAccess.ts';
 
 export type { SavedAnswer };
 
@@ -99,6 +100,8 @@ export type SupportDetail = SupportRow & {
   team: TeamMember[];
   me: string;
   /** The problem it is part of, while that is current. */
+  /** Support access to the request's workspace (AIV-P5-060); null for a candidate's, or a role that may not ask. */
+  access: SupportAccessPanel | null;
   problem: SupportProblem | null;
   openProblems: { id: string; title: string }[];
   /** Null for a candidate's question, which belongs to no workspace. */

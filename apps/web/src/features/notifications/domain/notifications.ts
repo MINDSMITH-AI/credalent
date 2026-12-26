@@ -62,6 +62,7 @@ export const iconOf: Record<ShownSubject, RowIcon> = {
   candidate_email_not_delivered: 'email',
   support_reply: 'support',
   problem_fixed: 'support',
+  support_access: 'support',
 };
 
 /** What a person can do to their rows, as the bell and the page both offer it. */
