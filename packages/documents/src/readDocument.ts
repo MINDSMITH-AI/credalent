@@ -5,11 +5,13 @@
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8, unzipSync } from 'fflate';
 import { getDocumentProxy, getResolvedPDFJS } from 'unpdf';
+import { hasColumns } from './columns.ts';
+import { pdfDoubt, wordDoubt } from './doubt.ts';
 
 /** One run of text on a PDF page, in points from the page's top left. */
 export type TextBox = { x0: number; x1: number; y0: number; y1: number; text: string };
 
-export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number };
+export type PageLayout = { width: number; height: number; boxes: TextBox[]; images: number; columns: boolean };
 
 export type DocumentExtraction = {
   kind: 'pdf' | 'docx';
@@ -27,6 +29,8 @@ export type DocumentExtraction = {
   textBoxText: string;
   /** Header and footer text. */
   marginText: string;
+  /** What a person sees may not be this text: some of it hidden or covered, or something shown that is not in it (doubt.ts). */
+  doubt: boolean;
 };
 
 /** Not a PDF or Word file we can read, or one too large to read safely. Says nothing about the content. */
@@ -81,18 +85,30 @@ async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
   try {
     const pages: PageLayout[] = [];
     let truncated = pdf.numPages > MAX_PAGES;
+    let doubt = false;
     for (let n = 1; n <= Math.min(pdf.numPages, MAX_PAGES); n += 1) {
       const page = await pdf.getPage(n);
       const view = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
       const items = content.items.filter((item) => 'str' in item);
       truncated ||= items.length > MAX_ITEMS_PER_PAGE;
-      const { fnArray } = await page.getOperatorList();
+      const { fnArray, argsArray } = await page.getOperatorList();
+      const { width, height } = view;
+      const boxes = boxesOf(items.slice(0, MAX_ITEMS_PER_PAGE), (x, y) => view.convertToViewportPoint(x, y));
+      doubt ||= pdfDoubt(OPS, {
+        fnArray,
+        argsArray,
+        items,
+        boxes,
+        toPage: (x, y) => view.convertToViewportPoint(x, y),
+        annotations: await page.getAnnotations(),
+      });
       pages.push({
-        width: view.width,
-        height: view.height,
-        boxes: boxesOf(items.slice(0, MAX_ITEMS_PER_PAGE), (x, y) => view.convertToViewportPoint(x, y)),
+        width,
+        height,
+        boxes,
         images: fnArray.filter((fn) => paint.has(fn)).length,
+        columns: hasColumns({ width, height, boxes }),
       });
     }
     return {
@@ -106,6 +122,7 @@ async function readPdf(bytes: Uint8Array): Promise<DocumentExtraction> {
       tables: 0,
       textBoxText: '',
       marginText: '',
+      doubt,
     };
   } finally {
     await pdf.loadingTask.destroy();
@@ -154,7 +171,8 @@ function textOf(nodes: Node[], found: Found): string {
   return out;
 }
 
-const DOCX_PARTS = /^word\/(document|header\d*|footer\d*)\.xml$/;
+const DOCX_PARTS = /^word\/(document|styles|header\d*|footer\d*)\.xml$/;
+const STYLES = 'word/styles.xml';
 
 function readDocx(bytes: Uint8Array): DocumentExtraction {
   let unzipped = 0;
@@ -169,16 +187,17 @@ function readDocx(bytes: Uint8Array): DocumentExtraction {
   });
   if (!files['word/document.xml']) throw new DocumentUnreadable();
   const found: Found = { tables: 0, images: 0, columns: 1, textBoxText: '' };
-  const read = (name: string) => {
+  const nodesOf = (name: string) => {
     const source = strFromU8(files[name] ?? new Uint8Array());
     // Word writes no DTD; one could define entities that expand without end.
     if (source.includes('<!DOCTYPE')) throw new DocumentUnreadable();
-    return textOf(xml.parse(source) as Node[], found);
+    return xml.parse(source) as Node[];
   };
+  const read = (name: string) => textOf(nodesOf(name), found);
   const text = read('word/document.xml');
   const body = { ...found };
   const marginText = Object.keys(files)
-    .filter((name) => name !== 'word/document.xml')
+    .filter((name) => name !== 'word/document.xml' && name !== STYLES)
     .map(read)
     .join('\n')
     .trim();
@@ -193,6 +212,7 @@ function readDocx(bytes: Uint8Array): DocumentExtraction {
     tables: body.tables,
     textBoxText: body.textBoxText,
     marginText,
+    doubt: wordDoubt(nodesOf('word/document.xml')) || (!!files[STYLES] && wordDoubt(nodesOf(STYLES))),
   };
 }
 

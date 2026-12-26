@@ -1,8 +1,11 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, lt, or, sql } from 'drizzle-orm';
 import type { CvParseStore } from '../application/cvParse.ts';
 import { cvParse, documentRead, item, linkRead, repositoryRead, source, sourceNote } from './schema.ts';
+
+// The kept read is a whole CV's text: only `keptRead` loads it.
+const { read: _read, readKey: _readKey, ...parseColumns } = getTableColumns(cvParse);
 
 /** CV parses over a workspace-scoped transaction: the workspace filter here, row-level security below it. */
 export function cvParseStore(tx: Tx): CvParseStore {
@@ -41,7 +44,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
     },
     async find(workspaceId, sourceId) {
       const [row] = await tx
-        .select({ parse: cvParse, source })
+        .select({ parse: parseColumns, source })
         .from(cvParse)
         .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))
         .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId)));
@@ -78,6 +81,20 @@ export function cvParseStore(tx: Tx): CvParseStore {
         )
         .returning({ sourceId: cvParse.sourceId });
       return updated.length > 0;
+    },
+    async keptRead(workspaceId, readKey) {
+      const [row] = await tx
+        .select({ read: cvParse.read })
+        .from(cvParse)
+        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.readKey, readKey)))
+        .limit(1);
+      return row?.read ?? null;
+    },
+    async keepRead(workspaceId, sourceId, readKey, read) {
+      await tx
+        .update(cvParse)
+        .set({ readKey, read })
+        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId)));
     },
     async hasItems(workspaceId, sourceId) {
       const [row] = await tx

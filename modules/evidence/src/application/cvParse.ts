@@ -4,6 +4,7 @@ import {
   ContentFiltered,
   detectUnusualContent,
   InvalidCitation,
+  PARSE_CV_VERSION,
   SchemaMismatch,
   SourceTooLong,
   UncitedOutput,
@@ -26,6 +27,7 @@ import {
   type CvExtraction,
   type CvLayout,
   type CvParseStatus,
+  type KeptRead,
   PARSE_GIVE_UP_MS,
   type SourceNote,
 } from '../domain/cv.ts';
@@ -63,6 +65,9 @@ export type DocumentIntelligencePort = {
   /** Throws DocumentUnreadable or DocumentIntelligenceUnavailable. */
   analyze(data: Buffer, contentType: string): Promise<CvLayout>;
 };
+
+/** Raise the number when a reader or `CvLayout` changes: a file read before then is read again. */
+const READ_VERSION = `${PARSE_CV_VERSION}/1`;
 
 export type CvParse = {
   workspaceId: string;
@@ -111,6 +116,10 @@ export type CvParseStore = {
   listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
+  /** A finished read of the same file in this workspace, by `readKey`, or null. */
+  keptRead(workspaceId: string, readKey: string): Promise<KeptRead | null>;
+  /** Keeps the read on the parse's own row, so it is erased with the candidate. */
+  keepRead(workspaceId: string, sourceId: string, readKey: string, read: KeptRead): Promise<void>;
   /** Whether the source already has claims: a full parse then adds no second set (AIV-P1-703). */
   hasItems(workspaceId: string, sourceId: string): Promise<boolean>;
   insertItems(items: EvidenceItem[], notes: SourceNote[]): Promise<void>;
@@ -474,6 +483,10 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
       fileId: string,
     ): Promise<{ purpose: string; contentType: string; data: Buffer } | 'pending' | 'rejected'>;
     documentIntelligence: DocumentIntelligencePort;
+    /** The free read (AIV-P1-753), or null when it is not sure of the file and Document Intelligence must read it. Never throws. */
+    readLocally(data: Buffer): Promise<CvLayout | null>;
+    /** The hex SHA-256 of a file's bytes. */
+    sha256(data: Buffer): string;
     /** The links behind the file's words (AIV-P1-704); none when the file's link table cannot be read. Never throws. */
     readLinks(data: Buffer): Promise<CvLink[]>;
     /**
@@ -520,7 +533,8 @@ export const parseOutcome = (outcome: ListedValue<'credalent.evidence.parse_outc
 const PERMANENT_AI_FAILURES = [SchemaMismatch, UncitedOutput, InvalidCitation, SourceTooLong, ContentFiltered];
 
 /**
- * The worker job `evidence.cv.parse`: reads the clean CV, extracts its text and layout with Document Intelligence,
+ * The worker job `evidence.cv.parse`: reads the clean CV, takes its text and layout from a finished read of the same file
+ * (AIV-P1-754), the free reader (AIV-P1-753) or Document Intelligence, in that order,
  * asks the model for its statements under the citation contract, and stores every statement as a claim with the CV's
  * "Unusual content in this source" notes, all in `tx`. A file still in quarantine leaves the parse pending (FileClean.v1
  * runs it again). A `failed` parse runs again on a redelivery, and a `waiting` one when its scheduled time comes. Throws what another delivery may fix (a timeout, throttling, an outage); on the last one the worker records "We could not read this CV. Try again.". Returns the
@@ -539,6 +553,8 @@ export async function parseCv(
     publishRecorded,
     fetchCleanFile,
     documentIntelligence,
+    readLocally,
+    sha256,
     readLinks,
     extract,
     readPerson,
@@ -574,9 +590,14 @@ export async function parseCv(
   if (file === 'rejected') return end('unreadable');
 
   if (file.purpose !== 'cv' || !looksLike(file.contentType, file.data)) return end('unreadable');
+  const readKey = `${READ_VERSION}:${sha256(file.data)}`;
+  // A person's re-read (AIV-P1-703) reads the file itself.
+  const kept = found.parse.reread ? null : await steps.read((tx) => cvStoreFor(tx).keptRead(workspaceId, readKey));
+  const free = kept?.layout ?? (await readLocally(file.data));
+  annotateSpan({ 'credalent.evidence.cv_reader': kept ? 'kept' : free ? 'local' : 'azure' });
   let layout: CvLayout;
   try {
-    layout = await documentIntelligence.analyze(file.data, file.contentType);
+    layout = free ?? (await documentIntelligence.analyze(file.data, file.contentType));
   } catch (error) {
     if (error instanceof DocumentUnreadable) return end('unreadable');
     throw error;
@@ -643,14 +664,9 @@ export async function parseCv(
   }
   let extraction: CvExtraction;
   try {
-    extraction = await extract(
-      workspaceId,
-      source.candidateId,
-      sourceId,
-      layout.content,
-      name ? [name] : [],
-      applicant,
-    );
+    extraction =
+      kept?.extraction ??
+      (await extract(workspaceId, source.candidateId, sourceId, layout.content, name ? [name] : [], applicant));
   } catch (error) {
     // The daily budget is spent: the handler schedules the parse for the next UTC day (AIV-P1-089).
     if (error instanceof BudgetExceeded) return end('waiting', null);
@@ -683,6 +699,7 @@ export async function parseCv(
   return steps.write(async (tx) => {
     if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
     parseOutcome('ok');
+    await cvStoreFor(tx).keepRead(workspaceId, sourceId, readKey, { layout, extraction });
     // SAFETY: a source with claims never gets a second set, whatever asked for this parse (AIV-P1-703).
     if (await cvStoreFor(tx).hasItems(workspaceId, sourceId))
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };

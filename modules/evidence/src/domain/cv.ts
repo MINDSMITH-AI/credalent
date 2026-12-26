@@ -416,6 +416,9 @@ export type CvExtraction = {
   statements: { text: string; citations: Cite[] }[];
 };
 
+/** A finished read of a CV file (AIV-P1-754): its layout, and the checked extraction whose offsets index it. */
+export type KeptRead = { layout: CvLayout; extraction: CvExtraction };
+
 export type CvClaim = Pick<
   EvidenceItem,
   'excerpt' | 'excerptSpan' | 'provenance' | 'strength' | 'limit' | 'dateExcerpt' | 'dateExcerptSpan'
