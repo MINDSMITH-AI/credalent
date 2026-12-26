@@ -12,6 +12,7 @@ import {
   looksLike,
   mergeNotes,
   nameFromCv,
+  namesFromCv,
   pageSpan,
   restoreDate,
   profileLogins,
@@ -646,18 +647,32 @@ describe('nameFromCv (AIV-P1-090)', () => {
     [['اسم المتقدم: سارة القحطاني'], NAME],
     [['اسمي سارة القحطاني'], NAME],
     [['م. سارة القحطاني.'], NAME],
+    [['المهندسة سارة القحطاني', 'دبي'], NAME],
+    [['السيرة الذاتية: سارة القحطاني'], NAME],
+    [['Sara Al Qahtani | سارة القحطاني'], 'Sara Al Qahtani'],
+    [['سارة القحطاني | Sara Al Qahtani'], NAME],
+    [['Curriculum Vitae', 'Languages: Arabic, حسن جدا', 'Sara Al Qahtani'], 'Sara Al Qahtani'],
     [['\u200fسارة القحطاني\u200f'], NAME],
     [['الاسم: غريبة الاسم'], 'غريبة الاسم'],
     [['السيرة الذاتية', 'Sara Al Qahtani', 'دبي'], 'Sara Al Qahtani'],
   ])('%j -> %j', (lines, expected) => {
     expect(nameFromCv(lines.join('\n'))).toBe(expected);
   });
+  // SAFETY: mutation check: namesFromCv returning only nameFromCv -> these rows failed
+  it.each([
+    ['Sara Al Qahtani | سارة القحطاني'],
+    ['سارة القحطاني | Sara Al Qahtani'],
+    ['سارة القحطاني\nمهندسة برمجيات\nSara Al Qahtani'],
+    ['Sara Al Qahtani\nAI Engineer\nسارة القحطاني'],
+  ])('%j gives both names to hide', (header) => {
+    expect(namesFromCv(header).toSorted()).toEqual(['Sara Al Qahtani', NAME]);
+  });
   it.each(
     [
       'السيرة الذاتية;السِّيرة الذاتيّة;ﺍﻟﺴﻴﺮﺓ ﺍﻟﺬﺍﺗﻴﺔ;المعلومات الشخصية;بسم الله الرحمن الرحيم;السلام عليكم ورحمة الله',
       'خطاب التقديم;الخطاب التعريفي;من أنا;المؤهل العلمي;العمل الحالي;كبير المهندسين;قائد الفريق التقني',
       'خبير أمن المعلومات;ممرضة مسجلة;معلمة لغة عربية;فني شبكات;موظف استقبال;مندوب مبيعات;طبيب عام;مهندسة برمجيات',
-      'مكة المكرمة;المدينة المنورة;رأس الخيمة;تطوير الويب;الشارقة;قادت فريقا من خمسة',
+      'مكة المكرمة;المدينة المنورة;رأس الخيمة;تطوير الويب;الشارقة;حسن التعامل مع العملاء;حسن السيرة والسلوك;أمل أن أنضم إليكم;قادت فريقا من خمسة',
     ].flatMap((row) => row.split(';')),
   )('%s is never the name', (line) => {
     expect(nameFromCv(`${line}\nالخبرة العملية`)).toBeNull();

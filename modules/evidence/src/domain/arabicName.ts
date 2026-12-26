@@ -27,6 +27,9 @@ const AFTER_WORDS =
   'منسق منسقة مسؤول مسؤولة مشرف مشرفة باحث باحثة رئيس رئيسة قائد خبير خبيرة معلم معلمة طبيب طبيبة ممرض ممرضة فني فنية ' +
   'موظف موظفة سيرة ذاتية معلومات بيانات ملخص خبرة هاتف جوال بريد عنوان جنسية تاريخ دبي أبوظبي';
 
+/** Words no name holds: "حسن التعامل مع العملاء" starts with a given name and is a phrase. */
+const NEVER_IN_A_NAME = 'مع في من إلى أن عن جدا تعامل عملاء سيرة سلوك تواصل عمل شركة لغة';
+
 /** One spelling for a word: no vowel marks or stretching, and one form of each letter people write in two ways. */
 const fold = (word: string) =>
   word
@@ -38,29 +41,38 @@ const fold = (word: string) =>
 const setOf = (words: string) => new Set(words.split(' ').map(fold));
 const given = setOf(GIVEN_NAMES);
 const after = setOf(AFTER_WORDS);
+const never = setOf(NEVER_IN_A_NAME);
 const isGiven = (word: string) => given.has(fold(word)) || fold(word).startsWith('عبد');
 
 const LABEL =
   /^(?:(?:full )?name|(?:ال)?[اأإ]سم(?:\s+(?:الكامل|الثلاثي|الرباعي|المتقدمة?|المرشحة?))?)\s*(?:[:：]|\s[–—-]\s)\s*/iu;
-/** "د. ", "م/ ", "أ.د. ", and "اسمي" (my name is). */
-const BEFORE_NAME = /^(?:(?:[ادمأ]\s?[./]\s?)+|اسمي\s+)/u;
-const FIELDS = /\s+[–—|·•-]\s+|[,،|\t]|\s{2,}/u;
+/** "د. ", "م/ ", "أ.د. ", "المهندسة ", "السيد ", and "اسمي" (my name is). */
+const BEFORE_NAME = /^(?:(?:[ادمأ]\s?[./]\s?)+|(?:اسمي|ال(?:مهندس|سيد|[أا]ستاذ|دكتور)[ةه]?|دكتور[ةه]?)\s+)+/u;
+const FIELDS = /\s+[–—|·•-]\s+|[,،|\t:：]|\s{2,}/u;
 const WORD = /^\p{Script=Arabic}[\p{Script=Arabic}\p{M}'’-]*$/u;
 
-/** The name in Arabic that one line of a CV's header holds, or null. */
-export function arabicNameIn(line: string): string | null {
+/** The names in Arabic that one line of a CV's header holds, in order. */
+export function arabicNamesIn(line: string): string[] {
   // Direction marks and presentation forms are how a PDF may write the same letters.
   const clean = line
     .normalize('NFKC')
     .replace(/\p{Cf}/gu, '')
     .trim();
   const value = clean.replace(LABEL, '');
-  for (const [i, field] of value.split(FIELDS).entries()) {
+  return value.split(FIELDS).flatMap((field, i) => {
     const words = field.trim().replace(BEFORE_NAME, '').replace(/\.$/, '').split(/\s+/);
     const end = words.findIndex((word) => after.has(fold(word)));
     const name = end < 0 ? words : words.slice(0, end);
     const known = (i === 0 && value !== clean) || isGiven(name[0] ?? '');
-    if (known && name.length >= 2 && name.length <= 5 && name.every((word) => WORD.test(word))) return name.join(' ');
-  }
-  return null;
+    const isName =
+      known &&
+      name.length >= 2 &&
+      name.length <= 5 &&
+      name.every((word) => WORD.test(word) && !never.has(fold(word).replace(/^ال(?=..)/, '')));
+    return isName ? [name.join(' ')] : [];
+  });
 }
+
+/** True when the line is read in Arabic: it starts in it, or holds the value of a name label. */
+export const readsInArabic = (line: string) =>
+  /^\P{L}*\p{Script=Arabic}/u.test(line.normalize('NFKC').replace(LABEL, ''));

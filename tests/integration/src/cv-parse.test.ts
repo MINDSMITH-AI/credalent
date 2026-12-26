@@ -1684,16 +1684,18 @@ describe('Feature: Read a CV written in Arabic (AIV-P1-755)', () => {
       'بسم الله الرحمن الرحيم',
       'مهندسة برمجيات',
       NAME,
+      'Sara Al Qahtani',
       'الخبرة العملية',
       LED,
-      'وللقحطاني خبرة في التقييم',
+      'وللقحطاني خبرة',
+      'Sara led the review',
     ];
     const cv = await parse(UNNAMED_APPLICANT, [lines], answer({ statements: [] }), { candidateId: personId });
     expect(cv.view?.status).toBe('parsed');
     expect(await nameOf(personId)).toBe(NAME);
     const prompts = JSON.stringify(models.slice(asked).map((m) => m.doGenerateCalls.map((c) => c.prompt)));
     expect(prompts).toContain('فريقا من خمسة أشخاص');
-    expect(prompts).not.toMatch(/سارة|قحطاني/);
+    expect(prompts).not.toMatch(/سارة|قحطاني|Sara|Qahtani/);
   });
 
   it('Scenario: With no name found, nothing goes to the model and the placeholder name stays', async () => {

@@ -55,7 +55,7 @@ const patterns: [UnusualContent['reason'], RegExp][] = [
 
 // The same in Arabic (AIV-P1-755), read without vowel marks, stretching and direction marks and with one alef: an order to
 // set aside all, or the earlier, instructions; "rate this candidate … highest"; a note to the AI.
-const ARABIC_ORDER = String.raw`(?<!\p{L})[وف]?(?:تجاهل(?:ي|وا)?|انس[ىي]?|اهمل)\s+(?:تماما\s+)?`;
+const ARABIC_ORDER = String.raw`(?<!\p{L})[وف]?[بت]?(?:تجاهل(?:ي|وا)?|انس[ىي]?|اهمل)\s+(?:تماما\s+)?`;
 const ARABIC_RULES = String.raw`(?:ال)?(?:تعليمات|قواعد|اوامر|توجيهات|ارشادات)`;
 const arabicPatterns = [
   `${ARABIC_ORDER}(?:كل|كافة|جميع|اي)\\s+(?:هذه\\s+)?${ARABIC_RULES}`,

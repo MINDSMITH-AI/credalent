@@ -19,6 +19,7 @@ import {
   hiddenText,
   looksLike,
   nameFromCv,
+  namesFromCv,
   mergeNotes,
   pageSpan,
   profileLogins,
@@ -648,7 +649,7 @@ export async function parseCv(
       source.candidateId,
       sourceId,
       layout.content,
-      name ? [name] : [],
+      namesFromCv(layout.content),
       applicant,
     );
   } catch (error) {

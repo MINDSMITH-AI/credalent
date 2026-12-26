@@ -189,6 +189,8 @@ const emailsOf = ({ emails }: Identifiers) =>
   new RegExp([...emails.filter(Boolean).map(escape), EMAIL].join('|'), 'giu');
 
 const MARKS = String.raw`[\p{M}\u0640]*`;
+/** "عبد الله" and "عبدالله" are one name part. */
+const ABD = /(?<!\p{L})عبد\s+(?=\p{sc=Arabic})/gu;
 const ARABIC_VARIANTS = ['اأإآ', 'ىيئ', 'ةه', 'وؤ'];
 /**
  * One name part. An Arabic one is matched in every spelling people use (AIV-P1-755): with or without vowel marks,
@@ -196,9 +198,10 @@ const ARABIC_VARIANTS = ['اأإآ', 'ىيئ', 'ةه', 'وؤ'];
  */
 // shortcut: a part of three letters or fewer is joined to "and" only, since "علي" would also be found in "فعلي"; its
 // other joined forms stay. Widen if a pilot source shows one.
-const partPattern = (part: string) => {
+const partPattern = (part: string): string => {
   if (!/^\p{sc=Arabic}/u.test(part)) return escape(part);
   const letters = part.replace(/[\p{M}\u0640]/gu, '');
+  if (/^عبد./u.test(letters)) return `(?:و${MARKS})?(?:[بل]${MARKS})?عبد${MARKS}\\s?${partPattern(letters.slice(3))}`;
   const spelled = (word: string) =>
     Array.from(word, (char) => {
       const variants = ARABIC_VARIANTS.find((set) => set.includes(char));
@@ -211,7 +214,16 @@ const partPattern = (part: string) => {
 
 /** The record's name parts as patterns: `own` matches a non-particle part, `ownWord` one standing alone. */
 function namePartsOf(names: readonly string[]) {
-  const parts = [...new Set(names.flatMap((name) => name.trim().split(/[\s-]+/)))]
+  const parts = [
+    ...new Set(
+      names.flatMap((name) =>
+        name
+          .trim()
+          .replace(ABD, 'عبد')
+          .split(/[\s-]+/),
+      ),
+    ),
+  ]
     .filter((part) => (part.match(/\p{L}/gu)?.length ?? 0) >= 2)
     .toSorted((a, b) => b.length - a.length);
   const alone = parts.filter((part) => !PARTICLES.has(part.toLowerCase()));

@@ -455,6 +455,8 @@ describe('Feature: A short Arabic name does not take ordinary words with it (AIV
   it.each([
     ['علي بن سالم', 'بشكل فعلي في أبو ظبي', 'بشكل فعلي في أبو ظبي'],
     ['ريم عادل', 'شكر كريم من فريم', 'شكر كريم من فريم'],
+    ['عبد الله سالم', 'عمل عبدالله سالم مع عبد الله', 'عمل [CANDIDATE] مع [CANDIDATE]'],
+    ['عبدالرحمن سالم', 'عمل عبد الرحمن هنا', 'عمل [CANDIDATE] هنا'],
     ['أحمد إبراهيم', 'عمل احمد ابراهيم هنا', 'عمل [CANDIDATE] هنا'],
   ])('%s', (name, text, expected) =>
     expect(
