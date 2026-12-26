@@ -1375,4 +1375,130 @@ describe('Feature: A member email goes as they chose, checked again when it goes
     clock = morning;
     expect(await deliverEmail(read.id)).toBe(0);
   });
+
+  // SAFETY: mutation check: `isNull(notification.clearedAt)` removed from the seen check -> this test failed
+  it('a proof email still goes when what was read and cleared was about an earlier answer', async () => {
+    clock = gulf(17, '20:00');
+    await answer();
+    const candidate = randomUUID();
+    const requestId = await request({ candidate });
+    await withWorkspace(app, ws, (tx) =>
+      emails(false).queueMemberEmail({ tx, workspaceId: ws }, LAYLA, answerEmail(requestId)),
+    );
+    // Read and cleared before the second answer's event is relayed: it starts a row of its own.
+    const [row] = await admin.execute<{ id: string }>(sql`select id from notifications.notification
+      where user_id = ${LAYLA} and subject = 'proof_answered'`);
+    await as(LAYLA, (ctx) => feed.markSeen(ctx, row?.id ?? ''));
+    await as(LAYLA, (ctx) => feed.clear(ctx, row?.id ?? ''));
+    await send(EvidenceRequestAnsweredV1, { requestId, candidateId: candidate, jobId: falcon });
+    const [queued] = await admin.execute<{ id: string }>(
+      sql`select id from notifications.message where caused_by = ${requestId}`,
+    );
+    clock = gulf(18, '09:00');
+    expect(await deliverEmail(queued?.id ?? '')).toBe(1);
+  });
+});
+
+/** The job's newest RubricSubmitted.v1 as the relay would hand it to the worker. */
+async function relay(jobId: string) {
+  const [event] = await admin.execute<{ payload: { jobId: string; rubricVersionId: string }; at: string }>(
+    sql`select payload, occurred_at as at from jobs.outbox where type = ${RubricSubmittedV1.type}
+      and payload->>'jobId' = ${jobId} order by occurred_at desc limit 1`,
+  );
+  if (!event) return;
+  const envelope = newEnvelope(RubricSubmittedV1, {
+    workspaceId: ws,
+    payload: event.payload,
+    occurredAt: new Date(event.at),
+  });
+  expect(await deliver(envelope)).toEqual(['complete']);
+}
+
+/** A job of its own with a guide waiting, its first owner (if any) already told. */
+async function waitingGuide(owner: string | null) {
+  const { id: jobId } = await as(AYESHA, (ctx) =>
+    jobs.createJob(ctx, {
+      title: `Platform Engineer ${randomUUID().slice(0, 8)}`,
+      jobType: 'software_engineering',
+      description: 'Synthetic.',
+      synthetic: true,
+    }),
+  );
+  if (owner) {
+    await admin.execute(
+      sql`update jobs.job set client_id = ${client}, hiring_owner_user_id = ${owner} where id = ${jobId}`,
+    );
+  }
+  const version = await as(LAYLA, (ctx) =>
+    jobs.saveRubric(ctx, jobId, { successStatement: 'Ships.', competencies: GUIDE }),
+  );
+  await as(LAYLA, (ctx) => jobs.submitRubric(ctx, version.id));
+  if (owner) await relay(jobId);
+  await admin.execute(sql`delete from jobs.outbox`);
+  return { jobId, version };
+}
+
+describe('Feature: A new hiring owner is told a guide waits (AIV-P2-179)', () => {
+  const NOUR = '0190d4a2-0000-7000-8000-0000000017a5';
+
+  beforeAll(async () => {
+    await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+      values (${ws}, ${NOUR}, 'hiring_owner', 'active')`);
+  });
+
+  /** The approval email the web app queues in the same transaction. */
+  const ownEmail = (ctx: WorkspaceContext, summary: boolean, jobId: string, versionId: string) =>
+    emails(summary).queueMemberEmail({ tx: ctx.tx, workspaceId: ws }, NOUR, {
+      template: 'rubric-approval',
+      to: `${NOUR}@example.com`,
+      causedBy: versionId,
+      jobId,
+      sender: booked(randomUUID()).sender,
+      data: {
+        jobTitle: 'Platform Engineer',
+        version: 1,
+        competencies: COMPETENCIES,
+        changes: null,
+        link: `${ORIGIN}/app/jobs/${jobId}`,
+      },
+    });
+  async function toldOnce(summary: boolean) {
+    expect(await as(NOUR, (ctx) => feed.count(ctx))).toBe(1);
+    clock = gulf(18, '09:00');
+    await emailSweep({ summary });
+    const got = (await messages()).filter((m) => m.to === `${NOUR}@example.com`);
+    expect(got.map((m) => m.template)).toEqual([summary ? 'needs-you' : 'rubric-approval']);
+  }
+
+  // SAFETY: mutation check: `tellGuideWaits` removed from changeHiringOwner -> this test failed
+  it.each([true, false])('on an admin’s change of owner (summary %s): one bell row and one email', async (summary) => {
+    clock = gulf(17, '11:00');
+    const { jobId, version } = await waitingGuide(HUDA);
+    expect(await as(HUDA, (ctx) => feed.count(ctx))).toBe(1);
+    clock = gulf(17, '11:05');
+    await as(AYESHA, (ctx) =>
+      jobs.changeHiringOwner(ctx, jobId, NOUR, {
+        alongside: async () => void (await ownEmail(ctx, summary, jobId, version.id)),
+      }),
+    );
+    await relay(jobId);
+    // The owner before her is no longer asked.
+    expect(await as(HUDA, (ctx) => feed.count(ctx))).toBe(0);
+    await toldOnce(summary);
+  });
+
+  // SAFETY: mutation check: `tellGuideWaits` removed from assignInvitedOwner -> this test failed
+  it.each([true, false])('on an accepted invitation (summary %s): one bell row and one email', async (summary) => {
+    clock = gulf(17, '11:00');
+    const { jobId, version } = await waitingGuide(null);
+    await admin.execute(sql`insert into workspaces.job_grant (id, workspace_id, user_id, job_id, granted_by)
+      values (${randomUUID()}, ${ws}, ${NOUR}, ${jobId}, ${AYESHA})`);
+    clock = gulf(17, '11:05');
+    await as(NOUR, async (ctx) => {
+      expect(await jobs.assignInvitedOwner(ctx, jobId, { invitationId: randomUUID(), invitedBy: AYESHA })).toBe(true);
+      await ownEmail(ctx, summary, jobId, version.id);
+    });
+    await relay(jobId);
+    await toldOnce(summary);
+  });
 });
