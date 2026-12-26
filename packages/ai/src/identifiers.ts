@@ -61,7 +61,7 @@ const yearsOrDate = /^(?:(?:19|20)\d\d[ -]*)+$|^\d{4}-\d\d-\d\d$/;
 // runs straight into an email ("050 123 4567-x@…") loses its tail to the email and its first digits stay (no number can
 // be rebuilt from them); widen from pilot sources if one reaches a prompt.
 // Particles that are a name part only next to another part: "Al Qahtani" is the candidate, "Al Ain" is a place.
-const PARTICLES = new Set(['al', 'el', 'bin', 'bint', 'ibn', 'abu', 'de', 'da', 'di', 'van', 'von', 'le', 'la']);
+const PARTICLES = new Set('al el bin bint ibn abu de da di van von le la ال آل بن ابن بنت أبو ابو'.split(' '));
 
 // Protected traits (AIV-P2-065, AGENTS.md 1.5), in CV, document and reference sources only (a repository's
 // `age: number;` stays): a labelled field, Latin or Arabic label, becomes `[REMOVED]` with its value. A label counts
@@ -188,13 +188,46 @@ const NAMED_MASK = '\uE001';
 const emailsOf = ({ emails }: Identifiers) =>
   new RegExp([...emails.filter(Boolean).map(escape), EMAIL].join('|'), 'giu');
 
+const MARKS = String.raw`[\p{M}\u0640]*`;
+/** "عبد الله" and "عبدالله" are one name part. */
+const ABD = /(?<!\p{L})عبد\s+(?=\p{sc=Arabic})/gu;
+const ARABIC_VARIANTS = ['اأإآ', 'ىيئ', 'ةه', 'وؤ'];
+/**
+ * One name part. An Arabic one is matched in every spelling people use (AIV-P1-755): with or without vowel marks,
+ * stretching and hamza, and joined to "and", "for" or "by" ("وسارة", "للقحطاني").
+ */
+// shortcut: a part of three letters or fewer is joined to "and" only, since "علي" would also be found in "فعلي"; its
+// other joined forms stay. Widen if a pilot source shows one.
+const partPattern = (part: string): string => {
+  if (!/^\p{sc=Arabic}/u.test(part)) return escape(part);
+  const letters = part.replace(/[\p{M}\u0640]/gu, '');
+  if (/^عبد./u.test(letters)) return `(?:و${MARKS})?(?:[بل]${MARKS})?عبد${MARKS}\\s?${partPattern(letters.slice(3))}`;
+  const spelled = (word: string) =>
+    Array.from(word, (char) => {
+      const variants = ARABIC_VARIANTS.find((set) => set.includes(char));
+      return `${variants ? `[${variants}]` : escape(char)}${MARKS}`;
+    }).join('');
+  if (/^ال../u.test(letters))
+    return `(?:و${MARKS})?(?:(?:ب${MARKS})?${spelled('ال')}|${spelled('لل')})${spelled(letters.slice(2))}`;
+  return `(?:و${MARKS})?${letters.length > 3 ? `(?:[بل]${MARKS})?` : ''}${spelled(letters)}`;
+};
+
 /** The record's name parts as patterns: `own` matches a non-particle part, `ownWord` one standing alone. */
 function namePartsOf(names: readonly string[]) {
-  const parts = [...new Set(names.flatMap((name) => name.trim().split(/[\s-]+/)))]
+  const parts = [
+    ...new Set(
+      names.flatMap((name) =>
+        name
+          .trim()
+          .replace(ABD, 'عبد')
+          .split(/[\s-]+/),
+      ),
+    ),
+  ]
     .filter((part) => (part.match(/\p{L}/gu)?.length ?? 0) >= 2)
     .toSorted((a, b) => b.length - a.length);
   const alone = parts.filter((part) => !PARTICLES.has(part.toLowerCase()));
-  const word = (list: string[]) => `(?:${list.map(escape).join('|')})(?!${letter})`;
+  const word = (list: string[]) => `(?:${list.map(partPattern).join('|')})(?!${letter})`;
   const particles = alone.length ? parts.filter((part) => !alone.includes(part)) : [];
   const own = word(alone.length ? alone : parts);
   // A whole name part, so "Ali" never matches in "Quality". Letter boundaries, not \b, which is ASCII-only.
