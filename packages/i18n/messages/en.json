@@ -910,7 +910,8 @@
       "settings": "Settings",
       "settingsLocked": "Settings: needs a second factor",
       "clients": "Clients",
-      "account": "Your account"
+      "account": "Your account",
+      "notifications": "Notifications"
     },
     "settingsLock": {
       "title": "Settings needs a second factor",
@@ -10454,5 +10455,93 @@
     "turnOn": "Turn on code reading",
     "turnOff": "Turn off code reading",
     "failed": "That did not work. Try again."
+  },
+  "bell": {
+    "title": "Notifications",
+    "lead": "What happened, and what needs you",
+    "close": "Close",
+    "bellWaiting": "Notifications, {count, plural, one {# thing needs you} other {# things need you}}",
+    "show": "Show",
+    "tab": {
+      "all": "All",
+      "needs_you": "Needs you",
+      "needsYouCount": "Needs you · {count}",
+      "good_to_know": "Good to know"
+    },
+    "needsYou": "Needs you",
+    "goodToKnow": "Good to know",
+    "earlierThisWeek": "Earlier this week",
+    "earlier": "Earlier",
+    "markAll": "Mark all as read",
+    "seeAll": "See all notifications",
+    "clear": "Clear: {title}",
+    "cleared": "Cleared",
+    "undo": "Undo",
+    "new": "New:",
+    "done": "Done",
+    "failed": "That did not work. Try again.",
+    "emptyTitle": "You are all caught up",
+    "emptyBody": "We tell you when something needs you.",
+    "loading": "Loading notifications…",
+    "errorTitle": "Notifications could not be read",
+    "errorLost": "Nothing was lost.",
+    "retry": "Try again",
+    "pages": "Pages of notifications",
+    "unknownJob": "A job",
+    "age": {
+      "now": "Now",
+      "minutes": "{count} min",
+      "hours": "{count} h",
+      "yesterday": "Yesterday",
+      "weekday": "{at, date, weekday}",
+      "date": "{at, date, dayMonth}"
+    },
+    "subject": {
+      "proof_answered": {
+        "title": "{count, plural, one {{name, select, none {A candidate sent evidence} other {{name} sent evidence}}} other {# answers with evidence came in}}",
+        "line": "{job}. Open it to see what changed.",
+        "action": "See it"
+      },
+      "guide_to_approve": {
+        "title": "A scoring guide waits for your yes",
+        "line": "{job}.",
+        "action": "Read the guide"
+      },
+      "guide_approved": {
+        "title": "The scoring guide is approved",
+        "line": "{job}. You can add CVs now.",
+        "action": "Add CVs"
+      },
+      "cv_received": {
+        "title": "{count, plural, one {A new CV came in} other {# new CVs came in}}",
+        "line": "{job}.",
+        "action": "Open inbox"
+      },
+      "scorecard_due": {
+        "title": "{today, select, yes {Scorecard due today} other {Scorecard due}}",
+        "line": "{name, select, none {{job}.} other {{name}, {job}.}}",
+        "action": "Fill it in"
+      },
+      "interview_booked": {
+        "title": "{count, plural, one {An interview is booked} other {# interviews are booked}}",
+        "line": "{name, select, none {{job}.} other {{name}, {job}.}}",
+        "action": "Open interview"
+      },
+      "email_not_delivered": {
+        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
+        "action": "Open"
+      },
+      "candidate_email_not_delivered": {
+        "title": "{count, plural, one {An email did not arrive} other {# emails did not arrive}}",
+        "line": "{name, select, none {{job}. Check the address, then send again.} other {{name}, {job}. Check the address, then send again.}}",
+        "action": "Open"
+      },
+      "support_reply": {
+        "title": "Support replied to you",
+        "line": "Open it to read the answer.",
+        "action": "Read it"
+      }
+    }
   }
 }

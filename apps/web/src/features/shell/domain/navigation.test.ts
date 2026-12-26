@@ -129,7 +129,7 @@ describe('navigation map (ADR-002 item 4)', () => {
     const opened = navigation
       .filter((entry) => canOpen(entry, ['member'], new Set(['inbox', 'candidates'])))
       .map((e) => e.id);
-    expect(opened).toEqual(['desk', 'jobs', 'interviews', 'account']);
+    expect(opened).toEqual(['desk', 'jobs', 'interviews', 'account', 'notifications']);
     expect(canOpen(flagged, ['member', 'recruiter'], new Set())).toBe(false);
     expect(canOpen(flagged, ['member', 'recruiter'], new Set(['beta']))).toBe(true);
   });
@@ -150,6 +150,7 @@ describe('unbuilt sections (AIV-P1-095)', () => {
       'value',
       'settings',
       'account',
+      'notifications',
     ]);
   });
 

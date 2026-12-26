@@ -21,6 +21,7 @@ export const DIGEST = /^[A-Za-z0-9]{1,32}$/;
  */
 export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'account',
+  'notifications',
   'acs-email',
   'api',
   'app',

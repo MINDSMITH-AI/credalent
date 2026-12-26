@@ -17,6 +17,7 @@
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
 // Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
+// AIV-P2-180: the bell (R-Bell) sits beside the avatar, so it stays in the bar on a phone.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTranslations } from '@credalent/i18n/react';
@@ -73,6 +74,8 @@ export type AppShellProps = {
   signOutAction: () => Promise<void>;
   /** The top-bar search (AIV-P1-049), composed by the app. */
   search: ReactNode;
+  /** The top bar's notifications bell (AIV-P2-180), composed by the app; none in the operator console. */
+  bell?: ReactNode;
   /** The top bar's "Ask Credalent" and its drawer (AIV-P2-029), composed by the app; null for a member who may not ask. */
   assistant?: ReactNode;
   children: ReactNode;
@@ -87,7 +90,7 @@ const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strok
 
 // The Main artboard's 18 px section icons (AIV-P1-166), paths copied from Main.dc.html.
 const navIcon = { ...icon, strokeLinecap: 'round', strokeLinejoin: 'round', className: 'size-4.5 shrink-0' } as const;
-const sectionIcons: Record<Exclude<ScreenId, 'account'>, ReactNode> = {
+const sectionIcons: Record<Exclude<ScreenId, 'account' | 'notifications'>, ReactNode> = {
   desk: (
     <>
       <path d="M4 6h16M4 12h9M4 18h6" />
@@ -152,6 +155,7 @@ export function AppShell({
   signOutAction,
   search,
   assistant,
+  bell,
   children,
 }: AppShellProps) {
   const t = useTranslations('shell');
@@ -314,6 +318,7 @@ export function AppShell({
               }
             />
           </div>
+          {bell}
           {/* AIV-P1-228: the avatar opens the member's account page and shows initials only. The operator has no
               account page: the avatar only says who is acting. */}
           {member ? (
