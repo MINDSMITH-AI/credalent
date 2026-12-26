@@ -1,6 +1,6 @@
 import { inProgress, type MyApplication } from '@credalent/candidate-accounts';
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, Card, PageHeader } from '@credalent/ui';
+import { buttonClassName, Card, PageHeader, SuccessBanner } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { WithdrawModel } from '../domain/withdraw.ts';
@@ -18,9 +18,15 @@ import { WithdrawApplication } from './WithdrawApplication.tsx';
 // - "Withdraw application" on each application in progress, and "Delete my account and data" under the list
 //   (AIV-P3-014): the artboard draws neither, nor a settings page to put the second on.
 
-export type MyApplicationsProps = { firstName: string; applications: MyApplication[]; withdraw: WithdrawModel };
+export type MyApplicationsProps = {
+  firstName: string;
+  applications: MyApplication[];
+  withdraw: WithdrawModel;
+  /** Sent here from the payment page: a Plus member has nothing to buy (AIV-P4-004). */
+  alreadyPlus?: boolean;
+};
 
-export function MyApplications({ firstName, applications, withdraw }: MyApplicationsProps) {
+export function MyApplications({ firstName, applications, withdraw, alreadyPlus = false }: MyApplicationsProps) {
   const t = useTranslations('candidate');
   const format = useFormatter();
   // A closed application asks for nothing more, even with its request still open.
@@ -40,6 +46,7 @@ export function MyApplications({ firstName, applications, withdraw }: MyApplicat
           })
         }
       />
+      <SuccessBanner>{alreadyPlus && t('plus.already')}</SuccessBanner>
       {waiting.map(({ id, title, request }, i) => (
         <Card
           as="section"

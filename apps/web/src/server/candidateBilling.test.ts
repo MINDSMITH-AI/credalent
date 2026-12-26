@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { BillingContract } from '@credalent/billing';
-import { myPlan, requirePlus } from './candidateBilling';
+import { myPlan, plusPrice, requirePlus } from './candidateBilling';
 
 const session = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('./candidateAuth', () => ({ getCandidateSessionUserId: async () => session.id }));
 vi.mock('./db', () => ({ getDb: () => ({}) }));
 
 const SARA = '0190d4a2-0000-7000-8000-00000000c501';
-const asking = (features: ('tailored_cv' | 'portfolio')[] | null): BillingContract => ({
+const asking = (features: ('tailored_cv' | 'portfolio')[] | null): Pick<BillingContract, 'getEntitlements'> => ({
   getEntitlements: async () => (features ? { plan: 'plus', features } : null),
 });
 
@@ -46,4 +46,9 @@ describe('myPlan (AIV-P4-003)', () => {
     expect(getEntitlements).toHaveBeenCalledWith(SARA, SARA);
     expect(await myPlan({ getEntitlements: async () => ({ plan: 'free', features: [] }) })).toBe('free');
   });
+});
+
+// Intl separates the currency with a no-break space.
+it('plusPrice is what billing charges, AED 49 (AIV-P4-004)', () => {
+  expect(plusPrice().replace(/\s/g, ' ')).toBe('AED 49');
 });
