@@ -132,6 +132,37 @@ describe('Scenario: The model is unavailable', () => {
   });
 });
 
+const shown = () =>
+  within(screen.getByRole('region', { name: 'What the candidate will see' }))
+    .getAllByRole('button')
+    .map((button) => [button.getAttribute('aria-label') ?? button.textContent, button.textContent]);
+
+describe('Scenario: The task preview’s four actions stay compact (AIV-P1-724)', () => {
+  it('the primary keeps its words; the others show a short word their full name contains', () => {
+    wrap(<LiveTaskPanel model={panel(null)} />);
+    expect(shown()).toEqual([
+      ['Reveal and copy link', 'Reveal and copy link'],
+      ['Save to library', 'Library'],
+      ['Make a variant for this candidate', 'Variant'],
+      ['Cancel', 'Cancel'],
+    ]);
+    cleanup();
+    const variant = { title: 'Fix it', scenario: 'Declines rose.', quote: 'Declines rose', evidence: [] };
+    wrap(<LiveTaskPanel model={panel(null, { variant })} />);
+    expect(shown()).toEqual([
+      ['Use this variant', 'Use this variant'],
+      ['Make another', 'Another'],
+      ['Use the original', 'Original'],
+      ['Cancel', 'Cancel'],
+    ]);
+  });
+
+  it('while a variant is drafted the button says so, in its name too', () => {
+    wrap(<LiveTaskPanel model={panel(null, { busy: true, drafting: true })} />);
+    expect(shown()[2]).toEqual(['Making a variant…', 'Making a variant…']);
+  });
+});
+
 describe('Scenario: Send a live challenge (AIV-P2-102)', () => {
   it('the live page offers "Send to candidate" and nothing to copy; a sent task reads so', () => {
     wrap(<LiveTaskPanel model={panel(null, { mode: 'send', sentNote: false })} />);

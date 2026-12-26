@@ -14,6 +14,10 @@ export type BulkAction<P extends object> = {
   id: string;
   /** While `disabled`, the label is the reason, e.g. "Compare up to 3 at a time" (Button: never opacity alone). */
   label: string;
+  /** In a crowded bar: the words to show, taken from `label`, which stays the accessible name (WCAG 2.5.3). */
+  shortLabel?: string;
+  /** One decorative icon before the words, `aria-hidden` (a lucide icon at `size-4`). */
+  icon?: ReactNode;
   disabled?: boolean;
   preview: BulkPreviewHandler<P>;
 };
@@ -76,8 +80,14 @@ export function BulkActionBar<P extends object>({
       {open && (
         <div className="flex flex-wrap gap-2">
           {actions.map((action) => (
-            <Button key={action.id} disabled={action.disabled} onClick={() => onPreview(action.preview(selectedIds))}>
-              {action.label}
+            <Button
+              key={action.id}
+              disabled={action.disabled}
+              aria-label={action.shortLabel && action.label}
+              onClick={() => onPreview(action.preview(selectedIds))}
+            >
+              {action.icon}
+              {action.shortLabel ?? action.label}
             </Button>
           ))}
           {children}

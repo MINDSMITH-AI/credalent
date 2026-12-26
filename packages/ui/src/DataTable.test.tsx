@@ -118,6 +118,28 @@ describe('Scenario: Selecting rows reveals the bulk-action bar', () => {
     }
   });
 
+  it('an action with a short label shows it after its icon and keeps the full label as its name (AIV-P1-724)', () => {
+    const pack = {
+      id: 'pack',
+      label: 'Add to decision pack',
+      shortLabel: 'Pack',
+      icon: <svg aria-hidden="true" />,
+      preview: () => ({}),
+    };
+    render(
+      <BulkActionBar
+        label="Bulk"
+        selectedIds={['a1']}
+        selectedLabel="1 selected"
+        actions={[pack]}
+        onPreview={vi.fn()}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Add to decision pack' });
+    expect(button.textContent).toBe('Pack');
+    expect(button.querySelector('svg')).toBeTruthy();
+  });
+
   // SAFETY: mutation check: dropped the indeterminate assignment -> 'select-all is mixed while some rows are ticked, then ticks and clears every row' failed
   it('select-all is mixed while some rows are ticked, then ticks and clears every row', async () => {
     render(<InboxHarness rows={inbox} onPreview={vi.fn()} />);
