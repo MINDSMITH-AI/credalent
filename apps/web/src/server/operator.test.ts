@@ -341,18 +341,18 @@ describe('each operator role reaches only its own part of the console', () => {
     ['catalogueUsage', 'master_data.view', () => m.catalogueUsage()],
     ['listCatalogueVersions', 'master_data.view', () => m.listCatalogueVersions(1)],
     ['getCatalogueVersion', 'master_data.view', () => m.getCatalogueVersion(1)],
-    ['saveCataloguePack', 'master_data.edit', () => m.saveCataloguePack(any)],
-    ['saveCatalogueCompetency', 'master_data.edit', () => m.saveCatalogueCompetency(any)],
-    ['saveCatalogueJobType', 'master_data.edit', () => m.saveCatalogueJobType(any)],
-    ['saveCatalogueFamily', 'master_data.edit', () => m.saveCatalogueFamily(any)],
-    ['saveCatalogueRoleFamily', 'master_data.edit', () => m.saveCatalogueRoleFamily(any)],
-    ['saveCatalogueSkill', 'master_data.edit', () => m.saveCatalogueSkill(any)],
-    ['saveCataloguePlatformCompetency', 'master_data.edit', () => m.saveCataloguePlatformCompetency(any)],
-    ['mergeCatalogueSkillProposal', 'master_data.edit', () => m.mergeCatalogueSkillProposal(any)],
+    ['saveCataloguePack', 'master_data.publish', () => m.saveCataloguePack(any)],
+    ['saveCatalogueCompetency', 'master_data.publish', () => m.saveCatalogueCompetency(any)],
+    ['saveCatalogueJobType', 'master_data.publish', () => m.saveCatalogueJobType(any)],
+    ['saveCatalogueFamily', 'master_data.publish', () => m.saveCatalogueFamily(any)],
+    ['saveCatalogueRoleFamily', 'master_data.publish', () => m.saveCatalogueRoleFamily(any)],
+    ['saveCatalogueSkill', 'master_data.publish', () => m.saveCatalogueSkill(any)],
+    ['saveCataloguePlatformCompetency', 'master_data.publish', () => m.saveCataloguePlatformCompetency(any)],
+    ['mergeCatalogueSkillProposal', 'master_data.publish', () => m.mergeCatalogueSkillProposal(any)],
     ['rejectSkillProposal', 'master_data.edit', () => m.rejectSkillProposal(any)],
-    ['setCatalogueEntryState', 'master_data.edit', () => m.setCatalogueEntryState(any)],
+    ['setCatalogueEntryState', 'master_data.publish', () => m.setCatalogueEntryState(any)],
     ['previewCatalogueImport', 'master_data.edit', () => m.previewCatalogueImport(any)],
-    ['importCatalogue', 'master_data.edit', () => m.importCatalogue(any)],
+    ['importCatalogue', 'master_data.publish', () => m.importCatalogue(any)],
     ['listPlatformAudit', 'audit.read', () => m.listPlatformAudit({})],
     ['listFeatureMaster', 'plans.manage', () => m.listFeatureMaster()],
     ['addFeatureToMaster', 'plans.manage', () => m.addFeatureToMaster(any, 'r')],
@@ -474,7 +474,7 @@ describe('AI token use and the daily budget (AIV-P2-038)', () => {
     });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from setWorkspaceAiBudget (its userId taken from a stub) -> this test failed (budget set)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from setWorkspaceAiBudget (its userId taken from a stub) -> this test failed (budget set)
   it('Scenario: Non-operators are refused: Alex gets 403 and the budget is unchanged', async () => {
     session.mockResolvedValue(ALEX);
     await expect(setWorkspaceAiBudget({ workspaceId: DEMO, dailyBudget: 500_000, reason: 'x' })).rejects.toThrow(
@@ -523,7 +523,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
     expect((await dashboardReads()).catalogue).toEqual({ version: 3 });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from dashboardReads -> this test failed (statuses read)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from dashboardReads -> this test failed (statuses read)
   it('Scenario: Only operators see the dashboard: Riya gets 403 and nothing is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(dashboardReads()).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
@@ -532,7 +532,7 @@ describe('dashboardReads (AIV-P2-051)', () => {
 });
 
 describe('listWorkspaceFacts: operators only (AIV-P1-359, AIV-P1-390)', () => {
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from listWorkspaceFacts -> this test failed (names and creators read)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listWorkspaceFacts -> this test failed (names and creators read)
   it('a signed-in non-operator gets 403 and no workspace name or creator is read', async () => {
     session.mockResolvedValue(ALEX);
     listSummaries.mockClear();
@@ -587,7 +587,7 @@ describe('applyStatusChange', () => {
     expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, false);
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from applyStatusChange -> this test failed
+  // SAFETY: mutation check: removed `await platformOperator(…)` from applyStatusChange -> this test failed
   it('Scenario: Non-operators cannot suspend: 403 and nothing changes', async () => {
     session.mockResolvedValue(ALEX);
     await expect(applyStatusChange(GULF, 'suspend', 'Pilot ended on 30 Nov 2026')).rejects.toThrow('403');
@@ -793,7 +793,7 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
     expect((await listPlatformAudit({})).rows[0]).toMatchObject({ note: priced.note, after: priced.after });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from listPlatformAudit -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listPlatformAudit -> this test failed (resolved)
   it('refuses a non-operator before reading anything', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listPlatformAudit({})).rejects.toThrow('403');
@@ -859,7 +859,7 @@ describe('the catalogue version history (AIV-P2-050)', () => {
     expect(await getCatalogueVersion(99)).toBeNull();
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from listCatalogueVersions, getCatalogueVersion and catalogueEvalRuns -> this test failed (resolved)
   it('Scenario: Only operators can read the history: Riya gets 403 before anything is read', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listCatalogueVersions(1)).rejects.toThrow('403');
@@ -890,7 +890,7 @@ describe('the feature master (AIV-P5-039)', () => {
     });
   });
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from billingConsole -> this test failed (resolved)
+  // SAFETY: mutation check: removed `await platformOperator(…)` from billingConsole -> this test failed (resolved)
   it('Scenario: Only operators reach the feature master: a workspace admin gets 403 before anything is read or written', async () => {
     session.mockResolvedValue(ALEX);
     await expect(listFeatureMaster()).rejects.toThrow('403');
@@ -1047,7 +1047,7 @@ describe('the plan and trial operations', () => {
       extendWorkspaceTrial({ workspaceId: DEMO, days: 7, expectedEndsOn: '2026-12-10', reason: 'Agreed on a call' }),
   ];
 
-  // SAFETY: mutation check: removed `await platformOperator('console.open')` from getWorkspaceSubscription and made billingConsole
+  // SAFETY: mutation check: removed `await platformOperator(…)` from getWorkspaceSubscription and made billingConsole
   // skip it -> this test failed (resolved)
   it('Scenario: Non-operators are refused: a signed-in admin gets 403 from each', async () => {
     session.mockResolvedValue(ALEX);

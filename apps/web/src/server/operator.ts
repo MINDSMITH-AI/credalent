@@ -114,7 +114,7 @@ async function operatorUser(userId: string) {
   return role ? { user, role } : null;
 }
 
-/** Whether the caller is an operator, whatever their role, for the console's 403 page: never throws or redirects. */
+/** Whether the caller is an operator, whatever their role, for the console's 403 page: never a 403 or a redirect. */
 export async function isConsoleOperator(): Promise<boolean> {
   const userId = await getSessionUserId();
   return userId !== null && (await isPlatformOperator(userId));
@@ -252,6 +252,7 @@ const OPERATOR_ACTIONS: readonly string[] = [
   'subscription.ended',
 ];
 const isOperatorAction = (action: string): action is OperatorActionName => OPERATOR_ACTIONS.includes(action);
+const PRICED_ACTION = /^workspace\.(?:plan_changed|trial_extended)$|^subscription\./;
 
 /** An operator's action on a workspace, as its detail page lists it: what, when and the operator's reason. */
 export type OperatorAction = { action: OperatorActionName; occurredAt: Date; reason: string | null };
@@ -261,10 +262,12 @@ export type OperatorAction = { action: OperatorActionName; occurredAt: Date; rea
  * inside withWorkspace(<it>) as the app role, ADR-012 points 6 and 8). Never a member's entry. Checks the policy too.
  */
 export async function listOperatorActions(workspaceId: string): Promise<OperatorAction[]> {
-  await platformOperator('workspaces.view');
+  const { role } = await platformOperator('workspaces.view');
   const entries = await getAudit().listOperatorEntries(workspaceId);
+  // A plan, trial or subscription change, and its reason, can name a price: for the roles that see plans and prices only.
+  const prices = operatorMay(role, 'plans.manage');
   return entries.flatMap(({ action, occurredAt, note }) =>
-    isOperatorAction(action) ? [{ action, occurredAt, reason: note }] : [],
+    isOperatorAction(action) && (prices || !PRICED_ACTION.test(action)) ? [{ action, occurredAt, reason: note }] : [],
   );
 }
 
@@ -513,52 +516,54 @@ export async function catalogueEditorView(): Promise<CatalogueEditorView> {
 }
 
 /**
+ * Each save publishes a version at once (AIV-P2-136), so each names `master_data.publish` (ADR-029 point 6): the action a
+ * second person agrees to (AIV-P2-200).
  * The master data saves as the signed-in operator (AIV-P2-045, 136), each live at once: the operator id comes from the
  * session, the input is validated again by the jobs module, and each is audited in the platform log. Each checks the
  * policy too. Throws `CatalogueError` from the contract.
  */
 export async function saveCataloguePack(input: DraftPackInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftPack(userId, input);
 }
 
 export async function saveCatalogueCompetency(input: DraftCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftCompetency(userId, input);
 }
 
 export async function saveCatalogueJobType(input: DraftJobTypeInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftJobType(userId, input);
 }
 
 /** Adds a job family or edits its label (AIV-P1-556). Throws `CatalogueError`. */
 export async function saveCatalogueFamily(input: DraftFamilyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftFamily(userId, input);
 }
 
 /** Places a job type, as a role, in a family (AIV-P1-556). Throws `CatalogueError`. */
 export async function saveCatalogueRoleFamily(input: DraftRoleFamilyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftRoleFamily(userId, input);
 }
 
 /** Adds or edits a skill with its aliases and links; with `proposalId` it approves that queue proposal (AIV-P1-558). */
 export async function saveCatalogueSkill(input: DraftSkillInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftSkill(userId, input);
 }
 
 /** Adds or edits a platform competency with its linked skills (AIV-P1-683). Throws `CatalogueError`. */
 export async function saveCataloguePlatformCompetency(input: DraftPlatformCompetencyInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.saveDraftPlatformCompetency(userId, input);
 }
 
 /** Merges a queue proposal into a skill as an alias (AIV-P1-558). Throws `CatalogueError`. */
 export async function mergeCatalogueSkillProposal(input: AddSkillAliasInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.addSkillAlias(userId, input);
 }
 
@@ -586,7 +591,7 @@ export async function rejectSkillProposal(input: RejectProposalInput): Promise<v
 
 /** Moves a definition along its lifecycle with the operator's reason (AIV-P1-555). Throws `CatalogueError`. */
 export async function setCatalogueEntryState(input: EntryStateInput): Promise<void> {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   await catalogueEditor().live.setEntryState(userId, input);
 }
 
@@ -608,7 +613,7 @@ export async function previewCatalogueImport(file: CatalogueFile) {
  * the published version the preview showed. Throws `CatalogueError` or `CatalogueImportError` from the contract.
  */
 export async function importCatalogue(input: { version: number; reason: string; file: CatalogueFile }) {
-  const { userId } = await platformOperator('master_data.edit');
+  const { userId } = await platformOperator('master_data.publish');
   return catalogueEditor().live.importCatalogue(userId, { ...input, revision: 0 });
 }
 
@@ -891,7 +896,9 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   nextCursor: string | null;
   operators: { id: string; name: string }[];
 }> {
-  await platformOperator('audit.read');
+  const { role } = await platformOperator('audit.read');
+  // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
+  const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;
@@ -915,7 +922,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
     rows: page.entries.map((entry) => ({
       ...entry,
       operatorName: names.get(entry.actorId) ?? null,
-      ...(pilotMode() && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
+      ...(withhold && BILLING_ENTRY.test(entry.action) && { note: null, before: null, after: null, withheld: true }),
     })),
     nextCursor: page.nextCursor,
     operators: [...names]

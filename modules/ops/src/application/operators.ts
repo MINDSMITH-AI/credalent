@@ -10,10 +10,10 @@ export type OperatorStore = {
   /** Every Owner row, locked in id order, so two changes that each would leave one Owner cannot both pass. */
   lockOwners(): Promise<Operator[]>;
   /** Null when the email is already on the team. */
-  insert(operator: Pick<Operator, 'email' | 'role' | 'lastDay'>): Promise<string | null>;
+  insert(operator: Pick<Operator, 'email' | 'role' | 'lastDay' | 'fromConfig'>): Promise<string | null>;
   update(
     id: string,
-    fields: Partial<Pick<Operator, 'userId' | 'role' | 'paused' | 'lastDay' | 'mfaAt'>>,
+    fields: Partial<Pick<Operator, 'userId' | 'role' | 'paused' | 'lastDay' | 'mfaAt' | 'fromConfig'>>,
   ): Promise<void>;
   remove(id: string): Promise<void>;
   /** The platform audit log, in this transaction (last statement before commit, AGENTS.md 3.6). */
@@ -54,7 +54,7 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
     const ownerRows = await store.lockOwners();
     const target = await store.byId(operatorId);
     if (!target) throw new OperatorError('not_found');
-    if (configuredOwners().has(target.email)) throw new OperatorError('configured_owner');
+    if (configuredOwners().has(target.email) || target.fromConfig) throw new OperatorError('configured_owner');
     /** Refuses a change that takes the target out of the active Owners when fewer than two would be left. */
     const keepTwoOwners = () => {
       const owners = new Set(configuredOwners());
@@ -71,7 +71,8 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
       if (configured.size === 0) return null;
       if (configured.has(email)) return 'owner';
       const row = await inTransaction((store) => store.byEmail(email));
-      return row && activeRole(row, now());
+      // A configured Owner's row gives nothing once their email has left the list (ADR-029 point 2).
+      return row && !row.fromConfig ? activeRole(row, now()) : null;
     },
 
     async signedIn({ email, userId, mfaAt }: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean> {
@@ -82,20 +83,26 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
         // A configured Owner gets a row at their first sign-in so the team list shows them. Not a change to the team
         // (configuration made them an Owner), so nothing is audited.
         if (!row && configured.has(email)) {
-          await store.insert({ email, role: 'owner', lastDay: null });
+          await store.insert({ email, role: 'owner', lastDay: null, fromConfig: true });
           row = await store.byEmail(email);
         }
         if (!row) return false;
         await store.update(row.id, { userId, ...(mfaAt && { mfaAt }) });
-        return configured.has(email) || activeRole(row, now()) !== null;
+        return configured.has(email) || (!row.fromConfig && activeRole(row, now()) !== null);
       });
     },
 
     async add({ actorId, email, role, lastDay }: AddOperatorInput): Promise<string> {
       if (role === 'owner' && lastDay !== null) throw new OperatorError('owner_no_last_day');
       return inTransaction(async (store) => {
-        const id = await store.insert({ email, role, lastDay });
-        if (!id) throw new OperatorError('already_on_team');
+        let id = await store.insert({ email, role, lastDay, fromConfig: false });
+        if (!id) {
+          // The left-over row of an Owner since taken off the configured list is theirs to be added again on.
+          const old = await store.byEmail(email);
+          if (!old?.fromConfig || configuredOwners().has(email)) throw new OperatorError('already_on_team');
+          await store.update(old.id, { role, lastDay, paused: false, fromConfig: false });
+          id = old.id;
+        }
         await store.recordPlatform({
           actorId,
           action: 'operator.added',

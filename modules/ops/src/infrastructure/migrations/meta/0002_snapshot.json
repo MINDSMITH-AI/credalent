@@ -1,5 +1,5 @@
 {
-  "id": "1058f029-bf9e-4fcc-8916-657e827b413f",
+  "id": "028763b5-ccd1-4c61-a807-948e8678a57a",
   "prevId": "e15f997f-3ffb-4528-b953-d85e1a51dc03",
   "version": "7",
   "dialect": "postgresql",
@@ -32,6 +32,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "from_config": {
+          "name": "from_config",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "paused": {
           "name": "paused",

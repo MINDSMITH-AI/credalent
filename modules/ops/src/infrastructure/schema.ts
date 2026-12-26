@@ -31,10 +31,13 @@ export const operator = ops.table(
     // The identity user id (opaque), known from the first console sign-in.
     userId: uuid('user_id').unique(),
     role: text({ enum: OPERATOR_ROLES }).notNull(),
+    // The row was made at a sign-in for an Owner named in PLATFORM_OPERATOR_EMAILS: it holds their sign-in facts for the
+    // team list and gives no access by itself, so taking the email off the list still ends their access.
+    fromConfig: boolean('from_config').notNull().default(false),
     paused: boolean().notNull().default(false),
     // A UTC calendar day: access works through it and stops the next day.
     lastDay: date('last_day', { mode: 'string' }),
-    // When a second factor was last proven on a console sign-in; null until then.
+    // When a second factor was last proven at one of this person's sign-ins; null until then.
     mfaAt: timestamp('mfa_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },

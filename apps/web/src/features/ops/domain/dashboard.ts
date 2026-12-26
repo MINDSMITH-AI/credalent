@@ -37,8 +37,11 @@ export const STATUS_TILES = [
 /** A workspace at or above this share of its daily budget counts as near it (below 100%). */
 const NEAR_BUDGET = 0.8;
 
-export const statusHref = (status: ListedStatus) =>
-  status === 'pending_approval' ? ('/ops/approvals' as const) : (`/ops/workspaces?status=${status}` as const);
+/** Where a status tile leads: the approvals page for the waiting ones, for a role that may approve (AIV-P2-199). */
+export const statusHref = (status: ListedStatus, mayApprove = true) =>
+  status === 'pending_approval' && mayApprove
+    ? ('/ops/approvals' as const)
+    : (`/ops/workspaces?status=${status}` as const);
 export const AI_SORTED_HREF = '/ops/workspaces?sort=ai' as const;
 
 const todayTokens = (u: AiTokenUse) => u.days[0]?.tokens ?? 0;

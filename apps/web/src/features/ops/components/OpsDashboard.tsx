@@ -16,7 +16,16 @@ const link = 'text-text underline underline-offset-2';
  * a failed tile's "Try again" is a link to /ops,
  * not the States table's button: the page is a server render, so reloading it re-runs the reads with no client code.
  */
-export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: DashboardView) {
+export function OpsDashboard({
+  statuses,
+  oldestWaitingDays,
+  ai,
+  catalogue,
+  mayApprove,
+}: DashboardView & {
+  /** Whether the role may open the approvals page; without it the waiting tile leads to the workspaces list. */
+  mayApprove: boolean;
+}) {
   const t = useTranslations('ops');
   const basis = {
     basis: 'observed',
@@ -54,7 +63,7 @@ export function OpsDashboard({ statuses, oldestWaitingDays, ai, catalogue }: Das
                   statuses === null ? (
                     retry
                   ) : (
-                    <Link href={statusHref(status)} className={link}>
+                    <Link href={statusHref(status, mayApprove)} className={link}>
                       {t(`home.view.${status}`)}
                     </Link>
                   )

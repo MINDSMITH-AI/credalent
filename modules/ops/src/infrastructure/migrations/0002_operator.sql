@@ -3,6 +3,7 @@ CREATE TABLE "ops"."operator" (
 	"email" text NOT NULL,
 	"user_id" uuid,
 	"role" text NOT NULL,
+	"from_config" boolean DEFAULT false NOT NULL,
 	"paused" boolean DEFAULT false NOT NULL,
 	"last_day" date,
 	"mfa_at" timestamp with time zone,

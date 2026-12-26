@@ -93,6 +93,28 @@ describe("today's operators become Owners", () => {
   });
 });
 
+describe('taking an email off the configured list ends their access', () => {
+  // SAFETY: mutation check: removed the `!row.fromConfig` condition from roleOf -> this test failed (Theo was still an Owner)
+  it("a configured Owner's own row gives nothing once they are unlisted, and does not count as an Owner", async () => {
+    await team.signedIn({ email: THEO_EMAIL, userId: user(10), mfaAt: now });
+    const sami = await add('sami.d@example.com', 'owner');
+    configured = new Set([PIA_EMAIL]);
+    expect(await team.roleOf(THEO_EMAIL)).toBeNull();
+    expect(await team.signedIn({ email: THEO_EMAIL, userId: user(10), mfaAt: now })).toBe(false);
+    // Pia and Sami are the two Owners now: Theo's left-over row is not a third.
+    await expect(team.change({ actorId: PIA, operatorId: sami, paused: true })).rejects.toSatisfy(
+      refusal('two_owners'),
+    );
+  });
+
+  it('they can be added to the team again, with the role they are given', async () => {
+    await team.signedIn({ email: THEO_EMAIL, userId: user(10), mfaAt: now });
+    configured = new Set([PIA_EMAIL]);
+    await add(THEO_EMAIL, 'view_only');
+    expect(await team.roleOf(THEO_EMAIL)).toBe('view_only');
+  });
+});
+
 describe('a role is read on every request', () => {
   it('the next read after a change answers the new role', async () => {
     const rania = await add(RANIA_EMAIL, 'support');
@@ -156,7 +178,7 @@ describe('never fewer than two Owners', () => {
     for (let round = 0; round < 5; round++) {
       await admin.execute(sql`delete from ops.operator`);
       const sami = await add('sami.d@example.com', 'owner');
-      const dana = await add('dana.o@example.com', 'owner');
+      const dana = await add('dana.a@example.com', 'owner');
       const results = await Promise.allSettled([
         team.change({ actorId: PIA, operatorId: sami, role: 'admin' }),
         team.remove({ actorId: PIA, operatorId: dana }),

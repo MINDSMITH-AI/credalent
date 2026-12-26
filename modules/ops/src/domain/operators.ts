@@ -7,6 +7,8 @@ export type Operator = {
   email: string;
   userId: string | null;
   role: OperatorRole;
+  /** Made at a sign-in for an Owner named in configuration: it gives no access once the email leaves the list. */
+  fromConfig: boolean;
   paused: boolean;
   lastDay: string | null;
   mfaAt: Date | null;
@@ -21,9 +23,12 @@ const utcDay = (at: Date) => at.toISOString().slice(0, 10);
 export const activeRole = (operator: Pick<Operator, 'role' | 'paused' | 'lastDay'>, now: Date): OperatorRole | null =>
   operator.paused || (operator.lastDay !== null && utcDay(now) > operator.lastDay) ? null : operator.role;
 
-/** Whether the row counts towards the two Owners: an Owner who is not paused (an Owner has no last day). */
-export const isActiveOwner = (operator: Pick<Operator, 'role' | 'paused'>): boolean =>
-  operator.role === 'owner' && !operator.paused;
+/**
+ * Whether the row counts towards the two Owners: an Owner added to the team who is not paused (an Owner has no last
+ * day). A configured Owner's own row does not: the configuration counts them, and only while it lists them.
+ */
+export const isActiveOwner = (operator: Pick<Operator, 'role' | 'paused' | 'fromConfig'>): boolean =>
+  operator.role === 'owner' && !operator.paused && !operator.fromConfig;
 
 const MESSAGES = {
   already_on_team: 'This person is already on the team.',
