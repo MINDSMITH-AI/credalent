@@ -266,6 +266,8 @@ export const ACTIONS = [
   'support.request_solved',
   'support.request_assigned',
   'support.request_purged',
+  // An operator read a request's text (both logs).
+  'support.request_viewed',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -364,6 +366,7 @@ export const PLATFORM_ACTIONS = [
   'support.note_added',
   'support.request_solved',
   'support.request_assigned',
+  'support.request_viewed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

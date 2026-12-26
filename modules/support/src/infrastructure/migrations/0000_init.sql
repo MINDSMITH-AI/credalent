@@ -38,11 +38,13 @@ CREATE TABLE "support"."request" (
 	"created_at" timestamp with time zone NOT NULL,
 	"updated_at" timestamp with time zone NOT NULL,
 	"closed_at" timestamp with time zone,
+	"fixed_at" timestamp with time zone,
 	CONSTRAINT "request_subject_check" CHECK ("support"."request"."subject" in ('broken', 'question', 'account', 'idea')),
 	CONSTRAINT "request_stuck_check" CHECK ("support"."request"."stuck" in ('stuck', 'slow', 'no_hurry')),
 	CONSTRAINT "request_status_check" CHECK ("support"."request"."status" in ('received', 'working', 'fixed', 'closed')),
 	CONSTRAINT "request_rating_check" CHECK ("support"."request"."rating" in ('poor', 'fine', 'great')),
 	CONSTRAINT "request_closed_check" CHECK (("support"."request"."status" = 'closed') = ("support"."request"."closed_at" is not null)),
+	CONSTRAINT "request_fixed_check" CHECK (("support"."request"."status" = 'fixed') = ("support"."request"."fixed_at" is not null)),
 	CONSTRAINT "request_removed_check" CHECK (("support"."request"."title" is null) = ("support"."request"."body" is null))
 );
 --> statement-breakpoint
@@ -57,6 +59,7 @@ CREATE TABLE "support"."request_index" (
 	"created_at" timestamp with time zone NOT NULL,
 	"first_answered_at" timestamp with time zone,
 	"closed_at" timestamp with time zone,
+	"fixed_at" timestamp with time zone,
 	"team_replies" integer NOT NULL,
 	"rating" text,
 	"rated_at" timestamp with time zone

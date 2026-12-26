@@ -87,9 +87,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "message_request_idx": {
           "name": "message_request_idx",
@@ -108,25 +108,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "message_request_id_request_id_fk": {
           "name": "message_request_id_request_id_fk",
           "tableFrom": "message",
+          "tableTo": "request",
+          "schemaTo": "support",
           "columnsFrom": [
             "request_id"
           ],
-          "tableTo": "request",
-          "schemaTo": "support",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -288,6 +288,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "fixed_at": {
+          "name": "fixed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -302,9 +308,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "request_key_key": {
           "name": "request_key_key",
@@ -329,9 +335,9 @@
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "request_asker_idx": {
           "name": "request_asker_idx",
@@ -356,9 +362,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -396,6 +402,10 @@
         "request_closed_check": {
           "name": "request_closed_check",
           "value": "(\"support\".\"request\".\"status\" = 'closed') = (\"support\".\"request\".\"closed_at\" is not null)"
+        },
+        "request_fixed_check": {
+          "name": "request_fixed_check",
+          "value": "(\"support\".\"request\".\"status\" = 'fixed') = (\"support\".\"request\".\"fixed_at\" is not null)"
         },
         "request_removed_check": {
           "name": "request_removed_check",
@@ -462,6 +472,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "fixed_at": {
+          "name": "fixed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "team_replies": {
           "name": "team_replies",
           "type": "integer",
@@ -499,9 +515,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "request_index_workspace_idx": {
           "name": "request_index_workspace_idx",
@@ -520,9 +536,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -537,21 +553,21 @@
   "schemas": {
     "support": "support"
   },
-  "views": {},
   "sequences": {
     "support.request_number": {
       "name": "request_number",
+      "schema": "support",
       "increment": "1",
+      "startWith": "1000",
       "minValue": "1",
       "maxValue": "9223372036854775807",
-      "startWith": "1000",
       "cache": "1",
-      "cycle": false,
-      "schema": "support"
+      "cycle": false
     }
   },
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

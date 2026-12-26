@@ -54,19 +54,26 @@ export function createSupportConsole(
   });
 }
 
-/** The worker's daily deletion of requests closed for 24 months, each in its own workspace's transaction. */
+/**
+ * The worker's daily retention pass, each request in its own workspace's transaction: closes those left "fixed" for 14
+ * days and deletes those closed for 24 months.
+ */
 export function createSupportPurge(
   db: Db,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
-): () => Promise<{ requests: number }> {
+): () => Promise<{ closed: number; requests: number; failed: number }> {
   return purgeRequests({
     index: indexOn(db),
     inWorkspace: scoped(db),
-    audit: (tx, workspaceId, requestId) =>
+    audit: (tx, { workspaceId, requestId }, action) =>
       audit.record(
         { tx, workspaceId, actor: { type: 'system' } },
-        { action: 'support.request_purged', subject: { type: 'support_request', id: requestId } },
+        {
+          action,
+          subject: { type: 'support_request', id: requestId },
+          ...(action === 'support.request_closed' && { after: { status: 'closed' } }),
+        },
       ),
     now,
   });
