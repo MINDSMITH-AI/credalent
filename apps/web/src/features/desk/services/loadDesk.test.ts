@@ -372,6 +372,12 @@ describe('loadDesk interviews per hire', () => {
     });
   });
 
+  it("AIV-P2-220: a recruiter in a group's figures are her group's jobs', and the card is told so", async () => {
+    setUp('recruiter');
+    fake.hires.mockResolvedValue({ northStar, passLine, groupJobsOnly: true });
+    expect((await loadDesk())?.hires).toMatchObject({ status: 'ready', groupJobsOnly: true });
+  });
+
   // SAFETY: mutation check: the role gate removed from hireCard -> this test failed (a hiring owner read the figures)
   it.each(['hiring_owner', 'interviewer'])('is not read for a %s', async (role) => {
     setUp(role);

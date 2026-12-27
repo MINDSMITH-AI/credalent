@@ -49,6 +49,9 @@ export const sendClientDecisions = publicEntry(
                   template: 'client-responded',
                   to: recruiter.email,
                   causedBy: share.id,
+                  // Checked again when it goes: a recruiter who left, or whose group no longer has the job, is not told.
+                  memberId: share.sharedBy,
+                  jobId: share.jobId,
                   sender: { name: client, shortName: client, email: clientEmail, workspace },
                   data: { jobTitle, client, link: `${email.origin}${packHref(share.jobId, share.packId)}` },
                 },
