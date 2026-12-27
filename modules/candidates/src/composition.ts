@@ -95,7 +95,9 @@ export function createCandidates(
         }),
       authorize,
       ...reach,
-      asWorkspace: (ctx, work) => asWholeWorkspace(ctx.tx, work),
+      // Only where a scope is set: anyone else's transaction has none to lift, and a 200-CV save would pay two
+      // statements a person for nothing.
+      asWorkspace: (ctx, work) => (ctx.reach ? asWholeWorkspace(ctx.tx, work) : work()),
       isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
       newId: () => uuidv7(),
       now,
