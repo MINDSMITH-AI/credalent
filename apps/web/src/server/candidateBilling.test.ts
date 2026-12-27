@@ -68,27 +68,11 @@ describe('closeMyPlus (AIV-P4-006)', () => {
     await closeMyPlus(SARA);
     expect(stripe.close).toHaveBeenCalledExactlyOnceWith(SARA);
   });
-  // SAFETY: mutation check: skipped the plan check without Stripe's keys -> these four cases failed (the deletion went on)
-  it.each([
-    ['active', true, false],
-    ['past_due', true, false],
-    ['pending', false, true],
-    // A complimentary Plus given while a payment page was open.
-    ['cancel_at_period_end', false, true],
-  ] as const)(
-    'without Stripe’s keys, an account it may still charge (%s) is refused',
-    async (status, paid, pageOpen) => {
-      stripe.plan.mockResolvedValue({ plus: true, status, until, paid, pageOpen } satisfies PlusPlan);
-      await expect(closeMyPlus(SARA)).rejects.toThrow('Stripe is not set up');
-    },
-  );
-  it.each([
-    [null, false],
-    ['ended', true],
-    ['cancel_at_period_end', true],
-    ['cancel_at_period_end', false],
-  ] as const)('without Stripe’s keys, one it will not charge (%s) can go', async (status, paid) => {
-    stripe.plan.mockResolvedValue({ plus: false, status, until, paid, pageOpen: false } satisfies PlusPlan);
+  // SAFETY: mutation check: skipped the plan check without Stripe's keys -> this test failed (the deletion went on)
+  it('without Stripe’s keys, an account Stripe holds something of is refused, and any other can go', async () => {
+    const plan: PlusPlan = { plus: false, status: 'ended', until, paid: true, atStripe: true };
+    stripe.plan.mockResolvedValueOnce(plan).mockResolvedValueOnce({ ...plan, atStripe: false });
+    await expect(closeMyPlus(SARA)).rejects.toThrow('Stripe is not set up');
     await expect(closeMyPlus(SARA)).resolves.toBeUndefined();
   });
 });

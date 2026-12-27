@@ -32,7 +32,7 @@ const member: PlusPlan = {
   status: 'active',
   until: new Date('2026-12-18T00:00:00.000Z'),
   paid: true,
-  pageOpen: false,
+  atStripe: false,
 };
 const open = (query: Record<string, string> = {}) =>
   PlusCheckoutPage({ params: Promise.resolve({}), searchParams: Promise.resolve(query) });
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.userId = SARA;
   h.signedUp = true;
-  h.plan = { plus: false, status: null, until: null, paid: false, pageOpen: false } satisfies PlusPlan;
+  h.plan = { plus: false, status: null, until: null, paid: false, atStripe: false } satisfies PlusPlan;
 });
 
 describe('/candidates/plus/checkout', () => {

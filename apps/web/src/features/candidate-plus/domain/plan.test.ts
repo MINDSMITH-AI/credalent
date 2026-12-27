@@ -8,7 +8,7 @@ const plan = (over: Partial<PlusPlan>): PlusPlan => ({
   status: 'active',
   until,
   paid: true,
-  pageOpen: false,
+  atStripe: false,
   ...over,
 });
 

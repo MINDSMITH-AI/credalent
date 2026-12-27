@@ -25,8 +25,10 @@ export type PaymentGateway = {
   subscription(id: string): Promise<StripeSubscription>;
   /** Ends it when the paid period does (`ending`), or renews it again; no charge either way. */
   setEnding(id: string, ending: boolean): Promise<StripeSubscription>;
-  /** Ends it now if it has not ended, and stops its last invoice, so nothing more is charged or can be paid for it. */
+  /** Ends it now if it has not ended, and stops every unpaid invoice of it, so nothing more is charged or can be paid. */
   end(id: string): Promise<StripeSubscription>;
+  /** With the email and card typed on Stripe's page; done already is done. */
+  deleteCustomer(id: string): Promise<void>;
   /**
    * Stripe's page to pay the renewal that failed, with another card, which the next renewals then use. `paid` once it
    * went through; null while Stripe has nothing open to pay.
@@ -52,9 +54,15 @@ export type PlusPaymentStore = SubscriptionStore & {
   /** Free until paid, with no Stripe subscription. */
   startPending(candidateAccountId: string, checkoutId: string, at: Date): Promise<void>;
   saveSession(candidateAccountId: string, checkoutId: string, sessionId: string): Promise<void>;
+  /** The payment page is settled, and this is the account's customer at Stripe now, if any. The plan is left as it is. */
+  settleCheckout(candidateAccountId: string, stripeCustomerId: string | null, at: Date): Promise<void>;
   savePaid(
     candidateAccountId: string,
-    paid: { stripe: StripeSubscription; status: SubscriptionStatus; currentPeriodEnd: Date },
+    paid: {
+      stripe: Omit<StripeSubscription, 'customerId'> & { customerId: string | null };
+      status: SubscriptionStatus;
+      currentPeriodEnd: Date;
+    },
     at: Date,
   ): Promise<void>;
   /** `cause`: the Stripe event's id, or an id of its own for the candidate's press. Published once for each. */
@@ -77,8 +85,12 @@ export type PlusPaymentPorts = {
  */
 export type CheckoutStart = { url: string } | 'confirming' | 'already_plus' | 'nothing_due';
 
-/** `ignored`: about nothing here. `unmatched`: a live, paying Stripe subscription that no account holds. */
-export type StripeEventOutcome = 'applied' | 'duplicate' | 'ignored' | 'unmatched';
+/**
+ * `ignored`: about nothing here. `unmatched`: a live, paying Stripe subscription that no account holds. `paidAfterEnd`:
+ * a payment for a subscription that is over, by Stripe's own ids, for a person to look at.
+ */
+export type StripeEventOutcome =
+  'applied' | 'duplicate' | 'ignored' | 'unmatched' | { paidAfterEnd: { eventId: string; subscriptionId: string } };
 
 /**
  * The platform log's actor: Stripe's word made the change. Never the candidate's id, even for their own press (its note
@@ -156,13 +168,18 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
         const next = planFromStripe(stripe);
         const row = await store.get(candidateAccountId);
         const live = next?.status === 'active' || next?.status === 'cancel_at_period_end';
+        const over = next?.status === 'ended';
+        const paidAfterEnd =
+          over && event.type === 'invoice.paid' ? { paidAfterEnd: { eventId: event.id, subscriptionId } } : null;
+        const held = row !== null && holds(row, stripe, live);
         // Not recorded: once a person has put the row right, sending the event again applies it.
-        if (!next || !row || !holds(row, stripe, live)) return live ? 'unmatched' : 'ignored';
+        if (!next || !row || !(held || refunded(row, stripe))) return paidAfterEnd ?? (live ? 'unmatched' : 'ignored');
         if (!(await store.recordEvent(event.id, candidateAccountId, at))) return 'duplicate';
-        if (event.type === 'invoice.payment_failed' && next.status === 'past_due')
-          await store.paymentFailed(candidateAccountId);
-        await saveChange(store, row, stripe, { cause: event.id, at });
-        return 'applied';
+        // SAFETY: Stripe leaves the last invoice open when it gives up on a renewal, and a tab still open could pay it.
+        if (over) await gateway.end(subscriptionId);
+        if (held) await saveChange(store, row, stripe, { cause: event.id, at });
+        else await store.settleCheckout(candidateAccountId, stripe.customerId, at);
+        return paidAfterEnd ?? 'applied';
       });
     },
 
@@ -182,14 +199,17 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
 
     /**
      * The account is about to be deleted: nothing may charge it afterwards, a payment page still open in another tab or
-     * paid a moment ago included. Throws when that is not certain, so that nothing is deleted.
+     * paid a moment ago included, and Stripe keeps no customer of it. Throws when that is not certain, so that nothing is
+     * deleted; trying again then finds what is already done.
      */
     close: (candidateAccountId: string): Promise<void> =>
       inAccount(candidateAccountId, async (store) => {
         await store.lock(candidateAccountId);
         const row = await store.get(candidateAccountId);
-        let subscriptionId = row?.stripeSubscriptionId ?? null;
-        if (row?.checkoutId) {
+        // Nothing at Stripe, or an earlier try finished there.
+        if (!row?.checkoutId && !row?.stripeCustomerId) return;
+        let subscriptionId = row.stripeSubscriptionId;
+        if (row.checkoutId) {
           const { checkoutId, stripeCustomerId } = row;
           // A page whose id was never saved is the same page asked for again.
           const sessionId =
@@ -197,11 +217,21 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
             (await gateway.openCheckout({ checkoutId, candidateAccountId, stripeCustomerId })).id;
           subscriptionId = await gateway.closeCheckout(sessionId);
         }
-        if (!row || !subscriptionId) return;
         // SAFETY: now, not at the period end: a renewal already started would still be charged after the account is gone.
-        const stripe = await gateway.end(subscriptionId);
-        if (planFromStripe(stripe)?.status !== 'ended') throw new Error('Stripe did not end the subscription');
-        await saveChange(store, row, stripe, { cause: newId(), at: now(), note: 'Cancelled with the account' });
+        const stripe = subscriptionId && (await gateway.end(subscriptionId));
+        if (stripe && planFromStripe(stripe)?.status !== 'ended')
+          throw new Error('Stripe did not end the subscription');
+        // The page may have made a customer the row does not know yet.
+        for (const customerId of new Set([row.stripeCustomerId, stripe && stripe.customerId]))
+          if (customerId) await gateway.deleteCustomer(customerId);
+        await store.settleCheckout(candidateAccountId, null, now());
+        if (stripe)
+          await saveChange(
+            store,
+            row,
+            { ...stripe, customerId: null },
+            { cause: newId(), at: now(), note: 'Cancelled with the account' },
+          );
       }),
 
     /** Renews a cancelled Plus again while its paid month runs, charging nothing now. As `cancel`. */
@@ -224,7 +254,7 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
 async function saveChange(
   store: PlusPaymentStore,
   row: Subscription,
-  stripe: StripeSubscription,
+  stripe: Parameters<PlusPaymentStore['savePaid']>[1]['stripe'],
   { cause, at, note }: { cause: string; at: Date; note?: string },
 ): Promise<void> {
   const answer = planFromStripe(stripe);
@@ -242,6 +272,8 @@ async function saveChange(
   )
     return;
   await store.savePaid(candidateAccountId, { stripe, ...next }, at);
+  // Once per month that failed, whichever of Stripe's events says so first: a retry of the same invoice changes nothing.
+  if (next.status === 'past_due') await store.paymentFailed(candidateAccountId);
   await store.publishChanged(candidateAccountId, cause, at);
   await store.recordPlatform({
     actorId: STRIPE_ACTOR,
@@ -263,3 +295,10 @@ const holds = (row: Subscription, stripe: StripeSubscription, live: boolean): bo
   (row.checkoutId !== null &&
     row.checkoutId === stripe.checkoutId &&
     (live || (row.status === 'pending' && stripe.status === 'canceled')));
+
+/**
+ * The open payment page's subscription, cancelled before any event of it arrived, while the row holds something else (a
+ * complimentary Plus): the page is settled, or it would read as being confirmed for ever.
+ */
+const refunded = (row: Subscription, stripe: StripeSubscription): boolean =>
+  row.checkoutId !== null && row.checkoutId === stripe.checkoutId && stripe.status === 'canceled';

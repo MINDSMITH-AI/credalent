@@ -62,7 +62,7 @@
       },
       "processors": {
         "title": "Who processes it for us",
-        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above. If you buy Plus, you pay on Stripe’s own page: Stripe receives the email and card details you type there, and Credalent sends it only an account number."
+        "body": "Microsoft Azure hosts Credalent and runs its AI models. OpenAI and Anthropic receive data only when a recruiter’s workspace turns on the ChatGPT or Claude connector, as described above. If you buy Plus, you pay on Stripe’s own page: Stripe receives the email and card details you type there, and Credalent sends it only an account number. Deleting your account deletes your customer record at Stripe, which may keep the payment records the law requires of it."
       }
     },
     "terms": {
