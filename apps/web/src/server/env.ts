@@ -127,6 +127,10 @@ const webEnvSchema = z
     // AIV-P1-347: on takes every page down behind the branded 503 (proxy.ts); only the probes keep answering. STATUS_URL is
     // the status page the 503 links to; unset, no link shows.
     MAINTENANCE: z.enum(['on', 'off']).default('off'),
+    // AIV-P1-402 (server/client.ts): the proxies in front of the ingress whose X-Forwarded-For entries are trusted (1
+    // behind Front Door), and that profile's id, without which a request is refused.
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),
+    FRONT_DOOR_ID: z.string().optional(),
     STATUS_URL: z.url({ protocol: /^https$/ }).optional(),
     // Uploads (AIV-P0-016): the storage account's blob endpoint (infra/modules/storage.bicep); unset, no upload or
     // download is offered. MALWARE_SCANNING defaults on and the pilot and production refuse to start without it.

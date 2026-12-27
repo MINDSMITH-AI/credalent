@@ -3,6 +3,7 @@ import { CANDIDATE_SIGN_IN } from '@/features/candidate-sign-in/domain/candidate
 import { signInPath } from '@/features/sign-in/domain/signIn.ts';
 import { authConfigured, sessionProxy } from '@/server/auth';
 import { candidateAuthConfigured, candidateSessionProxy } from '@/server/candidateAuth';
+import { fromEdge } from '@/server/client';
 import { contentSecurityPolicy } from '@/server/csp';
 import { pilotMode } from '@/server/flags';
 import { siteUnavailable, unavailableResponse } from '@/server/maintenance';
@@ -21,6 +22,8 @@ const OWN_POLICY = /^\/(l\/logo\/|api\/branding\/logo$|share\/[^/]+\/logo$|dev\/
 
 /** This request's nonce policy (AIV-P1-400), on the request for Next to read and on the response for the browser. */
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
+  // AIV-P1-402: behind Front Door, only what passed it (the probes are outside the matcher).
+  if (!fromEdge(request.headers)) return new Response(null, { status: 403 });
   if (OWN_POLICY.test(request.nextUrl.pathname)) return route(request, event, request.headers);
   const policy = contentSecurityPolicy({
     nonce: Buffer.from(crypto.randomUUID()).toString('base64'),

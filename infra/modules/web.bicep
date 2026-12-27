@@ -50,6 +50,9 @@ param samplingRatio string
 param maintenance bool
 @description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
 param statusUrl string
+@description('The Front Door host name and profile id (AIV-P1-402, frontdoor.bicep); both empty without it.')
+param publicHost string = ''
+param frontDoorId string = ''
 
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' existing = {
   name: containerAppsEnvName
@@ -82,6 +85,13 @@ var candidateEnv = empty(entraCandidateClientId)
     ]
 // AIV-P1-396: the tenant's second-factor acr, only when the owner found the ID token needs it.
 var mfaAcrEnv = empty(entraMfaAcr) ? [] : [{ name: 'AUTH_ENTRA_MFA_ACR', value: entraMfaAcr }]
+// Behind Front Door the client address is one hop further, and a request without the profile's id is refused.
+var edgeEnv = empty(frontDoorId)
+  ? []
+  : [
+      { name: 'TRUSTED_PROXY_HOPS', value: '1' }
+      { name: 'FRONT_DOOR_ID', value: frontDoorId }
+    ]
 var statusEnv = empty(statusUrl) ? [] : [{ name: 'STATUS_URL', value: statusUrl }]
 // Google sign-in (AIV-P0-928): added only once the client exists, for the same reason.
 var proofSecrets = githubProofEnabled ? [
@@ -222,7 +232,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'NOTIFICATIONS_ENCRYPTION_KEY', secretRef: 'notifications-encryption-key' }
             { name: 'DELETE_LINK_KEYS', secretRef: 'delete-link-keys' }
             // The public origin: the container listens on 0.0.0.0:3000, so without this Auth.js redirects to https://0.0.0.0:3000.
-            { name: 'AUTH_URL', value: 'https://${appName}.${environment.properties.defaultDomain}' }
+            { name: 'AUTH_URL', value: 'https://${empty(publicHost) ? '${appName}.${environment.properties.defaultDomain}' : publicHost}' }
             // Uploads (AIV-P0-016). With scanning off the web app settles uploads itself after re-checking the blob.
             { name: 'AZURE_STORAGE_BLOB_URL', value: blobUrl }
             { name: 'MALWARE_SCANNING', value: malwareScanning ? 'on' : 'off' }
@@ -234,7 +244,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
             { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

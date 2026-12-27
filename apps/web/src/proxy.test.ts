@@ -51,6 +51,14 @@ describe('proxy matcher', () => {
   });
 });
 
+describe('proxy behind Front Door (AIV-P1-402)', () => {
+  it('refuses a page request that did not pass the edge', async () => {
+    vi.stubEnv('FRONT_DOOR_ID', 'ours');
+    expect((await run('/sign-in')).status).toBe(403);
+    vi.unstubAllEnvs();
+  });
+});
+
 describe('proxy', () => {
   it('lets a public page through unchanged and counts it after the response (AIV-P2-224)', async () => {
     const counted = Promise.resolve();

@@ -51,6 +51,10 @@ param maintenance bool = false
 param statusUrl string = ''
 @description('Email, invitations and public job listings leave the app (AIV-P1-165). On in dev and test, off in the pilot until the owner decides (owner, 1 Dec 2026; AIV-P1-212).')
 param outbound bool = false
+@description('Front Door with edge rate limits in front of the web app (AIV-P1-402, docs/runbooks/front-door.md). Off until the owner turns it on: it costs money and moves the public host name.')
+param frontDoor bool = false
+@allowed(['Standard_AzureFrontDoor', 'Premium_AzureFrontDoor'])
+param frontDoorSku string = 'Standard_AzureFrontDoor'
 
 // The External ID tenant and recruiter app registration the web app signs in with (not secrets). Non-prod's tenant is
 // credalentdev (ADR-017); each apply passes the ids (infra/README.md).
@@ -208,6 +212,19 @@ module aiService 'modules/ai-service.bicep' = if (!empty(aiServiceAudience)) {
   }
 }
 
+module edge 'modules/frontdoor.bicep' = if (frontDoor) {
+  name: '${brand}-frontdoor-${env}'
+  params: {
+    env: env
+    brand: brand
+    tags: tags
+    sku: frontDoorSku
+    originHostName: 'ca-${brand}-web-${env}.${environment.outputs.defaultDomain}'
+  }
+}
+// The host people and Azure reach the app on.
+var publicHost = frontDoor ? edge!.outputs.hostName : web.outputs.webFqdn
+
 module web 'modules/web.bicep' = {
   name: '${brand}-web-${env}'
   params: {
@@ -244,6 +261,8 @@ module web 'modules/web.bicep' = {
     samplingRatio: samplingRatio
     maintenance: maintenance
     statusUrl: statusUrl
+    publicHost: frontDoor ? edge!.outputs.hostName : ''
+    frontDoorId: frontDoor ? edge!.outputs.frontDoorId : ''
   }
 }
 
@@ -272,7 +291,7 @@ module communication 'modules/communication.bicep' = {
     brand: brand
     tags: tags
     appIdentityPrincipalId: foundation.outputs.appIdentityPrincipalId
-    webFqdn: web.outputs.webFqdn
+    webFqdn: publicHost
     webhookKey: vault.getSecret('acs-webhook-key')
   }
 }
@@ -285,7 +304,7 @@ module storage 'modules/storage.bicep' = {
     location: location
     tags: tags
     storageName: storageName
-    webFqdn: web.outputs.webFqdn
+    webFqdn: publicHost
     appIdentityPrincipalId: foundation.outputs.appIdentityPrincipalId
     malwareScanning: malwareScanning
     serviceBusNamespaceName: split(messaging.outputs.serviceBusNamespace, '.')[0]
@@ -311,7 +330,7 @@ module worker 'modules/worker.bicep' = {
     serviceBusNamespace: messaging.outputs.serviceBusNamespace
     workerImage: '${images}/worker:${imageTag}'
     outbound: outbound
-    appOrigin: 'https://${web.outputs.webFqdn}'
+    appOrigin: 'https://${publicHost}'
     keyVaultUri: foundation.outputs.keyVaultUri
     acsEndpoint: communication.outputs.endpoint
     emailSender: communication.outputs.senderAddress
