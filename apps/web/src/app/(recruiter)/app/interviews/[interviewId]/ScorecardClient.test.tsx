@@ -1319,6 +1319,52 @@ describe('Scenario: The scorecard returns to where it was opened from (AIV-P1-71
   });
 });
 
+const showFrom = (origin: Parameters<typeof resolveOrigin>[0]) => {
+  const d = data();
+  const trail = resolveOrigin(origin, { ...d, profileHref: `/app/candidates/${d.candidateId}` });
+  render(
+    <IntlProvider {...intl}>
+      <ScorecardClient data={d} trail={trail} {...(origin && { from: encodeOrigin(origin) })} />
+    </IntlProvider>,
+  );
+  return d;
+};
+const crumbs = () =>
+  [...screen.getByRole('navigation', { name: 'Breadcrumb' }).querySelectorAll('li')].map((li) =>
+    li.textContent?.replace(/^\W+/, ''),
+  );
+
+describe('Scenario D, E, G: the profile, a direct link and a job that is gone (AIV-P1-710)', () => {
+  it('from a job, the breadcrumb is Jobs, the job title, Interviews, the round', () => {
+    const d = showFrom({ kind: 'job', jobId: data().jobId });
+    expect(crumbs()).toEqual(['Jobs', d.job, 'Interviews', 'Round 1 scorecard']);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+        .getByRole('link', { name: d.job })
+        .getAttribute('href'),
+    ).toBe(`/app/jobs/${d.jobId}/candidates`);
+  });
+
+  it('from a profile, it names the person once and "Save and close" returns to the profile', async () => {
+    const d = showFrom({ kind: 'candidate', personId: data().candidateId });
+    expect(crumbs()).toEqual(['Candidates', d.candidate, 'Round 1 scorecard']);
+    await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(`/app/candidates/${d.candidateId}`));
+  });
+
+  it('with no origin, it is Interviews and the round', () => {
+    showFrom(null);
+    expect(crumbs()).toEqual(['Interviews', 'Round 1 scorecard']);
+  });
+
+  it('access revoked while the page is open: "Save and close" goes to Interviews with the note, never to the job', async () => {
+    fake.save.mockResolvedValue('gone');
+    showFrom({ kind: 'job', jobId: data().jobId });
+    await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
+    await waitFor(() => expect(fake.push.mock.calls).toEqual([['/app/interviews?gone=job']]));
+  });
+});
+
 // AIV-P1-714, AIV-P1-715, AIV-P1-716: the compact header, the tabs and the three zones.
 describe('Scenario: A shorter, focused interview scorecard (AIV-P1-714)', () => {
   it('the first question comes before the summary, the score and every tool, at the top of the guide', () => {

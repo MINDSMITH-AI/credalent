@@ -10,6 +10,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { JOB_GONE } from '@/features/interviews/domain/origin.ts';
 import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
 import { submitScorecard } from '../services/submitScorecard.ts';
@@ -59,7 +60,13 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       interviewerUserId,
     }).catch(() => false);
     setSaving(
-      saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
+      saved === true
+        ? 'saved'
+        : saved === false || saved === 'gone'
+          ? 'failed'
+          : saved === 'newInterviewer'
+            ? 'newInterviewer'
+            : 'idle',
     );
     // Submitted from another tab, or by a request that answered after it had committed, or cancelled: the form says
     // which, and the page reads the closed interview.
@@ -160,7 +167,10 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // save ran is saved too before leaving.
     for (;;) {
       const sent = latest.current;
-      if ((await save()) !== true) return;
+      const saved = await save();
+      // Access was revoked while the page was open: nothing here can be saved or shown any more (AIV-P1-710).
+      if (saved === 'gone') return router.push(JOB_GONE as Route);
+      if (saved !== true) return;
       if (latest.current === sent) return router.push(href as Route);
     }
   }

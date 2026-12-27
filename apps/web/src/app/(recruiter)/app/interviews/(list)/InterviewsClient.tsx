@@ -33,7 +33,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, FormFooter, LockedButton, PageHeader } from '@credalent/ui';
+import { Agent, Button, FormFooter, LockedButton, Note, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -43,6 +43,7 @@ export function InterviewsClient({
   empty,
   withCalendar,
   calendarLocked = false,
+  jobGone = false,
   showJob,
   ...read
 }: InterviewsData & {
@@ -51,6 +52,8 @@ export function InterviewsClient({
   showJob?: boolean;
   /** The plan has no calendar view (AIV-P5-070): the list only, with the calendar shown locked. */
   calendarLocked?: boolean;
+  /** A scorecard closed to here because its job is no longer the member's (AIV-P1-710): says so, naming no job. */
+  jobGone?: boolean;
 }) {
   const timeZone = useTimeZone();
   const clock = useNow(read.now);
@@ -124,6 +127,7 @@ export function InterviewsClient({
         />
       )}
       <div className="flex flex-col gap-6">
+        {jobGone && <Note as="output">{t('scorecard.originGone')}</Note>}
         {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
         {withCalendar && ask && (
           <Agent

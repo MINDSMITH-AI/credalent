@@ -809,6 +809,33 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(await triage()).toBe(before + 1);
     }, 120_000);
 
+    // AIV-P1-711: the cards and the sidebar count every due scorecard the viewer may see; My desk lists the ones the
+    // viewer fills in, which is the cards' `scorecardsToFill` (#1810).
+    it("Scenario: the Jobs cards' scorecards due are the sidebar's and My desk's, and a job not granted has no card", async () => {
+      await half.admin.execute(sql`
+        update interviews.interview set status = 'scheduled', scheduled_at = '2026-12-15T08:00:00Z', interviewer_user_id = ${web.userId}
+        where id in (select distinct on (v.job_id) v.id from interviews.interview v join jobs.job j on j.id = v.job_id
+          where j.stage = 'collecting_evidence' and v.status = 'to_schedule'
+            and j.workspace_id = (select id from workspaces.workspace where name = 'Agency 0') order by v.job_id, v.id limit 3)`);
+      type Row = { id: string; interviews: { scorecardsDue: number; scorecardsToFill: number } | null };
+      const cards = (await load(jobsPage))['rows'] as Row[];
+      const total = (key: 'scorecardsDue' | 'scorecardsToFill') =>
+        cards.reduce((sum, row) => sum + (row.interviews?.[key] ?? 0), 0);
+      expect(total('scorecardsToFill')).toBeGreaterThanOrEqual(3);
+      expect((await load(layout)).interviewsDue).toBe(total('scorecardsDue'));
+      expect(kinds((await load(desk))['you'])['scorecard']).toBe(total('scorecardsToFill'));
+
+      await signInAs(MEMBERS.hiring_owner);
+      const granted = (await load(jobsPage))['rows'] as Row[];
+      await signInAs(MEMBERS.recruiter);
+      const allowed = await half.admin.execute<{ id: string }>(sql`
+        select j.id from jobs.job j join workspaces.workspace w on w.id = j.workspace_id join workspaces.client c on c.id = j.client_id
+        where w.name = 'Agency 0' and (j.title in (${GRANTED[0]}, ${GRANTED[1]}) or c.name = ${GRANTED_CLIENT})`);
+      expect(granted.length).toBeGreaterThan(0);
+      expect(granted.length).toBeLessThan(cards.length);
+      expect(granted.map((row) => row.id).toSorted()).toEqual(allowed.map((job) => job.id).toSorted());
+    }, 120_000);
+
     // SAFETY: mutation check: listOpenRequests looked its one job up by the id as asked -> this test failed (4 still open)
     it('closing a job named by an upper-case id still closes its open evidence requests', async () => {
       const [job] = await half.admin.execute<{ id: string }>(

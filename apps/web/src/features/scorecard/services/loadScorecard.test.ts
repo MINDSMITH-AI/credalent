@@ -395,6 +395,22 @@ describe('saveScorecardDraft', () => {
     expect(fake.workspace).not.toHaveBeenCalled();
   });
 
+  // AIV-P1-710 scenario G. A refused member who still sees the interview (a replaced interviewer) keeps the 403.
+  // SAFETY: mutation check: replaced the seesInterview check in saveScorecardDraft with true -> this test failed (a
+  // member who still sees the interview got 'gone', not the 403)
+  it("answers 'gone' when the refused member no longer sees the interview, the same for one that does not exist", async () => {
+    inWorkspace();
+    fake.interview.mockResolvedValue(null);
+    const refused = Object.assign(new Error('FORBIDDEN'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
+    for (const error of [refused, new InterviewError('interview_not_found')]) {
+      fake.save.mockRejectedValueOnce(error);
+      expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('gone');
+    }
+    fake.interview.mockResolvedValue({ id: ID });
+    fake.save.mockRejectedValueOnce(refused);
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
+  });
+
   it('a refusal is the 403 page, with no workspace too; a closed interview or a failure answers false', async () => {
     // As inActiveWorkspace does for the module's ForbiddenError.
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => {
