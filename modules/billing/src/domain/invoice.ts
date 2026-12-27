@@ -155,7 +155,7 @@ export function subscriptionLines(
   if (first) {
     lines.push({
       kind: first.period === 'yearly' ? 'plan_yearly' : 'plan_monthly',
-      name: first.planName,
+      name: printed(first.planName),
       included: null,
       quantity: 1,
       unitMinor: net(aed(first.base)),
@@ -169,7 +169,7 @@ export function subscriptionLines(
         unitMinor: net(aed(first.extra.amount) / first.extra.count),
       });
     for (const { label, amount } of first.addOns)
-      lines.push({ kind: 'addon', name: label, included: null, quantity: 1, unitMinor: net(aed(amount)) });
+      lines.push({ kind: 'addon', name: printed(label), included: null, quantity: 1, unitMinor: net(aed(amount)) });
   }
   if (usage && usage.units > 0 && aed(usage.amount) > 0) {
     // The price of a unit can change inside a month (a plan change): then the whole amount is one line.

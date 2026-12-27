@@ -135,7 +135,7 @@ export interface FeatureMasterContract {
   list(): Promise<Feature[]>;
   /**
    * Adds a feature with the operator's reason, audited last in the platform log (`feature.added`) in the same
-   * transaction. Throws `FeatureError` (`key_invalid`, `key_taken`, `label_required`, `group_invalid`, `type_invalid`,
+   * transaction. Throws `FeatureError` (`key_invalid`, `key_taken`, `label_required`, `label_unprintable`, `group_invalid`, `type_invalid`,
    * `routes_required`, `reason_required`).
    */
   addFeature(input: AddFeatureInput): Promise<void>;

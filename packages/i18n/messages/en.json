@@ -2513,7 +2513,7 @@
         "vat_missing": "There is no VAT rate for the UAE. Add it first.",
         "other": "That did not go through. Try again.",
         "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
-        "name_unprintable": "A plan or add-on on this invoice has a character the PDF cannot print, such as an Arabic letter. Rename it, or bill this month with a line you add."
+        "name_unprintable": "The plan or an add-on on this invoice was named with a character the PDF cannot print, such as an Arabic letter, so it cannot be sent. Ask an engineer to correct the name."
       },
       "settings": {
         "title": "Finance settings",
@@ -4491,6 +4491,7 @@
           "key_invalid": "Use lower case words joined by a dot.",
           "key_taken": "This key is already in the master.",
           "label_required": "Enter a label.",
+          "label_unprintable": "Invoices print this, and the PDF cannot print one of its characters, such as an Arabic letter.",
           "type_invalid": "Choose a type.",
           "group_invalid": "Choose a group.",
           "routes_required": "Enter at least one route.",
@@ -4675,6 +4676,7 @@
         "visibility": "Visibility",
         "errors": {
           "name_required": "Add a plan name.",
+          "name_unprintable": "Invoices print this, and the PDF cannot print one of its characters, such as an Arabic letter.",
           "description_required": "Add a one-line description.",
           "description_contact": "Leave out email addresses. The description cannot be a phone number.",
           "audience_invalid": "Choose who buys it.",

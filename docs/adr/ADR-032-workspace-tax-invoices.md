@@ -27,5 +27,5 @@ Workspaces pay by invoice. A tax invoice cannot be taken back once issued, so it
 
 - The PDF is kept in the invoice's row (a few KB), not in Blob: one transaction gives the number, keeps the PDF and queues the email.
 - The list reads each workspace in turn: fine to a few hundred customers (ADR-012 point 6).
-- An Arabic invoice needs an Arabic font and shaping; the embedded font is Latin only. Other letters are refused where they are typed, and an invoice with a plan or add-on name that has one is not sent, so none goes missing from a PDF.
+- An Arabic invoice needs an Arabic font and shaping; the embedded font is Latin only. Other letters are refused where they are typed, in a workspace plan's and a feature's name too, and an invoice that still holds one is not sent, so none goes missing from a PDF.
 - A draft cannot be thrown away yet: one made for the wrong customer waits until it is used.
