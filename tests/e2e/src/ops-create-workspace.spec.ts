@@ -18,9 +18,9 @@ test('J0: the operator previews a new trial workspace, creates it and sees it li
   const dialog = page.getByRole('dialog', { name: 'Create workspace' });
   await dialog.getByLabel('Workspace name').fill(name);
   await dialog.getByRole('radio', { name: 'Agency' }).check();
-  await dialog.getByLabel("Workspace admin's email").fill(`omar.agency+new-${stamp}@example.com`);
+  await dialog.getByLabel('Workspace admin’s email').fill(`omar.agency+new-${stamp}@example.com`);
   await expectAccessible(page);
-  await dialog.getByLabel("Workspace admin's email").press('Enter');
+  await dialog.getByLabel('Workspace admin’s email').press('Enter');
   await expect(dialog).toContainText(`Create ${name}, a 14-day trial with 3 seats`);
   await dialog.getByRole('button', { name: 'Create workspace' }).click();
   await expect(dialog).toBeHidden();
