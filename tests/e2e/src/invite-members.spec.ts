@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
 // each), adds people from Team (AIV-P2-208, AIV-P2-209); Faisal opens the invitation seed.ts sent him to all of Dune
@@ -30,11 +30,10 @@ const addPeople = async (page: Page, emails: string[], role: string, ticks: stri
   await page.getByRole('link', { name: 'Add people', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Add people' })).toBeVisible();
   const send = emails.length === 1 ? 'Send invitation' : `Send ${emails.length} invitations`;
-  // Typed again until React has hydrated the field: before that the form counts nobody and the button stays off.
-  await expect(async () => {
-    await page.getByRole('textbox', { name: 'Work email' }).fill(emails.join(', '));
-    await expect(page.getByRole('button', { name: send })).toBeEnabled({ timeout: 1000 });
-  }).toPass();
+  // Typed only once React has hydrated the field: before that the form counts nobody and the button stays off.
+  const field = page.getByRole('textbox', { name: 'Work email' });
+  await hydrated(field);
+  await field.fill(emails.join(', '));
   await page.getByRole('radio', { name: new RegExp(`^${role}`) }).check();
   for (const tick of ticks) await page.getByRole('checkbox', { name: tick, exact: true }).check();
   await page.getByRole('button', { name: send }).click();
@@ -77,7 +76,8 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
   baseURL,
 }) => {
   await page.goto(`/invite?token=${encodeURIComponent(token())}`);
-  await expect(page.getByText('Harbour Talent invited you to Credalent as Hiring owner.')).toBeVisible();
+  // The inviter's name leads the sentence (AIV-P2-209).
+  await expect(page.getByText(/invited you to Harbour Talent as Hiring owner\.$/)).toBeVisible();
   await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await signIn(page, { email: 'faisal@example.com' });

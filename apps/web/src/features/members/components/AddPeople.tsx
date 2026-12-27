@@ -4,6 +4,7 @@ import {
   buttonClassName,
   Card,
   Field,
+  FormFooter,
   Input,
   Note,
   PreviewConfirmCard,
@@ -36,6 +37,11 @@ import { JobPicker } from './JobPicker.tsx';
  *   opens that same preview and is a button, not a link to the email artboard. Nothing is sent before Confirm.
  * - Problems with an address are named under the field once it is left or sending is tried, and "Choose the jobs" under
  *   the checkboxes; the artboard draws neither. The words field counts its characters.
+ * - Cancel and the send button are in the page's bottom bar (`FormFooter`, DESIGN.md "Bottom bar"), not in the summary
+ *   card where the artboard draws them: the newer rule wins. "Send N invitations" keeps its verb; "See the email" stays
+ *   in the card.
+ * - No name and no job title for the person: the artboard has neither field, so an invitation from Team sets neither
+ *   (the invitee writes their own name when they join).
  * - Where no email is sent (OUTBOUND off) the lead and the button say so, "See the email" is not shown, and after
  *   sending each link is shown once to copy. After sending, the form is replaced by who was invited, with "Add more
  *   people"; the artboard draws no state after sending.
@@ -51,6 +57,7 @@ type Props = {
 export function AddPeople({ view, jobs, clients, outbound }: Props) {
   const t = useTranslations('members');
   const tPlaces = useTranslations('members.places');
+  const tForms = useTranslations('forms');
   if (view.result) return <Sent view={view} outbound={outbound} />;
   const count = view.addresses.length;
   const role = t(`roles.${view.role}`);
@@ -156,15 +163,6 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
               {tPlaces('full')}
             </Note>
           )}
-          <div className="flex flex-wrap gap-3">
-            <Link href={TEAM} className={buttonClassName('ghost')}>
-              {t('add.cancel')}
-            </Link>
-            <Button variant="primary" className="flex-1" disabled={count === 0 || full} onClick={view.onPreview}>
-              <SendIcon />
-              {send}
-            </Button>
-          </div>
           {outbound && (
             <Button variant="ghost" className="self-start" disabled={count === 0 || full} onClick={view.onPreview}>
               {t('add.seeEmail')}
@@ -179,7 +177,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
         closeLabel={t('actions.close')}
         confirmLabel={send}
         pendingLabel={t('add.preview.sending')}
-        cancelLabel={t('add.cancel')}
+        cancelLabel={tForms('cancel')}
         errorMessage={t('add.errors.failed')}
         consequence={t(outbound ? 'add.preview.consequence' : 'add.preview.consequenceLink', { count })}
         onConfirm={view.onConfirm}
@@ -204,6 +202,15 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
           )}
         </div>
       </PreviewConfirmCard>
+      <FormFooter>
+        <Link href={TEAM} className={buttonClassName('ghost')}>
+          {tForms('cancel')}
+        </Link>
+        <Button variant="primary" disabled={count === 0 || full} onClick={view.onPreview}>
+          <SendIcon />
+          {send}
+        </Button>
+      </FormFooter>
     </div>
   );
 }

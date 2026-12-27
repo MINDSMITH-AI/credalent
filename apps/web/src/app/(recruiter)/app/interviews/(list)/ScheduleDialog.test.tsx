@@ -443,7 +443,7 @@ describe('Reschedule', () => {
     // Scenario: One message at a time (AIV-P1-313): the refusal takes the place of the clash warning.
     expect(within(dialog).getAllByRole('alert')).toHaveLength(1);
     expect(within(dialog).getByRole('alert').textContent).toBe(
-      'Lina Haddad can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.',
+      'Lina Haddad can no longer see this job. Give them the job in Team, or, if others interview in this round, mark them Not taking part.',
     );
   });
 

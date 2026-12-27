@@ -50,6 +50,9 @@ import { JobPicker } from './JobPicker.tsx';
  *   go stale, and a time is always shown with its zone (AGENTS.md 3.9). An invitation says when it was sent.
  * - "Take back" is confirmed in the shared preview card first: it ends a link a person may be about to use. Where no
  *   email is sent (OUTBOUND off), "Send again" reads "Make a new link" and the new link is shown once to copy.
+ * - A row is 48 px, not 44: the artboard draws each person's avatar, and the shared Avatar's smallest size is 40 px. A
+ *   list of more than one page therefore runs past the 484 px a table keeps (DESIGN.md "List pages").
+ * - No job title under a person's name: "Add people" (R-TeamInvite) has no field for one, so none is set from Team.
  * - Below 640 px each row is a card headed by the person, its buttons last, which no artboard draws (AIV-P1-357).
  */
 
@@ -281,6 +284,7 @@ export function MembersTable({
         />
       )}
       <DataTable
+        fill
         caption={t('table.caption')}
         columns={columns}
         stackBelow={{

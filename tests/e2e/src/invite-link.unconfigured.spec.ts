@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-205, J1 step 4 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Alex, admin of
 // "Demo Hiring Co" (seed.ts), adds a hiring owner for "Applied AI Engineer" from Team (AIV-P2-209) and copies the
@@ -22,11 +22,10 @@ async function createLink(page: Page, email: string): Promise<string> {
   await page.getByRole('link', { name: 'Add people', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Add people' })).toBeVisible();
   const create = page.getByRole('button', { name: 'Create invitation link' });
-  // Typed again until React has hydrated the field: before that the form counts nobody and the button stays off.
-  await expect(async () => {
-    await page.getByRole('textbox', { name: 'Work email' }).fill(email);
-    await expect(create).toBeEnabled({ timeout: 1000 });
-  }).toPass();
+  // Typed only once React has hydrated the field: before that the form counts nobody and the button stays off.
+  const address = page.getByRole('textbox', { name: 'Work email' });
+  await hydrated(address);
+  await address.fill(email);
   await page.getByRole('radio', { name: /^Hiring owner/ }).check();
   await page.getByRole('checkbox', { name: 'Applied AI Engineer', exact: true }).check();
   await create.click();

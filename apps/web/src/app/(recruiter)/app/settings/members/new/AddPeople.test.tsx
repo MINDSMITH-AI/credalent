@@ -72,6 +72,13 @@ describe('Scenario: Two recruiters', () => {
     expect(screen.getByText('6 of 10 places after this.')).toBeTruthy();
     expect(screen.getByText('Admins and recruiters use a place.')).toBeTruthy();
     expect(container.textContent).toContain('2 people as Recruiter');
+    // The page's one bottom bar (DESIGN.md "Bottom bar"): Cancel, then the send button last.
+    const bar = container.querySelector<HTMLElement>('[data-page-bar]');
+    expect(bar && [...bar.querySelectorAll('a, button')].map((control) => control.textContent)).toEqual([
+      'Cancel',
+      'Send 2 invitations',
+    ]);
+    expect(bar && within(bar).getByRole('link', { name: 'Cancel' }).getAttribute('href')).toBe('/app/settings/members');
     await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Preview: add 2 people as Recruiter' });

@@ -1703,7 +1703,7 @@
     "hiringOwner": "Hiring owner",
     "notChosen": "Not chosen yet",
     "noHiringOwner": "This workspace has no hiring owner (the person who signs off the hire), so you approve the scoring guide yourself.",
-    "inviteAfterSave": "You can invite one in Settings > Members.",
+    "inviteAfterSave": "You can invite one in Team.",
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
@@ -6493,7 +6493,7 @@
       "close": "Close",
       "failed": "That did not go through.",
       "empty": "No hiring owners yet. Invite one in",
-      "membersLink": "Settings > Members",
+      "membersLink": "Team",
       "done": "Hiring owner changed."
     },
     "closed": "Closed",
@@ -7723,7 +7723,6 @@
         "pack": "See the decision pack"
       },
       "summary": "<n>{count}</n> {count, plural, one {person} other {people}} as <b>{role}</b>",
-      "cancel": "Cancel",
       "send": "{count, plural, =0 {Send invitation} one {Send invitation} other {Send # invitations}}",
       "makeLinks": "{count, plural, =0 {Create invitation link} one {Create invitation link} other {Create # invitation links}}",
       "seeEmail": "See the email",
@@ -9659,7 +9658,7 @@
       "onPanel": "This person is already an interviewer in this round.",
       "errors": {
         "onPanel": "This person is already an interviewer in this round.",
-        "notOnJob": "This person cannot see this job. Give them the job in Settings > Members first.",
+        "notOnJob": "This person cannot see this job. Give them the job in Team first.",
         "changed": "This interview has started, ended or is already past. Reload the page.",
         "panelLast": "This is the only interviewer left in the round."
       }
@@ -9809,7 +9808,7 @@
       "moveFrom": "Booked for {at, date, weekday} {at, date, dayMonth}, {at, time, clock} {zone} with {interviewer}.",
       "moveTogether": "All {count} interviewers in this round move together.",
       "moving": "Saving…",
-      "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Settings > Members, or, if others interview in this round, mark them Not taking part.",
+      "moveNotOnJob": "{interviewer} can no longer see this job. Give them the job in Team, or, if others interview in this round, mark them Not taking part.",
       "moveNoContactYet": "{count, plural, one {The interviewer gets} other {Each interviewer gets}} an updated calendar file. The candidate is not told: you can send an invitation with the new time next.",
       "inviteTitle": "Invitation for {round}",
       "titleNobody": "Schedule an interview",

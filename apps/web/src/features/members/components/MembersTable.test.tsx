@@ -128,6 +128,8 @@ describe('Scenario: The team list', () => {
     ]);
     expect(cellsOf('Yara R').slice(1, 4)).toEqual(['Workspace admin', 'All jobs', 'Yesterday 17:05 Gulf time']);
     expect(cellsOf('Olivia Thompson').slice(1, 4)).toEqual(['Recruiter', 'All jobs', '20 December 2026']);
+    // AIV-P1-760: the page is this one list, so only its rows scroll (DataTable `fill`).
+    expect(document.querySelectorAll('[data-fill]')).toHaveLength(1);
   });
 
   // One line a cell (AGENTS.md 4): the first title and how many more, never a list.
@@ -246,8 +248,11 @@ describe('Scenario: Invitations', () => {
     show(<Team />);
     await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to s***@example.com again' }));
     await waitFor(() => expect(posted()).toEqual([{ intent: 'reissue', invitationId: 'sofia@example.com' }]));
-    expect((await screen.findByRole('status')).textContent).toBe(
-      'A new invitation was sent to s***@example.com. The old link no longer works.',
+    // The status is mounted empty and filled when the action answers.
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(
+        'A new invitation was sent to s***@example.com. The old link no longer works.',
+      ),
     );
   });
 
