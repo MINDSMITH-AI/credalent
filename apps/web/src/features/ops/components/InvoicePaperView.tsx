@@ -3,7 +3,8 @@ import type { InvoicePaper } from '../domain/invoicePaper.ts';
 
 /**
  * "PDF preview, A4" (AInvoiceNew): the same words the PDF prints (domain/invoicePaper.ts). It is paper, so it keeps the
- * light theme's colours in the dark theme too (`data-theme="light"`).
+ * light theme's colours in the dark theme too (`data-theme="light"`). A draft says so above its number; the PDF's mark
+ * across the page would be too faint to read here.
  */
 export function InvoicePaperView({ paper, brand, label }: { paper: InvoicePaper; brand: string; label: string }) {
   const head = 'pb-2 text-start text-meta font-bold text-text-2';
@@ -12,19 +13,12 @@ export function InvoicePaperView({ paper, brand, label }: { paper: InvoicePaper;
     <article
       aria-label={label}
       data-theme="light"
-      className="relative flex flex-col gap-6 overflow-hidden rounded-control border border-border bg-surface p-6 text-label font-normal text-text sm:p-10"
+      className="flex flex-col gap-6 rounded-control border border-border bg-surface p-6 text-label font-normal text-text sm:p-10"
     >
-      {paper.watermark && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 grid -rotate-35 place-items-center font-display text-title text-text opacity-10"
-        >
-          {paper.watermark}
-        </span>
-      )}
       <header className="flex flex-wrap items-start justify-between gap-4">
         <Logo wordmark={brand} />
         <p className="flex flex-col text-end">
+          {paper.watermark && <span className="font-bold">{paper.watermark}</span>}
           <span className="text-meta text-text-2">{paper.numberLabel}</span>
           <b>{paper.number}</b>
         </p>
