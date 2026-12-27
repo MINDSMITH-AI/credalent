@@ -10,6 +10,7 @@ import * as intake from '@credalent/intake/composition';
 import * as interviews from '@credalent/interviews/composition';
 import * as jobs from '@credalent/jobs/composition';
 import * as notifications from '@credalent/notifications/composition';
+import * as workspaces from '@credalent/workspaces/composition';
 import { expect, it } from 'vitest';
 import * as erasure from './erasure.ts';
 
@@ -35,6 +36,7 @@ const compositions: Record<string, unknown> = {
   ...interviews,
   ...jobs,
   ...notifications,
+  ...workspaces,
   ...erasure,
 };
 const registered = new Set(
@@ -130,5 +132,7 @@ it('these open short transactions and call outside between them', () => {
     'evidence.search.index',
     'interviews.teams.transcript',
     'notifications.send',
+    // Calls nothing outside: its second transaction records why a person was not invited (AIV-P2-211).
+    'workspaces.team-invitation',
   ]);
 });

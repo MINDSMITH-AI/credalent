@@ -19,7 +19,9 @@ import {
 import { AuthPage, mintMark } from '@/features/sign-in/components/AuthPage.tsx';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { jobTypeChoices } from '@credalent/jobs';
-import { CATCH_ALL_FOCUS, companyFromEmail, isFocusJobType } from '@/features/workspace-signup/domain/signup.ts';
+import { loadJoinOffers } from '@/features/members/services/loadJoinOffers.ts';
+import { companyFromEmail } from '@/features/workspace-signup/domain/company.ts';
+import { CATCH_ALL_FOCUS, isFocusJobType } from '@/features/workspace-signup/domain/signup.ts';
 import { warmAi } from '@/server/ai';
 import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
@@ -27,6 +29,7 @@ import { getCatalogue } from '@/server/jobs';
 import { getSupportAccess } from '@/server/supportAccess';
 import { inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
+import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
 import { RecruiterShell } from './RecruiterShell.tsx';
@@ -56,6 +59,9 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
       getCatalogue().getPublishedCatalogue(),
       getIdentity().getUser(userId),
     ]);
+    // AIV-P2-218: the workspaces their own verified email's domain may ask to join; none for almost everyone, and the
+    // page then says nothing about it.
+    const offers = user ? await loadJoinOffers(user) : [];
     // AIV-P1-001, AIV-P1-165: they create their own and become its admin (the primary action), or ask an admin to add them.
     return (
       <AuthPage
@@ -66,6 +72,20 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         title={t('access.noWorkspaceTitle')}
         lead={t('access.noWorkspaceLead')}
       >
+        {offers.length > 0 && (
+          <AskToJoin
+            offers={offers}
+            labels={{
+              list: t('members.joinAsk.list'),
+              lead: t('members.joinAsk.lead'),
+              sending: t('members.joinAsk.sending'),
+              errors: {
+                tooMany: t('members.joinAsk.errors.tooMany'),
+                failed: t('members.joinAsk.errors.failed'),
+              },
+            }}
+          />
+        )}
         <CreateWorkspace
           company={user ? companyFromEmail(user.email) : ''}
           focusOptions={[

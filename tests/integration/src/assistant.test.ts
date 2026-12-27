@@ -178,6 +178,7 @@ beforeAll(async () => {
     },
   );
   intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW, {
+    holdForBooking: interviews.holdForBooking,
     createInterview: interviews.createInterview,
   });
   const newWorkspace = async (name: string) =>

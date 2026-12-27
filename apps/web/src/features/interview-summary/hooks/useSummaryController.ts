@@ -41,7 +41,12 @@ const decisionFor = (panel: SummaryPanel, rated: ReadonlySet<string>): Decision 
 // seconds long; move to a stream if the pilot shows many open pages waiting.
 export function useSummaryController(
   initial: SummaryPanel,
-  scorecard: { rated: ReadonlySet<string>; onFilled: (draft: ScorecardDraft, competencyIds: string[]) => void },
+  scorecard: {
+    /** Whose scorecard the page was opened on. */
+    interviewerUserId: string;
+    rated: ReadonlySet<string>;
+    onFilled: (draft: ScorecardDraft, competencyIds: string[]) => void;
+  },
 ) {
   const [panel, setPanel] = useState(initial);
   const [text, setText] = useState('');
@@ -140,7 +145,12 @@ export function useSummaryController(
       const { summary } = panel;
       if (!summary || decision.included.length === 0) throw new Error('nothing to fill');
       const filled = await act(() =>
-        fillScorecard({ interviewId, summaryId: summary.summaryId, competencyIds: decision.included }),
+        fillScorecard({
+          interviewId,
+          summaryId: summary.summaryId,
+          competencyIds: decision.included,
+          interviewerUserId: scorecard.interviewerUserId,
+        }),
       );
       if (!filled) throw new Error('not filled');
       if (filled.draft) scorecard.onFilled(filled.draft, decision.included);

@@ -763,6 +763,9 @@ importers:
       '@credalent/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@credalent/documents':
+        specifier: workspace:*
+        version: link:../../packages/documents
       '@credalent/files':
         specifier: workspace:*
         version: link:../files

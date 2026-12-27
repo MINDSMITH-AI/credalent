@@ -34,7 +34,10 @@ export const getIntake = (): IntakeContract =>
     () => new Date(),
     // Choosing for interview (AIV-P1-114). Each call authorises the member itself; called lazily, so the modules build
     // in any order.
-    { createInterview: (ctx, input) => getInterviews().createInterview(ctx, input) },
+    {
+      holdForBooking: (ctx, jobId, booking) => getInterviews().holdForBooking(ctx, jobId, booking),
+      createInterview: (ctx, input) => getInterviews().createInterview(ctx, input),
+    },
     // Removing from a job (AIV-P1-465): anyone in a pack stays, and an open evidence request closes with the removal.
     {
       packedCandidates: async (ctx, jobId) =>

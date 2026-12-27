@@ -51,6 +51,7 @@
   "interview-panel.spec.ts": 8,
   "interviews.spec.ts": 6,
   "invite-link.unconfigured.spec.ts": 8,
+  "invite-list.spec.ts": 12,
   "invite-members.spec.ts": 18,
   "j5-candidate-journey.spec.ts": 11,
   "job-actions.spec.ts": 11,

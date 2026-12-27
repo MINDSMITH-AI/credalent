@@ -237,21 +237,21 @@ The owner's design for a notification center and support requests. **Built so fa
 
 The owner's design for the operator team and for the people of a recruiter company. Members, invitations and job grants are built (AIV-P1-003); the rest is not, and **the new routes are proposed**: a route here and in the table above is plain text until its page is built, then it goes in backticks and the dark sweep covers it.
 
-| Artboard file                                                      | Title                                       | Proposed route                                   |
-| ------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------ |
-| [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | /ops/team                                        |
-| [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | `/ops/team/new` (AIV-P2-202)                     |
-| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | `/ops/team/[operatorId]` (AIV-P2-203)            |
-| [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | /ops/team/roles                                  |
-| [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                      |
-| [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |
-| [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (People tab, AIV-P2-208) |
-| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new` (AIV-P2-209)         |
-| [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | /app/settings/members/import                     |
-| [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | `/app/settings/members/[userId]` (AIV-P2-212)    |
-| [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | /app/settings/groups                             |
-| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | `/app/settings/members/roles` (AIV-P2-208)       |
-| [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite`, `/invite/welcome` (AIV-P2-217)        |
+| Artboard file                                                      | Title                                       | Proposed route                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [`A-Team.dc.html`](artboards/A-Team.dc.html)                       | 9.1 Operator team                           | /ops/team                                                                                         |
+| [`A-TeamInvite.dc.html`](artboards/A-TeamInvite.dc.html)           | 9.2 Add people to the operator team         | `/ops/team/new` (AIV-P2-202)                                                                      |
+| [`A-TeamPerson.dc.html`](artboards/A-TeamPerson.dc.html)           | 9.3 One person in the operator team         | `/ops/team/[operatorId]` (AIV-P2-203)                                                             |
+| [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | /ops/team/roles                                                                                   |
+| [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                                                                       |
+| [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                                                                            |
+| [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (People tab, AIV-P2-208; "Let colleagues join by themselves", AIV-P2-218) |
+| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new` (AIV-P2-209)                                                          |
+| [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | `/app/settings/members/import` (AIV-P2-210, AIV-P2-211)                                           |
+| [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | `/app/settings/members/[userId]` (AIV-P2-212)                                                     |
+| [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | /app/settings/groups                                                                              |
+| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | `/app/settings/members/roles` (AIV-P2-208)                                                        |
+| [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite`, `/invite/welcome` (AIV-P2-217)                                                         |
 
 The accept page of an operator invitation, `/invite/team` (AIV-P2-202), has no artboard: it is the shared status page with one action ("Sign in", "Join the team" or "Sign out"), and says only the invited role.
 

@@ -7703,7 +7703,8 @@
       "retry": "Try again",
       "open": "Open",
       "openPerson": "Open {person}",
-      "paused": "Paused"
+      "paused": "Paused",
+      "addMany": "Add many at once"
     },
     "rolesPage": {
       "title": "Roles",
@@ -7755,7 +7756,7 @@
       "lead": "They get an email from you, with your logo. The link works for {days, plural, one {# day} other {# days}}.",
       "leadLink": "No email is sent here: you get a link for each person to send yourself. The link works for {days, plural, one {# day} other {# days}}.",
       "email": "Work email",
-      "emailHelp": "Several people? Put a comma between them.",
+      "emailHelp": "Several people? Put a comma between them, or <link>add many at once</link>.",
       "problems": {
         "incomplete": "{address}: The email is not complete",
         "onTeam": "{address}: Already in your team",
@@ -8212,7 +8213,199 @@
           "member_removed": "Took a person out of a group",
           "target_added": "Added work to a group",
           "target_removed": "Took work out of a group"
+        },
+        "join": {
+          "turned_on": "Let colleagues ask to join",
+          "turned_off": "Stopped letting colleagues ask to join"
+        },
+        "join_request": {
+          "asked": "Asked to join",
+          "accepted": "Said yes to a person asking to join",
+          "declined": "Said no to a person asking to join",
+          "ended": "Ended a request to join"
         }
+      }
+    },
+    "import": {
+      "title": "Add many at once",
+      "crumb": "Add many",
+      "lead": "For a new office or a whole team. Bring your list, check it, send.",
+      "emptyList": "Get the empty list",
+      "steps": {
+        "bring": "Bring the list",
+        "check": "Check",
+        "send": "Send",
+        "done": "done"
+      },
+      "choose": "Choose a file",
+      "drop": "Drop your list here, or",
+      "hint": "CSV or Excel (.xlsx), up to 500 people and 2 MB. The first row names the columns: Name, Email, Role and Group.",
+      "another": "Another file",
+      "found": "{count, plural, one {# person found} other {# people found}}",
+      "readyCount": "<n>{count}</n> ready",
+      "lookCount": "<n>{count}</n> to look at",
+      "people": "People in the list",
+      "show": "Show",
+      "filters": {
+        "all": "All",
+        "look": "To look at"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "group": "Group",
+        "check": "Check",
+        "fix": "What to do"
+      },
+      "none": "–",
+      "ready": "Ready",
+      "waiting": "Waiting to be sent",
+      "emptyLook": "Nothing to look at. Everyone here is ready.",
+      "problems": {
+        "email": "The email is not complete",
+        "member": "Already in your team",
+        "invited": "Already invited",
+        "twice": "Twice in the list",
+        "no_role": "No role in the list",
+        "unknown_role": "No such role",
+        "needs_job": "Needs a job, add them one by one",
+        "group": "No such group"
+      },
+      "notSent": {
+        "check": "Not sent: something changed",
+        "places": "Not sent: no place left",
+        "sender": "Not sent: the sender can no longer add people",
+        "paused": "Not sent: the workspace was paused",
+        "failed": "Not sent: it did not go through"
+      },
+      "fix": {
+        "correct": "Correct it",
+        "leaveOut": "Leave out",
+        "makeRecruiter": "Make recruiter",
+        "chooseRole": "Choose a role",
+        "leaveGroup": "Leave the group out"
+      },
+      "fixFor": {
+        "correct": "Correct it: {person}",
+        "leaveOut": "Leave out: {person}",
+        "makeRecruiter": "Make recruiter: {person}",
+        "chooseRole": "Choose a role: {person}",
+        "leaveGroup": "Leave the group out: {person}"
+      },
+      "emailLabel": "Work email",
+      "roleMissing": "Choose a role",
+      "said": {
+        "leftOut": "{person} was left out of the list.",
+        "corrected": "{person} was corrected."
+      },
+      "places": {
+        "title": "Places",
+        "have": "You have",
+        "used": "In use",
+        "need": "This list needs",
+        "short": "{count, plural, one {# place short.} other {# places short.}}",
+        "ask": "{count, plural, one {Ask for # more place} other {Ask for # more places}}",
+        "asked": "Asked.",
+        "kept": "We keep this list for you.",
+        "some": "Or start with some",
+        "someHint": "{count, plural, one {Invite the first one now} other {Invite the first # now}}, the rest when the places are there.",
+        "sendFirst": "{count, plural, one {Send the first one} other {Send the first #}}"
+      },
+      "preview": {
+        "title": "Preview: add {count, plural, one {# person} other {# people}}",
+        "roles": "People by role",
+        "role": "{count, plural, one {# person} other {# people}} as {role}"
+      },
+      "sending": "{done} of {total} people invited so far",
+      "sendingHint": "You can leave this page. The rest are sent without you.",
+      "progress": "People invited",
+      "invited": "{count, plural, one {# person invited.} other {# people invited.}}",
+      "made": "{count, plural, one {# invitation link made.} other {# invitation links made.}}",
+      "leftLead": "{count, plural, one {# person was not invited.} other {# people were not invited.}}",
+      "left": "The list says why. They stay here for 30 days.",
+      "links": "Links to send yourself",
+      "copyFor": "Copy the link for {person}",
+      "errors": {
+        "tooLarge": "This file is too large. A list has up to 500 people and 2 MB. Nothing was kept.",
+        "unsupported": "We cannot read this file. Save it as CSV or Excel (.xlsx) and try again. Nothing was kept.",
+        "noEmail": "This file has no Email column. Name it Email in the first row and try again. Nothing was kept.",
+        "empty": "This file has no people in it. Nothing was kept.",
+        "changed": "The list has changed. Look at it again. Nobody was invited.",
+        "sending": "The list is being sent. Wait until it is done.",
+        "places": "There are not enough places any more. Nobody was invited.",
+        "failed": "That did not go through. Try again.",
+        "lost": "We did not hear back, so some people may be invited already. Look at the list before you send again. For a link you did not copy, use “Make a new link” in Team.",
+        "stopped": "Not every link was made. Copy the ones here now. The people left can be sent again after 30 minutes."
+      },
+      "request": {
+        "title": "{places, plural, one {# more place for our team} other {# more places for our team}}",
+        "text": "We are adding a list of new people and need {places, plural, one {# more place} other {# more places}}. Workspace: {workspaceId}"
+      },
+      "replaces": "It takes the place of this list.",
+      "row": "row {position}",
+      "makingLinks": "{done} of {total} invitation links made so far",
+      "makingLinksHint": "If this stops, the people left can be sent again after 30 minutes. For a link you did not copy, use “Make a new link” in Team."
+    },
+    "join": {
+      "title": "Let colleagues join by themselves",
+      "off": "Anyone with an @{domain} email can ask, and you say yes or no.",
+      "on": "On. Anyone with an @{domain} email can ask to join, and you say yes or no.",
+      "onNobody": "On. Anyone with an @{domain} email can ask to join, and you say yes or no. Nobody is waiting for an answer.",
+      "nobody": "Nobody is waiting for an answer.",
+      "someone": "{count, plural, one {# person is} other {# people are}} asking to join.",
+      "answer": "Answer below",
+      "before": "Was on the team before",
+      "beforeWhy": "They were removed from this workspace. “Yes” lets them back in.",
+      "publicEmail": "This needs a company email address. You are signed in with one from a public email provider.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "offTitle": "Stop letting colleagues ask?",
+      "offConsequence": "People with an @{domain} email can no longer ask to join.{count, plural, =0 {} one { The # request waiting ends.} other { The # requests waiting end.}}",
+      "waiting": "People asking to join",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "asked": "Asked",
+        "actions": "Actions"
+      },
+      "asked": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}"
+      },
+      "yes": "Yes",
+      "yesTo": "Yes, add {person}",
+      "no": "No",
+      "noTo": "No, do not add {person}",
+      "addTitle": "Add {person} to the team?",
+      "what": "What will they do?",
+      "add": "Yes, add them",
+      "addConsequence": "They get access from the next page they open. Any open invitation to them here is taken back.",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "said": {
+        "on": "Colleagues can now ask to join.",
+        "off": "Colleagues can no longer ask to join.",
+        "added": "{person} is in the team.",
+        "declined": "You said no to {person}. They were not added."
+      },
+      "errors": {
+        "gone": "This request is no longer waiting for an answer. Nothing was changed.",
+        "publicEmail": "This needs a company email address. Nothing was changed.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      }
+    },
+    "joinAsk": {
+      "list": "Your company’s workspaces",
+      "lead": "Your company is already on Credalent. Someone there answers your request, and sees your name and email.",
+      "ask": "Ask to join {workspace}",
+      "waiting": "Your request to join {workspace} is waiting for an answer.",
+      "sending": "Asking…",
+      "errors": {
+        "tooMany": "You asked several times in the last hour. Try again later.",
+        "failed": "That did not go through. Try again."
       }
     }
   },
@@ -8250,12 +8443,12 @@
         "settings": "Set branding and privacy",
         "evidence": "Request evidence and schedule interviews",
         "decide": "Approve scoring guides and record decisions",
-        "approveSent": "Approve the scoring guides sent to you",
+        "approveSent": "Approve scoring guides sent for approval",
         "interview": "Interview and fill in scorecards",
-        "notes": "Add notes on the candidates of your jobs",
-        "interviewGiven": "Interview the candidates you are given",
-        "scorecards": "Fill in your scorecards",
-        "notesGiven": "Add notes on the candidates you interview"
+        "notes": "Add notes on the candidates of assigned jobs",
+        "interviewGiven": "Interview assigned candidates",
+        "scorecards": "Fill in the scorecards",
+        "notesGiven": "Add notes on those candidates"
       },
       "decide": "You decide. Credalent only suggests, and never rejects anyone."
     },
@@ -10735,6 +10928,7 @@
     },
     "addNote": "Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.",
     "addNoteNotShown": "Write what you asked and what was missing.",
+    "newInterviewer": "Not saved. This interview has a new interviewer. Reload the page. What you typed here is not kept.",
     "outcome": {
       "submitting": "Submitting your scorecard…",
       "updated": "Scorecard submitted and logged. {name}’s assessment has been updated.",
@@ -10746,7 +10940,8 @@
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
       "rubricChanged": "Not submitted. The job’s scoring guide changed after this interview was planned.",
       "notHeld": "Not submitted. This interview has not been held yet.",
-      "closed": "Not submitted. This interview was cancelled."
+      "closed": "Not submitted. This interview was cancelled.",
+      "newInterviewer": "Not submitted. This interview has a new interviewer. Reload the page to see their scorecard. What you typed here is not kept."
     },
     "seeRanking": "See the ranking",
     "submittedReadOnly": "This scorecard is submitted. It can no longer change.",
@@ -10956,7 +11151,8 @@
       "transcript_too_long": "Shorten the transcript to 60,000 characters or fewer.",
       "transcript_purged": "Transcript deleted after 30 days",
       "failed": "That did not go through.",
-      "file_unreadable": "Could not read the file"
+      "file_unreadable": "Could not read the file",
+      "interviewer_changed": "This interview has a new interviewer. Reload the page, then fill the scorecard."
     }
   },
   "jobEvidence": {

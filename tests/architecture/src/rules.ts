@@ -191,13 +191,14 @@ const CODE_CATALOGUE =
 // tripwire, not the guarantee: listOwnMemberships' own SQL refuses the setting while a workspace is open and clears it
 // after its read; this rule flags anyone else naming the setting, or calling it or resolveActiveWorkspace outside
 // composition.ts.
-const USER_SETTING = /app\.user_id/;
+// AIV-P2-218: `app.join_domain` and workspacesOpenTo (infrastructure/join.ts) are the same kind of named read.
+const USER_SETTING = /app\.(?:user_id|join_domain)/;
 // AIV-P1-208: team notes are not evidence. What scores (modules/assessment) and the AI package never import the candidates
 // contract that holds them; no file importing @credalent/ai calls a notes method (the worker's main wires both modules).
 const AI_IMPORT = /['"]@credalent\/ai(?:\/[^'"]*)?['"]/;
 const CANDIDATES_IMPORT = /['"]@credalent\/candidates(?:\/[^'"]*)?['"]/;
 const NOTES_CALL = /\.(?:listNotes|addNote|deleteNote)\(/;
-const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships)\(/;
+const RESOLVE_CALL = /\b(?:resolveActiveWorkspace|listOwnMemberships|workspacesOpenTo)\(/;
 // AIV-P2-163: what a person is told about a hire beside the evidence is never a signal. Nothing that scores, ranks, maps
 // evidence or calls the AI names one of these stores, its reads or its table; a file that calls @credalent/ai never
 // reads them either. One entry per store, so the request form's question answers join here as one more pattern.
@@ -529,7 +530,8 @@ export function findViolations(root: string): Violation[] {
 
       if (!/\.test\.tsx?$/.test(file)) {
         const text = readFileSync(file, 'utf8');
-        const repository = WORKSPACES_FILE(file, 'infrastructure/repository');
+        const repository =
+          WORKSPACES_FILE(file, 'infrastructure/repository') || WORKSPACES_FILE(file, 'infrastructure/join');
         if (
           (USER_SETTING.test(text) && !repository && !WORKSPACES_FILE(file, 'infrastructure/schema')) ||
           (RESOLVE_CALL.test(text) && !repository && !WORKSPACES_FILE(file, 'composition'))
@@ -538,7 +540,7 @@ export function findViolations(root: string): Violation[] {
             rule: 'own-membership-read',
             file: rel,
             detail:
-              'app.user_id is set only by listOwnMemberships, which (with resolveActiveWorkspace) only composition.ts calls, in its own transaction (ADR-005 point 4)',
+              'app.user_id is set only by listOwnMemberships and app.join_domain only by workspacesOpenTo, which (with resolveActiveWorkspace) only composition.ts calls, each in its own transaction (ADR-005 point 4)',
           });
         if (unit === 'modules/assessment' && !FEEDBACK_FILE.test(file) && AI_FEEDBACK.test(text))
           violations.push({

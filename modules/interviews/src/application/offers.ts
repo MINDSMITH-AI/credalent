@@ -161,7 +161,8 @@ export function offerUseCases(ports: OfferPorts) {
       // SAFETY: an emailed offer confirmed twice sends one email, whose link stays good. A link to copy is shown once and
       // only its hash is kept, so a repeat, whose first answer was lost, makes a new link for the same offer.
       if (before?.id === id && before.channel === 'email') return { status: 'repeated' };
-      // SAFETY: held before the check, so no times are offered with someone who is being removed (AIV-P2-213).
+      // SAFETY: held before the check, so no times are offered with someone who is being removed (AIV-P2-213). The round is
+      // held already (`schedulable`).
       await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [interviewerUserId]);
       const result = await checked(ctx, found, input);
       if (result.status === 'clash') return result;

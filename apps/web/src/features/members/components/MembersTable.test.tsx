@@ -17,6 +17,7 @@ const manage = vi.hoisted(() => ({
   member: vi.fn(async (previous: { done: number }, _form: FormData): Promise<unknown> => previous),
 }));
 vi.mock('../services/memberActions.ts', () => ({ manageMember: manage.member }));
+vi.mock('../services/joinRequests.ts', () => ({ switchJoin: vi.fn(), answerJoin: vi.fn() }));
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>
@@ -90,7 +91,13 @@ const TEAM: MemberRow[] = [
 
 const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 const Team = ({ rows = TEAM, emails = true }: { rows?: MemberRow[]; emails?: boolean }) => (
-  <TeamClient rows={rows} emails={emails} places={{ used: 4, limit: 10 }} />
+  <TeamClient
+    rows={rows}
+    emails={emails}
+    places={{ used: 4, limit: 10 }}
+    // Its own test is JoinCard.test.tsx, beside TeamClient.
+    join={{ on: false, domain: null, requests: [], jobs: [], clients: null }}
+  />
 );
 const rowOf = (text: string) => screen.getByText(text).closest('tr') as HTMLElement;
 const cellsOf = (text: string) =>
@@ -106,6 +113,8 @@ const shown = () =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
+/** The line above the list: the first of the page's two status lines, the last being JoinCard's. */
+const saidAbove = () => screen.getAllByRole('status')[0]?.textContent;
 const posted = () => manage.member.mock.calls.map(([, form]) => Object.fromEntries(form));
 
 describe('Scenario: The team list', () => {
@@ -128,8 +137,8 @@ describe('Scenario: The team list', () => {
     ]);
     expect(cellsOf('Yara R').slice(1, 4)).toEqual(['Workspace admin', 'All jobs', 'Yesterday 17:05 Gulf time']);
     expect(cellsOf('Olivia Thompson').slice(1, 4)).toEqual(['Recruiter', 'All jobs', '20 December 2026']);
-    // AIV-P1-760: the page is this one list, so only its rows scroll (DataTable `fill`).
-    expect(document.querySelectorAll('[data-fill]')).toHaveLength(1);
+    // DESIGN.md "List pages": a card is under the list (AIV-P2-218), so the page scrolls as a whole, not only the rows.
+    expect(document.querySelectorAll('[data-fill]')).toHaveLength(0);
   });
 
   // One line a cell (AGENTS.md 4): the first title and how many more, never a list.
@@ -224,9 +233,7 @@ describe('Scenario: Invitations', () => {
     await waitFor(() => expect(posted()).toEqual([{ intent: 'reissue', invitationId: 'sofia@example.com' }]));
     // The status is mounted empty and filled when the action answers.
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
-        'A new invitation was sent to s***@example.com. The old link no longer works.',
-      ),
+      expect(saidAbove()).toBe('A new invitation was sent to s***@example.com. The old link no longer works.'),
     );
   });
 
@@ -264,7 +271,7 @@ describe('Scenario: Invitations', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Take back' }));
     await waitFor(() => expect(posted()).toEqual([{ intent: 'revoke', invitationId: 'hana@example.com' }]));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('status').textContent).toBe('The invitation to h***@example.com was taken back.');
+    expect(saidAbove()).toBe('The invitation to h***@example.com was taken back.');
   });
 
   it('a refused "Take back" keeps the card open and says nothing was changed', async () => {

@@ -1,6 +1,7 @@
 // A person who leaves the workspace hands their open interviews to someone else (AIV-P2-213).
 import type { JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { effectiveStatus, InterviewError, ONGOING, type Interview } from '../domain/interview.ts';
+import { byRound } from './interviews.ts';
 import type { OfferPorts } from './offers.ts';
 
 /**
@@ -60,8 +61,7 @@ export function handOverUseCases(ports: HandOverPorts) {
       if (receivers) {
         // SAFETY: the rounds first, then every interviewer in one call: the one order scheduling takes them in, so the two
         // never wait on each other. The list is read again below, once they are held.
-        const rounds = new Map((await openOf(ctx, userId)).map((i) => [`${i.applicationId} ${i.round}`, i]));
-        for (const [, i] of [...rounds].toSorted(([x], [y]) => x.localeCompare(y)))
+        for (const i of (await openOf(ctx, userId)).toSorted(byRound))
           await storeFor(ctx.tx).lockRound(ctx.workspaceId, i.applicationId, i.round);
         await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [userId, ...receivers]);
       }

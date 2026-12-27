@@ -137,6 +137,20 @@ Each follows from point 11; the owner can change any of them.
 8. **Who may interview** is one rule (`whoMayInterview`, and `canInterviewAsSystem` where no member is signed in): the owner, an admin, a recruiter unless a group narrows them away from the job or to looking only, and a hiring owner or interviewer granted the job or its client.
 9. **An in-house team whose groups hold jobs cannot become an agency** until the jobs leave their groups: an agency's group holds clients only. Deleting a group, which gives its recruiters every job back when they are in no other, writes one audit entry for each person, client and job it held.
 
+## Settled while building "Add many at once" (AIV-P2-210, AIV-P2-211, 27 Dec 2026)
+
+Each follows from the points above; the owner can change any of them.
+
+1. **One list per workspace.** The owner and every admin see and correct the same list; bringing another file replaces it, and nothing can be changed while it is being sent. It holds the rows only, never the file, and is deleted 30 days after it was brought, last sent from or places were asked for.
+2. **A list gives Admin or Recruiter.** "Owner" is no such role (point 10); a hiring owner or an interviewer needs a job, which the list does not carry, so they are flagged and never sent from here. A group of the workspace is kept on the row and shown, but not applied (AIV-P2-216); any other group must be left out first.
+3. **Of an email listed twice the first row stands**, and only the later ones are flagged.
+4. **Someone whose invitation is still open is "Already invited"** and is left out: their invitation holds its place already, so the same file brought again after a part of it was sent invites nobody twice and asks for no place twice. An invitation whose link ended holds no place, and that person can be invited again.
+5. **Confirming sends exactly the people the preview counted.** If one of them is not ready any more, or there are too few places, nobody is sent and the page shows the list as it is. After that each person is invited on their own, by the worker, as whoever confirmed: their right, the row and the places are asked again for each. Someone who is not sent stays in the list with the reason.
+6. **Places go in list order** at the send too: a person is invited only when everyone waiting before them would also fit.
+7. **The email is written at the confirm**, by the web app, and the worker fills in each person's own link. It names the day the link stops counted from the confirm, so never a later day than the link's.
+8. **"Ask for more places" is one support request per list**, whoever presses it, with the number and the workspace's id, and no name or email. It needs no preview: it contacts Credalent, not the people in the list. Nothing promises when it is answered.
+9. **Where no email leaves**, each link is made in the confirming request and shown once, also when it stops half way; "Make a new link" in Team gives another.
+
 ## Settled while building one person's page and the hand-over (AIV-P2-212, AIV-P2-213, 27 Dec 2026)
 
 Each follows from the points above; the owner can change any of them.
@@ -151,6 +165,17 @@ Each follows from the points above; the owner can change any of them.
 8. **What ends with a role.** Someone who becomes a hiring owner or an interviewer loses their ChatGPT and Claude connections (point 9 of the decision) and their Microsoft Teams connection, each audited `role_changed`; the preview says so. A connection is the person's, so one they also used in another workspace is connected again from there.
 9. **Who a candidate writes back to.** An evidence request's later reminders are signed by its new holder and replies go to them. The email already sent keeps the address of the person who left.
 10. **What the page leaves out:** "Lately" says what the person did, not to whom, since the log holds ids; there is no "See all in the audit log", because the recruiter app has no audit log page.
+
+## Settled while building asking to join (AIV-P2-218, 27 Dec 2026)
+
+Each follows from the points above; the owner can change any of them.
+
+1. **The domain is the admin's own, and verified because identity says so.** An account exists only from a verified email ([ADR-009](ADR-009-identity-and-account-model.md) point 4: `trustedEmail`, `identity.user.email`), the same fact an invitation's acceptance rests on; there is no separate "verified" field to read. It means verified when the account was made; and once a company's own provider signs people in (AIV-P1-057), a provider may assert only its own domains, or it could name anyone's here. The domain is the whole part after the "@": a subdomain is another domain. Public email providers, some with a domain per country, are refused from one list in code (`modules/workspaces/src/domain/join.ts`), which the sign-up form's company name uses too. The domain stays the one it was turned on for, also when that admin leaves: another admin turns it off, and on again for their own.
+2. **Before a workspace is open, one narrow read** ([ADR-005](ADR-005-workspace-tenancy.md) point 4): the ids of the workspaces that turned this on for the caller's own domain. Each one's name and status are then read inside its own scope, and one that is not active, or whose team the person is on (paused included), is left out.
+3. **Outsiders learn nothing.** The page says nothing at all when nothing is offered, and asking for a workspace one is not offered (unknown, another domain's, turned off, not active) has one answer. The only thing a colleague learns is the names of their own company's workspaces that turned this on.
+4. **Asking stores a request and nothing else.** It holds two opaque ids and times. One is open per person and workspace, by a partial unique index; one nobody answered in 30 days has lapsed: it is not listed and cannot be answered, and asking again renews it. As for an invitation, no job runs at that moment and no entry is written for it. A person asks at most 5 times an hour.
+5. **"Yes" follows the rules of an invitation:** a role that is never owner, a place claimed for a role that uses one, and jobs of this workspace for a hiring owner or an interviewer. It never brings back a paused person. Someone who was removed may ask again, and the request and its preview say they were on the team before: letting them back in is the admin's informed choice. A yes takes back the person's open invitations to the workspace, so they hold one place; joining by an invitation, and being removed, end a request that still waits, each audited. A yes and an acceptance at the same moment take turns, and the second changes nothing. "No" adds nobody, and the person may ask again. Nobody is emailed: admins see the requests on Team, and the person sees on their next page that they are in, still waiting, or may ask again.
+6. **Turning it off ends every request still waiting,** each with its own audit entry before `join.turned_off`. The audit log holds the ids and the role, never the domain: beside the admin who turned it on it would be a person's.
 
 ## Consequences
 

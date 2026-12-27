@@ -45,38 +45,6 @@ export const parseCreateWorkspaceForm = (form: FormData, catalogue: CatalogueVer
   return rest.hiringFocus === 'other' && hiringFocusOther ? { ...rest, hiringFocusOther } : rest;
 };
 
-// shortcut: a short list of the commonest personal mail hosts; a host missing from it pre-fills its own name, which the
-// person can clear. Use a maintained list if pilot sign-ups show wrong pre-fills.
-const NOT_A_COMPANY = new Set([
-  'gmail.com',
-  'googlemail.com',
-  'outlook.com',
-  'hotmail.com',
-  'live.com',
-  'msn.com',
-  'yahoo.com',
-  'icloud.com',
-  'me.com',
-  'aol.com',
-  'proton.me',
-  'protonmail.com',
-  'gmx.com',
-  'example.com',
-  'example.org',
-  'example.net',
-]);
-
-/**
- * The company to pre-fill from the sign-in email (AIV-P1-165): the domain's own name, capitalised ("ap@meridian.ae" ->
- * "Meridian"), and nothing for a personal or example mail host, where the domain says nothing about the company.
- */
-export function companyFromEmail(email: string): string {
-  const domain = email.split('@')[1]?.toLowerCase() ?? '';
-  const [name = ''] = domain.split('.');
-  if (!name || NOT_A_COMPANY.has(domain) || domain.endsWith('.example')) return '';
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
 /** An empty company names the workspace after the person (a solo recruiter). */
 export const workspaceName = (company: string, person: string) => company || person;
 

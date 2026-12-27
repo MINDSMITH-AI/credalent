@@ -30,11 +30,13 @@ import {
   recruiterJob,
   settings,
   supportAccess,
+  teamImport,
   workGroup,
   workspace,
 } from './schema.ts';
 import { SupportAccessError } from '../domain/supportAccess.ts';
 import { groupStore } from './groups.ts';
+import { joinStore } from './join.ts';
 
 const memberColumns = {
   userId: member.userId,
@@ -94,6 +96,7 @@ export const readClients = (tx: Tx, workspaceId: string) =>
 export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
   return {
     ...groupStore(tx),
+    ...joinStore(tx),
     async insertWorkspace(values) {
       const [row] = await tx.insert(workspace).values(values).returning();
       if (!row) throw new Error('insert into workspaces.workspace returned no row');
@@ -172,7 +175,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.update(workspace).set({ trialEndsOn, trialExtendedDays }).where(eq(workspace.id, workspaceId));
     },
     async deleteWorkspace(workspaceId) {
-      // Children first: grants reference members and clients, and every table references the workspace.
+      // Children first (asking to join goes with the workspace, by cascade): grants reference members and clients, and every table references the workspace.
       await tx.delete(aiTokenUsage).where(eq(aiTokenUsage.workspaceId, workspaceId));
       await tx.delete(settings).where(eq(settings.workspaceId, workspaceId));
       await tx.delete(branding).where(eq(branding.workspaceId, workspaceId));
@@ -184,6 +187,8 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(recruiterJob).where(eq(recruiterJob.workspaceId, workspaceId));
       await tx.delete(workGroup).where(eq(workGroup.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
+      // Its rows go with it (cascade).
+      await tx.delete(teamImport).where(eq(teamImport.workspaceId, workspaceId));
       await tx.delete(client).where(eq(client.workspaceId, workspaceId));
       await tx.delete(member).where(inWorkspace(workspaceId));
       await tx.delete(activeWorkspace).where(eq(activeWorkspace.workspaceId, workspaceId));
@@ -420,6 +425,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async deleteHandOver(workspaceId) {
       await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
     },
+    lockPerson: (workspaceId, userId) => lockInTransaction(tx, `workspaces.person:${workspaceId}:${userId}`),
     async updateMemberStatus(workspaceId, userId, status) {
       await tx
         .update(member)

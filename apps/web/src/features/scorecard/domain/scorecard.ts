@@ -21,7 +21,12 @@ import { STRENGTHS } from '@/features/rubric/domain/rubric.ts';
 // assessed, what blocks a submit, the draft's schema) are the interviews module's: `@credalent/interviews`.
 
 /** What the browser sends to save a draft, checked again in the interviews module (AGENTS.md 3.7). */
-export const saveDraftInput = z.strictObject({ interviewId: z.uuid(), draft: scorecardDraftSchema });
+export const saveDraftInput = z.strictObject({
+  interviewId: z.uuid(),
+  draft: scorecardDraftSchema,
+  /** Whose scorecard this page showed: refused once the interview went to someone else (AIV-P2-213). */
+  interviewerUserId: z.uuid(),
+});
 
 /** What the browser sends to preview its ratings (AIV-P2-005), checked again in the interviews module (AGENTS.md 3.7). */
 export const previewInput = z.strictObject({
@@ -34,7 +39,14 @@ export type PreviewRatings = z.infer<typeof previewInput>['ratings'];
  * What the browser sends to submit (AIV-P2-006): the preview the person saw (null with nothing rated), so the
  * assessment applies exactly that or refuses. The ratings are the stored draft's, read by the server.
  */
-export const submitInput = z.strictObject({ interviewId: z.uuid(), previewId: z.string().min(1).max(128).nullable() });
+export const submitInput = z.strictObject({
+  interviewId: z.uuid(),
+  previewId: z.string().min(1).max(128).nullable(),
+  interviewerUserId: z.uuid(),
+});
+
+/** How a save ended: stored or not, or why this scorecard takes no more changes from this page. */
+export type SaveOutcome = boolean | 'submitted' | 'closed' | 'newInterviewer';
 
 /** How a submit ended, as the form says it. */
 export type SubmitOutcome =
@@ -47,6 +59,7 @@ export type SubmitOutcome =
   | 'rubricChanged'
   | 'notHeld'
   | 'closed'
+  | 'newInterviewer'
   | 'failed';
 
 /**
@@ -171,6 +184,8 @@ export type ScorecardCompetency = {
 
 export type ScorecardData = {
   interviewId: string;
+  /** Whose scorecard this is, an opaque id, sent back with every save, fill and submit. */
+  interviewerUserId: string;
   /** Opaque ids of the job and person, which an origin must match (AIV-P1-710). */
   jobId: string;
   candidateId: string;

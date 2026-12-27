@@ -214,6 +214,18 @@ const isApiKeyByHashPolicy = (p: { table: string; name: string; cmd: string; rol
   p.qual === "(token_hash = NULLIF(current_setting('app.api_key_hash'::text, true), ''::text))";
 
 /**
+ * The workspaces that let people of one email domain ask to join (AIV-P2-218): read-only, on workspaces.join_domain only,
+ * for aivera_app, reaching the rows of the domain the transaction names (tests/integration/src/ask-to-join.test.ts).
+ * Expression matched exactly.
+ */
+const isJoinDomainPolicy = (p: { table: string; name: string; cmd: string; roles: string[]; qual: string | null }) =>
+  p.table === 'workspaces.join_domain' &&
+  p.name === 'join_domain_own_read' &&
+  p.cmd === 'SELECT' &&
+  p.roles.join() === 'aivera_app' &&
+  p.qual === "(domain = NULLIF(current_setting('app.join_domain'::text, true), ''::text))";
+
+/**
  * Tables a candidate account may own instead of a workspace (ADR-009): a row's workspace_id is null exactly when its
  * account column is set (a check constraint, tests/integration/src/files.test.ts). Their one extra permissive policy
  * must be the account policy on that column, exactly as `candidateAccountPolicy` generates it.
@@ -359,7 +371,8 @@ async function isolationViolations(db: Db | Tx): Promise<string[]> {
         !isDeliveryReportPolicy(p) &&
         !isAccountOwner(p) &&
         !isOwnMembershipPolicy(p) &&
-        !isApiKeyByHashPolicy(p),
+        !isApiKeyByHashPolicy(p) &&
+        !isJoinDomainPolicy(p),
     ))
       violations.push(`${t.name}: permissive policy ${loose.name} does not compare with ${setting}`);
   }
@@ -588,6 +601,11 @@ async function seed(
     // A CV upload link (intake.upload_links, AIV-P1-231) and a connector write's preview
     // (workspaces.connector_confirmations, AIV-P1-230), as the MCP tools issue them.
     await intake.issueUploadLink(ctx, job.id);
+    // Asking to join turned on, and a request (workspaces.join_domain and .join_request, AIV-P2-218), as stored.
+    await ctx.tx.execute(sql`insert into workspaces.join_domain (workspace_id, domain, turned_on_by)
+      values (${workspaceId}, 'example.com', ${ctx.userId})`);
+    await ctx.tx.execute(sql`insert into workspaces.join_request (id, workspace_id, user_id, asked_at, expires_at)
+      values (gen_random_uuid(), ${workspaceId}, gen_random_uuid(), now(), now() + interval '30 days')`);
     // The owner's request to hand the workspace over (workspaces.hand_over, AIV-P2-206), as stored.
     await ctx.tx.execute(sql`insert into workspaces.hand_over (workspace_id, from_user_id, to_user_id, status)
       values (${workspaceId}, ${ctx.userId}, ${ctx.userId}, 'asked')`);
@@ -604,6 +622,17 @@ async function seed(
       values (${workspaceId}, ${group.id}, ${job.id})`);
     await ctx.tx.execute(sql`insert into workspaces.recruiter_job (workspace_id, user_id, job_id, choice, set_by)
       values (${workspaceId}, ${LINA}, ${job.id}, 'look', ${ctx.userId})`);
+    // A list of new people being sent (workspaces.team_import and .team_import_row, AIV-P2-210), as stored, and the
+    // module's own event and handled message (.outbox and .inbox, AIV-P2-211).
+    await ctx.tx.execute(sql`insert into workspaces.team_import (workspace_id, id, file_name, kept_since)
+      values (${workspaceId}, ${crypto.randomUUID()}, 'list.csv', now())`);
+    await ctx.tx.execute(sql`insert into workspaces.team_import_row (id, workspace_id, position, name, email, role,
+        group_name) values (${crypto.randomUUID()}, ${workspaceId}, 0, 'Hala M', 'hala@example.com', 'Recruiter', '')`);
+    await ctx.tx.execute(sql`insert into workspaces.outbox (id, workspace_id, type, payload, dedupe_key, occurred_at,
+        next_attempt_at) values (${crypto.randomUUID()}, ${workspaceId}, 'TeamInvitationRequested.v1', '{}', 'list',
+        now(), now())`);
+    await ctx.tx.execute(sql`insert into workspaces.inbox (consumer, message_id, workspace_id, handled_at)
+      values ('workspaces.team-invitation', ${crypto.randomUUID()}, ${workspaceId}, now())`);
     // A CV intake channel and an arrival by it (intake.channel_switches and .channel_arrivals, AIV-P2-167), as stored.
     await ctx.tx.execute(sql`insert into intake.channel_switches (workspace_id, job_id, channel, enabled,
         confirmed_by, confirmed_at, wording_key, wording_version)
@@ -665,7 +694,7 @@ async function seed(
       minutes, competency_name, source_job_id, created_by, created_at) values (gen_random_uuid(), ${workspaceId},
       'Synthetic task', 'Synthetic.', 'not_allowed', 10, 'Debugging', ${job.id}, ${ctx.userId}, now())`);
     // Its interviewer's scorecard draft (interviews.scorecard_drafts, AIV-P2-004).
-    await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null });
+    await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, creator);
     // A pasted meeting summary with one proposal, and its handled analysis message (interviews.meeting_summaries,
     // .summary_proposals and .inbox, AIV-P1-115), written as the module and the worker's consumer store them.
     const summaryId = crypto.randomUUID();

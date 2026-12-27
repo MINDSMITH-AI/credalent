@@ -78,7 +78,7 @@ const env = z
 initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
-const { createEntitlements, createEvidenceCheckMeterHandler, createUsage } =
+const { claimLimit, createEntitlements, createEvidenceCheckMeterHandler, createUsage } =
   await import('@credalent/billing/composition');
 const { createFeatureGate, firstEvidenceCheck, holdEvidenceChecks, remindable } = await import('./featureGate.ts');
 type MappingRequest = import('./featureGate.ts').MappingRequest;
@@ -193,6 +193,8 @@ const {
   channelContextAsSystem,
   createAiTokenBudget,
   createSupportAccessSweep,
+  createTeamImportPurge,
+  createTeamInvitationHandler,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
@@ -202,6 +204,7 @@ const {
   timeZoneAsSystem,
   workspaceNameAsSystem,
 } = await import('@credalent/workspaces/composition');
+const { TeamInvitationRequestedV1 } = await import('@credalent/workspaces');
 const {
   CatalogueEvalRequestedV1,
   JobCodeReadingOnV1,
@@ -235,6 +238,7 @@ const {
   createNotificationPurge,
   closeNotifications,
   createMessageSweep,
+  createPreparedQueue,
   createReminderQueue,
   createScorecardDueSweep,
   NOTIFICATIONS_QUEUE,
@@ -255,7 +259,7 @@ const { createConsumer, decide, limiter } = await import('@credalent/db/consumer
 const { createRelay } = await import('@credalent/db/relay');
 const { pruneMessages, WORKSPACE_OUTBOXES } = await import('@credalent/db/retention');
 const { dbFields, log } = await import('@credalent/observability');
-const { PlanChangedV1 } = await import('@credalent/billing');
+const { answerFor, PlanChangedV1 } = await import('@credalent/billing');
 const {
   acknowledgeUnhandled,
   createScheduler,
@@ -302,6 +306,7 @@ const MESSAGE_SCHEMAS = {
     'interviews',
     'jobs',
     'notifications',
+    'workspaces',
   ],
 };
 const OUTBOXES = [
@@ -316,6 +321,7 @@ const OUTBOXES = [
   // Last, so a fault in one schema never holds back the recruiter outboxes above it.
   'candidate_accounts',
   'billing',
+  'workspaces',
 ];
 // Evidence mapping (AIV-P1-027) consumes evidence and rubric changes when the worker has a model and the evidence queue
 // has its consumer (the GitHub App or file reading, below), and its EvidenceMapped.v1 is scored on `assessment`;
@@ -384,6 +390,10 @@ const QUEUES: Record<string, string> = {
   [InterviewScheduledV1.type]: INSIGHTS_QUEUE,
   [InterviewCompletedV1.type]: INSIGHTS_QUEUE,
   [EmailQueuedV1.type]: NOTIFICATIONS_QUEUE,
+  // One person of a confirmed list to invite (AIV-P2-211): always consumed.
+  // shortcut: on the emails' queue, which every environment has, as each makes one email; move it to a `workspaces`
+  // queue (infra/modules/messaging.bicep) when the module publishes anything heavier.
+  [TeamInvitationRequestedV1.type]: NOTIFICATIONS_QUEUE,
   // An email that was not delivered (AIV-P1-170): the evidence module marks its request "Not delivered", and the
   // interviews module its offer of times (AIV-P1-312). Always consumed, as the follow-ups keep the evidence queue's
   // consumer running everywhere.
@@ -930,6 +940,31 @@ for (const told of createInboxHandlers({
     ),
   );
 }
+// A confirmed list of new people (AIV-P2-211): one message invites one person, as whoever confirmed the send, once their
+// right, the row and the places are asked for again. The email was rendered and sealed by the web app at the confirm.
+{
+  const audit = createAudit(appDb, now);
+  const workspaces = createWorkspaces(appDb, audit, now);
+  // On the side pool: read while the delivery holds its own connection.
+  const entitlements = createEntitlements(sideDb, { pilot: env.PILOT_MODE === 'on', now });
+  (CONSUMERS[NOTIFICATIONS_QUEUE] ??= []).push(
+    createTeamInvitationHandler({
+      audit,
+      workspaces,
+      emailsOf: async (ctx, userIds) => [...(await identity.getUsers(userIds, ctx)).values()].map((user) => user.email),
+      // As the web app's guard counts them (apps/web/src/server/features.ts), under the same lock.
+      placesFree: async (ctx) => {
+        const held = (await entitlements.entitlementsFor(ctx.workspaceId))['core.members'];
+        if (!held || !('value' in held) || typeof held.value !== 'number')
+          return answerFor(held) === 'allowed' ? null : 0;
+        await claimLimit(ctx.tx, ctx.workspaceId, 'core.members');
+        return Math.max(0, held.value - (await workspaces.seatsUsed(ctx)));
+      },
+      send: createPreparedQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
+      now,
+    }) as (typeof CONSUMERS)[string][number],
+  );
+}
 
 // Defender's scan results, which Event Grid puts on their own queue (infra/modules/storage.bicep): Event Grid events,
 // not outbox envelopes, so not through createConsumer. A settled file ignores a redelivery, so no inbox is needed.
@@ -1049,6 +1084,15 @@ const purgeTranscripts = systemConsumer(
 const purgeSupport = systemConsumer(
   'close support requests left fixed for 14 days and purge those closed for 24 months: each in its own workspace transaction, under its RLS',
   createSupportPurge(appDb, createAudit(appDb, now), now),
+);
+// A list of new people not sent for 30 days (AIV-P2-211), with its names and emails, on the same daily pass.
+const purgeTeamImports = systemConsumer(
+  'delete lists of new people untouched for 30 days: every workspace in its own transaction, under its RLS',
+  createTeamImportPurge({
+    db: appDb,
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    now,
+  }),
 );
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
 // Sent outbox rows and old inbox rows (AIV-P1-425). Unsent and parked rows are never deleted.
@@ -1287,6 +1331,12 @@ while (!stop.signal.aborted) {
       log.info(await purgeSupport(), 'support requests closed and purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
+    }
+    try {
+      // Counts only, never a name or an email.
+      log.info(await purgeTeamImports(), 'lists of new people past retention deleted');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'team list purge failed');
     }
     try {
       log.info(await purgeCandidateNotifications(), 'candidate notifications past retention purged');

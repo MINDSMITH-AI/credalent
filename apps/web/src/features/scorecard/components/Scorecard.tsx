@@ -114,7 +114,7 @@
 
 export type ScorecardHandlers = {
   draft: ScorecardDraft;
-  saving: 'idle' | 'saving' | 'saved' | 'failed';
+  saving: 'idle' | 'saving' | 'saved' | 'failed' | 'newInterviewer';
   /** "Submit scorecard" was chosen with nothing rated or marked as not tested. */
   blocked: boolean;
   noNote: string[];

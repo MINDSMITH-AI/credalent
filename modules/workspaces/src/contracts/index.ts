@@ -1,5 +1,7 @@
 // The only public surface of @credalent/workspaces (ADR-002).
 import type { Tx } from '@credalent/db/client';
+import type { EventDefinition } from '@credalent/db/outbox';
+import { z } from 'zod';
 import type { MyWorkspace, Session, SwitchVia, WorkspaceContext as Context } from '../application/context.ts';
 import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/workspaces.ts';
 import type { PreparedConfirmation } from '../application/confirmations.ts';
@@ -26,6 +28,8 @@ import type {
   JobAccess,
 } from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
+import type { JoinAsker, WaitingRequest } from '../application/join.ts';
+import type { JoinOffer } from '../domain/join.ts';
 import type {
   AiTokenUse,
   AssignableRole,
@@ -33,6 +37,7 @@ import type {
   JobGrant,
   Member,
   PreparedInput,
+  Role,
   Workspace,
   WorkspaceSummary,
   WorkspaceBellFact,
@@ -106,8 +111,30 @@ export type {
   InviteMembersInput,
   JobAccess,
 } from '../application/invitations.ts';
-export { INVITATION_WORDS_MAX, INVITATIONS_MAX, invitationState, invitesOwnerOf } from '../domain/invitation.ts';
+export {
+  INVITATION_WORDS_MAX,
+  INVITATIONS_MAX,
+  invitationExpiry,
+  invitationState,
+  invitesOwnerOf,
+} from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
+export { companyDomain, isPublicEmailDomain, JOIN_REQUEST_DAYS } from '../domain/join.ts';
+export type { JoinOffer, JoinRequest } from '../domain/join.ts';
+export type { JoinAsker, WaitingRequest } from '../application/join.ts';
+export { TeamImportError, type RowFix, type SendPrepared, type TeamImportView } from '../application/teamImport.ts';
+export {
+  LIST_ROLES,
+  listPlaces,
+  listRole,
+  TEAM_IMPORT_KEEP_DAYS,
+  TEAM_IMPORT_MAX,
+  type ListedPerson,
+  type ListRole,
+  type NotSentReason,
+  type PreparedEmails,
+  type RowProblem,
+} from '../domain/teamImport.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 export {
@@ -254,6 +281,15 @@ export interface AiBudgetConsole {
   }): Promise<void>;
 }
 
+/**
+ * One person of a confirmed list to invite (AIV-P2-211): the row's opaque id only, never the name or email. The worker
+ * makes the invitation as whoever confirmed the send, after asking again whether they may.
+ */
+export const TeamInvitationRequestedV1 = {
+  type: 'TeamInvitationRequested.v1',
+  payload: z.strictObject({ rowId: z.uuid() }),
+} satisfies EventDefinition<{ rowId: string }>;
+
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
   /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
@@ -356,6 +392,8 @@ export interface WorkspacesContract {
    * unless the new owner is an active hiring owner or admin (AIV-P1-165). Audited as `job_access.granted` / `job_access.revoked`.
    */
   setJobOwner(ctx: WorkspaceContext, input: SetJobOwnerInput): Promise<void>;
+  /** Admins and recruiters: holds the members until commit; first, before a job's row, by a change of its owner. */
+  holdMembers(ctx: WorkspaceContext): Promise<void>;
   /** Admins. Takes effect on the member's next request. Idempotent. */
   revokeJobAccess(ctx: WorkspaceContext, grantId: string): Promise<void>;
   /** Admins and recruiters: every job grant in the workspace. */
@@ -511,6 +549,39 @@ export interface WorkspacesContract {
     /** Runs as the new member, in the acceptance's transaction, before its audit entry (AIV-P1-297). */
     alongside?: (ctx: WorkspaceContext, invitation: Invitation) => Promise<void>,
   ): Promise<{ workspaceId: string }>;
+
+  // "Let colleagues join by themselves" (AIV-P2-218). Every write is audited in the same transaction, last. An `email`
+  // is the signed-in person's own verified one, read from the identity module by the caller, never input.
+  /**
+   * The owner and admins: the domain whose people may ask (null: off) and the requests waiting, oldest first, each with
+   * whether the person was on the team before and was removed.
+   */
+  getJoin(ctx: WorkspaceContext): Promise<{ domain: string | null; requests: WaitingRequest[] }>;
+  /** The owner and admins: on for the domain of the caller's own `email`; `join_public_domain` for a public provider. */
+  turnOnJoin(ctx: WorkspaceContext, email: string): Promise<void>;
+  /** The owner and admins: the offer goes and every request still waiting ends. */
+  turnOffJoin(ctx: WorkspaceContext): Promise<void>;
+  /**
+   * The owner and admins: yes, with a role (never owner: `ForbiddenError`) and its jobs. The caller claims the place and
+   * checks the jobs are the workspace's; `emailOf` reads the person's address from identity, in this transaction, so
+   * their invitations here are taken back. `join_request_invalid`, `already_member`, `jobs_required`, `jobs_not_allowed`,
+   * `client_not_found`.
+   */
+  acceptJoinRequest(
+    ctx: WorkspaceContext,
+    requestId: string,
+    access: JobAccess & { role: Role },
+    emailOf: (userId: string) => Promise<string | null>,
+  ): Promise<void>;
+  /** The owner and admins: no. `join_request_invalid` for a request no longer waiting. */
+  declineJoinRequest(ctx: WorkspaceContext, requestId: string): Promise<void>;
+  /** The workspaces this person may ask to join, by the named read (ADR-005 point 4): only their own domain's. */
+  joinOffers(asker: JoinAsker): Promise<JoinOffer[]>;
+  /**
+   * Stores one request, open for `JOIN_REQUEST_DAYS`; the person is not a member. `join_already_asked` while theirs
+   * waits, and one `join_not_offered` for every other refusal, which never says why.
+   */
+  askToJoin(asker: JoinAsker, workspaceId: string): Promise<void>;
   /** The owner and admins: one person on the team, active or paused, and since when (AIV-P2-212); null for anyone else. */
   getTeamMember(ctx: WorkspaceContext, userId: string): Promise<(Member & { since: Date }) | null>;
   /**

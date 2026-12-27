@@ -15,6 +15,7 @@ const OUTCOME: Partial<Record<InterviewError['code'], SubmitOutcome>> = {
   competency_not_in_rubric: 'rubricChanged',
   interview_not_held: 'notHeld',
   scorecard_closed: 'closed',
+  interviewer_changed: 'newInterviewer',
 };
 
 /**
@@ -28,9 +29,9 @@ const OUTCOME: Partial<Record<InterviewError['code'], SubmitOutcome>> = {
 export async function submitScorecard(input: unknown): Promise<SubmitOutcome> {
   const parsed = submitInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { interviewId, previewId } = parsed.data;
+  const { interviewId, ...submit } = parsed.data;
   try {
-    const result = await inActiveWorkspace((ctx) => getInterviews().submitScorecard(ctx, interviewId, { previewId }));
+    const result = await inActiveWorkspace((ctx) => getInterviews().submitScorecard(ctx, interviewId, submit));
     if (!result) forbidden();
     return result.value.updated ? 'updated' : 'unchanged';
   } catch (error) {

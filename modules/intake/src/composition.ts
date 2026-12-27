@@ -60,6 +60,8 @@ import { readSheetCells } from './infrastructure/sheetFile.ts';
 import { withdrawable, type Application } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
+/** A CSV or Excel file as text cells, for a list that is no import of candidates (AIV-P2-210). */
+export { readSheetCells } from './infrastructure/sheetFile.ts';
 export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
 const publishReleased = (tx: Tx, application: Application, at: Date) =>
@@ -86,7 +88,7 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
 
 /**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
- * calls (AIV-P1-114): the interviews contract's `createInterview`, as a function so the modules need no package edge; without them `chooseForInterview` throws.
+ * calls (AIV-P1-114): the interviews contract's `createInterview` and `holdForBooking`, as functions so the modules need no package edge; without them `chooseForInterview` throws.
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings'>,

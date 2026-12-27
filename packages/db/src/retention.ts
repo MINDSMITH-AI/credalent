@@ -16,6 +16,7 @@ export const WORKSPACE_OUTBOXES = [
   'interviews',
   'decisions',
   'files',
+  'workspaces',
 ] as const;
 
 const before = (at: Date, days: number) => new Date(at.getTime() - days * 24 * 60 * 60_000);
