@@ -2,6 +2,8 @@ import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import type { FilesContract } from '@credalent/files';
 import { createBlobStore, createCleanFileReader, createCvLinkFetcher, createFiles } from '@credalent/files/composition';
+import { createFilesInReach } from '@credalent/evidence/composition';
+import { createPeopleInReach, readFilesOnJobsAsSystem } from '@credalent/intake/composition';
 import { getDb } from './db';
 import { env } from './env';
 import { getWorkspaces } from './workspace';
@@ -35,6 +37,8 @@ export function getFiles(): { files: FilesContract; malwareScanning: boolean } |
     audit: createAudit(getDb()),
     blobs,
     malwareScanning,
+    // A recruiter in a group opens and names only the files of people on the jobs they see (ADR-029 point 11).
+    inReach: createFilesInReach(getWorkspaces(), createPeopleInReach(getWorkspaces()), readFilesOnJobsAsSystem),
   });
   return { files, malwareScanning };
 }

@@ -29,7 +29,7 @@ export function useSheetImportController(
   /** Called once an import has started, by a caller that is not the sheet's own page (the Add CVs dialog). */
   onStarted?: () => void,
 ) {
-  const upload = useDirectUpload('candidate_sheet');
+  const upload = useDirectUpload('candidate_sheet', {}, jobId);
   const router = useRouter();
   const started = useRef<string | null>(null);
   // Bumped by a reset: an import still starting then neither navigates nor shows its refusal.

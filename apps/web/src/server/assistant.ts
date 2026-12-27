@@ -2,6 +2,8 @@ import 'server-only';
 import type { AssistantContract } from '@credalent/assistant';
 import { createAssistant } from '@credalent/assistant/composition';
 import { createAudit } from '@credalent/audit/composition';
+import { workspaceNamesAsSystem } from '@credalent/candidates/composition';
+import { asWholeWorkspace } from '@credalent/db/with-workspace';
 import { aiOrUnavailable } from './ai';
 import { getAssessment } from './assessment';
 import { getIdentity } from './auth';
@@ -32,5 +34,8 @@ export const getAssistant = (): AssistantContract =>
     decisions: getDecisions(),
     audit: createAudit(getDb()),
     ai: aiOrUnavailable('assistant.answer'),
+    // SAFETY: the names only redact what a recruiter in a group sends to the model (ADR-006 point 7): read as the
+    // workspace, so a person they do not see is redacted too; none goes back to the member.
+    redactionNames: (ctx) => asWholeWorkspace(ctx.tx, () => workspaceNamesAsSystem(ctx.tx, ctx.workspaceId)),
     memberName: async (userId) => (await getIdentity().getUser(userId))?.displayName ?? null,
   }));

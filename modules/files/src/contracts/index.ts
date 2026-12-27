@@ -27,6 +27,9 @@ export const FileRejectedV1 = {
  * client input (ADR-005). Uploading and reading one's own upload status is `file.upload` (admins and recruiters);
  * opening a file (`issueReadLink`) is `file.download`, for admins and recruiters only: hiring owners and interviewers see summaries and
  * sources, not raw candidate files (AGENTS.md 1.9).
+ * A recruiter in a group (ADR-029 point 11) passes `jobId` with every call on their own uploads, a job they work on
+ * (refused without it), and opens, names and counts only the files of people on the jobs they see: any other file
+ * reads as a missing one.
  */
 export interface FilesContract {
   /**
@@ -34,7 +37,7 @@ export interface FilesContract {
    * pending file and returns a SAS URL that may create that one blob in uploads-quarantine, once and never overwrite it, for 10 minutes.
    * A `workspace_logo` is for admins only (`workspace.settings`, AIV-P2-077): anyone else gets `ForbiddenError`.
    */
-  requestUpload(ctx: WorkspaceContext, input: UploadRequest): Promise<UploadTicket>;
+  requestUpload(ctx: WorkspaceContext, input: UploadRequest, jobId?: string): Promise<UploadTicket>;
   /**
    * Deletes, blob and record, those of `fileIds` that are the caller's own `cv` uploads, pending or clean, and that
    * `attached` does not name (AIV-P1-530: Add CVs closed without saving). Anything else is left alone. `attached` is
@@ -44,13 +47,18 @@ export interface FilesContract {
     ctx: WorkspaceContext,
     fileIds: string[],
     attached: (ids: string[]) => Promise<ReadonlySet<string>>,
+    jobId?: string,
   ): Promise<number>;
   /**
    * A file whose bytes the server holds (the job description saved with a new job, AIV-P1-670): checks the purpose's limits
    * (`FileError('limits.*')`), records a pending file in `ctx.tx` and writes the blob to quarantine, where the scan settles it
    * (at once, without one, in dev). Returns the file's id, for the caller to link. `file.upload`: admins and recruiters.
    */
-  storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string>;
+  storeUpload(
+    ctx: WorkspaceContext,
+    input: Omit<UploadRequest, 'size'> & { data: Buffer },
+    jobId?: string,
+  ): Promise<string>;
   /**
    * The workspace's files' names as uploaded, by id (AIV-P1-165): shown on screen in place of a candidate's name until
    * one is read from the CV, never logged or put in a URL (AGENTS.md 1.2). `file.upload`: admins and recruiters. A file
@@ -64,17 +72,21 @@ export interface FilesContract {
    */
   refusedUploadCounts(ctx: WorkspaceContext, uploaders: string[]): Promise<Map<string, number>>;
   /** The caller's own upload's status; null when it is not theirs or not in the workspace. */
-  getStatus(ctx: WorkspaceContext, fileId: string): Promise<FileStatus | null>;
+  getStatus(ctx: WorkspaceContext, fileId: string, jobId?: string): Promise<FileStatus | null>;
   /**
    * The caller's own upload's purpose and hash once it is clean, for the caller to link it to a record (AIV-P1-019);
    * null when it is pending, infected, rejected, not theirs or not in the workspace. `file.upload`.
    */
-  findCleanUpload(ctx: WorkspaceContext, fileId: string): Promise<{ purpose: Purpose; sha256: string } | null>;
+  findCleanUpload(
+    ctx: WorkspaceContext,
+    fileId: string,
+    jobId?: string,
+  ): Promise<{ purpose: Purpose; sha256: string } | null>;
   /**
    * Dev only: once the browser reports the upload done, re-checks the blob's size and stored content type and settles it clean
    * (or rejected) without a scan. Throws `FileError('scanning_required')` wherever malware scanning is on.
    */
-  markCleanWithoutScan(ctx: WorkspaceContext, fileId: string): Promise<FileStatus>;
+  markCleanWithoutScan(ctx: WorkspaceContext, fileId: string, jobId?: string): Promise<FileStatus>;
   /**
    * A link that reads one clean file of the context's workspace for 5 minutes, as an attachment (AIV-P1-045): the way
    * a recruiter opens a candidate's uploaded evidence. `file.download`: admins and recruiters; a hiring owner or

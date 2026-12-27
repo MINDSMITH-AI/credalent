@@ -13,6 +13,8 @@ vi.mock('@/server/features', () => ({
   featureState: async () => ({ lock: null }),
   linkedWorkspaceHas: async () => true,
 }));
+// The files wiring loads the evidence and intake modules, which this test has no use for.
+vi.mock('@/server/files', () => ({ getFiles: vi.fn() }));
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),

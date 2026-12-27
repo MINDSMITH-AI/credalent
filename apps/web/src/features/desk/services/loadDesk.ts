@@ -367,7 +367,7 @@ async function ownerNames(ctx: WorkspaceContext, ids: string[]): Promise<Map<str
 
 /**
  * Interviews per completed hire for admins and recruiters (`insights.view`, which insights enforces too); null for the
- * other roles. A transaction of its own, so a failed read cannot abort the desk's (as the value dashboard's metrics) and
+ * other roles. For a recruiter in a group insights counts the jobs they see only, and says so (`groupJobsOnly`). A transaction of its own, so a failed read cannot abort the desk's (as the value dashboard's metrics) and
  * leaves the other cards.
  */
 async function hireCard(): Promise<HireCard | null> {
@@ -376,8 +376,14 @@ async function hireCard(): Promise<HireCard | null> {
       recruits(ctx.role) ? await getInsights().getHires(ctx) : null,
     );
     if (!result?.value) return null;
-    const { northStar, passLine } = result.value;
-    return { status: 'ready', before: northStar.baseline, now: northStar.actual, target: passLine };
+    const { northStar, passLine, groupJobsOnly } = result.value;
+    return {
+      status: 'ready',
+      before: northStar.baseline,
+      now: northStar.actual,
+      target: passLine,
+      ...(groupJobsOnly && { groupJobsOnly }),
+    };
   } catch (error) {
     unstable_rethrow(error);
     log.error({ area: 'desk', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'hires card failed');

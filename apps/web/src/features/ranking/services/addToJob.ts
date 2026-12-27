@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { RIGHT_TO_PROCESS_KEY } from '@/features/add-applicants/domain/addApplicants.ts';
 import { getIntake } from '@/server/intake';
+import { jobAddedTo } from '@/server/reachJob';
 import { workspaceAction } from '@/server/workspace';
 import {
   addToJobSchema,
@@ -24,14 +25,14 @@ import {
 const preview = workspaceAction(
   'candidate.create',
   async (ctx, input: PreviewAddToJobInput) => getIntake().previewAddExisting(ctx, input),
-  { input: previewAddToJobSchema },
+  { input: previewAddToJobSchema, resource: jobAddedTo },
 );
 
 const add = workspaceAction(
   'candidate.create',
   async (ctx, input: AddToJobInput) =>
     getIntake().addExistingToJob(ctx, { ...input, wordingKey: RIGHT_TO_PROCESS_KEY }),
-  { input: addToJobSchema },
+  { input: addToJobSchema, resource: jobAddedTo },
 );
 
 const REFUSALS: Partial<Record<IntakeError['code'], AddToJobError>> = {

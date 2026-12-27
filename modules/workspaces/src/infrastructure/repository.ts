@@ -432,11 +432,12 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         .set({ status })
         .where(and(inWorkspace(workspaceId), eq(member.userId, userId)));
     },
-    async setJobScope(reach) {
+    async setJobScope(reach, people = false) {
       await tx.execute(sql`select set_config('app.job_scope', ${reach ? 'granted' : 'all'}, true),
         set_config('app.job_ids', ${uuidArray(reach?.jobIds ?? [])}, true),
         set_config('app.client_ids', ${uuidArray(reach?.clientIds ?? [])}, true),
-        set_config('app.job_hidden_ids', ${uuidArray(reach?.hiddenJobIds ?? [])}, true)`);
+        set_config('app.job_hidden_ids', ${uuidArray(reach?.hiddenJobIds ?? [])}, true),
+        set_config('app.person_scope', ${people ? 'jobs' : ''}, true)`);
     },
     async audit(workspaceId, actorUserId, values) {
       await audit.record({ tx, workspaceId, actor: { type: 'user', id: actorUserId } }, values);

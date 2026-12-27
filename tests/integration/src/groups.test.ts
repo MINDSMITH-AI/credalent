@@ -607,16 +607,20 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: own, choice: null }));
   });
 
-  // Until candidate records apply the reach (AIV-P2-219, AIV-P2-220) a recruiter in a group is refused there, on her
-  // own job too, never shown everything (ADR-029, "Settled while building groups", point 7).
-  // SAFETY: mutation check: `refused` false for every workspace action in authorize -> this test failed (Layla added
-  // a CV, and read the workspace's clients' open requests, with no job named)
+  // An action on candidate data names a job she works on, or is refused (ADR-029, "Settled while building groups",
+  // point 4): with no job, the candidate could be on a job outside her groups.
+  // SAFETY: mutation check: `refused` false for every workspace action in authorize -> this test failed (each action
+  // was allowed with no job named)
   it('candidate data with no job named is refused for a recruiter in a group, and unchanged for others', async () => {
     for (const action of ['candidate.create', 'candidate.archive', 'evidence_request.view', 'insights.view'] as const) {
       expect(await refusal(as(LAYLA, gulf, (ctx) => workspaces.authorize(ctx, action))), action).toBe('403');
       expect(await refusal(as(RANA, gulf, (ctx) => workspaces.authorize(ctx, action))), action).toBe('done');
     }
-    expect(await refusal(as(LAYLA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(f1))))).toBe('403');
+    // On a job she works on she adds a CV; on one she cannot see she does not (AIV-P2-219).
+    expect(await refusal(as(LAYLA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(f1))))).toBe('done');
+    expect(await refusal(as(LAYLA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(d1))))).toBe(
+      'intake:job_not_found',
+    );
     expect(await refusal(as(RANA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(d1, 'Noor Aziz'))))).toBe(
       'done',
     );

@@ -54,11 +54,16 @@ vi.mock('@/server/workspace', () => ({
     (
       action: string,
       handler: (c: object, input: unknown) => unknown,
-      { input }: { input: { parse(v: unknown): unknown } },
+      {
+        input,
+        resource,
+      }: { input: { parse(v: unknown): unknown }; resource?: (c: object, input: unknown) => Promise<unknown> },
     ) =>
     async (raw: unknown) => {
       const parsed = input.parse(raw);
-      await authorize(ctx, action);
+      // The job the action names, for a recruiter in a group; nobody else names one.
+      const job = await resource?.(ctx, parsed);
+      await (job ? authorize(ctx, action, job) : authorize(ctx, action));
       // What the handler throws is what the real transaction rolls back on: kept for the name check (AIV-P1-213).
       return Promise.resolve(handler(ctx, parsed)).catch((error: unknown) => {
         thrown.value = error;
@@ -67,7 +72,9 @@ vi.mock('@/server/workspace', () => ({
     },
 }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ getJob: async () => ({ title: 'Senior AI Engineer' }) }),
+  getJobs: () => ({
+    getJob: async () => ({ id: '0190d4a2-0000-7000-9000-000000001031', clientId: null, title: 'Senior AI Engineer' }),
+  }),
   // The approved rubric names a competency ask (AIV-P1-455).
   getApprovedRubricReads: () => ({
     approvedRubric: async () => ({ id: 'v1', competencies: [{ id: 'c2', name: 'Retrieval and evaluation' }] }),
@@ -858,4 +865,58 @@ describe('resendEvidenceRequest (AIV-P1-170)', () => {
     expect(await resendEvidenceRequest({ requestId: 'r1' })).toEqual({ status: 'failed' });
     expect(queueEmail).not.toHaveBeenCalled();
   });
+});
+
+// AIV-P2-219 (ADR-029 point 11): the policy refuses `candidate.create` with no job for a recruiter in a group, so each
+// action names the stored request's job. The module's own checks are tests/integration/src/group-evidence.test.ts.
+describe('for a recruiter in a group', () => {
+  const grouped = ctx as { reach?: object };
+  const named = { jobId: JOB, clientId: null };
+  const actions = {
+    send: () =>
+      sendEvidenceRequests({
+        requests: [{ requestId: REQUEST, message: 'Hi Sara, could you share the cost dashboard?' }],
+        followUp: true,
+        reason: 'Missing backlog evidence',
+      }),
+    prepare: () => prepareEvidenceRequestLink({ requestId: REQUEST }),
+    reissue: () => reissueEvidenceRequestLink({ requestId: REQUEST }),
+    resend: () => resendEvidenceRequest({ requestId: REQUEST }),
+  };
+  beforeEach(() => {
+    grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    evidence.prepareLink.mockResolvedValue({ portalToken: 'tok_new' });
+    evidence.reissuePortalLink.mockResolvedValue({ portalToken: 'tok_new' });
+    evidence.getRequest.mockImplementation(async (_c, id: string) => ({ ...draft, id, jobId: JOB, message: 'Sent.' }));
+  });
+  afterEach(() => {
+    delete grouped.reach;
+  });
+
+  // SAFETY: mutation check: removed `resource` from the prepare action -> this test failed (the policy was asked with
+  // no job, which it refuses for her)
+  it.each(Object.keys(actions) as (keyof typeof actions)[])(
+    "%s names the stored request's job on her own job",
+    async (action) => {
+      await actions[action]().catch(() => undefined);
+      expect(authorize).toHaveBeenCalledWith(ctx, 'candidate.create', named);
+    },
+  );
+
+  it.each(Object.keys(actions) as (keyof typeof actions)[])(
+    '%s of a request on a job outside her reach is the 403 page, and nothing is sent or made',
+    async (action) => {
+      // As the evidence module answers her for a request she does not reach.
+      evidence.getRequest.mockRejectedValue(new ForbiddenError());
+      await expect(actions[action]()).rejects.toThrow('403');
+      expect(authorize).not.toHaveBeenCalled();
+      for (const write of [
+        evidence.sendRequests,
+        evidence.prepareLink,
+        evidence.reissuePortalLink,
+        evidence.resendRequest,
+      ])
+        expect(write).not.toHaveBeenCalled();
+    },
+  );
 });

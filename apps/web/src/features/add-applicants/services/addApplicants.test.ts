@@ -1,7 +1,7 @@
 import { IntakeError } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addApplicants, addApplicantsByLink, checkCvs, discardCvs } from './addApplicants.ts';
 
 // AIV-P1-019: the action's own gate, with the workspace context, files and intake faked. Synthetic opaque ids only.
@@ -17,6 +17,8 @@ const fake = vi.hoisted(() => ({
   receiveBatch: vi.fn(),
   checkBatch: vi.fn(),
   useUploadLink: vi.fn(),
+  openUploadLink: vi.fn(),
+  attachedFiles: vi.fn(),
   discardUploads: vi.fn(),
   getJob: vi.fn(),
   // How each workspace transaction ended: a thrown handler rolls back.
@@ -61,6 +63,8 @@ vi.mock('@/server/intake', () => ({
     receiveBatch: fake.receiveBatch,
     checkBatch: fake.checkBatch,
     useUploadLink: fake.useUploadLink,
+    openUploadLink: fake.openUploadLink,
+    attachedFiles: fake.attachedFiles,
   }),
 }));
 vi.mock('next/navigation', () => ({
@@ -249,7 +253,7 @@ describe('discardCvs', () => {
     fake.getJob.mockResolvedValue({ id: JOB });
     await discard();
     expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.create', undefined);
-    expect(fake.discardUploads).toHaveBeenCalledWith(ctx, [F1], expect.any(Function));
+    expect(fake.discardUploads).toHaveBeenCalledWith(ctx, [F1], expect.any(Function), JOB);
   });
 
   // SAFETY: mutation check: removed the getJob refusal from the discard action -> this test failed
@@ -270,5 +274,66 @@ describe('discardCvs', () => {
       { area: 'files', fileId: F1, 'error.type': 'TypeError' },
       'unadded cv not discarded',
     );
+  });
+});
+
+// AIV-P2-219 (ADR-029 point 11): a recruiter in a group names the job she adds to. Intake's own checks are
+// tests/integration/src/group-people.test.ts.
+describe('for a recruiter in a group', () => {
+  const grouped = ctx as { reach?: object; role: string };
+  const LINK_JOB = '0190d4a2-0000-7000-9000-000000002311';
+  const byLink = {
+    token: `${W1}.synthetic_upload_token`,
+    rightToProcessConfirmed: true as const,
+    source: 'linkedin' as const,
+    fileIds: [F1],
+    batchId: BATCH,
+  };
+  beforeEach(() => {
+    grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    fake.getJob.mockImplementation(async (_ctx: unknown, id: string) => ({ id, clientId: null }));
+  });
+  afterEach(() => {
+    delete grouped.reach;
+  });
+
+  // SAFETY: mutation check: removed `resource` from the add action -> this test failed (the policy was asked with no
+  // job, which it refuses for her)
+  it('the add, the check and the discard name the job to the policy, and the discard to intake', async () => {
+    const named = { jobId: JOB, clientId: null };
+    await addApplicants(input);
+    expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'candidate.create', named);
+    fake.checkBatch.mockResolvedValue([
+      { personId: null, displayName: null, onJob: false, alsoIn: [], submitted: null },
+    ]);
+    await checkCvs({ jobId: JOB, fileIds: [F1] });
+    expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'candidate.create', named);
+    fake.discardUploads.mockImplementation(async (_ctx: unknown, ids: string[], attached: (ids: string[]) => unknown) =>
+      attached(ids),
+    );
+    await discardCvs({ jobId: JOB, fileIds: [F1] });
+    expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'candidate.create', named);
+    expect(fake.attachedFiles).toHaveBeenCalledWith(ctx, [F1], JOB);
+    // Her own uploads are read and discarded with the job, as the files module asks of her.
+    expect(fake.findCleanUpload).toHaveBeenCalledWith(ctx, F1, JOB);
+  });
+
+  it("a job she cannot see reads as 'jobNotFound', and nothing is filed", async () => {
+    fake.getJob.mockResolvedValue(null);
+    expect(await addApplicants(input)).toEqual({ ok: false, error: 'jobNotFound' });
+    expect(fake.authorize).not.toHaveBeenCalled();
+    expect(fake.receiveBatch).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: named no job for the link's batch -> this test failed (the policy was asked with no job)
+  it('a link names its own stored job; one on a job no longer hers reads as expired and is not used', async () => {
+    fake.openUploadLink.mockResolvedValue(LINK_JOB);
+    fake.useUploadLink.mockResolvedValue(LINK_JOB);
+    expect(await addApplicantsByLink(byLink)).toMatchObject({ ok: true });
+    expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'candidate.create', { jobId: LINK_JOB, clientId: null });
+    fake.openUploadLink.mockResolvedValue(null);
+    fake.useUploadLink.mockClear();
+    expect(await addApplicantsByLink(byLink)).toEqual({ ok: false, error: 'linkExpired' });
+    expect(fake.useUploadLink).not.toHaveBeenCalled();
   });
 });

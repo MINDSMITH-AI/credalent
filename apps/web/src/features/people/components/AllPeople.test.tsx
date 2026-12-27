@@ -63,6 +63,7 @@ const archive = (over: Partial<ArchiveView> = {}): ArchiveView => ({
   onReasonChange: vi.fn(),
   reasonMissing: false,
   checkFailed: false,
+  askAdmin: false,
   done: null,
   onPreview: vi.fn(async () => {}),
   onConfirm: vi.fn(async () => undefined),

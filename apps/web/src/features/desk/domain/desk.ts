@@ -168,7 +168,15 @@ export function coverageOf(rows: readonly Pick<RankingRow, 'skills'>[]): Coverag
  * so the card never shows a bare number (AGENTS.md 1.7). Before is the baseline, Now the observed figure, Target the pass line.
  */
 export type HireCard =
-  { status: 'ready'; before: MetricValue; now: MetricValue; target: MetricValue } | { status: 'error' };
+  | {
+      status: 'ready';
+      before: MetricValue;
+      now: MetricValue;
+      target: MetricValue;
+      /** Counted over the reader's groups' jobs only (a recruiter in a group): the card says so. */
+      groupJobsOnly?: boolean;
+    }
+  | { status: 'error' };
 
 /** The demo workspace an empty workspace's My desk points to (AIV-P1-295). */
 export type DemoWorkspace = { workspaceId: string; name: string };

@@ -241,8 +241,9 @@ export function assistantUseCases(ports: Ports) {
         const asked = action
           ? action.candidates.flatMap((key) => page.people.filter((p) => p.key === key)).slice(0, 10)
           : [];
+        // A job the member only looks at takes no change from them (ADR-029 point 11): none is previewed.
         const proposed =
-          action && page.jobId
+          action && page.jobId && !ctx.reach?.lookJobIds.includes(page.jobId)
             ? await store(
                 ctx,
                 await Promise.all(asked.map((p) => propose(ctx, action.type, p, page.jobId as string, page.ranking))),

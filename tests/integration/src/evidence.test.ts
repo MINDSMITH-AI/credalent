@@ -250,7 +250,8 @@ describe('Scenario: Recording a repository as evidence', () => {
     await link(4);
     await link(4);
     await link(5, 'The repository shows the harness in production use');
-    expect((await as(ALEX, w1, (ctx) => evidence.getEvidenceItem(ctx, itemId)))?.competencies).toEqual([
+    const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
+    expect(listed.find((i) => i.id === itemId)?.competencies).toEqual([
       { jobId: JOB, competencyId: RETRIEVAL, level: 5 },
     ]);
     expect(await audit.listFor(w1, { type: 'evidence_item', id: itemId })).toMatchObject([
@@ -321,7 +322,8 @@ describe('Scenario Outline: Provenance and strength values are closed lists', ()
     const { itemIds } = await as(ALEX, w1, (ctx) =>
       evidence.recordEvidence(ctx, repository(sara, { provenance, strength: 'supporting' })),
     );
-    expect((await as(ALEX, w1, (ctx) => evidence.getEvidenceItem(ctx, itemIds[0] ?? '')))?.provenance).toBe(provenance);
+    const listed = await as(ALEX, w1, (ctx) => evidence.listEvidenceForCandidate(ctx, sara, JOB));
+    expect(listed.find((i) => i.id === itemIds[0])?.provenance).toBe(provenance);
   });
 
   it('a value off the list is refused by the domain and the database', async () => {
@@ -392,7 +394,6 @@ describe('Authorisation (ADR-005 point 6)', () => {
     await expect(as(LINA, w1, (ctx) => evidence.recordEvidence(ctx, repository(sara)))).rejects.toThrow(ForbiddenError);
     const { itemIds } = await as(ALEX, w1, (ctx) => evidence.recordEvidence(ctx, repository(sara)));
     const itemId = itemIds[0] ?? '';
-    await expect(as(LINA, w1, (ctx) => evidence.getEvidenceItem(ctx, itemId))).rejects.toThrow(ForbiddenError);
     await expect(
       as(LINA, w1, (ctx) =>
         evidence.linkToCompetency(ctx, itemId, { jobId: JOB, competencyId: RETRIEVAL, level: 4 }, 'Interviewed'),

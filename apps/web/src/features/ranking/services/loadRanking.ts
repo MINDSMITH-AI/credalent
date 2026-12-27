@@ -1,6 +1,6 @@
 import 'server-only';
 import { evidenceQuotaReached } from '@/server/features';
-import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
+import { CandidateError, UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
 import { log } from '@credalent/observability';
@@ -30,9 +30,9 @@ import { bulkActionsFor } from '../domain/selection.ts';
  */
 async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
-  // Duplicates compare against every person in the workspace: not for a recruiter in a group until candidate records
-  // apply their reach (AIV-P2-219).
-  if (!recruits(ctx.role) || ctx.reach) return found;
+  // A recruiter in a group is shown duplicates among the people they reach only (ADR-029 point 11, AIV-P2-219): the
+  // candidates module compares no one else.
+  if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
@@ -67,11 +67,19 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
     const undoable = isAdmin(ctx.role) ? report.merged.findLast((m) => m.undoable) : undefined;
     if (report.possible.length === 0 && report.merged.length === 0) continue;
-    const possible = [];
+    const possible: RowDuplicates['possible'] = [];
     // shortcut: one preview (a few reads) per possible duplicate of each row; read them together if a ranking with
     // many same-named people is slow on Azure dev.
     for (const { personId, displayName, reasons } of report.possible) {
-      const preview = await candidates.previewMerge(ctx, personId, report.personId);
+      const preview = await candidates.previewMerge(ctx, personId, report.personId).catch((error: unknown) => {
+        // One of the two is also on a job a recruiter in a group does not see: an admin's to merge, no job named.
+        if (error instanceof CandidateError && error.code === 'ask_admin') return null;
+        throw error;
+      });
+      if (!preview) {
+        possible.push({ personId, name: displayName, reasons, askAdmin: true as const });
+        continue;
+      }
       const survivor = await side(preview.survivor);
       possible.push({
         personId,
@@ -113,9 +121,9 @@ export async function cvsOf(
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
-  // `file.upload`: admins and recruiters only; with no storage account there is no file to name. Not for a recruiter
-  // in a group yet either: file names are read with no job named (AIV-P2-219).
-  const files = mayRetry && !ctx.reach && fileIds.length ? getFiles()?.files : undefined;
+  // `file.upload`: admins and recruiters only; with no storage account there is no file to name. A recruiter in a
+  // group is named only the files of people on the jobs they see: the files module narrows them (AIV-P2-219).
+  const files = mayRetry && fileIds.length ? getFiles()?.files : undefined;
   const fileNames = files ? await files.fileNames(ctx, fileIds) : new Map<string, string>();
   const found = new Map(
     statuses.map((status) => {
@@ -189,8 +197,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       };
       // AIV-P2-159 for those not assessed yet: which must-haves each held CV mentions (no model call).
       const held = applicants.filter((a) => a.held && !offJob(a.stage)).map((a) => a.personId);
-      // As the duplicates above: CV mentions are read with no job named, so not for a recruiter in a group yet.
-      const terms = mayAct(ctx) && !ctx.reach && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
+      const terms = mayAct(ctx) && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
       const found = terms?.get(jobId)
         ? await getEvidence().listCvMentionsForJobs(
             ctx,

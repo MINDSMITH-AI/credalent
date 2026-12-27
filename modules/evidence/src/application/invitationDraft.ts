@@ -7,6 +7,7 @@ import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { isCandidatesWord, type SourceKind } from '../domain/evidence.ts';
 import { legacyScanCredit } from '../domain/mapping.ts';
 import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
+import { candidateAccess, type PeopleInReach } from './reach.ts';
 import { PULL_REQUEST_CHECK_METHOD } from './repositoryRead.ts';
 
 /** One piece of work as `evidence.draftInvitation` reads it. */
@@ -21,8 +22,11 @@ type InvitationWork = { phrase: string; itemIds: string[] };
 export type InvitationDraft = { works: { phrase: string; items: EvidenceItemView[] }[]; failed: boolean };
 
 export type InvitationDraftPorts = {
-  storeFor(tx: Tx): Pick<EvidenceStore, 'list'>;
+  storeFor(tx: Tx): Pick<EvidenceStore, 'list' | 'jobBound'>;
+  peopleInReach?: PeopleInReach | undefined;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The jobs a recruiter in a group sees; null for anyone else (ADR-029 point 11). */
+  jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Reads the identifiers to redact in `ctx.tx`, then returns the model call, which uses no transaction (AIV-P1-169). */
   draftWorks?: (
     ctx: WorkspaceContext,
@@ -73,7 +77,14 @@ const sourceOf = (item: EvidenceItemView): InvitationSource => ({
   text: item.source.kind === 'repository' ? `repository ${item.source.label}\n${item.excerpt}` : item.excerpt,
 });
 
-export function invitationDraftUseCases({ storeFor, authorize, draftWorks }: InvitationDraftPorts) {
+export function invitationDraftUseCases({
+  storeFor,
+  authorize,
+  jobsInReach,
+  peopleInReach,
+  draftWorks,
+}: InvitationDraftPorts) {
+  const access = candidateAccess({ authorize, peopleInReach, storeFor });
   return {
     async draftInvitation(
       inWorkspace: InWorkspace,
@@ -81,8 +92,17 @@ export function invitationDraftUseCases({ storeFor, authorize, draftWorks }: Inv
     ): Promise<InvitationDraft> {
       const { workspaceId, items, ask } = await inWorkspace(async (ctx) => {
         // No job is named to the policy: hiring owners and interviewers are refused, as for the invitation itself.
-        await authorize(ctx, 'candidate.create');
-        const found = workToName(await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId));
+        // SAFETY: a recruiter in a group invites to a job they work on, and only a candidate they see on another of
+        // their jobs (ADR-029 point 11): someone invited has no application on this one yet. The work of anyone else
+        // reaches neither them nor the model.
+        const mine = await jobsInReach(ctx);
+        const job = mine?.find((j) => j.jobId === jobId.toLowerCase());
+        await authorize(ctx, 'candidate.create', job);
+        if (mine) await access.onCandidate(ctx, 'candidate.view', candidateId);
+        const hidden = await access.otherJobSources(ctx, [candidateId]);
+        const found = workToName(
+          (await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId)).filter((i) => !hidden.has(i.sourceId)),
+        );
         return {
           workspaceId: ctx.workspaceId,
           items: found,

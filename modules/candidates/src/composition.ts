@@ -1,6 +1,9 @@
 // Builds the candidates module for an app (ADR-002: only apps import this).
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
+// Not the @credalent/db index: it also exports the migrator, which does not resolve inside a Next.js bundle.
+import { asWholeWorkspace } from '@credalent/db/with-workspace';
+import type { PeopleInReach } from './application/reach.ts';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
@@ -37,6 +40,8 @@ type MergeWiring = {
   applications: MergePorts['applications'];
   evidence: MergePorts['evidence'];
   candidateJob?: NotePorts['candidateJob'];
+  /** The people a recruiter in a group reaches (ADR-029 point 11); without it they reach nobody. */
+  peopleInReach?: PeopleInReach;
   /** What archiving reads to refuse a person in a live process (AIV-P2-140); without it the archive calls throw. */
   liveProcess?: LiveProcessReads;
 };
@@ -55,12 +60,14 @@ export function createCandidates(
   now: () => Date = () => new Date(),
   merging?: MergeWiring,
 ): CandidatesContract {
-  const authorize: MergePorts['authorize'] = (ctx, action) => workspaces.authorize(ctx, action);
+  const authorize: MergePorts['authorize'] = (ctx, action, resource) => workspaces.authorize(ctx, action, resource);
+  const reach = merging?.peopleInReach ? { peopleInReach: merging.peopleInReach } : {};
   const merges =
     merging &&
     mergeUseCases({
       storeFor: candidateStore,
       authorize,
+      ...reach,
       applications: merging.applications,
       evidence: merging.evidence,
       undoDays: async (ctx) => (await workspaces.getSettings(ctx)).mergeUndoDays,
@@ -87,6 +94,10 @@ export function createCandidates(
           occurredAt: person.createdAt,
         }),
       authorize,
+      ...reach,
+      // Only where a scope is set: anyone else's transaction has none to lift, and a 200-CV save would pay two
+      // statements a person for nothing.
+      asWorkspace: (ctx, work) => (ctx.reach ? asWholeWorkspace(ctx.tx, work) : work()),
       isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
       newId: () => uuidv7(),
       now,
@@ -110,6 +121,7 @@ export function createCandidates(
       ? archiveUseCases({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           reads: merging.liveProcess,
           // The reason is the note; never a name (AGENTS.md 1.2).
           audit: (ctx, action, personId, reason) =>
@@ -128,6 +140,7 @@ export function createCandidates(
       ? correctNameUseCase({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           audit: (ctx, personId, reason) =>
             merging.audit.record(
               { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -139,6 +152,7 @@ export function createCandidates(
       ? correctEmailUseCase({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           audit: (ctx, personId) =>
             merging.audit.record(
               { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },

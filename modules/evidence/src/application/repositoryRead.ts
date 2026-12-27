@@ -68,6 +68,7 @@ import { AUTHORSHIP_COMMITS, ownFiles, selectCode, type CodeSelection } from '..
 import { LINK_LABEL, MAX_LINK_LENGTH } from '../domain/link.ts';
 import { queueCvParse, type CvPorts } from './cvParse.ts';
 import type { Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 import { queueLinkRead, type LinkPorts } from './linkRead.ts';
 
 /** GitHub answered "rate limit reached"; the job is rescheduled for `resetAt` (x-ratelimit-reset). */
@@ -476,23 +477,24 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
   }
 }
 
-export function repositoryReadUseCases(ports: RepositoryPorts) {
+export function repositoryReadUseCases(ports: RepositoryPorts & Pick<Ports, 'peopleInReach' | 'storeFor'>) {
   const { readStoreFor, publishRefreshRequested, authorize, candidateJob, now } = ports;
+  const access = candidateAccess(ports);
   return {
     /** Stores a pending repository source and asks the worker to read it (`evidence.repository.read`). */
     async requestRepositoryRead(
       ctx: WorkspaceContext,
       input: RequestRepositoryReadInput,
     ): Promise<{ sourceId: string }> {
-      await authorize(ctx, 'candidate.create');
+      await access.onCandidate(ctx, 'candidate.create', input.candidateId);
       const { sourceId } = await queueRepositoryRead(ports, ctx.tx, ctx.workspaceId, input);
       return { sourceId };
     },
 
     async getRepositoryRead(ctx: WorkspaceContext, sourceId: string): Promise<RepositoryReadView | null> {
-      await authorize(ctx, 'candidate.view');
+      await access.open(ctx, 'candidate.view');
       const found = await readStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.read.candidateId))) return null;
       const proofs = await readStoreFor(ctx.tx).proofs(ctx.workspaceId, [found.read.candidateId]);
       const { githubLogin: _githubLogin, emails: _emails, url: _url, ...read } = found.read;
       const authorship = authorshipOf(found.read);
@@ -551,7 +553,9 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
 
     /** Queues `evidence.repository.refresh-stale` for the candidate on the job (`RepositoryRefreshRequested.v1`). */
     async requestRepositoryRefresh(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      // SAFETY: a recruiter in a group refreshes only for a candidate on the job, which they work on (ADR-029 point 11).
+      const job = ctx.reach ? await candidateJob(ctx, candidateId, jobId) : null;
+      await authorize(ctx, 'candidate.create', job ?? undefined);
       await publishRefreshRequested(ctx.tx, { workspaceId: ctx.workspaceId, candidateId, jobId, at: now() });
     },
 
@@ -560,7 +564,7 @@ export function repositoryReadUseCases(ports: RepositoryPorts) {
       candidateId: string,
       rubricVersionId: string,
     ): Promise<SkillGradeView[]> {
-      await authorize(ctx, 'candidate.view');
+      await access.onCandidate(ctx, 'candidate.view', candidateId);
       return readStoreFor(ctx.tx).listGrades(ctx.workspaceId, candidateId, rubricVersionId);
     },
   };

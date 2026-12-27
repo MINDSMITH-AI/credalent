@@ -155,6 +155,10 @@ export const SheetImportRequestedV1 = {
 } satisfies EventDefinition<{ sheetImportId: string }>;
 
 /** Every call takes the request context from `WorkspacesContract.withWorkspace` and runs in its scoped transaction. */
+// A recruiter in a group (ADR-029 point 11, AIV-P2-219): every command that adds to a job (sheet imports, channels,
+// invitations, upload links, "Add to job", the batch) needs a job they work on. One they cannot see is
+// `IntakeError('job_not_found')`, one they only look at `ForbiddenError`; a person they do not reach is never offered,
+// invited or added, and an import or link of their own on a job since lost reads as not found or expired.
 export interface IntakeContract {
   // CVs that arrive with nobody at the screen (AIV-P2-167, AIV-P2-168, AIV-P2-170). Admins and recruiters only
   // (`candidate.create`: `ForbiddenError` otherwise), on a job of the workspace (`IntakeError('job_not_found')`).
@@ -243,8 +247,11 @@ export interface IntakeContract {
    * `IntakeError('job_not_found')` and a zod error for a malformed input.
    */
   checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]>;
-  /** Of `fileIds`, those already on an application (AIV-P1-530: never discarded). `candidate.create`. */
-  attachedFiles(ctx: WorkspaceContext, fileIds: string[]): Promise<Set<string>>;
+  /**
+   * Of `fileIds`, those already on an application (AIV-P1-530: never discarded). `candidate.create`; a recruiter in a
+   * group names the job the files were uploaded for, which they must work on (ADR-029 point 11).
+   */
+  attachedFiles(ctx: WorkspaceContext, fileIds: string[], jobId?: string): Promise<Set<string>>;
   /**
    * A member adds a work link on an application: stored as a `recruiter` source with who added it and announced with
    * `ApplicationReceived.v1`, so evidence reads it, a GitHub repository by its commits and any other link by the guarded

@@ -10,6 +10,7 @@ import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
 import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
+import { jobAddedTo } from '@/server/reachJob';
 import { getEmailPreview, getNotifications, senderFor } from '@/server/notifications';
 import { workspaceAction, workspaceSteps } from '@/server/workspace';
 import {
@@ -42,14 +43,15 @@ async function current(ctx: WorkspaceContext, target: { personId: string; jobId:
   };
 }
 
-// No job is named to the policy, so hiring owners and interviewers are refused before anything is read.
+// The role is checked with no job, so hiring owners and interviewers are refused before anything is read; a recruiter
+// in a group names the job invited to, which they must work on (ADR-029 point 11).
 const preview = workspaceAction(
   'candidate.create',
   async (ctx, target: { personId: string; jobId: string }) => {
     const { displayName, jobTitle, channel, replaces, invitationId } = await current(ctx, target);
     return { ok: true as const, name: displayName, jobTitle, channel, replaces, invitationId };
   },
-  { input: inviteTargetSchema },
+  { input: inviteTargetSchema, resource: jobAddedTo },
 );
 
 const send = workspaceAction(
@@ -91,7 +93,7 @@ const send = workspaceAction(
     });
     return { ok: true, channel: 'email' };
   },
-  { input: sendInviteSchema },
+  { input: sendInviteSchema, resource: jobAddedTo },
 );
 
 /** A refusal in words the preview can show; anything else is logged by its name only, never a value. */

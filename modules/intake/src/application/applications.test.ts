@@ -259,12 +259,17 @@ describe('receiveCareersApplication', () => {
   it("the person is found by the signed-in candidate's email, never by a CV", async () => {
     const { useCases, findOrCreatePerson } = setupCareers();
     await useCases.receiveCareersApplication(siteCtx, applied);
-    expect(findOrCreatePerson).toHaveBeenCalledWith(siteCtx, {
-      displayName: 'Sara Al Qahtani',
-      identifiers: [{ type: 'email', value: 'sara@example.com' }],
-      location: null,
-      synthetic: true,
-    });
+    // With the job the arrival is for, which a recruiter in a group must work on (AIV-P2-219).
+    expect(findOrCreatePerson).toHaveBeenCalledWith(
+      siteCtx,
+      {
+        displayName: 'Sara Al Qahtani',
+        identifiers: [{ type: 'email', value: 'sara@example.com' }],
+        location: null,
+        synthetic: true,
+      },
+      expect.objectContaining({ jobId: expect.any(String) }),
+    );
   });
 
   // SAFETY: mutation check: removed the consent check from receiveCareersApplication -> this test failed (an arrival without consent was stored)
