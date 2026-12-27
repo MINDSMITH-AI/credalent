@@ -283,14 +283,14 @@ describe('Scenario Outline: Input limits and failures', () => {
 
   // SAFETY: mutation check: `shownStatus` returned the stored status (no bound) -> this test failed (still `analysing`
   // past the bound)
-  it('an analysis that never finished (dead-lettered) reads failed after 15 minutes, and a new summary may be pasted', async () => {
+  it('an analysis that never finished (dead-lettered) reads failed after 20 minutes, and a new summary may be pasted', async () => {
     const s = setup();
     const stalled = await s.submit();
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000);
     expect((await s.useCases.getMeetingSummary(ctxAs('interviewer', LINA), INTERVIEW.id))?.summary?.status).toBe(
       'analysing',
     );
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000 + 1);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000 + 1);
     expect((await s.useCases.getMeetingSummary(ctxAs('interviewer', LINA), INTERVIEW.id))?.summary?.status).toBe(
       'failed',
     );
@@ -308,7 +308,7 @@ describe('Scenario Outline: Input limits and failures', () => {
   it('a late analysis that lands while a new summary is pasted keeps its proposals, and the new summary waits', async () => {
     const s = setup();
     const late = await s.submit();
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000 + 1);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000 + 1);
     const { latest } = s.store;
     // The submit reads the stalled summary; the late analysis commits its proposals before the submit ends it.
     s.store.latest = async (...args) => {

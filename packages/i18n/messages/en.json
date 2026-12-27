@@ -7924,6 +7924,7 @@
           "changed": "Changed a score"
         },
         "candidate": {
+          "deletion_request_marked": "Changed where a deletion request stands",
           "merged": "Merged two candidates",
           "renamed": "Corrected a candidate’s name",
           "email_corrected": "Corrected a candidate’s email",
@@ -7979,6 +7980,9 @@
           "granted": "Gave a person a job",
           "revoked": "Took a job away from a person",
           "choice_set": "Set what a recruiter does on a job"
+        },
+        "outbox": {
+          "event_requeued": "Sent a parked event again"
         },
         "job": {
           "created": "Added a job",
