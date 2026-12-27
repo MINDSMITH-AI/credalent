@@ -3,6 +3,7 @@ import {
   ForbiddenError,
   invitationState,
   JOB_SCOPED_ROLES,
+  onTeam,
   PERMISSIONS,
   recruits,
   type WorkspaceContext,
@@ -36,7 +37,7 @@ export async function loadRoles(ctx: WorkspaceContext): Promise<RolesData> {
       throw error;
     },
   );
-  const members = (await workspaces.listMembers(ctx)).filter((m) => m.status === 'active');
+  const members = (await workspaces.listMembers(ctx)).filter(onTeam);
   const now = clock();
   const open = manages
     ? (await workspaces.listInvitations(ctx)).filter((i) => invitationState(i, now) === 'open')

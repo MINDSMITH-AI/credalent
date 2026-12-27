@@ -5,17 +5,26 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { ADD_ROLES, roleGuide, type AddPeopleView, type AddRole } from '../domain/addPeople.ts';
 
-// The parts of "Add people" (AIV-P2-209, R-TeamInvite.dc.html); the page's deviations are listed in AddPeople.tsx.
+// The parts of "Add people" (AIV-P2-209, R-TeamInvite.dc.html), the first two shared with a person's page (AIV-P2-212);
+// each page's deviations are listed in AddPeople.tsx and TeamPerson.tsx.
 
 /** Where Cancel and "Back to Team" go: the members list. */
 export const TEAM = '/app/settings/members' as Route;
 
-/** "What will they do?": the four roles a person is added with, each with its one line. Never the owner. */
-export function RoleCards({ value, onChange }: { value: AddRole; onChange: (role: AddRole) => void }) {
+/** The four roles a person is added with or changed to, each with its one line. Never the owner. */
+export function RoleCards({
+  legend,
+  value,
+  onChange,
+}: {
+  legend: string;
+  value: AddRole;
+  onChange: (role: AddRole) => void;
+}) {
   const t = useTranslations('members');
   return (
     <CardRadioGroup
-      legend={t('add.what')}
+      legend={legend}
       className="[&>div]:sm:grid-cols-2"
       value={value}
       onValueChange={(next) => onChange(ADD_ROLES.find((role) => role === next) ?? value)}

@@ -306,6 +306,15 @@ export const ACTIONS = [
   'group.target_removed',
   // AIV-P2-215: an admin's choice for one recruiter on one job; the member is the subject, the job id and choice.
   'job_access.choice_set',
+  // AIV-P2-212: "Sign out everywhere" for a member; pausing and resuming one, allowed here a release before anything
+  // writes them (ADR-029), so the release that does finds readers that know them.
+  'member.signed_out',
+  'member.paused',
+  'member.resumed',
+  // AIV-P2-213: a leaving person's open work given to someone else: both user ids, the job and candidate ids.
+  'interview.handed_over',
+  'evidence_request.handed_over',
+  'support.request_handed_over',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

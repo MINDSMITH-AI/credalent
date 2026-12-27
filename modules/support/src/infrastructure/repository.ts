@@ -169,6 +169,14 @@ export function supportStore(tx: Tx, owner: Owner): Store {
       const [found] = await tx.select({ total: count() }).from(requests).where(where);
       return { requests: rows.map(toRequest), total: found?.total ?? 0 };
     },
+    async openOf(askerUserId) {
+      const rows = await tx
+        .select()
+        .from(requests)
+        .where(and(ofOwner(), eq(requests.askerUserId, askerUserId), ne(requests.status, 'closed')))
+        .orderBy(asc(requests.createdAt), asc(requests.id));
+      return rows.map(toRequest);
+    },
     async messages(requestId, audience) {
       const rows = await tx
         .select()

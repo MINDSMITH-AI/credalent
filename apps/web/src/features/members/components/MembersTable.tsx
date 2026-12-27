@@ -4,39 +4,25 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Avatar,
   Button,
+  buttonClassName,
   Chip,
   DataTable,
-  Dialog,
-  DialogFooter,
   FilterTabs,
   Pager,
   PreviewConfirmCard,
-  RowActions,
-  Select,
   SuccessBanner,
   type DataTableColumn,
 } from '@credalent/ui';
-import { Briefcase, Clock, Pencil, Trash2 } from 'lucide-react';
-import {
-  ADD_ROLES,
-  JOB_SCOPED,
-  sees,
-  TEAM_FILTERS,
-  TEAM_PAGE_SIZE,
-  type MemberDialog,
-  type MemberRow,
-  type MembersView,
-  type Option,
-  type When,
-} from '../domain/members.ts';
-import { useRef, type MouseEvent, type ReactNode } from 'react';
+import { CirclePause, Clock } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { sees, TEAM_FILTERS, TEAM_PAGE_SIZE, type MemberRow, type MembersView, type When } from '../domain/members.ts';
+import type { ReactNode } from 'react';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
-import { JobPicker } from './JobPicker.tsx';
 
 /*
  * The team list, from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-208). Deviations:
- * - A member's row keeps its icon buttons (change role, edit jobs, remove) where the artboard draws "Open": the person
- *   page is AIV-P2-212 (#1962).
+ * - Someone paused (AIV-P2-212), whom the artboard does not draw, reads "Paused" where their last visit was.
  * - No "Add many at once" (AIV-P2-210), no "Groups" tab (AIV-P2-216) and no "Let colleagues join by themselves" card
  *   (AIV-P2-218).
  * - No "Find a person" search: the list is 10 rows a page with its filters.
@@ -59,8 +45,6 @@ import { JobPicker } from './JobPicker.tsx';
 type MembersTableProps = {
   /** The list with its filter, page and changes; absent while the page loads or after its load failed. */
   view?: MembersView;
-  jobs?: Option[];
-  clients?: Option[] | null;
   /** Whether invitations go out by email here; where they do not, "Send again" gives a new link to copy. */
   emails?: boolean;
   /** The link "Send again" just made, shown once (AIV-P1-205). */
@@ -68,8 +52,6 @@ type MembersTableProps = {
   /** The table's skeleton while the page loads, or the failed load with "Try again". */
   state?: { loading: true } | { onRetry: () => void };
 };
-
-const Hidden = ({ name, value }: { name: string; value: string }) => <input type="hidden" name={name} value={value} />;
 
 // One line: the name (or the invited address), then what tells two people apart.
 function PersonCell({ row }: { row: MemberRow }) {
@@ -118,6 +100,12 @@ function LastActiveCell({ row }: { row: MemberRow }) {
       </Chip>
     );
   if (row.invited) return when('invitedAt', row.invited.at);
+  if (row.status === 'paused')
+    return (
+      <Chip tone="neutral" icon={<CirclePause aria-hidden="true" className="size-3.5" />}>
+        {t('paused')}
+      </Chip>
+    );
   return row.lastActive ? (
     when('lastActive', row.lastActive)
   ) : (
@@ -136,18 +124,14 @@ const cells = [
   { id: 'actions', header: 'table.actions', actions: true, cell: (row) => row.actions },
 ] as const satisfies (Omit<DataTableColumn<Row>, 'header'> & { header: string })[];
 
-const iconClass = 'size-4';
-
 type MemberActionsProps = {
   row: MemberRow;
   view: MembersView;
   emails: boolean;
-  /** Opens a dialog for the row from the button pressed, which gets the focus back when the dialog closes. */
-  open: (kind: MemberDialog['kind']) => (event: MouseEvent<HTMLButtonElement>) => void;
 };
 
-/** A row's buttons: a member's role, jobs and removal; an invitation's "Send again" and "Take back". */
-function MemberActions({ row, view, emails, open }: MemberActionsProps) {
+/** A row's actions: a member's "Open", the way to their page; an invitation's "Send again" and "Take back". */
+function MemberActions({ row, view, emails }: MemberActionsProps) {
   const t = useTranslations('members');
   const person = { person: row.label };
   if (row.kind === 'invitation')
@@ -172,42 +156,14 @@ function MemberActions({ row, view, emails, open }: MemberActionsProps) {
         </Button>
       </span>
     );
-  // The owner's role and membership change only by a hand-over (ADR-029 point 10); the server refuses them too.
-  if (row.role === 'owner') return null;
   return (
-    <RowActions
-      actions={[
-        {
-          id: 'role',
-          label: t('actions.changeRole'),
-          name: t('actions.changeRoleFor', person),
-          icon: <Pencil aria-hidden="true" className={iconClass} />,
-          onClick: open('role'),
-        },
-        ...(JOB_SCOPED.includes(row.role)
-          ? [
-              {
-                id: 'jobs',
-                label: t('actions.editJobs'),
-                name: t('actions.editJobsFor', person),
-                icon: <Briefcase aria-hidden="true" className={iconClass} />,
-                onClick: open('jobs'),
-              },
-            ]
-          : []),
-        ...(row.self
-          ? []
-          : [
-              {
-                id: 'remove',
-                label: t('actions.remove'),
-                name: t('actions.removeFor', person),
-                icon: <Trash2 aria-hidden="true" className={iconClass} />,
-                onClick: open('remove'),
-              },
-            ]),
-      ]}
-    />
+    <Link
+      href={`/app/settings/members/${row.id}` as Route}
+      className={buttonClassName('secondary', 'compact')}
+      aria-label={t('team.openPerson', person)}
+    >
+      {t('team.open')}
+    </Link>
   );
 }
 
@@ -218,48 +174,16 @@ const noop = () => {};
  * invitations not accepted yet with who sent each; 10 rows a page, filtered by role. `state` shows the table's skeleton
  * while the page loads, or the failed load with "Try again".
  */
-export function MembersTable({
-  view,
-  jobs = [],
-  clients = null,
-  emails = true,
-  link = null,
-  state,
-}: MembersTableProps) {
+export function MembersTable({ view, emails = true, link = null, state }: MembersTableProps) {
   const t = useTranslations('members');
-  const tForm = useTranslations('forms');
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
-  // A member whose identity row is gone has no label; the buttons and dialogs still name someone.
+  // A member whose identity row is gone has no label; the actions still name someone.
   const named = (row: MemberRow) => (row.label ? row : { ...row, label: t('unknownMember') });
-  const dialog = view?.dialog ?? null;
-  const found = dialog && view?.rows.find((r) => r.id === dialog.id);
-  const open = found && named(found);
-  const action = view?.action;
-  const pending = view?.pending ?? false;
-  const onCloseDialog = view?.onCloseDialog ?? noop;
-  // The dialogs have no trigger of their own: focus goes back to the row's button that opened it, or stays put if the
-  // row is gone.
-  const opener = useRef<HTMLElement | null>(null);
-  const returnFocus = (event: Event) => {
-    if (!opener.current?.isConnected) return;
-    event.preventDefault();
-    opener.current.focus();
-  };
   const columns = cells.map((column) => ({ ...column, header: t(column.header) }));
   const withActions = (view?.rows ?? []).map(named).map((row) => ({
     ...row,
-    actions: view && (
-      <MemberActions
-        row={row}
-        view={view}
-        emails={emails}
-        open={(kind) => (event) => {
-          opener.current = event.currentTarget;
-          view.onOpenDialog({ kind, id: row.id });
-        }}
-      />
-    ),
+    actions: view && <MemberActions row={row} view={view} emails={emails} />,
   }));
   const failure = view?.state;
   const error = failure?.error && (
@@ -270,7 +194,7 @@ export function MembersTable({
   const takingBack = view?.takingBack ? named(view.takingBack) : null;
   return (
     <div className="flex flex-col gap-3">
-      {!dialog && error}
+      {error}
       {view && (
         <SuccessBanner>{view.said && t(`team.said.${view.said.what}`, { person: view.said.person })}</SuccessBanner>
       )}
@@ -335,63 +259,6 @@ export function MembersTable({
           onConfirm={view.onConfirmTakeBack}
           onCancel={noop}
         />
-      )}
-      {open && dialog.kind === 'role' && (
-        <Dialog
-          open
-          onOpenChange={(next) => !next && onCloseDialog()}
-          onCloseAutoFocus={returnFocus}
-          closeLabel={t('actions.close')}
-          title={t('roleDialog.title', { person: open.label })}
-        >
-          <form action={action} className="flex flex-col gap-4 pb-4">
-            {error}
-            <Hidden name="intent" value="role" />
-            <Hidden name="userId" value={open.id} />
-            <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { person: open.label })}>
-              {ADD_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {t(`roles.${r}`)}
-                </option>
-              ))}
-            </Select>
-            <DialogFooter>
-              <Button type="button" onClick={onCloseDialog}>
-                {t('actions.cancel')}
-              </Button>
-              <Button type="submit" variant="primary" disabled={pending}>
-                {t('actions.changeRole')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Dialog>
-      )}
-      {open && dialog.kind !== 'role' && (
-        <Dialog
-          open
-          onOpenChange={(next) => !next && onCloseDialog()}
-          onCloseAutoFocus={returnFocus}
-          closeLabel={t('actions.close')}
-          title={t(dialog.kind === 'jobs' ? 'jobsDialog.title' : 'removeDialog.title', { person: open.label })}
-          description={dialog.kind === 'remove' ? t('removeDialog.body') : undefined}
-        >
-          <form action={action} className="flex flex-col gap-4">
-            <Hidden name="intent" value={dialog.kind} />
-            <Hidden name="userId" value={open.id} />
-            {dialog.kind === 'jobs' && (
-              <JobPicker jobs={jobs} clients={clients} defaultJobIds={open.jobIds} defaultClientIds={open.clientIds} />
-            )}
-            <DialogFooter>
-              {error && <div className="w-full">{error}</div>}
-              <Button type="button" onClick={onCloseDialog}>
-                {t('actions.cancel')}
-              </Button>
-              <Button type="submit" variant="primary" disabled={pending}>
-                {dialog.kind === 'jobs' ? tForm('save') : t('removeDialog.confirm')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Dialog>
       )}
     </div>
   );

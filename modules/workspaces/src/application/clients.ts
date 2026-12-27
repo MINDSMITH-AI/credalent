@@ -6,7 +6,7 @@ import {
   type Action,
   type JobResource,
 } from '../domain/permissions.ts';
-import { WorkspaceError, type Client, type JobGrant, type WorkspaceType } from '../domain/workspace.ts';
+import { onTeam, WorkspaceError, type Client, type JobGrant, type WorkspaceType } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -133,14 +133,12 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize, visibleJobs }:
       });
     },
 
-    /** Admins only; the member must be an active hiring owner or interviewer. Granting twice changes nothing. */
+    /** Admins only; the member must be a hiring owner or interviewer on the team. Granting twice changes nothing. */
     async grantJobAccess(ctx: WorkspaceContext<Tx>, input: GrantJobAccessInput): Promise<void> {
       await authorize(ctx, 'job_access.manage');
       const store = storeFor(ctx.tx);
       // Locks the members in changeRole's order, so a concurrent change to recruiter cannot keep this grant.
-      const member = (await store.lockMembers(ctx.workspaceId)).find(
-        (m) => m.userId === input.userId && m.status === 'active',
-      );
+      const member = (await store.lockMembers(ctx.workspaceId)).find((m) => m.userId === input.userId && onTeam(m));
       if (!member) throw new WorkspaceError('not_found');
       if (!JOB_SCOPED_ROLES.includes(member.role)) throw new WorkspaceError('grant_role');
       // An archived client takes no new grants.

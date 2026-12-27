@@ -64,6 +64,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     highestRound: vi.fn<InterviewStore['highestRound']>(async () => 0),
     forApplication: vi.fn<InterviewStore['forApplication']>(async () => rows),
     setMeetingUrl: vi.fn<InterviewStore['setMeetingUrl']>(async () => true),
+    setInterviewer: vi.fn<InterviewStore['setInterviewer']>(async () => true),
     move: vi.fn<InterviewStore['move']>(async () => true),
     lockInterviewers: vi.fn<InterviewStore['lockInterviewers']>(async () => undefined),
     lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),

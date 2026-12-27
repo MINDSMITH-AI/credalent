@@ -114,9 +114,10 @@ export interface IdentityContract {
   setDisplayName(userId: string, displayName: string, options?: { tx?: Tx; onlyIfEmpty?: boolean }): Promise<void>;
   /**
    * Ends every session of the user signed in before now (AIV-P1-398): "Sign out everywhere" (a password reset or a disable, when the app can see one). The
-   * session check refuses an older one on its next request (`sessionsValidAfter`).
+   * session check refuses an older one on its next request (`sessionsValidAfter`). Pass `{ tx }` to share the caller's
+   * transaction (an admin's "Sign out everywhere" for a member, AIV-P2-212); the caller authorises.
    */
-  revokeSessions(userId: string): Promise<void>;
+  revokeSessions(userId: string, within?: { tx: Tx }): Promise<void>;
   /** When the user's sessions were last revoked, or null: a session signed in before it is refused. */
   sessionsValidAfter(userId: string): Promise<Date | null>;
   /**

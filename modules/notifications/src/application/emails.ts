@@ -256,6 +256,9 @@ export async function queueReminder(
   const original = await ports.findRequestEmail(ctx.tx, ctx.workspaceId, input.causedBy, template);
   if (!original || original.status === 'failed' || original.status === 'bounced' || original.status === 'cancelled')
     return null;
+  // SAFETY: a member's reminder goes to their own address only: an interview handed over (AIV-P2-213) keeps the email of
+  // the person who left until the new interviewer's own is queued.
+  if (input.userId && original.memberId && original.memberId !== input.userId) return null;
   const { to, replyTo, reminders } = ports.open(original.sealed);
   const reminder = reminders?.[input.last ? 1 : 0];
   if (!reminder) return null;

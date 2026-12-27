@@ -79,6 +79,18 @@ describe('queueReminder', () => {
     expect(await queueReminder(p, ctx, { causedBy: 'r1', last: false })).toBeNull();
     expect(p.insert).not.toHaveBeenCalled();
   });
+
+  // AIV-P2-213: the interview was handed over, and the new interviewer has turned booking emails off, so the last one is
+  // still the person's who left.
+  // SAFETY: mutation check: removed the memberId comparison from queueReminder -> this test failed (his address was
+  // reminded of an interview that is no longer his)
+  it('a member’s reminder never goes to the address of the interviewer before them', async () => {
+    const input = { causedBy: 'r1', last: false, template: 'interview-scheduled' as const };
+    const p = ports({ ...original, template: 'interview-scheduled', memberId: 'olivia' });
+    expect(await queueReminder(p, ctx, { ...input, userId: 'yara' })).toBeNull();
+    expect(p.insert).not.toHaveBeenCalled();
+    expect(await queueReminder(p, ctx, { ...input, userId: 'olivia' })).toEqual({ messageId: 'm2' });
+  });
 });
 
 const queuePorts = (attachment: { name: string; contentType: string; content: string }) =>

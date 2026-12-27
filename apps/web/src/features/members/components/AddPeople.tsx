@@ -102,7 +102,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
           </Field>
         </Card>
         <Card>
-          <RoleCards value={view.role} onChange={view.onRole} />
+          <RoleCards legend={t('add.what')} value={view.role} onChange={view.onRole} />
         </Card>
         {view.scoped && (
           <Card contentClassName="flex flex-col gap-3">

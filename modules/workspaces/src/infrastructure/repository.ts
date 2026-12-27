@@ -127,6 +127,13 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         .where(and(inWorkspace(workspaceId), eq(member.userId, userId)));
       return row ?? null;
     },
+    async findMemberSince(workspaceId, userId) {
+      const [row] = await tx
+        .select({ ...memberColumns, since: member.createdAt })
+        .from(member)
+        .where(and(inWorkspace(workspaceId), eq(member.userId, userId)));
+      return row ?? null;
+    },
     listMembers: (workspaceId) =>
       tx.select(memberColumns).from(member).where(inWorkspace(workspaceId)).orderBy(asc(member.createdAt)),
     lockMembers: (workspaceId) =>

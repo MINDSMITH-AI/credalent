@@ -109,6 +109,32 @@ export function memberUseCases({ authorize, storeFor, problemsFor, audit, now }:
       return { ...found, page: at, pageSize: PAGE_SIZE };
     },
 
+    /** Admins (`member.invite`, AIV-P2-213): a person's requests that are not closed. */
+    async listOpenOf(ctx: WorkspaceContext, userId: string): Promise<SupportRequest[]> {
+      await authorize(ctx, 'member.invite');
+      return storeFor(ctx).openOf(userId);
+    },
+
+    /**
+     * Admins (AIV-P2-213): `to` becomes the asker, so the team's answers reach them. What was written keeps its author.
+     * `not_found` for one that closed meanwhile or is not `from`'s. The caller checks that `to` is an active member.
+     */
+    async passOn(ctx: WorkspaceContext, requestId: string, { from, to }: { from: string; to: string }) {
+      await authorize(ctx, 'member.invite');
+      const found = await storeFor(ctx).find(requestId, 'lock');
+      if (!found || found.askerUserId !== from || found.status === 'closed') throw new SupportError('not_found');
+      await storeFor(ctx).update(requestId, { askerUserId: to });
+      await audit.record(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
+        {
+          action: 'support.request_handed_over',
+          subject: { type: 'support_request', id: requestId },
+          before: { askerUserId: from },
+          after: { askerUserId: to },
+        },
+      );
+    },
+
     async get(ctx: WorkspaceContext, requestId: string) {
       const request = await mine(ctx, requestId);
       return { request, messages: await storeFor(ctx).messages(requestId, 'member') };

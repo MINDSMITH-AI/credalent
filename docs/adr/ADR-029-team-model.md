@@ -135,6 +135,19 @@ Each follows from point 11; the owner can change any of them.
 8. **Who may interview** is one rule (`whoMayInterview`, and `canInterviewAsSystem` where no member is signed in): the owner, an admin, a recruiter unless a group narrows them away from the job or to looking only, and a hiring owner or interviewer granted the job or its client.
 9. **An in-house team whose groups hold jobs cannot become an agency** until the jobs leave their groups: an agency's group holds clients only. Deleting a group, which gives its recruiters every job back when they are in no other, writes one audit entry for each person, client and job it held.
 
+## Settled while building one person's page and the hand-over (AIV-P2-212, AIV-P2-213, 27 Dec 2026)
+
+Each follows from the points above; the owner can change any of them.
+
+1. **`paused` comes in two releases** ([ADR-004](ADR-004-database-and-migrations.md) point 3). The first allows the member status and makes every reader know it: a paused person is refused on the next request (web, MCP, a connected assistant), is offered and sent nothing by the web app or the worker, keeps their role, jobs, groups and place, reads "Paused" on the team pages, and is not brought back by an invitation. Nothing writes the status and no screen offers it, because the image before that release would count their place as free and let an invitation make them active again. "Pause access" and "Resume access" ship only once the first release is live in every environment that holds data. An API key a paused person made belongs to the workspace and keeps working.
+2. **Nobody changes themselves.** An admin's own role, jobs, sessions and membership are refused on their page (403), as the owner's are; an admin who wants to step down asks another admin. "Sign out everywhere" on one's own account is on the account page.
+3. **"Sign out everywhere" reaches every workspace**, because a session is the person's, and the dialog says so. Only a person of the admin's own workspace can be named, never the owner. The sessions and the audit entry `member.signed_out` are one transaction.
+4. **Open work** that must have a new holder before a removal: the open jobs the person is hiring owner of; the interviews they hold that are not completed or cancelled, and those whose offered times name them; the evidence requests they made that wait for an answer, drafts included, because the answer is sent to who asked; and their support requests that are not closed. A closed job loses its hiring owner with the removal, as before.
+5. **Who may hold it** (`mayHold`, the one rule): a job's hiring owner is the owner, an admin or a hiring owner; an interview goes to anyone active, less a recruiter whose group keeps them off the job or to looking, and less someone already on that round; an evidence request to those who send them, under the same reach; a support request to anyone active. A hiring owner or interviewer given an interview is given its job with it.
+6. **An unfinished scorecard moves with its interview** and can be read and submitted by the new interviewer. Changing the interviewer while scheduling still refuses to pass a draft on (`interviewer_has_draft`): only a person who leaves hands one over, and the entry `interview.handed_over` names both.
+7. **One transaction.** The members are held first, the open work is read again under that hold, and anything unassigned or given to someone who may not take it refuses the whole removal.
+8. **What the page leaves out:** "Lately" says what the person did, not to whom, since the log holds ids; there is no "See all in the audit log", because the recruiter app has no audit log page.
+
 ## Consequences
 
 - A new operator role cannot be built from the console; adding one is a code change to the permission map and this table.

@@ -1,19 +1,15 @@
 import 'server-only';
 import { maskEmail, personLabel } from '@credalent/identity';
-import { invitationState, type WorkspaceContext } from '@credalent/workspaces';
+import { invitationState, onTeam, type WorkspaceContext } from '@credalent/workspaces';
 import { dayWord } from '@/features/ops/domain/team.ts';
 import { getIdentity } from '@/server/auth';
 import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
-import type { MemberRow, Option, When } from '../domain/members.ts';
+import type { MemberRow, When } from '../domain/members.ts';
 
 export type MembersData = {
   rows: MemberRow[];
-  /** Every job of the workspace, for the job picker. */
-  jobs: Option[];
-  /** An agency's clients that are not archived; null for an in-house team. */
-  clients: Option[] | null;
   /** The workspace's name, for "Everyone who works in Meridian Talent". */
   workspace: string;
   /** The server's time and the workspace's zone the rows' days were said in. */
@@ -22,8 +18,8 @@ export type MembersData = {
 };
 
 /**
- * The team list, for the owner and admins only (`member.invite`; anyone else gets `ForbiddenError`, the 403 page): active
- * members with their job access, then invitations neither accepted nor revoked, each with who sent it. Only this
+ * The team list, for the owner and admins only (`member.invite`; anyone else gets `ForbiddenError`, the 403 page): the
+ * members, paused ones too, with their job access, then invitations neither accepted nor revoked, each with who sent it. Only this
  * workspace's people: every read is in the context's transaction, under its tenant scope.
  */
 export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
@@ -40,7 +36,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
   const access = (jobIds: string[], clientIds: string[]) =>
     [...jobIds, ...clientIds].map((id) => names.get(id)).filter((n) => n !== undefined);
   const grants = await workspaces.listJobGrants(ctx);
-  const members = (await workspaces.listMembers(ctx)).filter((m) => m.status === 'active');
+  const members = (await workspaces.listMembers(ctx)).filter(onTeam);
   const invitations = await workspaces.listInvitations(ctx);
   // Every read in the context's transaction: a second pooled connection while it is held can exhaust the pool.
   const people = await getIdentity().getUsers(
@@ -64,7 +60,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
       jobIds,
       clientIds,
       access: access(jobIds, clientIds),
-      status: 'active',
+      status: m.status === 'paused' ? 'paused' : 'active',
       self: m.userId === ctx.userId,
       lastActive: null,
       invited: null,
@@ -94,11 +90,6 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
   });
   return {
     rows: [...memberRows, ...invitationRows],
-    jobs: jobs.map((j) => ({ value: j.id, label: j.title })),
-    clients:
-      workspace.type === 'agency'
-        ? allClients.filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
-        : null,
     workspace: workspace.name,
     now,
     zone,

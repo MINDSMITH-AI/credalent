@@ -1,6 +1,6 @@
 import { anyOf } from '@credalent/db/any-of';
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, or } from 'drizzle-orm';
 import { EvidenceError } from '../domain/evidence.ts';
 import { WAITING, type OpenClaim } from '../domain/request.ts';
 import { proofsFor } from './githubProofStore.ts';
@@ -17,6 +17,10 @@ import {
   requestItem,
   requestProfileItem,
 } from './schema.ts';
+
+const openOf = { id: request.id, candidateId: request.candidateId, jobId: request.jobId };
+/** Waits for the candidate's answer, or to be sent. */
+const waits = notInArray(request.status, ['answered', 'closed']);
 
 /**
  * The evidence request store over a workspace-scoped transaction. The `workspace_id` filter here is the first layer;
@@ -200,6 +204,22 @@ export function requestStore(tx: Tx): RequestStore {
           ),
         );
       return row ? withItems(row) : null;
+    },
+    waitingOf: (workspaceId, userId) =>
+      tx
+        .select(openOf)
+        .from(request)
+        .where(and(eq(request.workspaceId, workspaceId), eq(request.requestedBy, userId), waits))
+        .orderBy(asc(request.createdAt), asc(request.id)),
+    async setRequestedBy(workspaceId, requestId, from, to) {
+      const [row] = await tx
+        .update(request)
+        .set({ requestedBy: to })
+        .where(
+          and(eq(request.workspaceId, workspaceId), eq(request.id, requestId), eq(request.requestedBy, from), waits),
+        )
+        .returning(openOf);
+      return row ?? null;
     },
     openForJobs: (workspaceId, jobIds) =>
       tx

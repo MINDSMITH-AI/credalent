@@ -19,10 +19,8 @@ import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getEmailPreview, getNotifications, outboundOn, senderFor } from '@/server/notifications';
-import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
-import { getAudit } from '@/server/operator';
 import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import type { RenderedEmail } from '@/features/decision-pack/domain/emailPreview.ts';
@@ -96,32 +94,6 @@ async function queueInvitationEmail(ctx: WorkspaceContext, invitation: Invitatio
       },
     },
   );
-}
-
-/**
- * Removes the member in one transaction (AIV-P2-060): the jobs they own first lose their hiring owner ("Hiring owner:
- * not assigned", their recruiters and admins approve its rubric, ADR-014), so no rubric email goes to them; their
- * ChatGPT and Claude connections are revoked, each audited (AIV-P1-225); the removal's audit entry is the last write.
- */
-async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void> {
-  await getWorkspaces().authorize(ctx, 'member.invite');
-  for (const job of await getJobs().listJobs(ctx))
-    if (job.hiringOwnerUserId === userId) await getJobs().changeHiringOwner(ctx, job.id, null);
-  // Revoked before removeMember checks membership: its refusal (not a member, the owner) rolls the revocation back
-  // with it, so no admin can cut a non-member's grants (tests/integration/src/oauth.test.ts).
-  // A grant is the person's, not the workspace's, so it goes even when they belong to another workspace: they connect
-  // again from there. Their other workspaces cannot be read inside this one's transaction (ADR-005 point 4).
-  const as = { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } } as const;
-  for (const grantId of await getOAuth().revokeGrantsOf(userId, ctx))
-    await getAudit().record(as, {
-      action: 'connector.grant_revoked',
-      subject: { type: 'member', id: userId },
-      note: 'membership_ended',
-      after: { grantId },
-    });
-  // Their own Microsoft Teams connection to this workspace goes too (AIV-P1-198).
-  await getTeams().endTeamsConnection(ctx, userId, 'membership_ended');
-  await getWorkspaces().removeMember(ctx, userId);
 }
 
 /**
@@ -220,8 +192,8 @@ export async function copyInviteLinkAgain(input: CopyAgainInput): Promise<Invite
 }
 
 /**
- * A change to one row of the members list, as an admin of the active workspace: change a member's role or jobs, remove
- * them, take an invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
+ * A change to one person or invitation, as an admin of the active workspace: change a member's role or jobs, take an
+ * invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
  * audited in the module; anyone else gets the 403 page.
  */
 export async function manageMember(previous: ManageState, form: FormData): Promise<ManageState> {
@@ -233,6 +205,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   try {
     const workspaces = getWorkspaces();
     result = await inActiveWorkspace(async (ctx) => {
+      // SAFETY: nobody changes themselves (AIV-P2-212): the 403 page, before any other answer; the module refuses it too.
+      if ('userId' in input && input.userId === ctx.userId) throw new WorkspaceError('forbidden');
       if (input.intent === 'role') {
         await workspaces.authorize(ctx, 'member.invite');
         return { workspaceId: ctx.workspaceId, actorUserId: ctx.userId };
@@ -240,8 +214,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
       if (input.intent === 'jobs') {
         await assertOwnJobs(ctx, input.jobIds);
         await workspaces.changeJobAccess(ctx, input.userId, input);
-      } else if (input.intent === 'remove') await removeMember(ctx, input.userId);
-      else if (input.intent === 'reissue') {
+      } else if (input.intent === 'reissue') {
         const lock = await reissueLock(ctx, input.invitationId);
         if (lock) return lock;
         // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, before the
@@ -284,8 +257,10 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     if (error instanceof PlacesFull) return { ...error.lock, done: previous.done, link: null };
     if (error instanceof WorkspaceError && (error.code === 'last_admin' || error.code === 'undo_open'))
       return { error: error.code === 'last_admin' ? 'lastAdmin' : 'undoOpen', done: previous.done, link: null };
-    // The owner's role and membership never change here (ADR-029 point 10): the 403 page, as for any refusal.
-    if (error instanceof WorkspaceError && error.code === 'forbidden') redirect(NO_ACCESS);
+    // The owner's role never changes here (ADR-029 point 10), nor one's own, nor that of someone who is not in this
+    // workspace: the 403 page, as for any refusal.
+    if (error instanceof WorkspaceError && (error.code === 'forbidden' || error.code === 'not_found'))
+      redirect(NO_ACCESS);
     logFailure('members-manage', error);
     return failed;
   }

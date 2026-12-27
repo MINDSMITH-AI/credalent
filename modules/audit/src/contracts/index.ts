@@ -46,6 +46,11 @@ export interface AuditContract {
    */
   listFor(workspaceId: string, subject: Subject, within?: { tx: Tx }): Promise<AuditEntry[]>;
   /**
+   * The last `limit` things this member did in the workspace (AIV-P2-212), newest first, read in the caller's
+   * `withWorkspace` transaction. Authorises nothing: the caller checks that it may read about the member first.
+   */
+  listByActor(workspaceId: string, userId: string, limit: number, within: { tx: Tx }): Promise<AuditEntry[]>;
+  /**
    * One job's audit trail (AIV-P2-133): its `JOB_TRAIL_ACTIONS` entries, oldest first, read in the caller's
    * `withWorkspace` transaction. A score change names no job, only its stored result, so pass every result id of the job
    * (`AssessmentContract.resultIdsForJob`); one left out leaves its score changes out. Authorises nothing: the caller

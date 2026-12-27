@@ -1,7 +1,8 @@
 // Groups of people, clients and jobs (ADR-029 point 11, AIV-P2-214), and what a recruiter in a group reaches
 // (AIV-P2-215). Pure: ids in, a decision out.
 
-import type { JobResource } from './permissions.ts';
+import { isAdmin, JOB_SCOPED_ROLES, recruits, type JobResource } from './permissions.ts';
+import type { Role } from './workspace.ts';
 
 /** A group: its people, one leader among them, and an agency's clients or an in-house team's jobs. Job ids are opaque. */
 export type Group = {
@@ -61,6 +62,23 @@ export const grantReach = (grants: { jobId: string | null; clientId: string | nu
 export const reachCovers = (reach: Reach, { jobId, clientId }: JobResource): boolean =>
   !reach.hiddenJobIds.includes(jobId) &&
   (reach.jobIds.includes(jobId) || (!!clientId && reach.clientIds.includes(clientId)));
+
+/** The kinds of open work a person leaves to someone else (AIV-P2-213). */
+export const WORK_KINDS = ['job', 'interview', 'evidence_request', 'support_request'] as const;
+export type WorkKind = (typeof WORK_KINDS)[number];
+
+/**
+ * Who may be given each kind of work (AIV-P2-213), for an active member with this role and reach: a job's hiring owner is
+ * an owner, admin or hiring owner; an interview goes to anyone, less a recruiter whose group keeps them off the job or
+ * to looking (a hiring owner or interviewer is given the job with it); an evidence request to those who send them, under
+ * the same reach; a support request to any member.
+ */
+export function mayHold(kind: WorkKind, role: Role, reach: Reach | null, job: JobResource | null): boolean {
+  if (kind === 'support_request') return true;
+  if (kind === 'job') return isAdmin(role) || role === 'hiring_owner';
+  if (JOB_SCOPED_ROLES.includes(role)) return kind === 'interview';
+  return recruits(role) && (!reach || (!!job && reachCovers(reach, job) && !reach.lookJobIds.includes(job.jobId)));
+}
 
 /** A group's name as stored: trimmed, 1 to 80 characters; null when it is not one. */
 export const groupName = (name: string): string | null => {

@@ -1,0 +1,86 @@
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { ADD_ROLES, initialManageState, type ManageState } from '../domain/members.ts';
+import type { PersonDialog, PersonFacts, PersonView } from '../domain/person.ts';
+import { manageMember } from '../services/memberActions.ts';
+import { removeFromTeam, signOutPerson } from '../services/personActions.ts';
+
+type Answer = { error: PersonView['error']; left?: PersonView['left'] };
+
+const managed = (state: ManageState): Answer => ({ error: state.feature ? 'limit' : state.error });
+
+/**
+ * One person's page (AIV-P2-212, AIV-P2-213): the role picked, the open preview (a role change, their jobs, a sign-out
+ * or the removal with its hand-over) and what the server answered. Nothing is sent until the preview is confirmed; a
+ * refusal keeps it open with why nothing changed. The shared preview card ignores a second press while the first is sent.
+ */
+export function usePersonController(person: PersonFacts): PersonView {
+  const router = useRouter();
+  const [role, setRole] = useState(ADD_ROLES.find((each) => each === person.role) ?? null);
+  const [dialog, setDialog] = useState<PersonDialog | null>(null);
+  const [receivers, setReceivers] = useState<Record<string, string>>({});
+  const [answer, setAnswer] = useState<Answer>({ error: null });
+  const [done, setDone] = useState<PersonView['done']>(null);
+  const open = (next: PersonDialog | null) => {
+    setAnswer({ error: null });
+    setDone(null);
+    setDialog(next);
+  };
+  const send = async (): Promise<Answer> => {
+    switch (dialog?.kind) {
+      case 'role': {
+        const form = new FormData();
+        form.set('intent', 'role');
+        form.set('userId', person.id);
+        form.set('role', role ?? '');
+        return managed(await manageMember(initialManageState, form));
+      }
+      case 'jobs':
+        return managed(await manageMember(initialManageState, dialog.form));
+      case 'signOut':
+        return { error: (await signOutPerson({ userId: person.id })).ok ? null : 'failed' };
+      default: {
+        const give = person.work.flatMap(({ key, kind, items }) => {
+          const to = receivers[key];
+          return to ? items.map(({ id }) => ({ kind, id, to })) : [];
+        });
+        const result = await removeFromTeam({ userId: person.id, give });
+        return result.ok ? { error: null } : result;
+      }
+    }
+  };
+  return {
+    person,
+    role,
+    onRole: (next) => {
+      setRole(next);
+      setDone(null);
+    },
+    dialog,
+    onOpen: open,
+    onClose: () => open(null),
+    receivers,
+    onReceiver: (group, userId) => setReceivers((chosen) => ({ ...chosen, [group]: userId })),
+    async onConfirm() {
+      setAnswer({ error: null });
+      const next = await send();
+      if (next.error) {
+        setAnswer(next);
+        // Something changed since the page was read: the choices are offered again from what is stored now.
+        if (next.error === 'left' || next.error === 'receiver') {
+          setReceivers({});
+          router.refresh();
+        }
+        return false;
+      }
+      // The person is gone: back to the list, which the action has made fresh.
+      if (dialog?.kind === 'remove') router.push('/app/settings/members');
+      setDone(dialog?.kind === 'signOut' ? 'signedOut' : 'saved');
+      setDialog(null);
+      return true;
+    },
+    error: answer.error,
+    left: answer.left ?? [],
+    done,
+  };
+}

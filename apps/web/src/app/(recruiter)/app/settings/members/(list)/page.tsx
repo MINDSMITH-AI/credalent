@@ -23,14 +23,12 @@ export default async function TeamPage() {
     return { ...data, seats };
   });
   if (!result) notFound();
-  const { workspace, jobs, clients, seats } = result.value;
+  const { workspace, seats } = result.value;
   return (
     <>
       <TeamHeader current="people" workspace={workspace} manages />
       <TeamClient
         rows={await withLastActive(result.value)}
-        jobs={jobs}
-        clients={clients}
         emails={outboundOn()}
         places={
           typeof seats.used === 'number' && typeof seats.limit === 'number'

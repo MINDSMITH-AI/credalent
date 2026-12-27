@@ -399,7 +399,7 @@ describe('Scenario: A recruiter approves a draft rubric directly', () => {
 });
 
 // AIV-P2-060: removing a hiring owner takes him off his jobs in the removal's transaction, as the members page does
-// (apps/web memberActions.ts removeMember, whose order its unit test pins): his job then has no owner to email.
+// (apps/web removeMember.ts, whose order its unit test pins): his job then has no owner to email.
 describe('Scenario: A removed hiring owner is not emailed', () => {
   const QUALITY = '0190d4a2-0000-7000-8000-0000000052cc'; // Head of Quality, hiring owner
 

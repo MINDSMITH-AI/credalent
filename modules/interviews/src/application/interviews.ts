@@ -60,6 +60,8 @@ export type InterviewStore = {
   lockInterviewers(workspaceId: string, userIds: readonly string[]): Promise<void>;
   /** Moves a `scheduled` interview's time while it is still `from`, so a start, a cancel or another move meanwhile wins. */
   move(workspaceId: string, interviewId: string, from: Date, to: Date): Promise<boolean>;
+  /** Gives an interview that has not ended to `to` while `from` still holds it (AIV-P2-213). */
+  setInterviewer(workspaceId: string, interviewId: string, from: string, to: string): Promise<boolean>;
   /** Sets or clears the meeting link while the stored status is still `from` (an end meanwhile wins). */
   setMeetingUrl(workspaceId: string, interviewId: string, from: InterviewStatus, url: string | null): Promise<boolean>;
   /** Revokes the candidate page links (AIV-P1-199) of interviews that were moved, cancelled or scored; the open ones only. */

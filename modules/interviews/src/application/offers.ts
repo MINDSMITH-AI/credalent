@@ -26,6 +26,8 @@ export type OfferStore = {
   /** Marks the offer whose email was not delivered; false for one replaced since. */
   markUndelivered(workspaceId: string, offerId: string, at: Date): Promise<boolean>;
   list(workspaceId: string): Promise<TimeOffer[]>;
+  /** Moves an offer nobody has picked from yet to another interviewer (AIV-P2-213); false when there is none of theirs. */
+  setInterviewer(workspaceId: string, interviewId: string, from: string, to: string): Promise<boolean>;
 };
 
 export type OfferPorts = Ports & {
