@@ -223,7 +223,9 @@ const listedTools = async () => {
   const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
   return (
     (await response.json()) as {
-      result: { tools: { name: string; description: string; annotations: object }[] };
+      result: {
+        tools: { name: string; description: string; annotations: object; inputSchema: { properties?: object } }[];
+      };
     }
   ).result.tools;
 };
@@ -398,8 +400,14 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
   it('describes every tool by what it does, and says who confirms a change that reaches a candidate', async () => {
     const tools = await listedTools();
     const instruction =
-      /\b(call it|ask if|ask for it|give|use them|use get_|when they confirm|must say|prepare it again)\b/i;
+      /\b(call it|ask if|ask for it|giv(e|ing)|use them|use get_|when they confirm|must say|prepare it again)\b/i;
     expect(tools.filter((tool) => instruction.test(tool.description)).map((tool) => tool.name)).toEqual([]);
+    // The second call is only discoverable from the description.
+    const confirming = tools.filter((tool) => 'confirmationId' in (tool.inputSchema.properties ?? {}));
+    expect(confirming).not.toEqual([]);
+    expect(confirming.filter((tool) => !tool.description.includes('confirmationId')).map((tool) => tool.name)).toEqual(
+      [],
+    );
     const byClick = tools.filter((tool) => tool.description.includes('Only the member can confirm'));
     expect(byClick.map((tool) => tool.name).toSorted()).toEqual(personTools.map((tool) => tool.name).toSorted());
   });
