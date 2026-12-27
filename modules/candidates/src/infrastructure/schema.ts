@@ -21,9 +21,11 @@ import { IDENTIFIER_TYPES } from '../domain/person.ts';
 export const candidates = pgSchema('candidates');
 
 // Every column but the ids, flags and time is candidate personal data (PERSONAL_DATA_FIELDS): never log a row.
-// One more policy, `person_job_scope`, is created by the intake module's migration 0024 (AIV-P2-219): restrictive, for
-// select, so a recruiter in a group reads a person only through an application on a job they see. It reads
-// intake.application, which does not exist yet when this module's migrations run, so it cannot be declared here.
+// Three more policies are created by the intake module's migration 0024 (AIV-P2-219), each restrictive and for select,
+// so a recruiter in a group reads a person only through an application on a job they see (`person_job_scope`), an
+// identifier only of such a person (`person_identifier_job_scope`) and a note only of a job they see
+// (`note_job_scope`). They read intake.application and jobs.job, which do not exist yet when this module's migrations
+// run, so they cannot be declared here.
 export const person = candidates
   .table(
     'person',
