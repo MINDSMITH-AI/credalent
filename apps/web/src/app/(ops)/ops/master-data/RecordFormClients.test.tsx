@@ -194,6 +194,24 @@ describe('Scenario: Leaving without saving is guarded', () => {
   });
 });
 
+// AIV-P2-200: a button says what it does. A role that may not publish alone only asks a second person.
+describe('a role that needs a second person', () => {
+  it('the buttons say they ask, and never "Publish version" or "Save draft"; a role that may act alone keeps them', async () => {
+    show(<CompetencyFormClient draft={{ ...draft, asks: true }} packKey="telecom" />);
+    expect(buttons().slice(-3)).toEqual([
+      'Cancel',
+      'Ask a second person to save the draft',
+      'Ask a second person to publish',
+    ]);
+    expect(screen.queryByRole('button', { name: 'Publish version' })).toBeNull();
+    // The keyboard path is the same: the primary is the form's submit button.
+    expect(screen.getByRole('button', { name: 'Ask a second person to publish' }).getAttribute('type')).toBe('submit');
+    cleanup();
+    show(<CompetencyFormClient draft={{ ...draft, asks: false }} packKey="telecom" />);
+    expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
+  });
+});
+
 describe('Scenario: Errors say how to fix them', () => {
   it('an empty name: the button was not disabled, focus moves to the name, its error replaces the help', async () => {
     show(<CompetencyFormClient draft={draft} packKey="telecom" />);

@@ -19,6 +19,8 @@ describe('the frame links', () => {
       '/',
       '/candidates/cv-check',
       '/candidates/me',
+      '/candidates/plans',
+      '/candidates/plans',
       '/candidates/sign-in',
       '/candidates/signup',
       '/jobs',

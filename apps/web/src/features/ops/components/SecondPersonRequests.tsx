@@ -1,0 +1,154 @@
+'use client';
+
+import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
+import { Button, Chip, DataTable, Pager, PreviewConfirmCard, type DataTableColumn } from '@credalent/ui';
+import { Hourglass } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { importCounts } from '../domain/catalogueImport.ts';
+import { mayAgree, type SecondPersonView, type WaitingRequest } from '../domain/secondPerson.ts';
+import { CatalogueDiff } from './CatalogueDiff.tsx';
+
+const PAGE_SIZE = 10;
+
+type Row = WaitingRequest & { label: string; askedBy: string; until: string; decide: ReactNode };
+// Module-level cell renderers (stable across renders); the component adds the translated headers.
+const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'what' | 'askedBy' | 'expires' | 'decision' })[] = [
+  { id: 'what', cell: (row) => row.label },
+  { id: 'askedBy', nowrap: true, cell: (row) => row.askedBy },
+  { id: 'expires', nowrap: true, cell: (row) => row.until },
+  { id: 'decision', actions: true, cell: (row) => row.decide },
+];
+
+/*
+ * The requests waiting for a second person, on the console home (AIV-P2-200, ADR-029 point 8). No artboard draws this
+ * list (A-Roles names the rule, A-TeamInvite the button "Ask Sami to agree"), so it follows the shared rules: a table of
+ * one-line rows, 10 a page, and the shared preview-confirm card for "Agree" and "Refuse", each showing what will happen.
+ * The person who asked sees "Waiting for a second person" in place of the buttons. Platform data only.
+ */
+export function SecondPersonRequests(view: SecondPersonView) {
+  const t = useTranslations('ops.secondPerson');
+  const tp = useTranslations('pager');
+  const timeZone = useTimeZone();
+  const at = (value: Date) => t('at', { value, timeZone: zoneLabel(timeZone) });
+  const [page, setPage] = useState(0);
+  const all = view.requests ?? [];
+  const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
+  const shown = Math.min(page, pages - 1);
+  const what = (request: WaitingRequest) =>
+    t(`what.${request.what}`, {
+      subject: request.inKit ? t('inKit', { kit: request.subject ?? '' }) : (request.subject ?? t('unnamed')),
+      to: request.to ?? '',
+    });
+  const rows: Row[] = all.slice(shown * PAGE_SIZE, (shown + 1) * PAGE_SIZE).map((request) => ({
+    ...request,
+    label: what(request),
+    askedBy: request.askedByName ?? t('unknownPerson'),
+    until: at(request.expiresAt),
+    decide: request.mine ? (
+      <Chip tone="neutral" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
+        {t('waiting')}
+      </Chip>
+    ) : (
+      <div className="flex justify-end gap-2">
+        <Button
+          size="compact"
+          aria-label={t('agreeLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'agree')}
+        >
+          {t('agree')}
+        </Button>
+        <Button
+          size="compact"
+          variant="ghost"
+          aria-label={t('refuseLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'refuse')}
+        >
+          {t('refuse')}
+        </Button>
+      </div>
+    ),
+  }));
+  const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
+  const { open } = view;
+  return (
+    <section aria-labelledby="ops-second-person" className="flex flex-col gap-3">
+      <h2 id="ops-second-person" className="font-display text-section text-text">
+        {t('title')}
+      </h2>
+      <DataTable
+        caption={t('title')}
+        columns={columns}
+        rows={rows}
+        getRowId={(row) => row.id}
+        emptyMessage={t('empty')}
+        {...(view.requests === null && {
+          error: { message: t('error'), retryLabel: t('retry'), onRetry: view.onRetry },
+        })}
+        footer={
+          <Pager
+            page={shown}
+            pages={pages}
+            onPage={setPage}
+            summary={tp('summary', {
+              from: shown * PAGE_SIZE + 1,
+              to: shown * PAGE_SIZE + rows.length,
+              total: all.length,
+            })}
+            label={tp('label')}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page: shown + 1, pages })}
+          />
+        }
+      />
+      <PreviewConfirmCard
+        title={open ? t(`${open.decision}Title`, { what: what(open.request) }) : ''}
+        open={open !== null}
+        onOpenChange={(next) => !next && view.onClose()}
+        closeLabel={t('close')}
+        confirmLabel={open?.decision === 'refuse' ? t('refuse') : t('agree')}
+        pendingLabel={t('pending')}
+        cancelLabel={t('cancel')}
+        errorMessage={t('errors.failed')}
+        consequence={open && t(`${open.decision}Consequence`)}
+        confirmDisabled={open?.decision === 'agree' && !mayAgree(open.request, view.preview)}
+        onConfirm={view.onConfirm}
+        onCancel={() => {}}
+      >
+        {open && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dt className="text-text-2">{t('columns.askedBy')}</dt>
+            <dd>{open.request.askedByName ?? t('unknownPerson')}</dd>
+            <dt className="text-text-2">{t('asked')}</dt>
+            <dd>{at(open.request.askedAt)}</dd>
+            {open.request.reason && (
+              <>
+                <dt className="text-text-2">{t('reason')}</dt>
+                <dd>{open.request.reason}</dd>
+              </>
+            )}
+          </dl>
+        )}
+        {open && view.preview === 'loading' && (
+          <output className="mt-4 block text-text-2">{t('preview.loading')}</output>
+        )}
+        {open && (view.preview === 'failed' || (typeof view.preview === 'object' && view.preview.refused)) && (
+          <p role="alert" className="mt-4 text-err-text">
+            {t(view.preview === 'failed' ? 'preview.failed' : 'preview.refused')}
+          </p>
+        )}
+        {open && typeof view.preview === 'object' && view.preview.changes && (
+          <section aria-label={t('preview.title')} className="mt-4 flex flex-col gap-3">
+            <p className="font-bold text-text">{t('preview.counts', importCounts(view.preview.changes))}</p>
+            <CatalogueDiff changes={view.preview.changes} />
+          </section>
+        )}
+        {view.error && (
+          <p role="alert" className="mt-3 text-err-text">
+            {t(`errors.${view.error}`)}
+          </p>
+        )}
+      </PreviewConfirmCard>
+    </section>
+  );
+}

@@ -21,3 +21,5 @@ param googleClientId = readEnvironmentVariable('GOOGLE_CLIENT_ID', '')
 // AIV-P1-198: once set, every later apply must pass it too, or that apply turns Teams off (docs/runbooks/microsoft-teams-app.md).
 param teamsClientId = readEnvironmentVariable('TEAMS_CLIENT_ID', '')
 param aiServiceAudience = readEnvironmentVariable('AI_SERVICE_AUDIENCE', '')
+// AIV-P4-004: once `true`, every later apply must pass it too, or that apply turns payments off (docs/runbooks/plus-payments.md).
+param stripeEnabled = readEnvironmentVariable('STRIPE_ENABLED', '') == 'true'

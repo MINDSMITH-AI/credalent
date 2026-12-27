@@ -69,6 +69,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'listing-moderated',
   'needs-you',
   'question-answered',
+  'plus-payment-failed',
   'support-access-request',
 ]);
 
@@ -467,6 +468,10 @@ export type NeedsYouData = z.infer<typeof needsYouData>;
 export const questionAnsweredData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
 
+/** A candidate's Plus renewal failed (AIV-P4-005): the link to where they pay it and nothing else. */
+export const plusPaymentFailedData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
+export type PlusPaymentFailedData = z.infer<typeof plusPaymentFailedData>;
+
 /** Credalent asks a workspace admin for support access (AIV-P5-060): the operator's reason and the page to answer on. */
 export const supportAccessRequestData = z.strictObject({
   reason: z.string().trim().min(1).max(500),
@@ -506,6 +511,7 @@ export const TEMPLATES = {
   'listing-moderated': listingModeratedData,
   'needs-you': needsYouData,
   'question-answered': questionAnsweredData,
+  'plus-payment-failed': plusPaymentFailedData,
   'support-access-request': supportAccessRequestData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;

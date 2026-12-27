@@ -51,6 +51,7 @@ describe('candidateEvents', () => {
       'deletion-code',
       'recruiter-message',
       'question-answered',
+      'plus-payment-failed',
     ] as const)
       expect(MUTED_TEMPLATES[template]).toBeUndefined();
   });

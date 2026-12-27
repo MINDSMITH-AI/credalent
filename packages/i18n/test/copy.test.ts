@@ -20,6 +20,11 @@ const MEMBER_ROLE_KEYS = new Set([
   // An operator's role on the platform team (AIV-P2-198, ADR-029), never a job.
   'access.opsRole',
   'ops.audit.values.operatorRole',
+  // The team list's Role column and the Roles page (AIV-P2-201, A-Roles.dc.html).
+  'ops.team.rolesTab',
+  'ops.team.columns.role',
+  'ops.team.rolesPage.title',
+  'ops.team.rolesPage.noCandidates',
   'emails.memberInvitation.preheader',
   'members.table.role',
   // AIV-P5-083: a member’s role, in support’s read of the setup.

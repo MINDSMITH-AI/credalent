@@ -119,6 +119,13 @@ export interface IdentityContract {
   revokeSessions(userId: string): Promise<void>;
   /** When the user's sessions were last revoked, or null: a session signed in before it is refused. */
   sessionsValidAfter(userId: string): Promise<Date | null>;
+  /**
+   * Records that the user made a signed-in request now (AIV-P2-201): one guarded update, no read first, that moves
+   * `identity.user.last_active_at` only when none is stored or the stored time is 5 minutes old or more.
+   */
+  markActive(userId: string): Promise<void>;
+  /** When each of these users was last active, by id; a user never seen since the column exists is absent. */
+  lastActive(ids: readonly string[]): Promise<Map<string, Date>>;
 }
 
 /**

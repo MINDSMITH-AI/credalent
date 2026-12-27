@@ -59,7 +59,10 @@ export function CatalogueImport({
   onSelect,
   onConfirm,
   onCancel,
+  asks = false,
 }: {
+  /** The import only asks a second person (the operator's role may not publish alone). */
+  asks?: boolean;
   /** The published catalogue version an export carries. */
   version: number;
   state: ImportStep;
@@ -72,6 +75,7 @@ export function CatalogueImport({
   onCancel: () => void;
 }) {
   const t = useTranslations('ops.catalogue.importExport');
+  const ta = useTranslations('ops.secondPerson.ask');
   const counts = state.step === 'preview' ? importCounts(state.changes) : null;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -95,7 +99,9 @@ export function CatalogueImport({
         {state.step === 'done' ? (
           <>
             <output className="text-body text-text">
-              {t('import.done', { version: state.result.version, ...state.result.counts })}
+              {'waiting' in state.result
+                ? t('import.waiting')
+                : t('import.done', { version: state.result.version, ...state.result.counts })}
             </output>
             <div>
               <Button onClick={onCancel}>{t('import.another')}</Button>
@@ -138,7 +144,13 @@ export function CatalogueImport({
             <div className="flex flex-wrap gap-3">
               {state.changes.length > 0 && (
                 <Button variant="primary" onClick={onConfirm} disabled={importing}>
-                  {importing ? t('import.importing') : t('import.confirm')}
+                  {asks
+                    ? importing
+                      ? ta('asking')
+                      : ta('import')
+                    : importing
+                      ? t('import.importing')
+                      : t('import.confirm')}
                 </Button>
               )}
               <Button onClick={onCancel} disabled={importing}>
