@@ -50,6 +50,8 @@ Gating the app on a paid plan touches the safety rules: paying never changes ran
     _Owner, 23 Dec 2026._
 20. **The connector's key is `api.connector`.** Plans saved before it existed hold no value for it and read it Off (point 10); the way back is a new plan with the default mark moved, or an agreed override.
     _Owner, 23 Dec 2026._
+21. **A trial an operator starts has 3 places while it runs** (AIV-P5-056): `core.members` reads the workspace's `trial_seats` in place of the default plan's count. Applied by the web app's guard, never in the pilot; when the trial ends, point 17 holds.
+    _Developer, 28 Dec 2026; the owner to confirm._
 
 Feature keys never change once a plan uses them; renaming a feature changes its label only (artboard 5.1).
 

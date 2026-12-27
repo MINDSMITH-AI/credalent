@@ -246,6 +246,13 @@
       "when": 1798398171241,
       "tag": "0034_ask_to_join",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798407125967,
+      "tag": "0035_strong_blindfold",
+      "breakpoints": true
     }
   ]
 }

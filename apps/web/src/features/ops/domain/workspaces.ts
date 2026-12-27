@@ -32,6 +32,8 @@ export type WorkspaceSearch = z.infer<typeof workspaceSearchSchema>;
 export type WorkspaceRow = WorkspaceSummary & {
   jobs: number;
   ai: AiTokenUse | null;
+  /** The running trial (AIV-P5-056), worked out on the server's clock; `seats` null when it set none. */
+  trial?: { daysLeft: number; seats: number | null } | null;
 };
 
 /** The last 8 characters of an opaque id (a UUID v7's first ones are its time): tells same-named workspaces apart. */
@@ -143,6 +145,7 @@ export type OperatorActionRow = {
     | 'ai_budget.changed'
     | 'workspace.plan_changed'
     | 'workspace.trial_extended'
+    | 'workspace.created_by_operator'
     | 'subscription.ended'
     | 'support_access.requested'
     | 'support_access.withdrawn';

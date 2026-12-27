@@ -314,3 +314,20 @@ export async function secondPersonAgrees(browser: Browser, baseURL: string, what
     await context.close();
   }
 }
+
+/** What creating a workspace from the console stored (AIV-P5-056): counts, read in the workspace's own scope. */
+export async function createdByOperator(workspaceId: string) {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    return await withWorkspace(db, workspaceId, async (tx) => {
+      const rows = await tx.execute<{ members: number; invitations: number; emails: number; audited: number }>(sql`
+        select (select count(*)::int from workspaces.member) as members,
+          (select count(*)::int from workspaces.invitation where role = 'admin') as invitations,
+          (select count(*)::int from notifications.message where template = 'member-invitation') as emails,
+          (select count(*)::int from audit.entry where action = 'workspace.created_by_operator') as audited`);
+      return rows[0];
+    });
+  } finally {
+    await db.$client.end();
+  }
+}

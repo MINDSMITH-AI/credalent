@@ -9,6 +9,7 @@ import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
+import type { OperatorCreated, OperatorCreateInput } from '../application/operatorCreate.ts';
 import type { HandOverView } from '../application/handOver.ts';
 import type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
 import type { Group, JobChoice, WorkKind } from '../domain/groups.ts';
@@ -56,8 +57,11 @@ export {
   onTeam,
   STATUS_CHANGES,
   WORKSPACE_STATUSES,
+  WORKSPACE_TYPES,
   WorkspaceError,
 } from '../domain/workspace.ts';
+export type { OperatorCreated, OperatorCreateInput };
+export { TRIAL_LENGTH_DAYS, TRIAL_SEATS, trialDaysLeft } from '../domain/trial.ts';
 export type {
   AiTokenUse,
   AssignableRole,
@@ -640,4 +644,17 @@ export interface WorkspacesContract {
    * Throws `WorkspaceError` (`reason_required`, `not_found`, `no_trial`, `status_conflict`, `trial_cap`).
    */
   extendTrial(input: ExtendTrialInput): Promise<void>;
+  /**
+   * A workspace created for a customer from the console (AIV-P5-056): on trial, with no member and an invitation for its
+   * first admin; `requestKey` is its id, so a second send does nothing (null). Callers check the operator policy.
+   * Audited last in both logs (`workspace.created_by_operator`). Throws `WorkspaceError` (`name_taken`).
+   */
+  createForCustomer(
+    input: OperatorCreateInput,
+    alongside?: (created: OperatorCreated<Tx>) => Promise<void>,
+  ): Promise<{ token: string; expiresAt: Date } | null>;
+  /** Whether any workspace on the platform has this name, ignoring case. Callers check the operator policy. */
+  workspaceNameTaken(name: string): Promise<boolean>;
+  /** The places of the workspace's running trial (AIV-P5-056); null with no trial running or none set. */
+  trialSeatLimit(ctx: Pick<Context<Tx>, 'tx' | 'workspaceId'>): Promise<number | null>;
 }

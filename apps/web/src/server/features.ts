@@ -4,6 +4,7 @@ import { answerFor, type FeatureKey, type Limit, type WorkspaceEntitlements } fr
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { featureLockSchema, lockStatus, type FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { getUsage, getWorkspaceEntitlements } from './entitlements';
+import { pilotMode } from './flags';
 import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -45,7 +46,12 @@ export async function featureState(
   key: FeatureKey,
   { claim = false } = {},
 ): Promise<FeatureState> {
-  const held = (await entitlementsOf(ctx))[key];
+  let held = (await entitlementsOf(ctx))[key];
+  // AIV-P5-056: a trial an operator started has its own places while it runs; the pilot has no limit.
+  if (key === 'core.members' && !pilotMode()) {
+    const value = await getWorkspaces().trialSeatLimit(ctx);
+    if (value !== null) held = { kind: 'limit', value, source: 'plan' };
+  }
   const limit = held && 'value' in held ? held.value : undefined;
   let used: number | undefined;
   // Nothing is counted for the pilot, a switch, or a limit nobody holds.

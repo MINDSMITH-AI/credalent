@@ -112,7 +112,7 @@ import {
   supportSettingsAsSystem,
   membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
-import { SupportAccessError, type SupportSection } from '@credalent/workspaces';
+import { SupportAccessError, trialDaysLeft, type SupportSection, type WorkspaceType } from '@credalent/workspaces';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
@@ -270,7 +270,11 @@ const opsReads = () =>
  * A workspace's platform facts with its job count and AI token use: metadata only, never a member or candidate
  * (ADR-012 point 7). `ai` is null when the usage store cannot be read ("Not yet available", AGENTS.md 1.7).
  */
-type WorkspaceFacts = WorkspaceSummary & { jobs: number; ai: AiTokenUse | null };
+type WorkspaceFacts = WorkspaceSummary & {
+  jobs: number;
+  ai: AiTokenUse | null;
+  trial?: { daysLeft: number; seats: number | null } | null;
+};
 
 // The UTC day on the server's clock, the same day the AI client charges (packages/ai client.ts).
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -289,7 +293,10 @@ const withFacts = async (summary: WorkspaceSummary, aiDays: number): Promise<Wor
         return null;
       }),
   ]);
-  return { ...summary, jobs, ai };
+  const running = summary.status === 'active' && summary.trialEndsOn && trialDaysLeft(summary.trialEndsOn, clock());
+  const trial =
+    typeof running === 'number' && running >= 0 ? { daysLeft: running, seats: summary.trialSeats ?? null } : null;
+  return { ...summary, jobs, ai, trial };
 };
 
 /** One page of the workspaces list, with today's AI tokens. Checks the policy itself too, so no caller can skip it. */
@@ -313,6 +320,62 @@ export async function listWorkspaceFacts(
   }
   const { total, summaries } = await opsReads().workspaces.listSummaries(search);
   return { total, rows: await Promise.all(summaries.map((summary) => withFacts(summary, 1))) };
+}
+
+/** How many active workspaces are on a running trial, for the list's header (AIV-P5-056). A count only. */
+export async function countOnTrial(): Promise<number> {
+  await platformOperator('workspaces.view');
+  const search = { query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER };
+  const { summaries } = await opsReads().workspaces.listSummaries(search);
+  return summaries.filter((w) => w.status === 'active' && w.trialEndsOn && trialDaysLeft(w.trialEndsOn, clock()) >= 0)
+    .length;
+}
+
+const inviteUrl = (origin: string, token: string) => `${origin}/invite?${new URLSearchParams({ token })}`;
+
+/** Whether another workspace has the name, for the create dialog's preview (AIV-P5-056). */
+export async function newWorkspaceNameTaken(name: string): Promise<boolean> {
+  await platformOperator('workspaces.set_up');
+  return getWorkspaces().workspaceNameTaken(name);
+}
+
+/**
+ * Creates a customer's workspace on trial and invites its first admin, as the signed-in operator, who becomes no member
+ * (AIV-P5-056). The invitation email is queued in the workspace's own transaction; where sending is off the link is
+ * given once to copy, never stored or logged.
+ */
+export async function createWorkspaceForCustomer(input: {
+  requestKey: string;
+  name: string;
+  type: WorkspaceType;
+  adminEmail: string;
+}): Promise<{ link: string | null }> {
+  const by = await platformOperator('workspaces.set_up');
+  const outbound = getNotifications();
+  const created = await getWorkspaces().createForCustomer(
+    { operatorId: by.userId, ...input },
+    outbound
+      ? ({ tx, invitation, token }) =>
+          outbound.notifications
+            .queueEmail(
+              { tx, workspaceId: input.requestKey },
+              {
+                template: 'member-invitation',
+                to: invitation.email,
+                causedBy: invitation.id,
+                sender: { ...teamSender(by), workspace: input.name },
+                data: {
+                  role: invitation.role,
+                  scope: null,
+                  expiresAt: invitation.expiresAt,
+                  link: inviteUrl(outbound.origin, token),
+                },
+              },
+            )
+            .then(() => undefined)
+      : undefined,
+  );
+  return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null };
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
@@ -340,6 +403,7 @@ type OperatorActionName =
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
   | 'workspace.trial_extended'
+  | 'workspace.created_by_operator'
   | 'subscription.ended'
   | 'support_access.requested'
   | 'support_access.withdrawn';
@@ -348,6 +412,7 @@ const OPERATOR_ACTIONS: readonly string[] = [
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
+  'workspace.created_by_operator',
   'subscription.ended',
   'support_access.requested',
   'support_access.withdrawn',

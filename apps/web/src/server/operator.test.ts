@@ -407,7 +407,14 @@ vi.mock('@credalent/audit/composition', () => ({
 }));
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
-vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
+vi.mock('./workspace', () => ({
+  getWorkspaces: () => ({
+    changeStatus,
+    seatsUsed,
+    workspaceNameTaken: async () => false,
+    createForCustomer: async () => null,
+  }),
+}));
 vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
   getCatalogue: () => ({ getPublishedCatalogue: async () => ({ jobTypes: [] }) }),
@@ -623,6 +630,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+    ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
+    ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
+    ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
     // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).

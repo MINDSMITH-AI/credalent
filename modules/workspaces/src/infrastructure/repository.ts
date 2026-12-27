@@ -541,6 +541,7 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
       status: workspace.status,
       trialEndsOn: workspace.trialEndsOn,
       trialExtendedDays: workspace.trialExtendedDays,
+      trialSeats: workspace.trialSeats,
     })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));

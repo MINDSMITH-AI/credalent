@@ -243,6 +243,8 @@ export const ACTIONS = [
   // AIV-P5-057: an operator changed the workspace's plan or seats, or extended its trial; the reason is the note.
   'workspace.plan_changed',
   'workspace.trial_extended',
+  // AIV-P5-056: an operator created the workspace for a customer; the invitation by id, never its address.
+  'workspace.created_by_operator',
   // AIV-P5-079: an operator ended the workspace's subscription from a day; the reason is the note.
   'subscription.ended',
   // AIV-P1-198: a member connected their own Microsoft Teams, or it ended: they disconnected it, Microsoft ended the
@@ -378,6 +380,7 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-057: a change of plan or seats, or a trial extension, by the workspace's id.
   'workspace.plan_changed',
   'workspace.trial_extended',
+  'workspace.created_by_operator',
   // AIV-P5-079: the end of a workspace's subscription, by the workspace's id.
   'subscription.ended',
   'ops.approval_mode_changed',
@@ -586,6 +589,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'problemId',
   // AIV-P5-083: which part of a workspace's setup support opened.
   'section',
+  // AIV-P5-056: the first admin's invitation, by id.
+  'invitationId',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

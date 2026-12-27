@@ -25,7 +25,7 @@ const cells: (Omit<DataTableColumn<Shown>, 'header' | 'basis'> & { id: ColumnId;
   { id: 'workspace', nowrap: true, cell: (row) => <NameCell row={row} /> },
   { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
   { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
-  { id: 'members', numeric: true, nowrap: true, cell: (row) => <Count value={row.activeMembers} /> },
+  { id: 'members', numeric: true, nowrap: true, cell: (row) => <MembersCell row={row} /> },
   { id: 'jobs', numeric: true, nowrap: true, cell: (row) => <Count value={row.jobs} /> },
   { id: 'aiToday', numeric: true, nowrap: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
   { id: 'status', nowrap: true, cell: (row) => <WorkspaceStatus workspace={row} /> },
@@ -164,6 +164,16 @@ function TypeCell({ row }: { row: WorkspaceRow }) {
 function CreatedCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
   return <>{t('createdOn', { value: row.createdAt })}</>;
+}
+
+// A running trial's places beside its members (AIV-P5-056): counts only.
+function MembersCell({ row }: { row: WorkspaceRow }) {
+  const t = useTranslations('ops.workspaces');
+  return row.trial?.seats ? (
+    t('membersOf', { count: row.activeMembers, seats: row.trial.seats })
+  ) : (
+    <Count value={row.activeMembers} />
+  );
 }
 
 function Count({ value }: { value: number }) {

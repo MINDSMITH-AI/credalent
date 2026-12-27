@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { trialEnded } from '../domain/trial.ts';
 import {
   assertAccessFitsRole,
   INVITATION_WORDS_MAX,
@@ -462,6 +463,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
      * nothing: the caller has authorised the invitation it is about to make.
      */
+    async trialSeatLimit(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number | null> {
+      const found = await storeFor(ctx.tx).findWorkspace(ctx.workspaceId);
+      if (!found?.trialSeats || !found.trialEndsOn || trialEnded(found.trialEndsOn, now())) return null;
+      return found.trialSeats;
+    },
+
+    /** The places taken, against the members limit. */
     async seatsUsed(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number> {
       const store = storeFor(ctx.tx);
       const at = now();

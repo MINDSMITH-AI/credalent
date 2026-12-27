@@ -78,6 +78,7 @@
   "ops-audit.spec.ts": 7,
   "ops-business.spec.ts": 8,
   "ops-catalogue-publish.spec.ts": 90,
+  "ops-create-workspace.spec.ts": 6,
   "ops-features.spec.ts": 3,
   "ops-messages.spec.ts": 20,
   "ops-moderation.spec.ts": 11,
