@@ -97,6 +97,6 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
     'Applied AI Engineer',
     // Their last-active time is written without being waited for, so it may not be there yet.
     /^(Today |Not yet$)/,
-    '',
+    'Open',
   ]);
 });

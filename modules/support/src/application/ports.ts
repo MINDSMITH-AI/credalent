@@ -27,6 +27,8 @@ export type NewRequest = {
 };
 
 export type RequestPatch = {
+  /** The request goes to another member (AIV-P2-213). */
+  askerUserId?: string;
   status?: Status;
   waiting?: boolean;
   assigneeUserId?: string;
@@ -70,6 +72,8 @@ export type Store = {
   closeFixed(requestId: string, fixedBefore: Date, at: Date): Promise<boolean>;
   /** The asker's requests, or every one when no asker is named; latest change first. */
   list(askerUserId: string | null, page: number): Promise<{ requests: SupportRequest[]; total: number }>;
+  /** The asker's requests that are not closed, oldest first (AIV-P2-213). */
+  openOf(askerUserId: string): Promise<SupportRequest[]>;
   messages(requestId: string, audience: 'member' | 'team'): Promise<SupportMessage[]>;
   /** A null author finds the key whoever wrote it. */
   findMessage(requestId: string, authorUserId: string | null, key: string): Promise<string | null>;

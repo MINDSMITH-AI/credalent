@@ -9,7 +9,7 @@ import type { DirectorySearch, PendingApproval } from '../application/directory.
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { HandOverView } from '../application/handOver.ts';
 import type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
-import type { Group, JobChoice } from '../domain/groups.ts';
+import type { Group, JobChoice, WorkKind } from '../domain/groups.ts';
 import type { Branding } from '../domain/branding.ts';
 import type {
   ConnectorChange,
@@ -48,6 +48,7 @@ export {
   listedStatus,
   MEMBER_STATUSES,
   MIN_REASON_LENGTH,
+  onTeam,
   STATUS_CHANGES,
   WORKSPACE_STATUSES,
   WorkspaceError,
@@ -88,7 +89,7 @@ export type {
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 export type { HandOverView } from '../application/handOver.ts';
 export type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
-export type { Group, JobChoice, Reach } from '../domain/groups.ts';
+export type { Group, JobChoice, Reach, WorkKind } from '../domain/groups.ts';
 export { UNDO_DAYS, type HandOver } from '../domain/handOver.ts';
 export {
   canExtend,
@@ -305,6 +306,12 @@ export interface WorkspacesContract {
   jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Whether a member may interview on a job (ADR-029 point 11), for every job at once: admins and recruiters. */
   whoMayInterview(ctx: WorkspaceContext): Promise<(userId: string, job: JobResource) => boolean>;
+  /**
+   * Whether an active member may be given a leaving person's work (AIV-P2-213): a job as its hiring owner (owner, admin,
+   * hiring owner), an interview or an evidence request (never a recruiter whose group keeps them off the job), a support
+   * request (anyone). A hiring owner or interviewer given an interview needs its job granted. The owner and admins.
+   */
+  whoMayHold(ctx: WorkspaceContext): Promise<(userId: string, kind: WorkKind, job: JobResource | null) => boolean>;
   /** Before a new job is stored: a recruiter in a group keeps a job none of their groups holds (AIV-P2-215). */
   keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
   /** A recruiter's per-job choices (AIV-P2-215): the owner and admins. */
@@ -483,8 +490,8 @@ export interface WorkspacesContract {
   ): Promise<{ invitation: Invitation; token: string }>;
   /** Admins. Invitations neither accepted nor revoked, newest first, expired ones included. */
   /**
-   * Places used (ADR-029 point 12): the active owner, admins and recruiters and the open invitations to those roles,
-   * which is what the members limit counts (AIV-P5-070). A count, so it authorises nothing.
+   * Places used (ADR-029 point 12): the owner, admins and recruiters on the team, paused ones too, and the open invitations to
+   * those roles, which is what the members limit counts (AIV-P5-070). A count, so it authorises nothing.
    */
   seatsUsed(ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>): Promise<number>;
   listInvitations(ctx: WorkspaceContext): Promise<Invitation[]>;
@@ -503,6 +510,13 @@ export interface WorkspacesContract {
     /** Runs as the new member, in the acceptance's transaction, before its audit entry (AIV-P1-297). */
     alongside?: (ctx: WorkspaceContext, invitation: Invitation) => Promise<void>,
   ): Promise<{ workspaceId: string }>;
+  /** The owner and admins: one person on the team, active or paused, and since when (AIV-P2-212); null for anyone else. */
+  getTeamMember(ctx: WorkspaceContext, userId: string): Promise<(Member & { since: Date }) | null>;
+  /**
+   * The owner and admins: holds the members until commit and throws `WorkspaceError` unless the caller may change this
+   * person: `not_found` outside this workspace, `forbidden` for the owner and for oneself (AIV-P2-212).
+   */
+  holdPerson(ctx: WorkspaceContext, userId: string): Promise<void>;
   /** Admins. The member's grants become exactly `access` (each change audited); next request onwards. */
   changeJobAccess(ctx: WorkspaceContext, userId: string, access: JobAccess): Promise<void>;
   /**

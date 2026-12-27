@@ -90,7 +90,7 @@ const TEAM: MemberRow[] = [
 
 const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
 const Team = ({ rows = TEAM, emails = true }: { rows?: MemberRow[]; emails?: boolean }) => (
-  <TeamClient rows={rows} jobs={[]} clients={null} emails={emails} places={{ used: 4, limit: 10 }} />
+  <TeamClient rows={rows} emails={emails} places={{ used: 4, limit: 10 }} />
 );
 const rowOf = (text: string) => screen.getByText(text).closest('tr') as HTMLElement;
 const cellsOf = (text: string) =>
@@ -178,47 +178,21 @@ describe('Scenario: The team list', () => {
   });
 });
 
-describe('a member’s row keeps its changes until the person page (AIV-P2-212)', () => {
-  // AIV-P2-206 (ADR-029 point 10): the owner changes only by a hand-over; the server refuses the rest whatever the page shows.
-  it('the owner’s row offers no role change and no removal', () => {
+describe('a member’s row opens their page (AIV-P2-212)', () => {
+  it('"Open" names the person for a screen reader and carries their opaque id; no row changes anyone', () => {
     show(<Team />);
-    expect(within(rowOf('Ayesha Perera (you)')).queryAllByRole('button')).toEqual([]);
+    const open = within(rowOf('Maya Haddad')).getByRole('link', { name: 'Open Maya Haddad' });
+    expect(open.textContent).toBe('Open');
+    expect(open.getAttribute('href')).toBe('/app/settings/members/Maya Haddad');
+    expect(within(rowOf('Ayesha Perera (you)')).getByRole('link', { name: 'Open Ayesha Perera' })).toBeTruthy();
+    for (const name of ['Yara R', 'Maya Haddad']) expect(within(rowOf(name)).queryAllByRole('button')).toEqual([]);
   });
 
-  it('names each icon button for the person: role, jobs for job-scoped roles, remove', () => {
-    show(<Team />);
-    expect(buttonsOf('Yara R')).toEqual(['Change the role of Yara R', 'Remove Yara R']);
-    expect(buttonsOf('Maya Haddad')).toEqual([
-      'Change the role of Maya Haddad',
-      'Edit jobs for Maya Haddad',
-      'Remove Maya Haddad',
-    ]);
-  });
-
-  it('the role dialog posts the change, and the remove dialog asks first', async () => {
-    show(<Team />);
-    await userEvent.click(screen.getByRole('button', { name: 'Change the role of Maya Haddad' }));
-    const role = screen.getByRole('dialog', { name: 'Change the role of Maya Haddad' });
-    expect(within(role).getByLabelText('Role for Maya Haddad')).toBeTruthy();
-    await userEvent.click(within(role).getByRole('button', { name: 'Change role' }));
-    await waitFor(() => expect(posted()).toEqual([{ intent: 'role', userId: 'Maya Haddad', role: 'hiring_owner' }]));
-    // Its own change succeeded, so it closed.
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Maya Haddad' }));
-    expect(screen.getByRole('dialog', { name: 'Remove Maya Haddad?' })).toBeTruthy();
-    expect(posted()).toHaveLength(1);
-  });
-
-  it('a refused change keeps its dialog open with the reason', async () => {
-    manage.member.mockImplementation(async (previous) => ({ error: 'lastAdmin', done: previous.done, link: null }));
-    show(<Team />);
-    await userEvent.click(screen.getByRole('button', { name: 'Change the role of Yara R' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Change role' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Change the role of Yara R' });
-    expect(await within(dialog).findByRole('alert')).toHaveProperty(
-      'textContent',
-      'A workspace needs at least one admin.',
-    );
+  it('someone paused reads "Paused" with its icon, and still counts under their role', () => {
+    show(<Team rows={[person('Olivia Thompson', 'recruiter', { status: 'paused' })]} />);
+    expect(cellsOf('Olivia Thompson')[3]).toBe('Paused');
+    expect(within(rowOf('Olivia Thompson')).getByText('Paused').parentElement?.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: /^Recruiters/ }).closest('label')?.textContent).toBe('Recruiters 1');
   });
 });
 

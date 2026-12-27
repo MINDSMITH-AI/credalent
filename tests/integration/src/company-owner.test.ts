@@ -245,8 +245,8 @@ describe('Scenario Outline: Refused on the server', () => {
     expect(await roles(id)).toEqual({ ...START, [HUDA]: 'hiring_owner' });
     expect(await request(id)).toEqual(requestBefore);
   };
-  // SAFETY: mutation check: removed `target.role === 'owner' ||` from assertCanChangeRole -> the demote and remove rows
-  // failed (the owner became a recruiter; the owner was removed)
+  // SAFETY: mutation check: removed the owner check from `managed` (domain/workspace.ts) -> the demote and
+  // remove rows failed (the owner became a recruiter; the owner was removed)
   it.each<[string, () => Promise<unknown>]>([
     [
       'an admin demotes the owner to admin',
@@ -429,7 +429,7 @@ describe('A workspace with no owner behaves as before', () => {
 
   // SAFETY: mutation check: removed the last-admin check from assertCanChangeRole -> this test failed (the last admin
   // became a recruiter, then was removed)
-  it('its last admin cannot stop being one or be removed; with a second admin, one may', async () => {
+  it('its last admin cannot stop being one or be removed; with a second admin, that one may change them', async () => {
     const id = await created('No owner, one admin');
     await addMember(id, RANA, 'recruiter');
     await expect(
@@ -440,7 +440,7 @@ describe('A workspace with no owner behaves as before', () => {
     );
     expect(await roles(id)).toEqual({ [AYESHA]: 'admin', [RANA]: 'recruiter' });
     await addMember(id, YARA, 'admin');
-    await workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: AYESHA, role: 'recruiter' });
+    await workspaces.changeRole({ workspaceId: id, actorUserId: YARA, targetUserId: AYESHA, role: 'recruiter' });
     await expect(as(YARA, id, (ctx) => workspaces.removeMember(ctx, YARA))).rejects.toThrow(
       new WorkspaceError('last_admin'),
     );
@@ -516,12 +516,19 @@ describe('The old owner keeps the undo for 7 days', () => {
   // remove half failed (the old owner lost the role, and with it the undo)
   it('nobody demotes or removes the old owner while it is open, not even themselves', async () => {
     const id = await handed('Undo kept from a demotion');
-    for (const actor of [YARA, OMAR, AYESHA]) {
+    for (const actor of [YARA, OMAR]) {
       await expect(
         workspaces.changeRole({ workspaceId: id, actorUserId: actor, targetUserId: AYESHA, role: 'recruiter' }),
       ).rejects.toThrow(undoOpenError);
       await expect(as(actor, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
     }
+    // Nobody changes themselves at all (AIV-P2-212); she gives the undo up instead.
+    await expect(
+      workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: AYESHA, role: 'recruiter' }),
+    ).rejects.toThrow(new WorkspaceError('forbidden'));
+    await expect(as(AYESHA, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(
+      new WorkspaceError('forbidden'),
+    );
     expect(await roles(id)).toEqual(HANDED);
     // Another admin is changed as on any day.
     await workspaces.changeRole({ workspaceId: id, actorUserId: YARA, targetUserId: OMAR, role: 'recruiter' });

@@ -118,6 +118,7 @@ describe('navigation map (ADR-002 item 4)', () => {
     expect(activeScreen('/app/jobsboard')).toBe('desk');
     expect(activeScreen('/app/settings')).toBe('settings');
     expect(activeScreen('/app/settings/members/roles')).toBe('team');
+    expect(activeScreen('/app/settings/members/0190d4a2')).toBe('team');
     expect(activeScreen('/')).toBeUndefined();
   });
 

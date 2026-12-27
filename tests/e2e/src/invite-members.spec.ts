@@ -1,9 +1,20 @@
+import { createAudit } from '@credalent/audit/composition';
+import { withWorkspace } from '@credalent/db';
+import { createDb, type Db } from '@credalent/db/client';
+import { uuidv7 } from '@credalent/db/uuidv7';
+import { createIdentity } from '@credalent/identity/composition';
+import { createSupport } from '@credalent/support/composition';
+import { createWorkspaces } from '@credalent/workspaces/composition';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { sql } from 'drizzle-orm';
+import { databaseUrl } from '../playwright.config.ts';
 import { signIn } from './auth.ts';
+import { choose } from './choose.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
-// each), adds people from Team (AIV-P2-208, AIV-P2-209); Faisal opens the invitation seed.ts sent him to all of Dune
+// each), adds people from Team (AIV-P2-208, AIV-P2-209), and changes and removes them on their page (AIV-P2-212,
+// AIV-P2-213); Faisal opens the invitation seed.ts sent him to all of Dune
 // Logistics' jobs. The refusals (roles, last admin, no job, places, bad link) are tests/integration workspaces.test.ts
 // and add-people.test.ts, and the form's own states AddPeople.test.tsx.
 
@@ -55,6 +66,59 @@ const press = async (page: Page, email: string, button: string | RegExp, opens: 
   }).toPass();
   return opens;
 };
+
+/** Runs `work` on Harbour Talent's rows, as the app's own database role. */
+const inHarbour = async <T>(work: (db: Db, workspaceId: string, lina: string) => Promise<T>): Promise<T> => {
+  const db = createDb(databaseUrl, { max: 1 });
+  try {
+    const identity = createIdentity(db, { trustedIssuer: 'https://unused.credalent.example' });
+    const [lina] = await identity.findUsersByEmails(['lina@example.com']);
+    const mine = lina ? await createWorkspaces(db, createAudit(db)).listMyWorkspaces(lina.id) : [];
+    const harbour = mine.find((w) => w.name === 'Harbour Talent')?.id ?? harbourId;
+    if (!lina || !harbour) throw new Error('Lina or Harbour Talent is not seeded');
+    harbourId = harbour;
+    return await work(db, harbour, lina.id);
+  } finally {
+    await db.$client.end();
+  }
+};
+// Kept from before the removal: afterwards it is no longer one of hers.
+let harbourId: string | undefined;
+
+/** Lina's support request in Harbour Talent, through the modules' contracts (help.spec.ts proves the screen). */
+const linaAsksForHelp = () =>
+  inHarbour(async (db, workspaceId, lina) => {
+    const audit = createAudit(db);
+    const workspaces = createWorkspaces(db, audit);
+    const request = await workspaces.withWorkspace({ userId: lina }, workspaceId, (ctx) =>
+      createSupport(workspaces, audit, () => new Date()).create(ctx, {
+        subject: 'question',
+        title: 'Where do I add a CV?',
+        text: 'Synthetic question.',
+        stuck: 'no_hurry',
+        context: {},
+        requestKey: uuidv7(),
+      }),
+    );
+    return request.id;
+  });
+
+/** What the hand-over stored: whose request it is now, and the two audit entries, the removal last. */
+const handedOver = (requestId: string) =>
+  inHarbour(async (db, workspaceId, lina) =>
+    withWorkspace(db, workspaceId, async (tx) => {
+      const [asker] = await tx.execute<{ id: string }>(
+        sql`select asker_user_id as id from support.request where id = ${requestId}`,
+      );
+      const user = asker && (await createIdentity(db, { trustedIssuer: '' }).getUser(asker.id, { tx }));
+      const entries = await tx.execute<{ action: string }>(
+        sql`select action from audit.entry where subject_id in (${requestId}, ${lina})
+          and action in ('support.request_handed_over', 'member.removed') order by seq`,
+      );
+      return { asker: user?.email, actions: [...entries].map((e) => e.action) };
+    }),
+  );
+
 test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ page }) => {
   await openMembers(page);
   await addPeople(page, ['faisal@example.com'], 'Hiring owner', ["All of Dune Logistics' jobs"]);
@@ -102,31 +166,43 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
     'Dune Logistics',
     // His last-active time is written without being waited for, so it may not be there yet.
     /^(Today |Not yet$)/,
-    '',
+    'Open',
   ]);
   await admin.close();
 });
 
-test("Scenario: Changing a member's jobs: Edit jobs uses the same picker", async ({ page }) => {
+/** "Open" on a member's row: their page (AIV-P2-212), by its heading, once React has hydrated its buttons. */
+const openPerson = async (page: Page, email: string) => {
+  await memberRow(page, email)
+    .getByRole('link', { name: /^Open / })
+    .click();
+  await expect(page.getByText(new RegExp(`^${email.replaceAll('.', '\\.')} · in the team since`))).toBeVisible();
+  await hydrated(page.getByRole('button', { name: 'Remove from team' }));
+};
+
+test("Scenario: Changing a member's jobs, on their page after a preview", async ({ page }) => {
   await openMembers(page);
-  const dialog = await press(
-    page,
-    'rami@example.com',
-    /^Edit jobs for /,
-    page.getByRole('dialog', { name: /^Jobs for / }),
-  );
-  await expect(dialog.getByLabel('Staff Backend Engineer')).toBeChecked();
-  await dialog.getByLabel('Staff Backend Engineer').uncheck();
-  await dialog.getByLabel('Senior Product Manager, Payments').check();
-  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(dialog).toBeHidden();
+  await openPerson(page, 'rami@example.com');
+  await expect(page.getByRole('checkbox', { name: 'Staff Backend Engineer' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Staff Backend Engineer' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Senior Product Manager, Payments' }).check();
+  await page.getByRole('button', { name: 'Save jobs' }).click();
+  const preview = page.getByRole('dialog', { name: /^Change the jobs of / });
+  await expect(preview.getByText('They will only see: Senior Product Manager, Payments.')).toBeVisible();
+  await preview.getByRole('button', { name: 'Save jobs' }).click();
+  await expect(preview).toBeHidden();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('link', { name: 'Team' }).click();
   await expect(row(page, 'rami@example.com').getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
 });
 
 // AIV-P2-060 Scenario: The active-workspace pointer follows membership. Lina's active workspace was Gulf Talent Partners
 // until she was removed from it (seed.ts), so she lands on her other workspace, Harbour Talent; removed from that too,
 // she has none and gets the no-workspace page, never the 403 page. The mutation-checked proof is workspaces.test.ts.
-test('removing a member asks first, then takes them off the list and out of the workspace', async ({
+// AIV-P2-213: she asked Credalent for help and waits for the answer, so Tariq takes that over first; the other kinds of
+// work, and every refusal, are tests/integration/src/team-person.test.ts.
+test('hand over and remove: her open work goes to him, then she is off the list and out of the workspace', async ({
   page,
   browser,
   baseURL,
@@ -144,16 +220,21 @@ test('removing a member asks first, then takes them off the list and out of the 
     lina.getByRole('article').filter({ hasText: 'Senior Product Manager, Payments' }).filter({ hasText: 'Falcon Pay' }),
   ).toHaveCount(1);
 
+  const requestId = await linaAsksForHelp();
   await openMembers(page);
-  const dialog = await press(page, 'lina@example.com', /^Remove /, page.getByRole('dialog', { name: /^Remove .+\?$/ }));
-  await expect(
-    dialog.getByText(
-      'They lose access to this workspace from the next page they open. Their job access is removed too.',
-    ),
-  ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Remove member' }).click();
-  await expect(dialog).toBeHidden();
+  await openPerson(page, 'lina@example.com');
+  await page.getByRole('button', { name: 'Remove from team' }).click();
+  const preview = page.getByRole('dialog', { name: /^Remove .+ from the team\?$/ });
+  await expect(preview.getByText('What they did stays in the history with their name.')).toBeVisible();
+  await expect(preview.getByRole('button', { name: 'Hand over and remove' })).toBeDisabled();
+  await choose(preview.getByLabel('Give 1 support request to'), { label: 'tariq.agency' });
+  await preview.getByRole('button', { name: 'Hand over and remove' }).click();
+  await expect(page).toHaveURL(/\/app\/settings\/members$/);
   await expect(memberRow(page, 'lina@example.com')).toHaveCount(0);
+  expect(await handedOver(requestId)).toEqual({
+    asker: 'tariq.agency@example.com',
+    actions: ['support.request_handed_over', 'member.removed'],
+  });
 
   await lina.goto('/app/jobs');
   await expect(lina.getByRole('heading', { level: 1, name: 'Create workspace' })).toBeVisible();

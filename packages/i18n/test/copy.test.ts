@@ -40,11 +40,8 @@ const MEMBER_ROLE_KEYS = new Set([
   'members.table.role',
   // AIV-P5-083: a member’s role, in support’s read of the setup.
   'ops.supportSetup.columns.role',
-  'members.actions.roleFor',
-  'members.actions.changeRole',
-  // The member's icon button and dialog for changing their role (AIV-P1-381).
-  'members.actions.changeRoleFor',
-  'members.roleDialog.title',
+  // One person's page: the heading of their role choices (AIV-P2-212).
+  'members.person.role',
   // Settings > Members and roles and its "What each role can do" (AIV-P1-108).
   'settings.nav.members',
   'members.section.title',

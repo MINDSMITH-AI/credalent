@@ -19,11 +19,8 @@ import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getEmailPreview, getNotifications, outboundOn, senderFor } from '@/server/notifications';
-import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
-import { getAudit } from '@/server/operator';
-import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import type { RenderedEmail } from '@/features/decision-pack/domain/emailPreview.ts';
 import { inviteQuery } from '../domain/accept.ts';
@@ -41,6 +38,7 @@ import {
   type InviteLink,
   type ManageState,
 } from '../domain/members.ts';
+import { endConnections } from './endConnections.ts';
 import { teamEmails } from './loadAddPeople.ts';
 
 // Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
@@ -96,32 +94,6 @@ async function queueInvitationEmail(ctx: WorkspaceContext, invitation: Invitatio
       },
     },
   );
-}
-
-/**
- * Removes the member in one transaction (AIV-P2-060): the jobs they own first lose their hiring owner ("Hiring owner:
- * not assigned", their recruiters and admins approve its rubric, ADR-014), so no rubric email goes to them; their
- * ChatGPT and Claude connections are revoked, each audited (AIV-P1-225); the removal's audit entry is the last write.
- */
-async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void> {
-  await getWorkspaces().authorize(ctx, 'member.invite');
-  for (const job of await getJobs().listJobs(ctx))
-    if (job.hiringOwnerUserId === userId) await getJobs().changeHiringOwner(ctx, job.id, null);
-  // Revoked before removeMember checks membership: its refusal (not a member, the owner) rolls the revocation back
-  // with it, so no admin can cut a non-member's grants (tests/integration/src/oauth.test.ts).
-  // A grant is the person's, not the workspace's, so it goes even when they belong to another workspace: they connect
-  // again from there. Their other workspaces cannot be read inside this one's transaction (ADR-005 point 4).
-  const as = { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } } as const;
-  for (const grantId of await getOAuth().revokeGrantsOf(userId, ctx))
-    await getAudit().record(as, {
-      action: 'connector.grant_revoked',
-      subject: { type: 'member', id: userId },
-      note: 'membership_ended',
-      after: { grantId },
-    });
-  // Their own Microsoft Teams connection to this workspace goes too (AIV-P1-198).
-  await getTeams().endTeamsConnection(ctx, userId, 'membership_ended');
-  await getWorkspaces().removeMember(ctx, userId);
 }
 
 /**
@@ -220,8 +192,8 @@ export async function copyInviteLinkAgain(input: CopyAgainInput): Promise<Invite
 }
 
 /**
- * A change to one row of the members list, as an admin of the active workspace: change a member's role or jobs, remove
- * them, take an invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
+ * A change to one person or invitation, as an admin of the active workspace: change a member's role or jobs, take an
+ * invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
  * audited in the module; anyone else gets the 403 page.
  */
 export async function manageMember(previous: ManageState, form: FormData): Promise<ManageState> {
@@ -233,6 +205,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   try {
     const workspaces = getWorkspaces();
     result = await inActiveWorkspace(async (ctx) => {
+      // SAFETY: nobody changes themselves (AIV-P2-212): the 403 page, before any other answer; the module refuses it too.
+      if ('userId' in input && input.userId === ctx.userId) throw new WorkspaceError('forbidden');
       if (input.intent === 'role') {
         await workspaces.authorize(ctx, 'member.invite');
         return { workspaceId: ctx.workspaceId, actorUserId: ctx.userId };
@@ -240,8 +214,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
       if (input.intent === 'jobs') {
         await assertOwnJobs(ctx, input.jobIds);
         await workspaces.changeJobAccess(ctx, input.userId, input);
-      } else if (input.intent === 'remove') await removeMember(ctx, input.userId);
-      else if (input.intent === 'reissue') {
+      } else if (input.intent === 'reissue') {
         const lock = await reissueLock(ctx, input.invitationId);
         if (lock) return lock;
         // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, before the
@@ -264,8 +237,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changeRole opens its own transaction (it locks the members and re-checks the admin), so it runs after the
     // authorised context has closed, never holding a second connection inside it.
     // shortcut: a suspension landing between the two is not re-checked; give changeRole a ctx form when it next changes.
-    // shortcut: nor is the Teams connection's end in changeRole's transaction: should it fail, the admin sees "failed", and
-    // changing the role again ends it.
+    // shortcut: nor is their connections' end in changeRole's transaction: should it fail, the admin sees "failed", and
+    // changing the role again ends them.
     if (result?.value && 'actorUserId' in result.value && input.intent === 'role') {
       const { userId, role } = input;
       // AIV-P2-207: a hiring owner or interviewer who becomes an admin or recruiter takes a place, claimed in the
@@ -274,18 +247,21 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
         const lock = await placeLock(ctx, role);
         if (lock) throw new PlacesFull(lock);
       });
-      // Who no longer schedules interviews keeps no Microsoft Teams access here (AIV-P1-198), only once the change stands.
+      // A hiring owner or interviewer connects no assistant (ADR-029 point 9) and schedules nothing in Microsoft Teams
+      // (AIV-P1-198): both end, only once the change stands.
       if (JOB_SCOPED_ROLES.includes(role))
-        await inActiveWorkspace((ctx) => getTeams().endTeamsConnection(ctx, userId, 'role_changed'));
+        await inActiveWorkspace((ctx) => endConnections(ctx, userId, 'role_changed'));
     }
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof PlacesFull) return { ...error.lock, done: previous.done, link: null };
-    if (error instanceof WorkspaceError && (error.code === 'last_admin' || error.code === 'undo_open'))
-      return { error: error.code === 'last_admin' ? 'lastAdmin' : 'undoOpen', done: previous.done, link: null };
-    // The owner's role and membership never change here (ADR-029 point 10): the 403 page, as for any refusal.
-    if (error instanceof WorkspaceError && error.code === 'forbidden') redirect(NO_ACCESS);
+    if (error instanceof WorkspaceError && error.code === 'undo_open')
+      return { error: 'undoOpen', done: previous.done, link: null };
+    // The owner's role never changes here (ADR-029 point 10), nor one's own, nor that of someone who is not in this
+    // workspace: the 403 page, as for any refusal.
+    if (error instanceof WorkspaceError && (error.code === 'forbidden' || error.code === 'not_found'))
+      redirect(NO_ACCESS);
     logFailure('members-manage', error);
     return failed;
   }

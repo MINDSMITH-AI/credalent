@@ -22,6 +22,8 @@ export type AuditStore = {
   /** With `personNote`, the note is stored in `audit.note` under that id and person, and the entry references it. */
   insert(entry: AuditEntry, personNote?: { id: string; personId: string }): Promise<void>;
   listFor(workspaceId: string, subject: Subject): Promise<AuditEntry[]>;
+  /** What this user did, newest first. */
+  listByActor(workspaceId: string, userId: string, limit: number): Promise<AuditEntry[]>;
   /** The job's trail (`JOB_TRAIL_ACTIONS`), oldest first. */
   listForJob(workspaceId: string, job: { jobId: string; resultIds: readonly string[] }): Promise<JobTrailEntry[]>;
   /** Entries about the workspace itself written by an operator, oldest first. */
@@ -80,6 +82,10 @@ export function auditUseCases({
     listFor(workspaceId: string, subject: Subject, within?: { tx: Tx }): Promise<AuditEntry[]> {
       if (within) return storeFor(within.tx).listFor(workspaceId, subject);
       return inWorkspace(workspaceId, (store) => store.listFor(workspaceId, subject));
+    },
+
+    listByActor(workspaceId: string, userId: string, limit: number, within: { tx: Tx }): Promise<AuditEntry[]> {
+      return storeFor(within.tx).listByActor(workspaceId, userId, limit);
     },
 
     listForJob(

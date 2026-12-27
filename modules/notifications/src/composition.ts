@@ -19,7 +19,9 @@ import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle
 import {
   cancelScheduled,
   queueEmail,
+  handOverRequestEmail,
   queueReminder,
+  type ReminderPorts,
   renderOnly,
   renderText,
   sendQueued,
@@ -313,6 +315,17 @@ const publishNotDelivered = (now: () => Date) => (tx: Tx, row: NotDeliveredRow, 
     occurredAt: now(),
   });
 
+/** The latest `template` email an action queued, in the workspace. */
+const findRequestEmail: ReminderPorts['findRequestEmail'] = async (tx, workspaceId, causedBy, template) =>
+  (
+    await tx
+      .select()
+      .from(message)
+      .where(and(eq(message.workspaceId, workspaceId), eq(message.causedBy, causedBy), eq(message.template, template)))
+      .orderBy(desc(message.createdAt))
+      .limit(1)
+  )[0] as MessageRow | undefined;
+
 /**
  * Where emails are queued (the web app, within a confirmed action's transaction). `encryptionKey` is the Key Vault
  * secret notifications-encryption-key (base64, 32 bytes); `origin` the web app's public URL; `synthetic` adds the
@@ -435,6 +448,17 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    handOverRequestEmail: (ctx, input) =>
+      handOverRequestEmail(
+        {
+          ...queuePorts,
+          findRequestEmail,
+          open: (sealed) => sealer.open<SealedEmail>(sealed),
+          reseal: async (tx, id, sealed) => void (await tx.update(message).set({ sealed }).where(eq(message.id, id))),
+        },
+        ctx,
+        input,
+      ),
     async queueMemberEmail(
       ctx: { tx: Tx; workspaceId: string },
       userId: string,
@@ -538,21 +562,7 @@ export function createReminderQueue(config: {
       }
       const queued = await queueReminder(
         {
-          findRequestEmail: async (tx, workspaceId, causedBy, template) =>
-            (
-              await tx
-                .select()
-                .from(message)
-                .where(
-                  and(
-                    eq(message.workspaceId, workspaceId),
-                    eq(message.causedBy, causedBy),
-                    eq(message.template, template),
-                  ),
-                )
-                .orderBy(desc(message.createdAt))
-                .limit(1)
-            )[0] as MessageRow | undefined,
+          findRequestEmail,
           open: (sealed) => sealer.open<SealedEmail>(sealed),
           seal: (value) => sealer.seal(value),
           insert,

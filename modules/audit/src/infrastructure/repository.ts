@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { and, asc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, inArray, or, sql } from 'drizzle-orm';
 import type { AuditStore } from '../application/audit.ts';
 import {
   JOB_TRAIL_ACTIONS,
@@ -75,6 +75,18 @@ export function auditStore(tx: Tx): AuditStore {
           ),
         )
         .orderBy(asc(entry.occurredAt), asc(entry.seq));
+      return rows.map(toEntry);
+    },
+    // shortcut: reads through the workspace's whole log; add an index on (workspace_id, actor_id, occurred_at) if the
+    // person's page gets slow.
+    async listByActor(workspaceId, userId, limit) {
+      const rows = await tx
+        .select({ ...getTableColumns(entry), ...withNote })
+        .from(entry)
+        .leftJoin(note, and(eq(note.workspaceId, entry.workspaceId), eq(note.id, entry.noteId)))
+        .where(and(eq(entry.workspaceId, workspaceId), eq(entry.actorType, 'user'), eq(entry.actorId, userId)))
+        .orderBy(desc(entry.occurredAt), desc(entry.seq))
+        .limit(limit);
       return rows.map(toEntry);
     },
     // shortcut: reads through the workspace's whole log; add an index on after->>'jobId' if an export gets slow.

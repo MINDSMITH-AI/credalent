@@ -11,6 +11,7 @@ export type ValueCode =
   | 'interviewer'
   | 'active'
   | 'invited'
+  | 'paused'
   | 'removed'
   | 'agency'
   | 'in_house'

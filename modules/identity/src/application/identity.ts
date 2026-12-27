@@ -106,8 +106,9 @@ export function identityUseCases<Tx>({ inTransaction, storeFor, newId, issuers, 
       return inTransaction((store) => store.findByEmails(emails.map(normalizeEmail)));
     },
 
-    revokeSessions(userId: string): Promise<void> {
-      return inTransaction((store) => store.setSessionsValidAfter(userId, now()));
+    revokeSessions(userId: string, within?: { tx: Tx }): Promise<void> {
+      const revoke = (store: IdentityStore) => store.setSessionsValidAfter(userId, now());
+      return within ? revoke(storeFor(within.tx)) : inTransaction(revoke);
     },
 
     sessionsValidAfter(userId: string): Promise<Date | null> {
