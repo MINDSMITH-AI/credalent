@@ -18,7 +18,9 @@ import {
 import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
+  prepareEmail,
   queueEmail,
+  queuePrepared,
   handOverRequestEmail,
   queueReminder,
   type ReminderPorts,
@@ -448,6 +450,7 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    prepareEmail: (ctx, input) => prepareEmail({ ...queuePorts, seal: (value) => sealer.seal(value) }, ctx, input),
     handOverRequestEmail: (ctx, input) =>
       handOverRequestEmail(
         {
@@ -585,6 +588,16 @@ export function createReminderQueue(config: {
       return queued;
     },
   };
+}
+
+/** The worker's copies of an email the web app prepared (AIV-P2-211): one per recipient, with their own link. */
+export function createPreparedQueue(config: { encryptionKey: string; now?: () => Date }) {
+  const sealer = createSealer(config.encryptionKey);
+  const ports = { ...sealer, insert, publishQueued, newId: uuidv7, now: config.now ?? (() => new Date()) };
+  return (
+    ctx: { tx: Tx; workspaceId: string },
+    input: { sealed: string; to: string; causedBy: string; token: string },
+  ) => queuePrepared(ports, ctx, input);
 }
 
 /** A "needs you" row older than this is not emailed (a member who turned email on again, a long outage). */

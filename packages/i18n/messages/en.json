@@ -7620,7 +7620,8 @@
       "retry": "Try again",
       "open": "Open",
       "openPerson": "Open {person}",
-      "paused": "Paused"
+      "paused": "Paused",
+      "addMany": "Add many at once"
     },
     "rolesPage": {
       "title": "Roles",
@@ -7672,7 +7673,7 @@
       "lead": "They get an email from you, with your logo. The link works for {days, plural, one {# day} other {# days}}.",
       "leadLink": "No email is sent here: you get a link for each person to send yourself. The link works for {days, plural, one {# day} other {# days}}.",
       "email": "Work email",
-      "emailHelp": "Several people? Put a comma between them.",
+      "emailHelp": "Several people? Put a comma between them, or <link>add many at once</link>.",
       "problems": {
         "incomplete": "{address}: The email is not complete",
         "onTeam": "{address}: Already in your team",
@@ -8127,6 +8128,127 @@
           "target_removed": "Took work out of a group"
         }
       }
+    },
+    "import": {
+      "title": "Add many at once",
+      "crumb": "Add many",
+      "lead": "For a new office or a whole team. Bring your list, check it, send.",
+      "emptyList": "Get the empty list",
+      "steps": {
+        "bring": "Bring the list",
+        "check": "Check",
+        "send": "Send",
+        "done": "done"
+      },
+      "choose": "Choose a file",
+      "drop": "Drop your list here, or",
+      "hint": "CSV or Excel (.xlsx), up to 500 people and 2 MB. The first row names the columns: Name, Email, Role and Group.",
+      "another": "Another file",
+      "found": "{count, plural, one {# person found} other {# people found}}",
+      "readyCount": "<n>{count}</n> ready",
+      "lookCount": "<n>{count}</n> to look at",
+      "people": "People in the list",
+      "show": "Show",
+      "filters": {
+        "all": "All",
+        "look": "To look at"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "group": "Group",
+        "check": "Check",
+        "fix": "What to do"
+      },
+      "none": "–",
+      "ready": "Ready",
+      "waiting": "Waiting to be sent",
+      "emptyLook": "Nothing to look at. Everyone here is ready.",
+      "problems": {
+        "email": "The email is not complete",
+        "member": "Already in your team",
+        "invited": "Already invited",
+        "twice": "Twice in the list",
+        "no_role": "No role in the list",
+        "unknown_role": "No such role",
+        "needs_job": "Needs a job, add them one by one",
+        "group": "No such group"
+      },
+      "notSent": {
+        "check": "Not sent: something changed",
+        "places": "Not sent: no place left",
+        "sender": "Not sent: the sender can no longer add people",
+        "paused": "Not sent: the workspace was paused",
+        "failed": "Not sent: it did not go through"
+      },
+      "fix": {
+        "correct": "Correct it",
+        "leaveOut": "Leave out",
+        "makeRecruiter": "Make recruiter",
+        "chooseRole": "Choose a role",
+        "leaveGroup": "Leave the group out"
+      },
+      "fixFor": {
+        "correct": "Correct it: {person}",
+        "leaveOut": "Leave out: {person}",
+        "makeRecruiter": "Make recruiter: {person}",
+        "chooseRole": "Choose a role: {person}",
+        "leaveGroup": "Leave the group out: {person}"
+      },
+      "emailLabel": "Work email",
+      "roleMissing": "Choose a role",
+      "said": {
+        "leftOut": "{person} was left out of the list.",
+        "corrected": "{person} was corrected."
+      },
+      "places": {
+        "title": "Places",
+        "have": "You have",
+        "used": "In use",
+        "need": "This list needs",
+        "short": "{count, plural, one {# place short.} other {# places short.}}",
+        "ask": "{count, plural, one {Ask for # more place} other {Ask for # more places}}",
+        "asked": "Asked.",
+        "kept": "We keep this list for you.",
+        "some": "Or start with some",
+        "someHint": "{count, plural, one {Invite the first one now} other {Invite the first # now}}, the rest when the places are there.",
+        "sendFirst": "{count, plural, one {Send the first one} other {Send the first #}}"
+      },
+      "preview": {
+        "title": "Preview: add {count, plural, one {# person} other {# people}}",
+        "roles": "People by role",
+        "role": "{count, plural, one {# person} other {# people}} as {role}"
+      },
+      "sending": "{done} of {total} people invited so far",
+      "sendingHint": "You can leave this page. The rest are sent without you.",
+      "progress": "People invited",
+      "invited": "{count, plural, one {# person invited.} other {# people invited.}}",
+      "made": "{count, plural, one {# invitation link made.} other {# invitation links made.}}",
+      "leftLead": "{count, plural, one {# person was not invited.} other {# people were not invited.}}",
+      "left": "The list says why. They stay here for 30 days.",
+      "links": "Links to send yourself",
+      "copyFor": "Copy the link for {person}",
+      "errors": {
+        "tooLarge": "This file is too large. A list has up to 500 people and 2 MB. Nothing was kept.",
+        "unsupported": "We cannot read this file. Save it as CSV or Excel (.xlsx) and try again. Nothing was kept.",
+        "noEmail": "This file has no Email column. Name it Email in the first row and try again. Nothing was kept.",
+        "empty": "This file has no people in it. Nothing was kept.",
+        "changed": "The list has changed. Look at it again. Nobody was invited.",
+        "sending": "The list is being sent. Wait until it is done.",
+        "places": "There are not enough places any more. Nobody was invited.",
+        "failed": "That did not go through. Try again.",
+        "lost": "We did not hear back, so some people may be invited already. Look at the list before you send again. For a link you did not copy, use “Make a new link” in Team.",
+        "stopped": "Not every link was made. Copy the ones here now. The people left can be sent again after 30 minutes."
+      },
+      "request": {
+        "title": "{places, plural, one {# more place for our team} other {# more places for our team}}",
+        "text": "We are adding a list of new people and need {places, plural, one {# more place} other {# more places}}. Workspace: {workspaceId}"
+      },
+      "replaces": "It takes the place of this list.",
+      "row": "row {position}",
+      "makingLinks": "{done} of {total} invitation links made so far",
+      "makingLinksHint": "If this stops, the people left can be sent again after 30 minutes. For a link you did not copy, use “Make a new link” in Team."
     }
   },
   "join": {

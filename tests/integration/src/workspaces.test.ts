@@ -93,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(33);
+    expect(await applied()).toBe(34);
     dbMigrate();
-    expect(await applied()).toBe(33);
+    expect(await applied()).toBe(34);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -114,13 +114,20 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'directory', owner: 'aivera_migrator', rls: false, forced: false },
       // The workspace's one hand-over request (AIV-P2-206).
       { name: 'hand_over', owner: 'aivera_migrator', rls: true, forced: true },
+      // The module's handled messages (AIV-P2-211).
+      { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'invitation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_grant', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'member', owner: 'aivera_migrator', rls: true, forced: true },
+      // The module's events (AIV-P2-211).
+      { name: 'outbox', owner: 'aivera_migrator', rls: true, forced: true },
       // A recruiter's choice for one job (AIV-P2-215).
       { name: 'recruiter_job', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'settings', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'support_access', owner: 'aivera_migrator', rls: true, forced: true },
+      // The list of new people being checked, and its rows (AIV-P2-210).
+      { name: 'team_import', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'team_import_row', owner: 'aivera_migrator', rls: true, forced: true },
       // Groups of people, clients and jobs (AIV-P2-214).
       { name: 'work_group', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'work_group_client', owner: 'aivera_migrator', rls: true, forced: true },
@@ -327,6 +334,10 @@ describe('Scenario: The application role cannot switch RLS off', () => {
     'work_group_client',
     'work_group_job',
     'recruiter_job',
+    'team_import',
+    'team_import_row',
+    'inbox',
+    'outbox',
   ])('aivera_app running DISABLE ROW LEVEL SECURITY on %s gets a permission error', async (table) => {
     await expect(
       app.execute(sql`alter table ${sql.identifier('workspaces')}.${sql.identifier(table)} disable row level security`),

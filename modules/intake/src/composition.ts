@@ -60,6 +60,8 @@ import { readSheetCells } from './infrastructure/sheetFile.ts';
 import { withdrawable, type Application } from './domain/application.ts';
 import { inbox, outbox } from './infrastructure/schema.ts';
 
+/** A CSV or Excel file as text cells, for a list that is no import of candidates (AIV-P2-210). */
+export { readSheetCells } from './infrastructure/sheetFile.ts';
 export { intakeErasure as personErasure, personFileIds } from './infrastructure/erasure.ts';
 
 const publishReleased = (tx: Tx, application: Application, at: Date) =>

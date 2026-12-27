@@ -30,6 +30,7 @@ import {
   recruiterJob,
   settings,
   supportAccess,
+  teamImport,
   workGroup,
   workspace,
 } from './schema.ts';
@@ -184,6 +185,8 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(recruiterJob).where(eq(recruiterJob.workspaceId, workspaceId));
       await tx.delete(workGroup).where(eq(workGroup.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
+      // Its rows go with it (cascade).
+      await tx.delete(teamImport).where(eq(teamImport.workspaceId, workspaceId));
       await tx.delete(client).where(eq(client.workspaceId, workspaceId));
       await tx.delete(member).where(inWorkspace(workspaceId));
       await tx.delete(activeWorkspace).where(eq(activeWorkspace.workspaceId, workspaceId));
