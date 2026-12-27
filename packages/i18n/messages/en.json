@@ -4023,7 +4023,6 @@
     },
     "moderation": {
       "title": "Moderation",
-      "description": "Job listings, portfolio addresses and reported content waiting for a person to decide. Nothing is removed automatically.",
       "filter": "Filter the queue",
       "tabs": {
         "all": "All",
@@ -4214,7 +4213,6 @@
     },
     "plans": {
       "title": "Plans and pricing",
-      "description": "What workspaces and candidates can buy. A price change applies to new subscriptions only, and existing customers get 30 days’ notice.",
       "create": "Create plan",
       "loading": "Loading plans…",
       "error": "We could not load the plans. Try again.",

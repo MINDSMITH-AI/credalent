@@ -31,7 +31,7 @@ export function PageHeader({ breadcrumb, title, description, actions, as = 'h1',
         <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:basis-80">
           {/* In the operator console (`PageContainer compact`) the page's title is the section size (AIV-P1-763). */}
           <Title
-            className={`wrap-anywhere font-display ${step ? 'text-section' : 'text-title in-data-compact:text-section'}`}
+            className={`wrap-anywhere font-display ${step ? 'text-section' : 'text-title in-data-compact:text-section in-data-compact:tracking-normal'}`}
           >
             {title}
           </Title>

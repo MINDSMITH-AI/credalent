@@ -145,7 +145,6 @@ export function PlansList({
           />
         }
         title={t('title')}
-        description={t('description')}
         actions={create}
       />
       <div className="flex flex-col gap-4">

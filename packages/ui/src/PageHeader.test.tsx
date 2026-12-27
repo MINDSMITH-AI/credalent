@@ -33,7 +33,7 @@ describe('PageHeader', () => {
 it('in a compact page the H1 is the section size and the header buttons are 36 px with a mouse', () => {
   render(<PageHeader title="Skills" actions={<button type="button">Version history</button>} />);
   expect(screen.getByRole('heading', { level: 1, name: 'Skills' }).className.split(' ')).toEqual(
-    expect.arrayContaining(['text-title', 'in-data-compact:text-section']),
+    expect.arrayContaining(['text-title', 'in-data-compact:text-section', 'in-data-compact:tracking-normal']),
   );
   expect(screen.getByRole('button').parentElement?.hasAttribute('data-page-actions')).toBe(true);
   const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
