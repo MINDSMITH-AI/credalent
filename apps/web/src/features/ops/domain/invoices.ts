@@ -10,6 +10,7 @@ import {
   MAX_QUANTITY,
   MAX_UNIT_MINOR,
   PRINTABLE,
+  printed,
   SubscriptionError,
   type BillingDetails,
   type FinanceSettings,
@@ -24,7 +25,7 @@ import { z } from 'zod';
 import { aedText, filsOf } from '../../ops-business/domain/monthForm.ts';
 
 export { aedText, billingDetailsSchema, filsOf, financeSettingsSchema, INVOICE_TERMS, InvoiceError, MAX_LINE_NAME };
-export { dueOn, PRINTABLE, SubscriptionError };
+export { dueOn, PRINTABLE, printed, SubscriptionError };
 export type { BillingDetails, FinanceSettings, InvoiceDocument, InvoiceTerms };
 
 export const INVOICES_PAGE = '/ops/billing/invoices';
@@ -153,16 +154,17 @@ export type InvoiceResult<T = void> = { ok: true; value: T } | { ok: false; erro
 export type LineDraft = { key: string; name: string; quantity: string; unit: string };
 const wholeOf = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(text.trim()) : null);
 /** A typed line's amounts, or null while it is not one yet. The server checks it again. */
-export function lineOf({ name, quantity, unit }: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
+export function lineOf({ name: typed, quantity, unit }: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
+  const name = printed(typed);
   const count = wholeOf(quantity);
   const unitMinor = filsOf(unit);
-  return name.trim() &&
-    PRINTABLE.test(name.normalize('NFC')) &&
+  return name &&
+    PRINTABLE.test(name) &&
     count &&
     count <= MAX_QUANTITY &&
     unitMinor !== null &&
     unitMinor <= MAX_UNIT_MINOR
-    ? { name: name.trim(), quantity: count, unitMinor }
+    ? { name, quantity: count, unitMinor }
     : null;
 }
 

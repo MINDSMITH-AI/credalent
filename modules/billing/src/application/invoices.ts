@@ -3,6 +3,7 @@ import type { Tx } from '@credalent/db/client';
 import {
   billingDetailsSchema,
   financeSettingsSchema,
+  PRINTABLE,
   type BillingDetails,
   type FinanceSettings,
   type IssuedAs,
@@ -369,6 +370,8 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       const details = billingDetailsSchema.parse(input.details);
       const note = checkReason(input.reason);
       await inWorkspace(input.workspaceId, async (store) => {
+        // Never between a send's check of the details and its email.
+        await store.lock();
         await store.saveDetails(details, now());
         await store.recordPlatform({
           actorId: input.operatorId,
@@ -456,6 +459,8 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         if ((await store.byRequestKey(input.requestKey))?.id === input.id) return;
         const stored = await changeable(store, input);
         if (stored.lines.length === 0 || stored.totalMinor === 0) throw new InvoiceError('no_lines');
+        // A plan's or add-on's name is not typed here, and what is sent can never be changed.
+        if (!stored.lines.every((line) => PRINTABLE.test(line.name ?? ''))) throw new InvoiceError('name_unprintable');
         const seller = await store.settings();
         if (!seller) throw new InvoiceError('settings_missing');
         const buyer = await store.details();

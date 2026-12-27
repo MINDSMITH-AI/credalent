@@ -58,6 +58,11 @@ describe('a typed line', () => {
       { name: ' Workshop ', quantity: '2', unit: '500.50' },
       { name: 'Workshop', quantity: 2, unitMinor: 50_050 },
     ],
+    // Pasted from a document: a right-to-left mark, a tab and an accent in two parts.
+    [
+      { name: '\u200fCafe\u0301\tday', quantity: '1', unit: '5' },
+      { name: 'Café day', quantity: 1, unitMinor: 500 },
+    ],
     [{ name: '', quantity: '1', unit: '5' }, null],
     [{ name: 'ورشة عمل', quantity: '1', unit: '5' }, null],
     [{ name: 'Workshop', quantity: '1.5', unit: '5' }, null],
@@ -97,7 +102,9 @@ describe('the billing forms', () => {
       ok: false,
       errors: { legalName: 'letters' },
     });
-    expect(checkBilling('settings', { ...settings, legalName: 'Société Exemple – “Łódź”' }, reason)).toMatchObject({
+    expect(
+      checkBilling('settings', { ...settings, legalName: '\u200fSociété Exemple – “Łódź”' }, reason),
+    ).toMatchObject({
       ok: true,
     });
   });

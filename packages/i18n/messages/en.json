@@ -2416,7 +2416,7 @@
         "addLine": "Add a line",
         "removeLine": "Remove {name}",
         "lineN": "line {n}",
-        "lineError": "Enter a description in Latin letters, a whole quantity from 1 and a price such as 500 or 500.50.",
+        "lineError": "Enter a description the PDF can print (no Arabic letters yet), a whole quantity from 1 and a price such as 500 or 500.50.",
         "period": "Supply period",
         "from": "From",
         "to": "To",
@@ -2512,7 +2512,8 @@
         "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
         "vat_missing": "There is no VAT rate for the UAE. Add it first.",
         "other": "That did not go through. Try again.",
-        "undo_open": "This can still be undone. Undo the send, or wait 30 seconds."
+        "undo_open": "This can still be undone. Undo the send, or wait 30 seconds.",
+        "name_unprintable": "A plan or add-on on this invoice has a character the PDF cannot print, such as an Arabic letter. Rename it, or bill this month with a line you add."
       },
       "settings": {
         "title": "Finance settings",
@@ -2557,7 +2558,7 @@
         "email": "Enter an email address.",
         "tooLong": "This is too long.",
         "reason": "Enter at least 10 characters.",
-        "letters": "Use Latin letters only: the PDF cannot print the others yet."
+        "letters": "This has a character the PDF cannot print, such as an Arabic letter."
       },
       "paper": {
         "taxInvoice": "Tax invoice",

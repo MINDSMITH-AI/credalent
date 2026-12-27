@@ -5,6 +5,7 @@ import {
   DETAILS_FIELDS,
   financeSettingsSchema,
   PRINTABLE,
+  printed,
   SETTINGS_FIELDS,
   type BillingDetails,
   type FinanceSettings,
@@ -29,7 +30,7 @@ const errorOf = (field: BillingField, text: string): FieldError => {
   if (text.trim() === '') return 'required';
   if (field === 'trn' || field === 'iban') return field;
   if (field === 'billingEmail' || field === 'contactEmail') return 'email';
-  return PRINTABLE.test(text.normalize('NFC')) ? 'tooLong' : 'letters';
+  return PRINTABLE.test(printed(text)) ? 'tooLong' : 'letters';
 };
 
 type Checked =

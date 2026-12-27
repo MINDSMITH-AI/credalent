@@ -438,6 +438,18 @@ describe('Send, undo, remind and paid (AIV-P5-051)', () => {
     expect(await code(invoices.remind({ ...old, requestKey: key() }))).toBe('changed');
   });
 
+  // SAFETY: mutation check: the PRINTABLE check removed from send -> this test failed
+  it('a plan whose name the PDF cannot print is refused before a number is used', async () => {
+    const demo = await customer({ startsOn: '2026-12-01' });
+    const id = await invoices.start({ operatorId: PIA, workspaceId: demo });
+    await admin.execute(sql`alter table billing.invoice_line disable trigger invoice_line_draft_only`);
+    await admin.execute(sql`update billing.invoice_line set name = 'فريق' where invoice_id = ${id}`);
+    await admin.execute(sql`alter table billing.invoice_line enable trigger invoice_line_draft_only`);
+    const before = await lastNumber();
+    expect(await code(send(demo, id))).toBe('name_unprintable');
+    expect(await lastNumber()).toBe(before);
+  });
+
   it('a hand-made draft whose send was undone is opened again, so its number is used', async () => {
     const gulf = await customer();
     const id = await draft(gulf);

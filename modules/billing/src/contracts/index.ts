@@ -315,6 +315,7 @@ export {
   type BillingDetails,
   type FinanceSettings,
   PRINTABLE,
+  printed,
 } from '../domain/billingDetails.ts';
 export {
   INVOICE_STATUSES,

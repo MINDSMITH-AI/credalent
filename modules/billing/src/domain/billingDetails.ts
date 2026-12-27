@@ -16,7 +16,15 @@ const ibanChecks = (iban: string): boolean => {
 export const PRINTABLE =
   /^[\n\r\u0020-\u007e\u00a0-\u00ac\u00ae-\u0148\u014a-\u01c3\u01c5-\u024f\u2010-\u2026\u20ac]*$/;
 
-const line = (max: number) => z.string().trim().normalize('NFC').min(1).max(max).regex(PRINTABLE);
+/** Typed or pasted text as it is printed: no invisible marks (Word and Arabic documents carry them), a tab as a space. */
+export const printed = (text: string) =>
+  text
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\t/g, ' ')
+    .normalize('NFC')
+    .trim();
+
+const line = (max: number) => z.string().transform(printed).pipe(z.string().min(1).max(max).regex(PRINTABLE));
 /** A UAE tax registration number: 15 digits, typed with or without spaces. */
 const trn = z
   .string()

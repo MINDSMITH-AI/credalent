@@ -96,6 +96,20 @@ describe('a draft', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: the save's version taken from the newest invoice -> this test failed
+  it('a second press never overwrites what someone else saved meanwhile', async () => {
+    call.mockResolvedValue({ ok: false, error: 'changed' });
+    const { rerender } = render(page(draft()));
+    await user.click(button('Add a line'));
+    await user.type(screen.getByLabelText('Description'), 'Workshop');
+    await user.type(screen.getByLabelText('Unit price (AED, before VAT)'), '500');
+    await user.click(button('Save'));
+    rerender(page(draft({ version: '2026-12-11T08:05:00.000Z' })));
+    await user.click(button('Save'));
+    expect(call).toHaveBeenCalledTimes(2);
+    expect(call.mock.calls[1]?.[1]).toMatchObject({ version: '2026-12-11T08:00:00.000Z' });
+  });
+
   it('is sent after a preview naming the contact and the due day; a second press sends nothing more', async () => {
     const { promise, resolve } = Promise.withResolvers();
     call.mockReturnValue(promise);

@@ -48,6 +48,9 @@ export function useInvoiceEditorController(invoice: InvoiceDocument, today: stri
   const [saving, run] = usePending();
   const added = useRef(0);
   const dirty = !same(draft, stored);
+  // The version the typing started from: after someone else's save, a second press must not overwrite it.
+  const [version, setVersion] = useState(invoice.version);
+  if (!dirty && version !== invoice.version) setVersion(invoice.version);
   const change = (next: Partial<InvoiceDraft>) => {
     setDraft((now) => ({ ...now, ...next }));
     setRefusal(null);
@@ -106,7 +109,7 @@ export function useInvoiceEditorController(invoice: InvoiceDocument, today: stri
         const result = await saveInvoiceDraft({
           workspaceId: invoice.workspaceId,
           id: invoice.id,
-          version: invoice.version,
+          version,
           lines: ready,
           periodFrom,
           periodTo,
