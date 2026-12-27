@@ -74,7 +74,7 @@ describe('The console shell', () => {
       ['Platform', 'Overview', 'Business'],
       ['Customers', 'Workspaces', 'Approvals'],
       ['Messages', 'Support', 'Notifications'],
-      ['Trust', 'Moderation', 'Deletion requests'],
+      ['Trust', 'Moderation', 'Privacy requests'],
       ['Quality', 'Master data', 'Scoring quality'],
       ['Administration', 'Team', 'Audit log', 'Parked events'],
     ]);
