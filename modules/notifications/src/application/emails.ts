@@ -230,6 +230,60 @@ export async function queueEmail<T extends TemplateName>(
   return { messageId: row.id };
 }
 
+/** An email rendered before its recipients' own links exist (`prepareEmail`): `placeholder` stands where each token goes. */
+type PreparedEmail = { template: TemplateName; placeholder: string; replyTo: Sender } & Rendered;
+
+export type PrepareEmailInput<T extends TemplateName> = {
+  template: T;
+  /** The template's data, with `placeholder` where each recipient's own link token goes. */
+  data: (placeholder: string) => TemplateData[T];
+  sender: Sender;
+};
+
+/**
+ * Renders and seals one email many people get (AIV-P2-211), each with a link token of their own that does not exist
+ * yet: the worker renders no email, so it fills this one in (`queuePrepared`). Nothing is written. Throws EmailError.
+ */
+export async function prepareEmail<T extends TemplateName>(
+  ports: Pick<QueuePorts, 'render' | 'branding' | 'timeZone' | 'newId'> & { seal(value: unknown): string },
+  ctx: { tx: Tx; workspaceId: string },
+  { template, data, sender }: PrepareEmailInput<T>,
+): Promise<string> {
+  // A new id, so no name or word in the email can hold it.
+  const placeholder = ports.newId();
+  const branding = CREDALENT_OWN.has(template) ? undefined : await ports.branding(ctx);
+  const zone = await ports.timeZone(ctx);
+  const rendered = await renderOnly(ports.render, template, data(placeholder), sender, branding, zone);
+  return ports.seal({ template, placeholder, replyTo: sender, ...rendered } satisfies PreparedEmail);
+}
+
+/** Queues one recipient's copy of a prepared email in the caller's transaction, their token filled in. */
+export async function queuePrepared(
+  ports: Pick<QueuePorts, 'seal' | 'hash' | 'insert' | 'publishQueued' | 'newId' | 'now'> & {
+    open<T>(sealed: string): T;
+  },
+  ctx: { tx: Tx; workspaceId: string },
+  input: { sealed: string; to: string; causedBy: string; token: string },
+): Promise<void> {
+  // SAFETY: every email is caused by a person's confirmed action (AGENTS.md 1.5).
+  if (!causedBy.safeParse(input.causedBy).success) throw new EmailError('no_cause');
+  if (!email.safeParse(input.to).success) throw new EmailError('invalid_address');
+  const { template, placeholder, replyTo, subject, html, text } = ports.open<PreparedEmail>(input.sealed);
+  const fill = (body: string) => body.replaceAll(placeholder, () => input.token);
+  const row: MessageRow = {
+    id: ports.newId(),
+    workspaceId: ctx.workspaceId,
+    template,
+    recipientHash: ports.hash(input.to),
+    sealed: ports.seal({ to: input.to, replyTo, subject, html: fill(html), text: fill(text) }),
+    status: 'queued',
+    causedBy: input.causedBy,
+    createdAt: ports.now(),
+  };
+  await ports.insert(ctx.tx, row);
+  await ports.publishQueued(ctx.tx, row);
+}
+
 /** The email each reminder follows, and the template its reminder is logged as. */
 const REMINDED = {
   'evidence-request': 'evidence-request-reminder',

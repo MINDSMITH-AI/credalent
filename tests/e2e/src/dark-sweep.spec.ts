@@ -70,6 +70,7 @@ const routes: Entry[] = [
   at('/app/settings/members', 'recruiter', '/app/settings/members'),
   at('/app/settings/members/roles', 'recruiter', '/app/settings/members/roles'),
   at('/app/settings/members/new', 'recruiter', '/app/settings/members/new'),
+  at('/app/settings/members/import', 'recruiter', '/app/settings/members/import'),
   // Nobody has this id: the 404. A person's page is read in light in invite-members.spec.ts.
   at('/app/settings/members/[userId]', 'recruiter', `/app/settings/members/${NONE}`),
   at('/app/settings/support-access', 'recruiter', '/app/settings/support-access'),

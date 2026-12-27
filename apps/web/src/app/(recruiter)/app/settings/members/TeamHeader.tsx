@@ -14,8 +14,8 @@ type Props = {
 
 /**
  * The header of Team and Roles, and of the list's loading state (AIV-P2-208, R-Team and R-Roles artboards): the
- * way back to Settings, the title and its line, "Add people" and the tabs. Deviations: no "Add many at once"
- * (AIV-P2-210) and no "Groups" tab (AIV-P2-216).
+ * way back to Settings, the title and its line, "Add many at once", "Add people" and the tabs. Deviation:
+ * no "Groups" tab (AIV-P2-216).
  */
 export async function TeamHeader({ current, workspace, manages = false }: Props) {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -39,13 +39,18 @@ export async function TeamHeader({ current, workspace, manages = false }: Props)
             ? t('members.rolesPage.subtitle')
             : workspace !== undefined && t('members.team.subtitle', { workspace })
         }
-        // The People page's one primary button; the page it opens is AIV-P2-209.
+        // "Add people" is the People page's one primary button (AIV-P2-209); a whole list is AIV-P2-210.
         actions={
           manages &&
           current === 'people' && (
-            <Link href={'/app/settings/members/new' as Route} className={buttonClassName('primary')}>
-              {t('members.team.addPeople')}
-            </Link>
+            <>
+              <Link href={'/app/settings/members/import' as Route} className={buttonClassName('secondary')}>
+                {t('members.team.addMany')}
+              </Link>
+              <Link href={'/app/settings/members/new' as Route} className={buttonClassName('primary')}>
+                {t('members.team.addPeople')}
+              </Link>
+            </>
           )
         }
       />

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ListLayout from './(list)/layout.tsx';
 import TeamLayout from './layout.tsx';
+import TeamImportLayout from './import/layout.tsx';
 import PersonLayout from './[userId]/layout.tsx';
 import AddPeopleLayout from './new/layout.tsx';
 
@@ -27,6 +28,7 @@ describe('Scenario: Other roles are refused, above any loading state', () => {
     ['Team and Roles', TeamLayout, 'team.roles'],
     ['the team list', ListLayout, 'member.invite'],
     ['Add people', AddPeopleLayout, 'member.invite'],
+    ['Add many at once', TeamImportLayout, 'member.invite'],
     ['one person', PersonLayout, 'member.invite'],
   ] as const;
 

@@ -604,6 +604,17 @@ async function seed(
       values (${workspaceId}, ${group.id}, ${job.id})`);
     await ctx.tx.execute(sql`insert into workspaces.recruiter_job (workspace_id, user_id, job_id, choice, set_by)
       values (${workspaceId}, ${LINA}, ${job.id}, 'look', ${ctx.userId})`);
+    // A list of new people being sent (workspaces.team_import and .team_import_row, AIV-P2-210), as stored, and the
+    // module's own event and handled message (.outbox and .inbox, AIV-P2-211).
+    await ctx.tx.execute(sql`insert into workspaces.team_import (workspace_id, id, file_name, kept_since)
+      values (${workspaceId}, ${crypto.randomUUID()}, 'list.csv', now())`);
+    await ctx.tx.execute(sql`insert into workspaces.team_import_row (id, workspace_id, position, name, email, role,
+        group_name) values (${crypto.randomUUID()}, ${workspaceId}, 0, 'Hala M', 'hala@example.com', 'Recruiter', '')`);
+    await ctx.tx.execute(sql`insert into workspaces.outbox (id, workspace_id, type, payload, dedupe_key, occurred_at,
+        next_attempt_at) values (${crypto.randomUUID()}, ${workspaceId}, 'TeamInvitationRequested.v1', '{}', 'list',
+        now(), now())`);
+    await ctx.tx.execute(sql`insert into workspaces.inbox (consumer, message_id, workspace_id, handled_at)
+      values ('workspaces.team-invitation', ${crypto.randomUUID()}, ${workspaceId}, now())`);
     // A CV intake channel and an arrival by it (intake.channel_switches and .channel_arrivals, AIV-P2-167), as stored.
     await ctx.tx.execute(sql`insert into intake.channel_switches (workspace_id, job_id, channel, enabled,
         confirmed_by, confirmed_at, wording_key, wording_version)
