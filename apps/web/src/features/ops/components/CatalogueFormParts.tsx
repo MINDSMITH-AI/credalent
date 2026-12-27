@@ -18,7 +18,7 @@ import { LEVELS, type RecordFormView } from '../domain/catalogueForm.ts';
  * - The reason is one plain field under the cards on every editor (the job type mockup draws it in a "Publish changes"
  *   card, the other two as a plain field: one style for all). Publishing needs it, as the mockups mark it.
  * - A published or deprecated entry cannot keep a pending draft beside the live version (every save is live, ADR-013
- *   amendment AIV-P2-136), so its bar offers Cancel and "Publish version" only.
+ *   amendment AIV-P2-136), so its bar offers Cancel and Save only.
  */
 
 /**
@@ -319,7 +319,7 @@ export function RecordForm({
   const error = useFieldError(form);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    void form.onSubmit('publish');
+    void form.onSubmit();
   };
   const { refusal, pending } = form;
   // A refusal that names a field is under it; the rest is the bar's first line.
@@ -365,8 +365,8 @@ export function RecordForm({
         <Button variant="ghost" onClick={form.onCancel}>
           {tForm('cancel')}
         </Button>
-        <Button type="submit" variant="primary" disabled={pending !== null}>
-          {pending === null ? tForm('save') : form.asks ? ta('asking') : tForm('saving')}
+        <Button type="submit" variant="primary" disabled={pending}>
+          {!pending ? tForm('save') : form.asks ? ta('asking') : tForm('saving')}
         </Button>
       </FormFooter>
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />

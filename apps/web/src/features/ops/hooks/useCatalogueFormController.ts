@@ -3,14 +3,15 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useLeaveGuard } from '@/features/forms';
 import type { CatalogueSaveResult, Refusal } from '../domain/catalogueEditor.ts';
-import { isDirty, type Problems, type RecordFormView, type SaveMode } from '../domain/catalogueForm.ts';
+import { isDirty, type Problems, type RecordFormView } from '../domain/catalogueForm.ts';
 
 type Config<V> = {
   initial: V;
   /** Where Cancel goes, and where a save leaves for: the list the record is in. */
   backHref: string;
-  check: (values: V, mode: SaveMode) => Problems;
-  send: (values: V, mode: SaveMode) => Promise<CatalogueSaveResult>;
+  /** `reasonNeeded` is false while a field is checked as it is left: the reason is asked for on Save. */
+  check: (values: V, reasonNeeded: boolean) => Problems;
+  send: (values: V) => Promise<CatalogueSaveResult>;
 };
 
 /**
@@ -29,7 +30,7 @@ export function useCatalogueFormController<V extends object>({
   const [values, setValues] = useState<V>(initial);
   const [shown, setShown] = useState<Problems>({});
   const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const [pending, setPending] = useState<SaveMode | null>(null);
+  const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [focusTick, setFocusTick] = useState(0);
   const dirty = !saved && isDirty(initial, values);
@@ -57,17 +58,17 @@ export function useCatalogueFormController<V extends object>({
       setRefusal((r) => (r?.field && edited.includes(r.field) ? null : r));
     },
     onBlur: (field: string) => {
-      if (check(values, 'draft')[field]) setShown((s) => ({ ...s, [field]: true }));
+      if (check(values, false)[field]) setShown((s) => ({ ...s, [field]: true }));
     },
     onCancel: () => guard.leaveTo(backHref),
-    onSubmit: async (mode: SaveMode) => {
-      const problems = check(values, mode);
+    onSubmit: async () => {
+      const problems = check(values, true);
       setRefusal(null);
       setShown(problems);
       if (Object.keys(problems).length > 0) return setFocusTick((n) => n + 1);
-      setPending(mode);
+      setPending(true);
       try {
-        const result = await send(values, mode);
+        const result = await send(values);
         if (result.ok) {
           setSaved(true);
           router.push(backHref as Route);
@@ -78,7 +79,7 @@ export function useCatalogueFormController<V extends object>({
       } catch {
         setRefusal({ ok: false, error: 'failed' });
       } finally {
-        setPending(null);
+        setPending(false);
       }
     },
   };

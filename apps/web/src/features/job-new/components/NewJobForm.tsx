@@ -37,6 +37,7 @@ import {
   Dialog,
   DialogClose,
   DialogFooter,
+  FormFooter,
   Input,
   Label,
   PreviewConfirmCard,
@@ -596,20 +597,24 @@ export function NewJobForm(props: NewJobFormProps) {
           </div>
           <div className="flex min-w-0 flex-col gap-4">
             {props.draftSection}
-            <div className="flex flex-wrap gap-2">
-              {/* Only once there is a draft to save (AIV-P1-165): until then "Draft competencies" is the one primary. */}
-              {props.drafted && (
-                <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
-                  {pending ? labels.submitting : labels.save}
+            {/* The page's bottom bar (AIV-P1-761): Cancel, "Save draft" (it keeps an unfinished job, so it is not the
+                main save) and Save. Save only once there is a draft to save (AIV-P1-165): until then "Draft competencies"
+                is the one primary. The submit names its form, so it works from the bar. */}
+            {(props.dirty || props.drafted) && (
+              <FormFooter>
+                <Button variant="ghost" onClick={props.onCancel}>
+                  {labels.cancel}
                 </Button>
-              )}
-              {(props.dirty || props.drafted) && (
                 <Button onClick={props.onSaveDraft} disabled={pending}>
                   {labels.saveDraft}
                 </Button>
-              )}
-              {(props.dirty || props.drafted) && <Button onClick={props.onCancel}>{labels.cancel}</Button>}
-            </div>
+                {props.drafted && (
+                  <Button type="submit" id={id('save')} form={id('form')} variant="primary" disabled={pending}>
+                    {pending ? labels.submitting : labels.save}
+                  </Button>
+                )}
+              </FormFooter>
+            )}
             <div aria-live="polite">
               {props.draftSaved && <p className="text-meta text-text-2">{labels.draftSaved}</p>}
             </div>

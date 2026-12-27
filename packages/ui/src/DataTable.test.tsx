@@ -912,22 +912,22 @@ describe('List pages (AIV-P1-760)', () => {
     // The Pager marks its steps; the space is the table's wrapper, never blank rows.
     expect(screen.getByRole('navigation', { name: 'Pages' }).hasAttribute('data-pager')).toBe(true);
     expect(container.firstElementChild?.className.split(' ')).toContain('group/table');
-    expect(screen.getByRole('table').parentElement?.className).toContain('group-has-data-pager/table:min-h-120');
+    expect(screen.getByRole('table').parentElement?.className).toContain('group-has-data-pager/table:min-h-121');
     expect(screen.getAllByRole('row')).toHaveLength(4);
   });
 
   it('a list of one page has no pager steps, so nothing holds its height', () => {
     listTable({ fill: true, pages: 1 });
     expect(screen.queryByRole('navigation')).toBeNull();
-    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-120');
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-121');
   });
 
   it('the page’s list keeps that height while it loads; an embedded table does not', () => {
     const { unmount } = listTable({ fill: true, loading: true, pages: 1 });
-    expect(screen.getByRole('table').parentElement?.className.split(' ')).toContain('min-h-120');
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).toContain('min-h-121');
     unmount();
     listTable({ loading: true, pages: 1 });
-    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-120');
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-121');
   });
 
   it('the page frame is held from 1024 px, on screen only (layout itself is measured in a browser, not here)', () => {

@@ -174,7 +174,7 @@ describe('the page frame', () => {
     expect(area?.contains(nav())).toBe(false);
     expect(area?.contains(screen.getByRole('banner'))).toBe(false);
     // Below 1024 px the area has no class of its own that would make it scroll: the rule is one media query in styles.css.
-    expect(area?.className).toBe('lg:ms-60 print:ms-0');
+    expect(area?.className).toBe('lg:ms-(--shell-rail) print:ms-0');
   });
 
   it('starts a new page at its top, and leaves a link to a place in the page (#clients) to the browser', () => {
@@ -197,6 +197,8 @@ describe('the page frame', () => {
       </IntlProvider>,
     );
     expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    // The page takes the focus, so PageDown and Space scroll it without a click first.
+    expect(document.activeElement).toBe(screen.getByRole('main'));
     window.location.hash = '#clients';
     pathname = '/ops/audit';
     rerender(

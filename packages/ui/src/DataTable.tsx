@@ -241,12 +241,13 @@ export function DataTable<Row>({
           <tr className={plainRows ? undefined : 'has-checked:bg-surface-subtle'}>
             {showSelect && (
               <td className={cx(cellEdge, 'h-11 w-12')}>
+                {/* -mb-px: the 44 px target sits over the row's 1 px border, so the row stays 44 px. */}
                 {(selection.isSelectable?.(row) ?? true) && (
                   <Checkbox
                     checked={selected.has(id)}
                     onChange={() => toggleRow(id)}
                     label={<span className="sr-only">{selection.rowLabel(row)}</span>}
-                    className="w-full justify-center"
+                    className="-mb-px w-full justify-center"
                   />
                 )}
               </td>
@@ -347,16 +348,17 @@ export function DataTable<Row>({
           ref={focusWhenScrolling}
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
           tabIndex={0}
+          data-table-scroll
           // scroll-pt-13: a focused control scrolls clear of the sticky header (45 px with a sort button) and its ring.
           className="relative min-h-0 scroll-pt-13 overflow-auto print:overflow-visible"
         >
           {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
-          {/* A paged list (its footer holds the Pager's steps) keeps the height of the header and 10 rows, 40 + 10 x 44 px,
+          {/* A paged list (its footer holds the Pager's steps) keeps the height of a 44 px header and 10 rows of 44 px,
               so a short last page does not move the pager; the page's own list keeps it while it loads too. The space
               is empty, not rows, so in a short window a short last page scrolls over it: the pager matters more.
               shortcut: rows of two lines (the audit log's date and time) are taller, so their pager still moves on a
               short last page; give the table a row-height prop if that is noticed. */}
-          <div className={cx('group-has-data-pager/table:min-h-120', fill && loading && 'min-h-120')}>
+          <div className={cx('group-has-data-pager/table:min-h-121', fill && loading && 'min-h-121')}>
             <table
               data-dense
               aria-busy={loading || undefined}
@@ -375,7 +377,7 @@ export function DataTable<Row>({
                         }}
                         onChange={toggleAll}
                         label={<span className="sr-only">{selection.allLabel}</span>}
-                        className="w-full justify-center"
+                        className="-mb-px w-full justify-center"
                       />
                     </th>
                   )}
@@ -396,7 +398,7 @@ export function DataTable<Row>({
                           'text-start',
                           column.actions && 'w-px',
                           (column.width || column.nowrap) && 'whitespace-nowrap',
-                          // 40 px of header with its border; a sort button or the select-all box keeps its 44 px target.
+                          // 40 px of header with its border; 44 px with a sort button or the select-all box, which keep their target.
                           !sortable && 'pt-2.5 pb-2.25',
                         )}
                       >
@@ -405,7 +407,7 @@ export function DataTable<Row>({
                             type="button"
                             onClick={() => onSortChange(nextSort(column))}
                             className={cx(
-                              'inline-flex min-h-11 cursor-pointer items-center gap-1 font-bold',
+                              '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1 font-bold',
                               'hover:text-text',
                               active && 'text-text',
                             )}

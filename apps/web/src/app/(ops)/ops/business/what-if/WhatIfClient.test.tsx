@@ -46,7 +46,7 @@ describe('What if', () => {
     show(<WhatIfClient view={whatIfView(fullBook)} />);
     await user.click(screen.getByRole('button', { name: 'Use as goals' }));
     const dialog = screen.getByRole('dialog', { name: 'Preview: goals for January 2027' });
-    const confirm = within(dialog).getByRole('button', { name: 'Save goals' });
+    const confirm = within(dialog).getByRole('button', { name: 'Save' });
     expect(confirm).toHaveProperty('disabled', true);
     expect(save).not.toHaveBeenCalled();
     await user.type(within(dialog).getByRole('textbox', { name: 'Reason' }), 'Plan for the new year');

@@ -307,7 +307,7 @@ export function BrandingSection({
             )}
             <div>
               <Button
-                aria-label={t('save')}
+                aria-label={view.status === 'saving' ? undefined : t('save')}
                 type="submit"
                 variant="secondary"
                 disabled={busy || view.status === 'saving'}

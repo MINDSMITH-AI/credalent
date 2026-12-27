@@ -26,7 +26,7 @@ import {
  * - "Indicative relevance %" is our importance from 1 (low) to 5 (high): a skill link's weight is importance, not a
  *   percentage (ADR-013 amendment); the ⓘ says so.
  * - Indicators and negative indicators are not on the form (the mockup has none): an edit keeps them as they are.
- * - "Link skill" is a secondary button that moves focus to the search; the footer's "Publish version" is the one primary.
+ * - "Link skill" is a secondary button that moves focus to the search; the bottom bar's Save is the one primary.
  * - "Role" reads "Core or supporting" and "Competency rubric" reads "Scoring guide" (house copy rules ban "role" and
  *   "rubric"); it is a select in the row, so it can change without a dialog.
  */

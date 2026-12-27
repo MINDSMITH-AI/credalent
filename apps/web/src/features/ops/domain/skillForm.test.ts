@@ -74,7 +74,7 @@ describe('skillSave', () => {
       ],
       links: [{ packKey: null, competency: 'Retrieval and evaluation', importance: 5, role: 'fundamental' as const }],
     };
-    expect(skillSave(draft, true, null, v, 'publish')).toMatchObject({
+    expect(skillSave(draft, true, null, v)).toMatchObject({
       version: 4,
       revision: 0,
       adding: true,
@@ -88,33 +88,32 @@ describe('skillSave', () => {
     });
   });
 
-  it('"Save draft" on a new skill stores a draft; publishing a draft skill moves it to published; a proposal always publishes', () => {
-    expect(skillSave(draft, true, null, filled, 'draft')).toMatchObject({ draft: true });
-    expect(skillSave(draft, true, null, filled, 'publish')).not.toHaveProperty('draft');
-    expect(skillSave(draft, false, 'draft', filled, 'publish')).toMatchObject({ draft: false });
-    expect(skillSave(draft, true, null, filled, 'publish', '0190d4a2-0000-7000-8000-00000000b001')).toMatchObject({
+  it('a new skill is never sent as a draft; saving a draft skill moves it to published; a proposal carries its id', () => {
+    expect(skillSave(draft, true, null, filled)).not.toHaveProperty('draft');
+    expect(skillSave(draft, false, 'draft', filled)).toMatchObject({ draft: false });
+    expect(skillSave(draft, true, null, filled, '0190d4a2-0000-7000-8000-00000000b001')).toMatchObject({
       proposalId: '0190d4a2-0000-7000-8000-00000000b001',
     });
   });
 
   it('leaves out an empty reason and an empty duplicate reason', () => {
-    const sent = skillSave(draft, true, null, { ...filled, reason: '', duplicateReason: ' ' }, 'draft');
+    const sent = skillSave(draft, true, null, { ...filled, reason: '', duplicateReason: ' ' });
     expect(sent).not.toHaveProperty('reason');
     expect(sent).not.toHaveProperty('duplicateReason');
   });
 });
 
 describe('checkSkill', () => {
-  it('passes a complete skill', () => expect(checkSkill(draft, true, null, filled, 'publish')).toEqual({}));
+  it('passes a complete skill', () => expect(checkSkill(draft, true, null, filled, true)).toEqual({}));
 
   it('names the fields to fix: category, description and a level', () => {
     const v = { ...filled, category: '' as const, description: '', levels: { ...LEVELS, 4: '' } };
-    expect(checkSkill(draft, true, null, v, 'draft')).toEqual({ category: true, description: true, 'levels.4': true });
+    expect(checkSkill(draft, true, null, v, false)).toEqual({ category: true, description: true, 'levels.4': true });
   });
 
   it('asks for the reason to publish, not to save a draft', () => {
-    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'publish')).toEqual({ reason: true });
-    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, 'draft')).toEqual({});
+    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, true)).toEqual({ reason: true });
+    expect(checkSkill(draft, true, null, { ...filled, reason: '' }, false)).toEqual({});
   });
 
   it('refuses an alias with no text, naming its row', () => {
@@ -125,7 +124,7 @@ describe('checkSkill', () => {
         { alias: ' ', context: null },
       ],
     };
-    expect(checkSkill(draft, true, null, v, 'publish')).toEqual({ 'aliases.1': true });
+    expect(checkSkill(draft, true, null, v, true)).toEqual({ 'aliases.1': true });
   });
 });
 
@@ -146,7 +145,7 @@ describe('a saved skill reopens as it was saved', () => {
       status: 'live',
     };
     const v = skillValuesFor(row);
-    expect(skillSave(draft, false, 'published', v, 'publish')).toMatchObject({
+    expect(skillSave(draft, false, 'published', v)).toMatchObject({
       aliases: row.aliases,
       links: row.links,
     });

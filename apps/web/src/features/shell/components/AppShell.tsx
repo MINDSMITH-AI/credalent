@@ -206,23 +206,35 @@ export function AppShell({
       root.style.removeProperty('--shell-top');
     };
   }, []);
-  // The height of the page header that stays (styles.css `data-page-header`), for what must clear it (--sticky-offset).
-  // A page swaps its header on navigation, so the page is watched for it.
+  // The heights of the page header that stays and of the bottom bar (styles.css `data-page-header`, `data-page-bar`),
+  // for what must clear them (--sticky-offset, the area's height). A page swaps both on navigation, so it is watched.
   useEffect(() => {
     const page = pageRef.current;
     if (!page || typeof ResizeObserver === 'undefined') return;
     const root = document.documentElement;
-    let header: Element | null = null;
-    const size = new ResizeObserver(() =>
-      root.style.setProperty('--page-header', `${header?.getBoundingClientRect().height ?? 0}px`),
-    );
+    // A header inside a group that sticks as a whole (the job's) is not the one that stays.
+    const parts = [
+      ['--page-header', '[data-page-header]:not([data-page-header-group] *)'],
+      ['--page-bar', '[data-page-bar]'],
+    ] as const;
+    const found = new Map<string, Element | null>();
+    const publish = () => {
+      for (const [name] of parts) {
+        const part = found.get(name);
+        if (part) root.style.setProperty(name, `${part.getBoundingClientRect().height}px`);
+        else root.style.removeProperty(name);
+      }
+    };
+    const size = new ResizeObserver(publish);
     const find = () => {
-      const found = page.querySelector('[data-page-header]');
-      if (found === header) return;
+      const now = parts.map(([name, selector]) => [name, page.querySelector(selector)] as const);
+      if (now.every(([name, part]) => (found.get(name) ?? null) === part)) return;
       size.disconnect();
-      header = found;
-      if (header) size.observe(header);
-      else root.style.removeProperty('--page-header');
+      for (const [name, part] of now) {
+        found.set(name, part);
+        if (part) size.observe(part);
+      }
+      publish();
     };
     find();
     const pages = new MutationObserver(find);
@@ -230,7 +242,7 @@ export function AppShell({
     return () => {
       pages.disconnect();
       size.disconnect();
-      root.style.removeProperty('--page-header');
+      for (const [name] of parts) root.style.removeProperty(name);
     };
   }, []);
   // The opened menu takes focus, so keyboard users land in it rather than behind it.
@@ -302,13 +314,12 @@ export function AppShell({
     // From 1024 px the window never scrolls (owner, 27 Dec 2026, AIV-P1-760): the top bar and sidebar are fixed, and the
     // page scrolls in its own area (`data-page-scroll`, styles.css) under a page header that stays. Below 1024 px the
     // page scrolls as a whole, with the menu under the bar.
-    // shortcut: from 1024 px Back no longer restores how far the page was scrolled (the browser restores the window only);
-    // remember the area's scrollTop per history entry when people miss it.
+    // Back and Forward put the area back where it was (useShellController), as the browser does for a window.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
     <div className="min-h-screen print:block">
       <header
         ref={headerRef}
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 md:px-6 py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-60 print:hidden"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-surface px-4 md:px-6 py-1 md:py-2.5 lg:sticky lg:top-0 lg:z-30 lg:ms-(--shell-rail) print:hidden"
       >
         <Button
           variant="ghost"
@@ -431,7 +442,7 @@ export function AppShell({
         ref={navRef}
         id={navId}
         aria-label={operator?.navLabel ?? t('nav.label')}
-        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-0 lg:scroll-pt-20 lg:fixed lg:inset-y-0 lg:start-0 lg:z-30 lg:flex lg:w-60 lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
+        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-0 lg:scroll-pt-20 lg:fixed lg:inset-y-0 lg:start-0 lg:z-30 lg:flex lg:w-(--shell-rail) lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
         {/* The lockup stays put while the links scroll under it on a short window (owner, 27 Dec 2026): it holds the
             rail's top padding, so nothing shows above it, and the rail's scroll padding keeps a focused link out from under it. */}
@@ -567,27 +578,31 @@ export function AppShell({
           </div>
         )}
       </nav>
-      <div ref={pageRef} data-page-scroll className="lg:ms-60 print:ms-0">
+      <div ref={pageRef} data-page-scroll className="lg:ms-(--shell-rail) print:ms-0">
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
-          {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-          {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
-          {supportAccess && lapsed !== accessEnds && (
-            <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
-              {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}
-              {supportAccess.manage && (
-                <Link href="/app/settings/support-access" className="font-bold underline">
-                  {t('supportAccess.manage')}
-                </Link>
-              )}
-            </Note>
-          )}
-          {/* AIV-P5-057: shown to admins only (the server decides); nothing is paused, so no lock, price or link. */}
-          {member?.trialEnded && (
-            <Note className="flex max-w-none items-start gap-2">
-              <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-              <span>{t('trialEnded')}</span>
-            </Note>
-          )}
+          {/* The workspace's notices. In a box of their own, so the styles know when one sits above the page's header
+              (its sticky rule then leaves the notice alone); no box while there is none. */}
+          <div data-page-notices className="flex flex-col gap-6 empty:hidden">
+            {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
+            {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
+            {supportAccess && lapsed !== accessEnds && (
+              <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
+                {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}
+                {supportAccess.manage && (
+                  <Link href="/app/settings/support-access" className="font-bold underline">
+                    {t('supportAccess.manage')}
+                  </Link>
+                )}
+              </Note>
+            )}
+            {/* AIV-P5-057: shown to admins only (the server decides); nothing is paused, so no lock, price or link. */}
+            {member?.trialEnded && (
+              <Note className="flex max-w-none items-start gap-2">
+                <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                <span>{t('trialEnded')}</span>
+              </Note>
+            )}
+          </div>
           {children}
         </PageContainer>
       </div>

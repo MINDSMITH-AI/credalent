@@ -3,12 +3,13 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Breadcrumb,
-  buttonClassName,
   Button,
+  buttonClassName,
   Card,
   Checkbox,
   Chip,
   FieldError,
+  FormFooter,
   Input,
   PageHeader,
   SegmentedControl,
@@ -414,7 +415,11 @@ export function PlanForm(view: PlanFormView) {
                 <FieldError id="plan-failure">{t(`form.errors.${view.failure}`)}</FieldError>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            {/* The page's bottom bar (AIV-P1-761): back to the form, then the one primary, Save. */}
+            <FormFooter>
+              <Button type="button" variant="ghost" onClick={view.onBack}>
+                {t('new.back')}
+              </Button>
               <Button
                 type="button"
                 variant="primary"
@@ -423,10 +428,7 @@ export function PlanForm(view: PlanFormView) {
               >
                 {view.saving ? t('new.saving') : tForm('save')}
               </Button>
-              <Button type="button" variant="ghost" onClick={view.onBack}>
-                {t('new.back')}
-              </Button>
-            </div>
+            </FormFooter>
           </section>
         ) : (
           <div className="flex flex-wrap gap-2">

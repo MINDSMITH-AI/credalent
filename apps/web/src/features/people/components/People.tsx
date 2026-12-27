@@ -172,7 +172,6 @@ export function People({
       />
       {ready && people > 0 && <PeoplePipeline view={ready} />}
       <DataTable
-        fill
         caption={t('caption')}
         columns={columns}
         stackBelow={{

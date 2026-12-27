@@ -16,6 +16,7 @@ const exact = (amountMinor: number) =>
 
 export function WhatIf(props: WhatIfProps) {
   const t = useTranslations('ops.business');
+  const tForm = useTranslations('forms');
   const format = useFormatter();
   const { view, lines, projection, goals } = props;
   const month = (value: string, width: 'long' | 'short' = 'long') =>
@@ -154,7 +155,7 @@ export function WhatIf(props: WhatIfProps) {
                   </Button>
                 }
                 title={t('whatIf.previewTitle', { month: month(props.goalsMonth) })}
-                confirmLabel={t('whatIf.confirm')}
+                confirmLabel={tForm('save')}
                 pendingLabel={t('whatIf.saving')}
                 cancelLabel={t('whatIf.cancel')}
                 closeLabel={t('whatIf.close')}

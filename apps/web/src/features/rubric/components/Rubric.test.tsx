@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RubricEditorView } from '../domain/rubric.ts';
@@ -346,10 +346,13 @@ describe('Scenario: Weights must total 100', () => {
     expect(screen.getByText('Weights total 95%. They must total 100%.')).toBeTruthy();
     for (const name of ['Save', 'Send changes for approval'])
       expect(screen.getByRole<HTMLButtonElement>('button', { name }).disabled).toBe(true);
-    // Four actions on one row (AIV-P1-724): "Competency" is short for its name; the primary keeps its words.
-    expect(screen.getByRole('button', { name: 'Add competency' }).textContent).toBe('Competency');
-    expect(screen.getByRole('button', { name: 'Send changes for approval' }).textContent).toBe(
-      'Send changes for approval',
-    );
+    // The page's bottom bar holds Cancel, Save and the send (AIV-P1-761); "Add competency" stays with the table.
+    const bar = document.querySelector('[data-page-bar]') as HTMLElement;
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cancel', 'Save', 'Send changes for approval']);
+    expect(bar.contains(screen.getByRole('button', { name: 'Add competency' }))).toBe(false);
   });
 });

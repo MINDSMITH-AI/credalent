@@ -55,7 +55,7 @@ import {
  * - The mockup's "Description" is our "Evidence that counts" (what counts as evidence for the role; the same field).
  * - "Role details" reads "Job type details": house copy never calls a job a role (packages/i18n copy rules).
  * - "Position in Add a job" stays in the details card: without it a job type could not be moved in the Add a job list.
- * - "Add competency" is a secondary button: the footer's "Publish version" is the page's one primary (DESIGN.md).
+ * - "Add competency" is a secondary button: the bottom bar's Save is the page's one primary (DESIGN.md).
  * - Requirement tags are ink (Required) and neutral (Desired), not green and blue: a requirement is not a status.
  * - A row's pencil opens a small dialog (weight, level, requirement), the simplest accessible way to edit it.
  */

@@ -123,26 +123,24 @@ describe('the job type form (AIV-P1-683)', () => {
   });
 
   it('sends the defaults in table order, the position from 0 and an offered family; no family keeps the one it has', () => {
-    const sent = jobTypeSave(draft, true, null, { ...values, key: ' security_engineering ', position: 1 }, 'publish');
+    const sent = jobTypeSave(draft, true, null, { ...values, key: ' security_engineering ', position: 1 });
     expect(sent).toMatchObject({ version: 2, revision: 3, adding: true, key: 'security_engineering', position: 0 });
     expect(sent.competencies.map((c) => c.competency)).toEqual(['system_design', 'ai_engineering']);
     expect(sent).not.toHaveProperty('family');
-    expect(jobTypeSave(draft, true, null, { ...values, family: 'ai_data' }, 'publish')).toMatchObject({
+    expect(jobTypeSave(draft, true, null, { ...values, family: 'ai_data' })).toMatchObject({
       family: 'ai_data',
     });
     // A family that is no longer offered is not sent back to be refused.
-    expect(jobTypeSave(draft, false, 'published', { ...values, family: 'retired' }, 'publish')).not.toHaveProperty(
-      'family',
-    );
+    expect(jobTypeSave(draft, false, 'published', { ...values, family: 'retired' })).not.toHaveProperty('family');
   });
 
   // SAFETY: mutation check: removed the total check from checkJobType -> 'weights that do not total 100 …' failed
   it('weights that do not total 100 are a problem; 100 is fine; no competency at all is its own problem', () => {
     const at95 = values.competencies.map((c, i) => (i === 0 ? { ...c, weightPercent: 55 } : c));
     expect(weightTotal(at95)).toBe(95);
-    expect(checkJobType(draft, true, null, { ...values, competencies: at95 }, 'publish')).toEqual({ weights: true });
-    expect(checkJobType(draft, true, null, values, 'publish')).toEqual({});
-    expect(checkJobType(draft, true, null, { ...values, competencies: [] }, 'draft')).toEqual({ competencies: true });
+    expect(checkJobType(draft, true, null, { ...values, competencies: at95 }, true)).toEqual({ weights: true });
+    expect(checkJobType(draft, true, null, values, true)).toEqual({});
+    expect(checkJobType(draft, true, null, { ...values, competencies: [] }, false)).toEqual({ competencies: true });
   });
 
   it('the picker offers published and deprecated competencies not in the table, by name; a new row takes what is left', () => {
@@ -164,13 +162,10 @@ describe('the competency form (AIV-P1-683)', () => {
   const live = competency('ai_engineering', 'live');
 
   it('sends its fields, its linked skills and the indicators it had; a new one starts with none', () => {
-    const sent = platformCompetencySave(
-      draft,
-      live,
-      'published',
-      { ...platformCompetencyValuesFor(live), reason: 'Clearer levels after review' },
-      'publish',
-    );
+    const sent = platformCompetencySave(draft, live, 'published', {
+      ...platformCompetencyValuesFor(live),
+      reason: 'Clearer levels after review',
+    });
     expect(sent).toEqual({
       version: 2,
       revision: 3,
@@ -185,9 +180,8 @@ describe('the competency form (AIV-P1-683)', () => {
       negativeIndicators: [],
       reason: 'Clearer levels after review',
     });
-    expect(platformCompetencySave(draft, undefined, null, newPlatformCompetencyValues(), 'draft')).toMatchObject({
+    expect(platformCompetencySave(draft, undefined, null, newPlatformCompetencyValues())).toMatchObject({
       adding: true,
-      draft: true,
       indicators: [],
       negativeIndicators: [],
     });
@@ -200,7 +194,7 @@ describe('the competency form (AIV-P1-683)', () => {
       evidence: '',
       reason: 'Clearer levels after review',
     };
-    expect(checkPlatformCompetency(draft, live, 'published', values, 'publish')).toEqual({
+    expect(checkPlatformCompetency(draft, live, 'published', values, true)).toEqual({
       evidence: true,
       'levels.2': true,
     });
@@ -209,23 +203,23 @@ describe('the competency form (AIV-P1-683)', () => {
 
 describe('Scenario: Errors say how to fix them', () => {
   it('an empty name is a problem on submit, and the first of them in the schema', () => {
-    expect(checkPack(draft, null, null, { ...newPackValues(), key: 'insurance', label: '' }, 'draft')).toEqual({
+    expect(checkPack(draft, null, null, { ...newPackValues(), key: 'insurance', label: '' }, false)).toEqual({
       label: true,
     });
-    expect(checkCompetency(draft, at, null, { ...filled, name: '' }, 'publish')).toEqual({ name: true });
+    expect(checkCompetency(draft, at, null, { ...filled, name: '' }, true)).toEqual({ name: true });
   });
 
   // SAFETY: mutation check: removed withReason from checkCompetency -> this test failed
   it('publishing needs the reason; saving a draft does not', () => {
     const noReason = { ...filled, reason: '' };
-    expect(checkCompetency(draft, at, null, noReason, 'publish')).toEqual({ reason: true });
-    expect(checkCompetency(draft, at, null, noReason, 'draft')).toEqual({});
-    expect(checkCompetency(draft, at, null, { ...noReason, reason: 'short' }, 'draft')).toEqual({ reason: true });
+    expect(checkCompetency(draft, at, null, noReason, true)).toEqual({ reason: true });
+    expect(checkCompetency(draft, at, null, noReason, false)).toEqual({});
+    expect(checkCompetency(draft, at, null, { ...noReason, reason: 'short' }, false)).toEqual({ reason: true });
   });
 
   it('names the level row that is empty, and asks for the evidence the schema lets through', () => {
     expect(
-      checkCompetency(draft, at, null, { ...filled, levels: { ...filled.levels, 3: '' }, evidence: ' ' }, 'publish'),
+      checkCompetency(draft, at, null, { ...filled, levels: { ...filled.levels, 3: '' }, evidence: ' ' }, true),
     ).toEqual({
       'levels.3': true,
       evidence: true,
@@ -233,30 +227,25 @@ describe('Scenario: Errors say how to fix them', () => {
   });
 });
 
-describe('Scenario: Save draft', () => {
+describe('Scenario: Save is the main save (AIV-P1-761)', () => {
   const pack = { ...newPackValues(), key: 'insurance', label: 'Insurance', reason: 'Starting the kit now' };
 
-  it('a new entry saved as a draft sends draft: true; a published add sends nothing', () => {
-    expect(packSave(draft, null, null, pack, 'draft')).toMatchObject({ draft: true, reason: 'Starting the kit now' });
-    expect(packSave(draft, null, null, pack, 'publish')).not.toHaveProperty('draft');
+  it('a new entry is never sent as a draft', () => {
+    expect(packSave(draft, null, null, pack)).toMatchObject({ reason: 'Starting the kit now' });
+    expect(packSave(draft, null, null, pack)).not.toHaveProperty('draft');
   });
 
-  it('saving a draft entry keeps it a draft; publishing it moves it to published in the same save', () => {
-    expect(competencySave(draft, { packKey: 'insurance', position: 0 }, 'draft', filled, 'draft')).toMatchObject({
-      draft: true,
-    });
-    expect(competencySave(draft, { packKey: 'insurance', position: 0 }, 'draft', filled, 'publish')).toMatchObject({
+  it('saving a draft entry moves it to published in the same save', () => {
+    expect(competencySave(draft, { packKey: 'insurance', position: 0 }, 'draft', filled)).toMatchObject({
       draft: false,
     });
-    expect(
-      competencySave(draft, { packKey: 'insurance', position: 0 }, 'published', filled, 'publish'),
-    ).not.toHaveProperty('draft');
+    expect(competencySave(draft, { packKey: 'insurance', position: 0 }, 'published', filled)).not.toHaveProperty(
+      'draft',
+    );
   });
 
   it('an empty reason is not sent, so it is never an invalid one', () => {
-    expect(packSave(draft, null, null, { ...pack, reason: '  ', duplicateReason: '' }, 'draft')).not.toHaveProperty(
-      'reason',
-    );
+    expect(packSave(draft, null, null, { ...pack, reason: '  ', duplicateReason: '' })).not.toHaveProperty('reason');
   });
 });
 

@@ -64,7 +64,7 @@ export function PackNote({ view }: { view: NoteView }) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button aria-label={t('save')} type="submit" disabled={view.pending}>
+        <Button aria-label={view.pending ? undefined : t('save')} type="submit" disabled={view.pending}>
           {view.pending ? t('saving') : tForm('save')}
         </Button>
         {view.saved && <output className="text-meta text-text-2">{t('saved')}</output>}
@@ -215,7 +215,7 @@ export function MemberFacts({
           <Button type="button" onClick={() => view.onOpenChange(member.candidateId, false)} disabled={view.pending}>
             {t('cancel')}
           </Button>
-          <Button aria-label={t('save')} type="submit" variant="primary" disabled={view.pending}>
+          <Button type="submit" variant="primary" disabled={view.pending}>
             {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
