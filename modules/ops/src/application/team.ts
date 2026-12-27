@@ -75,14 +75,38 @@ export function teamUseCases(ports: OperatorPorts) {
   /**
    * Whether the person who sent an invitation could still send it now: on the team, not paused, inside their last
    * day, with a role the rules let invite that role (an Owner invitation: still an Owner, as a second person's
-   * agreement needs of its asker). Their row is read under a lock. An invitation outlives none of its inviter's access.
+   * agreement needs of its asker). An invitation outlives none of its inviter's access. Their row is read under a
+   * lock, or with none for a page that only shows (`'read'`).
    */
-  const inviterStillMay = async (store: OperatorStore, invitation: OperatorInvitation): Promise<boolean> => {
-    const row = await store.byUserId(invitation.invitedBy);
+  const inviterStillMay = async (store: OperatorStore, invitation: OperatorInvitation, lock?: 'read') => {
+    const row = await store.byUserId(invitation.invitedBy, lock);
     const role = row ? teamRole(row, configuredOwners(), now()) : null;
     if (!role) return false;
     const { invitedBy: userId, lastDay } = invitation;
     return !('refused' in teamRule({ userId, role }, 'invite', invitee(invitation.role), { lastDay }));
+  };
+
+  /**
+   * Whether a pending invitation's link can be used now: inside its 7 days, sent by someone who could still send it,
+   * and not for an access whose last day has already passed.
+   */
+  const usable = async (store: OperatorStore, invitation: OperatorInvitation, lock?: 'read') =>
+    invitationOpen(invitation, now()) &&
+    (invitation.lastDay === null || invitation.lastDay >= utcDay(now())) &&
+    (await inviterStillMay(store, invitation, lock));
+
+  /**
+   * An invitation with everything a change to it needs locked, in the one order every team change takes: the Owner
+   * rows (the caller's, through `actor` or `store.lockOwners`), then the inviter's row, then the invitation. It is
+   * found without a lock first, only to learn who sent it; every change holds the Owner rows' lock, so the inviter
+   * cannot be replaced in between.
+   */
+  const locked = async (store: OperatorStore, by: Parameters<OperatorStore['invitation']>[0]) => {
+    const seen = await store.invitation(by, 'read');
+    if (!seen) return null;
+    await store.byUserId(seen.invitedBy);
+    const invitation = await store.invitation({ id: seen.id });
+    return invitation && { invitation, usable: await usable(store, invitation) };
   };
 
   /** Ends a pending invitation, audited `operator.invitation_withdrawn` in the name of who ended it. */
@@ -130,11 +154,13 @@ export function teamUseCases(ports: OperatorPorts) {
     action: 'resend' | 'take_back',
   ) => {
     const me = await actor(store, actorId);
-    const invitation = await store.invitation({ id: invitationId });
-    if (!invitation || !invitationPending(invitation)) throw new OperatorError('invitation_invalid');
+    const found = await locked(store, { id: invitationId });
+    if (!found || !invitationPending(found.invitation)) throw new OperatorError('invitation_invalid');
+    const { invitation } = found;
     await allow(store, teamRule(me, action, invitee(invitation.role)), {});
-    // One Owner alone never brings an Owner invitation back: its agreement ran out with its link.
-    if (action === 'resend' && resendNeedsAsking(invitation.role, invitationOpen(invitation, now())))
+    // One Owner alone never brings an Owner invitation back: its agreement ran out with its link, or with the standing
+    // of the Owner who asked for it.
+    if (action === 'resend' && resendNeedsAsking(invitation.role, found.usable))
       throw new OperatorError('invitation_expired');
     return invitation;
   };
@@ -157,21 +183,23 @@ export function teamUseCases(ports: OperatorPorts) {
         await allow(store, teamRule(me, 'invite', invitee(role), { lastDay }), options);
         const at = now();
         // Every address is checked before the first invitation is written, so one refusal sends nothing.
-        const waiting = new Map<string, OperatorInvitation>();
+        const waiting = new Map<string, { invitation: OperatorInvitation; usable: boolean }>();
         for (const email of addresses) {
           const onTeam = await store.byEmail(email);
           // The left-over row of an Owner taken off the configured list is nobody on the team (operators.ts `add`).
           if (configuredOwners().has(email) || (onTeam && !onTeam.fromConfig))
             throw new OperatorError('already_on_team');
-          const held = await store.invitation({ pendingEmail: email });
-          if (!held) continue;
-          waiting.set(email, held);
-          if (invitationOpen(held, at)) {
+          const found = await locked(store, { pendingEmail: email });
+          if (!found) continue;
+          const held = found.invitation;
+          waiting.set(email, found);
+          if (found.usable) {
             // The same invitation again sends nothing; other terms never replace an open one silently, so an agreed
             // Owner invitation cannot be spent on nothing.
             if (held.role !== role || held.lastDay !== lastDay) throw new OperatorError('already_invited');
           } else {
-            // An expired one is taken back to make room: only by someone the rules let take it back.
+            // One whose link no longer works (expired, its inviter gone, its last day passed) is taken back to make
+            // room: only by someone the rules let take it back.
             const ruling = teamRule(me, 'take_back', invitee(held.role));
             if ('refused' in ruling) throw new OperatorError(ruling.refused);
           }
@@ -179,11 +207,11 @@ export function teamUseCases(ports: OperatorPorts) {
         const done: Invited[] = [];
         for (const email of addresses) {
           const held = waiting.get(email);
-          if (held && invitationOpen(held, at)) {
-            done.push({ invitation: held, token: null });
+          if (held?.usable) {
+            done.push({ invitation: held.invitation, token: null });
             continue;
           }
-          if (held) await withdraw(store, actorId, held);
+          if (held) await withdraw(store, actorId, held.invitation);
           const token = newToken();
           const invitation = await store.insertInvitation({
             email,
@@ -214,11 +242,18 @@ export function teamUseCases(ports: OperatorPorts) {
     resendInvitation(input: { actorId: string; invitationId: string }, withLink?: WithLink): Promise<Invited> {
       return inTransaction(async (store) => {
         const invitation = await pending(store, input.actorId, input.invitationId, 'resend');
+        // A last day that has passed cannot be sent again: invite the person again with a new one.
+        notPast(invitation.lastDay);
         const token = newToken();
-        const expiresAt = invitationExpiry(now());
-        if (!(await store.replaceInvitationLink(invitation.id, hashToken(token), expiresAt)))
-          throw new OperatorError('invitation_invalid');
-        const sent = { ...invitation, expiresAt };
+        // The person who sends it again answers for it from now on, so the link is as good as their access, not the
+        // first sender's. An Owner invitation keeps the Owner who asked for it: their agreement is what it rests on.
+        const link = {
+          tokenHash: hashToken(token),
+          expiresAt: invitationExpiry(now()),
+          invitedBy: invitation.role === 'owner' ? invitation.invitedBy : input.actorId,
+        };
+        if (!(await store.replaceInvitationLink(invitation.id, link))) throw new OperatorError('invitation_invalid');
+        const sent = { ...invitation, expiresAt: link.expiresAt, invitedBy: link.invitedBy };
         await withLink?.(store.tx, sent, token);
         await store.recordPlatform({
           actorId: input.actorId,
@@ -237,19 +272,25 @@ export function teamUseCases(ports: OperatorPorts) {
       });
     },
 
-    /** Invitations neither accepted nor taken back, oldest first, for the team list. Holds employees' emails. */
-    invitations: (): Promise<OperatorInvitation[]> => inTransaction((store) => store.pendingInvitations()),
+    /**
+     * Invitations neither accepted nor taken back, oldest first, for the team list, each with whether its link still
+     * works. Holds employees' emails.
+     */
+    invitations: (): Promise<(OperatorInvitation & { usable: boolean })[]> =>
+      inTransaction(async (store) => {
+        const listed = [];
+        // No lock: the list only shows whether each link still works (in time, its inviter still able, its last day ahead).
+        for (const invitation of await store.pendingInvitations())
+          listed.push({ ...invitation, usable: await usable(store, invitation, 'read') });
+        return listed;
+      }),
 
     /** The invitation behind a link and whether it can still be used, for the accept page; null for a link that matches none. */
     findInvitation(token: string): Promise<{ invitation: OperatorInvitation; open: boolean } | null> {
       return inTransaction(async (store) => {
-        const invitation = await store.invitation({ tokenHash: hashToken(token) });
-        return (
-          invitation && {
-            invitation,
-            open: invitationOpen(invitation, now()) && (await inviterStillMay(store, invitation)),
-          }
-        );
+        // The public page's read: no lock at all, so opening a link never waits on, or blocks, a team change.
+        const invitation = await store.invitation({ tokenHash: hashToken(token) }, 'read');
+        return invitation && { invitation, open: await usable(store, invitation, 'read') };
       });
     },
 
@@ -262,10 +303,13 @@ export function teamUseCases(ports: OperatorPorts) {
      */
     acceptInvitation(user: { userId: string; email: string; mfaAt: Date | null }, token: string): Promise<void> {
       return inTransaction(async (store) => {
-        const invitation = await store.invitation({ tokenHash: hashToken(token) });
-        if (!invitation || !invitationOpen(invitation, now())) throw new OperatorError('invitation_invalid');
-        // The inviter was removed, paused, ended or moved to a role that may not invite this one: the link is dead.
-        if (!(await inviterStillMay(store, invitation))) throw new OperatorError('invitation_invalid');
+        // The one lock order of every team change: the Owner rows, the inviter's row, then the invitation.
+        await store.lockOwners();
+        const found = await locked(store, { tokenHash: hashToken(token) });
+        // Expired, taken back, used, its last day passed, or its inviter removed, paused, ended or moved to a role
+        // that may not invite this one: the link is dead.
+        if (!found?.usable) throw new OperatorError('invitation_invalid');
+        const { invitation } = found;
         if (invitation.email !== user.email.trim().toLowerCase()) throw new OperatorError('invitation_email');
         if (user.mfaAt === null) throw new OperatorError('second_factor');
         const { email, role, lastDay, invitedBy } = invitation;
@@ -385,13 +429,18 @@ export function teamUseCases(ports: OperatorPorts) {
       });
       if (!target.userId) return false;
       await revoke(target.userId);
-      await inTransaction((store) =>
-        store.recordPlatform({
-          actorId: input.actorId,
-          action: 'operator.signed_out',
-          subject: { type: 'operator', id: target.id },
-        }),
-      );
+      try {
+        await inTransaction((store) =>
+          store.recordPlatform({
+            actorId: input.actorId,
+            action: 'operator.signed_out',
+            subject: { type: 'operator', id: target.id },
+          }),
+        );
+      } catch {
+        // The sessions have ended: say exactly that, so nobody is told that nothing changed.
+        throw new OperatorError('signed_out_unrecorded');
+      }
       return true;
     },
   };

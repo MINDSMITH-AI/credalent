@@ -1021,7 +1021,7 @@ export async function teamList(): Promise<{ rows: TeamRow[]; now: Date; emails: 
     openId: configured && member === null ? null : id,
   }));
   // The invitations not accepted yet (AIV-P2-202), after the team: who sent each, when, and whether its link ran out.
-  for (const { id, email, role, invitedBy: by, createdAt, expiresAt } of invitations)
+  for (const { id, email, role, invitedBy: by, createdAt, lastDay, usable } of invitations)
     rows.push({
       key: id,
       name: null,
@@ -1032,7 +1032,7 @@ export async function teamList(): Promise<{ rows: TeamRow[]; now: Date; emails: 
       lastActiveAt: null,
       you: false,
       openId: null,
-      invited: { by: invitedBy.get(by) ?? null, at: createdAt, ...invitationMay(mine, role, expiresAt <= now) },
+      invited: { by: invitedBy.get(by) ?? null, at: createdAt, ...invitationMay(mine, role, usable, lastDay) },
     });
   // The server's time, so "today" reads the same on the server and in the browser.
   return { rows, now, emails: getNotifications() !== null };
@@ -1053,14 +1053,17 @@ const teamConsole = (): TeamConsoleContract =>
 
 /**
  * What the caller may do to a pending invitation, by the team rules the module applies again: an Admin is offered
- * nothing on an Owner invitation, and nobody "Send again" on an Owner invitation whose link has run out.
+ * nothing on an Owner invitation, and nobody "Send again" on an Owner invitation whose link no longer works, nor on one
+ * whose last day has passed (it is invited again with a new day). `usable`: the link works now (in its 7 days, its
+ * inviter still able to invite, its last day ahead); the list says "link ended" otherwise.
  */
-function invitationMay(mine: OperatorRole, role: OperatorRole, expired: boolean) {
+function invitationMay(mine: OperatorRole, role: OperatorRole, usable: boolean, lastDay: string | null) {
   const may = (action: 'resend' | 'take_back') =>
     !('refused' in teamRule({ userId: '', role: mine }, action, { userId: null, role, configured: false }));
+  const dayPassed = lastDay !== null && lastDay < clock().toISOString().slice(0, 10);
   return {
-    expired,
-    may: { sendAgain: may('resend') && !resendNeedsAsking(role, !expired), takeBack: may('take_back') },
+    expired: !usable,
+    may: { sendAgain: may('resend') && !resendNeedsAsking(role, usable) && !dayPassed, takeBack: may('take_back') },
   };
 }
 

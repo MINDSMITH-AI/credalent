@@ -61,6 +61,7 @@ const MESSAGES = {
   invitation_expired: 'This owner invitation ran out. Ask a second person again.',
   already_invited: 'This address holds an open invitation on other terms. Take it back first.',
   last_day_past: 'A last day is today or later.',
+  signed_out_unrecorded: 'The person was signed out everywhere, but the record of it could not be written.',
 } as const;
 
 export type OperatorErrorCode = keyof typeof MESSAGES;

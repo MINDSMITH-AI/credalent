@@ -124,6 +124,9 @@ const queuedOperatorEmails = () =>
 const later = () => {
   now = new Date('2027-01-05T09:00:00.000Z');
 };
+/** A rejection that is no refusal of ours: PostgreSQL aborting one side of a deadlock, for one. */
+const deadlock = (result: PromiseSettledResult<unknown>) =>
+  result.status === 'rejected' && !(result.reason instanceof OperatorError);
 const mustNotRevoke = () => Promise.reject(new Error('must not be reached'));
 const removal = (operatorId: string) => ({ kind: 'teamRemove', input: { operatorId, toUserId: null } });
 const askSupport = () =>
@@ -940,6 +943,170 @@ describe('AIV-P2-202: an invitation is only as good as the person who sent it', 
       ['operator.removed', PIA, lina],
     ]);
     await expectDead();
+  });
+});
+
+// Second review N1: an invitation whose inviter may no longer invite is not waiting, and can be got out of.
+describe('AIV-P2-202: an invitation whose inviter may no longer invite', () => {
+  let invitationId: string;
+  let first: string;
+  beforeEach(async () => {
+    const [made] = await invite(LINA, [EMAIL.adam], 'sales');
+    [invitationId, first] = [made?.invitation.id ?? '', made?.token ?? ''];
+    await team.change({ actorId: PIA, operatorId: await idOf(EMAIL.lina), paused: true });
+    mark = (await platformLog()).length;
+  });
+
+  it('the team list reads it as a link that ended, not as waiting', async () => {
+    expect((await consoleTeam.invitations()).map((i) => [i.email, i.usable])).toEqual([[EMAIL.adam, false]]);
+    await team.change({ actorId: PIA, operatorId: await idOf(EMAIL.lina), paused: false });
+    expect((await consoleTeam.invitations()).map((i) => i.usable)).toEqual([true]);
+  });
+
+  // SAFETY: mutation check: resend kept the first inviter (`invitedBy: invitation.invitedBy`) -> this test failed (the new link read "no longer valid")
+  it('"Send again" by Pia makes her the inviter, so the new link works', async () => {
+    const again = await consoleTeam.resendInvitation({ actorId: PIA, invitationId }, withLink);
+    expect(again.invitation.invitedBy).toBe(PIA);
+    expect((await consoleTeam.findInvitation(again.token ?? ''))?.open).toBe(true);
+    await accept(ADAM, EMAIL.adam, again.token ?? '');
+    expect(await team.roleOf(EMAIL.adam)).toBe('sales');
+    // He joined in the name of the person who answers for the link now.
+    expect((await newEntries()).map((e) => [e.action, e.actor_id])).toEqual([
+      ['operator.invitation_resent', PIA],
+      ['operator.added', PIA],
+      ['operator.invitation_accepted', ADAM],
+    ]);
+    await expectNothingChanged(() => accept(ADAM, EMAIL.adam, first), 'invitation_invalid');
+  });
+
+  // SAFETY: mutation check: `locked` worked `usable` out from the 7 days alone -> this test failed (`token: null`, nothing sent)
+  it('inviting him again replaces the dead invitation, taken back in the audit log, and sends a link that works', async () => {
+    const [fresh] = await invite(PIA, [EMAIL.adam], 'sales');
+    expect(fresh?.token).not.toBeNull();
+    expect((await newEntries()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
+      ['operator.invitation_withdrawn', PIA, invitationId],
+      ['operator.invited', PIA, fresh?.invitation.id],
+    ]);
+    await accept(ADAM, EMAIL.adam, fresh?.token ?? '');
+    expect(await team.roleOf(EMAIL.adam)).toBe('sales');
+  });
+
+  // SAFETY: mutation check: `locked` worked `usable` out from the 7 days alone -> this test failed (a dead Owner link was sent again)
+  it('an Owner invitation whose asker stopped being an Owner is not sent again: it is asked for again', async () => {
+    const input = { owner: 'asked by sami' };
+    const id = await askOwner(input, SAMI);
+    const [owner] = await consoleTeam.invite(
+      { actorId: SAMI, emails: ['new.owner@example.com'], role: 'owner', lastDay: null },
+      { agreed: agreed(id, input) },
+    );
+    await team.change({ actorId: PIA, operatorId: await idOf(EMAIL.sami), role: 'admin' });
+    await expectNothingChanged(
+      () => consoleTeam.resendInvitation({ actorId: PIA, invitationId: owner?.invitation.id ?? '' }),
+      'invitation_expired',
+    );
+    // While the asker is an Owner, the agreed invitation is sent again and still rests on them.
+    await team.change({ actorId: PIA, operatorId: await idOf(EMAIL.sami), role: 'owner' });
+    const again = await consoleTeam.resendInvitation({ actorId: PIA, invitationId: owner?.invitation.id ?? '' });
+    expect(again.invitation.invitedBy).toBe(SAMI);
+  });
+});
+
+// Second review N4: an invitation for an access that has already ended joins nobody.
+describe('AIV-P2-202: an invitation whose last day passes before it is accepted', () => {
+  // SAFETY: mutation check: removed the last-day line from `usable` -> this test failed (Adam "joined", audited, with no access)
+  it('reads "no longer valid", joins nobody, is not sent again, and is replaced by a new invitation with a new day', async () => {
+    const [made] = await invite(PIA, [EMAIL.adam], 'sales', '2026-12-28');
+    now = new Date('2026-12-28T23:00:00.000Z');
+    expect((await consoleTeam.findInvitation(made?.token ?? ''))?.open).toBe(true);
+    now = new Date('2026-12-29T00:00:00.000Z');
+    mark = (await platformLog()).length;
+    expect((await consoleTeam.findInvitation(made?.token ?? ''))?.open).toBe(false);
+    expect((await consoleTeam.invitations()).map((i) => i.usable)).toEqual([false]);
+    await expectNothingChanged(() => accept(ADAM, EMAIL.adam, made?.token ?? ''), 'invitation_invalid');
+    await expectNothingChanged(
+      () => consoleTeam.resendInvitation({ actorId: PIA, invitationId: made?.invitation.id ?? '' }),
+      'last_day_past',
+    );
+    const [fresh] = await invite(PIA, [EMAIL.adam], 'sales', '2027-01-31');
+    await accept(ADAM, EMAIL.adam, fresh?.token ?? '');
+    expect((await operators()).find((o) => o.email === EMAIL.adam)?.last_day).toBe('2027-01-31');
+  });
+});
+
+// Second review N2: one lock order (Owner rows, operator rows, the invitation), and a page read that locks nothing.
+describe('AIV-P2-202: opening and accepting a link while the team changes', () => {
+  // SAFETY: mutation check: `findInvitation` read the invitation and its inviter with their locks again -> this test failed (the page read waited for the lock and timed out)
+  it('the public page read takes no lock: it answers while another transaction holds the invitation and the team', async () => {
+    const [made] = await invite(PIA, [EMAIL.adam], 'sales');
+    await app.transaction(async (tx) => {
+      await tx.execute(sql`select 1 from ops.operator_invitation for update`);
+      await tx.execute(sql`select 1 from ops.operator for update`);
+      const read = await Promise.race([
+        consoleTeam.findInvitation(made?.token ?? ''),
+        new Promise<'waited'>((resolve) => setTimeout(() => resolve('waited'), 1500)),
+      ]);
+      expect(read).toMatchObject({ open: true });
+    });
+  });
+
+  // The old order (invitation, then the inviter's row) against a resend or a removal (Owner rows, then the
+  // invitation) could deadlock; PostgreSQL then aborts one side with an error that is no refusal of ours.
+  // SAFETY: mutation check: acceptInvitation locked the invitation first and no Owner rows (the old order) -> this test failed (PostgreSQL aborted one side of a deadlock)
+  it('accepting while the link is sent again, round after round, never deadlocks: one of the two links joins him', async () => {
+    for (let round = 0; round < 8; round++) {
+      const email = `race.${round}@example.com`;
+      const [made] = await invite(SAMI, [email], 'sales');
+      const invitationId = made?.invitation.id ?? '';
+      const [joined, resent] = await Promise.allSettled([
+        accept(user(100 + round), email, made?.token ?? ''),
+        consoleTeam.resendInvitation({ actorId: PIA, invitationId }),
+      ]);
+      expect([deadlock(joined), deadlock(resent)]).toEqual([false, false]);
+      // Either he joined first (the resend finds nothing pending), or the link was replaced first (his is dead).
+      expect([joined.status, resent.status].toSorted()).toEqual(['fulfilled', 'rejected']);
+    }
+  });
+
+  it('accepting while the inviter is removed never deadlocks, and he joins only if he was first', async () => {
+    for (let round = 0; round < 8; round++) {
+      const email = `leaving.${round}@example.com`;
+      await team.add({ actorId: PIA, email: EMAIL.nadia, role: 'admin', lastDay: null });
+      await team.signedIn({ email: EMAIL.nadia, userId: NADIA, mfaAt: now });
+      const [made] = await invite(NADIA, [email], 'sales');
+      const operatorId = await idOf(EMAIL.nadia);
+      const [joined, removed] = await Promise.allSettled([
+        accept(user(200 + round), email, made?.token ?? ''),
+        consoleTeam.remove({ actorId: PIA, operatorId, toUserId: null }),
+      ]);
+      expect([deadlock(joined), deadlock(removed)]).toEqual([false, false]);
+      expect(removed.status).toBe('fulfilled');
+      expect(await team.roleOf(email)).toBe(joined.status === 'fulfilled' ? 'sales' : null);
+      expect(await consoleTeam.invitations()).toEqual([]);
+    }
+  });
+});
+
+// Second review N3: the sessions ended, so a failed audit write is never "nothing changed".
+describe('AIV-P2-203: a sign-out whose record cannot be written', () => {
+  it('ends the sessions and says the record could not be written', async () => {
+    const broken = createTeamConsole(
+      app,
+      {
+        recordPlatform: (entry, tx) =>
+          entry.action === 'operator.signed_out'
+            ? Promise.reject(new Error('audit down'))
+            : audit.recordPlatform(entry, tx),
+      },
+      { configuredOwners: () => configured, now: () => now },
+    );
+    const revoked: string[] = [];
+    await expect(
+      broken.signOut(
+        { actorId: LINA, operatorId: await idOf(EMAIL.rania) },
+        async (userId) => void revoked.push(userId),
+      ),
+    ).rejects.toSatisfy(refusal('signed_out_unrecorded'));
+    expect(revoked).toEqual([RANIA]);
   });
 });
 

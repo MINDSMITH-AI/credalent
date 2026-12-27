@@ -2606,7 +2606,7 @@
         "by": "Invited by {name}",
         "byNobody": "Invited",
         "notJoined": "Not joined yet",
-        "expired": "Not joined, link expired",
+        "expired": "Not joined, link ended",
         "at": {
           "today": "Invited today {value, time, clock} {timeZone}",
           "yesterday": "Invited yesterday {value, time, clock} {timeZone}",
@@ -2626,7 +2626,8 @@
         "linkFor": "Invitation link for {email}",
         "gone": "The invitation to {email} was already accepted or taken back. Nothing changed.",
         "failed": "That did not go through. Nothing changed.",
-        "ranOut": "The owner invitation to {email} ran out, so it cannot be sent again. Invite them again, and a second person agrees again. Nothing changed."
+        "ranOut": "The owner invitation to {email} cannot be sent again: its link ran out, or the owner who asked for it may no longer invite. Invite them again, and a second person agrees again. Nothing changed.",
+        "dayPassed": "The last day of the invitation to {email} has passed. Invite them again with a new last day. Nothing changed."
       },
       "can": {
         "yes": "{role} can",
@@ -2766,7 +2767,8 @@
           "hand_over_first": "They hold open requests now. Nothing changed. Choose who takes them.",
           "failed": "That did not go through. Nothing changed.",
           "last_day": "An owner has no last day. Clear their last day first. Nothing changed.",
-          "past": "Choose today or a later day. Nothing changed."
+          "past": "Choose today or a later day. Nothing changed.",
+          "signed_out_unrecorded": "They were signed out everywhere, but the record of it could not be written. Press “Sign out everywhere” again to record it."
         },
         "done": {
           "waiting": "A second owner was asked to agree. Nothing changes until they do.",

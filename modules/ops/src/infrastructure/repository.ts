@@ -64,8 +64,9 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
     },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
     tx,
-    async byUserId(userId) {
-      const [row] = await tx.select(columns).from(operator).where(eq(operator.userId, userId)).for('share');
+    async byUserId(userId, lock) {
+      const query = tx.select(columns).from(operator).where(eq(operator.userId, userId));
+      const [row] = await (lock === 'read' ? query : query.for('share'));
       return row ?? null;
     },
     async joinedAt(id) {
@@ -80,8 +81,8 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
         .returning(invitationColumns);
       return row ?? null;
     },
-    async invitation(by) {
-      const [row] = await tx
+    async invitation(by, lock) {
+      const query = tx
         .select(invitationColumns)
         .from(operatorInvitation)
         .where(
@@ -90,8 +91,8 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
             : 'tokenHash' in by
               ? eq(operatorInvitation.tokenHash, by.tokenHash)
               : and(eq(operatorInvitation.email, by.pendingEmail), pendingInvitation),
-        )
-        .for('update');
+        );
+      const [row] = await (lock === 'read' ? query : query.for('update'));
       return row ?? null;
     },
     pendingInvitations: () =>
@@ -108,10 +109,10 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
         .returning({ id: operatorInvitation.id });
       return closed.length === 1;
     },
-    async replaceInvitationLink(id, tokenHash, expiresAt) {
+    async replaceInvitationLink(id, link) {
       const replaced = await tx
         .update(operatorInvitation)
-        .set({ tokenHash, expiresAt })
+        .set(link)
         .where(and(eq(operatorInvitation.id, id), pendingInvitation))
         .returning({ id: operatorInvitation.id });
       return replaced.length === 1;

@@ -24,8 +24,11 @@ export type OperatorStore = {
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
   /** The transaction itself, for what must commit with a team change: its email, a second person's agreement, a hand-over. */
   tx: Tx;
-  /** The person's row by identity user id, locked `for share` until commit: their role cannot change under the check. */
-  byUserId(userId: string): Promise<Operator | null>;
+  /**
+   * The person's row by identity user id, locked `for share` until commit: their role cannot change under the check.
+   * `'read'` takes no lock, for a page that only shows.
+   */
+  byUserId(userId: string, lock?: 'read'): Promise<Operator | null>;
   /** When the row was made: the day the person joined. */
   joinedAt(id: string): Promise<Date | null>;
   /** Null when the address already holds a pending invitation (the unique index). */
@@ -35,13 +38,16 @@ export type OperatorStore = {
     },
   ): Promise<OperatorInvitation | null>;
   /** One invitation, locked for the change, by id or by its link's hash. */
-  invitation(by: { id: string } | { tokenHash: string } | { pendingEmail: string }): Promise<OperatorInvitation | null>;
+  invitation(
+    by: { id: string } | { tokenHash: string } | { pendingEmail: string },
+    lock?: 'read',
+  ): Promise<OperatorInvitation | null>;
   /** Invitations neither accepted nor taken back, oldest first; expired ones included. */
   pendingInvitations(): Promise<OperatorInvitation[]>;
   /** Marks a pending invitation accepted or taken back. False when it was no longer pending. */
   closeInvitation(id: string, as: 'acceptedAt' | 'revokedAt', at: Date): Promise<boolean>;
   /** A new link for a pending invitation: the old hash is replaced, so the old link opens nothing. False when not pending. */
-  replaceInvitationLink(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
+  replaceInvitationLink(id: string, link: { tokenHash: string; expiresAt: Date; invitedBy: string }): Promise<boolean>;
 };
 
 export type OperatorPorts = {

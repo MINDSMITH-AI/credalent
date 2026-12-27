@@ -145,6 +145,17 @@ describe('Scenario: Pause and sign out', () => {
     expect(screen.getByRole('status').textContent).toBe('Rania K is signed out everywhere.');
   });
 
+  it('a sign-out that ended the sessions but could not be recorded says exactly that, never "Nothing changed"', async () => {
+    actions.signOut.mockResolvedValueOnce({ ok: false, error: 'signed_out_unrecorded' });
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Sign out everywhere' }));
+    const preview = dialog('Sign Rania K out everywhere?');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Sign out everywhere' }));
+    const said = within(preview).getByRole('alert').textContent;
+    expect(said).toContain('They were signed out everywhere, but the record of it could not be written.');
+    expect(said).not.toContain('Nothing changed');
+  });
+
   it('a paused person reads "Paused" and is offered "Resume access"', async () => {
     show(rania({ paused: true }));
     expect(screen.getByText('Paused')).toBeTruthy();

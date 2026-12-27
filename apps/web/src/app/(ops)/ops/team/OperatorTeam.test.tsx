@@ -176,7 +176,7 @@ describe('Scenario: Invite two people (the list shows each as invited)', () => {
       'Invited yesterday 14:00 Gulf time',
       'Send againTake back',
     ]);
-    expect(cellsOf('priya@example.com')[3]).toBe('Not joined, link expired');
+    expect(cellsOf('priya@example.com')[3]).toBe('Not joined, link ended');
     await userEvent.click(screen.getByRole('radio', { name: /^Invited/ }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
     await userEvent.click(screen.getByRole('radio', { name: /^Sales and marketing/ }));
@@ -252,7 +252,7 @@ describe('Scenario: Invite two people (the list shows each as invited)', () => {
     actions.resend.mockResolvedValueOnce({ ok: false, error: 'expired' });
     show(<Team rows={rows} />);
     await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to adam@example.com again' }));
-    expect(screen.getByRole('alert').textContent).toContain('ran out, so it cannot be sent again');
+    expect(screen.getByRole('alert').textContent).toContain('cannot be sent again');
   });
 
   it('has no axe violation with invited rows', async () => {

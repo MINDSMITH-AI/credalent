@@ -29,6 +29,7 @@ export type TeamRow = {
   invited?: {
     by: string | null;
     at: Date;
+    /** Its link no longer works: its 7 days passed, its inviter may no longer invite, or its last day has passed. */
     expired: boolean;
     /** What the viewer may do to it by the team rules: an Admin is offered nothing on an Owner invitation, and nobody "Send again" on an expired one. */
     may: { sendAgain: boolean; takeBack: boolean };
@@ -109,7 +110,8 @@ export const roleCan = (role: OperatorRole): Record<RoleCell, OperatorAction[]> 
 };
 
 /** What "Send again" and "Take back" answer: the new link to copy where no email is sent, or why nothing changed. */
-export type InvitationResult = { ok: true; link: string | null } | { ok: false; error: 'gone' | 'expired' | 'failed' };
+export type InvitationResult =
+  { ok: true; link: string | null } | { ok: false; error: 'gone' | 'expired' | 'past' | 'failed' };
 
 /** The team list's view model: the filter with its counts and the page of rows. */
 export type TeamView = {
@@ -139,6 +141,6 @@ export type TeamView = {
   done:
     | { email: string; what: 'sent' | 'taken_back' }
     | { email: string; what: 'link'; link: string }
-    | { email: string; what: 'gone' | 'expired' | 'failed' }
+    | { email: string; what: 'gone' | 'expired' | 'past' | 'failed' }
     | null;
 };

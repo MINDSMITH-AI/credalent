@@ -29,7 +29,8 @@ import { CopyLinkRow } from './TeamParts.tsx';
  *   name is shown, as the ticket's Gherkin words it.
  * - "Take back" is confirmed in the shared preview card first: it ends a link a person may be about to use. Where no
  *   email is sent (OUTBOUND off), "Send again" reads "New link" and the new link is shown once to copy.
- * - An invitation whose 7 days have passed says so ("Link expired") in place of "Not joined yet".
+ * - An invitation whose link no longer works (its 7 days passed, its inviter may no longer invite, or its last day
+ *   passed) says "Not joined, link ended" in place of "Not joined yet".
  * - A row offers only what the viewer may do by the team rules: an Admin gets no "Send again" or "Take back" on an
  *   Owner invitation, and nobody "Send again" on an Owner invitation that ran out (it is asked for again).
  * - A configured Owner who has not signed in yet has no "Open": they have no team row, and an address never carries an
@@ -109,9 +110,11 @@ export function OperatorTeam({
           )}
         </SuccessBanner>
       )}
-      {(done?.what === 'gone' || done?.what === 'expired' || done?.what === 'failed') && (
+      {(done?.what === 'gone' || done?.what === 'expired' || done?.what === 'past' || done?.what === 'failed') && (
         <p role="alert" className="text-body text-err-text">
-          {t(`invited.${done.what === 'expired' ? 'ranOut' : done.what}`, { email: done.email })}
+          {t(`invited.${done.what === 'expired' ? 'ranOut' : done.what === 'past' ? 'dayPassed' : done.what}`, {
+            email: done.email,
+          })}
         </p>
       )}
       {view && (

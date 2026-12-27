@@ -81,7 +81,16 @@ export type PersonResult =
   | { ok: true; waiting: boolean }
   | {
       ok: false;
-      error: 'two_owners' | 'unchanged' | 'gone' | 'receiver_gone' | 'hand_over_first' | 'last_day' | 'past' | 'failed';
+      error:
+        | 'two_owners'
+        | 'unchanged'
+        | 'gone'
+        | 'receiver_gone'
+        | 'hand_over_first'
+        | 'last_day'
+        | 'past'
+        | 'signed_out_unrecorded'
+        | 'failed';
     };
 export type PersonError = Extract<PersonResult, { ok: false }>['error'];
 

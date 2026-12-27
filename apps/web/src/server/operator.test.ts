@@ -1374,7 +1374,9 @@ describe('the operator team: invitations, roles and removals', () => {
         role: 'sales',
         invitedBy: PIA,
         createdAt: new Date('2026-12-25T10:00:00Z'),
-        expiresAt: new Date('2000-01-01T00:00:00Z'),
+        lastDay: null,
+        // The module's answer: in its 7 days, its inviter still able to invite, its last day ahead. Here it is not.
+        usable: false,
       },
     ]);
     const list = await teamList();
@@ -1400,12 +1402,18 @@ describe('the operator team: invitations, roles and removals', () => {
     ]);
     // What a row offers follows the team rules: an Owner invitation that ran out is not sent again by anyone, and an
     // Admin is offered nothing on an Owner invitation, open or not.
-    const ownerInvitation = (expiresAt: Date) => [
-      { id: 'inv-2', email: 'sami@example.com', role: 'owner', invitedBy: PIA, createdAt: new Date(0), expiresAt },
+    const pending = (role: string, usable: boolean, lastDay: string | null = null) => [
+      { id: 'inv-2', email: 'sami@example.com', role, invitedBy: PIA, createdAt: new Date(0), lastDay, usable },
     ];
-    teamConsole.invitations.mockResolvedValue(ownerInvitation(new Date('2000-01-01T00:00:00Z')));
+    teamConsole.invitations.mockResolvedValue(pending('owner', false));
+    expect((await teamList()).rows[0]?.invited).toMatchObject({
+      expired: true,
+      may: { sendAgain: false, takeBack: true },
+    });
+    // An invitation whose last day has passed is invited again with a new day, not sent again.
+    teamConsole.invitations.mockResolvedValue(pending('sales', false, '2000-01-01'));
     expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: false, takeBack: true });
-    teamConsole.invitations.mockResolvedValue(ownerInvitation(new Date('2999-01-01T00:00:00Z')));
+    teamConsole.invitations.mockResolvedValue(pending('owner', true));
     expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: true, takeBack: true });
     session.mockResolvedValue(LINA);
     expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: false, takeBack: false });

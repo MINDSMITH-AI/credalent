@@ -50,6 +50,8 @@ const PERSON_ERRORS: Partial<Record<OperatorErrorCode, PersonError>> = {
   // Someone with a last day is not made an Owner, and an Owner is given none: clear the day first.
   owner_no_last_day: 'last_day',
   last_day_past: 'past',
+  // The sessions did end; only the audit entry is missing. Never "nothing changed".
+  signed_out_unrecorded: 'signed_out_unrecorded',
 };
 const INVITE_ERRORS: Partial<Record<OperatorErrorCode, Extract<InviteResult, { ok: false }>['error']>> = {
   already_on_team: 'on_team',
@@ -57,9 +59,10 @@ const INVITE_ERRORS: Partial<Record<OperatorErrorCode, Extract<InviteResult, { o
   // The module reads the day on the injected clock.
   last_day_past: 'past',
 };
-const INVITATION_ERRORS: Partial<Record<OperatorErrorCode, 'gone' | 'expired'>> = {
+const INVITATION_ERRORS: Partial<Record<OperatorErrorCode, 'gone' | 'expired' | 'past'>> = {
   invitation_invalid: 'gone',
   invitation_expired: 'expired',
+  last_day_past: 'past',
 };
 
 /** The team module's refusal as the page's word for it; 403 for a refusal by the team rules; null for anything else. */
@@ -81,6 +84,8 @@ async function person(change: () => Promise<unknown>): Promise<PersonResult> {
     return { ok: true, waiting };
   } catch (error) {
     const code = refusal(error);
+    // The name only (AGENTS.md 1.2): an operator was signed out and the platform audit log has no entry for it.
+    if (code === 'signed_out_unrecorded') log.warn({ area: 'ops', 'error.type': code }, 'sign-out not audited');
     return { ok: false, error: (code && PERSON_ERRORS[code]) ?? 'failed' };
   }
 }

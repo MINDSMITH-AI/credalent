@@ -166,10 +166,20 @@ describe('an invitation in the list', () => {
     // An Owner invitation that ran out is asked for again, not sent again.
     failing(new OperatorError('invitation_expired'));
     expect(await resendInvitationAction({ invitationId: ID })).toEqual({ ok: false, error: 'expired' });
+    // One whose last day has passed is invited again with a new day.
+    failing(new OperatorError('last_day_past'));
+    expect(await resendInvitationAction({ invitationId: ID })).toEqual({ ok: false, error: 'past' });
   });
 });
 
 describe('a person', () => {
+  // Review N3: after the sessions ended, a failed audit write is never reported as "nothing changed".
+  it('a sign-out whose record could not be written says so, and logs the code only', async () => {
+    server.signOutOperator.mockRejectedValue(new OperatorError('signed_out_unrecorded'));
+    expect(await signOutAction({ operatorId: ID })).toEqual({ ok: false, error: 'signed_out_unrecorded' });
+    expect(warn).toHaveBeenCalledWith({ area: 'ops', 'error.type': 'signed_out_unrecorded' }, 'sign-out not audited');
+  });
+
   it('each change sends the row id and its value on, and says whether it waits for a second person', async () => {
     expect(await changeRoleAction({ operatorId: ID, role: 'quality' })).toEqual({ ok: true, waiting: false });
     expect(server.changeOperatorRole).toHaveBeenCalledWith(ID, 'quality');
