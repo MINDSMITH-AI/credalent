@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { NewEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import type { Action, WorkspaceContext } from '@credalent/workspaces';
+import { JOBS_IN_REACH, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import {
   blobName,
   checkUpload,
@@ -93,7 +93,18 @@ export type Ports = {
     file: FileRecord & { workspaceId: string },
     status: Exclude<FileStatus, 'pending'>,
   ): Promise<void>;
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The workspaces contract's `jobsInReach`: the jobs a recruiter in a group sees; null for anyone else. */
+  jobsInReach?(ctx: WorkspaceContext): Promise<JobResource[] | null>;
+  /**
+   * For a recruiter in a group (ADR-029 point 11): which of these files, and which of these uploaders (evidence
+   * requests), belong to a person on a job they see. A file carries no owner link here, so the app wires it from the
+   * modules that hold one; without it such a recruiter reaches none: fails closed.
+   */
+  inReach?: Record<
+    'files' | 'uploaders',
+    (ctx: WorkspaceContext, ids: readonly string[]) => Promise<ReadonlySet<string>>
+  >;
   /** Appends an audit entry in `ctx.tx`; the last statement before commit (AGENTS.md 3.6). */
   audit(ctx: WorkspaceContext, entry: NewEntry): Promise<void>;
   /** True wherever the environment requires Defender's scan (the pilot and production); never configurable per call. */
@@ -219,39 +230,71 @@ export function filesUseCases(p: Ports) {
     },
   };
 
-  const asMember =
-    <A extends unknown[], R>(use: (u: Uploader, ...args: A) => Promise<R>) =>
-    async (ctx: WorkspaceContext, ...args: A): Promise<R> => {
-      await p.authorize(ctx, 'file.upload');
-      return use(ctx, ...args);
-    };
+  /**
+   * `file.upload`, for the caller's own uploads. A recruiter in a group names the job the upload is for, one they work
+   * on (ADR-029 point 11): with no job, or one outside their reach, they are refused.
+   */
+  const uploading = async (ctx: WorkspaceContext, jobId?: string) => {
+    const job =
+      ctx.reach && jobId ? (await p.jobsInReach?.(ctx))?.find((j) => j.jobId === jobId.toLowerCase()) : undefined;
+    await p.authorize(ctx, 'file.upload', job);
+  };
+
+  /**
+   * Authorises a read of files or uploaders as `action`, and gives null: all of them. For a recruiter in a group it
+   * is the read of the files they may open (`file.download`, narrowed), and gives those of `ids` they reach.
+   */
+  const narrowed = async (ctx: WorkspaceContext, action: Action, kind: 'files' | 'uploaders', ids: string[]) => {
+    if (!ctx.reach) {
+      await p.authorize(ctx, action);
+      return null;
+    }
+    await p.authorize(ctx, 'file.download', JOBS_IN_REACH);
+    const lower = ids.map((id) => id.toLowerCase());
+    return (await p.inReach?.[kind](ctx, lower)) ?? new Set<string>();
+  };
 
   return {
     uploader,
-    async requestUpload(ctx: WorkspaceContext, input: UploadRequest): Promise<UploadTicket> {
+    async requestUpload(ctx: WorkspaceContext, input: UploadRequest, jobId?: string): Promise<UploadTicket> {
       // A workspace logo is for an admin only: only an admin saves the branding it is for (AIV-P2-077).
       if (input.purpose === 'workspace_logo') await p.authorize(ctx, 'workspace.settings');
-      return asMember(uploader.requestUpload)(ctx, input);
+      await uploading(ctx, jobId);
+      return uploader.requestUpload(ctx, input);
     },
-    getStatus: asMember(uploader.getStatus),
-    findCleanUpload: asMember(uploader.findCleanUpload),
-    markCleanWithoutScan: asMember(uploader.markCleanWithoutScan),
+    async getStatus(ctx: WorkspaceContext, fileId: string, jobId?: string) {
+      await uploading(ctx, jobId);
+      return uploader.getStatus(ctx, fileId);
+    },
+    async findCleanUpload(ctx: WorkspaceContext, fileId: string, jobId?: string) {
+      await uploading(ctx, jobId);
+      return uploader.findCleanUpload(ctx, fileId);
+    },
+    async markCleanWithoutScan(ctx: WorkspaceContext, fileId: string, jobId?: string) {
+      await uploading(ctx, jobId);
+      return uploader.markCleanWithoutScan(ctx, fileId);
+    },
 
     /**
      * How many uploads of each uploader the malware scan refused (AIV-P1-042: an evidence request's portal uploads, by
      * the request's id), for "1 file was rejected by the malware scan". `file.upload`: admins and recruiters.
      */
     async refusedUploadCounts(ctx: WorkspaceContext, uploaders: string[]): Promise<Map<string, number>> {
-      await p.authorize(ctx, 'file.upload');
-      return p.storeFor(ctx.tx).refusedCounts({ workspaceId: ctx.workspaceId }, uploaders);
+      const seen = await narrowed(ctx, 'file.upload', 'uploaders', uploaders);
+      return p.storeFor(ctx.tx).refusedCounts(
+        { workspaceId: ctx.workspaceId },
+        // SAFETY: a recruiter in a group counts only for the requests on jobs they see (ADR-029 point 11).
+        seen ? uploaders.filter((id) => seen.has(id.toLowerCase())) : uploaders,
+      );
     },
 
     async discardUploads(
       ctx: WorkspaceContext,
       fileIds: string[],
       attached: (ids: string[]) => Promise<ReadonlySet<string>>,
+      jobId?: string,
     ): Promise<number> {
-      await p.authorize(ctx, 'file.upload');
+      await uploading(ctx, jobId);
       const owner = { workspaceId: ctx.workspaceId };
       const store = p.storeFor(ctx.tx);
       const own = [];
@@ -290,10 +333,15 @@ export function filesUseCases(p: Ports) {
      * when the pilot's scan timing shows it. A rollback after the blob is written leaves a blob with no row, as `discardUploads` does; sweep
      * quarantine and the final container for blobs with no row if storage shows it matters.
      */
-    async storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string> {
+    async storeUpload(
+      ctx: WorkspaceContext,
+      input: Omit<UploadRequest, 'size'> & { data: Buffer },
+      jobId?: string,
+    ): Promise<string> {
       // A job's description is the job's, not a candidate's: `job.create`, which the same roles hold, so a recruiter in
       // a group, who uploads no candidate file without a job (ADR-029 point 11), can still add a job from a file.
-      await p.authorize(ctx, input.purpose === 'job_description' ? 'job.create' : 'file.upload');
+      if (input.purpose === 'job_description') await p.authorize(ctx, 'job.create');
+      else await uploading(ctx, jobId);
       const { data, ...request } = input;
       const refused = checkUpload({ ...request, size: data.length });
       if (refused) throw new FileError(refused);
@@ -322,16 +370,22 @@ export function filesUseCases(p: Ports) {
     },
 
     async fileNames(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, string>> {
-      await p.authorize(ctx, 'file.upload');
-      return p.storeFor(ctx.tx).names({ workspaceId: ctx.workspaceId }, fileIds);
+      const seen = await narrowed(ctx, 'file.upload', 'files', fileIds);
+      return p.storeFor(ctx.tx).names(
+        { workspaceId: ctx.workspaceId },
+        // SAFETY: a name can name a person: a recruiter in a group reads it only of a file they may open (ADR-029 point 11).
+        seen ? fileIds.filter((id) => seen.has(id.toLowerCase())) : fileIds,
+      );
     },
 
     async issueReadLink(ctx: WorkspaceContext, fileId: string): Promise<ReadLink | null> {
       // SAFETY: raw candidate files are for admins and recruiters; a hiring owner or interviewer is refused (AGENTS.md 1.9).
-      await p.authorize(ctx, 'file.download');
+      const seen = await narrowed(ctx, 'file.download', 'files', [fileId]);
       const file = await p.storeFor(ctx.tx).find({ workspaceId: ctx.workspaceId }, fileId);
       // SAFETY: only a clean file leaves storage; pending, infected and rejected files read as not found.
       if (file?.status !== 'clean') return null;
+      // SAFETY: for a recruiter in a group, a file of nobody on a job they see reads as a missing one (ADR-029 point 11).
+      if (seen && !seen.has(file.id.toLowerCase())) return null;
       const expiresAt = new Date(p.now().getTime() + READ_LINK_TTL_MS);
       // A CV is saved as `cv.pdf`, `cv.docx` or a photo's `cv.jpg`: its uploaded name can name the candidate (AIV-P1-707).
       const isCv = file.purpose === 'cv';
@@ -353,9 +407,10 @@ export function filesUseCases(p: Ports) {
     // SAFETY: mutation check: removed `await p.authorize(ctx, 'file.download')` from downloadStates -> the interviewer integration test failed
     // shortcut: one lookup per id; a candidate has a handful of CVs. Batch the read if a list ever asks for many.
     async downloadStates(ctx: WorkspaceContext, fileIds: string[]): Promise<Map<string, FileStatus>> {
-      await p.authorize(ctx, 'file.download');
+      const seen = await narrowed(ctx, 'file.download', 'files', fileIds);
       const states = new Map<string, FileStatus>();
-      for (const id of fileIds) {
+      // A recruiter in a group reads the state only of a file they may open (ADR-029 point 11).
+      for (const id of seen ? fileIds.filter((f) => seen.has(f.toLowerCase())) : fileIds) {
         const file = await p.storeFor(ctx.tx).find({ workspaceId: ctx.workspaceId }, id);
         if (file) states.set(id, file.status);
       }
