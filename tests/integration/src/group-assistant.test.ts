@@ -64,6 +64,8 @@ async function prompt(userId: string, context: object, question?: string) {
   return sent[0] ?? '';
 }
 const HIDDEN = /Dune|dispatch|Mariam|Noor/;
+/** A prompt after its question line: the instructions and the sources. */
+const rest = (text: string) => text.slice(text.indexOf('\n'));
 
 beforeAll(async () => {
   const ai = createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget(), service, sleep: async () => {} });
@@ -217,6 +219,51 @@ describe("Feature: The assistant follows a recruiter's group (AIV-P2-220)", () =
       sql`select actor_id as actor, after ->> 'jobId' as job from audit.entry where action = 'assistant.confirmed'`,
     );
     expect(entry).toEqual({ actor: g.layla, job: g.f1 });
+  });
+
+  // ADR-006 point 7: everything sent to the model is redacted with the whole workspace's names, for everyone. She lists
+  // fewer people than the workspace holds, so the names are read as the workspace, only to redact.
+  // SAFETY: mutation check: `redactionNames` wired without `asWholeWorkspace` (apps/web/src/server/assistant.ts), so
+  // the names are read under her own scope -> this test failed ("Mariam Saleh" reached the model in the CV line)
+  // SAFETY: mutation check: `out.others` taken from her own list again in `gather` -> this test failed the same way
+  it("a hidden person's name never reaches the model: not inside evidence on her job, and not when she types it", async () => {
+    await g.claim(g.f1, g.tarek, 'migrated the ledger with Mariam Saleh over two quarters');
+    const page = { page: 'candidate', candidateId: g.tarek, jobId: g.f1 };
+    const inEvidence = await prompt(g.layla, page);
+    expect(inEvidence).toContain('migrated the ledger with [PERSON] over two quarters');
+    expect(inEvidence).not.toMatch(/Mariam|Saleh/);
+    // No group, no change: Rana lists Mariam, so the line is redacted for her as it always was.
+    expect(await prompt(g.rana, page)).toContain('migrated the ledger with [PERSON] over two quarters');
+
+    // Typed: a hidden person's full name against a name nobody in the workspace has.
+    const said = { statements: [{ text: 'C1 has a CV claim.', citations: [{ sourceId: 'S3', quote: 'settlement' }] }] };
+    const turn = async (name: string) => {
+      sent.length = 0;
+      reply = answer(said);
+      const result = await ask(g.layla, page, `Did Tarek Mansour work with ${name}?`);
+      const [stored] = await g.admin.execute<{ question: string; answer: unknown }>(
+        sql`select question, answer from assistant.turn where user_id = ${g.layla} order by created_at desc, id desc limit 1`,
+      );
+      return { result, stored, prompt: sent[0] ?? '' };
+    };
+    const hidden = await turn('Mariam Saleh');
+    const stranger = await turn('Zed Quill');
+    expect(hidden.prompt).toContain('Question: Did C1 work with [PERSON]?');
+    expect(hidden.prompt).not.toMatch(/Mariam|Saleh/);
+    expect(stranger.prompt).toContain('Question: Did C1 work with Zed Quill?');
+    // Beyond the redacted span, the two are the same: the sources, the answer she is shown and the stored turn.
+    expect(rest(hidden.prompt)).toBe(rest(stranger.prompt));
+    expect(hidden.result).toEqual(stranger.result);
+    expect(hidden.result).toMatchObject({
+      status: 'answered',
+      statements: [{ text: 'Tarek Mansour has a CV claim.' }],
+    });
+    expect(hidden.stored?.answer).toEqual(stranger.stored?.answer);
+    // The turn keeps her own words, as typed, in both cases.
+    expect([hidden.stored?.question, stranger.stored?.question]).toEqual([
+      'Did Tarek Mansour work with Mariam Saleh?',
+      'Did Tarek Mansour work with Zed Quill?',
+    ]);
   });
 
   // SAFETY: mutation check: dropped the lookJobIds line from the assistant's `scorecards` read -> this test failed

@@ -32,6 +32,11 @@ export type AssistantDeps = {
   decisions: Pick<DecisionsContract, 'getPack'>;
   audit: Pick<AuditContract, 'record'>;
   ai: Pick<AiClient, 'generateStructured'>;
+  /**
+   * Every person's name in the workspace, read as the workspace (`asWholeWorkspace`), for a recruiter in a group: only
+   * to redact what is sent to the model (ADR-006 point 7).
+   */
+  redactionNames: (ctx: WorkspaceContext) => Promise<string[]>;
   /** The member's display name for the confirmation's audit note (the identity module). */
   memberName: (userId: string) => Promise<string | null>;
   /** The injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -124,6 +129,7 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
         const found = await candidates.getPerson(ctx, id);
         return found && person(found);
       },
+      redactionNames: deps.redactionNames,
       interviews: async (ctx, of) => {
         const all = of
           ? [

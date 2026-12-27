@@ -82,6 +82,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
     }),
     people: async () => persons,
     person: async (_c, id) => persons.find((p) => p.id === id) ?? null,
+    redactionNames: async () => [...persons.map((p) => p.name), 'Mariam Saleh'],
     interviews: async (_c, of) => interviews.filter((i) => !of || i.candidateId === of.candidateId),
     interview: async () => null,
     pack: async () => null,
@@ -388,6 +389,34 @@ describe('names on a page with no job', () => {
       expect(request, page).toContain('tell me about c1 and c2');
       for (const value of ['sara', 'qahtani', 'arjun', 'menon']) expect(request, page).not.toContain(value);
     }
+  });
+});
+
+/** What the model was sent. */
+const request = (t: ReturnType<typeof setup>) => JSON.stringify(t.served.service?.mock.calls[0]?.[1]);
+
+// AIV-P2-220 (ADR-006 point 7): a recruiter in a group lists fewer people than the workspace holds.
+describe("a recruiter in a group: the whole workspace's names are redacted", () => {
+  const grouped = { ...ctx, reach: { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] } };
+
+  // SAFETY: mutation check: `out.others` taken from the member's own list in gather -> this test failed (the prompt
+  // held "Mariam Saleh")
+  it('a name they cannot list is redacted in the question, and gets no key', async () => {
+    const t = setup();
+    await t.use(answer({})).ask(grouped, asked('Compare Sara Al Qahtani with Mariam Saleh', { page: 'desk' }));
+    expect(request(t)).toContain('Compare C1 with [PERSON]');
+    expect(request(t)).not.toMatch(/Mariam|Saleh/);
+  });
+
+  it('for anyone else the names are their own list, read once: the workspace read is not made', async () => {
+    const redactionNames = vi.fn(async () => ['Mariam Saleh']);
+    const people = vi.fn(async () => persons);
+    const t = setup({ redactionNames, people });
+    await t.use(answer({})).ask(ctx, asked('Compare Sara Al Qahtani with Mariam Saleh', { page: 'desk' }));
+    expect(redactionNames).not.toHaveBeenCalled();
+    expect(people).toHaveBeenCalledTimes(1);
+    // Not in their list, so not redacted: as before.
+    expect(request(t)).toContain('Compare C1 with Mariam Saleh');
   });
 });
 
