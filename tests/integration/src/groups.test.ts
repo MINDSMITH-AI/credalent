@@ -874,6 +874,7 @@ describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () 
     logistics = (await make('Logistics', RANA, desert)).id;
   });
 
+  // SAFETY: mutation check: skipped addGroupMember in acceptInvitation -> this test failed (she saw every job)
   it('Scenario: The leader adds to their group. Who accepts joins it and sees its work only', async () => {
     const made = await send(LAYLA, 'ayesha@example.com');
     expect(made[0]?.invitation).toMatchObject({ role: 'recruiter', groupId: banking, invitedBy: LAYLA });
@@ -961,6 +962,7 @@ describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () 
     expect(await count('invitation', agency)).toBe(before);
   });
 
+  // SAFETY: mutation check: dropped the invitedBy check on a replayed key -> this test failed (the colleague's was shown)
   it('a second send with the key of a colleague answers nothing of theirs', async () => {
     const requestKey = crypto.randomUUID();
     await send(OMAR, 'nadia@example.com', { requestKey });
@@ -998,6 +1000,7 @@ describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () 
     ).toBe('group_leader');
   });
 
+  // SAFETY: mutation check: dropped the lookJobIds check from assertMayInvite -> this test failed (invited)
   it('a leader gives nobody a job they may only look at, or are kept off', async () => {
     for (const choice of ['look', 'hidden'] as const) {
       await as(OMAR, agency, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: bankJob, choice }));

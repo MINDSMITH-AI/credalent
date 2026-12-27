@@ -269,6 +269,7 @@ describe('Feature: Make groups and let a leader add people (AIV-P2-216)', () => 
     });
   });
 
+  // SAFETY: mutation check: listGroups without its refusal for one who leads none -> this test failed (a page was read)
   it('Scenario: Others get 403: a recruiter who leads nothing, a hiring owner and an interviewer', async () => {
     const { loadAddPeople } = await load('features/members/services/loadAddPeople.ts');
     for (const user of ['karim', 'hana', 'huda', 'lina'] as const) {
