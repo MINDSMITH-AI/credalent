@@ -669,14 +669,13 @@ export async function listPendingApprovals(): Promise<PendingApprovalFacts[]> {
   );
 }
 
-const failed = (read: string) => (error: unknown) => {
-  // The error type only: a database error can quote parameters (AGENTS.md 1.2).
-  log.warn(
-    { area: 'ops', read, 'error.type': error instanceof Error ? error.name : 'unknown' },
-    'dashboard read failed',
-  );
-  return null;
-};
+const failed =
+  (read: string, message = 'dashboard read failed') =>
+  (error: unknown) => {
+    // The error type only: a database error can quote parameters (AGENTS.md 1.2).
+    log.warn({ area: 'ops', read, 'error.type': error instanceof Error ? error.name : 'unknown' }, message);
+    return null;
+  };
 
 /**
  * The console home's reads (AIV-P2-051): each workspace's status and today's AI tokens, each in its own
@@ -1696,14 +1695,19 @@ export async function openOperatorBell(): Promise<OperatorBell> {
   // The names come from the read the trials and approvals use; without it the rows still say what waits.
   const named = [...shown, ...news.items].some((item) => item.workspaceId);
   const companies = new Map(
-    ((named && (await read.workspaces().catch(failed('bell.names')))) || []).map((w) => [w.id, w.name]),
+    (
+      (named && (await read.workspaces().catch(failed('bell.names', 'operator bell company names not read')))) ||
+      []
+    ).map((w) => [w.id, w.name]),
   );
   const unread = [...needs.failed, ...news.failed];
   const company = (id: string | null) => (id && companies.get(id)) || null;
   const rows: BellNeed[] = [];
   // One label after another: the bell takes one connection at a time.
   for (const item of shown) {
-    const label = item.kind === 'support' && (await supportConsole().labelOf(item.id).catch(failed('bell.request')));
+    const label =
+      item.kind === 'support' &&
+      (await supportConsole().labelOf(item.id).catch(failed('bell.request', 'operator bell request number not read')));
     rows.push({ ...item, company: company(item.workspaceId), ...label });
   }
   return {
