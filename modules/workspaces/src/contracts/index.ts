@@ -269,7 +269,6 @@ export interface AiBudgetConsole {
   }): Promise<void>;
 }
 
-/** Workspace ids come from the request context, never from client input (ADR-005). */
 /**
  * One person of a confirmed list to invite (AIV-P2-211): the row's opaque id only, never the name or email. The worker
  * makes the invitation as whoever confirmed the send, after asking again whether they may.
@@ -279,6 +278,7 @@ export const TeamInvitationRequestedV1 = {
   payload: z.strictObject({ rowId: z.uuid() }),
 } satisfies EventDefinition<{ rowId: string }>;
 
+/** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
   /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;

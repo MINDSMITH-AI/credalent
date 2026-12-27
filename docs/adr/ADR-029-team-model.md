@@ -142,11 +142,12 @@ Each follows from the points above; the owner can change any of them.
 1. **One list per workspace.** The owner and every admin see and correct the same list; bringing another file replaces it, and nothing can be changed while it is being sent. It holds the rows only, never the file, and is deleted 30 days after it was brought, last sent from or places were asked for.
 2. **A list gives Admin or Recruiter.** "Owner" is no such role (point 10); a hiring owner or an interviewer needs a job, which the list does not carry, so they are flagged and never sent from here. A group of the workspace is kept on the row and shown, but not applied (AIV-P2-216); any other group must be left out first.
 3. **Of an email listed twice the first row stands**, and only the later ones are flagged.
-4. **Confirming sends exactly the people the preview counted.** If one of them is not ready any more, or there are too few places, nobody is sent and the page shows the list as it is. After that each person is invited on their own, by the worker, as whoever confirmed: their right, the row and the places are asked again for each. Someone who is not sent stays in the list with the reason.
-5. **Places go in list order** at the send too: a person is invited only when everyone waiting before them would also fit.
-6. **The email is written at the confirm**, by the web app, and the worker fills in each person's own link. It names the day the link stops counted from the confirm, so never a later day than the link's.
-7. **"Ask for more places" is one support request per list**, whoever presses it, with the number and the workspace's id, and no name or email. It needs no preview: it contacts Credalent, not the people in the list. Nothing promises when it is answered.
-8. **Where no email leaves**, each link is made in the confirming request and shown once; "Make a new link" in Team gives another.
+4. **Someone whose invitation is still open is "Already invited"** and is left out: their invitation holds its place already, so the same file brought again after a part of it was sent invites nobody twice and asks for no place twice. An invitation whose link ended holds no place, and that person can be invited again.
+5. **Confirming sends exactly the people the preview counted.** If one of them is not ready any more, or there are too few places, nobody is sent and the page shows the list as it is. After that each person is invited on their own, by the worker, as whoever confirmed: their right, the row and the places are asked again for each. Someone who is not sent stays in the list with the reason.
+6. **Places go in list order** at the send too: a person is invited only when everyone waiting before them would also fit.
+7. **The email is written at the confirm**, by the web app, and the worker fills in each person's own link. It names the day the link stops counted from the confirm, so never a later day than the link's.
+8. **"Ask for more places" is one support request per list**, whoever presses it, with the number and the workspace's id, and no name or email. It needs no preview: it contacts Credalent, not the people in the list. Nothing promises when it is answered.
+9. **Where no email leaves**, each link is made in the confirming request and shown once, also when it stops half way; "Make a new link" in Team gives another.
 
 ## Consequences
 

@@ -7790,6 +7790,7 @@
       "problems": {
         "email": "The email is not complete",
         "member": "Already in your team",
+        "invited": "Already invited",
         "twice": "Twice in the list",
         "no_role": "No role in the list",
         "unknown_role": "No such role",
@@ -7811,11 +7812,11 @@
         "leaveGroup": "Leave the group out"
       },
       "fixFor": {
-        "correct": "Correct the email of {person}",
-        "leaveOut": "Leave out {person}",
-        "makeRecruiter": "Make {person} a recruiter",
-        "chooseRole": "Choose a role for {person}",
-        "leaveGroup": "Leave the group of {person} out"
+        "correct": "Correct it: {person}",
+        "leaveOut": "Leave out: {person}",
+        "makeRecruiter": "Make recruiter: {person}",
+        "chooseRole": "Choose a role: {person}",
+        "leaveGroup": "Leave the group out: {person}"
       },
       "emailLabel": "Work email",
       "roleMissing": "Choose a role",
@@ -7858,13 +7859,18 @@
         "changed": "The list has changed. Look at it again. Nobody was invited.",
         "sending": "The list is being sent. Wait until it is done.",
         "places": "There are not enough places any more. Nobody was invited.",
-        "failed": "That did not go through. Try again."
+        "failed": "That did not go through. Try again.",
+        "lost": "We did not hear back, so some people may be invited already. Look at the list before you send again. For a link you did not copy, use “Make a new link” in Team.",
+        "stopped": "Not every link was made. Copy the ones here now. The people left can be sent again after 30 minutes."
       },
       "request": {
         "title": "{places, plural, one {# more place for our team} other {# more places for our team}}",
         "text": "We are adding a list of new people and need {places, plural, one {# more place} other {# more places}}. Workspace: {workspaceId}"
       },
-      "replaces": "It takes the place of this list."
+      "replaces": "It takes the place of this list.",
+      "row": "row {position}",
+      "makingLinks": "{done} of {total} invitation links made so far",
+      "makingLinksHint": "If this stops, the people left can be sent again after 30 minutes. For a link you did not copy, use “Make a new link” in Team."
     }
   },
   "join": {

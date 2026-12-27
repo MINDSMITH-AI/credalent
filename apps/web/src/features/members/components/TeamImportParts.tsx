@@ -48,7 +48,7 @@ export function ListPlacesCard({ places, asked, pending, onAsk, onPreview }: Pla
         </dl>
         {short > 0 && <Note tone="warn" lead={t('short', { count: short })} />}
         {/* Mounted with the card, so the answer is announced when it comes. */}
-        <Asked asked={asked} lead={t('asked')} text={t('kept')} />
+        <Asked asked={asked && short > 0} lead={t('asked')} text={t('kept')} />
         {short > 0 && !asked && (
           <Button variant="primary" disabled={pending} onClick={onAsk}>
             {t('ask', { count: short })}
@@ -93,7 +93,7 @@ export function FixDialog({ view, onFixed }: { view: TeamImportPageView; onFixed
       open
       onOpenChange={(next) => !next && close()}
       closeLabel={tm('actions.close')}
-      title={t(`fixFor.${fixing.kind}`, { person: fixing.row.name || fixing.row.email })}
+      title={t(`fixFor.${fixing.kind}`, { person: fixing.person })}
     >
       <form
         noValidate

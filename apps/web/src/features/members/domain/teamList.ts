@@ -6,13 +6,6 @@ import { LIST_MAX, type ListRefusal } from './teamImport.ts';
 
 // The file's own words, not the page's: the reader knows them, so they are the same whatever the language of the page.
 const COLUMNS = { name: 'Name', email: 'Email', role: 'Role', groupName: 'Group' } as const;
-const ALSO: Record<keyof ListedPerson, readonly string[]> = {
-  name: ['name', 'fullname'],
-  email: ['email', 'emailaddress', 'workemail', 'mail'],
-  role: ['role'],
-  groupName: ['group', 'groupname'],
-};
-
 /** Rows as a CSV file, every cell through the formula guard. */
 export const listCsv = (rows: readonly (readonly string[])[]) =>
   rows.map((cells) => `${cells.map(cell).join(',')}\r\n`).join('');
@@ -38,13 +31,19 @@ export function readTeamList(
   const [header, ...rows] = cells.filter((row) => row.some((value) => value.trim() !== ''));
   if (!header) return { error: 'empty' };
   const names = header.map((value) => value.toLowerCase().replace(/[^a-z]/g, ''));
-  const at = (field: keyof ListedPerson) => names.findIndex((name) => ALSO[field].includes(name));
-  const columns = { name: at('name'), email: at('email'), role: at('role'), groupName: at('groupName') };
+  const at = (column: string) => names.indexOf(column.toLowerCase());
+  const columns = {
+    name: at(COLUMNS.name),
+    email: at(COLUMNS.email),
+    role: at(COLUMNS.role),
+    groupName: at(COLUMNS.groupName),
+  };
   if (columns.email === -1) return { error: 'noEmail' };
   if (rows.length === 0) return { error: 'empty' };
   if (rows.length > LIST_MAX) return { error: 'tooLarge' };
   const value = (row: readonly string[], field: keyof ListedPerson) =>
-    (row[columns[field]] ?? '').trim().replace(/\s+/g, ' ');
+    // Cut first: one very long cell used on every row must not be copied for each.
+    (row[columns[field]] ?? '').slice(0, 1000).trim().replace(/\s+/g, ' ');
   return {
     people: rows.map((row) => ({
       name: value(row, 'name'),

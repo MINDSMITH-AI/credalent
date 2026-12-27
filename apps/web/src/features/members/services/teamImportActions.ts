@@ -7,6 +7,7 @@ import {
   invitationExpiry,
   listRole,
   TeamImportError,
+  type ListedPerson,
   type ListRole,
   type PreparedEmails,
   type WorkspaceContext,
@@ -29,6 +30,7 @@ import {
   type BringResult,
   type FixRowInput,
   type ListError,
+  type ListRefusal,
   type ListResult,
   type SendListInput,
   type SendListResult,
@@ -62,29 +64,39 @@ async function step<T>(
   return { ok: true, value: result.value };
 }
 
+// 500 people are a few hundred KB of XML; the rest of 5 MB is formatting. The web app has 1 GB for everyone.
+const LIST_LIMITS = { unpacked: 5 * 1024 * 1024, cells: 1_000_000 };
+
+/** The people in an uploaded file, or why it cannot be used. */
+async function peopleIn(
+  file: FormDataEntryValue | null,
+): Promise<{ fileName: string; people: ListedPerson[] } | { error: ListRefusal }> {
+  if (!(file instanceof File)) return { error: 'unsupported' };
+  const type = listType(file.name);
+  if (!type) return { error: 'unsupported' };
+  if (file.size > LIST_MAX_BYTES) return { error: 'tooLarge' };
+  if (file.size === 0) return { error: 'empty' };
+  const cells = await readSheetCells(Buffer.from(await file.arrayBuffer()), type, LIST_LIMITS);
+  if (cells === 'unreadable') return { error: 'unsupported' };
+  const read = readTeamList(cells);
+  return 'error' in read ? read : { fileName: file.name, people: read.people };
+}
+
 /**
  * "Bring the list": the file is read in memory and never kept; only its rows are stored, in place of the list there.
  * The caller's right is asked before the file is opened. Nobody is invited.
  */
 export async function bringList(form: FormData): Promise<BringResult> {
-  const done = await step('members-list-bring', async (ctx): Promise<BringResult> => {
-    await getWorkspaces().authorize(ctx, 'member.invite');
-    const file = form.get('file');
-    if (!(file instanceof File)) return { ok: false, error: 'unsupported' };
-    const type = listType(file.name);
-    if (!type) return { ok: false, error: 'unsupported' };
-    if (file.size > LIST_MAX_BYTES) return { ok: false, error: 'tooLarge' };
-    if (file.size === 0) return { ok: false, error: 'empty' };
-    const cells = await readSheetCells(Buffer.from(await file.arrayBuffer()), type);
-    if (cells === 'unreadable') return { ok: false, error: 'unsupported' };
-    const read = readTeamList(cells);
-    if ('error' in read) return { ok: false, error: read.error };
-    await getTeamImport().bring(ctx, { fileName: file.name, people: read.people });
-    return { ok: true };
-  });
+  const allowed = await step('members-list-bring', (ctx) => getWorkspaces().authorize(ctx, 'member.invite'));
+  if (!allowed.ok) return allowed;
+  // Read with no transaction open: a file takes a while, and the pool has few connections.
+  const read = await peopleIn(form.get('file'));
+  if ('error' in read) return { ok: false, error: read.error };
+  // Asks for the right again, in the transaction that stores.
+  const done = await step('members-list-bring', (ctx) => getTeamImport().bring(ctx, read));
   if (!done.ok) return done;
-  if (done.value.ok) revalidatePath(PAGE, 'layout');
-  return done.value;
+  revalidatePath(PAGE, 'layout');
+  return { ok: true };
 }
 
 /** One row's fix: the corrected email, the role, no group, or leaving the person out. */
@@ -120,6 +132,35 @@ async function prepared(ctx: WorkspaceContext, roles: ReadonlySet<ListRole>): Pr
 }
 
 /**
+ * Where no email leaves: each person invited in a transaction of their own, and their links. Whoever cannot be invited
+ * stays in the list and says so. When the sender may no longer add people, or nothing can be stored, it stops with the
+ * links made so far.
+ * shortcut: all in this one request (500 at most); send in parts from the page if a list this long is ever sent where no
+ * email leaves.
+ */
+async function makeLinks(rowIds: readonly string[]): Promise<{ links: InviteLink[]; stopped?: true }> {
+  const links: InviteLink[] = [];
+  for (const rowId of rowIds) {
+    try {
+      const made = await step('members-list-link', (ctx) => getTeamImport().invite(ctx, rowId));
+      if (made.ok && made.value?.token)
+        links.push({
+          email: made.value.invitation.email,
+          expiresAt: made.value.invitation.expiresAt.toISOString(),
+          path: `/invite${inviteQuery(made.value.token)}`,
+        });
+      if (made.ok) continue;
+      const kept = await step('members-list-link', (ctx) => getTeamImport().giveUp(ctx, rowId));
+      if (!kept.ok) return { links, stopped: true };
+    } catch {
+      // `step` throws only the refusals that would leave this page (403, signed out), and the links with it.
+      return { links, stopped: true };
+    }
+  }
+  return { links };
+}
+
+/**
  * "Send 9 invitations", only from the person's confirm in the preview: exactly the rows it named, or nobody. The worker
  * makes each invitation and its email. Where no email leaves, each is made here instead, one transaction a person, and
  * its link is returned once to copy.
@@ -141,24 +182,14 @@ export async function sendList(raw: SendListInput): Promise<SendListResult> {
     revalidatePath(PAGE, 'layout');
     return started;
   }
-  let links: InviteLink[] | null = null;
-  if (!started.value.emailed) {
-    links = [];
-    // shortcut: every link is made in this one request, a transaction each (500 at most); send in parts from the page if
-    // a list this long is ever sent where no email leaves.
-    for (const rowId of started.value.ids) {
-      const made = await step('members-list-link', (ctx) => getTeamImport().invite(ctx, rowId));
-      if (made.ok && made.value?.token)
-        links.push({
-          email: made.value.invitation.email,
-          expiresAt: made.value.invitation.expiresAt.toISOString(),
-          path: `/invite${inviteQuery(made.value.token)}`,
-        });
-      else if (!made.ok) await step('members-list-link', (ctx) => getTeamImport().giveUp(ctx, rowId));
-    }
+  if (started.value.emailed) {
+    revalidatePath(PAGE, 'layout');
+    return { ok: true, links: null };
   }
-  revalidatePath(PAGE, 'layout');
-  return { ok: true, links };
+  const made = await makeLinks(started.value.ids);
+  // Not once it stopped: after a refusal the page read again is the 403 page, and the links made so far go with it.
+  if (!made.stopped) revalidatePath(PAGE, 'layout');
+  return { ok: true, ...made };
 }
 
 /**

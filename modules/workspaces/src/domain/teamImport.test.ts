@@ -9,14 +9,16 @@ const person = (changes: Partial<ListedPerson> = {}): ListedPerson => ({
   ...changes,
 });
 const TEAM = ['Olivia@example.com'];
+const INVITED = ['Sami@example.com'];
 const GROUPS = ['Dubai technology'];
-const check = (...rows: ListedPerson[]) => checkRows(rows, TEAM, GROUPS);
+const check = (...rows: ListedPerson[]) => checkRows(rows, TEAM, INVITED, GROUPS);
 
 describe('Scenario Outline: Each problem and its fix', () => {
   it.each([
     ['"noura@example"', { email: 'noura@example' }, 'email'],
     ['no email', { email: '' }, 'email'],
     ['a current member', { email: 'olivia@example.com' }, 'member'],
+    ['someone whose invitation is open', { email: 'sami@example.com' }, 'invited'],
     ['an empty role', { role: '' }, 'no_role'],
     ['role "Owner"', { role: 'Owner' }, 'unknown_role'],
     ['role "constructor"', { role: 'constructor' }, 'unknown_role'],
@@ -43,7 +45,8 @@ describe('Scenario Outline: Each problem and its fix', () => {
 });
 
 describe('the role a list can give', () => {
-  // SAFETY: nobody is invited as the owner (ADR-029 point 10).
+  // SAFETY: nobody is invited as the owner (ADR-029 point 10). mutation check: added `owner: 'admin'` to ROLE_WORDS -> this
+  // test and the row "role Owner" failed
   it('is admin or recruiter, never owner, hiring owner or interviewer', () => {
     expect(['Recruiter', ' workspace admin ', 'Owner', 'Interviewer', 'hiring owner', ''].map(listRole)).toEqual([
       'recruiter',

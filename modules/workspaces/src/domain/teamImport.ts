@@ -17,7 +17,16 @@ export type ListRole = (typeof LIST_ROLES)[number];
 /** One person as the file says it, trimmed. */
 export type ListedPerson = { name: string; email: string; role: string; groupName: string };
 
-export const ROW_PROBLEMS = ['email', 'member', 'twice', 'no_role', 'needs_job', 'unknown_role', 'group'] as const;
+export const ROW_PROBLEMS = [
+  'email',
+  'member',
+  'invited',
+  'twice',
+  'no_role',
+  'needs_job',
+  'unknown_role',
+  'group',
+] as const;
 export type RowProblem = (typeof ROW_PROBLEMS)[number];
 
 /**
@@ -66,17 +75,21 @@ export const listRole = (role: string): ListRole | null => {
 // The check an invitation's email goes through when it is queued, so no ready row is refused there.
 const wholeEmail = z.email().max(254);
 
+const lower = (emails: Iterable<string>) => new Set(Array.from(emails, (email) => email.trim().toLowerCase()));
+
 /**
  * The first thing wrong with each row, in the list's order; null for a ready one. `onTeam` holds the active members'
- * emails and `groups` the workspace's group names. Of an email listed twice the first row stands and the later ones are
+ * emails, `invited` those of the invitations still open
+ * (each holds its place already) and `groups` the workspace's group names. Of an email listed twice the first row stands and the later ones are
  * flagged, so leaving those out is the whole fix.
  */
 export function checkRows(
   rows: readonly ListedPerson[],
   onTeam: Iterable<string>,
+  invited: Iterable<string>,
   groups: Iterable<string>,
 ): (RowProblem | null)[] {
-  const team = new Set(Array.from(onTeam, (email) => email.trim().toLowerCase()));
+  const [team, open] = [lower(onTeam), lower(invited)];
   const known = new Set(Array.from(groups, plain));
   const seen = new Set<string>();
   return rows.map((row) => {
@@ -85,6 +98,7 @@ export function checkRows(
     const twice = seen.has(email);
     seen.add(email);
     if (team.has(email)) return 'member';
+    if (open.has(email)) return 'invited';
     if (twice) return 'twice';
     if (row.role.trim() === '') return 'no_role';
     const word = roleWord(row.role);

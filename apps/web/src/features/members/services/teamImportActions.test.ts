@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib';
 import { ForbiddenError, TeamImportError } from '@credalent/workspaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadTeamImport } from './teamImport.ts';
@@ -16,6 +17,9 @@ const state = vi.hoisted(() => ({
   seats: { lock: null, used: 4, limit: 10 } as { lock: object | null; used?: number; limit?: number | 'unlimited' },
   prepared: [] as { template: string; data: Record<string, unknown> }[],
   logged: [] as unknown[],
+  /** Transactions open now. */
+  open: 0,
+  revalidated: 0,
 }));
 const list = vi.hoisted(() => ({
   read: vi.fn(),
@@ -38,12 +42,15 @@ vi.mock('@/server/workspace', () => ({
     getSettings: async () => ({ invitationDays: 7 }),
   }),
   inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => {
+    state.open += 1;
     try {
       return { value: await fn(ctx) };
     } catch (error) {
       if (error instanceof ForbiddenError)
         throw Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' });
       throw error;
+    } finally {
+      state.open -= 1;
     }
   },
 }));
@@ -70,7 +77,7 @@ vi.mock('@/server/notifications', () => ({
       : null,
   senderFor: async () => ({}),
 }));
-vi.mock('next/cache', () => ({ revalidatePath: () => undefined }));
+vi.mock('next/cache', () => ({ revalidatePath: () => void (state.revalidated += 1) }));
 vi.mock('@credalent/observability', async (actual) => ({
   ...(await actual<object>()),
   log: { error: (...args: unknown[]) => state.logged.push(args), warn: () => {}, info: () => {} },
@@ -84,6 +91,7 @@ beforeEach(() => {
     seats: { lock: null, used: 4, limit: 10 },
     prepared: [],
     logged: [],
+    revalidated: 0,
   });
   list.read.mockResolvedValue({
     id: LIST,
@@ -98,6 +106,25 @@ const form = (name: string, content: string | Uint8Array<ArrayBuffer>) => {
   const data = new FormData();
   data.set('file', new File([content], name));
   return data;
+};
+/** One file in a zip whose headers are right, to be unpacked by the real reader. */
+const zipOf = (name: string, content: Buffer): Uint8Array<ArrayBuffer> => {
+  const packed = deflateRawSync(content);
+  const local = Buffer.alloc(30 + name.length);
+  local.write('PK\x03\x04', 'latin1');
+  local.writeUInt16LE(name.length, 26);
+  local.write(name, 30);
+  const listed = Buffer.alloc(46 + name.length);
+  listed.write('PK\x01\x02', 'latin1');
+  listed.writeUInt16LE(8, 10);
+  listed.writeUInt32LE(packed.length, 20);
+  listed.writeUInt16LE(name.length, 28);
+  listed.write(name, 46);
+  const end = Buffer.alloc(22);
+  end.write('PK\x05\x06', 'latin1');
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(local.length + packed.length, 16);
+  return new Uint8Array(Buffer.concat([local, packed, listed, end]));
 };
 const CSV = 'Name,Email,Role,Group\r\n=HYPERLINK(1),Hala@example.com,Recruiter,\r\n';
 
@@ -120,6 +147,24 @@ describe('Bring the list', () => {
   ])('a file %s is refused with its reason and nothing is stored', async (_case, name, content, error) => {
     expect(await bringList(form(name, content))).toEqual({ ok: false, error });
     expect(list.bring).not.toHaveBeenCalled();
+  });
+
+  it('a workbook that unpacks past the list’s own limit is refused', async () => {
+    const zip = zipOf('xl/worksheets/sheet1.xml', Buffer.alloc(6 * 1024 * 1024, ' '));
+    expect(zip.length).toBeLessThan(10_000);
+    expect(await bringList(form('list.xlsx', zip))).toEqual({ ok: false, error: 'unsupported' });
+  });
+
+  it('the file is read with no transaction open', async () => {
+    const openThen: number[] = [];
+    const read = File.prototype.arrayBuffer;
+    const spy = vi.spyOn(File.prototype, 'arrayBuffer').mockImplementation(function (this: File) {
+      openThen.push(state.open);
+      return read.call(this);
+    });
+    expect(await bringList(form('January.csv', CSV))).toEqual({ ok: true });
+    expect(openThen).toEqual([0]);
+    spy.mockRestore();
   });
 
   it('no file at all is refused', async () => {
@@ -213,6 +258,32 @@ describe('Send', () => {
     expect(list.start.mock.calls[0]?.[1]).toMatchObject({ emails: null });
     expect(list.giveUp.mock.calls.map(([, rowId]) => rowId)).toEqual([ONE]);
     expect(JSON.stringify(state.logged)).not.toContain('hala');
+  });
+});
+
+describe('Links that stop half way', () => {
+  const made = {
+    invitation: { email: 'hala@example.com', expiresAt: new Date('2026-12-08T10:00:00Z') },
+    token: 'w1.t1',
+  };
+  const soFar = {
+    ok: true,
+    stopped: true,
+    links: [{ email: 'hala@example.com', expiresAt: '2026-12-08T10:00:00.000Z', path: '/invite?token=w1.t1' }],
+  };
+
+  it('a sender refused half way still gets the links made so far, and the page is not read again', async () => {
+    state.outbound = false;
+    list.invite.mockResolvedValueOnce(made).mockRejectedValueOnce(new ForbiddenError());
+    expect(await sendList({ listId: LIST, rowIds: [ONE, TWO] })).toEqual(soFar);
+    expect(state.revalidated).toBe(0);
+  });
+
+  it('and so when nothing can be stored any more', async () => {
+    state.outbound = false;
+    list.invite.mockResolvedValueOnce(made).mockRejectedValueOnce(new Error('down'));
+    list.giveUp.mockRejectedValueOnce(new Error('down'));
+    expect(await sendList({ listId: LIST, rowIds: [ONE, TWO] })).toEqual(soFar);
   });
 });
 

@@ -11,7 +11,7 @@ import { TeamImportClient } from './TeamImportClient.tsx';
 // AIV-P2-210, AIV-P2-211: "Add many at once" (R-TeamImport.dc.html). The server actions are replaced; what they do is
 // features/members/services/teamImportActions.test.ts and tests/integration/src/team-import.test.ts. Synthetic cast.
 afterEach(cleanup);
-type Answer = { ok: boolean; error?: string; links?: unknown };
+type Answer = { ok: boolean; error?: string; links?: unknown; stopped?: true };
 const actions = vi.hoisted(() => ({
   bringList: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
   fixListRow: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
@@ -44,6 +44,7 @@ const LIST = '0190d4a2-0000-7000-8000-00000000aaaa';
 const idOf = (n: number) => `0190d4a2-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const row = (n: number, changes: Partial<ListRow> = {}): ListRow => ({
   id: idOf(n),
+  position: n,
   name: `Person ${n}`,
   email: `person${n}@example.com`,
   role: 'recruiter',
@@ -110,6 +111,13 @@ describe('Bring the list', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(words);
   });
 
+  it('a file over 2 MB says why at once and is never sent: the server would not take one much larger', async () => {
+    const { container } = show();
+    await upload(container, new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'list.csv'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/too large.*Nothing was kept/);
+    expect(actions.bringList).not.toHaveBeenCalled();
+  });
+
   it('a call that never arrives says so', async () => {
     actions.bringList.mockRejectedValueOnce(new Error('offline'));
     const { container } = show();
@@ -139,14 +147,17 @@ describe('Scenario: Read and check', () => {
   });
 
   it.each([
-    ['member', 'Already in your team', 'Leave out Faisal K', { leaveOut: true }],
-    ['twice', 'Twice in the list', 'Leave out Faisal K', { leaveOut: true }],
-    ['no_role', 'No role in the list', 'Make Faisal K a recruiter', { role: 'recruiter' }],
-    ['needs_job', 'Needs a job, add them one by one', 'Leave out Faisal K', { leaveOut: true }],
-    ['group', 'No such group', 'Leave the group of Faisal K out', { groupName: '' }],
+    ['member', 'Already in your team', 'Leave out: Faisal K', { leaveOut: true }],
+    ['invited', 'Already invited', 'Leave out: Faisal K', { leaveOut: true }],
+    ['twice', 'Twice in the list', 'Leave out: Faisal K', { leaveOut: true }],
+    ['no_role', 'No role in the list', 'Make recruiter: Faisal K', { role: 'recruiter' }],
+    ['needs_job', 'Needs a job, add them one by one', 'Leave out: Faisal K', { leaveOut: true }],
+    ['group', 'No such group', 'Leave the group out: Faisal K', { groupName: '' }],
   ] as const)('%s: "%s" and its fix, saved at once', async (problem, message, name, fix) => {
     show({ list: list([row(1, { name: 'Faisal K', problem })]) });
     expect(screen.getByText(message)).toBeTruthy();
+    // The name starts with the words on the button (WCAG 2.5.3).
+    expect(screen.getByRole('button', { name }).textContent).toBe(name.split(':')[0]);
     await userEvent.click(screen.getByRole('button', { name }));
     expect(actions.fixListRow).toHaveBeenCalledWith({ listId: LIST, rowId: idOf(1), fix });
     // The button goes with the problem: the focus lands on the list's heading, and the change is announced.
@@ -157,9 +168,9 @@ describe('Scenario: Read and check', () => {
   it('"Correct it" keeps an email that is not complete in the dialog, then saves the whole one by keyboard', async () => {
     const { container } = show({ list: list([row(1, { name: 'Noura', email: 'noura@example', problem: 'email' })]) });
     expect(screen.getByText('The email is not complete')).toBeTruthy();
-    screen.getByRole('button', { name: 'Correct the email of Noura' }).focus();
+    screen.getByRole('button', { name: 'Correct it: Noura' }).focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = screen.getByRole('dialog', { name: 'Correct the email of Noura' });
+    const dialog = screen.getByRole('dialog', { name: 'Correct it: Noura' });
     const field = within(dialog).getByRole('textbox', { name: 'Work email' });
     await userEvent.click(field);
     await userEvent.keyboard('{Enter}');
@@ -178,8 +189,8 @@ describe('Scenario: Read and check', () => {
   it('role "Owner": "No such role", and Choose a role offers admin and recruiter only', async () => {
     show({ list: list([row(1, { name: 'Rami T', role: null, roleText: 'Owner', problem: 'unknown_role' })]) });
     expect(screen.getByText('No such role')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Choose a role for Rami T' }));
-    const dialog = screen.getByRole('dialog', { name: 'Choose a role for Rami T' });
+    await userEvent.click(screen.getByRole('button', { name: 'Choose a role: Rami T' }));
+    const dialog = screen.getByRole('dialog', { name: 'Choose a role: Rami T' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(actions.fixListRow).not.toHaveBeenCalled();
     within(dialog).getByRole('combobox', { name: 'Role' }).focus();
@@ -197,8 +208,28 @@ describe('Scenario: Read and check', () => {
   it('a refused fix says the list has changed', async () => {
     actions.fixListRow.mockResolvedValueOnce({ ok: false, error: 'changed' } satisfies Answer);
     show({ list: list([row(1, { problem: 'member' })]) });
-    await userEvent.click(screen.getByRole('button', { name: 'Leave out Person 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Leave out: Person 1' }));
     expect(screen.getByRole('alert').textContent).toMatch(/^The list has changed/);
+  });
+});
+
+it('a row with no name and no email is called by its place in the list', async () => {
+  const { container } = show({ list: list([...nine, row(10, { name: '', email: '', problem: 'email' })]) });
+  await userEvent.click(screen.getByRole('radio', { name: /To look at/ }));
+  expect(screen.getByRole('button', { name: 'Correct it: row 10' }).textContent).toBe('Correct it');
+  await noAxeViolations(container);
+});
+
+describe('every button and link', () => {
+  it('has a name that starts with its visible words (WCAG 2.5.3)', () => {
+    const problems = ['email', 'member', 'invited', 'twice', 'no_role', 'needs_job', 'unknown_role', 'group'] as const;
+    show({ list: list(problems.map((problem, n) => row(n + 1, { problem }))), places: SHORT });
+    const controls = [...screen.getAllByRole('button'), ...screen.getAllByRole('link')];
+    expect(controls.length).toBeGreaterThan(problems.length);
+    for (const control of controls)
+      expect(control.getAttribute('aria-label') ?? control.textContent).toMatch(
+        new RegExp(`^${control.textContent ?? ''}`),
+      );
   });
 });
 
@@ -247,7 +278,7 @@ describe('Scenario: Send all', () => {
       });
       expect(screen.getByText('8 of 9 people invited so far')).toBeTruthy();
       expect(screen.getByRole('progressbar', { name: 'People invited' }).getAttribute('value')).toBe('8');
-      expect(screen.getByRole('button', { name: 'Leave out Person 2' })).toHaveProperty('disabled', true);
+      expect(screen.getByRole('button', { name: 'Leave out: Person 2' })).toHaveProperty('disabled', true);
       expect(screen.queryByRole('button', { name: /^Send/ })).toBeNull();
       act(() => void vi.advanceTimersByTime(2000));
       expect(refresh).toHaveBeenCalledTimes(1);
@@ -260,22 +291,59 @@ describe('Scenario: Send all', () => {
     }
   });
 
-  it('says who was not sent and why', () => {
+  it('says how many were invited once: not on a later visit, and not after the next action', async () => {
+    const done = list([row(10, { problem: 'member' })], { sentTotal: 9, sentCount: 9 });
+    const { container, again } = show({ list: { ...done, sending: true }, places });
+    again({ list: done, places });
+    expect(container.textContent).toContain('9 people invited.');
+    await userEvent.click(screen.getByRole('button', { name: 'Leave out: Person 10' }));
+    expect(container.textContent).not.toContain('9 people invited.');
+    cleanup();
+    expect(show({ list: done, places }).container.textContent).not.toContain('9 people invited.');
+  });
+
+  it('a list with everyone left out is back at the first step, not at Send', () => {
+    show({ list: list([]) });
+    const steps = within(screen.getByRole('list', { name: 'Add many at once' })).getAllByRole('listitem');
+    expect(steps.map((step) => step.getAttribute('aria-current'))).toEqual(['step', null, null]);
+    expect(screen.getByRole('button', { name: 'Choose a file' })).toBeTruthy();
+  });
+
+  it('a send whose answer never came says that some may be invited, and reads the list again', async () => {
+    actions.sendList.mockRejectedValueOnce(new Error('offline'));
+    show({ list: list(nine), places });
+    await userEvent.click(screen.getByRole('button', { name: 'Send 9 invitations' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send 9 invitations' }));
+    expect(within(dialog).getByRole('alert').textContent).toMatch(
+      /some people may be invited already.*Make a new link/,
+    );
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it('says who was not sent and why: they are to be looked at, and can be sent again', async () => {
     const { container } = show({
-      list: list([row(1, { notSent: 'places' }), row(2, { notSent: 'sender' }), row(3, { notSent: 'failed' })], {
-        sentTotal: 9,
-        sentCount: 6,
-      }),
+      list: list(
+        [row(1, { notSent: 'places' }), row(2, { notSent: 'sender' }), row(3, { notSent: 'failed' }), row(4)],
+        {
+          sentTotal: 9,
+          sentCount: 6,
+        },
+      ),
       places,
     });
     for (const words of [
-      '6 people invited.',
+      '1 ready',
+      '3 to look at',
       '3 people were not invited.',
       'Not sent: no place left',
       'Not sent: the sender can no longer add people',
       'Not sent: it did not go through',
     ])
       expect(container.textContent).toContain(words);
+    expect(screen.getByRole('button', { name: 'Send 4 invitations' })).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: /To look at/ }));
+    expect(screen.getAllByRole('row')).toHaveLength(4);
   });
 });
 
@@ -303,6 +371,9 @@ describe('Scenario: Places are short', () => {
     expect(screen.getByText('Asked.')).toBeTruthy();
     expect(screen.getByText(/We keep this list for you\./)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Ask for/ })).toBeNull();
+    // Once the places are there, there is nothing left to keep.
+    again({ list: list(nine, { asked: true }), places: { limit: 20, used: 4, need: 9, first: 9, short: 0 } });
+    expect(screen.queryByText('Asked.')).toBeNull();
   });
 
   it('with no place free there is no first part to send; where nothing is limited there is no Places card', () => {
@@ -315,6 +386,31 @@ describe('Scenario: Places are short', () => {
 });
 
 describe('Where no email is sent', () => {
+  it('says that links are being made and how to get a lost one, never that the rest are sent without her', () => {
+    const { container } = show(
+      { list: list([row(1, { waiting: true })], { sending: true, sentTotal: 9, sentCount: 8 }) },
+      false,
+    );
+    expect(screen.getByText('8 of 9 invitation links made so far')).toBeTruthy();
+    expect(container.textContent).toMatch(/sent again after 30 minutes.*“Make a new link” in Team/);
+    expect(container.textContent).not.toMatch(/without you|people invited so far/);
+  });
+
+  it('when it stops half way, shows the links made and says the rest were not', async () => {
+    actions.sendList.mockResolvedValueOnce({
+      ok: true,
+      stopped: true,
+      links: [{ email: 'person1@example.com', expiresAt: '2027-01-03T10:00:00.000Z', path: '/invite?token=t1' }],
+    } satisfies Answer);
+    show({ list: list(nine) }, false);
+    await userEvent.click(screen.getByRole('button', { name: 'Create 9 invitation links' }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Create 9 invitation links' }),
+    );
+    expect(screen.getByRole('alert').textContent).toMatch(/^Not every link was made/);
+    expect(screen.getByRole('textbox', { name: 'Invitation link for person1@example.com' })).toBeTruthy();
+  });
+
   it('makes links, shows each once and copies one', async () => {
     actions.sendList.mockResolvedValueOnce({
       ok: true,

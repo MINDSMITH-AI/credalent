@@ -14,7 +14,7 @@ import {
   type TeamImport,
   type TeamImportRow,
 } from '../domain/teamImport.ts';
-import type { Invitation } from '../domain/invitation.ts';
+import { invitationState, type Invitation } from '../domain/invitation.ts';
 import type { WorkspaceContext, WorkspacesContract } from '../contracts/index.ts';
 
 /** The list's two tables over a workspace-scoped transaction. */
@@ -66,7 +66,7 @@ export type SendPrepared = (
 ) => Promise<void>;
 
 export type TeamImportPorts = {
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'inviteMembers' | 'listGroups'>;
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'inviteMembers' | 'listGroups' | 'listInvitations'>;
   storeFor(ctx: WorkspaceContext): TeamImportStore;
   /** The active members' emails, read in the context's transaction (identity holds them). */
   teamEmails(ctx: WorkspaceContext): Promise<string[]>;
@@ -99,6 +99,7 @@ export function teamImportUseCases(ports: TeamImportPorts) {
     checkRows(
       rows,
       await ports.teamEmails(ctx),
+      (await workspaces.listInvitations(ctx)).filter((i) => invitationState(i, now()) === 'open').map((i) => i.email),
       (await workspaces.listGroups(ctx)).map((group) => group.name),
     );
 

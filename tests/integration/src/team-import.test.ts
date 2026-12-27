@@ -430,6 +430,23 @@ describe('Scenario: Places are short', () => {
     expect((await read(id)).rows.map((row) => row.email)).toEqual(emailsOf(9).slice(6));
   });
 
+  it('the same file again after the first 6 went: they are already invited, and only the other 3 are short', async () => {
+    const id = await company('Same file');
+    limit = 9;
+    await bring(id, people(9));
+    await confirm(id, 6);
+    await work(id);
+    await bring(id, people(9));
+    const { id: listId, rows } = await read(id);
+    expect(rows.map((row) => row.problem)).toEqual([...Array<string>(6).fill('invited'), null, null, null]);
+    const raise = vi.fn(async () => {});
+    await as(AYESHA, id, (ctx) => teamImport.askForPlaces(ctx, listId, raise));
+    expect(raise).toHaveBeenCalledWith(3, listId);
+    // An invitation whose link ended holds no place: that person can be invited again.
+    now = new Date(now.getTime() + 8 * 24 * 60 * 60_000);
+    expect((await read(id)).rows.every((row) => row.problem === null)).toBe(true);
+  });
+
   it('a row with a problem, a row of another list or nobody at all is never sent', async () => {
     const id = await company('Not ready');
     await bring(id, [person(1), person(2, { role: 'Interviewer' })]);
@@ -550,6 +567,40 @@ describe('Scenario: Checked again at send time', () => {
     expect((await invited(id)).toSorted()).toEqual(emailsOf(2));
     expect((await read(id)).rows).toMatchObject([{ email: 'person3@example.com', notSent: 'places' }]);
     expect(await as(AYESHA, id, (ctx) => workspaces.seatsUsed(ctx))).toBe(5);
+  });
+
+  it('two different people at the same moment, with one place left, get one invitation between them', async () => {
+    const id = await company('Last place');
+    limit = 5;
+    await bring(id, people(2));
+    await confirm(id);
+    limit = 4;
+    await Promise.all((await events(id)).map((event) => deliver(event)));
+    expect(await invited(id)).toEqual(['person1@example.com']);
+    expect((await read(id)).rows).toMatchObject([{ email: 'person2@example.com', notSent: 'places' }]);
+    expect(await as(AYESHA, id, (ctx) => workspaces.seatsUsed(ctx))).toBe(4);
+  });
+
+  // SAFETY: mutation check: gave checkRows no open invitations -> this test and "the same file again" failed (3 invitations)
+  it('a person invited another way meanwhile gets no second invitation', async () => {
+    const id = await company('Invited meanwhile');
+    await bring(id, people(2));
+    await confirm(id);
+    await as(NOOR, id, (ctx) =>
+      workspaces.inviteMembers(ctx, {
+        emails: ['person1@example.com'],
+        role: 'recruiter',
+        title: null,
+        jobIds: [],
+        clientIds: [],
+        requestKey: randomUUID(),
+      }),
+    );
+    await work(id);
+    expect(await invited(id)).toEqual(emailsOf(2));
+    expect((await read(id)).rows).toMatchObject([
+      { email: 'person1@example.com', problem: 'invited', notSent: 'check' },
+    ]);
   });
 
   // SAFETY: mutation check: took the sender's stored membership and role as an active admin's in

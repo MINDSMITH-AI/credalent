@@ -40,7 +40,7 @@ export async function loadTeamImport(ctx: WorkspaceContext): Promise<TeamImportD
       sentTotal: list.sentTotal,
       sentCount: list.sentCount,
       asked: list.askedPlaces !== null,
-      rows: list.rows.map(({ role, ...row }) => ({ ...row, role: listRole(role), roleText: role })),
+      rows: list.rows.map(({ role, ...row }, i) => ({ ...row, position: i + 1, role: listRole(role), roleText: role })),
     },
     places: held && { ...held, ...listPlaces(ready, Math.max(0, held.limit - held.used)) },
   };

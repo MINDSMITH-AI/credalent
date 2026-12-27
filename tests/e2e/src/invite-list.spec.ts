@@ -92,8 +92,8 @@ test('an admin brings a list, corrects one person and sends it; each gets one in
     ),
   });
   await expect(page.getByText('3 people found')).toBeVisible();
-  await page.getByRole('button', { name: 'Correct the email of Noura' }).click();
-  const fix = page.getByRole('dialog', { name: 'Correct the email of Noura' });
+  await page.getByRole('button', { name: 'Correct it: Noura' }).click();
+  const fix = page.getByRole('dialog', { name: 'Correct it: Noura' });
   await fix.getByRole('textbox', { name: 'Work email' }).fill('noura@example.com');
   await fix.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Noura was corrected.')).toBeVisible();

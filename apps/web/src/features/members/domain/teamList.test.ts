@@ -27,8 +27,8 @@ describe('Scenario: Read and check', () => {
   it('finds the columns by name, in any order, and only Email is needed', () => {
     expect(
       readTeamList([
-        ['E-mail address', 'Full name'],
-        ['hala@example.com', 'Hala M'],
+        ['E-mail', 'Phone', 'NAME'],
+        ['hala@example.com', '1', 'Hala M'],
       ]),
     ).toEqual({
       people: [{ name: 'Hala M', email: 'hala@example.com', role: '', groupName: '' }],

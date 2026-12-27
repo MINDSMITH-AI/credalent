@@ -32,6 +32,8 @@ import { FixDialog, ListLinks, ListPlacesCard } from './TeamImportParts.tsx';
  * - The whole list is in the table, 10 a page with the shared Pager, not "17 more, all ready".
  * - A fixed row reads "Ready" and a person left out leaves the list, each said in the line above it, instead of
  *   "Corrected" and "Left out" in the row. "Correct it" and "Choose a role" open a short dialog.
+ * - "Already invited", for someone whose invitation is still open, is in neither the artboard nor the ticket: without it
+ *   the same file brought again would invite them twice and count their place twice.
  * - "Leave the group out", "Choose a role", "Twice in the list", "No such role", "No such group" and "Needs a job" are
  *   the ticket's; the artboard draws three problems.
  * - A group that exists is kept on the row and shown, and not applied when the person is invited (AIV-P2-216, #1968).
@@ -106,7 +108,7 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
   const { list, places, preview } = view;
   const here = !!list && (list.rows.length > 0 || list.sending);
   const short = places?.short ?? 0;
-  const count = places ? places.first : view.counts.ready;
+  const count = view.sendable;
   const left = list && !list.sending ? list.rows.filter((row) => row.notSent !== null).length : 0;
   const picker = (label: string, zone: boolean) => (
     <FilePicker
@@ -119,21 +121,24 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
     />
   );
 
+  const nameOf = (row: ListRow) => row.name || row.email || t('row', { position: row.position });
   const fixButton = (row: ListRow) => {
     if (!row.problem || row.waiting) return null;
     const fix = FIX_FOR[row.problem];
+    const person = nameOf(row);
     return (
       <Button
         size="compact"
         disabled={view.pending || !!list?.sending}
-        aria-label={t(`fixFor.${fix}`, { person: row.name || row.email })}
+        aria-label={t(`fixFor.${fix}`, { person })}
         onClick={() => {
           if (fix === 'correct' || fix === 'chooseRole')
-            return view.onFixing({ kind: fix, row, value: fix === 'correct' ? row.email : '', invalid: false });
+            return view.onFixing({ kind: fix, row, person, value: fix === 'correct' ? row.email : '', invalid: false });
           // The button goes with its problem, so the focus goes to the list's heading.
           void view
             .onFix(
               row,
+              person,
               fix === 'leaveOut'
                 ? { leaveOut: true }
                 : fix === 'makeRecruiter'
@@ -153,7 +158,7 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
       <Steps
         label={tm('import.title')}
         steps={[t('steps.bring'), t('steps.check'), t('steps.send')]}
-        current={!here ? (list ? 2 : 0) : list.sending ? 2 : 1}
+        current={list?.sending || view.finished !== null ? 2 : here ? 1 : 0}
         doneLabel={t('steps.done')}
       />
       {view.error && (
@@ -164,7 +169,7 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
       <SuccessBanner>
         {view.said
           ? t(`said.${view.said.what}`, { person: view.said.person })
-          : list && !list.sending && list.sentCount > 0 && t(outbound ? 'invited' : 'made', { count: list.sentCount })}
+          : view.finished !== null && t(outbound ? 'invited' : 'made', { count: view.finished })}
       </SuccessBanner>
       {left > 0 && (
         <Note tone="warn" lead={t('leftLead', { count: left })}>
@@ -175,7 +180,7 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
       {list?.sending && (
         <Card contentClassName="flex flex-col gap-2">
           <output className="font-bold text-text">
-            {t('sending', { done: list.sentCount, total: list.sentTotal })}
+            {t(outbound ? 'sending' : 'makingLinks', { done: list.sentCount, total: list.sentTotal })}
           </output>
           <progress
             className="h-2 w-full accent-brand"
@@ -183,11 +188,11 @@ export function TeamImport({ view, outbound }: { view: TeamImportPageView; outbo
             max={list.sentTotal}
             aria-label={t('progress')}
           />
-          <p className="text-meta text-text-2">{t('sendingHint')}</p>
+          <p className="text-meta text-text-2">{t(outbound ? 'sendingHint' : 'makingLinksHint')}</p>
         </Card>
       )}
       {!here ? (
-        <Card>{picker(list ? t('another') : t('choose'), true)}</Card>
+        <Card>{picker(t('choose'), true)}</Card>
       ) : (
         <>
           <Card contentClassName="flex flex-wrap items-center gap-x-7 gap-y-3">

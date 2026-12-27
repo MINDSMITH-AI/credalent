@@ -1,5 +1,6 @@
-// "Add many at once" (AIV-P2-210, AIV-P2-211, R-TeamImport.dc.html): what the page sends and shows. Pure: no React, no I/O (ADR-003). What is wrong with a row is the workspaces module's `checkRows`, which the
-// worker asks again before it invites. Only types come from the module: a value would pull it into the page's script.
+// "Add many at once" (AIV-P2-210, AIV-P2-211, R-TeamImport.dc.html): what the page sends and shows. Pure: no React, no
+// I/O (ADR-003). What is wrong with a row is the workspaces module's `checkRows`, which the worker asks again before it
+// invites. Only types come from the module: a value would pull it into the page's script.
 import type { ListRole, NotSentReason, RowProblem } from '@credalent/workspaces';
 import { z } from 'zod';
 import { EMAIL_MAX, type InviteLink } from './members.ts';
@@ -15,6 +16,7 @@ export type ListRefusal = 'tooLarge' | 'unsupported' | 'noEmail' | 'empty';
 export const FIX_FOR = {
   email: 'correct',
   member: 'leaveOut',
+  invited: 'leaveOut',
   twice: 'leaveOut',
   no_role: 'makeRecruiter',
   needs_job: 'leaveOut',
@@ -48,12 +50,17 @@ export const askPlacesSchema = z.strictObject({ listId: z.uuid() });
 export type ListError = 'changed' | 'sending' | 'places' | 'failed';
 export type BringResult = { ok: true } | { ok: false; error: ListRefusal | ListError };
 export type ListResult = { ok: true } | { ok: false; error: ListError };
-/** `links`: each person's link to copy, shown once, where no email is sent; null where the worker sends them. */
-export type SendListResult = { ok: true; links: InviteLink[] | null } | { ok: false; error: ListError };
+/**
+ * `links`: each person's link to copy, shown once, where no email is sent; null where the worker sends them. `stopped`:
+ * the links end before the list does, as the rest could not be made.
+ */
+export type SendListResult = { ok: true; links: InviteLink[] | null; stopped?: true } | { ok: false; error: ListError };
 
 /** One person of the list as the page shows them. */
 export type ListRow = {
   id: string;
+  /** Their place in the list, from 1: what a row with no name and no email is called by. */
+  position: number;
   name: string;
   email: string;
   /** The role the row gives, or null with the file's own word. */
@@ -82,23 +89,28 @@ export type TeamImportData = {
 
 export type ListFilter = 'all' | 'look';
 /** The one dialog a row opens: its email, or its role. */
-export type Fixing = { kind: 'correct' | 'chooseRole'; row: ListRow; value: string; invalid: boolean };
+export type Fixing = { kind: 'correct' | 'chooseRole'; row: ListRow; person: string; value: string; invalid: boolean };
 
 /** The page's view model; `useTeamImportController` builds it, `TeamImport` renders it. */
 export type TeamImportPageView = TeamImportData & {
   pending: boolean;
-  error: ListRefusal | ListError | null;
+  /** `lost`: the send's answer never came, so it may have gone through. `stopped`: not every link was made. */
+  error: ListRefusal | ListError | 'lost' | 'stopped' | null;
+  /** The send this page saw finish, until the next action: how many it invited. */
+  finished: number | null;
   onFile: (file: File) => void;
   filter: ListFilter;
   onFilter: (filter: ListFilter) => void;
   counts: { all: number; ready: number; look: number };
+  /** How many a send would invite now, the people a send left out included. */
+  sendable: number;
   rows: ListRow[];
   total: number;
   page: number;
   pages: number;
   onPage: (page: number) => void;
   /** Applies a row's fix at once; resolves to whether it was saved. */
-  onFix: (row: ListRow, fix: FixRowInput['fix']) => Promise<boolean>;
+  onFix: (row: ListRow, person: string, fix: FixRowInput['fix']) => Promise<boolean>;
   /** The last fix, for the line above the list. */
   said: { what: 'leftOut' | 'corrected'; person: string } | null;
   fixing: Fixing | null;
