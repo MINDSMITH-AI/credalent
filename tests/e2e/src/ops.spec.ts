@@ -28,12 +28,16 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   await signIn(page, { email: PIA, fresh: true });
   await expect(page).toHaveURL(/\/ops$/);
   await expectConsole(page);
-  // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform") and her email, above Sign out;
-  // never a list of operators (Theo is not shown), and never in the title or the URL.
+  // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform") and her email, above Sign out,
+  // under the avatar; never a list of operators (Theo is not shown), and never in the title or the URL.
   const nav = page.getByRole('navigation', { name: 'Operations' });
-  await expect(nav).toContainText('pia.platform');
-  await expect(nav).toContainText(PIA);
-  await expect(nav).not.toContainText(/theo\.platform/i);
+  await page.getByRole('button', { name: /^Your account, signed in as/ }).click();
+  const account = page.getByRole('dialog', { name: /^Your account, signed in as/ });
+  await expect(account).toContainText('pia.platform');
+  await expect(account).toContainText(PIA);
+  await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('body')).not.toContainText(/theo\.platform/i);
   await expect(page).not.toHaveTitle(/example\.com/);
   // The server action recorded "ops.console_opened" and marked this session with her opaque user id (no email).
   await expect.poll(async () => (await cookie(context, OPENED_COOKIE))?.value).toMatch(/^[0-9a-f-]{36}$/);

@@ -47,6 +47,11 @@ const show = (path = '/ops', billing = false, sections: typeof ALL = ALL, suppor
   );
 };
 const nav = () => screen.getByRole('navigation', { name: 'Operations' });
+// The panel the avatar opens (owner, 27 Dec 2026).
+const account = async () => {
+  await userEvent.click(screen.getByRole('button', { name: 'Your account, signed in as Pia Platform' }));
+  return screen.getByRole('dialog', { name: 'Your account, signed in as Pia Platform' });
+};
 const linkTo = (name: string) => within(nav()).getByRole('link', { name });
 /** Each group's name with its links, as a screen reader reads the lists. */
 const groups = () =>
@@ -121,9 +126,10 @@ describe('The console shell', () => {
   });
 
   // SAFETY: mutation check: removed the operator identity block in AppShell -> this test failed
-  it('shows only the signed-in operator, above Sign out', () => {
+  it('shows only the signed-in operator, above Sign out, under the avatar and not in the sidebar', async () => {
     show();
-    const text = nav().textContent ?? '';
+    expect(nav().textContent).not.toMatch(/Pia Platform|example\.com|Sign out/);
+    const text = (await account()).textContent ?? '';
     expect(text).toContain('Pia Platform');
     expect(text).toContain('pia.platform@example.com');
     expect(text.indexOf('pia.platform@example.com')).toBeLessThan(text.indexOf('Sign out'));
@@ -141,7 +147,7 @@ describe('The console shell', () => {
 
   it('Sign out calls the sign-out action', async () => {
     show();
-    await userEvent.click(within(nav()).getByRole('button', { name: 'Sign out' }));
+    await userEvent.click(within(await account()).getByRole('button', { name: 'Sign out' }));
     expect(signOut).toHaveBeenCalledOnce();
   });
 });
