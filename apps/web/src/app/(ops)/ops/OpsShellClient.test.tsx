@@ -67,22 +67,34 @@ const groups = () =>
 
 describe('The console shell', () => {
   // AIV-P2-221 Scenarios: The groups; Billing screens off.
-  it('groups the built pages as the artboards do, with no billing group in the pilot', () => {
+  it('groups the built pages in the order an operator works, with no billing group in the pilot', () => {
     show();
     expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
     expect(groups()).toEqual([
-      ['Platform', 'Overview', 'Business', 'Audit log', 'Team'],
+      ['Platform', 'Overview', 'Business'],
       ['Customers', 'Workspaces', 'Approvals'],
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation'],
       ['Quality', 'Master data', 'Scoring quality'],
+      ['Administration', 'Team', 'Audit log'],
     ]);
   });
 
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
-  it('with the pilot off, links the plans and the feature master last, and marks the one in view', () => {
+  it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
     show('/ops/billing/features', true);
-    expect(groups().at(-1)).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups()[2]).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups().map(([name]) => name)).toEqual([
+      'Platform',
+      'Customers',
+      'Subscription',
+      'Messages',
+      'Trust',
+      'Quality',
+      'Administration',
+    ]);
+    // AIV-P1-762: 36 px with a mouse only; 44 px otherwise.
+    expect(linkTo('Plans').className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'pointer-fine:h-9']));
     expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');
     expect(linkTo('Feature master').getAttribute('href')).toBe('/ops/billing/features');
     expect(linkTo('Feature master').getAttribute('aria-current')).toBe('page');
@@ -188,6 +200,9 @@ describe('the page frame', () => {
     const page = screen.getByRole('main');
     expect(area?.contains(page)).toBe(true);
     expect(page.hasAttribute('data-page-shell')).toBe(true);
+    // AIV-P1-763: the console's pages take the whole width, with the smaller header.
+    expect(page.hasAttribute('data-compact')).toBe(true);
+    expect(page.className).not.toContain('max-w-page');
     expect(area?.contains(nav())).toBe(false);
     expect(area?.contains(screen.getByRole('banner'))).toBe(false);
     // Below 1024 px the area has no class of its own that would make it scroll: the rule is one media query in styles.css.

@@ -43,7 +43,7 @@ export function PackRecordForm({
         }
       >
         <EditorColumns columns="lg:grid-cols-2">
-          <FormSection title={t('cards.kit.title')} lead={t('cards.kit.lead')}>
+          <FormSection title={t('cards.kit.title')}>
             <Field label={t('fields.name')} error={error('label')}>
               {(control) => (
                 <Input

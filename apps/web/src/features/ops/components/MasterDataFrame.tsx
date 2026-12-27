@@ -45,6 +45,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * - Add <thing> sits in a footer bar fixed to the bottom of the window, not beside Version history (owner, 19 Dec 2026:
  *   add and the other actions go in one big footer); the header keeps secondary links only.
  * - Icon tiles take token tints (data and brand colours), not the mockup's exact hues; no raw hex (AGENTS.md 4).
+ * - No breadcrumb on the hub and no line under a card's count (owner, 27 Dec 2026, AIV-P1-764).
  * - The Evaluations count is its runs ("1 entry" in the mockup counts the same thing).
  */
 
@@ -75,8 +76,8 @@ const TINTS: Record<HubCard, string> = {
 };
 
 /**
- * The one breadcrumb of every master data page, lists and editors alike: Operations / Master data / `trail` / the page.
- * The page itself is text, not a link to itself.
+ * The one breadcrumb of every master data page below the hub, lists and editors alike: `trail` (Master data / …) / the
+ * page. It starts at the menu's section, as every console breadcrumb (AIV-P1-764). The page itself is text, not a link.
  */
 export function MasterDataBreadcrumb({
   trail = [],
@@ -85,13 +86,12 @@ export function MasterDataBreadcrumb({
   trail?: { href: string; label: string }[];
   current: string;
 }) {
-  const t = useTranslations('ops');
   const tb = useTranslations('breadcrumb');
   return (
     <Breadcrumb
       label={tb('label')}
       items={[
-        ...[{ href: '/ops', label: t('nav.label') }, ...trail].map((c) => (
+        ...trail.map((c) => (
           <Link key={c.href} href={c.href as Route}>
             {c.label}
           </Link>
@@ -116,8 +116,9 @@ export function VersionHistoryLink() {
 }
 
 /**
- * A master data page's header: breadcrumb (Operations / Master data / …), the title with its icon and one
- * line under it, and its secondary links. `trail` is what sits between Master data and the page itself.
+ * A master data page's header: breadcrumb (Master data / …), the title with its icon, and its secondary
+ * links. No line under the title saying what the list is (owner, 27 Dec 2026, AIV-P1-763); `subtitle` is a record's own
+ * facts (a kit's status). `trail` is what sits between Master data and the page itself.
  */
 export function MasterDataHeader({
   page,
@@ -128,7 +129,7 @@ export function MasterDataHeader({
 }: {
   page: FramePage;
   title: string;
-  subtitle: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   trail?: { href: string; label: string }[];
 }) {
@@ -144,11 +145,11 @@ export function MasterDataHeader({
       }
       title={
         <span className="flex items-center gap-3">
-          <Icon aria-hidden="true" className="size-9 shrink-0" strokeWidth={1.75} />
+          <Icon aria-hidden="true" className="size-6 shrink-0" strokeWidth={1.75} />
           {title}
         </span>
       }
-      description={<span className="block ps-12 text-body text-text-2">{subtitle}</span>}
+      description={subtitle && <span className="block ps-9 text-body text-text-2">{subtitle}</span>}
       actions={
         <>
           {actions}
@@ -230,22 +231,12 @@ export function MasterListFrame({
             page="kit"
             title={pack.label}
             trail={[kits]}
-            subtitle={
-              <span className="flex flex-wrap items-center gap-3">
-                <EntryStatusBadge status={pack.status} />
-                {t('list.subtitles.kit')}
-              </span>
-            }
+            subtitle={<EntryStatusBadge status={pack.status} />}
             actions={secondary}
           />
         )
       ) : (
-        <MasterDataHeader
-          page={list}
-          title={t(`lists.names.${list}`)}
-          subtitle={t(`list.subtitles.${list}`)}
-          actions={secondary}
-        />
+        <MasterDataHeader page={list} title={t(`lists.names.${list}`)} actions={secondary} />
       )}
       {children}
       {addKey && add && (
@@ -261,7 +252,7 @@ export function MasterListFrame({
  * An editor's header, from the owner's mockups docs/01-design/artboards/master-data/edit-*.png (AIV-P1-683): the
  * breadcrumb, "Edit job type" or "Add a job type", the entry's name with its status and the published version on one
  * line, and Version history at the top right. `trail` sits between Master data and the entry; `record` is absent while
- * adding. Deviation: the breadcrumb is the one every master data page has (Operations / Master data / …), with no ←.
+ * adding. Deviation: the breadcrumb is the one every master data page has (Master data / …), with no ←.
  */
 export function EditorHeader({
   title,
@@ -316,9 +307,7 @@ export function MasterDataHub({
   return (
     <>
       <PageHeader
-        breadcrumb={<MasterDataBreadcrumb current={t('catalogue.title')} />}
         title={t('catalogue.title')}
-        description={<span className="text-body text-text-2">{t('catalogue.hub.subtitle')}</span>}
         actions={
           <span className="flex flex-wrap gap-3">
             {!readOnly && (
@@ -359,7 +348,6 @@ export function MasterDataHub({
                     </Link>
                   </h2>
                   <p className="text-card text-text">{count(card)}</p>
-                  <p className="text-meta text-text-2">{t(`catalogue.hub.cards.${card}`)}</p>
                   {card === 'skills' && pendingSkills > 0 && (
                     <Chip tone="info" icon={<ListChecks aria-hidden="true" />} className="self-start">
                       {t('catalogue.hub.toReview', { count: pendingSkills })}

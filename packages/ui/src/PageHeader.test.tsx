@@ -29,6 +29,19 @@ describe('PageHeader', () => {
   });
 });
 
+// AIV-P1-763. jsdom has no cascade: the classes and the stylesheet rule are what is guarded.
+it('in a compact page the H1 is the section size and the header buttons are 36 px with a mouse', () => {
+  render(<PageHeader title="Skills" actions={<button type="button">Version history</button>} />);
+  expect(screen.getByRole('heading', { level: 1, name: 'Skills' }).className.split(' ')).toEqual(
+    expect.arrayContaining(['text-title', 'in-data-compact:text-section', 'in-data-compact:tracking-normal']),
+  );
+  expect(screen.getByRole('button').parentElement?.hasAttribute('data-page-actions')).toBe(true);
+  const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
+  expect(css).toMatch(
+    /@media \(pointer: fine\) \{\s*\[data-compact\] \[data-page-actions\] :is\(a, button\):not\(\.size-11\) \{\s*height: 2\.25rem;/,
+  );
+});
+
 it('breaks a title with no spaces, so it never widens the page (AIV-P1-E23)', () => {
   render(<PageHeader title={'x'.repeat(200)} />);
   expect(screen.getByRole('heading', { level: 1 }).className).toContain('wrap-anywhere');

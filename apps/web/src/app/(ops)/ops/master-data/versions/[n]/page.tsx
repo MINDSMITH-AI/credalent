@@ -1,12 +1,12 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Catalogue } from '@/features/ops/components/Catalogue.tsx';
 import { CatalogueVersionDetail } from '@/features/ops/components/CatalogueVersionDetail.tsx';
+import { MasterDataBreadcrumb } from '@/features/ops/components/MasterDataFrame.tsx';
 import { catalogueView } from '@/features/ops/domain/catalogue.ts';
 import { versionNumber } from '@/features/ops/domain/catalogueHistory.ts';
-import { Breadcrumb, PageHeader } from '@credalent/ui';
+import { PageHeader } from '@credalent/ui';
 import { getCatalogueVersion, platformOperator } from '@/server/operator';
 
 export async function generateMetadata({ params }: PageProps<'/ops/master-data/versions/[n]'>): Promise<Metadata> {
@@ -28,14 +28,12 @@ export default async function CatalogueVersionPage({ params }: PageProps<'/ops/m
     <>
       <PageHeader
         breadcrumb={
-          <Breadcrumb
-            label={t('ops.workspaces.detail.breadcrumb')}
-            items={[
-              <Link key="1" href="/ops/master-data/versions">
-                {t('ops.catalogue.history.title')}
-              </Link>,
-              t('ops.catalogue.history.detailTitle', { version: detail.summary.version }),
+          <MasterDataBreadcrumb
+            trail={[
+              { href: '/ops/master-data', label: t('ops.catalogue.title') },
+              { href: '/ops/master-data/versions', label: t('ops.catalogue.history.title') },
             ]}
+            current={t('ops.catalogue.history.detailTitle', { version: detail.summary.version })}
           />
         }
         title={t('ops.catalogue.history.detailTitle', { version: detail.summary.version })}

@@ -104,7 +104,11 @@ describe('Scenario: The list shows the master', () => {
     expect(screen.getByText('Add a feature')).toBeTruthy();
     expect(screen.getByText('In 4 groups')).toBeTruthy();
     expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
-    expect(screen.getByText('plans use them').parentElement?.textContent).toContain('2');
+    expect(screen.getByText('Plans use them').parentElement?.textContent).toContain('2');
+    // AIV-P1-764: sentence-case tiles, no explainer card, and no breadcrumb on a page the menu opens.
+    for (const label of ['Features', 'Add-ons', 'Routes guarded']) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByText('How a feature reaches the app')).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     // A draft is marked in the tile as in its column header.
     expect(screen.getByText('Team, Business (draft)')).toBeTruthy();
     for (const label of ['Included', 'Add-on', 'Not in plan', 'Numbers are limits'])

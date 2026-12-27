@@ -7,7 +7,7 @@
 //   open, and "A page in the app" and "Help and support" are two of them.
 // - "Choose from a list" is offered only to a role that may see workspaces.
 // - The email preview names no recipient ("To Ayesha Perera"): the console shows counts, never names.
-// - No breadcrumb, as on the other console pages.
+// - The breadcrumb is "Notifications / Write a message", which the artboard does not draw (AIV-P1-764).
 import { useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   AUDIENCE_ROLES,

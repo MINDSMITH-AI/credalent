@@ -513,6 +513,15 @@ body:has([data-assistant-launcher]) :is([data-bulk-bar], [data-page-shell] [data
   }
 }
 
+/* AIV-P1-763 (owner, 27 Dec 2026): in the operator console (`PageContainer compact`) a page header's buttons are 36 px
+   with a mouse, as in a dense table, and 44 px on touch. Unlayered, so it outranks the button's own h-11 utility. */
+@media (pointer: fine) {
+  [data-compact] [data-page-actions] :is(a, button):not(.size-11) {
+    height: 2.25rem;
+    padding-inline: 0.75rem;
+  }
+}
+
 /* A native select whose list opens below it (Chrome 135+ customisable select); other browsers keep the platform popup.
    For the one select that cannot carry the Radix Select code (the public footer's theme switch, script budget). */
 @supports (appearance: base-select) {
