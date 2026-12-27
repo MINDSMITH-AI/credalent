@@ -27,9 +27,10 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 ## Page header (`features/shell/components/PageHeader.tsx`)
 
 - Breadcrumb on detail pages (`text-meta`, underlined link back to the list).
-- Title `h1` in `font-display text-title`.
-- **Description:** one line under the title in `text-body text-text-2`, `max-w-prose`: what the page is for (lists) or the record's tags (detail: status, type, Synthetic).
-- **Actions** on the right, wrapping under the title on narrow screens. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
+- Title `h1` in `font-display text-section` (owner, 27 Dec 2026, AIV-P1-763: the console's `PageContainer` is `compact`; the artboards draw `text-title`).
+- **Description:** a record's own facts under its title (detail: status, type, Synthetic; a kit's status), or a rule the page must state (Moderation: nothing is removed automatically; Plans: 30 days' notice). A list page has no line saying what the list is.
+- **Width:** the page takes the whole width beside the side menu, with the shared gutter; no 1600 px cap, so a table reaches the window's edge.
+- **Actions** on the right, wrapping under the title on narrow screens; 36 px with a mouse, 44 px on touch. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
 
 ## Stat tile (`Kpi`, `@credalent/ui`)
 

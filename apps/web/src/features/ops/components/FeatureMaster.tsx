@@ -175,7 +175,6 @@ export function FeatureMaster({
           />
         }
         title={t('title')}
-        description={t('description')}
         actions={add}
       />
       <div className="flex flex-col gap-4">

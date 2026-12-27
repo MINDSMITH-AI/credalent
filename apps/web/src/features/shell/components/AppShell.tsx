@@ -584,7 +584,7 @@ export function AppShell({
         )}
       </nav>
       <div ref={pageRef} data-page-scroll className="lg:ms-(--shell-rail) print:ms-0">
-        <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
+        <PageContainer as="main" id="content" data-page-shell compact={Boolean(operator)} tabIndex={-1}>
           {/* The workspace's notices. In a box of their own, so the styles know when one sits above the page's header
               (its sticky rule then leaves the notice alone); no box while there is none. */}
           <div data-page-notices className="flex flex-col gap-6 empty:hidden">

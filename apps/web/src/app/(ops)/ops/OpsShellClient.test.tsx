@@ -200,6 +200,9 @@ describe('the page frame', () => {
     const page = screen.getByRole('main');
     expect(area?.contains(page)).toBe(true);
     expect(page.hasAttribute('data-page-shell')).toBe(true);
+    // AIV-P1-763: the console's pages take the whole width, with the smaller header.
+    expect(page.hasAttribute('data-compact')).toBe(true);
+    expect(page.className).not.toContain('max-w-page');
     expect(area?.contains(nav())).toBe(false);
     expect(area?.contains(screen.getByRole('banner'))).toBe(false);
     // Below 1024 px the area has no class of its own that would make it scroll: the rule is one media query in styles.css.

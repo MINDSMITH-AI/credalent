@@ -2418,7 +2418,6 @@
     },
     "team": {
       "title": "Team",
-      "subtitle": "The people who run Credalent. Customers are managed in their own workspace.",
       "tabsLabel": "Team pages",
       "people": "People",
       "rolesTab": "Roles",
@@ -2477,7 +2476,6 @@
       },
       "rolesPage": {
         "title": "Roles",
-        "subtitle": "What each person can do. Pick the smallest one that works.",
         "cardsLabel": "Who holds what",
         "nobody": "Nobody yet",
         "sideBySide": "Side by side",
@@ -3597,7 +3595,6 @@
         }
       },
       "hub": {
-        "subtitle": "Manage platform-wide reference data and configurations.",
         "manage": "Manage",
         "entries": "{count, plural, one {# entry} other {# entries}}",
         "kits": "{kits, plural, one {# kit} other {# kits}} · {competencies, plural, one {# competency} other {# competencies}}",
@@ -3612,18 +3609,6 @@
         }
       },
       "list": {
-        "subtitles": {
-          "job-types": "The job types recruiters choose when they add a job.",
-          "competencies": "The competencies each job type is scored on.",
-          "families": "Groups of job types on Add a job.",
-          "industry-packs": "Industry competencies recruiters can add to a job.",
-          "skills": "Manage the platform skill catalogue.",
-          "regions": "Geographic regions used across the platform.",
-          "evaluations": "Check the live version against the eval set.",
-          "versions": "Every published version, newest first.",
-          "review": "Skills proposed from job descriptions, waiting for your decision.",
-          "kit": "Competencies in this kit."
-        },
         "search": {
           "job-types": "Search job types…",
           "competencies": "Search competencies…",
@@ -3826,7 +3811,6 @@
     },
     "audit": {
       "title": "Audit log",
-      "subtitle": "Review operator activity and changes across workspaces.",
       "caption": "Platform audit log",
       "filters": "Filter the audit log",
       "action": "Action",
@@ -4107,7 +4091,6 @@
     },
     "features": {
       "title": "Feature master",
-      "description": "The one list of what Credalent can do. Plans are built from it, subscriptions inherit it, and the app checks it before showing a page.",
       "caption": "Features by plan",
       "loading": "Loading the feature master…",
       "error": "We could not load the feature master. Try again.",
@@ -4659,7 +4642,6 @@
     "support": {
       "title": "Support",
       "loading": "Loading the requests…",
-      "description": "{count, plural, =0 {No open requests.} one {# open request.} other {# open requests. The one with the least time left is on top.}}",
       "filterLabel": "Show",
       "filters": {
         "all": "All",
@@ -5068,7 +5050,6 @@
     },
     "messages": {
       "title": "Notifications",
-      "description": "What we tell people, and whether it helped",
       "loading": "Loading messages…",
       "write": "Write a message",
       "cancel": "Cancel",
@@ -5217,7 +5198,6 @@
       },
       "rules": {
         "title": "Automatic notifications",
-        "description": "Messages the app sends by itself",
         "none": "No rules.",
         "group": {
           "hiring": "Hiring",

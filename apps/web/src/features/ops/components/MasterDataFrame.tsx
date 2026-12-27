@@ -116,8 +116,9 @@ export function VersionHistoryLink() {
 }
 
 /**
- * A master data page's header: breadcrumb (Operations / Master data / …), the title with its icon and one
- * line under it, and its secondary links. `trail` is what sits between Master data and the page itself.
+ * A master data page's header: breadcrumb (Operations / Master data / …), the title with its icon, and its secondary
+ * links. No line under the title saying what the list is (owner, 27 Dec 2026, AIV-P1-763); `subtitle` is a record's own
+ * facts (a kit's status). `trail` is what sits between Master data and the page itself.
  */
 export function MasterDataHeader({
   page,
@@ -128,7 +129,7 @@ export function MasterDataHeader({
 }: {
   page: FramePage;
   title: string;
-  subtitle: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
   trail?: { href: string; label: string }[];
 }) {
@@ -144,11 +145,11 @@ export function MasterDataHeader({
       }
       title={
         <span className="flex items-center gap-3">
-          <Icon aria-hidden="true" className="size-9 shrink-0" strokeWidth={1.75} />
+          <Icon aria-hidden="true" className="size-6 shrink-0" strokeWidth={1.75} />
           {title}
         </span>
       }
-      description={<span className="block ps-12 text-body text-text-2">{subtitle}</span>}
+      description={subtitle && <span className="block ps-9 text-body text-text-2">{subtitle}</span>}
       actions={
         <>
           {actions}
@@ -230,22 +231,12 @@ export function MasterListFrame({
             page="kit"
             title={pack.label}
             trail={[kits]}
-            subtitle={
-              <span className="flex flex-wrap items-center gap-3">
-                <EntryStatusBadge status={pack.status} />
-                {t('list.subtitles.kit')}
-              </span>
-            }
+            subtitle={<EntryStatusBadge status={pack.status} />}
             actions={secondary}
           />
         )
       ) : (
-        <MasterDataHeader
-          page={list}
-          title={t(`lists.names.${list}`)}
-          subtitle={t(`list.subtitles.${list}`)}
-          actions={secondary}
-        />
+        <MasterDataHeader page={list} title={t(`lists.names.${list}`)} actions={secondary} />
       )}
       {children}
       {addKey && add && (
@@ -318,7 +309,6 @@ export function MasterDataHub({
       <PageHeader
         breadcrumb={<MasterDataBreadcrumb current={t('catalogue.title')} />}
         title={t('catalogue.title')}
-        description={<span className="text-body text-text-2">{t('catalogue.hub.subtitle')}</span>}
         actions={
           <span className="flex flex-wrap gap-3">
             {!readOnly && (
