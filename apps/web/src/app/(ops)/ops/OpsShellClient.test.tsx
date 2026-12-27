@@ -84,6 +84,15 @@ describe('The console shell', () => {
   it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
     show('/ops/billing/features', true);
     expect(groups()[2]).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups().map(([name]) => name)).toEqual([
+      'Platform',
+      'Customers',
+      'Subscription',
+      'Messages',
+      'Trust',
+      'Quality',
+      'Administration',
+    ]);
     // AIV-P1-762: 36 px with a mouse only; 44 px otherwise.
     expect(linkTo('Plans').className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'pointer-fine:h-9']));
     expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');

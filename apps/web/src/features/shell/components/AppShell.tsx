@@ -96,7 +96,8 @@ const navLink = `${navItem} h-11 aria-[current=page]:bg-action aria-[current=pag
 // AIV-P2-221: the operator artboards mark the current page with the subtle brand tint. 36 px with a mouse, 44 px on
 // touch: the console's menu is long and grows (owner, 27 Dec 2026; AGENTS.md section 4 names the exception).
 // oxlint-disable-next-line credalent/ui-scale -- the one named 36 px exception outside a dense table (AIV-P1-762)
-const operatorLink = `${navItem} h-11 pointer-fine:h-9 aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text`;
+const operatorHeight = 'h-11 pointer-fine:h-9';
+const operatorLink = `${navItem} ${operatorHeight} aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text`;
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
