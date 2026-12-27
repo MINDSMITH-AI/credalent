@@ -51,8 +51,9 @@ main#content:focus-visible {
   outline: none;
 }
 
-/* What a page's own sticky panels and a focused or linked element must clear: the sticky top bar from 1024 px, and on a
-   job the sticky title and step bar too, on screens tall enough for it (AppShell publishes --shell-top, JobHeader
+/* What a page's own sticky panels and a focused or linked element must clear, inside whatever scrolls (the window under
+   1024 px, the page's area from there, which starts under the top bar): the page header that stays from 1024 px, and
+   on a job the sticky title and step bar, on screens tall enough for it (AppShell publishes --page-header, JobHeader
    --job-header; WCAG 2.2 Focus Not Obscured). */
 :root {
   --sticky-offset: 0px;
@@ -64,15 +65,16 @@ main#content:focus-visible {
 }
 @media (width >= 64rem) {
   :root {
-    --sticky-offset: var(--shell-top, 0px);
+    --sticky-offset: var(--page-header, 0px);
   }
 }
 @media (width >= 64rem) and (height >= 50rem) {
   :root {
-    --sticky-offset: calc(var(--shell-top, 0px) + var(--job-header, 0px));
+    --sticky-offset: max(var(--page-header, 0px), var(--job-header, 0px));
   }
 }
-html {
+html,
+[data-page-scroll] {
   scroll-padding-top: calc(var(--sticky-offset) + 1rem);
 }
 

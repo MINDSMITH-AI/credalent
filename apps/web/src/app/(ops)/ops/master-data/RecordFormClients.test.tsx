@@ -126,19 +126,21 @@ describe('Scenario: The footer bar is fixed and shows unsaved changes', () => {
     expect(screen.getByRole('status').textContent).toBe('');
     await userEvent.type(screen.getByRole('textbox', { name: 'What it means' }), ' more');
     expect(screen.getByRole('status').textContent).toBe('Unsaved changes');
-    // A published entry has no draft beside it: Cancel and the primary, with Archive apart at the far left.
-    expect(
-      buttons().filter((name) => ['Archive', 'Cancel', 'Save draft', 'Publish version'].includes(name ?? '')),
-    ).toEqual(['Archive', 'Cancel', 'Publish version']);
-    expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
+    // Cancel and the one primary, Save, with Archive apart at the far left.
+    expect(buttons().filter((name) => ['Archive', 'Cancel', 'Save'].includes(name ?? ''))).toEqual([
+      'Archive',
+      'Cancel',
+      'Save',
+    ]);
   });
 
-  it('a draft entry and a new one also offer "Save draft", before the primary', () => {
+  it('a draft entry and a new one have the same two buttons: no separate draft save (AIV-P1-760)', () => {
     editCompetency('draft');
-    expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
+    expect(buttons().slice(-2)).toEqual(['Cancel', 'Save']);
+    expect(screen.queryByRole('button', { name: /draft/i })).toBeNull();
     cleanup();
     show(<CompetencyFormClient draft={draft} packKey="telecom" />);
-    expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
+    expect(buttons().slice(-2)).toEqual(['Cancel', 'Save']);
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
   });
 
@@ -196,26 +198,24 @@ describe('Scenario: Leaving without saving is guarded', () => {
 
 // AIV-P2-200: a button says what it does. A role that may not publish alone only asks a second person.
 describe('a role that needs a second person', () => {
-  it('the buttons say they ask, and never "Publish version" or "Save draft"; a role that may act alone keeps them', async () => {
+  it('the button still reads Save and the bar says a second person approves; a role that may act alone has no such line', async () => {
+    const line = 'A second person approves before this goes live.';
     show(<CompetencyFormClient draft={{ ...draft, asks: true }} packKey="telecom" />);
-    expect(buttons().slice(-3)).toEqual([
-      'Cancel',
-      'Ask a second person to save the draft',
-      'Ask a second person to publish',
-    ]);
-    expect(screen.queryByRole('button', { name: 'Publish version' })).toBeNull();
+    expect(buttons().slice(-2)).toEqual(['Cancel', 'Save']);
+    expect(screen.getByText(line)).toBeTruthy();
     // The keyboard path is the same: the primary is the form's submit button.
-    expect(screen.getByRole('button', { name: 'Ask a second person to publish' }).getAttribute('type')).toBe('submit');
+    expect(screen.getByRole('button', { name: 'Save' }).getAttribute('type')).toBe('submit');
     cleanup();
     show(<CompetencyFormClient draft={{ ...draft, asks: false }} packKey="telecom" />);
-    expect(buttons().slice(-3)).toEqual(['Cancel', 'Save draft', 'Publish version']);
+    expect(buttons().slice(-2)).toEqual(['Cancel', 'Save']);
+    expect(screen.queryByText(line)).toBeNull();
   });
 });
 
 describe('Scenario: Errors say how to fix them', () => {
   it('an empty name: the button was not disabled, focus moves to the name, its error replaces the help', async () => {
     show(<CompetencyFormClient draft={draft} packKey="telecom" />);
-    const publish = screen.getByRole('button', { name: 'Publish version' }) as HTMLButtonElement;
+    const publish = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(publish.disabled).toBe(false);
     await userEvent.click(publish);
     const name = screen.getByLabelText('Name');
@@ -245,7 +245,7 @@ describe('Scenario: Errors say how to fix them', () => {
     editCompetency();
     await userEvent.clear(screen.getByRole('textbox', { name: 'Proficient (3 of 5)' }));
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const level = screen.getByRole('textbox', { name: 'Proficient (3 of 5)' });
     expect(level.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(level.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
@@ -260,12 +260,12 @@ describe('Scenario: Errors say how to fix them', () => {
     show(<CompetencyFormClient draft={draft} packKey="telecom" row={{ ...legacy, status: 'live' }} />);
     expect((screen.getByRole('textbox', { name: 'Developing (2 of 5)' }) as HTMLTextAreaElement).value).toBe('');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(saveCompetency).not.toHaveBeenCalled();
     expect(screen.getByRole('textbox', { name: 'Advanced (4 of 5)' }).getAttribute('aria-invalid')).toBe('true');
     await userEvent.type(screen.getByRole('textbox', { name: 'Developing (2 of 5)' }), 'Does routine work alone');
     await userEvent.type(screen.getByRole('textbox', { name: 'Advanced (4 of 5)' }), 'Leads the hard cases');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
     expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
       levels: { 2: 'Does routine work alone', 4: 'Leads the hard cases' },
@@ -294,7 +294,7 @@ describe('Scenario: Errors say how to fix them', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add a negative indicator' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Negative indicator 1' }), 'Fixed sleeps in every test');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
     expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
       indicators: ['Tests run in CI'],
@@ -306,7 +306,7 @@ describe('Scenario: Errors say how to fix them', () => {
     editCompetency();
     await userEvent.click(screen.getByRole('button', { name: 'Add an indicator' }));
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const row1 = screen.getByRole('textbox', { name: 'Indicator 1' });
     expect(row1.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(row1.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
@@ -319,7 +319,7 @@ describe('Scenario: Errors say how to fix them', () => {
     saveCompetency.mockResolvedValue({ ok: false, error: 'fairness_origin', field: 'name' });
     editCompetency();
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const name = await screen.findByLabelText('Name');
     await waitFor(() => expect(name.getAttribute('aria-invalid')).toBe('true'));
     expect(document.getElementById(name.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
@@ -332,7 +332,7 @@ describe('Scenario: Errors say how to fix them', () => {
     saveCompetency.mockResolvedValue({ ok: false, error: 'stale', by: 'Theo Platform' });
     editCompetency();
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Theo Platform changed master data. Reload to see the latest.');
     expect(within(alert).getByRole('button', { name: 'Reload' })).toBeTruthy();
@@ -344,51 +344,28 @@ describe('Scenario: Errors say how to fix them', () => {
     await userEvent.type(screen.getByLabelText('Key'), 'telecom_two');
     await userEvent.type(screen.getByLabelText('Name'), 'Telecom ');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     const notice = (await screen.findByText(/Looks like/)).closest('p') as HTMLElement;
     expect(within(notice).getByRole('link', { name: 'Telecom' }).getAttribute('href')).toBe(
       '/ops/master-data/industry-packs',
     );
     await userEvent.type(screen.getByRole('textbox', { name: 'Why add it anyway' }), 'A second kit on purpose');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(savePack).toHaveBeenLastCalledWith(expect.objectContaining({ duplicateReason: 'A second kit on purpose' }));
   });
 });
 
-describe('Scenario: Save draft', () => {
-  it('sends the entry as a draft, with the reason only if one was given, and leaves for the kit', async () => {
-    show(<CompetencyFormClient draft={draft} packKey="telecom" />);
-    await type('Name', 'Claims processing systems');
-    await type('What it means', 'Builds the systems that take a claim from notice to payment.');
-    await type('Evidence that counts', 'Claims workflow code and tests');
-    for (const word of [
-      'Foundation (1 of 5)',
-      'Developing (2 of 5)',
-      'Proficient (3 of 5)',
-      'Advanced (4 of 5)',
-      'Expert (5 of 5)',
-    ])
-      await type(word, `${word} looks like this`);
-    // Applies to is the first group; Default suggestion for repeats the same names.
-    await userEvent.click(screen.getAllByRole('checkbox', { name: draft.jobTypes[0]?.label ?? '' })[0] as HTMLElement);
-    await userEvent.click(screen.getByRole('button', { name: 'Save draft' }));
-    await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
-    const sent = saveCompetency.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(sent).toMatchObject({ draft: true, packKey: 'telecom', position: null, version: draft.version });
-    expect(sent).not.toHaveProperty('reason');
-    expect(push).toHaveBeenCalledExactlyOnceWith(BACK);
-  });
-
-  it('"Publish version" needs the reason and sends it as the version reason; the primary reads "Publishing…" while it saves', async () => {
+describe('Scenario: Save is the main save', () => {
+  it('Save needs the reason and sends it as the version reason, never as a draft; the primary reads "Saving…" while it saves', async () => {
     const saving = Promise.withResolvers<CatalogueSaveResult>();
     saveCompetency.mockReturnValue(saving.promise);
     editCompetency('draft');
     await userEvent.type(screen.getByRole('textbox', { name: 'What it means' }), ' more');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(saveCompetency).not.toHaveBeenCalled();
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
-    const busy = await screen.findByRole('button', { name: 'Publishing…' });
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const busy = await screen.findByRole('button', { name: 'Saving…' });
     expect((busy as HTMLButtonElement).disabled).toBe(true);
     // A draft entry saved with the primary is moved to published in the same save.
     expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({ draft: false, reason: REASON, position: row.position });
@@ -487,7 +464,7 @@ describe('Scenario: A job type takes default competencies whose weights total 10
     const table = screen.getByRole('table', { name: 'Default competencies' });
     expect(within(table).getByText('95%')).toBeTruthy();
     expect(within(table).getByText('Weights must total 100%.')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(saveJobType).not.toHaveBeenCalled();
     await waitFor(() => expect(document.activeElement?.contains(table)).toBe(true));
     // The pencil opens the row's weight, level and requirement.
@@ -499,7 +476,7 @@ describe('Scenario: A job type takes default competencies whose weights total 10
     await userEvent.click(within(edit).getByRole('button', { name: 'Done' }));
     expect(within(table).getAllByText('100%')).toHaveLength(1);
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveJobType).toHaveBeenCalledOnce());
     expect(saveJobType.mock.calls[0]?.[0]).toMatchObject({
       key: 'sales',
@@ -537,7 +514,7 @@ describe('Scenario: A competency is defined once, with its levels and linked ski
     await userEvent.click(screen.getByRole('button', { name: 'Link Python' }));
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Core or supporting for Python' }), 'Core');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(savePlatform).toHaveBeenCalledOnce());
     expect(savePlatform.mock.calls[0]?.[0]).toMatchObject({
       adding: true,
@@ -617,7 +594,7 @@ describe('AIV-P1-686: a kit competency links skills from its editor', () => {
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Core or supporting for SQL' }), 'Core');
     await chooseOption(userEvent, screen.getByRole('combobox', { name: 'Importance of SQL' }), '4');
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
     expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({
       packKey: 'telecom',
@@ -635,7 +612,7 @@ describe('AIV-P1-686: a kit competency links skills from its editor', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Python' }));
     expect(screen.getByText('No skills linked yet.')).toBeTruthy();
     await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveCompetency).toHaveBeenCalledOnce());
     expect(saveCompetency.mock.calls[0]?.[0]).toMatchObject({ skills: [] });
     expect(push).not.toHaveBeenCalled();

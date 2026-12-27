@@ -123,7 +123,7 @@ test('Scenario: A Teams link added on the Interviews row opens the call from the
   await chooseFromMenu(page, interviewMore(page, 'Daniel Novak'), /^(Add|Change) meeting link for Daniel Novak$/);
   const dialog = page.getByRole('dialog', { name: 'Meeting link' });
   await dialog.getByLabel('Meeting link').fill(TEAMS);
-  await dialog.getByRole('button', { name: 'Save link' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Meeting link saved.')).toBeVisible();
 
   await page.goto(`/app/interviews/${interviewId}/live`);

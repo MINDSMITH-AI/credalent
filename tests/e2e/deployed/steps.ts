@@ -116,7 +116,7 @@ export async function addJobWithApprovedRubric(page: Page, title: string) {
   await draft.click();
   // The model answers here, so the wait is the AI call's.
   await expect(page.getByText('Weights total 100%')).toBeVisible({ timeout: 120_000 });
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/^Job saved\./)).toBeVisible();
   await page.goto('/app/jobs?filter=drafts');
   const href = (await page.getByRole('link', { name: title, exact: true }).getAttribute('href')) ?? '';

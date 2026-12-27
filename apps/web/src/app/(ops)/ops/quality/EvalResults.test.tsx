@@ -78,7 +78,7 @@ describe('EvalResults', () => {
     // No live run: no column repeats "Not yet available" down the rows, it is said once above the table (AGENTS.md 4).
     expect(parse.textContent).toBe('evidence.parseCv@225Passed100%');
     expect(screen.queryByRole('columnheader', { name: 'Live run' })).toBeNull();
-    expect(screen.getByRole('table').parentElement?.parentElement?.textContent).toContain('Live runNot yet available');
+    expect(screen.getByRole('table').closest('.rounded-card')?.textContent).toContain('Live runNot yet available');
     expect(parse.textContent).not.toMatch(/min|gpt-main/);
     expect(screen.getByText('Recorded answers, 24 December 2026')).toBeTruthy();
   });

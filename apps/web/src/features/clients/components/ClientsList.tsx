@@ -32,6 +32,7 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: keyof Messages['clien
  */
 export function ClientsList({ view }: { view: ClientsView }) {
   const t = useTranslations('clients');
+  const tForm = useTranslations('forms');
   // The dialogs have no trigger, so focus goes back by hand to the button that opened them (or stays put if it is gone).
   const opener = useRef<HTMLElement | null>(null);
   const opened = (open: () => void) => (event: MouseEvent<HTMLElement>) => {
@@ -156,7 +157,7 @@ export function ClientsList({ view }: { view: ClientsView }) {
               <Button>{t('cancel')}</Button>
             </DialogClose>
             <Button type="submit" variant="primary" disabled={view.pending}>
-              {t('save')}
+              {tForm('save')}
             </Button>
           </DialogFooter>
         </form>

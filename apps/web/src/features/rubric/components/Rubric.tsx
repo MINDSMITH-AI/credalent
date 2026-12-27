@@ -24,7 +24,18 @@
 //   "Optional review before you approve" are said only to the recruiter who edits; the summary stays in edit mode.
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, Card, CardHead, DataTable, Label, Note, StatusBadge, StrengthMeter, Textarea } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  CardHead,
+  DataTable,
+  FormFooter,
+  Label,
+  Note,
+  StatusBadge,
+  StrengthMeter,
+  Textarea,
+} from '@credalent/ui';
 import { useId, type ReactNode } from 'react';
 import {
   STRENGTHS,
@@ -82,6 +93,7 @@ export function Rubric({
   const tc = useTranslations('tableCards');
   const ta = useTranslations('access');
   const tEvidence = useTranslations('evidence');
+  const tForm = useTranslations('forms');
   const successId = useId();
   const rubric = state.status === 'ready' ? state.rubric : null;
   const editing = editor?.editing ? editor : null;
@@ -177,27 +189,27 @@ export function Rubric({
                 label={total === 100 ? t('weightsTotal', { total }) : t('edit.weightsWrong', { total })}
               />
               {editing && (
-                <div className="flex flex-wrap gap-2">
-                  {/* A short word and no icon, so the four fit one row beside the approval column (AIV-P1-724). */}
-                  <Button aria-label={t('edit.add')} onClick={editing.onAdd}>
-                    {t('edit.addShort')}
-                  </Button>
-                  <Button variant="ghost" onClick={editing.onCancel}>
-                    {t('edit.cancel')}
-                  </Button>
-                  <Button
-                    variant={editing.onSend ? 'secondary' : 'primary'}
-                    disabled={!editing.canSave}
-                    onClick={editing.onSave}
-                  >
-                    {t('edit.save')}
-                  </Button>
-                  {editing.onSend && (
-                    <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
-                      {t('edit.send')}
+                <>
+                  <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
+                  {/* The page's bottom bar (AIV-P1-761): Cancel, Save, and the send for approval where email is on. */}
+                  <FormFooter>
+                    <Button variant="ghost" onClick={editing.onCancel}>
+                      {t('edit.cancel')}
                     </Button>
-                  )}
-                </div>
+                    <Button
+                      variant={editing.onSend ? 'secondary' : 'primary'}
+                      disabled={!editing.canSave}
+                      onClick={editing.onSave}
+                    >
+                      {tForm('save')}
+                    </Button>
+                    {editing.onSend && (
+                      <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>
+                        {t('edit.send')}
+                      </Button>
+                    )}
+                  </FormFooter>
+                </>
               )}
             </div>
           )}

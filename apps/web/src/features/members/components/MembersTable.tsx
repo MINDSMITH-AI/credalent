@@ -163,6 +163,7 @@ function MemberActions({ row, action, pending, open }: MemberActionsProps) {
 export function MembersTable(props: MembersTableProps) {
   const { rows, jobs, clients, action, state, pending, dialog, onOpenDialog, onCloseDialog, link } = props;
   const t = useTranslations('members');
+  const tForm = useTranslations('forms');
   const tc = useTranslations('tableCards');
   // A member whose identity row is gone has no label; the buttons and dialogs still name someone.
   const named = rows.map((row) => (row.label ? row : { ...row, label: t('unknownMember') }));
@@ -264,7 +265,7 @@ export function MembersTable(props: MembersTableProps) {
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" variant="primary" disabled={pending}>
-                {t(dialog.kind === 'jobs' ? 'jobsDialog.save' : 'removeDialog.confirm')}
+                {dialog.kind === 'jobs' ? tForm('save') : t('removeDialog.confirm')}
               </Button>
             </DialogFooter>
           </form>

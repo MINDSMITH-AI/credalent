@@ -48,6 +48,6 @@ test("Scenario: The pack's core competencies are suggested, and I decide what st
   await expect(page.getByRole('button', { name: 'Remove Reconciliation and settlement' })).toBeVisible();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
 });

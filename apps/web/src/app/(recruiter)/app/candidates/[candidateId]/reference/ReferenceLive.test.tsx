@@ -40,7 +40,7 @@ const draw = () =>
 it('requires an explicit answer on each claim and saves the two exact IDs, then returns to the profile', async () => {
   const user = userEvent.setup();
   draw();
-  const submit = screen.getByRole('button', { name: 'Save reference' });
+  const submit = screen.getByRole('button', { name: 'Save' });
   await user.click(submit);
   expect(await screen.findByText('Choose how the referee worked with the candidate.')).toBeTruthy();
   expect(document.activeElement).toBe(screen.getByLabelText('How the referee was chosen'));

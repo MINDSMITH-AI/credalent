@@ -47,6 +47,7 @@ export function DefinitionForm({
   const t = useTranslations('workspaceLibrary.form');
   const tp = useTranslations('proficiency');
   const tc = useTranslations('workspaceLibrary.categories');
+  const tForm = useTranslations('forms');
   const { values, shown, onChange, onBlur, refusal, pending } = form;
   const own = mode === 'new';
   const optional = (label: string) => (own ? label : t('optional', { label }));
@@ -201,10 +202,10 @@ export function DefinitionForm({
       </Section>
       <FormFooter error={refusal ? t(`errors.${refusal}`) : undefined} unsaved={form.dirty ? t('unsaved') : undefined}>
         <Button variant="ghost" onClick={form.onCancel}>
-          {t('cancel')}
+          {tForm('cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? t('saving') : t(`save.${mode}`)}
+          {pending ? t('saving') : tForm('save')}
         </Button>
       </FormFooter>
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />

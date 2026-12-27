@@ -30,7 +30,7 @@ async function draft(page: Page, title: string) {
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByRole('button', { name: /^Credalent suggests 2 competencies/ })).toBeVisible();
 }
-const save = (page: Page) => page.getByRole('button', { name: 'Save job and scoring guide' });
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true });
 const SAVED =
   'Job saved. These competencies are now version 1 of this job’s own scoring guide, marked as a draft. Other jobs keep ' +
   'their own scoring guides.';

@@ -283,3 +283,23 @@ describe('Scenario: Opening a workspace (the platform audit log)', () => {
     ]);
   });
 });
+
+// AIV-P1-760: the console pages Workspaces 10 at a time. Last in the file: it adds workspaces the counts above do not expect.
+describe('Scenario: Every list shows 10 rows a page (Workspaces)', () => {
+  it('three pages of 10 hold every workspace once, newest first, none skipped or repeated', async () => {
+    const before = (await directory.listSummaries({ query: '', offset: 0, limit: 1 })).total;
+    for (let n = before; n < 23; n++) await workspaceWith(`Synthetic Paging Co ${n}`, user(400 + n), 1, 0, true);
+    const pages = await Promise.all(
+      [0, 10, 20].map((offset) => directory.listSummaries({ query: '', offset, limit: 10 })),
+    );
+    expect(pages.map((page) => [page.total, page.summaries.length])).toEqual([
+      [23, 10],
+      [23, 10],
+      [23, 3],
+    ]);
+    const walked = pages.flatMap((page) => page.summaries.map((s) => s.id));
+    expect(new Set(walked).size).toBe(23);
+    const whole = await directory.listSummaries({ query: '', offset: 0, limit: 50 });
+    expect(walked).toEqual(whole.summaries.map((s) => s.id));
+  });
+});

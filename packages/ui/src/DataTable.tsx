@@ -84,7 +84,13 @@ export type DataTableProps<Row> = {
   toolbar?: ReactNode;
   /** Under the table: "Showing 7 of 64 …" and the caller's "Show more" button. */
   footer?: ReactNode;
-  /** For layout; give a max height here to keep the sticky header in view inside the box. */
+  /**
+   * The page's one list (DESIGN.md "List pages"): from 1024 px the window stops scrolling and only this table's rows
+   * do, under the header that stays (styles.css `[data-fill]`). Only for a page that holds this one table and nothing
+   * under or beside it: any other page scrolls as a whole in its area.
+   */
+  fill?: boolean;
+  /** For layout. */
   className?: string;
 };
 
@@ -98,7 +104,9 @@ const subscribeNarrow = (onChange: () => void) => {
 };
 const isNarrow = () => typeof matchMedia === 'function' && matchMedia(NARROW).matches;
 // Spec: 24 px at the first and last cell, 16 px between. Inner cells stay px-3 (12 px): the 8-column ranking must fit 1280 without scrolling sideways.
-const cellBase = 'border-b border-border px-3 py-3.5 align-middle first:ps-6 last:pe-6';
+const cellEdge = 'border-b border-border px-3 align-middle first:ps-6 last:pe-6';
+// A closed row is 44 px: a 36 px dense button, 4 px above it, and 3 px and the row's 1 px border below it.
+const cellBase = `h-11 pt-1 pb-0.75 ${cellEdge}`;
 
 /**
  * A real <table> in its own scroll box, so a wide table scrolls inside the box at phone width, never the page.
@@ -122,6 +130,7 @@ export function DataTable<Row>({
   error,
   toolbar,
   footer,
+  fill,
   className,
 }: DataTableProps<Row>) {
   // WCAG 2.1.1: a table wider or taller than its box scrolls inside it. With nothing focusable inside to scroll it by
@@ -146,7 +155,8 @@ export function DataTable<Row>({
       if (typeof ResizeObserver === 'undefined') return;
       const resize = new ResizeObserver(update);
       resize.observe(box);
-      if (box.firstElementChild) resize.observe(box.firstElementChild);
+      const table = box.querySelector('table');
+      if (table) resize.observe(table);
       // A row gaining or losing a link or button changes whether the box needs a tab stop without resizing anything.
       const mutation = new MutationObserver(update);
       mutation.observe(box, { childList: true, subtree: true });
@@ -188,7 +198,7 @@ export function DataTable<Row>({
   if (error) {
     body = (
       <tr>
-        <td colSpan={span} className={cx(cellBase, 'py-6 text-center')}>
+        <td colSpan={span} className={cx(cellEdge, 'py-6 text-center')}>
           <p role="alert" className="mb-3 text-body text-text">
             {error.message}
           </p>
@@ -209,7 +219,7 @@ export function DataTable<Row>({
   } else if (rows.length === 0) {
     body = (
       <tr>
-        <td colSpan={span} className={cx(cellBase, 'py-6 text-center text-text-2')}>
+        <td colSpan={span} className={cx(cellEdge, 'py-6 text-center text-text-2')}>
           {emptyMessage}
         </td>
       </tr>
@@ -230,13 +240,14 @@ export function DataTable<Row>({
         <Fragment key={id}>
           <tr className={plainRows ? undefined : 'has-checked:bg-surface-subtle'}>
             {showSelect && (
-              <td className={cx(cellBase, 'w-12 py-0')}>
+              <td className={cx(cellEdge, 'h-11 w-12')}>
+                {/* -mb-px: the 44 px target sits over the row's 1 px border, so the row stays 44 px. */}
                 {(selection.isSelectable?.(row) ?? true) && (
                   <Checkbox
                     checked={selected.has(id)}
                     onChange={() => toggleRow(id)}
                     label={<span className="sr-only">{selection.rowLabel(row)}</span>}
-                    className="w-full justify-center"
+                    className="-mb-px w-full justify-center"
                   />
                 )}
               </td>
@@ -286,7 +297,13 @@ export function DataTable<Row>({
 
   return (
     <div
-      className={cx('flex flex-col overflow-hidden rounded-card border border-border bg-surface shadow-1', className)}
+      data-fill={fill || undefined}
+      className={cx(
+        'group/table flex flex-col overflow-hidden rounded-card border border-border bg-surface shadow-1',
+        // Never shorter than its filters, header, three rows and pager: under that, the page's area scrolls.
+        fill && 'lg:min-h-80',
+        className,
+      )}
     >
       {/* The status stays mounted so a change of its text is announced; the table carries aria-busy. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
@@ -327,104 +344,117 @@ export function DataTable<Row>({
         // role and name are not (a landmark named as its section would repeat it, axe landmark-unique), and the ref
         // callback adds them while the box scrolls and removes the tab stop when it fits or holds controls of its own.
         // React never re-adds an unchanged prop, and a changed caption re-runs the callback.
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
-        <div ref={focusWhenScrolling} tabIndex={0} className="relative min-h-0 overflow-auto">
+        <div
+          ref={focusWhenScrolling}
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable box needs a tab stop (WCAG 2.1.1)
+          tabIndex={0}
+          data-table-scroll
+          // scroll-pt-13: a focused control scrolls clear of the sticky header (45 px with a sort button) and its ring.
+          className="relative min-h-0 scroll-pt-13 overflow-auto print:overflow-visible"
+        >
           {/* data-dense: the one place a compact button is 36px (with a fine pointer). */}
-          <table
-            data-dense
-            aria-busy={loading || undefined}
-            className="w-full border-separate border-spacing-0 text-meta text-text"
-          >
-            <caption className="sr-only">{caption}</caption>
-            {/* shortcut: the header sticks inside the table's own scroll box only, so it stays in view only when the caller
-              gives the table a max height; upgrade to a page-level sticky header when a screen needs it without one. */}
-            <thead className="sticky top-0 z-10 bg-surface-subtle text-label font-bold text-text-2">
-              <tr>
-                {showSelect && (
-                  <th scope="col" className={cx(cellBase, 'w-12 py-0')}>
-                    <Checkbox
-                      checked={selectedHere === ids.length}
-                      ref={(input) => {
-                        if (input) input.indeterminate = selectedHere > 0 && selectedHere < ids.length;
-                      }}
-                      onChange={toggleAll}
-                      label={<span className="sr-only">{selection.allLabel}</span>}
-                      className="w-full justify-center"
-                    />
-                  </th>
-                )}
-                {columns.map((column) => {
-                  const sortable = column.sortable && onSortChange;
-                  const active = sortable && sort?.columnId === column.id;
-                  return (
-                    <th
-                      key={column.id}
-                      scope="col"
-                      style={column.width ? { width: column.width } : undefined}
-                      // APG sortable table: aria-sort only on the sorted header.
-                      // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
-                      // upgrade with a polite status message if user testing shows people miss it.
-                      aria-sort={active ? sort?.direction : undefined}
-                      className={cx(
-                        cellBase,
-                        'text-start',
-                        column.actions && 'w-px',
-                        (column.width || column.nowrap) && 'whitespace-nowrap',
-                        sortable && 'py-0',
-                      )}
-                    >
-                      {sortable ? (
-                        <button
-                          type="button"
-                          onClick={() => onSortChange(nextSort(column))}
-                          className={cx(
-                            'inline-flex min-h-11 cursor-pointer items-center gap-1 font-bold',
-                            'hover:text-text',
-                            active && 'text-text',
-                          )}
-                        >
-                          {column.header}
-                          {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
-                          <SortIcon direction={active ? sort?.direction : undefined} />
-                        </button>
-                      ) : (
-                        <span className={column.actions ? 'sr-only' : 'inline-flex items-center gap-1.5'}>
-                          {column.headerTitle ? (
-                            <abbr title={column.headerTitle} className="no-underline">
-                              {column.header}
-                            </abbr>
-                          ) : (
-                            column.header
-                          )}
-                          {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
-                        </span>
-                      )}
+          {/* A paged list (its footer holds the Pager's steps) keeps the height of a 44 px header and 10 rows of 44 px,
+              so a short last page does not move the pager; the page's own list keeps it while it loads too. The space
+              is empty, not rows, so in a short window a short last page scrolls over it: the pager matters more.
+              shortcut: rows of two lines (the audit log's date and time) are taller, so their pager still moves on a
+              short last page; give the table a row-height prop if that is noticed. */}
+          <div className={cx('group-has-data-pager/table:min-h-121', fill && loading && 'min-h-121')}>
+            <table
+              data-dense
+              aria-busy={loading || undefined}
+              className="w-full border-separate border-spacing-0 text-meta text-text"
+            >
+              <caption className="sr-only">{caption}</caption>
+              {/* The header sticks to the top of the scroll box: in view while the rows scroll under it (`fill`). */}
+              <thead className="sticky top-0 z-10 bg-surface-subtle text-label font-bold text-text-2">
+                <tr>
+                  {showSelect && (
+                    <th scope="col" className={cx(cellEdge, 'w-12')}>
+                      <Checkbox
+                        checked={selectedHere === ids.length}
+                        ref={(input) => {
+                          if (input) input.indeterminate = selectedHere > 0 && selectedHere < ids.length;
+                        }}
+                        onChange={toggleAll}
+                        label={<span className="sr-only">{selection.allLabel}</span>}
+                        className="-mb-px w-full justify-center"
+                      />
                     </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            {runs.length === 0 ? (
-              <tbody>{body}</tbody>
-            ) : (
-              runs.map(({ key, rows: run }, i) => (
-                <tbody key={`${key ?? 'rows'}-${i}`}>
-                  {key !== null && group && run[0] !== undefined && (
-                    <tr>
-                      <th
-                        scope="rowgroup"
-                        colSpan={span}
-                        className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-bold text-text')}
-                      >
-                        {group.heading(run[0])}
-                      </th>
-                    </tr>
                   )}
-                  {rowsOf(run)}
-                </tbody>
-              ))
-            )}
-          </table>
+                  {columns.map((column) => {
+                    const sortable = column.sortable && onSortChange;
+                    const active = sortable && sort?.columnId === column.id;
+                    return (
+                      <th
+                        key={column.id}
+                        scope="col"
+                        style={column.width ? { width: column.width } : undefined}
+                        // APG sortable table: aria-sort only on the sorted header.
+                        // shortcut: a sort change is not announced live (some screen readers ignore an aria-sort change),
+                        // upgrade with a polite status message if user testing shows people miss it.
+                        aria-sort={active ? sort?.direction : undefined}
+                        className={cx(
+                          cellEdge,
+                          'text-start',
+                          column.actions && 'w-px',
+                          (column.width || column.nowrap) && 'whitespace-nowrap',
+                          // 40 px of header with its border; 44 px with a sort button or the select-all box, which keep their target.
+                          !sortable && 'pt-2.5 pb-2.25',
+                        )}
+                      >
+                        {sortable ? (
+                          <button
+                            type="button"
+                            onClick={() => onSortChange(nextSort(column))}
+                            className={cx(
+                              '-mb-px inline-flex min-h-11 cursor-pointer items-center gap-1 font-bold',
+                              'hover:text-text',
+                              active && 'text-text',
+                            )}
+                          >
+                            {column.header}
+                            {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
+                            <SortIcon direction={active ? sort?.direction : undefined} />
+                          </button>
+                        ) : (
+                          <span className={column.actions ? 'sr-only' : 'inline-flex items-center gap-1.5'}>
+                            {column.headerTitle ? (
+                              <abbr title={column.headerTitle} className="no-underline">
+                                {column.header}
+                              </abbr>
+                            ) : (
+                              column.header
+                            )}
+                            {column.basis && <ValueBasis basis={column.basis.kind} label={column.basis.label} />}
+                          </span>
+                        )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              {runs.length === 0 ? (
+                <tbody>{body}</tbody>
+              ) : (
+                runs.map(({ key, rows: run }, i) => (
+                  <tbody key={`${key ?? 'rows'}-${i}`}>
+                    {key !== null && group && run[0] !== undefined && (
+                      <tr>
+                        <th
+                          scope="rowgroup"
+                          colSpan={span}
+                          className={cx(cellBase, 'bg-surface-subtle text-start text-meta font-bold text-text')}
+                        >
+                          {group.heading(run[0])}
+                        </th>
+                      </tr>
+                    )}
+                    {rowsOf(run)}
+                  </tbody>
+                ))
+              )}
+            </table>
+          </div>
         </div>
       )}
       {footer && (

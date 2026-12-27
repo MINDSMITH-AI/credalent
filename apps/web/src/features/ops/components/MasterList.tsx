@@ -27,7 +27,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * - "Code" is "Key" (one name per thing, the catalogue's own key); Active/Inactive are the lifecycle words (Live, Draft,
  *   Deprecated, Archived) with their icons, and the status filter offers the same four.
  * - Search and filters are the shared Toolbar (label inside each select), the pages the shared Pager (Previous, "Page N
- *   of M", Next) and, below 768 px, each row a card (stackBelow), as every list; 50 a page, paged in the browser.
+ *   of M", Next) and, below 768 px, each row a card (stackBelow), as every list; 10 a page, paged in the browser.
  * - Add <thing> is the one primary, in the footer bar fixed to the window's bottom (owner, 19 Dec 2026), not in the header.
  * - The pencil is the shared RowActions and the ⋯ menu the shared Menu (Change state…, Copy key); nothing is deleted
  *   (an entry leaves by its state).
@@ -136,6 +136,7 @@ export function MasterList<Row>({
   list,
   getRowId,
   filter,
+  fill = false,
 }: {
   kind: MasterListKind;
   caption: string;
@@ -144,6 +145,8 @@ export function MasterList<Row>({
   getRowId: (row: Row) => string;
   /** The list's own filter (Skills: category); '' is all. */
   filter?: { label: string; all: string; options: { value: string; label: string }[] } | undefined;
+  /** The page holds this list and nothing under it: only its rows scroll (DataTable `fill`). */
+  fill?: boolean;
 }) {
   const t = useTranslations('ops.catalogue');
   const tc = useTranslations('tableCards');
@@ -184,6 +187,7 @@ export function MasterList<Row>({
         }
       />
       <DataTable
+        fill={fill}
         caption={caption}
         columns={columns}
         rows={list.rows}

@@ -42,6 +42,7 @@ export function CatalogueVersions({ rows, page, pageCount }: { rows: VersionRow[
   const tp = useTranslations('pager');
   return (
     <DataTable
+      fill
       caption={t('caption')}
       columns={columns}
       stackBelow={{

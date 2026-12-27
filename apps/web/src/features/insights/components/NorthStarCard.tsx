@@ -142,6 +142,7 @@ export function NorthStarCard({
 
 function BaselineDialog({ view }: { view: BaselineView }) {
   const t = useTranslations('value.baseline');
+  const tForm = useTranslations('forms');
   const id = useId();
   return (
     <Dialog
@@ -209,7 +210,7 @@ function BaselineDialog({ view }: { view: BaselineView }) {
             <Button type="button">{t('cancel')}</Button>
           </DialogClose>
           <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </form>

@@ -86,7 +86,7 @@ describe('Meeting link dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Daniel Novak' }));
     const dialog = screen.getByRole('dialog', { name: 'Meeting link' });
     await userEvent.type(within(dialog).getByLabelText('Meeting link'), TEAMS);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(save).toHaveBeenCalledWith({ interviewId: row().id, url: TEAMS });
     expect(await screen.findByText('Meeting link saved.')).toBeTruthy();
   });
@@ -96,7 +96,7 @@ describe('Meeting link dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Meeting link'), 'https://evilzoom.us/j/1');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     const alert = within(dialog).getByRole('alert');
     expect(alert.textContent).toBe(
       'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
@@ -110,7 +110,7 @@ describe('Meeting link dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Meeting link'), 'https://meet.example.com/abc');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(within(dialog).getByRole('alert').textContent).toBe(
       'This is not a Teams, Google Meet or Zoom meeting link. Paste the join link from your invitation, starting https://',
     );
@@ -136,7 +136,7 @@ describe('Meeting link dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add meeting link for Daniel Novak' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Meeting link'), TEAMS);
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save link' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect((await within(dialog).findByRole('alert')).textContent).toBe('This interview has ended.');
   });
 });

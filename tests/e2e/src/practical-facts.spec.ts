@@ -103,7 +103,7 @@ test('Scenario: The recruiter records the facts; the panel shows them and the ba
   await choose(dialog.getByLabel('Right to work where the job is'), 'yes');
   await dialog.getByLabel('Location', { exact: true }).fill('Dubai');
   await dialog.getByLabel('Day', { exact: true }).check();
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await expect(panel).toContainText('AED 35,000 a month · From the recruiter');

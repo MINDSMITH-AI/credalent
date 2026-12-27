@@ -93,7 +93,7 @@ test('Scenarios: read the link, hide the job from candidates and show it again, 
     // Scenario: Setting the close day shows it on the header, in the workspace time zone.
     const close = dayIn(new Date(Date.now() + 20 * 86_400_000), APPLICATIONS_TIME_ZONE);
     await page.getByLabel('Applications close').fill(close);
-    await page.getByRole('button', { name: 'Save dates' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(
       page.getByText(`Applications close ${formatDate(dayAsDate(close), 'en', APPLICATIONS_TIME_ZONE)}`),
     ).toBeVisible();

@@ -55,6 +55,7 @@ export function Families({
   const t = useTranslations('ops.catalogue.families');
   const tc = useTranslations('ops.catalogue');
   const ta = useTranslations('ops.secondPerson.ask');
+  const tForm = useTranslations('forms');
   // The operator's role may not publish alone: each save here only asks a second person, and its button says so.
   const asks = editor.draft?.asks ?? false;
   const { model } = view;
@@ -179,17 +180,10 @@ export function Families({
                   <RefusalText error={view.error} />
                 </p>
               )}
+              {asks && <p className="w-full text-meta text-text-2">{ta('note')}</p>}
               <Button onClick={view.onClose}>{t('form.cancel')}</Button>
               <Button type="submit" variant="primary" disabled={view.pending}>
-                {asks
-                  ? view.pending
-                    ? ta('asking')
-                    : ta('save')
-                  : view.pending
-                    ? t('saving')
-                    : view.form.adding
-                      ? t('form.add')
-                      : t('form.save')}
+                {view.pending ? (asks ? ta('asking') : t('saving')) : view.form.adding ? t('form.add') : tForm('save')}
               </Button>
             </DialogFooter>
           </form>

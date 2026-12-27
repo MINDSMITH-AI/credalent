@@ -2,11 +2,13 @@ import type { ReactNode } from 'react';
 import { cx } from './cx.ts';
 
 export type FormFooterProps = {
-  /** The failed save's message: the first line of the bar, with an icon, announced at once. */
+  /** The failed save's message: on the left with an icon, in place of the note and "Unsaved changes", announced at once. */
   error?: ReactNode;
   /** A destructive action (Archive): a secondary button in the error colour with an icon and a word, at the far left. */
   destructive?: ReactNode;
-  /** "Unsaved changes": set only while the form differs from the saved record. */
+  /** One line about what Save does here ("A second person approves before this goes live."): on the left. */
+  note?: ReactNode;
+  /** "Unsaved changes", on the left: set only while the form differs from the saved record. */
   unsaved?: ReactNode;
   className?: string;
   /** The buttons in reading order: Cancel (ghost), any secondary action, then the one primary last. */
@@ -14,12 +16,21 @@ export type FormFooterProps = {
 };
 
 /**
- * Credalent Design System form footer (DESIGN.md Forms): sticks to the bottom of the window as wide as its form, on
- * --surface with a top border. The caller passes the text; this package has no messages.
+ * The one bottom bar of a page (DESIGN.md "Bottom bar", AIV-P1-760): 64 px on --surface with a top border, the one line
+ * that matters on the left and the buttons on the right. In the signed-in shell it is fixed to the foot of the window,
+ * from the sidebar's edge to the window's edge, outside what scrolls (styles.css `data-page-bar`); anywhere else it
+ * sticks to the foot of the window as wide as its form. The caller passes the text; this package has no messages.
  */
-export function FormFooter({ error, destructive, unsaved, className, children }: FormFooterProps) {
+export function FormFooter({ error, destructive, note, unsaved, className, children }: FormFooterProps) {
   return (
-    <div className={cx('sticky bottom-0 z-10 flex flex-col gap-2 border-t border-border bg-surface py-3', className)}>
+    <div
+      data-page-bar
+      className={cx(
+        'sticky bottom-0 z-10 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border bg-surface pt-2.25 pb-2.5',
+        className,
+      )}
+    >
+      {destructive}
       {error && (
         <p role="alert" className="flex items-center gap-1.5 text-body font-bold text-err-text">
           <svg
@@ -36,21 +47,17 @@ export function FormFooter({ error, destructive, unsaved, className, children }:
           {error}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2">
-        {destructive}
-        <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
-          {/* Always rendered, so a screen reader hears the note appear. */}
-          <output className="flex items-center gap-1.5 text-meta text-text-2">
-            {unsaved && (
-              <>
-                <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-text-2" />
-                {unsaved}
-              </>
-            )}
-          </output>
-          {children}
-        </div>
-      </div>
+      {!error && note && <p className="text-meta text-text-2">{note}</p>}
+      {/* Always rendered, so a screen reader hears the note appear. A failed save's message stands in its place. */}
+      <output className="flex items-center gap-1.5 text-meta text-text-2">
+        {!error && unsaved && (
+          <>
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-text-2" />
+            {unsaved}
+          </>
+        )}
+      </output>
+      <div className="ms-auto flex flex-wrap items-center justify-end gap-2">{children}</div>
     </div>
   );
 }

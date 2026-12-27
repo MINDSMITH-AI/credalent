@@ -21,7 +21,8 @@ export type PageHeaderProps = {
 export function PageHeader({ breadcrumb, title, description, actions, as = 'h1', actionsTop, step }: PageHeaderProps) {
   const Title = step ? 'h2' : as;
   return (
-    <div className="flex flex-col gap-2">
+    // data-page-header: in the signed-in shell the page's header stays while the page scrolls under it (styles.css).
+    <div data-page-header={Title === 'h1' || undefined} className="flex flex-col gap-2">
       {breadcrumb}
       <div
         className={`flex flex-col gap-3 md:flex-row md:flex-wrap ${actionsTop ? 'md:items-start' : 'md:items-center'} md:justify-between md:gap-4`}

@@ -31,6 +31,7 @@ const message = (t: ReturnType<typeof useTranslations>, key: string) => (t as un
 /** "Note for the hiring owner": only for those who may write it (`mayPrepare`). AIV-P1-551: the overview holds it. */
 export function PackNote({ view }: { view: NoteView }) {
   const t = useTranslations('decisionPack.note');
+  const tForm = useTranslations('forms');
   const tAll = useTranslations();
   const id = useId();
   return (
@@ -63,8 +64,8 @@ export function PackNote({ view }: { view: NoteView }) {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={view.pending}>
-          {view.pending ? t('saving') : t('save')}
+        <Button aria-label={view.pending ? undefined : t('save')} type="submit" disabled={view.pending}>
+          {view.pending ? t('saving') : tForm('save')}
         </Button>
         {view.saved && <output className="text-meta text-text-2">{t('saved')}</output>}
       </div>
@@ -83,6 +84,7 @@ export function MemberFacts({
   name: string;
 }) {
   const t = useTranslations('decisionPack.facts');
+  const tForm = useTranslations('forms');
   const tAll = useTranslations();
   const id = useId();
   const open = view.openFor === member.candidateId;
@@ -214,7 +216,7 @@ export function MemberFacts({
             {t('cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </form>

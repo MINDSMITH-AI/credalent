@@ -10,6 +10,7 @@ import type { MeetingLinkView } from '../domain/meetingLink.ts';
 
 export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
   const t = useTranslations('interviews');
+  const tForm = useTranslations('forms');
   const id = useId();
   const { row } = view;
   return (
@@ -64,7 +65,7 @@ export function MeetingLinkDialog({ view }: { view: MeetingLinkView }) {
               {t('meetingLink.cancel')}
             </Button>
             <Button type="submit" variant="primary" disabled={view.pending}>
-              {view.pending ? t('meetingLink.saving') : t('meetingLink.save')}
+              {view.pending ? t('meetingLink.saving') : tForm('save')}
             </Button>
           </DialogFooter>
         </form>

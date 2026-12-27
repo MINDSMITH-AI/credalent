@@ -68,6 +68,7 @@ export function AssignDialog({ view, team, me }: { view: AssignView; team: TeamM
 
 export function SavedAnswersDialog({ view, answers }: { view: SavedAnswersView; answers: SavedAnswer[] }) {
   const t = useTranslations('ops.support.answers');
+  const tForm = useTranslations('forms');
   const tc = useTranslations('ops.support.dialog');
   const tp = useTranslations('pager');
   const pages = Math.max(1, Math.ceil(answers.length / PAGE));
@@ -158,7 +159,7 @@ export function SavedAnswersDialog({ view, answers }: { view: SavedAnswersView; 
             </Button>
           )}
           <Button variant="primary" type="submit" disabled={view.pending}>
-            {t(editing ? 'save' : 'add')}
+            {editing ? tForm('save') : t('add')}
           </Button>
         </DialogFooter>
       </form>
@@ -170,6 +171,7 @@ export function NewRequestDialog({ view }: { view: NewRequestView }) {
   const t = useTranslations('ops.support.new');
   const ts = useTranslations('ops.support');
   const tc = useTranslations('ops.support.dialog');
+  const tForm = useTranslations('forms');
   const { form } = view;
   return (
     <Dialog title={t('title')} closeLabel={tc('close')} open={view.open} onOpenChange={view.onOpenChange}>
@@ -270,7 +272,7 @@ export function NewRequestDialog({ view }: { view: NewRequestView }) {
               <Button variant="secondary">{tc('cancel')}</Button>
             </DialogClose>
             <Button variant="primary" type="submit" disabled={view.pending}>
-              {t('save')}
+              {tForm('save')}
             </Button>
           </DialogFooter>
         </form>

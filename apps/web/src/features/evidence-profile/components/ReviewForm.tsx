@@ -36,6 +36,7 @@ export function ReviewForm({
   disclosureAllowed: boolean;
 }) {
   const t = useTranslations('candidateProfile.review');
+  const tForm = useTranslations('forms');
   const ratings = useTranslations('scorecard.ratings');
   const [state, post, pending] = useActionState<ReviewState, FormData>(action, { status: 'idle' });
   const [rating, setRating] = useState('');
@@ -62,8 +63,8 @@ export function ReviewForm({
         <Field label={t('note')} error={state.status === 'note' ? t('noteError') : undefined}>
           {(control) => <Textarea {...control} name="note" rows={2} maxLength={1000} required />}
         </Field>
-        <Button type="submit" className="self-start" aria-busy={pending || undefined}>
-          {t('save')}
+        <Button aria-label={t('save')} type="submit" className="self-start" aria-busy={pending || undefined}>
+          {tForm('save')}
         </Button>
         <output className="block text-meta empty:hidden">
           {(state.status === 'rating' || state.status === 'reviewed' || state.status === 'failed') && (
@@ -86,6 +87,7 @@ export function CredentialForm({
   claims: { id: string; text: string }[];
 }) {
   const t = useTranslations('candidateProfile.credential');
+  const tForm = useTranslations('forms');
   const [state, post, pending] = useActionState<CredentialState, FormData>(action, { status: 'idle' });
   return (
     <details className="w-full">
@@ -120,8 +122,8 @@ export function CredentialForm({
             )}
           </>
         )}
-        <Button type="submit" className="self-start" aria-busy={pending || undefined}>
-          {t('save')}
+        <Button aria-label={t('save')} type="submit" className="self-start" aria-busy={pending || undefined}>
+          {tForm('save')}
         </Button>
         <output className="block text-meta empty:hidden">
           {state.status === 'saved' && t('saved')}

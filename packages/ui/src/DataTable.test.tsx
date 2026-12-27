@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -6,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BulkActionBar, type BulkAction } from './BulkActionBar.tsx';
 import { DataTable, type DataTableColumn, type DataTableSort } from './DataTable.tsx';
 import { FilterTabs } from './FilterTabs.tsx';
+import { Pager } from './Pager.tsx';
 import { chooseOption } from './testing.ts';
 import { NotAvailable } from './ValueBasis.tsx';
 
@@ -360,7 +363,7 @@ describe('DataTable structure', () => {
     const table = screen.getByRole('table', { name: 'Applications' });
     expect(table.tagName).toBe('TABLE');
     expect(screen.getAllByRole('columnheader').map((h) => h.getAttribute('scope'))).toEqual(['col', 'col']);
-    expect(table.parentElement?.className).toContain('overflow-auto');
+    expect(table.closest('.overflow-auto')).toBeTruthy();
     expect(table.querySelector('thead')?.className).toContain('sticky');
     expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
     // Without onSortChange or selection there are no sort buttons and no checkbox column.
@@ -488,7 +491,7 @@ describe('Scenario: A table wider than its box can be scrolled by keyboard', () 
     );
     expect(html).not.toContain('role="region"');
     expect(html).toMatch(
-      /<div[^>]*tabindex="0"[^>]*class="relative min-h-0 overflow-auto"|<div[^>]*class="relative min-h-0 overflow-auto"[^>]*tabindex="0"/,
+      /<div[^>]*tabindex="0"[^>]*class="relative min-h-0 [^"]*overflow-auto[^"]*"|<div[^>]*class="relative min-h-0 [^"]*overflow-auto[^"]*"[^>]*tabindex="0"/,
     );
   });
 
@@ -849,5 +852,87 @@ describe('a row that cannot be selected (AIV-P2-153)', () => {
     expect(screen.queryByRole('checkbox', { name: 'Select Sneha Iyer' })).toBeNull();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
     expect(onSelectedIdsChange).toHaveBeenCalledExactlyOnceWith(['a1']);
+  });
+});
+
+// AIV-P1-760: a list page stays in place and only the table's rows scroll; rows are 44 px; a paged list keeps the
+// height of 10 rows. The sizes are classes here and CSS in styles.css: jsdom lays nothing out, so the page is also
+// checked by eye in the PR.
+const pager = (pages: number) => (
+  <Pager page={pages - 1} pages={pages} label="Pages" previousLabel="Previous" nextLabel="Next" status="" />
+);
+
+const listTable = (props: { fill?: boolean; loading?: boolean; rows?: Application[]; pages?: number }) =>
+  render(
+    <DataTable
+      caption="Applications"
+      columns={nameColumn(true)}
+      rows={props.rows ?? inbox.slice(0, 3)}
+      getRowId={(r) => r.id}
+      emptyMessage="None"
+      fill={props.fill ?? false}
+      loading={props.loading ?? false}
+      footer={pager(props.pages ?? 3)}
+    />,
+  );
+
+describe('List pages (AIV-P1-760)', () => {
+  it('a closed row is 44 px (36 px button, 4 above, 3 and the 1 px border below) and the header row 40 px', () => {
+    listTable({});
+    const cell = screen.getByRole('cell', { name: 'Fatima Al Hammadi' }).className.split(' ');
+    expect(cell).toEqual(expect.arrayContaining(['h-11', 'pt-1', 'pb-0.75', 'border-b']));
+    expect(cell).not.toContain('py-3.5');
+    // 40 px: 20 px of label, 10 px above, 9 px and the border below.
+    expect(screen.getByRole('columnheader', { name: 'Candidate' }).className.split(' ')).toEqual(
+      expect.arrayContaining(['pt-2.5', 'pb-2.25', 'border-b']),
+    );
+  });
+
+  it('only the rows scroll: the scroll box holds the table, its header sticks to the top, the pager is outside it', () => {
+    const { container } = listTable({ fill: true });
+    const box = container.querySelector('.overflow-auto');
+    expect(container.firstElementChild?.hasAttribute('data-fill')).toBe(true);
+    expect(box?.querySelector('thead')?.className.split(' ')).toEqual(expect.arrayContaining(['sticky', 'top-0']));
+    // A focused control scrolls clear of the header and its ring; the card has a floor, under which the page scrolls.
+    expect(box?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'scroll-pt-13']));
+    expect(container.firstElementChild?.className.split(' ')).toContain('lg:min-h-80');
+    expect(box?.contains(screen.getByRole('navigation', { name: 'Pages' }))).toBe(false);
+    // Printed, the whole table is.
+    expect(box?.className).toContain('print:overflow-visible');
+  });
+
+  it('a table that is not the page’s list does not hold the page in place', () => {
+    const { container } = listTable({});
+    expect(container.querySelector('[data-fill]')).toBeNull();
+    expect(container.firstElementChild?.className).not.toContain('lg:min-h-80');
+  });
+
+  it('a short last page keeps the height of 10 rows while the list has pages, with no extra row read out', () => {
+    const { container } = listTable({ fill: true });
+    // The Pager marks its steps; the space is the table's wrapper, never blank rows.
+    expect(screen.getByRole('navigation', { name: 'Pages' }).hasAttribute('data-pager')).toBe(true);
+    expect(container.firstElementChild?.className.split(' ')).toContain('group/table');
+    expect(screen.getByRole('table').parentElement?.className).toContain('group-has-data-pager/table:min-h-121');
+    expect(screen.getAllByRole('row')).toHaveLength(4);
+  });
+
+  it('a list of one page has no pager steps, so nothing holds its height', () => {
+    listTable({ fill: true, pages: 1 });
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-121');
+  });
+
+  it('the page’s list keeps that height while it loads; an embedded table does not', () => {
+    const { unmount } = listTable({ fill: true, loading: true, pages: 1 });
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).toContain('min-h-121');
+    unmount();
+    listTable({ loading: true, pages: 1 });
+    expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-121');
+  });
+
+  it('the page frame is held from 1024 px, on screen only (layout itself is measured in a browser, not here)', () => {
+    const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
+    const start = css.indexOf('[data-page-scroll] {');
+    expect(css.lastIndexOf('@media', start)).toBe(css.lastIndexOf('@media screen and (width >= 64rem)', start));
   });
 });

@@ -19,7 +19,7 @@ type ColumnId = keyof Messages['ops']['workspaces']['columns'];
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: ColumnId; observed?: true })[] = [
-  { id: 'workspace', cell: (row) => <NameCell row={row} /> },
+  { id: 'workspace', nowrap: true, cell: (row) => <NameCell row={row} /> },
   { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
   { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
   { id: 'members', numeric: true, nowrap: true, cell: (row) => <Count value={row.activeMembers} /> },
@@ -29,7 +29,7 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: Co
 ];
 
 /**
- * Every workspace's platform facts, newest first, 50 per page (AIV-P2-036). Never a member or candidate.
+ * Every workspace's platform facts, newest first, 10 per page (AIV-P2-036). Never a member or candidate.
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
@@ -78,6 +78,7 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
       )}
       {ready && (ready.filter.status || ready.filter.sort === 'ai') && <FilterLine {...ready.filter} />}
       <DataTable
+        fill
         caption={t('caption')}
         columns={columns}
         stackBelow={{
@@ -140,8 +141,9 @@ function NameCell({ row }: { row: WorkspaceRow }) {
         {row.name}
       </Link>
       {row.synthetic && <SyntheticBadge className="ms-2" />}
-      {/* Two workspaces can share a name: the short id tells them apart. No creator here: ADR-012 point 6. */}
-      <span className="mt-1 block text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
+      {/* Two workspaces can share a name: the short id tells them apart. No creator here: ADR-012 point 6. On the
+          name's line: a closed row is one line (AGENTS.md 4), which also keeps the pager still on a short last page. */}
+      <span className="ms-2 text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
     </>
   );
 }

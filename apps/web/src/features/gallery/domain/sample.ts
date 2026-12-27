@@ -525,11 +525,11 @@ export const sample = {
   formFooter: {
     archive: 'Archive',
     cancel: 'Cancel',
-    saveDraft: 'Save draft',
-    publish: 'Publish version',
+    save: 'Save',
+    note: 'A second person approves before this goes live.',
     unsaved: 'Unsaved changes',
     error: 'Nothing was saved. Check your connection and try again.',
-    states: { clean: 'Clean', unsaved: 'Unsaved changes', failed: 'Failed save' },
+    states: { clean: 'Clean', unsaved: 'Unsaved changes', failed: 'Failed save', asks: 'A second person approves' },
   },
   assistant: {
     open: 'Ask Credalent',

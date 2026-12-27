@@ -150,8 +150,8 @@ describe('Scenario: A skill has a canonical identity', () => {
         .getAllByRole('row')
         .map((r) => within(r).queryAllByRole('cell')[1]?.textContent),
     ).toEqual([undefined, 'Foundation', 'Developing', 'Proficient', 'Advanced', 'Expert']);
-    expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect((screen.getByLabelText('Key') as HTMLInputElement).readOnly).toBe(false);
   });
 
@@ -161,7 +161,7 @@ describe('Scenario: A skill has a canonical identity', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add alias' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'New alias' }), 'Passage grading{Enter}');
     expect(screen.getByRole('button', { name: 'Remove Passage grading' })).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(1));
     expect(saveSkill.mock.calls[0]?.[0]).toMatchObject({
       version: 4,
@@ -182,7 +182,7 @@ describe('Scenario: A skill has a canonical identity', () => {
     show(<SkillFormClient draft={draft} />);
     await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), 'Half done');
     await userEvent.type(screen.getByLabelText('Reason for this version'), 'A reason that is long enough');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Choose a category.')).toBeTruthy();
     expect(screen.getByText('Say what this skill is.')).toBeTruthy();
     expect(screen.getAllByText('Describe what this level looks like.')).toHaveLength(5);
@@ -193,12 +193,12 @@ describe('Scenario: A skill has a canonical identity', () => {
     saveSkill.mockResolvedValueOnce({ ok: false, error: 'duplicate', field: 'name', duplicateOf: 'Vector search' });
     show(<SkillFormClient draft={draft} />);
     await fill();
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Looks like/)).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Why add it anyway' })).toBeTruthy();
     saveSkill.mockResolvedValueOnce({ ok: true });
     await userEvent.type(screen.getByRole('textbox', { name: 'Why add it anyway' }), 'About the index, not the lookup');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledTimes(2));
     expect(saveSkill.mock.calls[1]?.[0]).toMatchObject({ duplicateReason: 'About the index, not the lookup' });
   });
@@ -207,7 +207,7 @@ describe('Scenario: A skill has a canonical identity', () => {
     saveSkill.mockResolvedValueOnce({ ok: false, error: 'alias_taken', field: 'aliases' });
     show(<SkillFormClient draft={draft} row={vector} />);
     await userEvent.type(screen.getByLabelText('Reason for this version'), 'Another alias added');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/An alias repeats another alias/)).toBeTruthy();
   });
 });
@@ -225,7 +225,7 @@ describe('Scenario: One skill under several competencies', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove ANN search' }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add alias' }));
     await userEvent.type(screen.getByLabelText('Reason for this version'), 'One alias was wrong');
-    await userEvent.click(screen.getByRole('button', { name: 'Publish version' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saveSkill).toHaveBeenCalledOnce());
     expect(saveSkill.mock.calls[0]?.[0]).toMatchObject({ aliases: [], links: vector.links });
   });
@@ -348,7 +348,7 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect(await within(dialog).findByText(/gone or already decided/)).toBeTruthy();
   });
 
-  it('the Add skill form opened on a proposal shows its excerpt and offers only "Publish version"', async () => {
+  it('the Add skill form opened on a proposal shows its excerpt and offers the one Save', async () => {
     show(
       <SkillFormClient
         draft={draft}
@@ -359,7 +359,6 @@ describe('Scenario: AI proposals wait for an operator', () => {
     expect((screen.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Reranker fine-tuning');
     expect((screen.getByRole('textbox', { name: 'Key' }) as HTMLInputElement).value).toBe('reranker_fine_tuning');
     expect(nativeSelect(screen.getByRole('combobox', { name: 'Category' })).value).toBe('method');
-    expect(screen.queryByRole('button', { name: 'Save draft' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Publish version' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
   });
 });

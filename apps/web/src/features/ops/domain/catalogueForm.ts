@@ -23,9 +23,6 @@ import {
   type PlatformCompetencyRow,
 } from './catalogueEditor.ts';
 
-/** "Save draft" keeps the entry a draft; "Publish version" makes it live and needs a reason. */
-export type SaveMode = 'draft' | 'publish';
-
 /** The competency levels the form asks for: a fixed grid, so another level is one more number here (and in the schema). */
 export const LEVELS = PROFICIENCY_LEVELS;
 
@@ -45,27 +42,21 @@ export function problemsOf(error: ZodError | undefined): Problems {
   return found;
 }
 
-/** Publishing needs the reason; saving a draft takes one if given. */
-const withReason = (problems: Problems, reason: string, mode: SaveMode): Problems =>
-  mode === 'publish' && !reason.trim() ? { ...problems, reason: true } : problems;
+/** Save needs the reason; a field checked as it is left (`reasonNeeded` false) does not ask for it yet. */
+const withReason = (problems: Problems, reason: string, reasonNeeded: boolean): Problems =>
+  reasonNeeded && !reason.trim() ? { ...problems, reason: true } : problems;
 
 /** A reason as the schemas take it: absent when empty, so an empty box is never an invalid reason. */
 export const reasonOrUndefined = (reason: string | undefined) => reason?.trim() || undefined;
 
 /**
- * What the `draft` flag sends: Save draft on a new entry stores a draft; saving a draft entry keeps it, and publishing it moves it to
- * published in the same save. Anything else sends nothing.
+ * What the `draft` flag sends: Save is the main save (AIV-P1-761), so saving a draft entry moves it to published in the
+ * same save. Anything else sends nothing.
  */
-const draftFlag = (adding: boolean, entry: EntryState | null, mode: SaveMode) =>
-  adding ? (mode === 'draft' ? { draft: true } : {}) : entry === 'draft' ? { draft: mode === 'draft' } : {};
+const draftFlag = (adding: boolean, entry: EntryState | null) => (!adding && entry === 'draft' ? { draft: false } : {});
 
-const extras = (
-  v: { duplicateReason: string; reason: string },
-  adding: boolean,
-  entry: EntryState | null,
-  mode: SaveMode,
-) => ({
-  ...draftFlag(adding, entry, mode),
+const extras = (v: { duplicateReason: string; reason: string }, adding: boolean, entry: EntryState | null) => ({
+  ...draftFlag(adding, entry),
   ...(reasonOrUndefined(v.duplicateReason) && { duplicateReason: reasonOrUndefined(v.duplicateReason) }),
   ...(reasonOrUndefined(v.reason) && { reason: reasonOrUndefined(v.reason) }),
 });
@@ -93,14 +84,13 @@ export const packSave = (
   previousKey: string | null,
   entry: EntryState | null,
   v: PackValues,
-  mode: SaveMode,
 ) => ({
   version,
   revision,
   previousKey,
   key: v.key.trim(),
   label: v.label,
-  ...extras(v, previousKey === null, entry, mode),
+  ...extras(v, previousKey === null, entry),
 });
 
 export const checkPack = (
@@ -108,9 +98,13 @@ export const checkPack = (
   previousKey: string | null,
   entry: EntryState | null,
   v: PackValues,
-  mode: SaveMode,
+  reasonNeeded: boolean,
 ) =>
-  withReason(problemsOf(draftPackSchema.safeParse(packSave(draft, previousKey, entry, v, mode)).error), v.reason, mode);
+  withReason(
+    problemsOf(draftPackSchema.safeParse(packSave(draft, previousKey, entry, v)).error),
+    v.reason,
+    reasonNeeded,
+  );
 
 // --- Job type ----------------------------------------------------------------------------------------------------------
 
@@ -178,7 +172,6 @@ export const jobTypeSave = (
   adding: boolean,
   entry: EntryState | null,
   { key, label, evidence, family, competencies, position, ...rest }: JobTypeValues,
-  mode: SaveMode,
 ) => ({
   version,
   revision,
@@ -190,7 +183,7 @@ export const jobTypeSave = (
   position: position - 1,
   // Left out keeps the family it has: an unchanged family that is no longer offered is not sent back to be refused.
   ...(familyOptions.some((f) => f.key === family) && { family }),
-  ...extras(rest, adding, entry, mode),
+  ...extras(rest, adding, entry),
 });
 
 export const checkJobType = (
@@ -198,12 +191,12 @@ export const checkJobType = (
   adding: boolean,
   entry: EntryState | null,
   v: JobTypeValues,
-  mode: SaveMode,
+  reasonNeeded: boolean,
 ): Problems => {
   const problems = withReason(
-    problemsOf(draftJobTypeSchema.safeParse(jobTypeSave(draft, adding, entry, v, mode)).error),
+    problemsOf(draftJobTypeSchema.safeParse(jobTypeSave(draft, adding, entry, v)).error),
     v.reason,
-    mode,
+    reasonNeeded,
   );
   // The server refuses a total other than 100 too (`weights_total`); the form says so before sending.
   return v.competencies.length > 0 && weightTotal(v.competencies) !== 100 ? { ...problems, weights: true } : problems;
@@ -263,7 +256,6 @@ export const platformCompetencySave = (
   row: PlatformCompetencyRow | undefined,
   entry: EntryState | null,
   { duplicateReason, reason, key, ...fields }: PlatformCompetencyValues,
-  mode: SaveMode,
 ) => ({
   version,
   revision,
@@ -272,7 +264,7 @@ export const platformCompetencySave = (
   ...fields,
   indicators: [...(row?.indicators ?? [])],
   negativeIndicators: [...(row?.negativeIndicators ?? [])],
-  ...extras({ duplicateReason, reason }, row === undefined, entry, mode),
+  ...extras({ duplicateReason, reason }, row === undefined, entry),
 });
 
 export const checkPlatformCompetency = (
@@ -280,12 +272,12 @@ export const checkPlatformCompetency = (
   row: PlatformCompetencyRow | undefined,
   entry: EntryState | null,
   v: PlatformCompetencyValues,
-  mode: SaveMode,
+  reasonNeeded: boolean,
 ) =>
   withReason(
-    problemsOf(draftPlatformCompetencySchema.safeParse(platformCompetencySave(draft, row, entry, v, mode)).error),
+    problemsOf(draftPlatformCompetencySchema.safeParse(platformCompetencySave(draft, row, entry, v)).error),
     v.reason,
-    mode,
+    reasonNeeded,
   );
 
 // --- Competency --------------------------------------------------------------------------------------------------------
@@ -343,13 +335,12 @@ export const competencySave = (
   at: { packKey: string; position: number | null },
   entry: EntryState | null,
   { duplicateReason, reason, ...fields }: CompetencyValues,
-  mode: SaveMode,
 ) => ({
   version,
   revision,
   ...at,
   ...fields,
-  ...extras({ duplicateReason, reason }, at.position === null, entry, mode),
+  ...extras({ duplicateReason, reason }, at.position === null, entry),
 });
 
 export const checkCompetency = (
@@ -357,12 +348,12 @@ export const checkCompetency = (
   at: { packKey: string; position: number | null },
   entry: EntryState | null,
   v: CompetencyValues,
-  mode: SaveMode,
+  reasonNeeded: boolean,
 ) => ({
   ...withReason(
-    problemsOf(draftCompetencySchema.safeParse(competencySave(draft, at, entry, v, mode)).error),
+    problemsOf(draftCompetencySchema.safeParse(competencySave(draft, at, entry, v)).error),
     v.reason,
-    mode,
+    reasonNeeded,
   ),
   // Evidence may reach the schema empty so the server can name it; the form asks for it up front.
   ...(v.evidence.trim() ? {} : { evidence: true as const }),
@@ -378,15 +369,15 @@ export type RecordFormView<V extends object> = {
   shown: Problems;
   /** The server's refusal of the last save, or null. */
   refusal: Refusal | null;
-  /** The button that is saving, or null. */
-  pending: SaveMode | null;
+  /** A save is being sent. */
+  pending: boolean;
   /** The form differs from the record it was opened on: "Unsaved changes". */
   dirty: boolean;
   guard: { asking: boolean; leaveTo: (to: string) => void; onKeepEditing: () => void; onDiscard: () => void };
   onChange: (patch: Partial<V>) => void;
   onBlur: (field: string) => void;
   onCancel: () => void;
-  onSubmit: (mode: SaveMode) => Promise<void>;
+  onSubmit: () => Promise<void>;
 };
 
 /** What a record form component takes: its controller, the Archive dialog's, the entry's state (null while adding). */

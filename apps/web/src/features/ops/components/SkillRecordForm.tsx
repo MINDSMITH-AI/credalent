@@ -59,7 +59,6 @@ export function SkillRecordForm({
       <RecordForm
         form={form}
         entry={entry}
-        publishOnly={seed !== undefined}
         onArchive={
           row && (() => archive.onChangeState({ entry: 'skill', skill: row.key }, row.name, row.status, 'archived'))
         }
