@@ -58,10 +58,11 @@ function PersonCell({ row }: { row: MemberRow }) {
   const name = row.name ?? row.email;
   const invited = row.invited;
   return (
-    <span className="flex items-center gap-3">
+    // On a phone the row is a card: the address goes under the name rather than past the card's edge.
+    <span className="flex items-center gap-3 max-sm:flex-wrap">
       <Avatar name={name} />
       <b className="text-text">{row.self ? t('you', { name }) : invited ? row.email : name}</b>
-      <span className="text-meta text-text-2">
+      <span className="text-meta text-text-2 max-sm:min-w-0 max-sm:wrap-anywhere">
         {invited
           ? invited.byYou
             ? t('invitedByYou')

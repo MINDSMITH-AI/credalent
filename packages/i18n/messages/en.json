@@ -8356,12 +8356,12 @@
         "settings": "Set branding and privacy",
         "evidence": "Request evidence and schedule interviews",
         "decide": "Approve scoring guides and record decisions",
-        "approveSent": "Approve the scoring guides sent to you",
+        "approveSent": "Approve scoring guides sent for approval",
         "interview": "Interview and fill in scorecards",
-        "notes": "Add notes on the candidates of your jobs",
-        "interviewGiven": "Interview the candidates you are given",
-        "scorecards": "Fill in your scorecards",
-        "notesGiven": "Add notes on the candidates you interview"
+        "notes": "Add notes on the candidates of assigned jobs",
+        "interviewGiven": "Interview assigned candidates",
+        "scorecards": "Fill in the scorecards",
+        "notesGiven": "Add notes on those candidates"
       },
       "decide": "You decide. Credalent only suggests, and never rejects anyone."
     },
