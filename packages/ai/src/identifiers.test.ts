@@ -436,6 +436,35 @@ describe('Feature: Candidate names and contact details never reach the model', (
 });
 
 // Feature: Protected traits never reach the model (AIV-P2-065, AGENTS.md 1.5). Synthetic people only.
+describe('Feature: An Arabic name joined to a short word is still the name (AIV-P1-755)', () => {
+  const arabic = { names: ['سارة القحطاني'], emails: [], phones: [] };
+  // SAFETY: mutation check: partPattern returning escape(part) for every part -> the joined and spelled rows failed
+  it.each([
+    ['عملت وسارة على المشروع', 'عملت [CANDIDATE] على المشروع'],
+    ['شكر خاص لسارة القحطاني من الفريق', 'شكر خاص [CANDIDATE] من الفريق'],
+    ['وللقحطاني خبرة واسعة', '[CANDIDATE] خبرة واسعة'],
+    ['قادت سَارَة القَحْطَانِيّ فريقا', 'قادت [CANDIDATE] فريقا'],
+    ['قادت سـاره القحطانى فريقا', 'قادت [CANDIDATE] فريقا'],
+    ['عملت في مختبر السارة', 'عملت في مختبر السارة'],
+  ])('%s', (text, expected) =>
+    expect(redactSources([source(text, 'document')], arabic, false).sources[0]?.text).toBe(expected),
+  );
+});
+
+describe('Feature: A short Arabic name does not take ordinary words with it (AIV-P1-755)', () => {
+  it.each([
+    ['علي بن سالم', 'بشكل فعلي في أبو ظبي', 'بشكل فعلي في أبو ظبي'],
+    ['ريم عادل', 'شكر كريم من فريم', 'شكر كريم من فريم'],
+    ['عبد الله سالم', 'عمل عبدالله سالم مع عبد الله', 'عمل [CANDIDATE] مع [CANDIDATE]'],
+    ['عبدالرحمن سالم', 'عمل عبد الرحمن هنا', 'عمل [CANDIDATE] هنا'],
+    ['أحمد إبراهيم', 'عمل احمد ابراهيم هنا', 'عمل [CANDIDATE] هنا'],
+  ])('%s', (name, text, expected) =>
+    expect(
+      redactSources([source(text, 'document')], { names: [name], emails: [], phones: [] }, false).sources[0]?.text,
+    ).toBe(expected),
+  );
+});
+
 describe('Feature: Protected traits never reach the model', () => {
   const huda = { names: ['Huda Al Mansoori'], emails: [], phones: [] };
   const cvText = (text: string, kind: Source['kind'] = 'cv', names = huda.names) =>
