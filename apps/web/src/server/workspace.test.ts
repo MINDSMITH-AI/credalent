@@ -1,6 +1,7 @@
 import type { IdentityContract, User } from '@credalent/identity';
 import {
   ForbiddenError,
+  JOBS_IN_REACH,
   SecondFactorRequiredError,
   WorkspacePausedError,
   type Member,
@@ -173,6 +174,19 @@ describe('workspaceAction', () => {
     expect(fake.withWorkspace).toHaveBeenCalledWith({ userId: 'u1', secondFactor: true }, W1, expect.any(Function));
     expect(jobOf).toHaveBeenCalledWith(ctx, { candidateId: 'C2' });
     expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.view', { jobId: 'J2' });
+  });
+
+  // AIV-P2-215: with no job named, a recruiter in a group passes the role's gate by saying so; nobody else changes.
+  it('names JOBS_IN_REACH for a recruiter in a group when the entry point names no job', async () => {
+    const bare = workspaceAction('interview.schedule', handler, { input: z.object({ candidateId: z.string() }) });
+    await bare({ candidateId: 'C1' });
+    expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'interview.schedule', undefined);
+    const reach = { jobIds: ['J1'], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    fake.withWorkspace.mockImplementation((_s, _w, fn: (c: WorkspaceContext) => unknown) => fn({ ...ctx, reach }));
+    await bare({ candidateId: 'C1' });
+    expect(fake.authorize).toHaveBeenLastCalledWith({ ...ctx, reach }, 'interview.schedule', JOBS_IN_REACH);
+    await viewCandidate({ candidateId: 'C2' });
+    expect(fake.authorize).toHaveBeenLastCalledWith({ ...ctx, reach }, 'candidate.view', { jobId: 'J2' });
   });
 
   // Correlation (AIV-P0-018): the span carries the workspace id, never the user's email.

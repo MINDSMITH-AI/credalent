@@ -5,6 +5,7 @@ import {
   isAdmin,
   recruits,
   ForbiddenError,
+  JOBS_IN_REACH,
   SecondFactorRequiredError,
   trialEnded,
   type Action,
@@ -37,8 +38,12 @@ let sessionWorkspaces: WorkspacesContract | undefined;
 // "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
 // the two modules' app instances may be made in any order.
 export const getWorkspaces = (): WorkspacesContract =>
-  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), clock, async (ctx, jobId) =>
-    assertJobOpen(await getJobs().getJob(ctx, jobId)),
+  (workspaces ??= createWorkspaces(
+    getDb(),
+    createAudit(getDb()),
+    clock,
+    async (ctx, jobId) => assertJobOpen(await getJobs().getJob(ctx, jobId)),
+    async (ctx) => (await getJobs().listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
   ));
 
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.
@@ -167,7 +172,10 @@ export function workspaceAction<Input, Result>(
     withSpan(`action ${action}`, async () => {
       const input = options.input.parse(raw);
       const result = await inActiveWorkspace(async (ctx) => {
-        await getWorkspaces().authorize(ctx, action, await options.resource?.(ctx, input));
+        // With no job named this is the role's gate, as it always was for a recruiter: for one in a group it says so
+        // (ADR-029 point 11), and the handler's use cases check the stored record's job.
+        const resource = (await options.resource?.(ctx, input)) ?? (ctx.reach && JOBS_IN_REACH);
+        await getWorkspaces().authorize(ctx, action, resource);
         return handler(ctx, input);
       });
       if (!result) forbidden();

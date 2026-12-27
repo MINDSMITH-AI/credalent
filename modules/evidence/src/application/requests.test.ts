@@ -40,6 +40,7 @@ const draft: EvidenceRequestView = {
 const useCases = (over: Partial<RequestPorts>) =>
   requestUseCases({
     authorize: async () => undefined,
+    jobsInReach: async () => null,
     // The candidate is on the job (the intake resolver, AIV-P1-466).
     candidateJob: async (_ctx, _candidateId, jobId) => ({ jobId, clientId: null }),
     requestStoreFor: () => ({ get: async () => draft }) as never,

@@ -227,7 +227,8 @@ describe('AIV-P1-670: a file the server holds the bytes of is stored as an uploa
   it('writes a pending file to quarantine, and settles it only where scanning is off', async () => {
     const on = setup(true, pdf);
     await expect(on.useCases.storeUpload(ctx, jd)).resolves.toBe(F);
-    expect(on.authorize).toHaveBeenCalledWith(ctx, 'file.upload');
+    // The job's own file: `job.create`, so a recruiter in a group can still add a job from one (AIV-P2-215).
+    expect(on.authorize).toHaveBeenCalledWith(ctx, 'job.create');
     expect(on.store.insert).toHaveBeenCalledWith(
       expect.objectContaining({ purpose: 'job_description', status: 'pending' }),
     );

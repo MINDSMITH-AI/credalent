@@ -137,6 +137,9 @@ export const PERMISSIONS = {
   'owner.hand_over': { scope: 'workspace', roles: ['owner'] },
   // Saying yes or no to a hand-over, and undoing one: the use case lets only the person the request names do it.
   'owner.hand_over_answer': { scope: 'workspace', roles: ['owner', 'admin'] },
+  // Groups (AIV-P2-214, ADR-029 point 11) and a recruiter's choice for one job (AIV-P2-215): the owner and admins.
+  'group.view': { reads: true, scope: 'workspace', roles: ['owner', 'admin'] },
+  'group.manage': { scope: 'workspace', roles: ['owner', 'admin'] },
   'member.self': {
     reads: true,
     scope: 'workspace',
@@ -148,6 +151,30 @@ export type Action = keyof typeof PERMISSIONS;
 
 /** The record's job, and the job's agency client if it has one. */
 export type JobResource = { jobId: string; clientId?: string | null };
+
+/**
+ * Passed as the resource where an entry point names no single job and what follows is narrowed to the caller's jobs,
+ * or checks the stored record's job itself (ADR-029 point 11): a recruiter in a group passes on their role, as a
+ * recruiter in none does. Hiring owners and interviewers are still refused, as with no job named.
+ */
+export const JOBS_IN_REACH: JobResource = Object.freeze({ jobId: 'jobs-in-reach' });
+
+/**
+ * Workspace actions that read or change candidate data, or figures made of it. A recruiter in a group takes them only
+ * on a job they name and reach (ADR-029 point 11): with no job, the candidate could be on a job outside their groups.
+ */
+export const CANDIDATE_DATA_ACTIONS: readonly Action[] = [
+  'candidate.create',
+  'candidate.duplicates',
+  'candidate.merge',
+  'candidate.rename',
+  'candidate.archive',
+  'evidence_request.view',
+  'file.upload',
+  'insights.view',
+  'insights.baseline',
+  'assistant.ask',
+];
 
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */
 export const JOB_SCOPED_ROLES: readonly Role[] = ['hiring_owner', 'interviewer'];

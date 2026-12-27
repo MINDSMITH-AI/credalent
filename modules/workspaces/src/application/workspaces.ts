@@ -1,5 +1,6 @@
 import type { NewEntry, PlatformAction } from '@credalent/audit';
 import type { Branding } from '../domain/branding.ts';
+import type { Reach } from '../domain/groups.ts';
 import type { HandOver } from '../domain/handOver.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import { JOB_SCOPED_ROLES, recruits } from '../domain/permissions.ts';
@@ -16,6 +17,7 @@ import {
   type WorkspaceType,
 } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
+import type { GroupStore } from './groups.ts';
 import { assertUndoKept, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -151,13 +153,16 @@ export type WorkspaceStore = {
   /** Stores the request, in place of the one the workspace had. */
   writeHandOver(workspaceId: string, handOver: HandOver): Promise<void>;
   deleteHandOver(workspaceId: string): Promise<void>;
-  /** Sets app.job_scope, app.job_ids and app.client_ids for this transaction only (ADR-005 point 6). */
-  setJobScope(scope: 'all' | 'granted', grants: JobGrant[]): Promise<void>;
+  /**
+   * Sets app.job_scope, app.job_ids, app.client_ids and app.job_hidden_ids for this transaction only (ADR-005 point
+   * 6): `granted` with the reach's jobs and clients, or `all` for null.
+   */
+  setJobScope(reach: Pick<Reach, 'jobIds' | 'clientIds' | 'hiddenJobIds'> | null): Promise<void>;
   /** Appends an audit entry in this transaction, by a user of this workspace. */
   audit(workspaceId: string, actorUserId: string, entry: NewEntry): Promise<void>;
   /** Appends an operator's action in this transaction: to the workspace's log as `operator`, and to the platform log. */
   operatorAudit(workspaceId: string, operatorId: string, entry: NewEntry & { action: PlatformAction }): Promise<void>;
-};
+} & GroupStore;
 
 export type Ports<Tx = unknown> = {
   /** Runs `work` in one transaction scoped to `workspaceId` (row-level security, ADR-005). */

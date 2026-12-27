@@ -12,7 +12,7 @@ import {
 import { readPersonAsSystem } from '@credalent/candidates/composition';
 import { applicationStages, findApplication } from '@credalent/intake/composition';
 import { readJobAsSystem } from '@credalent/jobs/composition';
-import { canSeeJobAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { canInterviewAsSystem, timeZoneAsSystem, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { questionsView } from '@/features/evidence-profile/domain/questions.ts';
 import { codeQuestion } from '@/features/live-task/domain/ownCode.ts';
@@ -117,7 +117,7 @@ export const getTimePicks = (): TimePicks =>
     db: getDb(),
     readJob: readJobAsSystem,
     findApplication,
-    canInterview: canSeeJobAsSystem,
+    canInterview: canInterviewAsSystem,
     workspaceActive: workspaceActiveAsSystem,
     timeZone: timeZoneAsSystem,
     audit: getAudit(),
