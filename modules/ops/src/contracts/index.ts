@@ -8,6 +8,7 @@ import type {
   RemoveOperatorInput,
   TeamMember,
 } from '../application/operators.ts';
+import type { bellUseCases } from '../application/bell.ts';
 import type { businessUseCases } from '../application/business.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { teamUseCases } from '../application/team.ts';
@@ -19,7 +20,7 @@ export type { SetApprovalRequiredInput } from '../application/settings.ts';
 export { ApprovalError } from '../domain/approvals.ts';
 export type { ApprovalErrorCode, ApprovalRequest } from '../domain/approvals.ts';
 export type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
-export { OperatorError } from '../domain/operators.ts';
+export { OperatorError, operatorEmailsOf } from '../domain/operators.ts';
 export type { OperatorErrorCode } from '../domain/operators.ts';
 export {
   needsSecondPerson,
@@ -77,6 +78,15 @@ export type { SaveMonthInput, SetDecisionInput } from '../application/business.t
  */
 export type BusinessRecordsContract = ReturnType<typeof businessUseCases>;
 
+export type { BellCounts, BellMail, BellSettings, BellSources } from '../application/bell.ts';
+export { NEEDS_KINDS, NEWS_KINDS } from '../domain/bell.ts';
+export type { BellEntry, NeedsItem, NeedsKind, NewsItem, NewsKind, NewsWhat } from '../domain/bell.ts';
+/**
+ * Each operator's own bell (AIV-P2-230, AIV-P2-231): when they last opened it and whether they want its email. The user
+ * id is the session's own, never the form's. Opening is not audited (ADR-028 point 11); the switch is.
+ */
+export type BellSettingsContract = ReturnType<typeof bellUseCases>;
+
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {
   /** Whether a new sign-up's workspace waits for approval; on until an operator turns it off. */
@@ -102,6 +112,8 @@ export interface OperatorTeamContract {
   roleOf(email: string): Promise<OperatorRole | null>;
   /** The emails of everyone on the team now whose role may do the action, by the same rules as `roleOf`. */
   emailsWhoMay(action: OperatorAction): Promise<string[]>;
+  /** Everyone whose role is in force now, by the rules of `roleOf`: who the bell's emails go to (AIV-P2-231). */
+  inForce(): Promise<TeamMember[]>;
   /**
    * A sign-in of this email: records the identity user id and, when one was proven, the second factor's time on their
    * row, and gives a configured Owner their row. Answers whether they are an operator now. Audits nothing.

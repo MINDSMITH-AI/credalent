@@ -68,6 +68,14 @@ export const operator = ops.table(
   ],
 );
 
+// Each operator's own bell (AIV-P2-230, ADR-028 point 11): when they last opened it, and whether they want its email
+// (AIV-P2-231). Platform data with no workspace (tenancy.test.ts GLOBAL_TABLES): an opaque user id, a time and a switch.
+export const operatorBell = ops.table('operator_bell', {
+  userId: uuid('user_id').primaryKey(),
+  seenAt: timestamp('seen_at', { withTimezone: true }),
+  email: boolean().notNull().default(true),
+});
+
 const oneOf = (values: readonly string[]) => sql.raw(`(${values.map((v) => `'${v}'`).join(', ')})`);
 
 // The business dashboard (AIV-P2-222, ADR-031): platform data with no workspace and no personal data

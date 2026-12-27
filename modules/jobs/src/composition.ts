@@ -62,6 +62,7 @@ import {
   listingForApplicant,
   listOpen,
   setModeration,
+  undecidedEverywhere,
   undecidedListings,
   workspaceOfOpenSlug,
 } from './infrastructure/public-reads.ts';
@@ -254,6 +255,11 @@ export function createListingModeration(
     storeFor: jobStore,
     publishListingChange,
     undecided: undecidedListings,
+    undecidedEverywhere: () =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`set local role aivera_public`);
+        return undecidedEverywhere(tx);
+      }),
     setModeration,
     audit,
     now,

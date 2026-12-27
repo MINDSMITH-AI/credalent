@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db/client';
-import { supportMinutesBetween } from '../domain/clock.ts';
+import { nearDueAt, supportMinutesBetween } from '../domain/clock.ts';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Questions } from '../application/candidate.ts';
 import type { AnswerStore, Index, ProblemStore, Store } from '../application/ports.ts';
@@ -372,6 +372,27 @@ export function supportIndex(run: Unscoped): Index {
         );
         const [counts] = await tx.select(Object.fromEntries(counted)).from(requestIndex);
         return { rows: rowsWithOwner(rows), counts: counts as Record<QueueFilter, number> };
+      }),
+    open: () =>
+      run(async (tx) => {
+        const rows = await tx
+          .select({
+            requestId: requestIndex.requestId,
+            workspaceId: requestIndex.workspaceId,
+            status: requestIndex.status,
+            assigneeUserId: requestIndex.assigneeUserId,
+            createdAt: requestIndex.createdAt,
+            dueAt: requestIndex.dueAt,
+            firstAnsweredAt: requestIndex.firstAnsweredAt,
+          })
+          .from(requestIndex)
+          .where(open)
+          .orderBy(asc(requestIndex.createdAt), asc(requestIndex.requestId));
+        return rows.map(({ status, ...row }) => ({
+          ...row,
+          fresh: status === 'received',
+          nearDueAt: nearDueAt(row.createdAt, row.dueAt),
+        }));
       }),
     openByAssignee: () =>
       run(async (tx) => {

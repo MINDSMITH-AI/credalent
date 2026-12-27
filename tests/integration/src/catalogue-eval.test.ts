@@ -163,7 +163,15 @@ describe('Feature: Run the eval set on a catalogue draft', () => {
 
   it('AIV-P2-135: past runs are listed with who asked, the draft version, result and tokens', async () => {
     expect(await editor.listEvalRuns()).toEqual([
-      { id: expect.any(String), version: 8, status: 'passed', requestedBy: PIA, requestedAt: NOW, tokens: TOKENS },
+      {
+        id: expect.any(String),
+        version: 8,
+        status: 'passed',
+        requestedBy: PIA,
+        requestedAt: NOW,
+        finishedAt: expect.any(Date),
+        tokens: TOKENS,
+      },
     ]);
   });
 

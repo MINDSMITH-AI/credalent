@@ -35,6 +35,7 @@ import type {
   PreparedInput,
   Workspace,
   WorkspaceSummary,
+  WorkspaceBellFact,
   WorkspaceStatusFact,
   WorkspaceType,
 } from '../domain/workspace.ts';
@@ -64,6 +65,7 @@ export type {
   Workspace,
   WorkspaceErrorCode,
   WorkspaceStatus,
+  WorkspaceBellFact,
   WorkspaceStatusFact,
   WorkspaceSummary,
   WorkspaceType,
@@ -224,6 +226,8 @@ export interface WorkspaceDirectory {
   listPending(): Promise<PendingApproval[]>;
   /** Every workspace's opaque id, status and created date, for the console home's counts (AIV-P2-051). */
   listStatuses(): Promise<WorkspaceStatusFact[]>;
+  /** Every workspace's facts for the operator bell, oldest first, on one connection (AIV-P2-230). */
+  listForBell(): Promise<WorkspaceBellFact[]>;
 }
 
 /**

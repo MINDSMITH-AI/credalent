@@ -2,12 +2,14 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db } from '@credalent/db/client';
 import { approvalUseCases } from './application/approvals.ts';
+import { bellUseCases } from './application/bell.ts';
 import { businessUseCases } from './application/business.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { teamUseCases } from './application/team.ts';
 import type {
   ApprovalsContract,
+  BellSettingsContract,
   BusinessRecordsContract,
   OperatorTeamContract,
   OpsSettingsContract,
@@ -19,7 +21,7 @@ import {
   type ExampleOperator,
   type ExampleVisitDay,
 } from './infrastructure/exampleSeed.ts';
-import { approvalStore, businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
+import { approvalStore, bellStore, businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
 
 /** The business seed's example rows (AIV-P2-225): each call is one transaction. Used by `tools/seed` only. */
 export function exampleOpsRecords(db: Pick<Db, 'transaction'>, audit: Pick<AuditContract, 'recordPlatform'>) {
@@ -67,6 +69,17 @@ export function createTeamConsole(
     inTransaction: (work) => db.transaction((tx) => work(operatorStore(tx, audit))),
   });
 }
+
+/** Each operator's own bell on the app's pool (AIV-P2-230): a platform table, so no workspace scope. */
+export const createBellSettings = (
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date,
+): BellSettingsContract =>
+  bellUseCases({ now, inTransaction: (work) => db.transaction((tx) => work(bellStore(tx, audit))) });
+
+/** The bell's reading of its sources, and the worker's emails about them (AIV-P2-230, AIV-P2-231). */
+export { bellEmailSweep, readBell } from './application/bell.ts';
 
 /** The business dashboard's own records on the app's pool (AIV-P2-222): platform tables, so no workspace scope. */
 export function createBusinessRecords(

@@ -981,6 +981,8 @@ export type FlaggedListing = {
 export interface ListingModeration {
   /** The workspace's published, not paused listings a rule flags and no person has decided as they read now. */
   listFlagged(workspaceId: string): Promise<FlaggedListing[]>;
+  /** Every listing `listFlagged` would list in any workspace, in one query, for the operator bell: no word of it. */
+  flaggedEverywhere(): Promise<{ workspaceId: string; postedAt: Date }[]>;
   /**
    * An operator's decision, validated by `moderationDecisionSchema`: "No problem" (a payment-flagged listing may then be
    * offered to search engines), "Ask for a fix" (stays published) or "Remove" (unpublished as AIV-P1-015 does, never

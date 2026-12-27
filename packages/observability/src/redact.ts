@@ -239,6 +239,8 @@ export const LISTED = {
     'role-family-request',
     'listing-moderated',
     'needs-you',
+    'operator-waiting',
+    'operator-summary',
     'question-answered',
     'plus-payment-failed',
     'support-access-request',

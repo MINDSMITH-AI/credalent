@@ -3,8 +3,8 @@
 // - The panel is the shared side dialog: the window's full height (not under the top bar) and 448 px wide, not 470.
 // - The number is in the theme's error colour, not the artboard's raw red.
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, buttonClassName, Dialog, SegmentedControl } from '@credalent/ui';
-import { ArrowRight, Bell, Settings } from 'lucide-react';
+import { BellButton, Button, buttonClassName, Dialog, SegmentedControl } from '@credalent/ui';
+import { ArrowRight, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { tabs, type BellView } from '../domain/notifications.ts';
 import { NotificationList, NotificationStatus } from './NotificationList.tsx';
@@ -19,24 +19,7 @@ export function NotificationBell({ view }: { view: BellView }) {
       closeLabel={t('close')}
       open={view.open}
       onOpenChange={view.onOpenChange}
-      trigger={
-        <Button
-          variant="ghost"
-          size="iconOnly"
-          className="relative shrink-0"
-          aria-label={waiting ? t('bellWaiting', { count: waiting }) : t('title')}
-        >
-          <Bell aria-hidden="true" className="size-5" />
-          {!!waiting && (
-            <span
-              aria-hidden="true"
-              className="absolute end-0.5 top-0.5 grid h-4.75 min-w-4.75 place-items-center rounded-full bg-err-text px-1.25 text-meta leading-none font-bold text-surface tabular-nums ring-2 ring-surface"
-            >
-              {waiting > 99 ? '99+' : waiting}
-            </span>
-          )}
-        </Button>
-      }
+      trigger={<BellButton label={waiting ? t('bellWaiting', { count: waiting }) : t('title')} count={waiting} />}
     >
       <div className="-mx-8">
         <div className="flex flex-col items-start gap-3 px-5 pb-4">

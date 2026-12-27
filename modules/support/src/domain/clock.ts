@@ -39,6 +39,12 @@ export function supportMinutesBetween(from: Date, to: Date): number {
 export const supportMinutesLeft = (now: Date, due: Date): number =>
   due >= now ? supportMinutesBetween(now, due) : -supportMinutesBetween(due, now);
 
+/** Support minutes left when a request with no answer is near its due time (AIV-P2-231, a default). */
+const NEAR_DUE_MINUTES = 60;
+/** When a request created at `created` came, or comes, near its due time: at once for one due in an hour. */
+export const nearDueAt = (created: Date, due: Date): Date =>
+  addSupportMinutes(created, Math.max(0, supportMinutesBetween(created, due) - NEAR_DUE_MINUTES));
+
 /** The instant the Dubai calendar day, or month, of `now` began. */
 export const gulfDayStart = (now: Date) => new Date(dayStart(local(now)) - OFFSET);
 export const gulfMonthStart = (now: Date) => {

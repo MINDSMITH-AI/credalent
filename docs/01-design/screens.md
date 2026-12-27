@@ -217,21 +217,21 @@ The operator console, drawn for the first time in the canvas (it had only `opera
 
 The owner's design for a notification center and support requests. **Built so far: 8.4 and 8.5 (support requests, AIV-P2-187 and AIV-P2-188), 10.1 and 10.2 but its Phone column (AIV-P2-180 to AIV-P2-183), 10.3 to 10.5 (help and my requests, AIV-P2-185 and AIV-P2-186), 7.1 and 7.2 without the locked phone (candidate notifications, AIV-P2-193 and AIV-P2-194) and the known-problem parts of 8.4, 8.5, 10.3 and 10.4 (AIV-P2-189, with `/ops/support/problems/[problemId]`, which no board draws), and support access on 8.5, 10.5, 2.2, `/app/settings/support-access` and `/ops/workspaces/[id]/setup`, which no board draws (AIV-P5-060, AIV-P5-083, ADR-030); the rest is not built, and its routes are proposed.** The operator's "Notifications" pages (AIV-P2-190 to AIV-P2-192) are `/ops/notifications`, `/ops/notifications/new` and `/ops/notifications/automatic`.
 
-| Artboard file                                              | Title                               | Proposed route                              |
-| ---------------------------------------------------------- | ----------------------------------- | ------------------------------------------- |
-| [`A-MsgMap.dc.html`](artboards/A-MsgMap.dc.html)           | 8.0 How it works together           | None: the map of both flows                 |
-| [`A-Notify.dc.html`](artboards/A-Notify.dc.html)           | 8.1 Notifications sent              | `/ops/notifications`                        |
-| [`A-NotifyNew.dc.html`](artboards/A-NotifyNew.dc.html)     | 8.2 Write a message                 | `/ops/notifications/new`                    |
-| [`A-NotifyRules.dc.html`](artboards/A-NotifyRules.dc.html) | 8.3 Automatic notifications         | `/ops/notifications/automatic`              |
-| [`A-Support.dc.html`](artboards/A-Support.dc.html)         | 8.4 Support requests                | `/ops/support`                              |
-| [`A-Ticket.dc.html`](artboards/A-Ticket.dc.html)           | 8.5 Work on a request               | `/ops/support/[requestId]`                  |
-| [`R-Bell.dc.html`](artboards/R-Bell.dc.html)               | 10.1 Notifications, from the bell   | The recruiter shell, every `/app` page      |
-| [`R-Notify.dc.html`](artboards/R-Notify.dc.html)           | 10.2 All notifications and settings | `/app/notifications`                        |
-| [`R-Help.dc.html`](artboards/R-Help.dc.html)               | 10.3 Help and support               | `/app/help`                                 |
-| [`R-HelpNew.dc.html`](artboards/R-HelpNew.dc.html)         | 10.4 Ask for help                   | `/app/help/new`                             |
-| [`R-Ticket.dc.html`](artboards/R-Ticket.dc.html)           | 10.5 My request                     | `/app/help/[requestId]`                     |
-| [`C-Notify.dc.html`](artboards/C-Notify.dc.html)           | 7.1 Candidate notifications         | `/candidates/me/notifications`              |
-| [`M-Notify.dc.html`](artboards/M-Notify.dc.html)           | 7.2 On a phone: locked, then open   | `/candidates/me/notifications`, phone width |
+| Artboard file                                              | Title                               | Proposed route                                                                                  |
+| ---------------------------------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [`A-MsgMap.dc.html`](artboards/A-MsgMap.dc.html)           | 8.0 How it works together           | None: the map of both flows                                                                     |
+| [`A-Notify.dc.html`](artboards/A-Notify.dc.html)           | 8.1 Notifications sent              | `/ops/notifications`                                                                            |
+| [`A-NotifyNew.dc.html`](artboards/A-NotifyNew.dc.html)     | 8.2 Write a message                 | `/ops/notifications/new`                                                                        |
+| [`A-NotifyRules.dc.html`](artboards/A-NotifyRules.dc.html) | 8.3 Automatic notifications         | `/ops/notifications/automatic`                                                                  |
+| [`A-Support.dc.html`](artboards/A-Support.dc.html)         | 8.4 Support requests                | `/ops/support`                                                                                  |
+| [`A-Ticket.dc.html`](artboards/A-Ticket.dc.html)           | 8.5 Work on a request               | `/ops/support/[requestId]`                                                                      |
+| [`R-Bell.dc.html`](artboards/R-Bell.dc.html)               | 10.1 Notifications, from the bell   | The recruiter shell, every `/app` page; the operator console's own bell follows it (AIV-P2-230) |
+| [`R-Notify.dc.html`](artboards/R-Notify.dc.html)           | 10.2 All notifications and settings | `/app/notifications`                                                                            |
+| [`R-Help.dc.html`](artboards/R-Help.dc.html)               | 10.3 Help and support               | `/app/help`                                                                                     |
+| [`R-HelpNew.dc.html`](artboards/R-HelpNew.dc.html)         | 10.4 Ask for help                   | `/app/help/new`                                                                                 |
+| [`R-Ticket.dc.html`](artboards/R-Ticket.dc.html)           | 10.5 My request                     | `/app/help/[requestId]`                                                                         |
+| [`C-Notify.dc.html`](artboards/C-Notify.dc.html)           | 7.1 Candidate notifications         | `/candidates/me/notifications`                                                                  |
+| [`M-Notify.dc.html`](artboards/M-Notify.dc.html)           | 7.2 On a phone: locked, then open   | `/candidates/me/notifications`, phone width                                                     |
 
 ### Team and user management (canvas rows 2, 9 and 11, 26 Dec 2026)
 

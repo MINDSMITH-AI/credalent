@@ -131,6 +131,8 @@ export {
 export { CloseIcon } from './CloseIcon.tsx';
 
 // AIV-P2-077: a workspace's logo tile and accent strip (ADR-016)
+export { BellButton } from './BellButton.tsx';
+export type { BellButtonProps } from './BellButton.tsx';
 export { BrandScope, BrandStrip, BrandTile } from './BrandTile.tsx';
 export type { BrandAccent } from './BrandTile.tsx';
 

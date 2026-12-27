@@ -12,6 +12,7 @@ import {
   WorkspaceError,
   type AiTokenUse,
   type Role,
+  type WorkspaceBellFact,
   type WorkspaceStatusFact,
   type WorkspaceSummary,
 } from '../domain/workspace.ts';
@@ -535,6 +536,25 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
     .from(member)
     .where(and(inWorkspace(workspaceId), eq(member.status, 'active')));
   return { ...found, activeMembers: members?.n ?? 0 };
+}
+
+/**
+ * Every workspace's facts for the operator bell (AIV-P2-230), oldest first, in one statement: the database function moves
+ * the transaction into each workspace's scope in turn, so the unchanged tenant policies show it that row and no other.
+ */
+export async function readBellFacts(tx: Tx): Promise<WorkspaceBellFact[]> {
+  const rows = await tx.execute<{
+    id: string;
+    name: string;
+    status: WorkspaceBellFact['status'];
+    created_at: string | Date;
+    trial_ends_on: string | null;
+  }>(sql`select id, name, status, created_at, trial_ends_on::text from workspaces.list_bell_facts()`);
+  return rows.map(({ created_at, trial_ends_on, ...row }) => ({
+    ...row,
+    createdAt: new Date(created_at),
+    trialEndsOn: trial_ends_on,
+  }));
 }
 
 /** The workspace's stored settings (AIV-P1-051), before defaults; null when none were ever saved. */

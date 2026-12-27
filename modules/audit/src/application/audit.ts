@@ -12,6 +12,7 @@ import {
   type PlatformEntryFilter,
   type PlatformEntryPage,
   type PlatformEntryQuery,
+  type PlatformNews,
   platformEntryQuerySchema,
   type Subject,
 } from '../domain/entry.ts';
@@ -35,6 +36,7 @@ export type Ports = {
   insertPlatform(entry: PlatformEntry, tx?: Tx): Promise<void>;
   /** One page of the platform log through its named read function (ADR-012 point 8), newest first. */
   readPlatform(filter: PlatformEntryFilter): Promise<PlatformEntry[]>;
+  readPlatformNews(actions: readonly string[], since: Date): Promise<PlatformNews[]>;
   newId(): string;
   now(): Date;
 };
@@ -45,7 +47,15 @@ export type Ports = {
  */
 export type AuditContext = { tx: Tx; workspaceId: string; actor: Actor; correlationId?: string };
 
-export function auditUseCases({ storeFor, inWorkspace, insertPlatform, readPlatform, newId, now }: Ports) {
+export function auditUseCases({
+  storeFor,
+  inWorkspace,
+  insertPlatform,
+  readPlatform,
+  readPlatformNews,
+  newId,
+  now,
+}: Ports) {
   return {
     async record({ tx, workspaceId, actor, correlationId }: AuditContext, input: NewEntry): Promise<void> {
       assertValidEntry(input);
@@ -90,6 +100,9 @@ export function auditUseCases({ storeFor, inWorkspace, insertPlatform, readPlatf
       const entries = await readPlatform(filter);
       return { entries, nextCursor: entries.length === filter.pageSize ? (entries.at(-1)?.id ?? null) : null };
     },
+
+    listPlatformNews: async (actions: readonly string[], since: Date): Promise<PlatformNews[]> =>
+      actions.length ? readPlatformNews(actions, since) : [],
 
     async recordPlatform(input: NewPlatformEntry, tx?: Tx): Promise<void> {
       assertValidPlatformEntry(input);

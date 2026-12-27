@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { OperatorBell } from '@/features/ops/components/OperatorBell.tsx';
 import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
 import {
   activeOpsSection,
@@ -12,6 +13,7 @@ import {
   OPS_NAV_GROUPS,
   OPS_PAGES,
 } from '@/features/ops/domain/ops.ts';
+import { useOperatorBell } from '@/features/ops/hooks/useOperatorBell.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
 import { initials } from '@credalent/ui/initials';
 import type { ThemeChoice } from '@/features/shell/domain/shell.ts';
@@ -40,6 +42,7 @@ export function OpsShellClient({
 }) {
   const t = useTranslations('ops');
   const controller = useShellController(theme);
+  const bell = useOperatorBell();
   const activeId = activeOpsSection(usePathname());
   const item = (id: OpsSection | BillingSection | 'home') => ({
     id,
@@ -58,6 +61,7 @@ export function OpsShellClient({
       counts={{}}
       workspaces={null}
       search={null}
+      bell={<OperatorBell view={bell} />}
       signOutAction={signOut}
       operator={{
         home: '/ops',

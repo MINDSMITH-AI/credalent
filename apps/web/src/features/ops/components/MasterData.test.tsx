@@ -26,6 +26,7 @@ describe('master data', () => {
             status: 'failed',
             requestedBy: 'x',
             requesterName: 'Theo Platform',
+            finishedAt: null,
             requestedAt: new Date('2026-12-07T08:00:00Z'),
             tokens: 1200,
           },
