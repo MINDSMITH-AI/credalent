@@ -69,6 +69,7 @@ const routes: Entry[] = [
   at('/app/value', 'recruiter', '/app/value'),
   at('/app/settings/members', 'recruiter', '/app/settings/members'),
   at('/app/settings/members/roles', 'recruiter', '/app/settings/members/roles'),
+  at('/app/settings/members/new', 'recruiter', '/app/settings/members/new'),
   at('/app/settings/support-access', 'recruiter', '/app/settings/support-access'),
   at('/app/notifications', 'recruiter', '/app/notifications'),
   at('/app/help', 'recruiter', '/app/help'),
