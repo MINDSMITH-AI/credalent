@@ -1927,7 +1927,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     ]);
   });
 
-  // SAFETY: mutation check: added the claims without asking `personHeld` again -> this test failed ('Led two people' stored)
+  // Mutation check still to run: add the claims without asking `personHeld` again in parseCv; this test must fail.
   it('Scenario: someone picked for assessment while their CV is read again keeps the claims their score rests on', async () => {
     const lines = [['Sami Haddad', 'Built a bot.', 'Led two people.']];
     const sami = await parse('Sami Haddad', lines, answer({ statements: ['Built a bot'] }));
