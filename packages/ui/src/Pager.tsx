@@ -53,7 +53,8 @@ export function Pager({
     <div className="flex w-full flex-wrap items-center justify-between gap-2 text-meta text-text-2">
       <span aria-live="polite">{summary}</span>
       {pages > 1 && (
-        <nav aria-label={label} className="ms-auto flex flex-wrap items-center gap-2">
+        // data-pager: the DataTable above keeps the height of a full page while there is more than one.
+        <nav data-pager aria-label={label} className="ms-auto flex flex-wrap items-center gap-2">
           {step(page - 1, previousLabel, page === 0)}
           <output className="tabular-nums">{status}</output>
           {step(page + 1, nextLabel, page >= pages - 1)}

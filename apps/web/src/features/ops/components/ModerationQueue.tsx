@@ -49,7 +49,7 @@ export function ModerationQueue({ items, filter, onFilterChange, done, renderIte
           <Empty level={2} title={t('empty')} />
         </Card>
       ) : (
-        // shortcut: the whole queue is listed, as the read returns it; page it (shared Pager, 50) when a queue outgrows a screen.
+        // shortcut: the whole queue is listed, as the read returns it; page it (shared Pager, 10) when a queue outgrows a screen.
         <ul className="flex flex-col gap-4">
           {items.map((item) => (
             <li key={item.jobId}>{renderItem(item)}</li>

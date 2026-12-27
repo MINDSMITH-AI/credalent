@@ -76,9 +76,10 @@ const agreeToSuspend = (requestId: string, decider = THEO, as: { action?: Operat
     }),
   );
 /** Refused with `code`, the workspace still active and nothing new in the platform log. */
-async function expectNothingChanged(attempt: Promise<unknown>, code: string) {
+// The attempt is made after `before` is read: a promise made first could reject during that read, unhandled.
+async function expectNothingChanged(attempt: () => Promise<unknown>, code: string) {
   const before = await platformLog();
-  await expect(attempt).rejects.toSatisfy(refusal(code));
+  await expect(attempt()).rejects.toSatisfy(refusal(code));
   expect(await status()).toBe('active');
   expect(await platformLog()).toEqual(before);
 }
@@ -168,8 +169,8 @@ describe('Scenario: Never the same person', () => {
   // SAFETY: mutation check: removed `if (request.askedBy === actorId) throw new ApprovalError('same_person')` from decidable -> this test failed (the constraint refused instead, with a database error)
   it('Pia cannot agree to her own request: refused, and nothing changes', async () => {
     const id = await askToSuspend();
-    await expectNothingChanged(agreeToSuspend(id, PIA), 'same_person');
-    await expectNothingChanged(approvals.refuse({ actorId: PIA, requestId: id }), 'same_person');
+    await expectNothingChanged(() => agreeToSuspend(id, PIA), 'same_person');
+    await expectNothingChanged(() => approvals.refuse({ actorId: PIA, requestId: id }), 'same_person');
     expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
   });
 
@@ -189,7 +190,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
   it('older than 24 hours', async () => {
     const id = await askToSuspend();
     now = new Date('2026-12-27T09:00:00.000Z');
-    await expectNothingChanged(agreeToSuspend(id), 'not_usable');
+    await expectNothingChanged(() => agreeToSuspend(id), 'not_usable');
     expect(await approvals.waiting()).toEqual([]);
     // One millisecond earlier it was still open.
     now = new Date('2026-12-27T08:59:59.999Z');
@@ -215,7 +216,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
       ['approval.asked', PIA, id],
       ['approval.refused', THEO, id],
     ]);
-    await expectNothingChanged(agreeToSuspend(id), 'not_usable');
+    await expectNothingChanged(() => agreeToSuspend(id), 'not_usable');
     expect(await requests()).toEqual([{ decision: 'refused', decided_by: THEO, used: false }]);
   });
 
@@ -227,17 +228,17 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
     ['another action', () => ({ action: 'workspaces.reactivate' as const })],
   ])('agreed for %s', async (_label, as) => {
     const id = await askToSuspend();
-    await expectNothingChanged(agreeToSuspend(id, THEO, as()), 'not_usable');
+    await expectNothingChanged(() => agreeToSuspend(id, THEO, as()), 'not_usable');
     expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
   });
 
   // SAFETY: mutation check: removed `if (!(await may(actorId))) throw new ApprovalError('role_refused')` from decidable -> this test failed
   it('agreed by someone whose role may not do it: Rania K, Support', async () => {
     const id = await askToSuspend();
-    await expectNothingChanged(agreeToSuspend(id, RANIA), 'role_refused');
-    await expectNothingChanged(approvals.refuse({ actorId: RANIA, requestId: id }), 'role_refused');
+    await expectNothingChanged(() => agreeToSuspend(id, RANIA), 'role_refused');
+    await expectNothingChanged(() => approvals.refuse({ actorId: RANIA, requestId: id }), 'role_refused');
     // Someone who is not on the team at all.
-    await expectNothingChanged(agreeToSuspend(id, OMAR), 'role_refused');
+    await expectNothingChanged(() => agreeToSuspend(id, OMAR), 'role_refused');
   });
 
   // SAFETY: mutation check: removed `if (!(await may(request.askedBy))) throw new ApprovalError('asker_gone')` from decidable -> all three cases failed
@@ -249,7 +250,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
     const id = await askToSuspend(TOM);
     const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
     await leave(tom?.id ?? '');
-    await expectNothingChanged(agreeToSuspend(id), 'asker_gone');
+    await expectNothingChanged(() => agreeToSuspend(id), 'asker_gone');
   });
 
   // SAFETY: mutation check: `refuse` checked the asker too (decidable(…, true)) -> this test failed with asker_gone
@@ -266,7 +267,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
   });
 
   it('a request that does not exist', async () => {
-    await expectNothingChanged(agreeToSuspend(user(404)), 'not_usable');
+    await expectNothingChanged(() => agreeToSuspend(user(404)), 'not_usable');
   });
 });
 

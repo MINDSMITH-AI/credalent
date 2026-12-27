@@ -215,7 +215,7 @@ test('The recruiter journey: a job from its description to recorded decisions, w
   await page.getByRole('button', { name: t('jobNew.submit') }).click();
   await expect(page.getByRole('button', { name: new RegExp(`^${t('jobDraft.suggestsTitle')}`) })).toBeVisible();
   // The save moves to the job's scoring guide, which says "Job saved" once (AIV-P1-481).
-  await press(page.getByRole('button', { name: t('jobNew.save') }), () =>
+  await press(page.getByRole('button', { name: t('forms.save'), exact: true }), () =>
     expect(page.getByRole('status').filter({ hasText: t('jobNew.saved') })).toBeFocused({ timeout: 2000 }),
   );
   await page.waitForURL(/\/rubric$/);

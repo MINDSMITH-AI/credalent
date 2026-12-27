@@ -32,8 +32,10 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
   expect(page.url()).not.toContain('search');
   expect(new URL(page.url()).searchParams.has('q')).toBe(false);
   // The scroll position comes back with the filters (E13): scroll down, leave, return.
-  await page.evaluate(() => window.scrollTo(0, 400));
-  const scrolled = await page.evaluate(() => window.scrollY);
+  // From 1024 px the page scrolls in its own area, not the window (AIV-P1-761).
+  const area = page.locator('[data-page-scroll]');
+  await area.evaluate((el) => el.scrollTo(0, 400));
+  const scrolled = await area.evaluate((el) => el.scrollTop);
   expect(scrolled).toBeGreaterThan(0);
   await table.getByRole('link').first().click();
   await expect(page).toHaveURL(/\/app\/candidates\//);
@@ -41,5 +43,5 @@ test('Scenario: Back from a profile keeps the filter and the search, and the sea
   await expect(table).toBeVisible();
   await expect(missing(page)).toHaveText(chosen);
   await expect(page.getByRole('searchbox', { name: 'Search candidates' })).toHaveValue('a');
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await expect.poll(() => area.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });

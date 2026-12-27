@@ -34,6 +34,7 @@ export function ApprovalsList({ rows, failed }: { rows: Row[]; failed?: { onRetr
   }));
   return (
     <DataTable
+      fill
       caption={t('caption')}
       columns={columns}
       rows={rows}

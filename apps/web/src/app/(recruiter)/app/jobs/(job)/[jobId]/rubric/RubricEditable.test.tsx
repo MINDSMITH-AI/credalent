@@ -101,7 +101,7 @@ describe('With outbound email off (AIV-P1-165)', () => {
     show(owner);
     expect(screen.queryByRole('button', { name: 'Send to the hiring owner' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Edit scoring guide' }));
-    expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Send changes for approval' })).toBeNull();
   });
 });

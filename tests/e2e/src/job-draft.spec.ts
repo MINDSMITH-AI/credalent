@@ -42,7 +42,7 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   await expect(rowOf(page, 'Assistant operations')).toBeVisible();
   await page.getByRole('button', { name: 'Remove Assistant operations' }).click();
   // A job is saved with its scoring guide: saving with no competency kept asks for one and stores nothing.
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Keep at least' })).toHaveText(
     'Keep at least one competency to save the job and scoring guide.',
   );
@@ -66,7 +66,7 @@ test('Scenario: Drafting in progress, then the AI service fails', async ({ page 
   await expectAccessible(page);
 
   // Taking the defaults approves nothing: the saved scoring guide waits for its approval.
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/Job saved\. These competencies are now version 1/)).toBeVisible();
   await page.goto('/app/jobs?filter=drafts');
   await page.getByRole('link', { name: title }).click();

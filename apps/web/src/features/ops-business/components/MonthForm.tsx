@@ -16,6 +16,7 @@ import {
 
 export function MonthForm({ form }: { form: MonthFormActions }) {
   const t = useTranslations('ops.business.profit.form');
+  const tForm = useTranslations('forms');
   const format = useFormatter();
   const { draft, errors, preview, busy, failure } = form;
   const body = useRef<HTMLFormElement>(null);
@@ -139,7 +140,7 @@ export function MonthForm({ form }: { form: MonthFormActions }) {
                 variant="primary"
                 disabled={busy || (preview.length === 0 && !form.example)}
               >
-                {busy ? t('saving') : t('save')}
+                {busy ? t('saving') : tForm('save')}
               </Button>
             </>
           ) : (

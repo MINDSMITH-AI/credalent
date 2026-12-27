@@ -2,7 +2,7 @@
 // footer button sends. Pure (ADR-003); the jobs module's schema is the rule, the server checks again.
 import { SKILL_CATEGORIES, type EntryState, type SkillCategory } from '@credalent/jobs';
 import { draftSkillSchema, type DraftModel, type SkillRow } from './catalogueEditor.ts';
-import { keyFromName, problemsOf, reasonOrUndefined, type SaveMode } from './catalogueForm.ts';
+import { keyFromName, problemsOf, reasonOrUndefined } from './catalogueForm.ts';
 
 export { keyFromName, SKILL_CATEGORIES };
 
@@ -63,7 +63,6 @@ export const skillSave = (
   adding: boolean,
   entry: EntryState | null,
   { aliases, links, duplicateReason, reason, ...v }: SkillValues,
-  mode: SaveMode,
   proposalId?: string,
 ) => ({
   version,
@@ -73,7 +72,8 @@ export const skillSave = (
   key: v.key.trim(),
   aliases,
   links: links.map((l) => ({ ...l })),
-  ...(adding ? (mode === 'draft' ? { draft: true } : {}) : entry === 'draft' ? { draft: mode === 'draft' } : {}),
+  // Save is the main save: a draft entry moves to published in the same save.
+  ...(!adding && entry === 'draft' ? { draft: false } : {}),
   ...(reasonOrUndefined(duplicateReason) && { duplicateReason: reasonOrUndefined(duplicateReason) }),
   ...(reasonOrUndefined(reason) && { reason: reasonOrUndefined(reason) }),
   ...(proposalId && { proposalId }),
@@ -84,10 +84,10 @@ export const checkSkill = (
   adding: boolean,
   entry: EntryState | null,
   v: SkillValues,
-  mode: SaveMode,
+  reasonNeeded: boolean,
   proposalId?: string,
 ) => {
-  const problems = problemsOf(draftSkillSchema.safeParse(skillSave(draft, adding, entry, v, mode, proposalId)).error);
-  // Publishing needs the reason; a draft takes one if given.
-  return mode === 'publish' && !v.reason.trim() ? { ...problems, reason: true as const } : problems;
+  const problems = problemsOf(draftSkillSchema.safeParse(skillSave(draft, adding, entry, v, proposalId)).error);
+  // Save needs the reason; a field checked as it is left does not ask for it yet.
+  return reasonNeeded && !v.reason.trim() ? { ...problems, reason: true as const } : problems;
 };

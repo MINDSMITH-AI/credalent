@@ -14,8 +14,8 @@ describe('catalogue history URLs', () => {
     for (const bad of ['0', 'v2', '2.0', '1e3', '2147483648']) expect(versionNumber(bad)).toBeNull();
   });
 
-  it('pages by 50, at least one page, and page 1 has no query', () => {
-    expect([0, 50, 51].map(historyPageCount)).toEqual([1, 1, 2]);
+  it('pages by 10, at least one page, and page 1 has no query (AIV-P1-760)', () => {
+    expect([0, 10, 11, 23].map(historyPageCount)).toEqual([1, 1, 2, 3]);
     expect(versionsHref(1)).toBe('/ops/master-data/versions');
     expect(versionsHref(2)).toBe('/ops/master-data/versions?page=2');
   });

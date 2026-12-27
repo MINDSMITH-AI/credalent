@@ -96,7 +96,7 @@ describe('The job template form', () => {
   it('saves through its one primary button', async () => {
     const onSubmit = vi.fn(async () => undefined);
     show(view({ onSubmit }));
-    await userEvent.click(screen.getByRole('button', { name: 'Save job template' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 });

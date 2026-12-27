@@ -107,7 +107,7 @@ test('Scenario: An agency can start from an earlier job or rubric', async ({ pag
   await expect(page.getByText('Weights total 100%')).toBeVisible();
   await expectAccessible(page);
 
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText(/Job saved/).first()).toBeVisible();
 
   // The new job is Falcon Pay's, with its own rubric version 1 as a draft holding the copied competencies.

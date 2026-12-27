@@ -75,7 +75,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await page.getByLabel('Key').fill(`insurance_${id}`);
   await page.getByLabel('Name').fill(added);
   await page.getByLabel('Reason for this version').fill('A new kit for insurance jobs');
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   // Not live yet: every master data page says a change waits for a second person.
   await expect(
@@ -89,7 +89,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await expect(page.getByLabel('Key')).toHaveJSProperty('readOnly', true);
   await page.getByLabel('Name').fill(`${added} and insurtech`);
   await page.getByLabel('Reason for this version').fill('The kit covers insurtech too');
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, `${added} and insurtech`)).toBeVisible();
@@ -107,7 +107,7 @@ test('Scenarios: add, edit and delete are live at once, and recruiters follow', 
   await leave.getByRole('button', { name: 'Keep editing' }).click();
   await page.getByLabel('Reason for this version').fill('A clearer meaning after review');
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/industry-packs\/payments_fintech$/);
   await agreed(browser, baseURL, page);
 
@@ -228,7 +228,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await page.getByRole('textbox', { name: 'New alias' }).fill(`Reranker tuning ${id}`);
   await page.getByRole('textbox', { name: 'New alias' }).press('Enter');
   await page.getByLabel('Reason for this version').fill('Stated in many search jobs');
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   // The queue is empty of it, and the library lists it live with its alias.
   await expect(page).toHaveURL(/\/ops\/master-data\/skills\/review$/);
@@ -266,7 +266,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await page.getByRole('button', { name: 'Link Prompt design' }).click();
   await expect(page.getByRole('table', { name: 'Linked skills' })).toContainText('Prompt design');
   await page.getByLabel('Reason for this version').fill('A competency for claims jobs');
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/competencies$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, competency)).toContainText('Live');
@@ -283,7 +283,7 @@ test('Scenario: An operator creates a competency and a job type that takes it', 
   await expect(table.getByRole('link', { name: competency })).toBeVisible();
   await expect(table.locator('tfoot')).toContainText('100%');
   await page.getByLabel('Reason for this version').fill('A job type for claims work');
-  await page.getByRole('button', { name: 'Ask a second person to publish' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/ops\/master-data\/job-types$/);
   await agreed(browser, baseURL, page);
   await expect(await find(page, `Claims engineering ${id}`)).toContainText('Live');

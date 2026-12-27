@@ -89,7 +89,7 @@ describe('Scenario: Setting the dates, hiding, and the failures', () => {
     const onSaveDays = vi.fn(async () => {});
     const onHiddenChange = vi.fn(async () => {});
     const user = await open({ onSaveDays, onHiddenChange });
-    await user.click(screen.getByRole('button', { name: 'Save dates' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     await user.click(screen.getByRole('switch', { name: 'Hide from candidates' }));
     expect(onSaveDays).toHaveBeenCalledOnce();
     expect(onHiddenChange).toHaveBeenCalledWith(true);

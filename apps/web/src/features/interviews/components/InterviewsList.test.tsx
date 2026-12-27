@@ -472,3 +472,13 @@ describe('Scenario: Job names link to the job', () => {
     expect(screen.queryByRole('radio', { name: /Cancelled/ })).toBeNull();
   });
 });
+
+// AIV-P1-760: the list sits beside the calendar's cards and, on a job, above the round plan: it never holds the page in
+// place (DataTable `fill`), the page scrolls as a whole.
+describe('the page frame', () => {
+  it('does not hold the page in place', () => {
+    show(ready());
+    expect(screen.getAllByRole('table').length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-fill]')).toBeNull();
+  });
+});

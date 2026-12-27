@@ -30,7 +30,7 @@ const labels = {
   stepList: ['Paste', 'Review', 'Open'],
   paste: { workModes: {} },
   submit: 'Draft competencies',
-  cancel: 'Discard',
+  cancel: 'Cancel',
   close: 'Close',
   restored: 'We restored what you typed.',
   startAgain: 'Start again',
@@ -121,10 +121,10 @@ describe('Feature: Add a job is plain (AIV-P1-382)', () => {
   // SAFETY: mutation check: drew the Discard button unconditionally -> the untouched-form case failed (it was there)
   it('Scenario: Discard only after editing: untouched has none, a typed form has it', () => {
     const { unmount } = show();
-    expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     unmount();
     show({ dirty: true });
-    expect(screen.getByRole('button', { name: 'Discard' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 });
 

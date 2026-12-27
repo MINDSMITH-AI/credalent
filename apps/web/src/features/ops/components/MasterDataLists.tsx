@@ -72,6 +72,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
   ];
   return (
     <MasterList
+      fill
       kind="job-types"
       caption={t('lists.names.job-types')}
       columns={columns}
@@ -110,6 +111,7 @@ export function CompetenciesList({ view, list }: Omit<Props<PlatformCompetencyRo
   ];
   return (
     <MasterList
+      fill
       kind="competencies"
       caption={t('list.nouns.competencies', { count: 2 })}
       columns={columns}
@@ -138,6 +140,7 @@ export function SkillsList({ view, list }: Omit<Props<SkillRow>, 'draft'>) {
   ];
   return (
     <MasterList
+      fill
       kind="skills"
       caption={t('lists.names.skills')}
       columns={columns}
@@ -184,6 +187,7 @@ export function PacksList({ view, list }: Omit<Props<PackRow>, 'draft'>) {
   ];
   return (
     <MasterList
+      fill
       kind="industry-packs"
       caption={t('lists.names.industry-packs')}
       columns={columns}
@@ -231,6 +235,7 @@ export function KitCompetenciesList({ pack, view, list }: Omit<Props<CompetencyR
   ];
   return (
     <MasterList
+      fill
       kind="kit"
       caption={t('columns.competencies')}
       columns={columns}

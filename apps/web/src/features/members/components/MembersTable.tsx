@@ -224,6 +224,7 @@ export function MembersTable({
   state,
 }: MembersTableProps) {
   const t = useTranslations('members');
+  const tForm = useTranslations('forms');
   const tc = useTranslations('tableCards');
   const tp = useTranslations('pager');
   // A member whose identity row is gone has no label; the buttons and dialogs still name someone.
@@ -382,7 +383,7 @@ export function MembersTable({
                 {t('actions.cancel')}
               </Button>
               <Button type="submit" variant="primary" disabled={pending}>
-                {t(dialog.kind === 'jobs' ? 'jobsDialog.save' : 'removeDialog.confirm')}
+                {dialog.kind === 'jobs' ? tForm('save') : t('removeDialog.confirm')}
               </Button>
             </DialogFooter>
           </form>

@@ -39,6 +39,7 @@ export function EditJobDetails({
   const tSeniority = useTranslations('seniority');
   const tNew = useTranslations('jobNew');
   const tFacts = useTranslations('jobFacts');
+  const tForm = useTranslations('forms');
   const track = SENIORITY_TRACKS.find((value) => value === view.values.seniorityTrack);
   // The facts line goes as soon as the fields are fixed.
   const badFacts = view.failed === 'facts' ? (Object.keys(factErrors(view.values)) as (keyof FactValues)[]) : [];
@@ -214,7 +215,7 @@ export function EditJobDetails({
             <Button type="button">{tCard('cancel')}</Button>
           </DialogClose>
           <Button type="submit" variant="primary">
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </form>

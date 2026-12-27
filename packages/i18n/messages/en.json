@@ -1707,9 +1707,7 @@
     "editDetails": "Edit job details",
     "submit": "Draft competencies",
     "drafting": "Drafting competencies…",
-    "save": "Save job and scoring guide",
     "submitting": "Saving the job and scoring guide…",
-    "cancel": "Discard",
     "discardTitle": "Discard this job?",
     "discardBody": "What you typed is not saved.",
     "discard": "Discard job",
@@ -1899,7 +1897,7 @@
     "failed": "Credalent could not draft competencies. You can try again or add them yourself.",
     "budget": "This workspace has used today’s AI allowance. You can add competencies yourself, or draft them tomorrow.",
     "empty": "Add a job description to draft competencies.",
-    "notSaved": "Nothing is saved until you choose Save job and scoring guide.",
+    "notSaved": "Nothing is saved until you choose Save.",
     "nameRequired": "Give this competency a name.",
     "weightRange": "Use a weight from 1 to 100.",
     "emptyRubric": "Keep at least one competency to save the job and scoring guide.",
@@ -2410,15 +2408,13 @@
       },
       "masterData": "{count, plural, one {# master data change was} other {# master data changes were}} sent to a second person. Nothing is live until they agree.",
       "ask": {
-        "publish": "Ask a second person to publish",
-        "saveDraft": "Ask a second person to save the draft",
         "changeState": "Ask a second person to change the state",
-        "save": "Ask a second person to save",
         "move": "Ask a second person to move the job type",
         "merge": "Ask a second person to merge",
         "import": "Ask a second person to import",
         "agree": "Ask a second person to agree",
-        "asking": "Asking…"
+        "asking": "Asking…",
+        "note": "A second person approves before this goes live."
       },
       "see": "See what is waiting"
     },
@@ -3343,9 +3339,6 @@
         "version": "Version {version, number}",
         "unsaved": "Unsaved changes",
         "archive": "Archive",
-        "saveDraft": "Save draft",
-        "publishing": "Publishing…",
-        "publishVersion": "Publish version",
         "regionalHints": "Regional hints",
         "sections": {
           "relations": {
@@ -3510,8 +3503,7 @@
           "keyFixed": "Fixed once saved",
           "duplicateReason": "This looks like {name}. Say why it is a different family",
           "cancel": "Cancel",
-          "add": "Add family",
-          "save": "Save name"
+          "add": "Add family"
         }
       },
       "runs": {
@@ -4356,7 +4348,6 @@
         "cancel": "Cancel",
         "previewTitle": "Preview: how it appears to buyers",
         "draftNote": "Saved plans start as drafts. Nobody can buy a draft until you put it on sale.",
-        "save": "Save as draft",
         "saving": "Saving…",
         "back": "Back to edit",
         "saved": "Saved as a draft. <link>See it in Plans and pricing</link>. Put it on sale when finance has approved the price.",
@@ -4494,7 +4485,6 @@
         "description": "This plan is a draft. Nobody can buy it until you put it on sale.",
         "reason": "Reason",
         "nothingChanged": "Nothing has changed.",
-        "save": "Save changes",
         "saved": "Changes saved. <link>See it in Plans and pricing</link>."
       }
     },
@@ -4756,7 +4746,6 @@
         "text": "Answer",
         "noPersonalData": "No names or other personal details: every operator reads it.",
         "add": "Add answer",
-        "save": "Save changes",
         "edit": "Edit",
         "editNamed": "Edit {title}",
         "remove": "Remove",
@@ -4777,7 +4766,6 @@
         "requestTitle": "Title",
         "text": "What happened",
         "noNames": "Leave out candidates’ names and details.",
-        "save": "Save request",
         "done": "Saved. They see it in My requests."
       },
       "errors": {
@@ -4813,7 +4801,6 @@
         "yourMessage": "Your message",
         "yourNote": "Your note",
         "savedAnswer": "Saved answer",
-        "saveNote": "Save note",
         "sendWait": "Send, wait for them",
         "sendSolve": "Send and solve",
         "solve": {
@@ -5253,7 +5240,6 @@
         "noNames": "no placeholders",
         "preview": "Preview. Only new notifications use these words.",
         "sampleJob": "Senior Backend Engineer",
-        "save": "Save words",
         "locked": "Cannot be turned off",
         "unbuilt": "Not yet available",
         "errors": {
@@ -5791,7 +5777,6 @@
           "noChanges": "Nothing changes.",
           "review": "Review changes",
           "back": "Back",
-          "save": "Save month",
           "saving": "Saving…",
           "check": "Check the marked fields.",
           "errors": {
@@ -5952,7 +5937,6 @@
         },
         "reason": "Reason",
         "reasonHelp": "At least 10 characters. It goes in the audit log, which others on the team read, so write no amounts here.",
-        "confirm": "Save goals",
         "saving": "Saving…",
         "cancel": "Cancel",
         "close": "Close",
@@ -6418,7 +6402,6 @@
       "language": "Language",
       "english": "English",
       "workspaceHint": "Your workspace sets the time zone and language. An admin changes the time zone in Settings.",
-      "save": "Save profile",
       "saving": "Saving…",
       "saved": "Profile saved.",
       "failed": "That did not go through."
@@ -6444,7 +6427,6 @@
     "archiveFor": "Archive {name}",
     "archiveTitle": "Archive {name}?",
     "archiveBody": "Its jobs stay as they are. You cannot add new jobs for this client.",
-    "save": "Save",
     "cancel": "Cancel",
     "close": "Close",
     "done": {
@@ -6551,7 +6533,6 @@
         "namesClient": "This job is not on the Jobs page because its text names the client. Take the client’s name out of the title, location or competencies to list it.",
         "notListed": "This job is not on the Jobs page."
       },
-      "saveDays": "Save dates",
       "savingDays": "Saving…",
       "daysFailed": "We could not save the dates. Your entries are still here. Try again.",
       "hide": "Hide from candidates",
@@ -6577,7 +6558,6 @@
         "shortlist": "Shortlist",
         "decision": "Decision"
       },
-      "save": "Save details",
       "saving": "Saving…",
       "failed": "We could not save the details. Your edits are still here. Try again."
     },
@@ -6973,7 +6953,6 @@
       "start": "Edit scoring guide",
       "cancel": "Cancel",
       "add": "Add competency",
-      "addShort": "Competency",
       "remove": "Remove {name}",
       "removeShort": "Remove",
       "unnamed": "the new competency",
@@ -6982,7 +6961,6 @@
       "weight": "Weight for {name}",
       "level": "Level needed for {name}",
       "type": "Type for {name}",
-      "save": "Save draft",
       "send": "Send changes for approval",
       "weightsWrong": "Weights total {total}%. They must total 100%.",
       "saved": "Draft saved. The approved scoring guide still applies until the new version is approved.",
@@ -7505,8 +7483,7 @@
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
-      "title": "Jobs for {person}",
-      "save": "Save jobs"
+      "title": "Jobs for {person}"
     },
     "removeDialog": {
       "title": "Remove {person}?",
@@ -9417,7 +9394,6 @@
       "title": "Correct the candidate’s name",
       "label": "Name",
       "reason": "Reason, recorded in the audit log (do not write the name here)",
-      "save": "Save name",
       "saving": "Saving…",
       "cancel": "Cancel",
       "close": "Close",
@@ -9853,7 +9829,6 @@
       "title": "Meeting link",
       "label": "Meeting link",
       "help": "Paste the Teams, Google Meet or Zoom link.",
-      "save": "Save link",
       "saving": "Saving…",
       "remove": "Remove link",
       "cancel": "Cancel",
@@ -10188,7 +10163,6 @@
     "moveDown": "Move down, {round}",
     "removeRound": "Remove {round}",
     "add": "Add a round",
-    "save": "Save rounds",
     "saving": "Saving…",
     "outcomes": {
       "saved": "Rounds saved.",
@@ -10687,7 +10661,6 @@
     "remove": "Remove claim {n}",
     "choose": "Choose an option",
     "cancel": "Cancel",
-    "save": "Save reference",
     "saving": "Saving reference…",
     "unsaved": "Unsaved changes",
     "empty": "There are no mapped claims to discuss yet.",
@@ -11611,7 +11584,6 @@
       "source": "Where it comes from",
       "sourceHint": "For example: Last 6 hires, last year",
       "sourceError": "Say where the figure comes from.",
-      "save": "Save baseline",
       "saving": "Saving…",
       "cancel": "Cancel",
       "close": "Close",
@@ -12259,7 +12231,6 @@
       "dialogTitle": "Evidence policy",
       "dialogLead": "A kind can be asked for or left out, not both.",
       "cancel": "Cancel",
-      "save": "Save evidence policy",
       "saving": "Saving…",
       "kinds": {
         "cv": "CV",
@@ -12319,11 +12290,6 @@
       "cancel": "Cancel",
       "saving": "Saving…",
       "remove": "Remove {value}",
-      "save": {
-        "new": "Save definition",
-        "overrides": "Save override",
-        "extends": "Save extension"
-      },
       "identity": {
         "title": "Identity",
         "lead": {
@@ -12399,7 +12365,6 @@
       "pageDescription": "The competencies, skills and levels a job starts from. A recruiter reviews the draft it fills in.",
       "choose": "Choose…",
       "seniorityNone": "Not set",
-      "save": "Save job template",
       "identity": {
         "title": "Identity",
         "lead": "What the template is called, and the seniority it is for."
@@ -12439,6 +12404,9 @@
     }
   },
   "forms": {
+    "save": "Save",
+    "cancel": "Cancel",
+    "saving": "Saving…",
     "leave": {
       "title": "Leave without saving?",
       "body": "What you changed is not saved.",
@@ -12735,7 +12703,6 @@
       "recruiter": "From the recruiter"
     },
     "valueFrom": "{value} · {source}",
-    "save": "Save",
     "saving": "Saving…",
     "cancel": "Cancel",
     "close": "Close",

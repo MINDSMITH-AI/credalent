@@ -7,12 +7,13 @@
 // Move up, Move down and Remove are icon buttons, their words in a tooltip and the name (AIV-P1-319).
 import { useTranslations } from '@credalent/i18n/react';
 import { ROUND_FORMATS, ROUND_NAME_MAX, type RoundFormat } from '@credalent/interviews';
-import { Button, Card, Checkbox, IconButton, Input, Label, RadioGroup, Select } from '@credalent/ui';
+import { Button, Card, Checkbox, FormFooter, IconButton, Input, Label, RadioGroup, Select } from '@credalent/ui';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { fixed, roundControlId, testsOf, type RoundPlanView, type Tests } from '../domain/roundPlan.ts';
 
 export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
   const t = useTranslations('roundPlan');
+  const tForm = useTranslations('forms');
   const choosable = view.competencies !== null && view.competencies.length > 0;
   // The default's page title is the H1, so its rounds sit one level down; a job's plan has its own H2 above them.
   const RoundHeading = view.jobId === null ? 'h2' : 'h3';
@@ -136,13 +137,19 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             <Button id={roundControlId('add')} disabled={!view.canAdd} onClick={view.onAdd}>
               {t('add')}
             </Button>
-            <Button
-              variant={view.jobId === null ? 'primary' : 'secondary'}
-              disabled={view.saving}
-              onClick={view.onSave}
-            >
-              {t('save')}
-            </Button>
+            {/* The workspace's rounds are their page's one form: Save is in the page's bottom bar (AIV-P1-761). A
+                job's rounds are one section of its Interviews tab, so their Save stays with them. */}
+            {view.jobId === null ? (
+              <FormFooter>
+                <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
+                  {tForm('save')}
+                </Button>
+              </FormFooter>
+            ) : (
+              <Button disabled={view.saving} onClick={view.onSave}>
+                {tForm('save')}
+              </Button>
+            )}
             {/* Stays mounted so the change of its text is announced. */}
             <output className="text-meta text-text-2">
               {view.saving ? t('saving') : view.outcome ? t(`outcomes.${view.outcome}`) : ''}

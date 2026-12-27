@@ -23,7 +23,7 @@ test("an Owner enters a month's costs and bank balance, and the page and the aud
   await dialog.getByRole('textbox', { name: 'Bank balance' }).fill('1240000');
   await dialog.getByRole('textbox', { name: 'Reason for this change' }).fill('First month of real figures');
   await dialog.getByRole('button', { name: 'Review changes' }).click();
-  await dialog.getByRole('button', { name: 'Save month' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   await expect(page.getByText('1.24 M')).toBeVisible();

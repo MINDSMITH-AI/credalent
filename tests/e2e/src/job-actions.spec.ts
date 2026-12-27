@@ -114,7 +114,7 @@ test('Scenario: Editing the title and location from the job header shows on Jobs
   await expect(title).toHaveValue('Platform Reliability Engineer');
   await title.fill('Platform Reliability Engineer, Applied ML');
   await dialog.getByRole('textbox', { name: 'Location (optional)' }).fill('Dubai, hybrid');
-  await dialog.getByRole('button', { name: 'Save details' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Platform Reliability Engineer, Applied ML' }),

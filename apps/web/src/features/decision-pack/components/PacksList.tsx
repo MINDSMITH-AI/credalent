@@ -99,6 +99,7 @@ export function PacksList({
     );
   return (
     <DataTable
+      fill
       caption={t('caption')}
       columns={columns}
       rows={view.status === 'ready' ? view.rows : []}

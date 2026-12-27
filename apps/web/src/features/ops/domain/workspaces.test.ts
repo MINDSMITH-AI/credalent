@@ -18,17 +18,17 @@ describe('workspaceSearchSchema', () => {
   });
 });
 
-describe('paging: 50 per page', () => {
-  it('page 1 starts at 0 and page 3 at 100, 50 each', () => {
-    expect(toDirectorySearch({ query: 'gulf', page: 1 })).toEqual({ query: 'gulf', offset: 0, limit: 50 });
-    expect(toDirectorySearch({ query: '', page: 3 })).toEqual({ query: '', offset: 100, limit: 50 });
+describe('paging: 10 per page (AIV-P1-760)', () => {
+  it('page 1 starts at 0 and page 3 at 20, 10 each', () => {
+    expect(toDirectorySearch({ query: 'gulf', page: 1 })).toEqual({ query: 'gulf', offset: 0, limit: 10 });
+    expect(toDirectorySearch({ query: '', page: 3 })).toEqual({ query: '', offset: 20, limit: 10 });
   });
 
   it.each([
     [0, 1],
-    [50, 1],
-    [51, 2],
-    [120, 3],
+    [10, 1],
+    [11, 2],
+    [23, 3],
   ])('%i workspaces make %i pages', (total, pages) => {
     expect(pageCount(total)).toBe(pages);
   });
@@ -51,7 +51,7 @@ describe('the console home links: ?status= and ?sort=ai (AIV-P2-051)', () => {
     expect(toDirectorySearch({ query: '', page: 1, status: 'suspended' })).toEqual({
       query: '',
       offset: 0,
-      limit: 50,
+      limit: 10,
       status: 'suspended',
     });
   });

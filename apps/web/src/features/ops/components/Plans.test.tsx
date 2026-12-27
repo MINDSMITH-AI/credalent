@@ -401,7 +401,7 @@ describe('Create a plan', () => {
     expect(screen.getByText('a month, VAT included')).toBeTruthy();
     expect(screen.getByText(/Nobody can buy a draft until you put it on sale/)).toBeTruthy();
     expect(onSave).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledOnce();
   });
 
@@ -465,13 +465,13 @@ describe('editing a draft (AIV-P5-077)', () => {
     const onSave = vi.fn(async () => {});
     show(<Form {...view({ editing, step: 'preview', preview: graduates, changes: ['Live jobs: 5 → 8'], onSave })} />);
     expect(screen.getByText('Live jobs: 5 → 8')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalledOnce();
   });
 
   it('cannot save when nothing changed', () => {
     show(<Form {...view({ editing, step: 'preview', preview: graduates, changes: [] })} />);
     expect(screen.getByText('Nothing has changed.')).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Save changes' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

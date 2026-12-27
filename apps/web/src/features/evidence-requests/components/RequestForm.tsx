@@ -34,6 +34,7 @@ import type { RequestItemView } from '../domain/request.ts';
 /** One claim or ask, with its wording as the upload page will show it, and "Edit wording". */
 export function ItemWording({ n, item, wording }: { n: number; item: RequestItemView; wording: WordingView }) {
   const t = useTranslations('evidenceRequests.form.items');
+  const tForm = useTranslations('forms');
   const asks = useTranslations('evidenceRequests.asksFor');
   const id = useId();
   const text = item.kind === 'claim' && !item.worded ? t('quoted', { text: item.text }) : item.text;
@@ -85,8 +86,13 @@ export function ItemWording({ n, item, wording }: { n: number; item: RequestItem
         onChange={(event) => wording.onChange(event.target.value)}
       />
       <span className="flex flex-wrap gap-2">
-        <Button size="compact" aria-busy={wording.status === 'saving' || undefined} onClick={wording.onSave}>
-          {t('save')}
+        <Button
+          aria-label={t('save')}
+          size="compact"
+          aria-busy={wording.status === 'saving' || undefined}
+          onClick={wording.onSave}
+        >
+          {tForm('save')}
         </Button>
         <Button size="compact" variant="ghost" onClick={wording.onCancel}>
           {t('cancel')}
@@ -205,6 +211,7 @@ export function QuestionEditor({ editor }: { editor: QuestionEditorView }) {
 /** One question being written: its type, wording and, by type, its options or the work sample's task. */
 function QuestionForm({ editor }: { editor: QuestionEditorView }) {
   const t = useTranslations('evidenceRequests.form.questions');
+  const tForm = useTranslations('forms');
   const { form, competencies } = editor;
   const { register, errors, type } = form;
   const work = type === 'work_sample';
@@ -298,8 +305,8 @@ function QuestionForm({ editor }: { editor: QuestionEditorView }) {
       )}
       <Checkbox label={t('required')} {...register('required')} />
       <div className="flex flex-wrap gap-2">
-        <Button aria-busy={editor.status === 'saving' || undefined} onClick={form.onSubmit}>
-          {t('save')}
+        <Button aria-label={t('save')} aria-busy={editor.status === 'saving' || undefined} onClick={form.onSubmit}>
+          {tForm('save')}
         </Button>
         <Button variant="ghost" onClick={form.onCancel}>
           {t('cancel')}

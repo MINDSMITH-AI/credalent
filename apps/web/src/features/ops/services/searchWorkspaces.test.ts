@@ -17,18 +17,18 @@ beforeEach(() => {
 });
 
 describe('searchWorkspaces (server action)', () => {
-  it('Scenario: Searching by name: reads the page the trimmed search asks for, 50 per page', async () => {
+  it('Scenario: Searching by name: reads the page the trimmed search asks for, 10 per page', async () => {
     expect(await searchWorkspaces({ query: ' gulf ', page: 2 })).toEqual({
       search: { query: 'gulf', page: 2 },
       total: 0,
       rows: [],
     });
-    expect(listWorkspaceFacts).toHaveBeenCalledWith({ query: 'gulf', offset: 50, limit: 50 }, undefined);
+    expect(listWorkspaceFacts).toHaveBeenCalledWith({ query: 'gulf', offset: 10, limit: 10 }, undefined);
   });
 
   it('AIV-P2-051: keeps the status filter and the AI sort from the console home link', async () => {
     await searchWorkspaces({ query: '', page: 1, status: 'active', sort: 'ai' });
-    expect(listWorkspaceFacts).toHaveBeenCalledWith({ query: '', offset: 0, limit: 50, status: 'active' }, 'ai');
+    expect(listWorkspaceFacts).toHaveBeenCalledWith({ query: '', offset: 0, limit: 10, status: 'active' }, 'ai');
   });
 
   it('refuses input outside the schema and reads nothing', async () => {

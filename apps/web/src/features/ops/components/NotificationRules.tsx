@@ -106,6 +106,7 @@ export function NotificationRules({ rules, mayChange, actions }: Props) {
   const t = useTranslations('ops.messages.rules');
   const tm = useTranslations('ops.messages');
   const tc = useTranslations('tableCards');
+  const tForm = useTranslations('forms');
   const byKey = new Map<string, Row>(rules.map((r) => [r.key, { ...r, actions, mayChange }]));
   const columns: DataTableColumn<Row>[] = cells.map((cell) => ({ ...cell, header: t(`columns.${cell.id}`) }));
   const editing = actions.editing;
@@ -184,7 +185,7 @@ export function NotificationRules({ rules, mayChange, actions }: Props) {
                 <Button variant="secondary">{tm('cancel')}</Button>
               </DialogClose>
               <Button type="submit" variant="primary" disabled={actions.busy}>
-                {t('save')}
+                {tForm('save')}
               </Button>
             </DialogFooter>
           </form>

@@ -33,6 +33,7 @@ export function ApplyLinkPopover({
 }) {
   const t = useTranslations('jobHeader.applyLink');
   const tDays = useTranslations('applicationDates');
+  const tForm = useTranslations('forms');
   const ids = useId();
   const daysError = `${ids}-days`;
   return (
@@ -84,7 +85,7 @@ export function ApplyLinkPopover({
               disabled={view.savingDays}
               onClick={() => void view.onSaveDays()}
             >
-              {view.savingDays ? t('savingDays') : t('saveDays')}
+              {view.savingDays ? t('savingDays') : tForm('save')}
             </Button>
           </div>
           <div className="flex flex-col gap-1">

@@ -580,11 +580,11 @@ describe('Scenario: The recruiter can correct a name (AIV-P1-165 §8)', () => {
       'required',
       true,
     );
-    expect(dialog.getByRole('button', { name: 'Save name' })).toHaveProperty('disabled', true);
+    expect(dialog.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
     cleanup();
     const filled = rename({ open: true, name: 'Maria Santos', reason: 'Typo in read name', valid: true });
     show(ready(scored), false, undefined, { rename: filled });
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(filled.onSave).toHaveBeenCalledOnce();
   });
 

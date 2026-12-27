@@ -44,7 +44,7 @@ const ready = (rows: WorkspaceRow[], searched = '', onPage = () => {}, page = 1,
     searched,
     filter: {},
     page,
-    pageCount: Math.max(1, Math.ceil(total / 50)),
+    pageCount: Math.max(1, Math.ceil(total / 10)),
     onPage,
   }) as const;
 
@@ -76,9 +76,9 @@ describe('Scenario: Listing workspaces', () => {
     );
   });
 
-  it('pages 50 at a time: "Page 1 of 2", Previous disabled, Next asks for page 2', async () => {
+  it('pages 10 at a time: "Page 1 of 2", Previous disabled, Next asks for page 2', async () => {
     const onPage = vi.fn();
-    list(ready([row('Demo Hiring Co')], '', onPage, 1, 51));
+    list(ready([row('Demo Hiring Co')], '', onPage, 1, 11));
     expect(screen.getByText('Page 1 of 2')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));

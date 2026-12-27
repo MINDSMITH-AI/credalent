@@ -3,12 +3,13 @@
 import { useTranslations } from '@credalent/i18n/react';
 import {
   Breadcrumb,
-  buttonClassName,
   Button,
+  buttonClassName,
   Card,
   Checkbox,
   Chip,
   FieldError,
+  FormFooter,
   Input,
   PageHeader,
   SegmentedControl,
@@ -91,6 +92,7 @@ const seeIt = (chunks: ReactNode) => (
  */
 export function PlanForm(view: PlanFormView) {
   const t = useTranslations('ops.plans');
+  const tForm = useTranslations('forms');
   const { text } = view;
   const base = useId();
   const { values, errors } = view;
@@ -413,19 +415,20 @@ export function PlanForm(view: PlanFormView) {
                 <FieldError id="plan-failure">{t(`form.errors.${view.failure}`)}</FieldError>
               </div>
             )}
-            <div className="flex flex-wrap gap-2">
+            {/* The page's bottom bar (AIV-P1-761): back to the form, then the one primary, Save. */}
+            <FormFooter>
+              <Button type="button" variant="ghost" onClick={view.onBack}>
+                {t('new.back')}
+              </Button>
               <Button
                 type="button"
                 variant="primary"
                 disabled={view.saving || view.changes?.length === 0}
                 onClick={() => void view.onSave()}
               >
-                {view.saving ? t('new.saving') : t(editing ? 'edit.save' : 'new.save')}
+                {view.saving ? t('new.saving') : tForm('save')}
               </Button>
-              <Button type="button" variant="ghost" onClick={view.onBack}>
-                {t('new.back')}
-              </Button>
-            </div>
+            </FormFooter>
           </section>
         ) : (
           <div className="flex flex-wrap gap-2">

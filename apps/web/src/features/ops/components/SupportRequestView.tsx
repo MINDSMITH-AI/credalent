@@ -231,6 +231,7 @@ function Composer({
 }) {
   const t = useTranslations('ops.support.request');
   const ts = useTranslations('ops.support');
+  const tForm = useTranslations('forms');
   const note = reply.mode === 'note';
   return (
     <>
@@ -294,7 +295,7 @@ function Composer({
         <div className="flex flex-wrap gap-2">
           {note ? (
             <Button variant="primary" disabled={reply.pending} onClick={reply.onNote}>
-              {t('saveNote')}
+              {tForm('save')}
             </Button>
           ) : (
             <>

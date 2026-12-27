@@ -41,7 +41,7 @@ async function addJob(page: Page, title: string, email = 'tariq@example.com', wi
   if (withOwner) await choose(page.getByLabel('Hiring owner'), { index: 1 });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByText('Weights total 100%')).toBeVisible();
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
 }
 
@@ -159,7 +159,7 @@ test('Scenarios: edit as version 3, send for approval, resume, concurrent edit',
   await weight(page, 'Product judgement').fill('10');
   await weight(page, 'Cost and reliability').fill('20');
   await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
   await expect(history(page).first()).toHaveText(`Version 3, draft · ${NOTE}`);
 
@@ -194,11 +194,11 @@ test('Scenarios: edit as version 3, send for approval, resume, concurrent edit',
   await edit(other);
   await weight(page, 'Retrieval and evaluation').fill('15');
   await weight(page, 'LLM systems in production').fill('30');
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
   await weight(other, 'Python service engineering').fill('20');
   await weight(other, 'LLM systems in production').fill('20');
-  await other.getByRole('button', { name: 'Save draft' }).click();
+  await other.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(other.getByRole('alert').filter({ hasText: 'changed since' })).toHaveText(
     'This scoring guide changed since you opened it. Reload to see the latest.',
   );
@@ -230,7 +230,7 @@ test('Scenario: Skill requirements are added, weighted and pinned on approval', 
   await vector.getByLabel('Skill weight (optional)').fill('60');
   await page.getByRole('group', { name: 'Prompt design' }).getByLabel('Skill weight (optional)').fill('40');
   await expect(page.getByText('Weights total 100%', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Save draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Draft saved.' })).toBeVisible();
   // Leaving edit mode brings the approval back: one primary button per view.
   await page.getByRole('button', { name: 'Cancel' }).click();

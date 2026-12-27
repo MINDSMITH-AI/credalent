@@ -54,7 +54,7 @@ describe('An override of a platform competency', () => {
     for (const level of ['Foundation (1 of 5)', 'Expert (5 of 5)']) expect(screen.getByLabelText(level)).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Negative indicator 1' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add a negative indicator' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save override' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 
   it('puts the server’s refusal of removed negative indicators first in the footer bar', () => {
@@ -66,7 +66,7 @@ describe('An override of a platform competency', () => {
     const onSubmit = vi.fn(async () => undefined);
     show({}, view({ dirty: true, onSubmit }));
     expect(screen.getByRole('status').textContent).toBe('Unsaved changes');
-    await userEvent.click(screen.getByRole('button', { name: 'Save override' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 });
@@ -83,7 +83,7 @@ describe('A new private skill', () => {
     expect(screen.getByText('Write a name.')).toBeTruthy();
     expect(screen.getByText('Describe all five levels.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Add an alias' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Save definition' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 
   it('a saved private skill has its key and category fixed', () => {
