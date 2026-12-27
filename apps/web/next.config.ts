@@ -82,7 +82,8 @@ export const headerRules = (phase: string) => [
   })),
   // The connector's consent and the sign-in behind it may open as ChatGPT's or Claude's popup, which needs its opener.
   // shortcut: exempt until each client's flow is tried with `same-origin` on dev.
-  ...['/oauth/:path*', '/sign-in', '/signup/:path*', '/api/auth/:path*'].map((source) => ({
+  // `/dev/mcp-widgets` is the development-only harness, whose test opens another origin's window that writes to it.
+  ...['/oauth/:path*', '/sign-in', '/signup/:path*', '/api/auth/:path*', '/dev/mcp-widgets'].map((source) => ({
     source,
     headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }],
   })),

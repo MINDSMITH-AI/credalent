@@ -54,6 +54,7 @@ describe('Scenario: Every page is served with security headers (AIV-P1-092, AIV-
       '/sign-in Cross-Origin-Opener-Policy=unsafe-none',
       '/signup/:path* Cross-Origin-Opener-Policy=unsafe-none',
       '/api/auth/:path* Cross-Origin-Opener-Policy=unsafe-none',
+      '/dev/mcp-widgets Cross-Origin-Opener-Policy=unsafe-none',
     ]);
   });
 
