@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { reasonReady, type StatusChangeView, type WorkspaceRow } from '../domain/workspaces.ts';
+import { reasonReady, shortId, type StatusChangeView, type WorkspaceRow } from '../domain/workspaces.ts';
 import { StatusChange } from './StatusChange.tsx';
 import { WorkspaceDetail } from './WorkspaceDetail.tsx';
 
@@ -154,6 +154,9 @@ describe('Scenario: A suspension is applied and audited', () => {
         />
       </IntlProvider>,
     );
+    // AIV-P1-765: the Workspaces list's short id, as text on the page.
+    const id = screen.getAllByRole('term').find((t) => t.textContent === 'ID')?.nextElementSibling;
+    expect(id?.textContent).toBe(shortId(workspace.id));
     const status = screen.getAllByRole('term').find((t) => t.textContent === 'Status')?.nextElementSibling;
     expect(status?.textContent).toBe('Suspended');
     expect(status?.querySelector('svg')).toBeTruthy();

@@ -101,7 +101,8 @@ describe('Scenario: The list shows the master', () => {
   it('shows the tiles with their basis, counting the workspace plans by name', () => {
     show(master({ add: <button type="button">Add a feature</button> }));
     expect(screen.getByRole('heading', { level: 1, name: 'Feature master' })).toBeTruthy();
-    expect(screen.getByText('Add a feature')).toBeTruthy();
+    // AIV-P1-765: in the bottom bar.
+    expect(screen.getByText('Add a feature').closest('[data-page-bar]')).toBeTruthy();
     expect(screen.getByText('In 4 groups')).toBeTruthy();
     expect(screen.getByText('Arabic interview guides', { selector: 'p > span' })).toBeTruthy();
     expect(screen.getByText('Plans use them').parentElement?.textContent).toContain('2');

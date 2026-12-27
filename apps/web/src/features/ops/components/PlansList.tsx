@@ -5,6 +5,7 @@ import {
   Chip,
   DataTable,
   FilterTabs,
+  FormFooter,
   NotAvailable,
   PageHeader,
   StatusBadge,
@@ -110,6 +111,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The intake features' rows of the comparison table (AIV-P2-176) are on no artboard; they are drawn like the others.
  * - The default plan's chip and "Make default" / "Remove default" on a workspace plan on sale (AIV-P5-042) are on no
  *   artboard: ADR-023 point 9 needs an operator to mark the plan.
+ * - "Create plan" is in the page's bottom bar, not beside the title (DESIGN.md "List pages", AIV-P1-765).
  * A private plan reads "Private" whether or not it is on sale, as the artboard lists Enterprise.
  */
 export function PlansList({
@@ -137,7 +139,7 @@ export function PlansList({
   const count = (a: PlanAudience) => rows.filter((row) => row.audience === a).length;
   return (
     <>
-      <PageHeader title={t('title')} actions={create} />
+      <PageHeader title={t('title')} />
       <div className="flex flex-col gap-4">
         <SuccessBanner>{notice}</SuccessBanner>
         <FilterTabs
@@ -169,6 +171,7 @@ export function PlansList({
         </section>
         {audience === 'workspace' && <PlanMatrix plans={shown} features={features} />}
       </div>
+      {create && <FormFooter>{create}</FormFooter>}
     </>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { CheckIcon, DataTable, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
+import { CheckIcon, DataTable, FormFooter, PageHeader, Kpi, type DataTableColumn } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { featureTiles, type Feature } from '../domain/featureMaster.ts';
 import { featureCell, type FeatureCell, type Plan } from '../domain/plans.ts';
@@ -139,6 +139,7 @@ const featureColumns = (
  * - The legend's marks are named for screen readers; the artboard names them only in `title`.
  * - The "Intake" group and its three rows (AIV-P2-176) are on no artboard; they are drawn like the other groups.
  * - No Credalent assistant panel (AIV-P5-064) and no console sidebar group (AIV-P5-053).
+ * - "Add a feature" is in the page's bottom bar, not beside the title (DESIGN.md "List pages", AIV-P1-765).
  * The artboard's "+1" after two route pills is kept: a third route or more shows as "+N", and the routes are named for
  * screen readers.
  */
@@ -161,7 +162,7 @@ export function FeatureMaster({
   const basis = { basis: 'observed', basisLabel: t('basis'), notAvailableLabel: t('notAvailable') } as const;
   return (
     <>
-      <PageHeader title={t('title')} actions={add} />
+      <PageHeader title={t('title')} />
       <div className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <Kpi
@@ -219,6 +220,7 @@ export function FeatureMaster({
           />
         </section>
       </div>
+      {add && <FormFooter>{add}</FormFooter>}
     </>
   );
 }
