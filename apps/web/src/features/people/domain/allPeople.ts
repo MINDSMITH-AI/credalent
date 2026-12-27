@@ -67,7 +67,18 @@ function apart(job: Job, jobs: Job[]): Place['apart'] {
     : { createdAt: job.createdAt };
 }
 
-/** The page's people, in the order given (newest first), each with their applications as places. */
+/**
+ * "Was archived on …" as a recruiter in a group reads it (AIV-P2-219): only an archive that began after the first
+ * application they see. An earlier one would say the person was known before she added them.
+ */
+export const archiveNoteSince = (wasArchivedAt: Date | null | undefined, firstSeen: Date | undefined): Date | null =>
+  wasArchivedAt && firstSeen && wasArchivedAt >= firstSeen ? wasArchivedAt : null;
+
+/**
+ * The page's people, in the order given (newest first), each with their applications as places. `ownJobsOnly` is set
+ * for a recruiter in a group, whose `applications` are those on the jobs they see: "First arrived" is then the first
+ * of those, never the day another group first held the person (ADR-029 point 11, "nothing says the person was known").
+ */
 export function toAllPeopleRows(
   people: {
     id: string;
@@ -78,6 +89,7 @@ export function toAllPeopleRows(
   }[],
   applications: { personId: string; jobId: string; stage: Stage; receivedAt: Date }[],
   jobs: Job[],
+  ownJobsOnly = false,
 ): AllPeopleRow[] {
   const byId = new Map(jobs.map((job) => [job.id, job]));
   return people.map(({ id, name, createdAt, archived = null, wasArchivedAt = null }) => {
@@ -87,8 +99,8 @@ export function toAllPeopleRows(
       personId: id,
       name,
       archived,
-      wasArchivedAt,
-      firstArrived: createdAt,
+      wasArchivedAt: ownJobsOnly ? archiveNoteSince(wasArchivedAt, own.at(-1)?.receivedAt) : wasArchivedAt,
+      firstArrived: (ownJobsOnly && own.at(-1)?.receivedAt) || createdAt,
       latestArrival: own[0]?.receivedAt ?? null,
       liveJobs: liveJobCounts(own)[id] ?? 0,
       places: own.map(({ jobId, stage }) => {

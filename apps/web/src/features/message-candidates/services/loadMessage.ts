@@ -71,7 +71,12 @@ export const loadMessage = (jobId: string, query: Query): Promise<MessagePage | 
       }
       return rows;
     };
-    const selection = chosen ? await Promise.all(chosen.map((a) => recipient(a, null))) : null;
+    // One at a time: a person read lifts the group's scope for its own read and must not interleave with another.
+    let selection: Recipient[] | null = null;
+    if (chosen) {
+      selection = [];
+      for (const a of chosen) selection.push(await recipient(a, null));
+    }
     const decisions = decided && {
       packId: decided.id,
       recordedBy: await recorderOf(recording(decided.decisions)?.decidedBy),

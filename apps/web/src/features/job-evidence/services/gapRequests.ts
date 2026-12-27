@@ -10,6 +10,7 @@ import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads } from '@/server/jobs';
+import { jobWorkedOn } from '@/server/reachJob';
 import { workspaceAction } from '@/server/workspace';
 import { draftInput, gapPeople, type DraftInput, type DraftOutcome, type GapPreview } from '../domain/gaps.ts';
 
@@ -52,7 +53,7 @@ const preview = workspaceAction(
       }),
     };
   },
-  { input: z.object({ jobId: z.uuid() }) },
+  { input: z.object({ jobId: z.uuid() }), resource: jobWorkedOn },
 );
 
 /**
@@ -82,7 +83,7 @@ const draft = workspaceAction(
       skipped: skipped.map(({ candidateId, reason }) => ({ name: names.get(candidateId) ?? null, reason })),
     };
   },
-  { input: draftInput },
+  { input: draftInput, resource: jobWorkedOn },
 );
 
 /**

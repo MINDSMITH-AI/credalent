@@ -40,3 +40,17 @@ export async function jobOfPeople(
   if (!job) throw new ForbiddenError();
   return { jobId: job.id, clientId: job.clientId };
 }
+
+/**
+ * The job a server action on `jobId`'s candidates names to the policy: as `jobAddedTo`, but a job a recruiter in a
+ * group cannot see is 403, for an action with no "not found" answer of its own.
+ */
+export async function jobWorkedOn(
+  ctx: WorkspaceContext,
+  { jobId }: { jobId: string },
+): Promise<JobResource | undefined> {
+  if (!ctx.reach) return undefined;
+  const job = await getJobs().getJob(ctx, jobId);
+  if (!job) throw new ForbiddenError();
+  return { jobId: job.id, clientId: job.clientId };
+}
