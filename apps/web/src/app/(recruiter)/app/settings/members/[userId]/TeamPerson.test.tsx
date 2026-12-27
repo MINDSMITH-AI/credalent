@@ -95,6 +95,18 @@ const choose = async (label: string, option: string) => {
   await userEvent.click(screen.getByRole('option', { name: option }));
 };
 
+/**
+ * Buttons and links named by an aria-label that leaves out the words they show (WCAG 2.5.3): axe's
+ * `label-content-name-mismatch` fails them in the browser suite, and finds nothing in jsdom.
+ */
+const misnamed = (inside: HTMLElement) =>
+  [...inside.querySelectorAll('button, a')].filter(
+    (control) =>
+      control.hasAttribute('aria-label') &&
+      control.getAttribute('role') !== 'combobox' &&
+      !control.getAttribute('aria-label')?.includes(control.textContent ?? ''),
+  );
+
 describe('the page', () => {
   it('names the person, their email, since when, and their state with its icon; no axe violation', async () => {
     const { container } = show(
@@ -117,6 +129,7 @@ describe('the page', () => {
       'Sent an evidence requestYesterday 09:12 Gulf time',
     );
     expect(screen.getByText('Scheduled an interview').closest('li')?.textContent).toContain('23 December 2026');
+    expect(misnamed(container)).toEqual([]);
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
@@ -248,6 +261,7 @@ describe('Scenario: Hand over and remove', () => {
     expect(confirm.disabled).toBe(true);
     await choose('Give 4 open evidence requests to', 'Yara R');
     expect(confirm.disabled).toBe(false);
+    expect(misnamed(preview)).toEqual([]);
     expect((await axe.run(preview, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
     await userEvent.click(confirm);
     expect(actions.remove).toHaveBeenCalledWith({
