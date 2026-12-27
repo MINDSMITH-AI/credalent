@@ -39,5 +39,5 @@ export type NewWorkspaceView = {
   /** Resolves to `false` while there is more to do (the card stays open). */
   onConfirm: () => Promise<boolean | void>;
   /** The workspace just created; `link` is set where the invitation email is not sent. Null before. */
-  done: { name: string; link: string | null } | null;
+  done: { name: string; link: string | null; emailed: boolean } | null;
 };

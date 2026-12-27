@@ -39,7 +39,7 @@ afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
   actions.preview.mockResolvedValue({ taken: false });
-  actions.create.mockResolvedValue({ ok: true, link: null });
+  actions.create.mockResolvedValue({ ok: true, link: null, emailed: true });
 });
 
 describe('Feature: Create a workspace from the console', () => {
@@ -63,19 +63,36 @@ describe('Feature: Create a workspace from the console', () => {
   it('"Back to edit" keeps what was typed and creates nothing', async () => {
     const user = await open();
     await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
-    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
     await user.click(await screen.findByRole('button', { name: 'Back to edit' }));
     expect(screen.getByLabelText('Workspace name')).toHaveProperty('value', 'Trial Agency (example)');
     expect(actions.create).not.toHaveBeenCalled();
   });
 
   it('shows the invitation link once where email is off', async () => {
-    actions.create.mockResolvedValue({ ok: true, link: 'https://app.credalent.example/invite?token=synthetic' });
+    actions.create.mockResolvedValue({
+      ok: true,
+      link: 'https://app.credalent.example/invite?token=synthetic',
+      emailed: false,
+    });
     const user = await open();
     await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     await user.click(await screen.findByRole('button', { name: 'Create workspace' }));
     expect(await screen.findByText('https://app.credalent.example/invite?token=synthetic')).toBeTruthy();
+  });
+
+  it('a preview or a create that fails says so, and can be tried again', async () => {
+    actions.preview.mockRejectedValueOnce(new Error('network'));
+    actions.create.mockRejectedValueOnce(new Error('network'));
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Nothing was created.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Create workspace' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Nothing was created.');
+    expect(screen.getByRole('button', { name: 'Create workspace' })).toBeTruthy();
   });
 
   it.each([

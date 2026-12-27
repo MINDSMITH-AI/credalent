@@ -84,6 +84,8 @@ export type WorkspaceSummary = {
   activeMembers: number;
   trialEndsOn: string | null;
   trialSeats?: number | null;
+  /** With `trialSeats`: the members who use a place (ADR-029 point 12). */
+  placeMembers?: number;
   /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
   trialExtendedDays: number;
   /** Shown on the console only (AIV-P5-057): nothing is refused because of it. Always false while the pilot runs. */

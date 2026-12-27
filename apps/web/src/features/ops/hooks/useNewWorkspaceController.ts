@@ -55,7 +55,7 @@ export function useNewWorkspaceController(): NewWorkspaceView {
         setErrors({ name: result.error });
         return false;
       }
-      setDone({ name: fields.name.trim(), link: result.link });
+      setDone({ name: fields.name.trim(), link: result.link, emailed: result.emailed });
       setOpen(false);
     },
     done,

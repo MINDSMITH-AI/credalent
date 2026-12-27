@@ -42,7 +42,11 @@ export function operatorCreateUseCases<Tx>({ inWorkspace, nameTaken, newId, now 
       if (await exists(id)) return null;
       // shortcut: two operators creating the same name at the same moment both pass; add a unique index when
       // self sign-up also refuses a taken name.
-      if (await nameTaken(name)) throw new WorkspaceError('name_taken');
+      if (await nameTaken(name)) {
+        // The name may be this request's own, committed since the check above.
+        if (await exists(id)) return null;
+        throw new WorkspaceError('name_taken');
+      }
       try {
         return await inWorkspace(id, async (store, tx) => {
           await store.insertWorkspace({

@@ -3013,7 +3013,7 @@
           "done": "Trial extended."
         }
       },
-      "onTrial": "{count, number} on trial",
+      "onTrial": "{count, number} on trial.",
       "trialLeft": "{days, plural, =0 {Trial, last day} one {Trial, # day left} other {Trial, # days left}}",
       "membersOf": "{count, number} of {seats, number}",
       "create": {
@@ -3041,8 +3041,10 @@
           "name_required": "Enter the workspace name.",
           "name_taken": "A workspace with this name already exists.",
           "adminEmail": "Enter the admin’s email address."
-        }
-      }
+        },
+        "doneNoLink": "{name} is created. Email is off here and the invitation link was already given."
+      },
+      "intro": "Each workspace is a separate company or agency, and their data never mixes."
     },
     "catalogue": {
       "title": "Master data",

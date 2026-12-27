@@ -458,18 +458,18 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return { invitation, token };
     },
 
-    /**
-     * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the owner, admins and recruiters on the team,
-     * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
-     * nothing: the caller has authorised the invitation it is about to make.
-     */
+    /** The places of the running trial an operator started (AIV-P5-056); null otherwise. Authorises nothing. */
     async trialSeatLimit(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number | null> {
       const found = await storeFor(ctx.tx).findWorkspace(ctx.workspaceId);
       if (!found?.trialSeats || !found.trialEndsOn || trialEnded(found.trialEndsOn, now())) return null;
       return found.trialSeats;
     },
 
-    /** The places taken, against the members limit. */
+    /**
+     * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the owner, admins and recruiters on the team,
+     * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
+     * nothing: the caller has authorised the invitation it is about to make.
+     */
     async seatsUsed(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number> {
       const store = storeFor(ctx.tx);
       const at = now();

@@ -20,7 +20,12 @@ export function NewWorkspace(view: NewWorkspaceView) {
     <div className="flex flex-col items-start gap-3">
       <PreviewConfirmCard
         title={t('title')}
-        trigger={<Button variant="primary">{t('open')}</Button>}
+        trigger={
+          <Button variant="primary">
+            <PlusIcon />
+            {t('open')}
+          </Button>
+        }
         open={view.open}
         onOpenChange={view.onOpenChange}
         closeLabel={t('close')}
@@ -37,14 +42,7 @@ export function NewWorkspace(view: NewWorkspaceView) {
             {t('summary', { name: view.name.trim(), days: TRIAL_LENGTH_DAYS, seats: TRIAL_SEATS })}
           </p>
         ) : (
-          <form
-            noValidate
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void view.onConfirm();
-            }}
-          >
+          <div className="flex flex-col gap-4">
             <FieldRow id={`${prefix}-name`} label={t('name')} error={errors.name && t(`errors.name_${errors.name}`)}>
               {(describedBy) => (
                 <Input
@@ -88,15 +86,13 @@ export function NewWorkspace(view: NewWorkspaceView) {
               <dt className="text-text-2">{t('dataIn')}</dt>
               <dd>{t('uae')}</dd>
             </dl>
-            {/* Enter submits a form only when it holds a submit control; the dialog's button is outside it. */}
-            <button type="submit" className="sr-only" tabIndex={-1} aria-hidden="true" />
-          </form>
+          </div>
         )}
       </PreviewConfirmCard>
       <SuccessBanner>
         {view.done && (
           <>
-            {t(view.done.link ? 'doneLink' : 'done', { name: view.done.name })}
+            {t(view.done.link ? 'doneLink' : view.done.emailed ? 'done' : 'doneNoLink', { name: view.done.name })}
             {view.done.link && <span className="block wrap-anywhere">{view.done.link}</span>}
           </>
         )}
@@ -104,3 +100,9 @@ export function NewWorkspace(view: NewWorkspaceView) {
     </div>
   );
 }
+
+const PlusIcon = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);

@@ -14,13 +14,13 @@ export async function previewNewWorkspace(request: NewWorkspaceRequest): Promise
 /** Creates the workspace on trial and invites its admin. Operators only; anyone else gets a 403 and nothing is made. */
 export async function createNewWorkspace(
   request: NewWorkspaceRequest,
-): Promise<{ ok: true; link: string | null } | { ok: false; error: 'taken' }> {
+): Promise<{ ok: true; link: string | null; emailed: boolean } | { ok: false; error: 'taken' }> {
   await platformOperator('workspaces.set_up');
   const input = newWorkspaceSchema.parse(request);
   try {
-    const { link } = await createWorkspaceForCustomer(input);
+    const created = await createWorkspaceForCustomer(input);
     revalidatePath('/ops/workspaces');
-    return { ok: true, link };
+    return { ok: true, ...created };
   } catch (error) {
     if (error instanceof WorkspaceError && error.code === 'name_taken') return { ok: false, error: 'taken' };
     throw error;

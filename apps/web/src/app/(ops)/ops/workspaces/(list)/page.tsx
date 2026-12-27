@@ -21,11 +21,14 @@ export default async function WorkspacesPage({ searchParams }: PageProps<'/ops/w
   const filter = urlSearch(await searchParams);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const initial = await searchWorkspaces({ query: '', page: 1, ...filter });
+  const onTrial = await countOnTrial();
   return (
     <>
       <PageHeader
         title={t('ops.workspaces.title')}
-        description={t('ops.workspaces.onTrial', { count: await countOnTrial() })}
+        description={[onTrial !== null && t('ops.workspaces.onTrial', { count: onTrial }), t('ops.workspaces.intro')]
+          .filter(Boolean)
+          .join(' ')}
         actions={operatorMay(role, 'workspaces.set_up') && <NewWorkspaceClient />}
       />
       {/* Keyed on the URL filter, as a soft navigation between ?status= / ?sort= keeps the page mounted, and on the

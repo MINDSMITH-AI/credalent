@@ -273,7 +273,7 @@ const opsReads = () =>
 type WorkspaceFacts = WorkspaceSummary & {
   jobs: number;
   ai: AiTokenUse | null;
-  trial?: { daysLeft: number; seats: number | null } | null;
+  trial?: { daysLeft: number; seats: number | null; used: number } | null;
 };
 
 // The UTC day on the server's clock, the same day the AI client charges (packages/ai client.ts).
@@ -293,9 +293,13 @@ const withFacts = async (summary: WorkspaceSummary, aiDays: number): Promise<Wor
         return null;
       }),
   ]);
-  const running = summary.status === 'active' && summary.trialEndsOn && trialDaysLeft(summary.trialEndsOn, clock());
+  // The pilot shows no plan or trial (ADR-023 point 1).
+  const running =
+    !pilotMode() && summary.status === 'active' && summary.trialEndsOn && trialDaysLeft(summary.trialEndsOn, clock());
   const trial =
-    typeof running === 'number' && running >= 0 ? { daysLeft: running, seats: summary.trialSeats ?? null } : null;
+    typeof running === 'number' && running >= 0
+      ? { daysLeft: running, seats: summary.trialSeats ?? null, used: summary.placeMembers ?? 0 }
+      : null;
   return { ...summary, jobs, ai, trial };
 };
 
@@ -323,11 +327,11 @@ export async function listWorkspaceFacts(
 }
 
 /** How many active workspaces are on a running trial, for the list's header (AIV-P5-056). A count only. */
-export async function countOnTrial(): Promise<number> {
+export async function countOnTrial(): Promise<number | null> {
   await platformOperator('workspaces.view');
-  const search = { query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER };
-  const { summaries } = await opsReads().workspaces.listSummaries(search);
-  return summaries.filter((w) => w.status === 'active' && w.trialEndsOn && trialDaysLeft(w.trialEndsOn, clock()) >= 0)
+  if (pilotMode()) return null;
+  const facts = await opsReads().workspaces.listForBell();
+  return facts.filter((w) => w.status === 'active' && w.trialEndsOn && trialDaysLeft(w.trialEndsOn, clock()) >= 0)
     .length;
 }
 
@@ -349,7 +353,7 @@ export async function createWorkspaceForCustomer(input: {
   name: string;
   type: WorkspaceType;
   adminEmail: string;
-}): Promise<{ link: string | null }> {
+}): Promise<{ link: string | null; emailed: boolean }> {
   const by = await platformOperator('workspaces.set_up');
   const outbound = getNotifications();
   const created = await getWorkspaces().createForCustomer(
@@ -375,7 +379,9 @@ export async function createWorkspaceForCustomer(input: {
             .then(() => undefined)
       : undefined,
   );
-  return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null };
+  // shortcut: the link is given once and the console cannot send or copy it again (the workspace has no member who
+  // could); add an operator "send again" before real customers are set up this way.
+  return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null, emailed: !!outbound };
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */

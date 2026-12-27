@@ -550,7 +550,19 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
     .select({ n: count() })
     .from(member)
     .where(and(inWorkspace(workspaceId), inArray(member.status, ['active', 'paused'])));
-  return { ...found, activeMembers: members?.n ?? 0 };
+  const summary = { ...found, activeMembers: members?.n ?? 0 };
+  if (!found.trialSeats) return summary;
+  const [places] = await tx
+    .select({ n: count() })
+    .from(member)
+    .where(
+      and(
+        inWorkspace(workspaceId),
+        inArray(member.status, ['active', 'paused']),
+        notInArray(member.role, [...JOB_SCOPED_ROLES]),
+      ),
+    );
+  return { ...summary, placeMembers: places?.n ?? 0 };
 }
 
 /**

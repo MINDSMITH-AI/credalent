@@ -166,11 +166,11 @@ function CreatedCell({ row }: { row: WorkspaceRow }) {
   return <>{t('createdOn', { value: row.createdAt })}</>;
 }
 
-// A running trial's places beside its members (AIV-P5-056): counts only.
+// A running trial's places taken by members, of its places (AIV-P5-056): hiring owners and interviewers use none.
 function MembersCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
   return row.trial?.seats ? (
-    t('membersOf', { count: row.activeMembers, seats: row.trial.seats })
+    t('membersOf', { count: row.trial.used, seats: row.trial.seats })
   ) : (
     <Count value={row.activeMembers} />
   );

@@ -33,7 +33,7 @@ export type WorkspaceRow = WorkspaceSummary & {
   jobs: number;
   ai: AiTokenUse | null;
   /** The running trial (AIV-P5-056), worked out on the server's clock; `seats` null when it set none. */
-  trial?: { daysLeft: number; seats: number | null } | null;
+  trial?: { daysLeft: number; seats: number | null; used: number } | null;
 };
 
 /** The last 8 characters of an opaque id (a UUID v7's first ones are its time): tells same-named workspaces apart. */

@@ -1,5 +1,6 @@
 // The worker host (ADR-002: composition only): the outbox relay (AIV-P0-014) and the queue consumers (AIV-P0-015),
 // with health and readiness on an internal port.
+import { placesFree } from './placesFree.ts';
 import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { initTelemetry } from '@credalent/observability/init';
@@ -256,7 +257,7 @@ const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
-const { answerFor, PlanChangedV1 } = await import('@credalent/billing');
+const { PlanChangedV1 } = await import('@credalent/billing');
 const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, UNHANDLED_QUEUE } =
   await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
@@ -915,14 +916,12 @@ for (const told of createInboxHandlers({
       audit,
       workspaces,
       emailsOf: async (ctx, userIds) => [...(await identity.getUsers(userIds, ctx)).values()].map((user) => user.email),
-      // As the web app's guard counts them (apps/web/src/server/features.ts), under the same lock.
-      placesFree: async (ctx) => {
-        const held = (await entitlements.entitlementsFor(ctx.workspaceId))['core.members'];
-        if (!held || !('value' in held) || typeof held.value !== 'number')
-          return answerFor(held) === 'allowed' ? null : 0;
-        await claimLimit(ctx.tx, ctx.workspaceId, 'core.members');
-        return Math.max(0, held.value - (await workspaces.seatsUsed(ctx)));
-      },
+      placesFree: placesFree({
+        entitlements,
+        workspaces,
+        claim: (ctx) => claimLimit(ctx.tx, ctx.workspaceId, 'core.members'),
+        pilot: env.PILOT_MODE === 'on',
+      }),
       send: createPreparedQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
       now,
     }) as (typeof CONSUMERS)[string][number],

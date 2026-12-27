@@ -154,5 +154,7 @@ describe('Feature: Create a workspace from the console and start its trial', () 
     const created = await create(fourth, 'Fourth Agency (example)');
     await workspaces.acceptInvitation({ userId: OMAR, email: EMAIL }, created?.token ?? '');
     expect(await workspaces.getMembership(OMAR, fourth)).toMatchObject({ role: 'admin' });
+    const summary = await createWorkspaceDirectory(app, { now: () => now }).getSummary(fourth);
+    expect(summary).toMatchObject({ activeMembers: 1, placeMembers: 1 });
   });
 });

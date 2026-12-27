@@ -4,7 +4,7 @@ import { createNewWorkspace, previewNewWorkspace } from './createWorkspace.ts';
 
 // AIV-P5-056: the create-workspace server actions, called directly. Synthetic cast only.
 const operator = vi.fn<(action: string) => Promise<{ userId: string }>>();
-const server = { create: vi.fn(async () => ({ link: null })), taken: vi.fn(async () => false) };
+const server = { create: vi.fn(async () => ({ link: null, emailed: true })), taken: vi.fn(async () => false) };
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/server/operator', () => ({
@@ -28,7 +28,7 @@ beforeEach(() => {
 describe('create workspace server actions', () => {
   it('passes the trimmed input on, behind "set up a workspace"', async () => {
     expect(await previewNewWorkspace(request)).toEqual({ taken: false });
-    expect(await createNewWorkspace(request)).toEqual({ ok: true, link: null });
+    expect(await createNewWorkspace(request)).toEqual({ ok: true, link: null, emailed: true });
     expect(server.create).toHaveBeenCalledWith({ ...request, name: 'Trial Agency (example)' });
     expect(operator).toHaveBeenCalledWith('workspaces.set_up');
   });
