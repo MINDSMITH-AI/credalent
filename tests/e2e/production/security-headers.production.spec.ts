@@ -21,6 +21,21 @@ for (const path of ['/', '/sign-in', '/candidates', '/jobs']) {
   });
 }
 
+// AIV-P1-400: markup an attacker got into a page is inert. No page of ours renders any, so it is put into one on the
+// way to the browser, under that response's own headers.
+test('Scenario: an injected inline script does not run', async ({ page }) => {
+  await page.route('**/sign-in', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text()).replace('</body>', '<script>window.pwned=1</script></body>');
+    await route.fulfill({ response, body });
+  });
+  const violations = watchCsp(page);
+  await page.goto('/sign-in');
+  await page.waitForLoadState('networkidle');
+  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+  expect(violations).not.toEqual([]);
+});
+
 test('Scenario: /candidates carries Strict-Transport-Security', async ({ request }) => {
   const response = await request.get('/candidates');
   expect(response.headers()['strict-transport-security']).toBe('max-age=31536000; includeSubDomains');
