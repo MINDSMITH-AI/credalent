@@ -482,7 +482,13 @@ describe('A request and another way in', () => {
     const requestId = await askedOf(id, hana);
     const mine = await invite(id, boss, hana.email.toUpperCase());
     await invite(id, boss, 'someone.else@example.com');
+    const other = await company('Also invited her');
+    await invite(other.id, other.boss, hana.email);
     await as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter()));
+    // Another workspace's invitation to her is not this one's to take back.
+    expect(
+      (await as(other.boss.userId, other.id, (ctx) => workspaces.listInvitations(ctx))).map((i) => i.email),
+    ).toEqual([hana.email]);
     // Ayesha, Hana and the other invitation.
     expect(await as(boss.userId, id, (ctx) => workspaces.seatsUsed(ctx))).toBe(3);
     const open = await as(boss.userId, id, (ctx) => workspaces.listInvitations(ctx));

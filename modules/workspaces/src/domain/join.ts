@@ -4,7 +4,10 @@
 export const JOIN_REQUEST_DAYS = 30;
 export const joinRequestExpiry = (now: Date) => new Date(now.getTime() + JOIN_REQUEST_DAYS * 86_400_000);
 
-/** `ended`: the workspace turned asking off. A lapsed one stays `open` past its `expiresAt` and counts as no request. */
+/**
+ * `ended`: the workspace turned asking off, or the person joined by an invitation or was removed. A lapsed one stays
+ * `open` past its `expiresAt` and counts as no request.
+ */
 export const JOIN_REQUEST_STATUSES = ['open', 'accepted', 'declined', 'ended'] as const;
 export type JoinRequestStatus = (typeof JOIN_REQUEST_STATUSES)[number];
 

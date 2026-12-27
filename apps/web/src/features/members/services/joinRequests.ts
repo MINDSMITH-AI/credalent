@@ -87,6 +87,8 @@ export async function answerJoin(raw: AnswerJoinInput): Promise<JoinResult> {
     }
     const { requestId, role, jobIds, clientIds } = input.data;
     await assertOwnJobs(ctx, jobIds);
+    // shortcut: the place before the member's row, where a role change takes the rows first: with someone removed before,
+    // the two at one moment can deadlock and one is refused, nothing half-written; hold the members first if it is seen.
     const lock = await placeLock(ctx, role);
     if (lock) return { ok: false, ...lock };
     await getWorkspaces().acceptJoinRequest(
