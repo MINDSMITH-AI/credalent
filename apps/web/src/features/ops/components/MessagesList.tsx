@@ -224,7 +224,6 @@ export function MessagesList({ view, actions }: { view: MessagesView; actions: M
       />
       <p className="text-meta text-text-2">{t('countsOnly')}</p>
       <DataTable
-        fill
         caption={t('caption')}
         columns={columns}
         rows={shown}

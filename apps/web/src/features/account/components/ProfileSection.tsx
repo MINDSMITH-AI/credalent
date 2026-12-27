@@ -10,6 +10,7 @@ import { DISPLAY_NAME_MAX, type Profile, type ProfileView } from '../domain/prof
 
 export function ProfileSection({ view, profile }: { view: ProfileView; profile: Pick<Profile, 'email' | 'timeZone'> }) {
   const t = useTranslations('account.profile');
+  const tForm = useTranslations('forms');
   const id = useId();
   const error = `${id}-error`;
   const count = `${id}-count`;
@@ -63,7 +64,7 @@ export function ProfileSection({ view, profile }: { view: ProfileView; profile: 
         <p className="text-meta text-text-2">{t('workspaceHint')}</p>
         <div className="mt-1 flex flex-wrap items-center gap-3">
           <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
           <output className="text-body text-text">{view.done && t('saved')}</output>
         </div>

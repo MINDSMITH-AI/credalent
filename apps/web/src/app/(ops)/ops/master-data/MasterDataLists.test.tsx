@@ -312,3 +312,26 @@ describe('competencies and regions', () => {
     expect(screen.queryByRole('link', { name: /Edit|Add/ })).toBeNull();
   });
 });
+
+// AIV-P1-760: only a page that is one table holds itself in place (DataTable `fill`); a page with anything under its
+// table scrolls as a whole, or the table would be squeezed to nothing.
+describe('which lists hold the page in place', () => {
+  it('Job types is one table, so it does; Regions has the regional hints under it, so it does not', () => {
+    const { unmount } = show(<JobTypes view={viewModel()} />);
+    expect(document.querySelectorAll('[data-fill]')).toHaveLength(1);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    unmount();
+    function Regions() {
+      return (
+        <RegionsList
+          draft={model}
+          view={viewModel()}
+          list={useMasterListController(model.regionEntries, (r) => r.label)}
+        />
+      );
+    }
+    show(<Regions />);
+    expect(screen.getAllByRole('table').length).toBeGreaterThan(1);
+    expect(document.querySelector('[data-fill]')).toBeNull();
+  });
+});

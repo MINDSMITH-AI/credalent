@@ -13,6 +13,7 @@ import type { ReferenceFormData, ReferenceFormView } from '../domain/references.
 
 export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: ReferenceFormView }) {
   const t = useTranslations('references');
+  const tForm = useTranslations('forms');
   const { errors, register, fields, isSubmitting, guard } = view;
   const choose = <option value="">{t('choose')}</option>;
   const maxMonth = data.today.slice(0, 7);
@@ -189,7 +190,7 @@ export function ReferenceForm({ data, view }: { data: ReferenceFormData; view: R
               {t('cancel')}
             </Button>
             <Button variant="primary" type="submit" disabled={isSubmitting}>
-              {t(isSubmitting ? 'saving' : 'save')}
+              {isSubmitting ? t('saving') : tForm('save')}
             </Button>
           </FormFooter>
           <LeaveDialog open={guard.asking} onKeepEditing={guard.onKeepEditing} onDiscard={guard.onDiscard} />

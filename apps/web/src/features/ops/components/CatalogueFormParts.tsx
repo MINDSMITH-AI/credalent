@@ -297,26 +297,25 @@ export function DuplicateNotice({
 }
 
 /**
- * The form around an editor's cards: the full-width reason, then the footer bar fixed to the bottom of the window with
- * Archive at the far left, then Cancel, "Save draft" (a new entry or a draft one) and the one primary "Publish version".
- * `entry` is the entry's state, null while adding.
+ * The form around an editor's cards: the full-width reason, then the bottom bar with Archive at the far left, then
+ * Cancel and the one primary, Save. Save is the main save: it puts the record live (owner, 27 Dec 2026: "publish is the
+ * main save"), through a second person when that is on, which the bar says in one line. `entry` is the entry's state,
+ * null while adding.
  */
 export function RecordForm({
   form,
   entry,
   onArchive,
-  publishOnly,
   children,
 }: {
   form: RecordFormView<{ reason: string }>;
   entry: EntryState | null;
   onArchive?: (() => void) | undefined;
-  /** No draft button: approving a proposed skill publishes it (nothing proposed is offered before). */
-  publishOnly?: boolean | undefined;
   children: ReactNode;
 }) {
   const t = useTranslations('ops.catalogue.editor');
   const ta = useTranslations('ops.secondPerson.ask');
+  const tForm = useTranslations('forms');
   const error = useFieldError(form);
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -351,9 +350,9 @@ export function RecordForm({
         )}
       </Field>
       <FormFooter
-        className="mt-auto"
         error={barError || undefined}
         unsaved={form.dirty ? t('unsaved') : undefined}
+        note={form.asks ? ta('note') : undefined}
         destructive={
           entry !== null && entry !== 'archived' && onArchive ? (
             <Button variant="destructive" onClick={onArchive}>
@@ -364,21 +363,10 @@ export function RecordForm({
         }
       >
         <Button variant="ghost" onClick={form.onCancel}>
-          {t('cancel')}
+          {tForm('cancel')}
         </Button>
-        {!publishOnly && (entry === null || entry === 'draft') && (
-          <Button variant="secondary" disabled={pending !== null} onClick={() => void form.onSubmit('draft')}>
-            {form.asks ? ta('saveDraft') : t('saveDraft')}
-          </Button>
-        )}
         <Button type="submit" variant="primary" disabled={pending !== null}>
-          {form.asks
-            ? pending === 'publish'
-              ? ta('asking')
-              : ta('publish')
-            : pending === 'publish'
-              ? t('publishing')
-              : t('publishVersion')}
+          {pending === null ? tForm('save') : form.asks ? ta('asking') : tForm('saving')}
         </Button>
       </FormFooter>
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />

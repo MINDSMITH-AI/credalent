@@ -82,6 +82,7 @@ export function Rubric({
   const tc = useTranslations('tableCards');
   const ta = useTranslations('access');
   const tEvidence = useTranslations('evidence');
+  const tForm = useTranslations('forms');
   const successId = useId();
   const rubric = state.status === 'ready' ? state.rubric : null;
   const editing = editor?.editing ? editor : null;
@@ -190,7 +191,7 @@ export function Rubric({
                     disabled={!editing.canSave}
                     onClick={editing.onSave}
                   >
-                    {t('edit.save')}
+                    {tForm('save')}
                   </Button>
                   {editing.onSend && (
                     <Button variant="primary" disabled={!editing.canSave} onClick={editing.onSend}>

@@ -276,7 +276,7 @@ test('Scenario: A nominated manager confirms one claim, recorded by role only (k
   await page.getByRole('option', { name: new RegExp(claim) }).click();
   await choose(page.getByLabel('What did the referee confirm?'), 'Confirmed');
   await page.getByLabel('Referee’s words').fill('Synthetic: saw the coverage report.');
-  await page.getByRole('button', { name: 'Save reference' }).press('Enter');
+  await page.getByRole('button', { name: 'Save', exact: true }).press('Enter');
   await expect(
     page.getByText(/Manager, more senior · Worked together Mar 2023 to Jun 2025 · Nominated by the candidate$/),
   ).toBeVisible();

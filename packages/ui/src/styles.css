@@ -229,44 +229,108 @@ body:has([data-assistant-launcher]) {
     scroll-padding-block-end: 38rem;
   }
 }
-/* A list page (DataTable `fill`, DESIGN.md "List pages"): from 1024 px the shell's page is as tall as the window under
-   the top bar, so the window does not scroll; every box between the page and the table is a column that may shrink, and
-   the table's own scroll box takes the squeeze: the page header, filters, column headers, pager and any bottom bar stay.
-   In the components layer, so a wrapper's own display or flex utility still wins. Screen only: print gets every row. */
+/* The signed-in page frame (AppShell, DESIGN.md "Page frame", AIV-P1-760). From 1024 px the window never scrolls: the
+   area beside the sidebar (`data-page-scroll`) is as tall as the window under the top bar and scrolls itself, the page
+   header sticks to its top, and the bottom bar (`FormFooter`, `data-page-bar`) is fixed under it. Screen only: print
+   gets the whole page. In the components layer, so a page's own utilities still win. */
 @layer components {
   @media screen and (width >= 64rem) {
-    [data-page-shell]:has([data-fill]) {
+    /* Positioned, so a visually hidden (absolute) label inside scrolls with the page and never makes the window scroll. */
+    [data-page-scroll] {
+      position: relative;
       height: calc(100dvh - var(--shell-top, 65px));
+      overflow-y: auto;
+    }
+    [data-page-scroll]:has([data-page-bar]) {
+      height: calc(100dvh - var(--shell-top, 65px) - 4rem);
+    }
+    /* The page header stays: it covers the page's top padding, so nothing shows above it. A header inside a group that
+       sticks as a whole (the job's title and step bar) is left to its group. */
+    [data-page-shell] [data-page-header]:not([data-page-header-group] *) {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 20;
+      margin-block-start: -2rem;
+      padding-block: 2rem 0.75rem;
+      background: var(--bg);
+    }
+    /* A list page (DataTable `fill`, set only by a page that is one table): the page does not scroll either. It is as
+       tall as its area, every box between it and the table is a column that may shrink, nothing beside the table does,
+       and the table's own scroll box takes the squeeze: the filters, column headers and pager stay. The table has a
+       floor (DataTable's min height); in a window shorter than that the page overflows and its area scrolls. */
+    [data-page-shell]:has([data-fill]) {
+      height: 100%;
     }
     [data-page-shell] :has([data-fill]):not([hidden]) {
       display: flex;
       flex-direction: column;
       min-height: 0;
     }
+    :is([data-page-shell], [data-page-shell] *):has([data-fill]) > :not([data-fill], :has([data-fill])) {
+      flex-shrink: 0;
+    }
   }
 }
-/* The assistant icon's room moves from under the page into it, or the window would scroll by that much. The open
-   assistant window keeps the body's room (above), and the window scrolls while it is open. */
-@media screen and (width >= 64rem) {
-  body:has([data-fill]):not(:has([data-assistant-drawer][data-state='open'])) {
-    padding-block-end: 0;
+/* The bottom bar of a signed-in page: fixed to the foot of the window, from the sidebar's edge (15rem, AppShell's w-60)
+   to the window's edge, with the page gutter as its padding. The page keeps room for it under 1024 px, where the
+   window scrolls. Not printed. */
+[data-page-shell] [data-page-bar] {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  z-index: 30;
+  padding-inline: 1rem;
+}
+[data-page-shell]:has([data-page-bar]) {
+  padding-block-end: 9rem;
+}
+@media (width >= 48rem) {
+  [data-page-shell] [data-page-bar] {
+    padding-inline: 1.5rem;
   }
-  body:has([data-assistant-launcher]) [data-page-shell]:has([data-fill]) {
+}
+@media (width >= 64rem) {
+  [data-page-shell] [data-page-bar] {
+    inset-inline-start: 15rem;
+  }
+  [data-page-shell]:has([data-page-bar]) {
+    padding-block-end: 3rem;
+  }
+}
+@media print {
+  [data-page-bar] {
+    display: none;
+  }
+}
+/* From 1024 px the room for the assistant (above) moves from the body, which no longer scrolls, into the page's area. */
+@media screen and (width >= 64rem) {
+  body:has([data-page-scroll]) {
+    padding-block-end: 0;
+    scroll-padding-block-end: 0;
+  }
+  body:has([data-assistant-launcher]) [data-page-scroll] {
     padding-block-end: 5rem;
+    scroll-padding-block-end: 5rem;
+  }
+  body:has([data-assistant-drawer][data-state='open']) [data-page-scroll] {
+    padding-block-end: 38rem;
+    scroll-padding-block-end: 38rem;
   }
 }
 /* AIV-P1-681: the open bulk bar sticks to the foot of the window. A row reached by keyboard scrolls clear of it at any
    width (WCAG 2.4.11; 9rem covers a bar wrapped to two rows). AIV-P1-E23: it is docked across the table's width, so its
    controls, not the bar, keep clear of the assistant's corner icon and, from lg up, of its open window, which covers the
    end of the foot: a narrower bar left the rows' ends showing beside it. The rule for the open window comes last. */
-html:has([data-bulk-bar]) {
+html:has([data-bulk-bar]),
+[data-page-scroll]:has([data-bulk-bar]) {
   scroll-padding-block-end: 9rem;
 }
-body:has([data-assistant-launcher]) [data-bulk-bar] {
+/* The page's bottom bar keeps its buttons clear of the assistant the same way. */
+body:has([data-assistant-launcher]) :is([data-bulk-bar], [data-page-shell] [data-page-bar]) {
   padding-inline-end: 4rem;
 }
 @media (width >= 64rem) {
-  body:has([data-assistant-drawer][data-state='open']) [data-bulk-bar] {
+  body:has([data-assistant-drawer][data-state='open']) :is([data-bulk-bar], [data-page-shell] [data-page-bar]) {
     padding-inline-end: 26rem;
   }
 }

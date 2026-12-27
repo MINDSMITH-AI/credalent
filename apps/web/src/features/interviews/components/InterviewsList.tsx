@@ -239,7 +239,6 @@ export function InterviewsList({
   const list = (
     <div className="flex flex-col gap-6">
       <DataTable
-        fill
         caption={t('caption')}
         columns={cells
           .filter((column) => showJob || column.id !== 'job')

@@ -137,9 +137,11 @@ export function JobHeader({
   return (
     // The title and step bar stay under the top bar while the page scrolls (owner, 19 Dec 2026), on screens tall enough to
     // leave room for the page under them; the page-coloured background hides what scrolls beneath.
+    // data-page-header-group: this group sticks as a whole, so the page header inside it does not stick on its own.
     <div
       ref={publishHeight}
-      className="flex flex-col gap-6 [@media(min-height:50rem)]:sticky [@media(min-height:50rem)]:top-0 lg:[@media(min-height:50rem)]:top-[var(--shell-top,0px)] [@media(min-height:50rem)]:z-20 [@media(min-height:50rem)]:bg-bg [@media(min-height:50rem)]:pb-3"
+      data-page-header-group
+      className="flex flex-col gap-6 [@media(min-height:50rem)]:sticky [@media(min-height:50rem)]:top-0 [@media(min-height:50rem)]:z-20 [@media(min-height:50rem)]:bg-bg [@media(min-height:50rem)]:pb-3"
     >
       <PageHeader
         breadcrumb={

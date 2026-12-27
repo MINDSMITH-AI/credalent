@@ -136,6 +136,7 @@ export function MasterList<Row>({
   list,
   getRowId,
   filter,
+  fill = false,
 }: {
   kind: MasterListKind;
   caption: string;
@@ -144,6 +145,8 @@ export function MasterList<Row>({
   getRowId: (row: Row) => string;
   /** The list's own filter (Skills: category); '' is all. */
   filter?: { label: string; all: string; options: { value: string; label: string }[] } | undefined;
+  /** The page holds this list and nothing under it: only its rows scroll (DataTable `fill`). */
+  fill?: boolean;
 }) {
   const t = useTranslations('ops.catalogue');
   const tc = useTranslations('tableCards');
@@ -184,7 +187,7 @@ export function MasterList<Row>({
         }
       />
       <DataTable
-        fill
+        fill={fill}
         caption={caption}
         columns={columns}
         rows={list.rows}

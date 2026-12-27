@@ -12,6 +12,7 @@ import { NAME_MAX, NAME_REASON_MAX, type NameView } from '../domain/name.ts';
 
 export function CorrectName({ view }: { view: NameView }) {
   const t = useTranslations('candidateProfile.name');
+  const tForm = useTranslations('forms');
   const id = useId();
   return (
     <Dialog
@@ -61,7 +62,7 @@ export function CorrectName({ view }: { view: NameView }) {
             {t('cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending || !view.valid}>
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </form>

@@ -80,7 +80,7 @@ test(`Scenario: Plan the job's rounds and the next round`, async ({ page }) => {
   await expectAccessible(page);
 
   // Saving decides nothing and contacts nobody.
-  await editor.getByRole('button', { name: 'Save rounds' }).click();
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(editor.getByRole('status')).toHaveText('Rounds saved.');
   await page.reload();
   await expect(page.getByText('4 rounds: Phone screen, Technical, Panel, Round 4', { exact: true })).toBeVisible();

@@ -588,7 +588,7 @@ export function NewJobForm(props: NewJobFormProps) {
           <div
             className={
               twoColumns
-                ? 'min-w-0 min-[1101px]:sticky min-[1101px]:top-[calc(var(--shell-top,0px)+1rem)] min-[1101px]:max-h-[calc(100dvh-var(--shell-top,0px)-2rem)] min-[1101px]:overflow-y-auto'
+                ? 'min-w-0 min-[1101px]:sticky min-[1101px]:top-[calc(var(--sticky-offset)+1rem)] min-[1101px]:max-h-[calc(100dvh-var(--shell-top,0px)-var(--sticky-offset)-2rem)] min-[1101px]:overflow-y-auto'
                 : 'contents'
             }
           >

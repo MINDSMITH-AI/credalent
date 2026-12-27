@@ -190,6 +190,7 @@ export function AppShell({
   const listRef = useRef<HTMLUListElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   // The bar's height, for a page's own sticky header to sit under it (JobHeader's `--shell-top`).
   useEffect(() => {
     const bar = headerRef.current;
@@ -203,6 +204,33 @@ export function AppShell({
     return () => {
       watch.disconnect();
       root.style.removeProperty('--shell-top');
+    };
+  }, []);
+  // The height of the page header that stays (styles.css `data-page-header`), for what must clear it (--sticky-offset).
+  // A page swaps its header on navigation, so the page is watched for it.
+  useEffect(() => {
+    const page = pageRef.current;
+    if (!page || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    let header: Element | null = null;
+    const size = new ResizeObserver(() =>
+      root.style.setProperty('--page-header', `${header?.getBoundingClientRect().height ?? 0}px`),
+    );
+    const find = () => {
+      const found = page.querySelector('[data-page-header]');
+      if (found === header) return;
+      size.disconnect();
+      header = found;
+      if (header) size.observe(header);
+      else root.style.removeProperty('--page-header');
+    };
+    find();
+    const pages = new MutationObserver(find);
+    pages.observe(page, { childList: true, subtree: true });
+    return () => {
+      pages.disconnect();
+      size.disconnect();
+      root.style.removeProperty('--page-header');
     };
   }, []);
   // The opened menu takes focus, so keyboard users land in it rather than behind it.
@@ -271,8 +299,11 @@ export function AppShell({
   );
   return (
     // Under 1024px: header, then the opened menu, then the page stack in one column.
-    // From 1024 px the top bar sticks and the sidebar is fixed, so only the page moves (owner, 19 Dec 2026); the window
-    // still scrolls, so Back restores the position. Below it the page scrolls as a whole, with the menu under the bar.
+    // From 1024 px the window never scrolls (owner, 27 Dec 2026, AIV-P1-760): the top bar and sidebar are fixed, and the
+    // page scrolls in its own area (`data-page-scroll`, styles.css) under a page header that stays. Below 1024 px the
+    // page scrolls as a whole, with the menu under the bar.
+    // shortcut: from 1024 px Back no longer restores how far the page was scrolled (the browser restores the window only);
+    // remember the area's scrollTop per history entry when people miss it.
     // Printed, only the page is: no top bar or sidebar (AIV-P1-165).
     <div className="min-h-screen print:block">
       <header
@@ -536,7 +567,7 @@ export function AppShell({
           </div>
         )}
       </nav>
-      <div className="lg:ms-60 print:ms-0">
+      <div ref={pageRef} data-page-scroll className="lg:ms-60 print:ms-0">
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
           {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
           {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}

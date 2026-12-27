@@ -7,9 +7,9 @@ import { Section, State } from './Section.tsx';
 
 const f = sample.formFooter;
 
-/** The page form's footer bar: clean, with unsaved changes, and with a failed save (AIV-P1-568). */
+/** The page's bottom bar (AIV-P1-760): clean, with unsaved changes, with a failed save, and when a second person approves. */
 export function FormFooterSection() {
-  const bar = (props: { unsaved?: string; error?: string }) => (
+  const bar = (props: { unsaved?: string; error?: string; note?: string }) => (
     <FormFooter
       {...props}
       destructive={
@@ -20,8 +20,7 @@ export function FormFooterSection() {
       }
     >
       <Button variant="ghost">{f.cancel}</Button>
-      <Button>{f.saveDraft}</Button>
-      <Button variant="primary">{f.publish}</Button>
+      <Button variant="primary">{f.save}</Button>
     </FormFooter>
   );
   return (
@@ -29,6 +28,7 @@ export function FormFooterSection() {
       <State title={f.states.clean}>{bar({})}</State>
       <State title={f.states.unsaved}>{bar({ unsaved: f.unsaved })}</State>
       <State title={f.states.failed}>{bar({ unsaved: f.unsaved, error: f.error })}</State>
+      <State title={f.states.asks}>{bar({ note: f.note })}</State>
     </Section>
   );
 }

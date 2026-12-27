@@ -211,7 +211,7 @@ describe('the one list', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Member’s email' }), 'layla@example.com');
     await user.type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Cannot open any job');
     await user.type(within(dialog).getByRole('textbox', { name: 'What happened' }), 'Synthetic.');
-    await user.click(within(dialog).getByRole('button', { name: 'Save request' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(actions.createCustomerRequest).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceId: PIA, memberEmail: 'layla@example.com', title: 'Cannot open any job' }),
     );
@@ -224,7 +224,7 @@ describe('the one list', () => {
     show(<SupportClient queue={queue()} answers={answers} />);
     await user.click(screen.getByRole('button', { name: 'Saved answers' }));
     await user.click(screen.getByRole('button', { name: 'Edit Emails are late' }));
-    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(actions.saveAnswer).toHaveBeenCalledWith(answers[0]);
     await user.click(screen.getByRole('button', { name: 'Remove Emails are late' }));
     expect(actions.removeAnswer).toHaveBeenCalledWith(PIA);
@@ -327,7 +327,7 @@ describe('one request', () => {
     expect(screen.getAllByText('Only our team sees this')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Send and solve' })).toBeNull();
     await user.type(screen.getByRole('textbox', { name: 'Your note' }), 'Synthetic note.');
-    screen.getByRole('button', { name: 'Save note' }).focus();
+    screen.getByRole('button', { name: 'Save' }).focus();
     await user.keyboard('{Enter}');
     expect(actions.saveNote).toHaveBeenCalledWith(detail().id, expect.objectContaining({ text: 'Synthetic note.' }));
     expect(actions.sendReply).not.toHaveBeenCalled();

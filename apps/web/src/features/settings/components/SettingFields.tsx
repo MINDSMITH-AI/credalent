@@ -96,6 +96,7 @@ export function FoldedTimings(props: {
 /** A section's save: the saved and failed lines, then its one button. Admins only; others see no button. */
 export function SaveArea({ view, label, variant }: { view: SettingsView; label: string; variant: ButtonVariant }) {
   const t = useTranslations('settings');
+  const tForm = useTranslations('forms');
   const saving = view.status === 'saving';
   return (
     <div className="flex flex-col gap-3 pt-4">
@@ -106,8 +107,9 @@ export function SaveArea({ view, label, variant }: { view: SettingsView; label: 
         </p>
       )}
       <div>
-        <Button type="submit" variant={variant} disabled={saving}>
-          {saving ? t('saving') : label}
+        {/* Every section's button reads "Save"; `label` ("Save defaults") is its name, so they can be told apart. */}
+        <Button type="submit" variant={variant} disabled={saving} aria-label={saving ? undefined : label}>
+          {saving ? t('saving') : tForm('save')}
         </Button>
       </div>
     </div>

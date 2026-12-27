@@ -74,7 +74,7 @@ describe('Profit', () => {
     expect(changes.textContent.replace(/\s/g, ' ')).toContain('AED 1,234.56');
     expect(save).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Save month' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     const stored = draftOf('2026-12', december);
     expect(save).toHaveBeenCalledWith({
       ...stored,
@@ -93,7 +93,7 @@ describe('Profit', () => {
     await user.type(bank, '1.234{Enter}');
     expect(bank.getAttribute('aria-invalid')).toBe('true');
     expect(document.activeElement).toBe(bank);
-    expect(screen.queryByRole('button', { name: 'Save month' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });
 
@@ -106,7 +106,7 @@ describe('Profit', () => {
     await user.type(bank, '5');
     await user.type(screen.getByLabelText('Reason for this change'), 'December closing figures');
     await user.click(screen.getByRole('button', { name: 'Review changes' }));
-    await user.click(screen.getByRole('button', { name: 'Save month' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/once the month has begun/)).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Bank balance').value).toBe('12400005');
   });
@@ -118,6 +118,6 @@ describe('Profit', () => {
     expect(screen.getByText(/Saving turns it into a real month/)).toBeTruthy();
     await user.type(screen.getByLabelText('Reason for this change'), 'These are the real figures');
     await user.click(screen.getByRole('button', { name: 'Review changes' }));
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save month' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false);
   });
 });

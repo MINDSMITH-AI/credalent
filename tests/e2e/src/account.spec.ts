@@ -41,7 +41,7 @@ async function open(page: Page) {
     .getByRole('link', { name: /^Your account/ })
     .click();
   await expect(page.getByRole('heading', { level: 1, name: 'Your account' })).toBeVisible();
-  await hydrated(page.getByRole('button', { name: 'Save profile' }));
+  await hydrated(page.getByRole('button', { name: 'Save', exact: true }));
 }
 
 test('Scenario: Saving changes the display name across the workspace and is audited', async ({ page }) => {
@@ -50,7 +50,7 @@ test('Scenario: Saving changes the display name across the workspace and is audi
   // Privacy: the address carries neither the email nor a name.
   expect(page.url()).not.toContain('example.com');
   await page.getByLabel('Display name').fill('Ayesha Perera');
-  await page.getByRole('button', { name: 'Save profile' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Profile saved.')).toBeVisible();
   // The shell names her by the new name on the next screen.
   await page.goto('/app');

@@ -90,7 +90,7 @@ export async function teamOnSale(page: Page, name: string) {
   await page.getByLabel('CVs read').fill('200');
   await page.getByLabel('Evidence checks').fill('500');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
-  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   await page.goto('/ops/billing/plans');
   await page.getByRole('button', { name: `Put on sale: ${name}` }).click();

@@ -22,6 +22,7 @@ export function PolicySection({
 }) {
   const t = useTranslations('workspaceLibrary.policy');
   const tc = useTranslations('workspaceLibrary.close');
+  const tForm = useTranslations('forms');
   const names = (kinds: readonly string[]) =>
     kinds.length ? kinds.map((k) => t(`kinds.${k}` as 'kinds.cv')).join(', ') : t('none');
   return (
@@ -70,7 +71,7 @@ export function PolicySection({
           )}
           <Button onClick={controller.onClose}>{t('cancel')}</Button>
           <Button variant="primary" disabled={controller.pending} onClick={() => void controller.onSave()}>
-            {controller.pending ? t('saving') : t('save')}
+            {controller.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </Dialog>

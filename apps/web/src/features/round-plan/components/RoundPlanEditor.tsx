@@ -13,6 +13,7 @@ import { fixed, roundControlId, testsOf, type RoundPlanView, type Tests } from '
 
 export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
   const t = useTranslations('roundPlan');
+  const tForm = useTranslations('forms');
   const choosable = view.competencies !== null && view.competencies.length > 0;
   // The default's page title is the H1, so its rounds sit one level down; a job's plan has its own H2 above them.
   const RoundHeading = view.jobId === null ? 'h2' : 'h3';
@@ -141,7 +142,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
               disabled={view.saving}
               onClick={view.onSave}
             >
-              {t('save')}
+              {tForm('save')}
             </Button>
             {/* Stays mounted so the change of its text is announced. */}
             <output className="text-meta text-text-2">

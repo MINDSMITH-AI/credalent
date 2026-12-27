@@ -99,6 +99,7 @@ export function PracticalFactsPanel({ data, view }: { data: PracticalFactsData; 
 function FactsDialog({ view, label }: { view: FactsView; label: string }) {
   const t = useTranslations('applicationFacts');
   const tAll = useTranslations();
+  const tForm = useTranslations('forms');
   const id = useId();
   const { register, errors } = view;
   const error = (field: keyof FactsView['errors']) => {
@@ -216,7 +217,7 @@ function FactsDialog({ view, label }: { view: FactsView; label: string }) {
             {t('cancel')}
           </Button>
           <Button type="submit" variant="primary" disabled={view.pending}>
-            {view.pending ? t('saving') : t('save')}
+            {view.pending ? t('saving') : tForm('save')}
           </Button>
         </DialogFooter>
       </form>

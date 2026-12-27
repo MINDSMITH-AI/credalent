@@ -61,6 +61,7 @@ export function BrandingSection({
   lockedNote?: ReactNode;
 }) {
   const t = useTranslations('branding');
+  const tForm = useTranslations('forms');
   const tFiles = useTranslations('files');
   const { upload } = view;
   const busy = upload.phase === 'uploading' || upload.phase === 'checking';
@@ -305,8 +306,13 @@ export function BrandingSection({
               </p>
             )}
             <div>
-              <Button type="submit" variant="secondary" disabled={busy || view.status === 'saving'}>
-                {view.status === 'saving' ? t('saving') : t('save')}
+              <Button
+                aria-label={t('save')}
+                type="submit"
+                variant="secondary"
+                disabled={busy || view.status === 'saving'}
+              >
+                {view.status === 'saving' ? t('saving') : tForm('save')}
               </Button>
             </div>
           </div>

@@ -59,7 +59,7 @@ test('J1: drop a PDF job description, review what was read, draft, save, and fin
   await choose(page.getByLabel('Seniority', { exact: true }), { label: 'Senior' });
 
   // Save: the job exists as a draft (its scoring guide is not approved) and its card says so.
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForURL(/\/rubric(\?saved=1)?$/);
   await page.goto('/app/jobs?filter=drafts');
   const card = page.getByRole('article').filter({ has: page.getByRole('link', { name: title }) });

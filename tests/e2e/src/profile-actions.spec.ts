@@ -258,7 +258,7 @@ test('Scenario: The recruiter can correct a name, audited', async ({ page }) => 
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Name', { exact: true }).fill('Maria Santos');
   await dialog.getByLabel('Reason, recorded in the audit log (do not write the name here)').fill('Typo in read name');
-  await dialog.getByRole('button', { name: 'Save name' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   // The new name shows everywhere for that candidate: here, on the ranking and to the candidate after her.

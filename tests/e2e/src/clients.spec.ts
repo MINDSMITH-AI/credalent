@@ -88,7 +88,7 @@ test('Scenarios: add clients, pick one on Add a job with a hiring owner, archive
   await choose(page.getByLabel('Hiring owner'), { label: owner });
   await page.getByRole('button', { name: 'Draft competencies' }).click();
   await expect(page.getByRole('button', { name: /^Credalent suggests 2 competencies/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Save job and scoring guide' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Job saved\./ })).toBeFocused();
   await page.goto('/app/jobs?filter=drafts');
   const jobRow = page.getByRole('article').filter({ has: page.getByRole('link', { name: 'Staff Backend Engineer' }) });

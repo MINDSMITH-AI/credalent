@@ -14,6 +14,7 @@ export const CLIENT_NAMESPACES = [
   'errors',
   'evidenceRequests',
   'files',
+  'forms',
   'home',
   'members',
   'pageTitles',

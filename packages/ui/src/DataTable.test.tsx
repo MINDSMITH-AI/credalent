@@ -877,13 +877,15 @@ const listTable = (props: { fill?: boolean; loading?: boolean; rows?: Applicatio
   );
 
 describe('List pages (AIV-P1-760)', () => {
-  it('a closed row is 44 px, 4 px above and below a 36 px button, and the header row 40 px', () => {
+  it('a closed row is 44 px (36 px button, 4 above, 3 and the 1 px border below) and the header row 40 px', () => {
     listTable({});
     const cell = screen.getByRole('cell', { name: 'Fatima Al Hammadi' }).className.split(' ');
-    expect(cell).toEqual(expect.arrayContaining(['h-11', 'py-1']));
+    expect(cell).toEqual(expect.arrayContaining(['h-11', 'pt-1', 'pb-0.75', 'border-b']));
     expect(cell).not.toContain('py-3.5');
-    // 40 px: 20 px of label and 10 px above and below.
-    expect(screen.getByRole('columnheader', { name: 'Candidate' }).className.split(' ')).toContain('py-2.5');
+    // 40 px: 20 px of label, 10 px above, 9 px and the border below.
+    expect(screen.getByRole('columnheader', { name: 'Candidate' }).className.split(' ')).toEqual(
+      expect.arrayContaining(['pt-2.5', 'pb-2.25', 'border-b']),
+    );
   });
 
   it('only the rows scroll: the scroll box holds the table, its header sticks to the top, the pager is outside it', () => {
@@ -891,8 +893,9 @@ describe('List pages (AIV-P1-760)', () => {
     const box = container.querySelector('.overflow-auto');
     expect(container.firstElementChild?.hasAttribute('data-fill')).toBe(true);
     expect(box?.querySelector('thead')?.className.split(' ')).toEqual(expect.arrayContaining(['sticky', 'top-0']));
-    // A focused control scrolls clear of the header; a window too short keeps the header and three rows.
-    expect(box?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'scroll-pt-11', 'lg:min-h-43']));
+    // A focused control scrolls clear of the header and its ring; the card has a floor, under which the page scrolls.
+    expect(box?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'scroll-pt-13']));
+    expect(container.firstElementChild?.className.split(' ')).toContain('lg:min-h-80');
     expect(box?.contains(screen.getByRole('navigation', { name: 'Pages' }))).toBe(false);
     // Printed, the whole table is.
     expect(box?.className).toContain('print:overflow-visible');
@@ -901,7 +904,7 @@ describe('List pages (AIV-P1-760)', () => {
   it('a table that is not the page’s list does not hold the page in place', () => {
     const { container } = listTable({});
     expect(container.querySelector('[data-fill]')).toBeNull();
-    expect(container.querySelector('.overflow-auto')?.className).not.toContain('lg:min-h-43');
+    expect(container.firstElementChild?.className).not.toContain('lg:min-h-80');
   });
 
   it('a short last page keeps the height of 10 rows while the list has pages, with no extra row read out', () => {
@@ -927,16 +930,9 @@ describe('List pages (AIV-P1-760)', () => {
     expect(screen.getByRole('table').parentElement?.className.split(' ')).not.toContain('min-h-120');
   });
 
-  it('the frame holds the page from 1024 px on screen only, and the wrappers’ own display still wins', () => {
+  it('the page frame is held from 1024 px, on screen only (layout itself is measured in a browser, not here)', () => {
     const css = readFileSync(join(__dirname, 'styles.css'), 'utf8');
-    const rule = css.slice(css.indexOf('@layer components {\n  @media screen and (width >= 64rem)'));
-    expect(rule.startsWith('@layer components')).toBe(true);
-    const block = rule.slice(0, rule.indexOf('\n}\n'));
-    expect(block).toContain(
-      '[data-page-shell]:has([data-fill]) {\n      height: calc(100dvh - var(--shell-top, 65px));',
-    );
-    expect(block).toContain('[data-page-shell] :has([data-fill]):not([hidden])');
-    // No rule about the page's height outside that media query.
-    expect(css.split('height: calc(100dvh - var(--shell-top')).toHaveLength(2);
+    const start = css.indexOf('[data-page-scroll] {');
+    expect(css.lastIndexOf('@media', start)).toBe(css.lastIndexOf('@media screen and (width >= 64rem)', start));
   });
 });

@@ -112,7 +112,7 @@ test("Scenario: Changing a member's jobs: Edit jobs uses the same picker", async
   await expect(dialog.getByLabel('Staff Backend Engineer')).toBeChecked();
   await dialog.getByLabel('Staff Backend Engineer').uncheck();
   await dialog.getByLabel('Senior Product Manager, Payments').check();
-  await dialog.getByRole('button', { name: 'Save jobs' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(row(page, 'rami@example.com').getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
 });

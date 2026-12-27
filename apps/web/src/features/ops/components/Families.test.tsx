@@ -60,6 +60,8 @@ const show = (v: FamiliesView, editor = { onChangeState: vi.fn(), copiedKey: nul
 describe('Families (AIV-P1-556)', () => {
   it('lists each family with its job types count and key, and the job types no family holds yet', () => {
     show(view());
+    // The list has the move form under it: it does not hold the page in place (AIV-P1-760).
+    expect(document.querySelector('[data-fill]')).toBeNull();
     const row = screen.getByRole('row', { name: /AI and LLM engineering/ });
     expect(row.textContent).toContain('Live');
     expect(row.textContent).toContain('ai_llm');

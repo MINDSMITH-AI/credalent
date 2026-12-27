@@ -91,6 +91,7 @@ const seeIt = (chunks: ReactNode) => (
  */
 export function PlanForm(view: PlanFormView) {
   const t = useTranslations('ops.plans');
+  const tForm = useTranslations('forms');
   const { text } = view;
   const base = useId();
   const { values, errors } = view;
@@ -420,7 +421,7 @@ export function PlanForm(view: PlanFormView) {
                 disabled={view.saving || view.changes?.length === 0}
                 onClick={() => void view.onSave()}
               >
-                {view.saving ? t('new.saving') : t(editing ? 'edit.save' : 'new.save')}
+                {view.saving ? t('new.saving') : tForm('save')}
               </Button>
               <Button type="button" variant="ghost" onClick={view.onBack}>
                 {t('new.back')}

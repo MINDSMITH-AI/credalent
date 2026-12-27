@@ -162,3 +162,57 @@ describe('The console shell', () => {
     expect(signOut).toHaveBeenCalledOnce();
   });
 });
+
+// AIV-P1-760: from 1024 px the window never scrolls; the page scrolls in its own area (styles.css `data-page-scroll`).
+describe('the page frame', () => {
+  it('puts the page in the one scrolling area, beside the top bar and the menu, never inside them', () => {
+    show();
+    const area = document.querySelector('[data-page-scroll]');
+    const page = screen.getByRole('main');
+    expect(area?.contains(page)).toBe(true);
+    expect(page.hasAttribute('data-page-shell')).toBe(true);
+    expect(area?.contains(nav())).toBe(false);
+    expect(area?.contains(screen.getByRole('banner'))).toBe(false);
+    // Below 1024 px the area has no class of its own that would make it scroll: the rule is one media query in styles.css.
+    expect(area?.className).toBe('lg:ms-60 print:ms-0');
+  });
+
+  it('starts a new page at its top, and leaves a link to a place in the page (#clients) to the browser', () => {
+    const { rerender } = show('/ops');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    pathname = '/ops/workspaces';
+    rerender(
+      <IntlProvider {...intl}>
+        <OpsShellClient
+          operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
+          billing={false}
+          sections={ALL}
+          theme="light"
+          supportOpen={null}
+        >
+          <p>Page</p>
+        </OpsShellClient>
+      </IntlProvider>,
+    );
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+    window.location.hash = '#clients';
+    pathname = '/ops/audit';
+    rerender(
+      <IntlProvider {...intl}>
+        <OpsShellClient
+          operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
+          billing={false}
+          sections={ALL}
+          theme="light"
+          supportOpen={null}
+        >
+          <p>Page</p>
+        </OpsShellClient>
+      </IntlProvider>,
+    );
+    expect(scrollTo).toHaveBeenCalledOnce();
+    window.location.hash = '';
+  });
+});

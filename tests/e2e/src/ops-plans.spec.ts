@@ -54,7 +54,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(page.getByText('AED 29', { exact: true })).toBeVisible();
   await expect(page.getByText('a month, VAT included', { exact: true })).toBeVisible();
   await expect(page.getByText('Nobody can buy a draft until you put it on sale.')).toBeVisible();
-  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   await page.getByRole('link', { name: 'See it in Plans and pricing' }).click();
 
@@ -111,7 +111,7 @@ test('J0: a private workspace plan is saved and listed as Private', async ({ pag
   await page.getByLabel('Add-on price in AED a month').fill('300');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
   await expect(page.getByText('100 members · 100 live jobs · 4 features')).toBeVisible();
-  await page.getByRole('button', { name: 'Save as draft' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   await page.goto('/ops/billing/plans');
   await expect(row(page, name)).toContainText('Private');
@@ -159,7 +159,7 @@ test('J0: a free trial and a plan by agreement are listed, and a draft is edited
         .getByRole('region', { name: 'Preview: how it appears to buyers' })
         .getByText(pricing === 'free_trial' ? 'Free for 14 days' : 'By agreement, invoiced yearly', { exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Save as draft' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Saved as a draft.');
   }
 
@@ -178,7 +178,7 @@ test('J0: a free trial and a plan by agreement are listed, and a draft is edited
   await page.getByLabel('Reason').fill('Finance asked for eight live jobs');
   await page.getByRole('button', { name: 'Preview pricing card' }).click();
   await expect(page.getByText('Live jobs: 2 → 8')).toBeVisible();
-  await page.getByRole('button', { name: 'Save changes' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Changes saved.');
   await page.goto('/ops/billing/plans');
   await expect(row(page, trial)).toContainText('3 members · 8 live jobs');

@@ -31,6 +31,7 @@ export function TemplateForm({
   const tf = useTranslations('workspaceLibrary.form');
   const tp = useTranslations('proficiency');
   const ts = useTranslations('workspaceLibrary.seniority');
+  const tForm = useTranslations('forms');
   const { values, shown, refusal, pending } = form;
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -191,7 +192,7 @@ export function TemplateForm({
           {tf('cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={pending}>
-          {pending ? tf('saving') : t('save')}
+          {pending ? tf('saving') : tForm('save')}
         </Button>
       </FormFooter>
       <LeaveDialog open={form.guard.asking} onKeepEditing={form.guard.onKeepEditing} onDiscard={form.guard.onDiscard} />

@@ -126,7 +126,6 @@ export function OperatorTeam({
         />
       )}
       <DataTable
-        fill
         caption={t('caption')}
         columns={columns}
         rows={

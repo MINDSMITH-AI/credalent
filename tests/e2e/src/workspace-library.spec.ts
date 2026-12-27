@@ -35,7 +35,7 @@ test('Scenario: Add a private skill, and it shows in the library marked as priva
   for (const level of [1, 2, 3, 4, 5]) {
     await page.locator(`#definition-level-${level}`).fill(`Level ${level} on the Northwind sheet.`);
   }
-  await page.getByRole('button', { name: 'Save definition' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   await expect(page).toHaveURL(/\/app\/settings\/library$/);
   const row = page.getByRole('listitem').filter({ hasText: SKILL });
@@ -57,7 +57,7 @@ test('Scenario: Role template starts a job: the draft is filled in and nothing i
   await choose(page.getByRole('combobox', { name: 'Skill 1', exact: true }), {
     label: `${SKILL} (Private to this workspace)`,
   });
-  await page.getByRole('button', { name: 'Save job template' }).click();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/app\/settings\/library$/);
   await expect(page.getByRole('listitem').filter({ hasText: TEMPLATE })).toContainText('1 competency, 1 skill');
 
