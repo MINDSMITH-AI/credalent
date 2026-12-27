@@ -203,6 +203,7 @@ const { TeamInvitationRequestedV1 } = await import('@credalent/workspaces');
 const {
   CatalogueEvalRequestedV1,
   JobCodeReadingOnV1,
+  JobReopenedV1,
   JobPublishedV1,
   JobUnpublishedV1,
   RubricApprovedV1,
@@ -311,6 +312,8 @@ const QUEUES: Record<string, string> = {
   // hold (AIV-P4-007) maps it to its own queue.
   [PlanChangedV1.type]: UNHANDLED_QUEUE,
   [RubricApprovedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
+  // A reopened job's applicants are mapped or scored with what it missed while closed (AIV-P1-747).
+  [JobReopenedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   [EvidenceRecordedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
   // A person picked a held application (AIV-P2-160): kept reads are queued, and it is mapped or scored.
   [ApplicationReleasedV1.type]: mapping ? EVIDENCE_QUEUE : ASSESSMENT_QUEUE,
@@ -445,6 +448,10 @@ const jobsForCandidate = async (...args: Parameters<ReturnType<typeof createAppl
   ]),
 ];
 
+// New evidence never re-scores a closed job (AIV-P1-747), and a match run stops on one (AIV-P2-021).
+const jobOpen = async (...args: Parameters<typeof readJobAsSystem>) =>
+  (await readJobAsSystem(...args))?.stage !== 'closed';
+
 // Each queue's handlers, exported by the consuming module's infrastructure. A consuming module's ticket adds its queue.
 // shortcut: nothing consumes `candidates` yet, so PersonCreated.v1 dead-letters after its 14-day TTL and raises the dead-letter alert; add its consumer or drop the mapping with the first candidates handler (duplicate merge, AIV-P1-018, runs in the request and needs none)
 const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']> = {
@@ -494,8 +501,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     match: {
       evidence: createMatchEvidence(now),
       candidatesForJobs: createApplicationReads().candidatesForJobs,
-      jobOpen: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage !== 'closed',
     },
+    jobOpen,
     released: ApplicationReleasedV1,
     ai: model
       ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
@@ -684,6 +691,7 @@ if (mapping)
         }),
         ...createApprovedRubricReads(),
         applications: createApplicationReads(),
+        jobOpen,
         applicationOf: readApplicationStageAsSystem,
         readPerson: readPersonAsSystem,
         // A run takes at most three quarters of the day's budget (AIV-P2-021).
@@ -768,6 +776,7 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
         readingOn: readCodeReadingOnAsSystem,
         ...createApprovedRubricReads(),
         applications: createApplicationReads(),
+        jobOpen,
         readPerson: readPersonAsSystem,
         scheduler,
         now,

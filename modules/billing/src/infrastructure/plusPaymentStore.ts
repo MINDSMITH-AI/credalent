@@ -1,12 +1,13 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { enqueue } from '@credalent/db/outbox';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { PlusPaymentStore } from '../application/plusPayments.ts';
 import { PlanChangedV1 } from '../domain/events.ts';
 import { subscriptionStore } from './repository.ts';
-import { outbox, stripeEvent, subscription } from './schema.ts';
+import { outbox, plusMember, stripeEvent, subscription } from './schema.ts';
 import { lockCandidateSubscription } from './subscriptionStore.ts';
+import { vatStore } from './vatStore.ts';
 
 /** The outbox envelope needs a workspace and a candidate's Plus has none: the reserved tenant no workspace has (ADR-022). */
 const NO_WORKSPACE = '00000000-0000-0000-0000-000000000000';
@@ -38,6 +39,8 @@ export function plusPaymentStore(
         stripeSubscriptionId: null,
         checkoutId,
         checkoutSessionId: null,
+        // Random, not a uuidv7: the time inside one would match this row's times and give the member away.
+        plusMemberId: sql`gen_random_uuid()`,
         updatedAt: at,
       } as const;
       await tx
@@ -55,7 +58,7 @@ export function plusPaymentStore(
     async settleCheckout(candidateAccountId, stripeCustomerId, updatedAt) {
       await tx
         .update(subscription)
-        .set({ stripeCustomerId, checkoutId: null, checkoutSessionId: null, updatedAt })
+        .set({ stripeCustomerId, checkoutId: null, checkoutSessionId: null, plusMemberId: null, updatedAt })
         .where(mine(candidateAccountId));
     },
     async savePaid(candidateAccountId, { stripe, status, currentPeriodEnd }, at) {
@@ -69,9 +72,23 @@ export function plusPaymentStore(
           stripeSubscriptionId: stripe.id,
           checkoutId: null,
           checkoutSessionId: null,
+          // An ended subscription never comes back, so nothing needs the member again.
+          ...(status === 'ended' && { plusMemberId: null }),
           updatedAt: at,
         })
         .where(mine(candidateAccountId));
+    },
+    vatRules: () => vatStore(tx, audit).rules(),
+    async addMember(member) {
+      await tx.insert(plusMember).values(member).onConflictDoNothing();
+    },
+    async setMemberEnd(id, endedOn) {
+      // shortcut: joined and left on one day counts as one day, because the table refuses an end on the day of joining;
+      // allow equal days if that matters.
+      await tx
+        .update(plusMember)
+        .set({ endedOn: endedOn && sql`greatest(${endedOn}::date, ${plusMember.startedOn} + 1)` })
+        .where(eq(plusMember.id, id));
     },
     publishChanged: (candidateAccountId, cause, occurredAt) =>
       enqueue(tx, outbox, PlanChangedV1, {

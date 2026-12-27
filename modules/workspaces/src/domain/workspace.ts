@@ -17,7 +17,11 @@ export const ASSIGNABLE_ROLES = [
 ] as const satisfies readonly Role[];
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
-export const MEMBER_STATUSES = ['invited', 'active', 'removed'] as const;
+/**
+ * `paused` (AIV-P2-212): still on the team, with their role, grants and place, and refused like someone removed until
+ * they are resumed. Nothing writes it yet: ADR-029, "Settled while building one person's page", point 1.
+ */
+export const MEMBER_STATUSES = ['invited', 'active', 'paused', 'removed'] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
 
 /** ADR-009: an in-house team hires for itself; an agency recruits for clients. */
@@ -74,7 +78,7 @@ export type WorkspaceSummary = {
   createdAt: Date;
   synthetic: boolean;
   status: WorkspaceStatus;
-  /** Members whose status is active; invited and removed members are not counted. */
+  /** Members on the team, paused ones too (they keep their place); invited and removed members are not counted. */
   activeMembers: number;
   trialEndsOn: string | null;
   /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
@@ -138,6 +142,9 @@ export type Member = {
   title: string | null;
 };
 
+/** On the team: active or paused. A paused person keeps their role, grants and place (AIV-P2-212). */
+export const onTeam = ({ status }: Pick<Member, 'status'>): boolean => status === 'active' || status === 'paused';
+
 /** An agency's client (ADR-005 point 6). Not a tenant: it only scopes jobs for hiring owners and interviewers. */
 export type Client = { id: string; name: string; archivedAt: Date | null };
 
@@ -197,24 +204,40 @@ export class WorkspaceError extends Error {
   }
 }
 
-/**
- * Throws unless `actorUserId` may give `targetUserId` the role `role`, given every member of the workspace: only the
- * active owner or an active admin changes roles. The owner's role is changed by nobody, and nobody is made owner this
- * way (`forbidden`, ADR-029 point 10): it moves only by a hand-over. While a workspace has no owner, its last active
- * admin cannot stop being one (`last_admin`). Removing a member asks the same.
- */
-export function assertCanChangeRole(members: Member[], actorUserId: string, targetUserId: string, role: Role): void {
-  const active = members.filter((m) => m.status === 'active');
-  const actor = active.find((m) => m.userId === actorUserId);
+/** The person `actorUserId` manages: as `assertMayManage`, but for the refusal of oneself. */
+function managed(members: Member[], actorUserId: string, targetUserId: string): Member {
+  const actor = members.find((m) => m.userId === actorUserId && m.status === 'active');
   if (!actor || !isAdmin(actor.role)) throw new WorkspaceError('forbidden');
   const target = members.find((m) => m.userId === targetUserId && m.status !== 'removed');
   if (!target) throw new WorkspaceError('not_found');
-  if (target.role === 'owner' || role === 'owner') throw new WorkspaceError('forbidden');
+  if (target.role === 'owner') throw new WorkspaceError('forbidden');
+  return target;
+}
+
+/**
+ * Throws unless `actorUserId` may change `targetUserId` at all (AIV-P2-212): only the active owner or an active admin
+ * (`forbidden`), a person of this workspace (`not_found`), never the owner and never oneself (`forbidden`).
+ */
+export function assertMayManage(members: Member[], actorUserId: string, targetUserId: string): void {
+  if (managed(members, actorUserId, targetUserId).userId === actorUserId) throw new WorkspaceError('forbidden');
+}
+
+/**
+ * Throws unless `actorUserId` may give `targetUserId` the role `role`, given every member of the workspace: who may is
+ * `assertMayManage`, and nobody is made owner this way (`forbidden`, ADR-029 point 10): it moves only by a hand-over.
+ * While a workspace has no owner, its last active admin cannot stop being one, which is said first (`last_admin`).
+ * Removing a member asks the same.
+ */
+export function assertCanChangeRole(members: Member[], actorUserId: string, targetUserId: string, role: Role): void {
+  const target = managed(members, actorUserId, targetUserId);
+  if (role === 'owner') throw new WorkspaceError('forbidden');
   // A workspace that has no owner (one made before the owner role, ADR-029 point 10) keeps the rule it had: its last
   // active admin cannot stop being one.
+  const active = members.filter((m) => m.status === 'active');
   const admins = active.filter((m) => m.role === 'admin');
   if (!active.some((m) => m.role === 'owner') && role !== 'admin' && admins.length === 1 && admins[0] === target)
     throw new WorkspaceError('last_admin');
+  assertMayManage(members, actorUserId, targetUserId);
 }
 
 /** What a tool a person confirms in Credalent applies later (AIV-P1-548): the assistant that prepared it and its fields. */

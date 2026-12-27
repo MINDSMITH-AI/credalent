@@ -95,7 +95,7 @@ export const member = workspaces
       primaryKey({ columns: [t.workspaceId, t.userId] }),
       // Must list exactly ROLES and MEMBER_STATUSES (domain/workspace.ts); changing either needs a new migration.
       check('member_role_check', sql`${t.role} in ('owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer')`),
-      check('member_status_check', sql`${t.status} in ('invited', 'active', 'removed')`),
+      check('member_status_check', sql`${t.status} in ('invited', 'active', 'paused', 'removed')`),
       // SAFETY: one active owner per workspace (ADR-029 point 10), whatever the code does.
       uniqueIndex('member_one_owner')
         .on(t.workspaceId)

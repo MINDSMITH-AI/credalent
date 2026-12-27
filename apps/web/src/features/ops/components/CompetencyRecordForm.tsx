@@ -80,7 +80,7 @@ export function CompetencyRecordForm({
         }
       >
         <EditorColumns columns="lg:grid-cols-[6fr_5fr]">
-          <FormSection title={t('cards.definition.title')} lead={t('cards.definition.lead')}>
+          <FormSection title={t('cards.definition.title')}>
             <Field label={t('fields.name')} error={error('name')}>
               {(control) => (
                 <Input
@@ -115,7 +115,6 @@ export function CompetencyRecordForm({
             ))}
             <div className="flex flex-col gap-1">
               <h3 className="font-display text-card text-text">{t('cards.rubric.title')}</h3>
-              <p className="text-body text-text-2">{t('cards.rubric.lead')}</p>
             </div>
             <LevelsTable
               caption={t('cards.rubric.title')}

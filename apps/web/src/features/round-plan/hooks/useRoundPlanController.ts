@@ -12,7 +12,7 @@ import {
 import { saveRoundPlan } from '../services/saveRoundPlan.ts';
 
 /**
- * The round plan editor (AIV-P2-096): the rounds as edited, saved together. Nothing is stored until "Save rounds".
+ * The round plan editor (AIV-P2-096): the rounds as edited, saved together. Nothing is stored until Save.
  * Each round has a key of its own while it is edited, so a moved round keeps its fields and the focus follows it.
  */
 // Rounds the page loaded get their place as key, the same on the server and in the browser (their ids are in the

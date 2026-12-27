@@ -34,6 +34,7 @@ import { generateGuide, guideUseCases, type GuidePorts } from './application/gui
 import { joinUseCases, linkUseCases } from './application/candidateLinks.ts';
 import { consentUseCases } from './application/consent.ts';
 import { liveTaskUseCases, taskLinkUseCases, type LiveTaskPorts, type TaskLinkPorts } from './application/liveTasks.ts';
+import { handOverUseCases, type HandOverPorts } from './application/handOver.ts';
 import { interviewUseCases, type Ports } from './application/interviews.ts';
 import {
   offerUseCases,
@@ -169,6 +170,7 @@ type Wiring = DecisionPorts &
         | 'cancelInvitation'
       > &
       Pick<OfferPorts, 'auditTimesOffered' | 'applicationStages'> &
+      Pick<HandOverPorts, 'auditHandedOver'> &
       Pick<LiveTaskPorts, 'ownCode'> & {
         /** "Make a variant for this candidate" (AIV-P2-056): the app's AI client and the candidate's identifiers. */
         variants: {
@@ -251,6 +253,10 @@ export function createInterviews(
   return {
     ...interviewReads,
     ...offerUseCases(ports),
+    ...handOverUseCases({
+      ...ports,
+      ...(decisions?.auditHandedOver && { auditHandedOver: decisions.auditHandedOver }),
+    }),
     ...linkUseCases({ ...ports, linksFor: linkStore }),
     ...liveTaskUseCases({
       ...ports,
@@ -950,7 +956,8 @@ const byUser = (ctx: WorkspaceContext) =>
 export function interviewAuditPorts(
   audit: Pick<AuditContract, 'record'>,
 ): Required<Pick<Ports, 'auditMeetingLink' | 'auditPanel' | 'auditRescheduled' | 'auditScheduled'>> &
-  Required<Pick<OfferPorts, 'auditTimesOffered'>> {
+  Required<Pick<OfferPorts, 'auditTimesOffered'>> &
+  Required<Pick<HandOverPorts, 'auditHandedOver'>> {
   return {
     // A meeting link's set or removal (AIV-P1-197): the tool's name only, never the link (AGENTS.md 1.2).
     auditMeetingLink: (ctx, { interviewId, set, tool }) =>
@@ -983,6 +990,14 @@ export function interviewAuditPorts(
         subject: { type: 'interview', id: interviewId },
         ...(roundName && { note: roundName }),
         after: { scheduledAt: scheduledAt.toISOString(), interviewerUserId, jobId, candidateId },
+      }),
+    // An open interview given to someone else because its interviewer leaves (AIV-P2-213): both user ids, opaque.
+    auditHandedOver: (ctx, { interviewId, jobId, candidateId, from, to, draftDropped }) =>
+      audit.record(byUser(ctx), {
+        action: 'interview.handed_over',
+        subject: { type: 'interview', id: interviewId },
+        before: { interviewerUserId: from },
+        after: { interviewerUserId: to, jobId, candidateId, ...(draftDropped && { draftDropped }) },
       }),
     // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.
     auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>

@@ -61,7 +61,7 @@ export function PlatformCompetencyRecordForm({
         }
       >
         <EditorColumns columns="lg:grid-cols-[6fr_5fr]">
-          <FormSection title={t('cards.definition.title')} lead={t('cards.definition.lead')}>
+          <FormSection title={t('cards.definition.title')}>
             <div className="grid items-start gap-5 sm:grid-cols-2">
               <Field label={t('fields.name')} error={error('name')}>
                 {(control) => (
@@ -118,7 +118,6 @@ export function PlatformCompetencyRecordForm({
             </Field>
             <div className="flex flex-col gap-1">
               <h3 className="font-display text-card text-text">{t('cards.rubric.title')}</h3>
-              <p className="text-body text-text-2">{t('cards.rubric.lead')}</p>
             </div>
             <LevelsTable
               caption={t('cards.rubric.title')}

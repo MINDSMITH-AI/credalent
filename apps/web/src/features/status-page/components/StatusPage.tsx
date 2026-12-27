@@ -36,7 +36,9 @@ export async function StatusPage({ code, title, body, children, inShell }: Statu
         <path d="M12 7.5v5.5M12 16.5h.01" />
       </svg>
       {code && <p className="font-mono text-meta text-text-2">{code}</p>}
-      <h1 className="font-display text-title tracking-tight text-balance">{title}</h1>
+      <h1 className="font-display text-title tracking-tight text-balance in-data-compact:text-section in-data-compact:tracking-normal">
+        {title}
+      </h1>
       {body && <p className="text-body text-text-2">{body}</p>}
       {children && <div className="mt-2 flex flex-wrap items-center gap-3">{children}</div>}
     </>

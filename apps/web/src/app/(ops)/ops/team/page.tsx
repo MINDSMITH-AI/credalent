@@ -1,6 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import type { Metadata } from 'next';
-import { TeamNotes } from '@/features/ops/components/OperatorTeam.tsx';
 import { platformOperator, teamList } from '@/server/operator';
 import { OperatorTeamClient } from './OperatorTeamClient.tsx';
 import { TeamHeader } from './TeamHeader.tsx';
@@ -19,7 +18,6 @@ export default async function TeamPage() {
     <>
       <TeamHeader current="people" />
       <OperatorTeamClient rows={rows} now={now} emails={emails} />
-      <TeamNotes />
     </>
   );
 }

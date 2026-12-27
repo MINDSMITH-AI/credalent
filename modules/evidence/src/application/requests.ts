@@ -102,6 +102,9 @@ type OpenRequestRow = Pick<
   'id' | 'candidateId' | 'status' | 'sentAt' | 'followUpsSent' | 'sentChannel' | 'deliveryFailure'
 > & { jobId: string; expiresAt: Date | null };
 
+/** A request that waits for an answer, as a hand-over lists it (AIV-P2-213). */
+export type OpenRequestOf = Pick<EvidenceRequest, 'id' | 'candidateId' | 'jobId'>;
+
 /** One request item as `evidence.draftRequest` reads it: its claim and, when the mapping named one, what would show it. */
 export type DraftSource = { itemId: string; text: string };
 
@@ -191,6 +194,10 @@ export type RequestStore = {
   getOpen(workspaceId: string, candidateId: string, jobId: string): Promise<EvidenceRequestView | null>;
   /** The jobs' open (not closed) requests, without their items. */
   openForJobs(workspaceId: string, jobIds: readonly string[]): Promise<OpenRequestRow[]>;
+  /** The requests this member made that wait for an answer: not answered, not closed (AIV-P2-213). */
+  waitingOf(workspaceId: string, userId: string): Promise<OpenRequestOf[]>;
+  /** Gives such a request to `to` while it is still `from`'s; null when it was answered, closed or moved meanwhile. */
+  setRequestedBy(workspaceId: string, requestId: string, from: string, to: string): Promise<OpenRequestOf | null>;
   /** The candidate's first CV-profile repository read held down only by the missing login (AIV-P1-187), or null. */
   loginCappedSource(workspaceId: string, candidateId: string): Promise<string | null>;
   /** Sets (null clears) the login the candidate confirmed on a request that asks for one. */
@@ -890,6 +897,35 @@ export function requestUseCases(ports: RequestPorts) {
         subject: { type: 'evidence_request', id: requestId },
         before: { status: found.status },
         after: { status: 'closed', jobId: found.jobId, candidateId: found.candidateId },
+      });
+    },
+
+    /** Admins (`member.invite`, AIV-P2-213): the requests this member made that wait for an answer, drafts included. */
+    async listOpenRequestsOf(ctx: WorkspaceContext, userId: string): Promise<OpenRequestOf[]> {
+      await authorize(ctx, 'member.invite');
+      return requestStoreFor(ctx.tx).waitingOf(ctx.workspaceId, userId);
+    },
+
+    /**
+     * Admins (AIV-P2-213): `to` becomes who asked, so the answer reaches them. The candidate is told nothing and their
+     * link stays; `alongside` changes who their reminders come from, before the audit entry. Throws `request_status` when it was answered or closed meanwhile, or is not `from`'s.
+     * The caller checks that `to` may hold it (the workspaces contract's `whoMayHold`): this module knows no members.
+     */
+    async handOverRequest(
+      ctx: WorkspaceContext,
+      requestId: string,
+      who: { from: string; to: string },
+      alongside?: () => Promise<void>,
+    ): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const moved = await requestStoreFor(ctx.tx).setRequestedBy(ctx.workspaceId, requestId, who.from, who.to);
+      if (!moved) throw new EvidenceError('request_status');
+      await alongside?.();
+      await audit(ctx, {
+        action: 'evidence_request.handed_over',
+        subject: { type: 'evidence_request', id: requestId },
+        before: { requestedBy: who.from },
+        after: { requestedBy: who.to, jobId: moved.jobId, candidateId: moved.candidateId },
       });
     },
 

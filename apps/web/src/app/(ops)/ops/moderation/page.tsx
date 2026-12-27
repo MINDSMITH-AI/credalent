@@ -21,7 +21,7 @@ export default async function ModerationPage() {
   ]);
   return (
     <>
-      <PageHeader title={t('ops.moderation.title')} description={t('ops.moderation.description')} />
+      <PageHeader title={t('ops.moderation.title')} />
       <ModerationClient
         emailOn={emailOn}
         // Only what the page shows: never the owner's id.

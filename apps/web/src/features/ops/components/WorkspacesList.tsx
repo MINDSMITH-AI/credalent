@@ -17,8 +17,11 @@ type WorkspacesFilter = Pick<WorkspaceSearch, 'status' | 'sort'>;
 
 type ColumnId = keyof Messages['ops']['workspaces']['columns'];
 
+/** `twin`: another workspace shown has the same name. */
+type Shown = WorkspaceRow & { twin: boolean };
+
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: ColumnId; observed?: true })[] = [
+const cells: (Omit<DataTableColumn<Shown>, 'header' | 'basis'> & { id: ColumnId; observed?: true })[] = [
   { id: 'workspace', nowrap: true, cell: (row) => <NameCell row={row} /> },
   { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
   { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
@@ -33,7 +36,7 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: Co
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
- * screens are not built); the row's second line adds the short id.
+ * screens are not built); a name two shown rows share adds the short id.
  */
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
@@ -87,7 +90,10 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
           ascendingLabel: tc('ascending'),
           descendingLabel: tc('descending'),
         }}
-        rows={ready?.rows ?? []}
+        rows={(ready?.rows ?? []).map((row, _, all) => ({
+          ...row,
+          twin: all.some((r) => r.id !== row.id && r.name === row.name),
+        }))}
         getRowId={(row) => row.id}
         emptyMessage={ready?.searched ? t('noMatch', { query: ready.searched }) : t('empty')}
         loading={table.status === 'loading'}
@@ -128,7 +134,7 @@ function FilterLine({ status, sort }: WorkspacesFilter) {
   );
 }
 
-function NameCell({ row }: { row: WorkspaceRow }) {
+function NameCell({ row }: { row: Shown }) {
   const t = useTranslations('ops.workspaces');
   return (
     <>
@@ -136,14 +142,16 @@ function NameCell({ row }: { row: WorkspaceRow }) {
       <Link
         href={workspaceHref(row.id)}
         prefetch={false}
+        title={t('identity', { id: shortId(row.id) })}
         className="font-bold text-text underline-offset-2 hover:underline"
       >
         {row.name}
       </Link>
       {row.synthetic && <SyntheticBadge className="ms-2" />}
       {/* Two workspaces can share a name: the short id tells them apart. No creator here: ADR-012 point 6. On the
-          name's line: a closed row is one line (AGENTS.md 4), which also keeps the pager still on a short last page. */}
-      <span className="ms-2 text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>
+          name's line, as a closed row is one line (AGENTS.md 4), and only where it is needed: on every row it pushed
+          Status out of a 1288 px window. The link's tooltip has it on every row. */}
+      {row.twin && <span className="ms-2 text-meta text-text-2">{t('identity', { id: shortId(row.id) })}</span>}
     </>
   );
 }

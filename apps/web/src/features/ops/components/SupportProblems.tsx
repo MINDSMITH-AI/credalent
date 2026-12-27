@@ -17,6 +17,7 @@ import {
   DataTable,
   Dialog,
   DialogClose,
+  Breadcrumb,
   DialogFooter,
   Field,
   Input,
@@ -247,11 +248,15 @@ export function ProblemPage({ problem, view }: { problem: SupportProblemDetail; 
     <>
       <PageHeader
         breadcrumb={
-          <nav aria-label={tr('breadcrumb')} className="flex gap-1.5 text-meta text-text-2">
-            <Link href="/ops/support" className="text-action-text underline underline-offset-2">
-              {ts('title')}
-            </Link>
-          </nav>
+          <Breadcrumb
+            label={tr('breadcrumb')}
+            items={[
+              <Link key="support" href="/ops/support">
+                {ts('title')}
+              </Link>,
+              problem.title,
+            ]}
+          />
         }
         title={problem.title}
         // The chip sits here: the header hides its actions while they hold no control, as after "Mark as fixed".

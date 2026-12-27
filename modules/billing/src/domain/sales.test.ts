@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Plan } from './plan.ts';
-import { salesSteps } from './sales.ts';
+import { gulfDay, plusNetMinor, salesSteps } from './sales.ts';
+import type { VatTreatment } from './vat.ts';
 
 // AIV-P2-222: what a company pays a month, from its terms. Synthetic plans.
 const aed = (amountMinor: number) => ({ amountMinor, currency: 'AED' as const });
@@ -32,4 +33,19 @@ it('counts the plan, extra members and add-ons before VAT, and a new step on the
 
 it('counts a twelfth of a yearly price a month', () => {
   expect(salesSteps({ ...start, members: 3, period: 'yearly' }, [], [], planOf, [])[0]?.netMinor).toBe(120_833);
+});
+
+const rule = (rateBp: number, effectiveFrom: string, version: number) =>
+  ({ countryKey: 'ae', treatment: 'standard', rateBp, effectiveFrom, retired: false, version }) as VatTreatment;
+
+it('takes the VAT in force that day out of the Plus price (AIV-P2-228)', () => {
+  const rules = [rule(500, '2018-01-01', 1), rule(1000, '2027-01-01', 2)];
+  expect(plusNetMinor(rules, '2026-12-31')).toBe(4667);
+  expect(plusNetMinor(rules, '2027-01-01')).toBe(4455);
+  expect(() => plusNetMinor([], '2026-12-31')).toThrow('vat_missing');
+});
+
+it('starts the Gulf day at 20:00 UTC', () => {
+  expect(gulfDay(new Date('2026-12-17T19:59:59.999Z'))).toBe('2026-12-17');
+  expect(gulfDay(new Date('2026-12-17T20:00:00.000Z'))).toBe('2026-12-18');
 });

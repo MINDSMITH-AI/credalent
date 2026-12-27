@@ -6,6 +6,7 @@ import { EmailError, TEMPLATES } from '../domain/email.ts';
 import { EmailNotDeliveredV1 } from '../contracts/index.ts';
 import {
   cancelScheduled,
+  handOverRequestEmail,
   queueEmail,
   queueReminder,
   renderOnly,
@@ -78,6 +79,70 @@ describe('queueReminder', () => {
     const p = ports(row, open.reminders ? open : plain);
     expect(await queueReminder(p, ctx, { causedBy: 'r1', last: false })).toBeNull();
     expect(p.insert).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-213: the interview was handed over, and the new interviewer has turned booking emails off, so the last one is
+  // still the person's who left.
+  // SAFETY: mutation check: removed the memberId comparison from queueReminder -> this test failed (his address was
+  // reminded of an interview that is no longer his)
+  it('a member’s reminder never goes to the address of the interviewer before them', async () => {
+    const input = { causedBy: 'r1', last: false, template: 'interview-scheduled' as const };
+    const p = ports({ ...original, template: 'interview-scheduled', memberId: 'olivia' });
+    expect(await queueReminder(p, ctx, { ...input, userId: 'yara' })).toBeNull();
+    expect(p.insert).not.toHaveBeenCalled();
+    expect(await queueReminder(p, ctx, { ...input, userId: 'olivia' })).toEqual({ messageId: 'm2' });
+  });
+});
+
+// AIV-P2-213: a request handed over. Its later reminders are the new holder's, in their words and to their address.
+describe('handOverRequestEmail', () => {
+  const yara = { name: 'Yara R', shortName: 'Yara', email: 'yara@example.com', workspace: 'Demo hiring' };
+  const request = {
+    jobTitle: 'Senior AI Engineer',
+    message: 'Could you share the repository?',
+    link: 'https://credalent.example/u/token',
+    deleteUrl: 'https://credalent.example/l/delete/token',
+  };
+  const handedOver = async (open: SealedEmail, row: MessageRow | undefined = original) => {
+    const reseal = vi.fn(async (_tx: Tx, _id: string, _sealed: string) => undefined);
+    await handOverRequestEmail(
+      {
+        findRequestEmail: async () => row,
+        open: () => open,
+        seal: (value) => JSON.stringify(value),
+        render: async (_template, data, sender) =>
+          body(`${sender.name} ${'last' in data && data.last ? 'last' : 'more'}`),
+        branding: async () => undefined,
+        timeZone: async () => 'Asia/Dubai',
+        reseal,
+      },
+      ctx,
+      { causedBy: 'r1', sender: yara },
+    );
+    return reseal.mock.calls.map(([, id, value]) => ({ id, email: JSON.parse(value) as SealedEmail }))[0];
+  };
+
+  // SAFETY: mutation check: kept the sealed `replyTo` -> this test failed (the reply went to who left)
+  // SAFETY: mutation check: kept the sealed `reminders` -> this test failed (they were signed by who left)
+  it('replies go to the new holder and both reminders are written as theirs; the email itself is as it was sent', async () => {
+    const after = await handedOver({ ...sealed, request });
+    expect(after?.id).toBe('m1');
+    expect(after?.email).toEqual({
+      ...sealed,
+      request,
+      replyTo: yara,
+      reminders: [body('Yara R more'), body('Yara R last')],
+    });
+  });
+
+  it('one sealed before its data was kept changes the reply address only; with no email nothing happens', async () => {
+    expect((await handedOver(sealed))?.email).toEqual({ ...sealed, replyTo: yara });
+    const none = await handOverRequestEmail(
+      { findRequestEmail: async () => undefined } as unknown as Parameters<typeof handOverRequestEmail>[0],
+      ctx,
+      { causedBy: 'r1', sender: yara },
+    );
+    expect(none).toBeUndefined();
   });
 });
 

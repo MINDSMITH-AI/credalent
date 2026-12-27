@@ -21,12 +21,7 @@ export default async function FamiliesPage() {
   const jobTypes = { href: masterDataHref('job-types'), label: t('ops.catalogue.lists.names.job-types') };
   return (
     <>
-      <MasterDataHeader
-        page="families"
-        title={t('ops.catalogue.lists.names.families')}
-        subtitle={t('ops.catalogue.list.subtitles.families')}
-        trail={[jobTypes]}
-      />
+      <MasterDataHeader page="families" title={t('ops.catalogue.lists.names.families')} trail={[jobTypes]} />
       <FamiliesClient
         families={familiesModel(view.published)}
         draft={tablesModel(view, null, needsSecondPerson(role, 'master_data.publish'))}

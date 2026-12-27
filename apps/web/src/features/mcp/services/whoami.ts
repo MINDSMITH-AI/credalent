@@ -29,7 +29,7 @@ export const whoami = mcpSessionTool(
     name: 'whoami',
     input: whoamiInput,
     output: whoamiOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit("The member's own name, role and workspace."),
   },
 );

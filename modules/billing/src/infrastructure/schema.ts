@@ -63,6 +63,9 @@ export const subscription = billing
       // The payment page that is open (AIV-P4-004): our id, which Stripe carries back, and Stripe's session id.
       checkoutId: uuid('checkout_id'),
       checkoutSessionId: text('checkout_session_id'),
+      // Their row in `plus_member`, made with the payment page and dropped when Stripe ends the subscription, at the latest
+      // when the account goes. No stored link is left then, though its days may still match this row's (ADR-031 point 9).
+      plusMemberId: uuid('plus_member_id'),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
       updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
@@ -500,8 +503,8 @@ export const usageMeter = billing
   .enableRLS();
 
 // Who pays for Plus and since when (AIV-P2-222): the dashboard's list, platform data with no tenant policy. It holds no
-// account id, so it says nothing about a person. Only the example seed writes it yet: the Stripe webhook must before
-// payments are turned on (AIV-P2-228, #2018). A complimentary Plus never does, because nobody pays for it.
+// account id, so it says nothing about a person. The Stripe webhook writes it (AIV-P2-228), and the example seed. A
+// complimentary Plus never does, because nobody pays for it.
 export const plusMember = billing.table(
   'plus_member',
   {

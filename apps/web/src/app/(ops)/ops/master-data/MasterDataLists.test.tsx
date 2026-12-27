@@ -16,7 +16,7 @@ import {
 } from '@/features/ops/domain/catalogueEditor.ts';
 import { hubCounts } from '@/features/ops/domain/masterData.ts';
 import { useMasterListController } from '@/features/ops/hooks/useMasterListController.ts';
-import { MasterDataHub } from '@/features/ops/components/MasterDataFrame.tsx';
+import { MasterDataHub, MasterListFrame } from '@/features/ops/components/MasterDataFrame.tsx';
 import {
   CompetenciesList,
   JobTypesList,
@@ -110,8 +110,11 @@ describe('a role that may only read', () => {
 describe('the hub', () => {
   it('shows one card per list, each a link named by its title, with its count', () => {
     show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={3} />);
-    const cards = within(screen.getAllByRole('list')[1] as HTMLElement).getAllByRole('listitem');
+    // AIV-P1-764: the hub opens from the menu, so it has no breadcrumb; a card is its title and count, no line under.
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    const cards = within(screen.getAllByRole('list')[0] as HTMLElement).getAllByRole('listitem');
     expect(cards).toHaveLength(6);
+    expect(screen.queryByText('The job types recruiters choose when they add a job.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
     expect(screen.getByRole('link', { name: 'Competencies' }).getAttribute('href')).toBe(
       '/ops/master-data/competencies',
@@ -121,6 +124,41 @@ describe('the hub', () => {
     expect(within(cards[3] as HTMLElement).getByText(/^8 kits · \d+ competencies$/)).toBeTruthy();
     expect(within(cards[5] as HTMLElement).getByText('1 entry')).toBeTruthy();
     expect(within(cards[2] as HTMLElement).getByText('3 to review')).toBeTruthy();
+  });
+});
+
+// AIV-P1-763: a list's header is its title and its links; a kit keeps its own status.
+describe("a list's header", () => {
+  it('Skills: the H1, no line under it, "Review proposed (33)" and "Version history"', () => {
+    show(
+      <MasterListFrame list="skills" pendingSkills={33} readOnly={false}>
+        <p>Rows</p>
+      </MasterListFrame>,
+    );
+    const title = screen.getByRole('heading', { level: 1, name: 'Skills' });
+    expect(title.nextElementSibling).toBeNull();
+    // AIV-P1-764: the breadcrumb starts at the menu's section, not at "Operations".
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(crumbs.textContent).not.toContain('Operations');
+    expect(within(crumbs).getByRole('link', { name: 'Master data' }).getAttribute('href')).toBe('/ops/master-data');
+    expect(screen.queryByText('Manage the platform skill catalogue.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Review proposed (33)' }).getAttribute('href')).toBe(
+      '/ops/master-data/skills/review',
+    );
+    expect(screen.getByRole('link', { name: 'Version history' }).getAttribute('href')).toBe(
+      '/ops/master-data/versions',
+    );
+  });
+
+  it('a kit keeps its status under its name', () => {
+    const pack = model.packs[0] as DraftModel['packs'][number];
+    show(
+      <MasterListFrame list="kit" pack={pack} pendingSkills={0} readOnly>
+        <p>Rows</p>
+      </MasterListFrame>,
+    );
+    const title = screen.getByRole('heading', { level: 1, name: pack.label });
+    expect(title.nextElementSibling?.textContent).toMatch(/Live|Draft|Archived|Inactive/);
   });
 });
 

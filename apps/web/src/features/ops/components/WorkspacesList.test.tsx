@@ -49,6 +49,18 @@ const ready = (rows: WorkspaceRow[], searched = '', onPage = () => {}, page = 1,
   }) as const;
 
 describe('Scenario: Listing workspaces', () => {
+  it('two shown workspaces with one name each say their short id; another name does not', () => {
+    list(
+      ready([
+        row('Gulf Talent'),
+        row('Gulf Talent', { id: '0190d4a2-0000-7000-8000-0000000000aa' }),
+        row('Harbour Talent'),
+      ]),
+    );
+    const names = screen.getAllByRole('link').map((link) => link.closest('td')?.textContent);
+    expect(names).toEqual(['Gulf TalentID 00000011', 'Gulf TalentID 000000aa', 'Harbour Talent']);
+  });
+
   it('shows name, type, created date in its stated time zone, members, jobs, AI tokens today, status "Active", no Plan column', () => {
     list(
       ready([
@@ -67,7 +79,7 @@ describe('Scenario: Listing workspaces', () => {
       within(demo as HTMLElement)
         .getAllByRole('cell')
         .map((c) => c.textContent),
-    ).toEqual(['Demo Hiring CoSyntheticID 00000014', 'In-house team', '19 November 2026', '3', '5', '1,500', 'Active']);
+    ).toEqual(['Demo Hiring CoSynthetic', 'In-house team', '19 November 2026', '3', '5', '1,500', 'Active']);
     expect(within(gulf as HTMLElement).getAllByRole('cell')[1]?.textContent).toBe('Agency');
     // AIV-P2-038 Scenario: Usage not available: the store could not be read for this workspace.
     expect(within(gulf as HTMLElement).getAllByRole('cell')[5]?.textContent).toBe('Not yet available');

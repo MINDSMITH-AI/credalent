@@ -24,6 +24,7 @@ import type {
   PickPage,
   TimeOfferView,
 } from '../application/offers.ts';
+import type { OpenInterview } from '../application/handOver.ts';
 import type { IssuedLink, JoinPage } from '../application/candidateLinks.ts';
 import type {
   AssistResult,
@@ -502,6 +503,23 @@ export interface InterviewsContract {
    * with others, so the round completes on theirs. Throws `panel_last`, `status_move`. Audited with the reason.
    */
   withdrawInterviewer(ctx: WorkspaceContext, interviewId: string, reason: string): Promise<void>;
+  /**
+   * The owner and admins (AIV-P2-213): the interviews a person still has to hold or score, those whose offered times
+   * name them included, each with who else is on its round and whether only its scorecard is missing. With `receivers`
+   * (a removal), this person's bookings and theirs are held until commit first.
+   */
+  listOpenInterviewsOf(ctx: WorkspaceContext, userId: string, receivers?: readonly string[]): Promise<OpenInterview[]>;
+  /**
+   * The owner and admins (AIV-P2-213): `to` takes the interview from `from`, with its offered times. An unsubmitted
+   * scorecard is deleted, never passed on (AGENTS.md 1.6). `alongside` queues their email when it has a time. Audited last. Throws `status_move` (it ended, or is
+   * no longer `from`'s), `interviewer_not_on_job` (grant the job first) or `already_on_panel`.
+   */
+  handOverInterview(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    who: { from: string; to: string },
+    alongside?: () => Promise<void>,
+  ): Promise<void>;
   /**
    * What `scheduleInterview` would say about a time and interviewer, writing nothing (AIV-P1-236): for a stored
    * interview, or for a job's interview not created yet (choosing a candidate with a time, AIV-P1-247). The same rule

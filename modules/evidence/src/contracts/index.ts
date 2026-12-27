@@ -39,6 +39,7 @@ import type { EvidenceMappingView } from '../application/mapping.ts';
 import type { EvidenceSearchInput, EvidenceSearchResult } from '../application/search.ts';
 import type {
   EvidenceRequestView,
+  OpenRequestOf,
   OpenRequestStatus,
   QueueRequestEmail,
   RequestDraft,
@@ -116,6 +117,7 @@ export type {
   DraftedAsks,
   EvidenceRequest,
   EvidenceRequestView,
+  OpenRequestOf,
   OpenRequestStatus,
   QueueRequestEmail,
   RequestDraft,
@@ -282,7 +284,8 @@ export const EvidenceCodeReadingRequestedV1 = {
 /**
  * Written to `evidence.outbox` and sent to the `evidence` queue, whose worker job `evidence.mapping` maps the
  * candidate's evidence to the job's approved rubric version (AIV-P1-027). One per candidate and job, fanned out from
- * `EvidenceRecorded.v1` (each job the candidate applied to) and `RubricApproved.v1` (each applicant). Opaque ids only;
+ * `EvidenceRecorded.v1` (each open job the candidate applied to), `RubricApproved.v1` and `JobReopened.v1` (each
+ * applicant), or asked for one person (a release, a re-assess, a match run). Opaque ids only;
  * `classifierVersion` as on the `EvidenceRecorded.v1` it came from.
  */
 export const EvidenceMappingRequestedV1 = {
@@ -780,6 +783,20 @@ export interface EvidenceContract {
    * `EvidenceError('request_status')` for any other request or a racing second resend, which sends nothing.
    */
   resendRequest(ctx: WorkspaceContext, requestId: string, queueEmail: QueueRequestEmail): Promise<SentRequest>;
+  /** The owner and admins (AIV-P2-213): the requests this member made that wait for an answer, drafts included. */
+  listOpenRequestsOf(ctx: WorkspaceContext, userId: string): Promise<OpenRequestOf[]>;
+  /**
+   * The owner and admins (AIV-P2-213): `to` becomes who asked, so the answer reaches them. `alongside` (who the
+   * reminders come from: notifications' `handOverRequestEmail`) runs before the audit entry, which is last. Throws
+   * `EvidenceError('request_status')` when it was answered or closed, or is not `from`'s. The caller checks that `to`
+   * may hold it (the workspaces contract's `whoMayHold`).
+   */
+  handOverRequest(
+    ctx: WorkspaceContext,
+    requestId: string,
+    who: { from: string; to: string },
+    alongside?: () => Promise<void>,
+  ): Promise<void>;
   /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when already closed. */
   closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void>;
   /** The request with its items, or null when the workspace has none. Admins and recruiters. */

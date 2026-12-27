@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ListLayout from './(list)/layout.tsx';
 import TeamLayout from './layout.tsx';
 import TeamImportLayout from './import/layout.tsx';
+import PersonLayout from './[userId]/layout.tsx';
 import AddPeopleLayout from './new/layout.tsx';
 
-// AIV-P2-208, AIV-P2-209: the list streams a loading state, so only a layout's check comes before it and keeps the
+// AIV-P2-208, AIV-P2-209, AIV-P2-212: the list streams a loading state, so only a layout's check comes before it and keeps the
 // status 403. Who holds each action is the permission map's (modules/workspaces); the loaders check again.
 const state = vi.hoisted(() => ({ locked: false, refused: [] as string[], asked: [] as string[] }));
 vi.mock('server-only', () => ({}));
@@ -28,6 +29,7 @@ describe('Scenario: Other roles are refused, above any loading state', () => {
     ['the team list', ListLayout, 'member.invite'],
     ['Add people', AddPeopleLayout, 'member.invite'],
     ['Add many at once', TeamImportLayout, 'member.invite'],
+    ['one person', PersonLayout, 'member.invite'],
   ] as const;
 
   // SAFETY: mutation check: removed the authorize call from teamGate -> every row failed (the children were rendered)

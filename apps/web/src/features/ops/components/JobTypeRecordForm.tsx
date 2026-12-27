@@ -97,7 +97,7 @@ export function JobTypeRecordForm({
         }
       >
         <EditorColumns columns="lg:grid-cols-[2fr_3fr]">
-          <FormSection title={t('cards.roleDetails.title')} lead={t('cards.roleDetails.lead')}>
+          <FormSection title={t('cards.roleDetails.title')}>
             <Field label={t('fields.name')} error={error('label')}>
               {(control) => (
                 <Input
@@ -187,7 +187,6 @@ export function JobTypeRecordForm({
 
           <FormSection
             title={t('cards.defaults.title')}
-            lead={t('cards.defaults.lead')}
             action={
               <Button ref={addRef} disabled={rows.length >= MAX_DEFAULTS} onClick={() => setPicking(true)}>
                 <Plus aria-hidden="true" className="size-4" />

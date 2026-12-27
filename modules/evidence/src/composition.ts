@@ -38,7 +38,7 @@ import { ApplicationReceivedV1, ApplicationReleasedV1 } from '@credalent/intake'
 import { invitationDraftUseCases } from './application/invitationDraft.ts';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
-import { JobCodeReadingOnV1, RubricApprovedV1 } from '@credalent/jobs';
+import { JobCodeReadingOnV1, JobReopenedV1, RubricApprovedV1 } from '@credalent/jobs';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
@@ -1302,9 +1302,10 @@ export type ApplicationsPort = {
 };
 
 /**
- * The evidence mapping jobs on the evidence queue (AIV-P1-027): `EvidenceRecorded.v1` and `RubricApproved.v1` fan out
- * to one `EvidenceMappingRequested.v1` per candidate and job, and `evidence.mapping` maps each through `ai` against
- * the job's approved rubric version (`approvedRubric`, the jobs module's `createApprovedRubricReads`). A model failure
+ * The evidence mapping jobs on the evidence queue (AIV-P1-027): `EvidenceRecorded.v1` (the candidate's
+ * open jobs), `RubricApproved.v1`, `JobReopened.v1` and `ApplicationReleased.v1` fan out to one
+ * `EvidenceMappingRequested.v1` per candidate and job, and `evidence.mapping` maps each, unless the job is closed by
+ * then (AIV-P1-747), through `ai` against the job's approved rubric version (`approvedRubric`, the jobs module's `createApprovedRubricReads`). A model failure
  * throws, so the consumer retries with back-off (AIV-P0-015) while the profile shows the assessment as in progress; an
  * answer no retry can fix, or the last delivery, records the failure for "Could not assess" (AIV-P1-165).
  */
@@ -1314,6 +1315,8 @@ export function createEvidenceMappingHandlers(config: {
   /** The jobs module's `createApprovedRubricReads().rubricGuides`: absent, the mapping prompt has no level guide. */
   rubricGuides?: MappingPorts['rubricGuides'];
   applications: ApplicationsPort;
+  /** Whether the job is open (the jobs module's `readJobAsSystem`): new evidence never reaches a closed one (AIV-P1-747). */
+  jobOpen(tx: Tx, workspaceId: string, jobId: string): Promise<boolean>;
   /** The candidate's application to the job, or null (the intake module's `readApplicationStageAsSystem`). */
   applicationOf: (
     tx: Tx,
@@ -1468,12 +1471,11 @@ export function createEvidenceMappingHandlers(config: {
       event: EvidenceRecordedV1,
       inbox,
       consumer: 'evidence.mapping.recorded',
-      // shortcut: every job the candidate is on, closed ones too (as assessment's `assessment.evidence-recorded`), so
-      // evidence read again from an open job re-maps and re-scores them on a closed one; leave closed jobs out with
-      // AIV-P1-747 (#1910).
       async handle(tx, { candidateId, classifierVersion, githubProven }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
-          await requestMapping(tx, envelope, candidateId, jobId, classifierVersion, githubProven);
+          // SAFETY: a closed job's scores stay as they were; `JobReopened.v1` below maps what it missed.
+          if (await config.jobOpen(tx, envelope.workspaceId, jobId))
+            await requestMapping(tx, envelope, candidateId, jobId, classifierVersion, githubProven);
       },
     } satisfies Handler<{
       candidateId: string;
@@ -1491,6 +1493,20 @@ export function createEvidenceMappingHandlers(config: {
           await requestMapping(tx, envelope, candidateId, jobId);
       },
     } satisfies Handler<{ jobId: string; rubricVersionId: string; supersededVersionId: string | null }>,
+    {
+      event: JobReopenedV1,
+      inbox,
+      consumer: 'evidence.mapping.job-reopened',
+      // Everyone, not only those with newer evidence: a merge moves older evidence, and unchanged sources cost no model call.
+      // shortcut: the requests carry no `classifierVersion` or `githubProven`, so a score that changes for either while the
+      // job was closed is audited with the default reason; keep what was missed per job if the score history must say why.
+      async handle(tx, { jobId }, envelope) {
+        // Closed again before this was delivered: the next reopening asks.
+        if (!(await config.jobOpen(tx, envelope.workspaceId, jobId))) return;
+        for (const candidateId of await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId))
+          await requestMapping(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ jobId: string }>,
     {
       event: ApplicationReleasedV1,
       inbox,
@@ -1525,6 +1541,16 @@ export function createEvidenceMappingHandlers(config: {
             }),
             new Date(now().getTime() + afterMs),
           );
+        // SAFETY: checked where the work runs: a request can be held back for days (the daily budget, for one), and would
+        // then score evidence recorded after the close. `JobReopened.v1` asks again, so nothing is lost. A match run is
+        // answered before the signature is read, so the person is due again rather than "could not be read".
+        // shortcut: a mapping already with the model when the job closes, or mapped and not yet scored, still finishes
+        // (minutes); check again in its write transaction if a closed job's score is ever seen to change that way.
+        if (!(await steps.read((tx) => config.jobOpen(tx, envelope.workspaceId, jobId)))) {
+          log.info({ 'outbox.event_id': envelope.id }, 'evidence not mapped: the job is closed');
+          if (match) await noMapping(steps.write, 'failed');
+          return;
+        }
         if (match) {
           const state = await steps.read(async (tx) => ({
             pending: await readsPending(tx, envelope.workspaceId, candidateId),
@@ -1947,7 +1973,7 @@ export function createLinkReadHandler(config: {
 
 /**
  * The code reading jobs on the evidence queue (AIV-P1-194), only for jobs a person marked as needing it: a recorded
- * repository read, or the reading being turned on, asks `evidence.code-reading` once per candidate and job.
+ * repository read, the reading being turned on, or the job being reopened (AIV-P1-747) asks `evidence.code-reading` once per candidate and job.
  */
 export function createCodeReadingHandlers(config: {
   ai: Pick<AiClient, 'generateStructured'>;
@@ -1957,6 +1983,8 @@ export function createCodeReadingHandlers(config: {
   rubricGuides: NonNullable<MappingPorts['rubricGuides']>;
   approvedRubric: ApprovedRubricPort;
   applications: ApplicationsPort;
+  /** Whether the job is open (the jobs module's `readJobAsSystem`): as the mapping handlers' (AIV-P1-747). */
+  jobOpen(tx: Tx, workspaceId: string, jobId: string): Promise<boolean>;
   readPerson: ReadPerson;
   scheduler: Scheduler;
   now?: () => Date;
@@ -1981,6 +2009,8 @@ export function createCodeReadingHandlers(config: {
     readStoreFor: repositoryReadStore,
     github,
     async asks(tx, workspaceId, jobId) {
+      // SAFETY: a reading that waited (GitHub's limit, the budget) stores nothing on a job closed since; reopening asks again.
+      if (!(await config.jobOpen(tx, workspaceId, jobId))) return [];
       if (!(await config.readingOn(tx, workspaceId, jobId))) return [];
       const rubric = await config.approvedRubric(tx, workspaceId, jobId);
       if (!rubric) return [];
@@ -2012,7 +2042,11 @@ export function createCodeReadingHandlers(config: {
       consumer: 'evidence.code-reading.recorded',
       async handle(tx, { candidateId }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
-          if (await config.readingOn(tx, envelope.workspaceId, jobId)) await request(tx, envelope, candidateId, jobId);
+          if (
+            (await config.jobOpen(tx, envelope.workspaceId, jobId)) &&
+            (await config.readingOn(tx, envelope.workspaceId, jobId))
+          )
+            await request(tx, envelope, candidateId, jobId);
       },
     } satisfies Handler<{ candidateId: string; sourceId: string; itemIds: string[] }>,
     {
@@ -2020,6 +2054,17 @@ export function createCodeReadingHandlers(config: {
       inbox,
       consumer: 'evidence.code-reading.turned-on',
       async handle(tx, { jobId }, envelope) {
+        for (const candidateId of await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId))
+          await request(tx, envelope, candidateId, jobId);
+      },
+    } satisfies Handler<{ jobId: string }>,
+    {
+      event: JobReopenedV1,
+      inbox,
+      consumer: 'evidence.code-reading.job-reopened',
+      async handle(tx, { jobId }, envelope) {
+        if (!(await config.jobOpen(tx, envelope.workspaceId, jobId))) return;
+        if (!(await config.readingOn(tx, envelope.workspaceId, jobId))) return;
         for (const candidateId of await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId))
           await request(tx, envelope, candidateId, jobId);
       },

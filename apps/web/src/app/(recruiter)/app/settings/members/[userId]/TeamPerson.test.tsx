@@ -1,0 +1,340 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PersonFacts, WorkGroup } from '@/features/members/domain/person.ts';
+import { TeamPersonClient } from './TeamPersonClient.tsx';
+
+// AIV-P2-212, AIV-P2-213: one person in your team (R-TeamPerson.dc.html): the previews, the hand-over and its states. The
+// server actions are replaced; what they do is tests/integration/src/team-person.test.ts. Synthetic people (personas.md).
+afterEach(cleanup);
+const actions = vi.hoisted(() => ({
+  manage: vi.fn(async (_previous: unknown, _form: FormData): Promise<unknown> => ({
+    error: null,
+    done: 1,
+    link: null,
+  })),
+  signOut: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
+  remove: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
+}));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+vi.mock('@/features/members/services/memberActions.ts', () => ({ manageMember: actions.manage }));
+vi.mock('@/features/members/services/personActions.ts', () => ({
+  signOutPerson: actions.signOut,
+  removeFromTeam: actions.remove,
+}));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+beforeEach(() => vi.clearAllMocks());
+
+const olivia = (over: Partial<PersonFacts> = {}): PersonFacts => ({
+  id: 'olivia',
+  name: 'Olivia Thompson',
+  email: 'olivia@example.com',
+  label: 'Olivia Thompson',
+  role: 'recruiter',
+  status: 'active',
+  since: new Date('2026-10-02T08:00:00Z'),
+  self: false,
+  jobIds: [],
+  clientIds: [],
+  jobs: [
+    { value: 'qa', label: 'QA Automation Engineer' },
+    { value: 'vp', label: 'VP of Product' },
+  ],
+  clients: null,
+  work: [],
+  lately: [],
+  ...over,
+});
+const YARA = { value: 'yara', label: 'Yara R' };
+const KARIM = { value: 'karim', label: 'Karim M' };
+const WORK: WorkGroup[] = [
+  {
+    key: 'interview:i1',
+    kind: 'interview',
+    items: [
+      { id: 'i1', label: 'Sara Al Qahtani, QA Automation Engineer' },
+      { id: 'i2', label: 'Omar Haddad, VP of Product', held: true },
+    ],
+    choices: [YARA, KARIM],
+  },
+  {
+    key: 'evidence_request:r1',
+    kind: 'evidence_request',
+    items: ['r1', 'r2', 'r3', 'r4'].map((id) => ({ id, label: `Candidate ${id}` })),
+    choices: [YARA],
+  },
+];
+const show = (person = olivia()) =>
+  render(
+    <IntlProvider {...intl}>
+      <TeamPersonClient person={person} />
+    </IntlProvider>,
+  );
+const press = (name: string, inside: HTMLElement = document.body) =>
+  userEvent.click(within(inside).getByRole('button', { name }));
+const dialog = (name: string) => screen.getByRole('dialog', { name });
+const posted = () => actions.manage.mock.calls.map(([, form]) => [...form.entries()]);
+const choose = async (label: string, option: string) => {
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('combobox', { name: label }));
+  await userEvent.click(screen.getByRole('option', { name: option }));
+};
+
+/**
+ * Buttons and links named by an aria-label that leaves out the words they show (WCAG 2.5.3): axe's
+ * `label-content-name-mismatch` fails them in the browser suite, and finds nothing in jsdom.
+ */
+const misnamed = (inside: HTMLElement) =>
+  [...inside.querySelectorAll('button, a')].filter(
+    (control) =>
+      control.hasAttribute('aria-label') &&
+      control.getAttribute('role') !== 'combobox' &&
+      !control.getAttribute('aria-label')?.includes(control.textContent ?? ''),
+  );
+
+describe('the page', () => {
+  it('names the person, their email, since when, and their state with its icon; no axe violation', async () => {
+    const { container } = show(
+      olivia({
+        lately: [
+          {
+            id: 'e2',
+            action: 'evidence_request.sent',
+            when: { at: new Date('2026-12-26T05:12:00Z'), day: 'yesterday' },
+          },
+          { id: 'e1', action: 'interview.scheduled', when: { at: new Date('2026-12-23T05:12:00Z'), day: 'earlier' } },
+        ],
+      }),
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Olivia Thompson');
+    expect(screen.getByText('olivia@example.com · in the team since 2 October 2026')).toBeTruthy();
+    expect(screen.getByText('Active').parentElement?.querySelector('svg')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Team' }).getAttribute('href')).toBe('/app/settings/members');
+    expect(screen.getByText('Sent an evidence request').closest('li')?.textContent).toBe(
+      'Sent an evidence requestYesterday 09:12 Gulf time',
+    );
+    expect(screen.getByText('Scheduled an interview').closest('li')?.textContent).toContain('23 December 2026');
+    expect(misnamed(container)).toEqual([]);
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('a person with no entries reads "Nothing yet."; a paused one reads "Paused", and no button resumes them yet', () => {
+    show(olivia({ status: 'paused' }));
+    expect(screen.getByText('Nothing yet.')).toBeTruthy();
+    expect(screen.getByText('Paused')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /pause|resume/i })).toBeNull();
+  });
+
+  it.each([
+    ['the owner', olivia({ role: 'owner' }), 'The owner is changed only by handing the workspace over.'],
+    [
+      'one’s own page',
+      olivia({ role: 'admin', self: true }),
+      'This is you. Nobody changes or removes themselves. Ask another admin.',
+    ],
+  ])('%s offers no change, and says why', (_who, person, why) => {
+    show(person);
+    expect(screen.getByText(why)).toBeTruthy();
+    expect(screen.queryAllByRole('button')).toEqual([]);
+    expect(screen.queryAllByRole('radio')).toEqual([]);
+  });
+});
+
+describe('Scenario: Change a role after a preview', () => {
+  it.each([
+    [/^Workspace admin/, 'From Recruiter to Workspace admin. They will see every job and can add people.'],
+    [
+      /^Hiring owner/,
+      'From Recruiter to Hiring owner. They will only see jobs they decide on. Their place becomes free.',
+    ],
+    [/^Interviewer/, 'From Recruiter to Interviewer. They will only see their interviews. Their place becomes free.'],
+  ])('choosing %s says what changes', async (card, says) => {
+    show();
+    expect(screen.queryByRole('button', { name: 'Save the change' })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: card }));
+    expect(screen.getByRole('button', { name: 'Save the change' }).parentElement?.textContent).toContain(says);
+  });
+
+  it('nothing is sent until she confirms, by keyboard; then the role is posted', async () => {
+    show();
+    await userEvent.click(screen.getByRole('radio', { name: /^Interviewer/ }));
+    screen.getByRole('button', { name: 'Save the change' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const preview = dialog('Change what Olivia Thompson can do?');
+    expect(preview.textContent).toContain(
+      'They will only see their interviews. Their place becomes free. Their ChatGPT or Claude connection ends.',
+    );
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect(actions.manage).not.toHaveBeenCalled();
+    await press('Save the change', preview);
+    expect(posted()).toEqual([
+      [
+        ['intent', 'role'],
+        ['userId', 'olivia'],
+        ['role', 'interviewer'],
+      ],
+    ]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Saved.');
+  });
+
+  it('a hiring owner who becomes a recruiter uses a place; with none left the preview stays open and says so', async () => {
+    actions.manage.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.members', done: 0, link: null });
+    show(olivia({ role: 'hiring_owner' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^Recruiter/ }));
+    await press('Save the change');
+    const preview = dialog('Change what Olivia Thompson can do?');
+    expect(preview.textContent).toContain('They will use a place.');
+    await press('Save the change', preview);
+    expect(within(preview).getByRole('alert').textContent).toMatch(
+      /^All your plan’s places are used\. Nothing was changed\./,
+    );
+  });
+});
+
+describe('Scenario: Change jobs', () => {
+  it('a hiring owner’s job is swapped after a preview that names it; a recruiter has no such card', async () => {
+    show(olivia({ role: 'hiring_owner', jobIds: ['qa'] }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'QA Automation Engineer' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'VP of Product' }));
+    await press('Save jobs');
+    const preview = dialog('Change the jobs of Olivia Thompson?');
+    expect(preview.textContent).toContain('They will only see: VP of Product.');
+    expect(actions.manage).not.toHaveBeenCalled();
+    await press('Save jobs', preview);
+    expect(posted()).toEqual([
+      [
+        ['intent', 'jobs'],
+        ['userId', 'olivia'],
+        ['jobIds', 'vp'],
+      ],
+    ]);
+    cleanup();
+    show();
+    expect(screen.queryByRole('heading', { name: 'Their jobs' })).toBeNull();
+  });
+});
+
+describe('Scenario: Sign out everywhere', () => {
+  it('says that it ends every session in every workspace, then does it', async () => {
+    show();
+    await press('Sign out everywhere');
+    const preview = dialog('Sign Olivia Thompson out everywhere?');
+    expect(preview.textContent).toContain('This ends all their Credalent sessions, in every workspace.');
+    await press('Sign out everywhere', preview);
+    expect(actions.signOut).toHaveBeenCalledWith({ userId: 'olivia' });
+    expect(screen.getByRole('status').textContent).toBe('Olivia Thompson is signed out everywhere.');
+  });
+});
+
+describe('Scenario: Hand over and remove', () => {
+  it('each kind has its "Give to"; only with everyone chosen can she confirm, and each item is sent with its person', async () => {
+    show(olivia({ work: WORK }));
+    await press('Remove from team');
+    const preview = dialog('Remove Olivia Thompson from the team?');
+    expect(preview.textContent).toContain('Sara Al Qahtani, QA Automation Engineer; Omar Haddad, VP of Product');
+    expect(preview.textContent).toContain('Offered times go with it, and the scorecard starts empty');
+    expect(preview.textContent).toContain(
+      '1 of these was already held and still needs its scorecard. Olivia Thompson can submit it first.',
+    );
+    expect(preview.textContent).toContain('Answers go to the new person');
+    expect(preview.textContent).toContain('Candidate r1; Candidate r2; Candidate r3 and 1 more');
+    expect(preview.textContent).toContain('What they did stays in the history with their name.');
+    const confirm = within(preview).getByRole('button', { name: 'Hand over and remove' }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    await choose('Give 2 interviews to', 'Karim M');
+    expect(confirm.disabled).toBe(true);
+    await choose('Give 4 open evidence requests to', 'Yara R');
+    expect(confirm.disabled).toBe(false);
+    expect(misnamed(preview)).toEqual([]);
+    expect((await axe.run(preview, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(confirm);
+    expect(actions.remove).toHaveBeenCalledWith({
+      userId: 'olivia',
+      give: [
+        { kind: 'interview', id: 'i1', to: 'karim' },
+        { kind: 'interview', id: 'i2', to: 'karim' },
+        ...['r1', 'r2', 'r3', 'r4'].map((id) => ({ kind: 'evidence_request', id, to: 'yara' })),
+      ],
+    });
+    expect(router.push).toHaveBeenCalledWith('/app/settings/members');
+  });
+
+  it('Scenario: Nothing open: "Nothing to hand over.", "Keep" cancels, and confirming removes', async () => {
+    show();
+    await press('Remove from team');
+    const preview = dialog('Remove Olivia Thompson from the team?');
+    expect(preview.textContent).toContain('Nothing to hand over.');
+    await press('Keep', preview);
+    expect(actions.remove).not.toHaveBeenCalled();
+    await press('Remove from team');
+    await press('Remove from team', screen.getByRole('dialog'));
+    expect(actions.remove).toHaveBeenCalledWith({ userId: 'olivia', give: [] });
+  });
+
+  it('new open work: nothing changed, what is left is listed, and the page is read again to choose', async () => {
+    actions.remove.mockResolvedValueOnce({
+      ok: false,
+      error: 'left',
+      left: [{ kind: 'evidence_request', label: 'Omar Haddad, VP of Product' }],
+    });
+    show();
+    await press('Remove from team');
+    const preview = dialog('Remove Olivia Thompson from the team?');
+    await press('Remove from team', preview);
+    expect(within(preview).getByRole('alert').textContent).toBe(
+      'They still have open work. Nothing was changed. Choose who takes it:Evidence request: Omar Haddad, VP of Product',
+    );
+    expect(router.refresh).toHaveBeenCalledOnce();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['receiver', 'Someone you chose can no longer take the work. Nothing was changed. Choose again.'],
+    ['failed', 'That did not go through. Nothing was changed. Try again.'],
+  ])('%s keeps the preview open and says why', async (error, says) => {
+    actions.remove.mockResolvedValueOnce({ ok: false, error });
+    show();
+    await press('Remove from team');
+    await press('Remove from team', screen.getByRole('dialog'));
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(says);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('work nobody may take says so, and cannot be confirmed', async () => {
+    show(olivia({ work: [{ ...(WORK[0] as WorkGroup), choices: [] }] }));
+    await press('Remove from team');
+    const preview = dialog('Remove Olivia Thompson from the team?');
+    expect(within(preview).getByRole('alert').textContent).toMatch(/^Nobody else can take 2 interviews/);
+    expect((within(preview).getByRole('button', { name: 'Hand over and remove' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+
+  it('while it is sent the button reads "Removing…" and a second press sends nothing', async () => {
+    const sent = Promise.withResolvers<unknown>();
+    actions.remove.mockImplementationOnce(() => sent.promise);
+    show();
+    await press('Remove from team');
+    const preview = screen.getByRole('dialog');
+    await press('Remove from team', preview);
+    await press('Removing…', preview);
+    expect(actions.remove).toHaveBeenCalledOnce();
+    sent.resolve({ ok: true });
+  });
+});

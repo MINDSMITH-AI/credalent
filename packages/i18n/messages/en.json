@@ -1289,22 +1289,22 @@
     "tools": {
       "whoami": "Who you are in Credalent: your name, your role and the workspace you are working in.",
       "list_workspaces": "The workspaces you belong to in Credalent: each one’s name, your role in it, whether ChatGPT and Claude are on there, and which one you are working in.",
-      "switch_workspace": "Work in another of your workspaces, by its id from list_workspaces, or say to keep the active one by giving its id. Credalent then opens it for you everywhere, your browser included. Changes nothing else.",
-      "list_jobs": "The jobs you can see in the workspace you are working in: each one’s stage, scoring guide status, how many candidates are assessed, and a link to open it in Credalent. Give a stage to list only the jobs at that stage.",
+      "switch_workspace": "Work in another of your workspaces, by its id from list_workspaces. The id of the active one keeps that one. Credalent then opens it for you everywhere, your browser included. Changes nothing else.",
+      "list_jobs": "The jobs you can see in the workspace you are working in: each one’s stage, scoring guide status, how many candidates are assessed, and a link to open it in Credalent. With stage, only the jobs at that stage.",
       "get_job": "One job, by its id from list_jobs: title, team, location, stage, scoring guide status, the competencies it is scored on with their weights and levels needed, and links to the job and its scoring guide in Credalent.",
       "list_job_types": "The job types a new job can have in Credalent, each with its id, to choose one for create_job_draft.",
-      "create_job_draft": "Create a job in the workspace you are working in, from its title, job type id (from list_job_types), description, and optionally its team, location and client id. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same input and the confirmationId. Credalent then drafts the scoring guide, which the person reviews and approves in Credalent, never here.",
+      "create_job_draft": "Create a job in the workspace you are working in, from its title, job type id (from list_job_types), description, and optionally its team, location and client id. Without confirmationId it returns a preview and changes nothing. With the same input and that confirmationId, after the member agrees, it applies the change. Credalent then drafts the scoring guide, which the member reviews and approves in Credalent, never here.",
       "get_cv_upload_link": "A one-time link to a Credalent page where you add CVs to a job, by its id from list_jobs. CVs go straight to Credalent, never through the chat. The link works once, for you, for 30 minutes.",
-      "get_ranking": "A job’s ranking, by its id from list_jobs, a page at a time: each assessed candidate’s rank, “N of 100 backed by evidence · up to M if claims hold”, the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. Give the cursor from the last page to see the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
+      "get_ranking": "A job’s ranking, by its id from list_jobs, a page at a time: each assessed candidate’s rank, “N of 100 backed by evidence · up to M if claims hold”, the reason with the evidence it cites, the evidence to request, and a link to their candidate profile in Credalent. cursor, from the last page, returns the next candidates. Ranking orders your attention. Nobody is rejected automatically.",
       "get_candidate_evidence": "One candidate’s evidence for one job, by their id from get_ranking and the job’s id: each competency’s level against what the job needs, what it rests on with its source, what is only a claim, and the gaps to close by requesting evidence. Never their contact details or CV text.",
-      "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed or not assessed yet, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. Ask for it before the ranking while CVs are still coming in.",
-      "add_cvs_from_chat": "ChatGPT only: add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF, Word, JPG or PNG, up to 10 MB each. Give the person’s reason for adding them, in their words and naming nobody. Ask if they have not said one. Call it first without confirmationId to show the person a preview. Nothing changes. When they confirm, call it again with the same job, files and reason and the confirmationId. Each CV is then scanned before it is added. In Claude, use get_cv_upload_link instead.",
-      "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job’s id. Call it without confirmationId to show the person the request: what it asks for, the message the candidate will read and the follow-ups. Nothing is sent. The preview ends with a link: give it to the person, because only they can confirm it, in Credalent. Credalent then emails the candidate a link to their own upload page. That link never comes to the chat.",
-      "list_interviews_to_schedule": "The interviews of a job, by its id from list_jobs, that have no time yet, each with its id, the candidate and the round, and the members who can be picked as interviewer, each with their id. Use them for schedule_interview.",
-      "schedule_interview": "Set the time, interviewer and optionally the Microsoft Teams, Google Meet or Zoom link of an interview that has no time yet, by its id from list_interviews_to_schedule. Give the time as an ISO date and time, and the person’s reason for scheduling it, in their words. Ask if they have not said one. Call it first without confirmationId to show the person the time in the workspace’s time zone and any clash. Nothing changes. When they confirm, call it again with the same input and the confirmationId. To keep a time that clashes, the person must say so: prepare it again with keepClash true. Nobody is contacted: send the invitation afterwards.",
+      "get_job_progress": "How far Credalent is with a job’s CVs, by its id from list_jobs: how many were received, are being read, are assessed or not assessed yet, could not be read automatically or failed, and how many evidence sources are still being collected. Counts only, never who. While CVs are still coming in, it shows how complete the ranking is.",
+      "add_cvs_from_chat": "Add CVs attached in this chat to a job, by its id from list_jobs, up to 20 at a time. PDF, Word, JPG or PNG, up to 10 MB each. Accepts files attached in ChatGPT. get_cv_upload_link covers other assistants. reason is the recruiter’s own words, is required and names nobody. Without confirmationId it returns a preview and changes nothing. With the same input and that confirmationId, after the member agrees, it applies the change. Each CV is then scanned before it is added.",
+      "request_evidence": "Ask a candidate for the evidence their open claims need, by their id from get_ranking and the job’s id. The preview shows what the request asks for, the message the candidate will read and the follow-ups. Without confirmationId it returns a preview with a Credalent link and changes nothing. Only the member can confirm, by pressing Confirm on that page. A call from the assistant cannot confirm. Credalent then emails the candidate a link to their own upload page. That link never comes to the chat.",
+      "list_interviews_to_schedule": "The interviews of a job, by its id from list_jobs, that have no time yet, each with its id, the candidate and the round, and the members who can be picked as interviewer, each with their id. These are the ids schedule_interview takes.",
+      "schedule_interview": "Set the time, interviewer and optionally the Microsoft Teams, Google Meet or Zoom link of an interview that has no time yet, by its id from list_interviews_to_schedule. startsAt is an ISO date and time. reason is the recruiter’s own words and is required. The preview shows the time in the workspace’s time zone and any clash. A time that clashes is refused unless the preview was made with keepClash true, which means the member accepts the clash. Without confirmationId it returns a preview and changes nothing. With the same input and that confirmationId, after the member agrees, it applies the change. Nobody is contacted: the invitation is sent separately, by send_interview_invitation.",
       "get_interview_links": "A job’s interviews, by its id from list_jobs, each with its status, time and the link to its scorecard in Credalent, and the link to the job’s decision pack. Scores and hiring decisions are recorded on those pages, by a person, never here.",
-      "choose_for_interview": "Choose one candidate for interview on a job, by their id from get_ranking and the job’s id, with the reason. This moves them to the job’s first interview round. Optionally give a time and an interviewer id to schedule it too. Call it without confirmationId to show the person a preview. Nothing changes. The preview ends with a link: give it to the person, because only they can confirm it, in Credalent. One candidate per call. Nobody else changes, and nobody is rejected or contacted.",
-      "send_interview_invitation": "Send the candidate’s invitation for a scheduled interview, by its id from get_interview_links. Call it without confirmationId to show the person who it goes to and for when. Nothing is sent. The preview ends with a link: give it to the person, because only they can confirm it, in Credalent. The candidate’s email address and the meeting link never come to the chat."
+      "choose_for_interview": "Choose one candidate for interview on a job, by their id from get_ranking and the job’s id, with the reason. This moves them to the job’s first interview round. With startsAt, and optionally interviewerId, it schedules that interview too. Without confirmationId it returns a preview with a Credalent link and changes nothing. Only the member can confirm, by pressing Confirm on that page. A call from the assistant cannot confirm. One candidate per call. Nobody else changes, and nobody is rejected or contacted.",
+      "send_interview_invitation": "Send the candidate’s invitation for a scheduled interview, by its id from get_interview_links. The preview shows who it goes to and for when. Without confirmationId it returns a preview with a Credalent link and changes nothing. Only the member can confirm, by pressing Confirm on that page. A call from the assistant cannot confirm. The candidate’s email address and the meeting link never come to the chat."
     },
     "workspaces": {
       "active": "active",
@@ -2420,7 +2420,6 @@
     },
     "team": {
       "title": "Team",
-      "subtitle": "The people who run Credalent. Customers are managed in their own workspace.",
       "tabsLabel": "Team pages",
       "people": "People",
       "rolesTab": "Roles",
@@ -2462,24 +2461,8 @@
       "loading": "Loading the team…",
       "error": "We could not load the team. Try again.",
       "retry": "Try again",
-      "notesLabel": "Rules of this team",
-      "notes": {
-        "owners": {
-          "title": "Always two owners",
-          "body": "So nobody is locked out. A change that would leave fewer than two is refused."
-        },
-        "twoStep": {
-          "title": "Two steps to sign in",
-          "body": "Everyone on this team needs it. No exceptions."
-        },
-        "candidates": {
-          "title": "No candidates",
-          "body": "Nobody on this team can see a CV or a score."
-        }
-      },
       "rolesPage": {
         "title": "Roles",
-        "subtitle": "What each person can do. Pick the smallest one that works.",
         "cardsLabel": "Who holds what",
         "nobody": "Nobody yet",
         "sideBySide": "Side by side",
@@ -2786,7 +2769,8 @@
         "messages": "Messages",
         "trust": "Trust",
         "quality": "Quality",
-        "subscription": "Subscription"
+        "subscription": "Subscription",
+        "administration": "Administration"
       },
       "overview": "Overview",
       "workspaces": "Workspaces",
@@ -3107,7 +3091,7 @@
         }
       },
       "history": {
-        "title": "Master data versions",
+        "title": "Version history",
         "caption": "Published master data versions",
         "columns": {
           "version": "Version",
@@ -3372,46 +3356,37 @@
         },
         "cards": {
           "roleDetails": {
-            "title": "Job type details",
-            "lead": "Core details that identify this job type."
+            "title": "Job type details"
           },
           "defaults": {
-            "title": "Default competencies",
-            "lead": "Choose reusable competencies from the catalogue."
+            "title": "Default competencies"
           },
           "definition": {
-            "title": "Competency definition",
-            "lead": "What the competency is, what it covers, and how it is evidenced."
+            "title": "Competency definition"
           },
           "rubric": {
-            "title": "Scoring guide",
-            "lead": "The proficiency levels and the observable behaviour at each level."
+            "title": "Scoring guide"
           },
           "linkedSkills": {
-            "title": "Linked skills",
-            "lead": "Skills from the catalogue that support and evidence this competency."
+            "title": "Linked skills"
           },
           "usedBy": {
             "title": "Used by {count, plural, one {# job type} other {# job types}}",
             "none": "No job type uses this competency yet."
           },
           "skillDetails": {
-            "title": "Skill details",
-            "lead": "Core information about this skill."
+            "title": "Skill details"
           },
           "proficiency": {
-            "title": "Proficiency levels",
-            "lead": "The 5-level proficiency scale and what each level demonstrates."
+            "title": "Proficiency levels"
           },
           "linkedCompetencies": {
             "title": "Linked competencies",
-            "lead": "Competencies this skill supports.",
             "manage": "Manage links in Competencies",
             "none": "No competency links this skill yet."
           },
           "kit": {
-            "title": "Industry kit",
-            "lead": "The name and key jobs know this kit by."
+            "title": "Industry kit"
           }
         },
         "table": {
@@ -3598,33 +3573,12 @@
         }
       },
       "hub": {
-        "subtitle": "Manage platform-wide reference data and configurations.",
         "manage": "Manage",
         "entries": "{count, plural, one {# entry} other {# entries}}",
         "kits": "{kits, plural, one {# kit} other {# kits}} · {competencies, plural, one {# competency} other {# competencies}}",
-        "toReview": "{count, number} to review",
-        "cards": {
-          "job-types": "The job types recruiters choose when they add a job.",
-          "competencies": "The competencies each job type is scored on.",
-          "skills": "Skills, their aliases and the competencies they support.",
-          "industry-packs": "Industry competencies recruiters can add to a job.",
-          "regions": "Geographic regions used across the platform.",
-          "evaluations": "Eval runs that check the live version."
-        }
+        "toReview": "{count, number} to review"
       },
       "list": {
-        "subtitles": {
-          "job-types": "The job types recruiters choose when they add a job.",
-          "competencies": "The competencies each job type is scored on.",
-          "families": "Groups of job types on Add a job.",
-          "industry-packs": "Industry competencies recruiters can add to a job.",
-          "skills": "Manage the platform skill catalogue.",
-          "regions": "Geographic regions used across the platform.",
-          "evaluations": "Check the live version against the eval set.",
-          "versions": "Every published version, newest first.",
-          "review": "Skills proposed from job descriptions, waiting for your decision.",
-          "kit": "Competencies in this kit."
-        },
         "search": {
           "job-types": "Search job types…",
           "competencies": "Search competencies…",
@@ -3827,7 +3781,6 @@
     },
     "audit": {
       "title": "Audit log",
-      "subtitle": "Review operator activity and changes across workspaces.",
       "caption": "Platform audit log",
       "filters": "Filter the audit log",
       "action": "Action",
@@ -4040,7 +3993,6 @@
     },
     "moderation": {
       "title": "Moderation",
-      "description": "Job listings, portfolio addresses and reported content waiting for a person to decide. Nothing is removed automatically.",
       "filter": "Filter the queue",
       "tabs": {
         "all": "All",
@@ -4108,41 +4060,17 @@
     },
     "features": {
       "title": "Feature master",
-      "description": "The one list of what Credalent can do. Plans are built from it, subscriptions inherit it, and the app checks it before showing a page.",
       "caption": "Features by plan",
       "loading": "Loading the feature master…",
       "error": "We could not load the feature master. Try again.",
       "retry": "Try again",
       "empty": "No features are stored yet.",
-      "flow": {
-        "title": "How a feature reaches the app",
-        "master": {
-          "name": "Feature master",
-          "detail": "{count, plural, one {# feature} other {# features}}, each with a key, a type and the routes it guards"
-        },
-        "plans": {
-          "name": "Plans",
-          "detail": "Each plan picks features and sets limits"
-        },
-        "subscriptions": {
-          "name": "Subscriptions",
-          "detail": "A workspace gets its plan, plus add-ons and agreed overrides"
-        },
-        "entitlements": {
-          "name": "Entitlements",
-          "detail": "Worked out per workspace, cached, checked on every request"
-        },
-        "app": {
-          "name": "Main app",
-          "detail": "Routes, buttons, emails and the API show, lock or limit"
-        }
-      },
       "tiles": {
-        "features": "features",
+        "features": "Features",
         "groups": "{count, plural, one {In # group} other {In # groups}}",
-        "plans": "{count, plural, one {plan uses them} other {plans use them}}",
-        "addOns": "add-ons",
-        "routes": "routes guarded",
+        "plans": "{count, plural, one {Plan uses them} other {Plans use them}}",
+        "addOns": "Add-ons",
+        "routes": "Routes guarded",
         "routesDetail": "Pages, buttons, emails and API",
         "noPlans": "No workspace plans saved yet"
       },
@@ -4214,10 +4142,6 @@
         "empty": "Not entered yet"
       },
       "basis": "Observed",
-      "breadcrumb": {
-        "label": "Breadcrumb",
-        "billing": "Billing and plans"
-      },
       "moreRoutes": "+{count}",
       "number": "{value, number}",
       "legend": {
@@ -4231,8 +4155,7 @@
       }
     },
     "plans": {
-      "title": "Plans and pricing",
-      "description": "What workspaces and candidates can buy. A price change applies to new subscriptions only, and existing customers get 30 days’ notice.",
+      "title": "Plans",
       "create": "Create plan",
       "loading": "Loading plans…",
       "error": "We could not load the plans. Try again.",
@@ -4240,8 +4163,7 @@
       "empty": "No plans saved yet.",
       "notAvailable": "Not yet available",
       "breadcrumb": {
-        "label": "Breadcrumb",
-        "billing": "Billing"
+        "label": "Breadcrumb"
       },
       "tabs": {
         "label": "Plans",
@@ -4342,7 +4264,6 @@
       "new": {
         "title": "Create a plan",
         "loading": "Loading the plan form…",
-        "description": "A new plan for workspaces or candidates. It starts as a draft and nobody can buy it until you put it on sale.",
         "details": "Plan details",
         "preview": "Preview pricing card",
         "cancel": "Cancel",
@@ -4350,7 +4271,7 @@
         "draftNote": "Saved plans start as drafts. Nobody can buy a draft until you put it on sale.",
         "saving": "Saving…",
         "back": "Back to edit",
-        "saved": "Saved as a draft. <link>See it in Plans and pricing</link>. Put it on sale when finance has approved the price.",
+        "saved": "Saved as a draft. <link>See it in Plans</link>. Put it on sale when finance has approved the price.",
         "ranking": {
           "title": "Ranking and decisions",
           "body": "No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.",
@@ -4485,7 +4406,7 @@
         "description": "This plan is a draft. Nobody can buy it until you put it on sale.",
         "reason": "Reason",
         "nothingChanged": "Nothing has changed.",
-        "saved": "Changes saved. <link>See it in Plans and pricing</link>."
+        "saved": "Changes saved. <link>See it in Plans</link>."
       }
     },
     "subscriptions": {
@@ -4494,7 +4415,7 @@
       "description": "Start a paid, trial or complimentary plan for a workspace or a candidate. Nothing is charged until you confirm.",
       "breadcrumb": {
         "label": "Breadcrumb",
-        "billing": "Billing"
+        "plans": "Plans"
       },
       "details": "Customer and plan",
       "for": "For",
@@ -4660,7 +4581,6 @@
     "support": {
       "title": "Support",
       "loading": "Loading the requests…",
-      "description": "{count, plural, =0 {No open requests.} one {# open request.} other {# open requests. The one with the least time left is on top.}}",
       "filterLabel": "Show",
       "filters": {
         "all": "All",
@@ -4997,7 +4917,8 @@
         "listing-moderated": "Job listing decision",
         "needs-you": "Something needs you",
         "support-access-request": "Support access request",
-        "candidate-email": "Candidate email"
+        "candidate-email": "Candidate email",
+        "paused": "Paused"
       },
       "settings": {
         "name": "Workspace name",
@@ -5069,7 +4990,6 @@
     },
     "messages": {
       "title": "Notifications",
-      "description": "What we tell people, and whether it helped",
       "loading": "Loading messages…",
       "write": "Write a message",
       "cancel": "Cancel",
@@ -5161,7 +5081,6 @@
       "compose": {
         "title": "Write a message",
         "editTitle": "Change a planned message",
-        "description": "Short, clear, and only to people who need it",
         "who": "Who should know?",
         "workspaces": "Workspaces",
         "roleCount": "{role}: {count, plural, one {# person} other {# people}}",
@@ -5218,7 +5137,6 @@
       },
       "rules": {
         "title": "Automatic notifications",
-        "description": "Messages the app sends by itself",
         "none": "No rules.",
         "group": {
           "hiring": "Hiring",
@@ -5375,16 +5293,8 @@
         "pilot": "Pilot, today"
       },
       "about": {
-        "home": "How the business is doing, in one look.",
-        "sales": "What customers pay each month, before VAT.",
-        "profit": "What is left after we pay for everything. Only owners see this page.",
-        "customers": "Who comes, who stays, who leaves, and why.",
-        "people": "Like a shop: from the first visit to the first payment.",
-        "support": "Are we helping well, and what does it cost?",
-        "whatIf": "Move a line. See the next 12 months. Nothing here changes a real price.",
-        "report": "One page for the month. Read it, then print it or save it as a PDF.",
-        "pilot": "No sales yet. So we watch if people use it, if it helps, and if they would pay.",
-        "pilotOver": "How much each company uses Credalent, and the day you decide."
+        "sales": "Amounts are before VAT.",
+        "whatIf": "Nothing here changes a real price."
       },
       "examples": {
         "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",
@@ -7464,31 +7374,15 @@
       "noJobs": "No jobs yet"
     },
     "actions": {
-      "changeRoleFor": "Change the role of {person}",
-      "roleFor": "Role for {person}",
-      "changeRole": "Change role",
-      "editJobs": "Edit jobs",
-      "editJobsFor": "Edit jobs for {person}",
-      "remove": "Remove",
-      "removeFor": "Remove {person}",
       "newLink": "Make a new link",
       "newLinkFor": "Make a new link for {person}",
       "cancel": "Cancel",
       "close": "Close"
     },
     "errors": {
-      "lastAdmin": "A workspace needs at least one admin.",
       "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days.",
       "limit": "All your plan’s places are used. Nothing was changed. Remove someone, or ask Credalent for more.",
       "failed": "That change did not go through. Try again."
-    },
-    "jobsDialog": {
-      "title": "Jobs for {person}"
-    },
-    "removeDialog": {
-      "title": "Remove {person}?",
-      "body": "They lose access to this workspace from the next page they open. Their job access is removed too.",
-      "confirm": "Remove member"
     },
     "picker": {
       "legend": "Jobs this person works on",
@@ -7548,9 +7442,6 @@
       "title": "Members and roles",
       "lead": "People, invitations and places are on the Team page.",
       "leadRoles": "See what each person can do in this workspace."
-    },
-    "roleDialog": {
-      "title": "Change the role of {person}"
     },
     "places": {
       "used": "{used} of {limit} places used",
@@ -7625,7 +7516,7 @@
       "invitedByNobody": "Invited",
       "linkEnded": "Link ended",
       "sendAgain": "Send again",
-      "sendAgainTo": "Send the invitation to {person} again",
+      "sendAgainTo": "Send again to {person}",
       "takeBack": "Take back",
       "takeBackFrom": "Take back the invitation to {person}",
       "takeBackTitle": "Take back the invitation to {person}?",
@@ -7640,6 +7531,9 @@
       "loading": "Loading the team…",
       "error": "We could not load the team. Try again.",
       "retry": "Try again",
+      "open": "Open",
+      "openPerson": "Open {person}",
+      "paused": "Paused",
       "addMany": "Add many at once"
     },
     "rolesPage": {
@@ -7750,6 +7644,403 @@
       "invited": "People invited",
       "back": "Back to Team",
       "more": "Add more people"
+    },
+    "person": {
+      "title": "Team member",
+      "role": "Role",
+      "line": "{email} · in the team since {since, date, fullDate}",
+      "state": {
+        "active": "Active",
+        "paused": "Paused"
+      },
+      "locked": {
+        "you": "This is you. Nobody changes or removes themselves. Ask another admin.",
+        "owner": "The owner is changed only by handing the workspace over."
+      },
+      "fromTo": "From {from} to {to}.",
+      "will": {
+        "admin": "They will see every job and can add people.",
+        "recruiter": "They will work on jobs from start to finish, and cannot add people.",
+        "hiring_owner": "They will only see jobs they decide on.",
+        "interviewer": "They will only see their interviews."
+      },
+      "place": {
+        "free": "Their place becomes free.",
+        "used": "They will use a place."
+      },
+      "assistantEnds": "Their ChatGPT or Claude connection ends.",
+      "save": "Save the change",
+      "saving": "Saving…",
+      "jobs": "Their jobs",
+      "saveJobs": "Save jobs",
+      "onlyJobs": "They will only see: {jobs}.",
+      "noJobs": "They will see no job until you choose one.",
+      "leaves": "{person} leaves?",
+      "leavesLine": "First hand over the work, then access ends.",
+      "remove": "Remove from team",
+      "handOverAndRemove": "Hand over and remove",
+      "removing": "Removing…",
+      "keep": "Keep",
+      "nothingToHandOver": "Nothing to hand over.",
+      "history": "What they did stays in the history with their name.",
+      "work": {
+        "job": "{count, plural, one {# job} other {# jobs}}",
+        "interview": "{count, plural, one {# interview} other {# interviews}}",
+        "evidence_request": "{count, plural, one {# open evidence request} other {# open evidence requests}}",
+        "support_request": "{count, plural, one {# support request} other {# support requests}}"
+      },
+      "one": {
+        "job": "Job",
+        "interview": "Interview",
+        "evidence_request": "Evidence request",
+        "support_request": "Support request"
+      },
+      "moves": {
+        "interview": "Offered times go with it, and the scorecard starts empty",
+        "evidence_request": "Answers go to the new person",
+        "support_request": "Answers go to the new person"
+      },
+      "alreadyHeld": "{count, plural, one {# of these was already held and still needs its scorecard. {person} can submit it first.} other {# of these were already held and still need their scorecards. {person} can submit them first.}}",
+      "giveTo": "Give {what} to",
+      "choose": "Choose a person",
+      "andMore": "{names} and {more} more",
+      "nobodyToTake": "Nobody else can take {what} ({names}). Add someone who can first.",
+      "leftItem": "{what}: {label}",
+      "sessions": "Signed in",
+      "sessionsLine": "Ends every Credalent session of theirs, in every workspace.",
+      "signOut": "Sign out everywhere",
+      "lately": "Lately",
+      "nothingYet": "Nothing yet.",
+      "when": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}"
+      },
+      "confirm": {
+        "role": {
+          "title": "Change what {person} can do?",
+          "button": "Save the change",
+          "consequence": "It applies from the next page they open."
+        },
+        "jobs": {
+          "title": "Change the jobs of {person}?",
+          "button": "Save jobs",
+          "consequence": "It applies from the next page they open."
+        },
+        "signOut": {
+          "title": "Sign {person} out everywhere?",
+          "button": "Sign out everywhere",
+          "consequence": "This ends all their Credalent sessions, in every workspace. They can sign in again."
+        },
+        "remove": {
+          "title": "Remove {person} from the team?",
+          "button": "Remove from team",
+          "consequence": "They lose access to this workspace from the next page they open."
+        }
+      },
+      "errors": {
+        "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days. Nothing was changed.",
+        "failed": "That did not go through. Nothing was changed. Try again.",
+        "receiver": "Someone you chose can no longer take the work. Nothing was changed. Choose again.",
+        "left": "They still have open work. Nothing was changed. Choose who takes it:"
+      },
+      "done": {
+        "saved": "Saved.",
+        "signedOut": "{person} is signed out everywhere."
+      },
+      "did": {
+        "rubric": {
+          "approved": "Approved a scoring guide",
+          "submitted": "Sent a scoring guide for approval",
+          "saved": "Saved a scoring guide",
+          "returned": "Returned a scoring guide",
+          "skills_upgraded": "Updated the skills in a scoring guide"
+        },
+        "score": {
+          "changed": "Changed a score"
+        },
+        "candidate": {
+          "merged": "Merged two candidates",
+          "renamed": "Corrected a candidate’s name",
+          "email_corrected": "Corrected a candidate’s email",
+          "unmerged": "Undid a merge",
+          "deletion_requested": "Asked for a candidate’s data to be deleted",
+          "archived": "Archived a candidate",
+          "restored": "Brought a candidate back",
+          "emailed": "Emailed a candidate",
+          "email_copied": "Copied an email to a candidate",
+          "email_cancelled": "Cancelled an email to a candidate",
+          "erasure_approved": "Approved deleting a candidate’s data",
+          "erased": "Deleted a candidate’s data",
+          "erasure_completed": "Finished deleting a candidate’s data"
+        },
+        "decision": {
+          "recorded": "Recorded a decision"
+        },
+        "assistant": {
+          "confirmed": "Confirmed a change from the assistant"
+        },
+        "member": {
+          "role_changed": "Changed what a person can do",
+          "added": "Added a person",
+          "invited": "Invited a person",
+          "removed": "Removed a person",
+          "display_name_changed": "Changed their own name",
+          "signed_out": "Signed a person out everywhere",
+          "paused": "Paused a person’s access",
+          "resumed": "Resumed a person’s access"
+        },
+        "workspace": {
+          "created": "Created the workspace",
+          "type_changed": "Changed the kind of workspace",
+          "purged": "Cleared the demo workspace",
+          "suspended": "Suspended the workspace",
+          "reactivated": "Reactivated the workspace",
+          "approved": "Approved the workspace",
+          "rejected": "Did not approve the workspace",
+          "settings_changed": "Changed the settings",
+          "connector_enabled": "Turned on ChatGPT and Claude",
+          "connector_disabled": "Turned off ChatGPT and Claude",
+          "switched": "Opened this workspace",
+          "plan_changed": "Changed the plan",
+          "trial_extended": "Extended the trial",
+          "teams_transcripts_allowed": "Allowed Teams transcripts"
+        },
+        "client": {
+          "added": "Added a client",
+          "renamed": "Renamed a client",
+          "archived": "Archived a client"
+        },
+        "job_access": {
+          "granted": "Gave a person a job",
+          "revoked": "Took a job away from a person",
+          "choice_set": "Set what a recruiter does on a job"
+        },
+        "job": {
+          "created": "Added a job",
+          "published": "Published a job",
+          "unpublished": "Took a job off the candidate site",
+          "stage_changed": "Moved a job to another stage",
+          "hiring_owner_changed": "Changed a job’s hiring owner",
+          "closed": "Closed a job",
+          "reopened": "Reopened a job",
+          "details_updated": "Corrected a job’s details",
+          "application_dates_changed": "Changed when a job takes applications",
+          "hidden": "Hid a job from the candidate site",
+          "shown": "Showed a job on the candidate site",
+          "source_file_attached": "Kept a job description file"
+        },
+        "ai_budget": {
+          "changed": "Changed the daily AI budget"
+        },
+        "invitation": {
+          "revoked": "Took an invitation back",
+          "accepted": "Joined the workspace",
+          "link_reissued": "Made a new invitation link"
+        },
+        "github_login": {
+          "proven": "Confirmed a GitHub account"
+        },
+        "reference": {
+          "recorded": "Recorded a reference"
+        },
+        "evidence": {
+          "flag_resolved": "Resolved a flag on evidence",
+          "contradiction_resolved": "Resolved a contradiction",
+          "level_changed": "Changed an evidence level",
+          "retried": "Asked for a failed read to run again",
+          "link_added": "Added a work link"
+        },
+        "evidence_request": {
+          "created": "Drafted an evidence request",
+          "sent": "Sent an evidence request",
+          "closed": "Closed an evidence request",
+          "edited": "Edited an evidence request",
+          "link_reissued": "Replaced an evidence request’s link",
+          "reminded": "Reminded a candidate",
+          "quiet": "Marked an evidence request as quiet",
+          "submission_deleted": "Deleted what a candidate sent",
+          "resent": "Sent an evidence request again",
+          "handed_over": "Gave an evidence request to another person"
+        },
+        "intake": {
+          "batch_confirmed": "Added CVs",
+          "channel_enabled": "Turned on a way to receive CVs",
+          "channel_disabled": "Turned off a way to receive CVs",
+          "arrival_filed": "Filed a CV that arrived",
+          "arrival_dismissed": "Took a CV off the review list",
+          "waiting_added": "Added the waiting CVs"
+        },
+        "file": {
+          "link_issued": "Opened a candidate file",
+          "discarded": "Discarded an uploaded file"
+        },
+        "application": {
+          "stage_changed": "Moved a candidate to another stage",
+          "released": "Picked a candidate to assess",
+          "facts": {
+            "updated": "Set a candidate’s practical facts"
+          },
+          "received": "Received an application",
+          "invite_sent": "Invited a candidate to a job",
+          "invite_link_created": "Made a candidate’s invitation link",
+          "invite_accepted": "Accepted an invitation to a job",
+          "invite_declined": "Declined an invitation to a job"
+        },
+        "match": {
+          "started": "Checked candidates against a job"
+        },
+        "pack": {
+          "created": "Started a decision pack",
+          "member_added": "Added a candidate to a decision pack",
+          "note": {
+            "updated": "Edited a decision pack’s note"
+          },
+          "member": {
+            "facts": {
+              "updated": "Edited what they know about a candidate"
+            }
+          },
+          "shared": "Shared a decision pack",
+          "share_opened": "Opened a shared decision pack",
+          "share_revoked": "Took back a shared decision pack",
+          "share_undone": "Undid sending a shortlist",
+          "share_reminded": "Reminded a client about a shortlist",
+          "client_responded": "Answered a shortlist",
+          "results_emailed": "Emailed a decision pack’s results",
+          "exported": "Copied a decision pack’s report",
+          "link_reissued": "Replaced a client’s link"
+        },
+        "interview": {
+          "scheduled": "Scheduled an interview",
+          "rescheduled": "Moved an interview",
+          "meeting_link_set": "Set an interview’s meeting link",
+          "meeting_link_removed": "Removed an interview’s meeting link",
+          "transcript_purged": "Deleted an interview transcript",
+          "guide_generated": "Prepared an interview guide",
+          "invitation_sent": "Sent an interview invitation",
+          "invitation_link_created": "Made an interview invitation link",
+          "interviewer_added": "Added an interviewer",
+          "interviewer_withdrawn": "Took an interviewer off a round",
+          "times_offered": "Offered interview times",
+          "time_picked": "Chose an interview time",
+          "guidelines_read": "Read the interview guidelines",
+          "consent_recorded": "Recorded a candidate’s consent",
+          "handed_over": "Gave an interview to another person"
+        },
+        "candidate_note": {
+          "added": "Added a note on a candidate",
+          "deleted": "Deleted a note on a candidate"
+        },
+        "ai_feedback": {
+          "recorded": "Rated an AI answer"
+        },
+        "hire": {
+          "recorded": "Recorded a hire"
+        },
+        "insights": {
+          "baseline_changed": "Changed a baseline"
+        },
+        "connector": {
+          "grant_created": "Connected ChatGPT or Claude",
+          "grant_revoked": "Ended a ChatGPT or Claude connection",
+          "tool_called": "Used Credalent from ChatGPT or Claude"
+        },
+        "audit_trail": {
+          "exported": "Downloaded an audit trail"
+        },
+        "ranking": {
+          "exported": "Downloaded a ranking"
+        },
+        "candidate_accounts": {
+          "application_linked": "Linked a candidate’s account"
+        },
+        "calibration": {
+          "view_recorded": "Gave a view in Calibrate",
+          "change_proposed": "Proposed a scoring guide change",
+          "change_kept": "Kept the scoring guide"
+        },
+        "listing": {
+          "moderated": "Decided on a job listing"
+        },
+        "library": {
+          "definition_created": "Added to the workspace library",
+          "definition_edited": "Edited the workspace library",
+          "definition_deleted": "Removed from the workspace library",
+          "template_created": "Added a job template",
+          "template_edited": "Edited a job template",
+          "template_deleted": "Removed a job template",
+          "policy_changed": "Changed the evidence policy"
+        },
+        "cv": {
+          "reread": "Read a CV again"
+        },
+        "credential": {
+          "recorded": "Recorded a certificate"
+        },
+        "work_sample": {
+          "reviewed": "Reviewed a work sample"
+        },
+        "api_key": {
+          "created": "Created an API key",
+          "revoked": "Revoked an API key"
+        },
+        "subscription": {
+          "created": "Started the subscription",
+          "ended": "Ended the subscription"
+        },
+        "teams": {
+          "connected": "Connected Microsoft Teams",
+          "disconnected": "Disconnected Microsoft Teams"
+        },
+        "support": {
+          "request_created": "Asked Credalent for help",
+          "replied": "Replied to Credalent support",
+          "message_removed": "Removed a support message",
+          "request_closed": "Closed a support request",
+          "request_reopened": "Reopened a support request",
+          "request_rated": "Rated a support answer",
+          "team_replied": "Answered a support request",
+          "note_added": "Added a note to a support request",
+          "request_solved": "Marked a support request as solved",
+          "request_assigned": "Passed on a support request",
+          "request_purged": "Deleted an old support request",
+          "request_viewed": "Read a support request",
+          "request_handed_over": "Gave a support request to another person",
+          "answer_saved": "Saved a support answer",
+          "answer_removed": "Removed a saved support answer",
+          "problem_followed": "Followed a known problem",
+          "request_grouped": "Put a support request in a known problem",
+          "problem_opened": "Opened a known problem",
+          "problem_fixed": "Marked a known problem as fixed"
+        },
+        "support_access": {
+          "requested": "Asked to look inside the workspace",
+          "approved": "Allowed Credalent support in",
+          "refused": "Refused Credalent support access",
+          "ended": "Ended Credalent support access",
+          "withdrawn": "Took back a support access request",
+          "lapsed": "Let a support access request lapse",
+          "expired": "Ended support access on time",
+          "read": "Read a part of the setup"
+        },
+        "owner": {
+          "hand_over_asked": "Asked an admin to become the owner",
+          "hand_over_ended": "Ended a request to become the owner",
+          "handed_over": "Became the owner",
+          "hand_over_undone": "Undid the hand-over"
+        },
+        "group": {
+          "created": "Created a group",
+          "renamed": "Renamed a group",
+          "deleted": "Deleted a group",
+          "leader_set": "Chose a group’s leader",
+          "member_added": "Added a person to a group",
+          "member_removed": "Took a person out of a group",
+          "target_added": "Added work to a group",
+          "target_removed": "Took work out of a group"
+        }
+      }
     },
     "import": {
       "title": "Add many at once",
@@ -12528,6 +12819,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "saving": "Saving…",
+    "unsaved": "Unsaved changes",
     "leave": {
       "title": "Leave without saving?",
       "body": "What you changed is not saved.",

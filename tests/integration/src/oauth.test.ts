@@ -304,7 +304,7 @@ describe("a member's grants on PostgreSQL (AIV-P1-225)", () => {
   let audit: ReturnType<typeof createAudit>;
   let workspaces: ReturnType<typeof createWorkspaces>;
   let workspaceId: string;
-  // The members page's removal (memberActions.ts removeMember), in one workspace transaction as the admin.
+  // The members page's removal (removeMember.ts), in one workspace transaction as the admin.
   const remove = (memberId: string) =>
     workspaces.withWorkspace({ userId }, workspaceId, async (ctx) => {
       for (const grantId of await oauth.revokeGrantsOf(memberId, ctx))

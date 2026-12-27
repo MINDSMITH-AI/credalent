@@ -17,7 +17,7 @@ export type AddRole = (typeof ADD_ROLES)[number];
 /** Roles that work on named jobs only; the form shows the job picker for these. */
 export const JOB_SCOPED: readonly Role[] = ['hiring_owner', 'interviewer'];
 
-/** One row of the members list: an active member, or an invitation that is not accepted or revoked. */
+/** One row of the members list: a member, or an invitation that is not accepted or revoked. */
 export type MemberRow = {
   /** The member's user id, or the invitation id. */
   id: string;
@@ -32,8 +32,8 @@ export type MemberRow = {
   clientIds: string[];
   /** The job titles and client names the row reaches; empty for admins and recruiters, who see every job. */
   access: string[];
-  /** `expired`: an invitation whose link ended. */
-  status: 'active' | 'invited' | 'expired';
+  /** `paused`: a member who is refused until they are resumed (AIV-P2-212). `expired`: an invitation whose link ended. */
+  status: 'active' | 'paused' | 'invited' | 'expired';
   /** The signed-in admin's own row. */
   self: boolean;
   /** When the member was last here (AIV-P2-208); null when never, and for an invitation. */
@@ -118,14 +118,13 @@ export type InviteOwnerView = {
 const manageForm = z.discriminatedUnion('intent', [
   z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ADD_ROLES) }),
   z.object({ intent: z.literal('jobs'), userId: z.uuid(), jobIds: ids, clientIds: ids }),
-  z.object({ intent: z.literal('remove'), userId: z.uuid() }),
   z.object({ intent: z.literal('revoke'), invitationId: z.uuid() }),
   z.object({ intent: z.literal('reissue'), invitationId: z.uuid() }),
 ]);
 export type ManageForm = z.infer<typeof manageForm>;
 
 /**
- * A change to one row: its role, its jobs, removing the member, revoking the invitation or making it a new link; null
+ * A change to one row: its role, its jobs, revoking the invitation or making it a new link; null
  * when malformed.
  */
 export const parseManageForm = (form: FormData): ManageForm | null =>
@@ -138,7 +137,7 @@ export const parseManageForm = (form: FormData): ManageForm | null =>
     clientIds: formIds(form, 'clientIds'),
   }).data ?? null;
 
-export type ManageError = 'lastAdmin' | 'undoOpen' | 'failed';
+export type ManageError = 'undoOpen' | 'failed';
 /**
  * The last change's result; `done` counts changes, so a dialog can close after its own one succeeds. `link` is the new
  * link "Make a new link" made, shown once.
@@ -148,9 +147,6 @@ export type ManageState = ({ error: ManageError | null; feature?: undefined } | 
   link: InviteLink | null;
 };
 export const initialManageState: ManageState = { error: null, done: 0, link: null };
-
-/** The one dialog the members list has open: a member's role, their jobs, or confirming removing the member. */
-export type MemberDialog = { kind: 'role' | 'jobs' | 'remove'; id: string };
 
 /** Places used and the plan's number of them (ADR-029 point 12); null where nothing is limited (the pilot). */
 export type Places = { used: number; limit: number };
@@ -210,13 +206,9 @@ export const TEAM_PAGE_SIZE = 10;
 
 /** The team list's view model: the filter with its counts, the page of rows and their changes. */
 export type MembersView = {
-  /** The last posted change's result (role, jobs, remove, "Send again"), its action and whether it is being sent. */
+  /** The last "Send again"'s result and whether it is being sent. */
   state: ManageState;
-  action: (form: FormData) => void;
   pending: boolean;
-  dialog: MemberDialog | null;
-  onOpenDialog: (dialog: MemberDialog) => void;
-  onCloseDialog: () => void;
   filter: TeamFilter;
   counts: Record<TeamFilter, number>;
   onFilter: (filter: TeamFilter) => void;

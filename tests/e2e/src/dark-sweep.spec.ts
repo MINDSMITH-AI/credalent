@@ -70,6 +70,8 @@ const routes: Entry[] = [
   at('/app/settings/members', 'recruiter', '/app/settings/members'),
   at('/app/settings/members/roles', 'recruiter', '/app/settings/members/roles'),
   at('/app/settings/members/new', 'recruiter', '/app/settings/members/new'),
+  // Nobody has this id: the 404. A person's page is read in light in invite-members.spec.ts.
+  at('/app/settings/members/[userId]', 'recruiter', `/app/settings/members/${NONE}`),
   at('/app/settings/support-access', 'recruiter', '/app/settings/support-access'),
   at('/app/notifications', 'recruiter', '/app/notifications'),
   at('/app/help', 'recruiter', '/app/help'),
@@ -251,6 +253,9 @@ test.beforeAll(async ({ browser }) => {
 /** Why the focus ring is not visible on the focused control, or '' when it is (WCAG 2.4.7); in dark it is the highlighter yellow. */
 async function focusRingProblem(page: Page) {
   await tab(page);
+  // The page opens with focus on <main>; where it holds no control (Support access with no request) the first Tab
+  // leaves the document, and the next one comes back in at the skip link.
+  if (await page.evaluate(() => document.activeElement === document.body)) await tab(page);
   return page.evaluate(async () => {
     const el = document.activeElement;
     if (!el || el === document.body) return 'nothing took focus';

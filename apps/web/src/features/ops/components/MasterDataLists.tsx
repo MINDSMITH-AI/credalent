@@ -33,6 +33,8 @@ import { keyText, ListRowActions, MasterList, statusAndActions, strong } from '.
  * Each master data list in the shared list layout (MasterList.tsx, AIV-P1-683): its own columns, Edit and the ⋯ menu.
  * Columns follow the owner's mockup (name, the list's facts, Key, Status, Actions); "Used by" counts of jobs stay on each
  * record's page and in its Change state dialog.
+ * shortcut: names stay on one line and are not cut, so one far longer than today's 54 characters would make its table
+ * scroll sideways; cut it with its full name in a tooltip when such a name is added.
  */
 
 type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;
@@ -50,7 +52,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
       (draft.familyOptions.find((f) => f.key === key)?.label ?? key)
     );
   const columns: DataTableColumn<JobTypeRow>[] = [
-    { id: 'name', header: t('columns.jobType'), cell: (row) => strong(row.label) },
+    { id: 'name', header: t('columns.jobType'), nowrap: true, cell: (row) => strong(row.label) },
     { id: 'family', header: t('list.columns.family'), cell: (row) => family(row.family) },
     {
       id: 'competencies',
@@ -85,7 +87,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
 export function CompetenciesList({ view, list }: Omit<Props<PlatformCompetencyRow>, 'draft'>) {
   const t = useTranslations('ops.catalogue');
   const columns: DataTableColumn<PlatformCompetencyRow>[] = [
-    { id: 'name', header: t('columns.competency'), cell: (row) => strong(row.name) },
+    { id: 'name', header: t('columns.competency'), nowrap: true, cell: (row) => strong(row.name) },
     {
       id: 'usedBy',
       header: t('list.columns.usedBy'),
@@ -125,7 +127,7 @@ export function SkillsList({ view, list }: Omit<Props<SkillRow>, 'draft'>) {
   const t = useTranslations('ops.catalogue');
   const category = (c: SkillRow['category']) => t(`skills.form.categories.${c}`);
   const columns: DataTableColumn<SkillRow>[] = [
-    { id: 'name', header: t('skills.columns.skill'), cell: (row) => strong(row.name) },
+    { id: 'name', header: t('skills.columns.skill'), nowrap: true, cell: (row) => strong(row.name) },
     { id: 'category', header: t('skills.columns.category'), cell: (row) => category(row.category) },
     { id: 'key', header: t('editor.fields.key'), nowrap: true, cell: (row) => keyText(row.key) },
     ...statusAndActions<SkillRow>(t, (row) => (

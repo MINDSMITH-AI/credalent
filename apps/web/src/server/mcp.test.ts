@@ -219,6 +219,17 @@ beforeEach(() => {
   member('t-hana', 'user-hana', DEMO, 'hiring_owner', 'Hana Owner');
 });
 
+const listedTools = async () => {
+  const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
+  return (
+    (await response.json()) as {
+      result: {
+        tools: { name: string; description: string; annotations: object; inputSchema: { properties?: object } }[];
+      };
+    }
+  ).result.tools;
+};
+
 describe('Scenario: A call without a token starts the OAuth flow', () => {
   const metadata = `resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp"`;
   it.each([
@@ -350,20 +361,16 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     expect(Object.values(choose ?? {}).some((field: { type?: string }) => field.type === 'array')).toBe(false);
   });
 
-  // AIV-P1-242, AIV-P1-548, ADR-021 point 3 and 3c: the whole registry, so a new tool is placed in this table or fails.
+  // AIV-P1-242, AIV-P1-548, AIV-P1-750, ADR-021 point 3 and 3c: the whole registry, so a new tool is placed in this
+  // table or fails; all three hints are explicit, as both directories require.
   // SAFETY: mutation check: put destructiveHint false back on request_evidence -> this test failed
   // SAFETY: mutation check: put readOnlyHint true back on switch_workspace -> this test failed
   // SAFETY: mutation check: marked get_ranking readOnlyHint false -> this test failed
   it('annotates every tool by whether it writes: destructive where it contacts or moves a candidate', async () => {
-    const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
-    const { tools } = (
-      (await response.json()) as {
-        result: { tools: { name: string; annotations: object }[] };
-      }
-    ).result;
-    const read = { readOnlyHint: true };
-    const write = { readOnlyHint: false, destructiveHint: false };
-    const destructive = { readOnlyHint: false, destructiveHint: true };
+    const tools = await listedTools();
+    const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
+    const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false };
+    const destructive = { readOnlyHint: false, destructiveHint: true, openWorldHint: false };
     const hints = {
       whoami: read,
       list_workspaces: read,
@@ -373,20 +380,36 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
       list_job_types: read,
       create_job_draft: write,
       get_cv_upload_link: write,
-      add_cvs_from_chat: write,
+      add_cvs_from_chat: { ...write, openWorldHint: true },
       get_job_progress: read,
       get_ranking: read,
       get_candidate_evidence: read,
-      request_evidence: destructive,
+      request_evidence: { ...destructive, openWorldHint: true },
       choose_for_interview: destructive,
       list_interviews_to_schedule: read,
       schedule_interview: write,
-      send_interview_invitation: destructive,
+      send_interview_invitation: { ...destructive, openWorldHint: true },
       get_interview_links: read,
     };
     expect(Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))).toEqual(
       Object.fromEntries(Object.entries(hints).map(([name, hint]) => [name, expect.objectContaining(hint)])),
     );
+  });
+
+  // Claude's directory refuses descriptions that tell the model how to behave (AIV-P1-750).
+  it('describes every tool by what it does, and says who confirms a change that reaches a candidate', async () => {
+    const tools = await listedTools();
+    const instruction =
+      /\b(call it|ask if|ask for it|giv(e|ing)|use them|use get_|when they confirm|must say|prepare it again)\b/i;
+    expect(tools.filter((tool) => instruction.test(tool.description)).map((tool) => tool.name)).toEqual([]);
+    // The second call is only discoverable from the description.
+    const confirming = tools.filter((tool) => 'confirmationId' in (tool.inputSchema.properties ?? {}));
+    expect(confirming).not.toEqual([]);
+    expect(confirming.filter((tool) => !tool.description.includes('confirmationId')).map((tool) => tool.name)).toEqual(
+      [],
+    );
+    const byClick = tools.filter((tool) => tool.description.includes('Only the member can confirm'));
+    expect(byClick.map((tool) => tool.name).toSorted()).toEqual(personTools.map((tool) => tool.name).toSorted());
   });
 
   it('the confirm page serves exactly the tools a person confirms', () => {
@@ -441,7 +464,7 @@ describe('Scenario: whoami answers in the member’s active workspace', () => {
     expect(tools[0]).toEqual(
       expect.objectContaining({
         description: expect.stringContaining('your role'),
-        annotations: { readOnlyHint: true, openWorldHint: false },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
       }),
     );
   });
