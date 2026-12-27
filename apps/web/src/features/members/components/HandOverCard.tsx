@@ -21,7 +21,7 @@ export type HandOverCardProps = {
  * "Hand over the workspace" (AIV-P2-206, R-Roles artboard): the owner chooses an admin and asks them; nothing changes
  * until that admin says yes, and the old owner can undo it for 7 days. Deviations from the artboard, which draws only
  * the owner choosing: the waiting, ended, asked-admin and undo states (the ticket's Gherkin), the new owner waiting out
- * the old owner's undo, "no admin to ask", and the failure line. It sits under "What each role can do" in Settings: the Roles page itself is AIV-P2-208.
+ * the old owner's undo, "no admin to ask", and the failure line. It sits under "Side by side" on the Roles page (AIV-P2-208).
  */
 export function HandOverCard({
   card,

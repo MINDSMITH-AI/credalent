@@ -211,6 +211,13 @@
       "when": 1798365144233,
       "tag": "0029_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798371326329,
+      "tag": "0030_add_people",
+      "breakpoints": true
     }
   ]
 }

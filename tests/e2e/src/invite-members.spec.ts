@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { choose } from './choose.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-003, J1 step: Tariq, admin of the agency "Harbour Talent" (clients Falcon Pay and Dune Logistics, one job
-// each), invites people on Members; Faisal opens the invitation seed.ts sent him to all of Dune Logistics' jobs. The refusals
-// (roles, last admin, no job, bad link) are tests/integration workspaces.test.ts and memberActions.test.ts.
+// each), adds people from Team (AIV-P2-208, AIV-P2-209); Faisal opens the invitation seed.ts sent him to all of Dune
+// Logistics' jobs. The refusals (roles, last admin, no job, places, bad link) are tests/integration workspaces.test.ts
+// and add-people.test.ts, and the form's own states AddPeople.test.tsx.
 
 const INVALID = 'This invitation is no longer valid. Ask your workspace admin for a new one.';
 const token = () => process.env['E2E_INVITE_TOKEN'] ?? '';
@@ -13,7 +13,7 @@ const token = () => process.env['E2E_INVITE_TOKEN'] ?? '';
 const openMembers = async (page: Page) => {
   await signIn(page, { email: 'tariq.agency@example.com' });
   await page.goto('/app/settings/members');
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
 };
 const row = (page: Page, ...texts: string[]) =>
   texts.reduce(
@@ -21,22 +21,31 @@ const row = (page: Page, ...texts: string[]) =>
     page.getByRole('table', { name: 'Members and open invitations' }).getByRole('row'),
   );
 /** A member's row: not an open invitation for the same address. */
-const memberRow = (page: Page, email: string) => row(page, email).filter({ hasNotText: '· invited' });
-const inviteDialog = (page: Page) => page.getByRole('dialog', { name: 'Invite member' });
-/** Opens "Invite member" (retried until React has hydrated) and fills the address and role. */
-const invite = async (page: Page, email: string, role: string) => {
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Invite member' }).click();
-    await expect(inviteDialog(page)).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await inviteDialog(page).getByLabel('Email').fill(email);
-  await choose(inviteDialog(page).getByLabel('Role', { exact: true }), { label: role });
-};
-const send = (page: Page) => inviteDialog(page).getByRole('button', { name: 'Send invitation' }).click();
-/** Closes the invite dialog, so the table behind it is in reach again. */
-const closeInvite = async (page: Page) => {
-  await page.keyboard.press('Escape');
-  await expect(inviteDialog(page)).toBeHidden();
+const memberRow = (page: Page, email: string) => row(page, email).filter({ hasNotText: 'Invited by' });
+/**
+ * "Add people" from the team list: the addresses and the role, `ticks` in "What can they see?", the preview, Confirm,
+ * then back on the team list. Email leaves in this app, so each person is emailed their own link.
+ */
+const addPeople = async (page: Page, emails: string[], role: string, ticks: string[] = []) => {
+  await page.getByRole('link', { name: 'Add people', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add people' })).toBeVisible();
+  const send = emails.length === 1 ? 'Send invitation' : `Send ${emails.length} invitations`;
+  // Typed only once React has hydrated the field: before that the form counts nobody and the button stays off.
+  const field = page.getByRole('textbox', { name: 'Work email' });
+  await hydrated(field);
+  await field.fill(emails.join(', '));
+  await page.getByRole('radio', { name: new RegExp(`^${role}`) }).check();
+  for (const tick of ticks) await page.getByRole('checkbox', { name: tick, exact: true }).check();
+  await page.getByRole('button', { name: send }).click();
+  await page
+    .getByRole('dialog', { name: /^Preview: add / })
+    .getByRole('button', { name: send })
+    .click();
+  await expect(
+    page.getByText(emails.length === 1 ? '1 invitation sent.' : `${emails.length} invitations sent.`),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Back to Team' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
 };
 /** Presses a row's icon button (retried until React has hydrated) until `opens` shows; members are listed before invitations. */
 const press = async (page: Page, email: string, button: string | RegExp, opens: Locator) => {
@@ -48,21 +57,15 @@ const press = async (page: Page, email: string, button: string | RegExp, opens: 
 };
 test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ page }) => {
   await openMembers(page);
-  await invite(page, 'faisal@example.com', 'Hiring owner');
-  await inviteDialog(page).getByLabel('Job title').fill('Head of Engineering, Dune Logistics');
-  await inviteDialog(page).getByLabel("All of Dune Logistics' jobs").check();
-  await send(page);
-  await expect(
-    page.getByText(/^Invitation sent to faisal@example\.com\. It expires on \d{1,2} [A-Z][a-z]+ \d{4}\.$/),
-  ).toBeVisible();
-  await closeInvite(page);
+  await addPeople(page, ['faisal@example.com'], 'Hiring owner', ["All of Dune Logistics' jobs"]);
   // seed.ts invited Faisal too: the newest invitation is listed first.
-  const invited = row(page, 'faisal@example.com', '· invited').first();
+  const invited = row(page, 'faisal@example.com', 'Invited by you').first();
   await expect(invited.getByRole('cell')).toHaveText([
-    /Head of Engineering, Dune Logistics.*faisal@example\.com/,
-    'Hiring owner · invited',
+    /faisal@example\.com.*Invited by you/,
+    'Hiring owner',
     'Dune Logistics',
-    '',
+    /^Invited today /,
+    /Send again.*Take back/,
   ]);
   await expectAccessible(page);
 });
@@ -73,7 +76,8 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
   baseURL,
 }) => {
   await page.goto(`/invite?token=${encodeURIComponent(token())}`);
-  await expect(page.getByText('Harbour Talent invited you to Credalent as Hiring owner.')).toBeVisible();
+  // The inviter's name leads the sentence (AIV-P2-209).
+  await expect(page.getByText(/invited you to Harbour Talent as Hiring owner\.$/)).toBeVisible();
   await page.getByRole('link', { name: 'Continue with email' }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await signIn(page, { email: 'faisal@example.com' });
@@ -93,9 +97,11 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
   const admin = await browser.newPage({ baseURL: baseURL ?? '' });
   await openMembers(admin);
   await expect(memberRow(admin, 'faisal@example.com').getByRole('cell')).toHaveText([
-    /Head of Engineering, Dune Logistics.*faisal@example\.com/,
+    /faisal@example\.com/,
     'Hiring owner',
     'Dune Logistics',
+    // His last-active time is written without being waited for, so it may not be there yet.
+    /^(Today |Not yet$)/,
     '',
   ]);
   await admin.close();
@@ -155,14 +161,28 @@ test('removing a member asks first, then takes them off the list and out of the 
   await lina.close();
 });
 
-test('revoking an invitation takes it off the list', async ({ page }) => {
+// AIV-P2-209 "Two recruiters": one send, an invitation row each. Sara's is then taken back; a run against a database
+// that already holds Bilal's shows his newest first.
+test('two recruiters are added in one send, each with their own invitation; taking one back asks first', async ({
+  page,
+}) => {
   await openMembers(page);
-  await invite(page, 'sara@example.com', 'Recruiter');
-  await send(page);
-  await closeInvite(page);
-  await expect(row(page, 'sara@example.com', '· invited')).toHaveCount(1);
-  await row(page, 'sara@example.com')
-    .getByRole('button', { name: 'Revoke the invitation for s***@example.com' })
-    .click();
+  await addPeople(page, ['sara@example.com', 'bilal@example.com'], 'Recruiter');
+  await expect(row(page, 'sara@example.com', 'Invited by you')).toHaveCount(1);
+  await expect(row(page, 'bilal@example.com', 'Invited by you').first().getByRole('cell')).toHaveText([
+    /bilal@example\.com.*Invited by you/,
+    'Recruiter',
+    'All jobs',
+    /^Invited today /,
+    /Send again.*Take back/,
+  ]);
+  const card = await press(
+    page,
+    'sara@example.com',
+    'Take back the invitation to s***@example.com',
+    page.getByRole('dialog', { name: 'Take back the invitation to s***@example.com?' }),
+  );
+  await card.getByRole('button', { name: 'Take back' }).click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
+  await expect(page.getByText('The invitation to s***@example.com was taken back.')).toBeVisible();
 });

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceError } from '@credalent/workspaces';
 import type { ZodType } from 'zod';
-import { initialInviteState, initialManageState } from '../domain/members.ts';
-import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, inviteMember, manageMember } from './memberActions.ts';
+import { initialManageState } from '../domain/members.ts';
+import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, manageMember } from './memberActions.ts';
 
 // AIV-P2-060: removing a member also takes them off the jobs they own, in the removal's transaction and before it, so
 // no scoring guide email reaches them. The database side is tests/integration/src/workspaces.test.ts. Synthetic cast.
@@ -44,10 +44,6 @@ const workspaces = {
   removeMember: vi.fn(async (_ctx: unknown, userId: string) => {
     calls.push(`remove ${userId}`);
   }),
-  inviteMember: vi.fn(async (_ctx: unknown, _input: unknown, alongside?: unknown) => {
-    calls.push(`invite ${alongside ? 'with email' : 'link only'}`);
-    return { invitation: { expiresAt: EXPIRES }, token: TOKEN };
-  }),
   inviteToJob: vi.fn(async (_ctx: unknown, input: { jobId: string }, alongside?: unknown) => {
     calls.push(`invite owner ${input.jobId} ${alongside ? 'with email' : 'link only'}`);
     if (alongside) await (alongside as (sent: unknown, token: string) => Promise<void>)({}, TOKEN);
@@ -55,15 +51,27 @@ const workspaces = {
   }),
   listInvitations: vi.fn(async () => listed),
   listJobInvitations: vi.fn(async () => listed),
-  reissueInvitationLink: vi.fn(async (_ctx: unknown, invitationId: string, jobId?: string) => {
-    calls.push(`reissue ${invitationId}${jobId ? ` for ${jobId}` : ''}`);
-    return { invitation: { email: 'hassan@example.com', expiresAt: EXPIRES }, token: TOKEN };
-  }),
+  // As the module: `alongside` (the email) runs with the new token, before its audit entry.
+  reissueInvitationLink: vi.fn(
+    async (
+      _ctx: unknown,
+      invitationId: string,
+      jobId?: string,
+      alongside?: (sent: unknown, token: string) => Promise<void>,
+    ) => {
+      calls.push(`reissue ${invitationId}${jobId ? ` for ${jobId}` : ''}`);
+      const invitation = reissued ?? { email: 'hassan@example.com', expiresAt: EXPIRES };
+      await alongside?.(invitation, TOKEN);
+      return { invitation, token: TOKEN };
+    },
+  ),
 };
 const EXPIRES = new Date('2026-12-07T09:00:00Z');
 const QA = '0190d4a2-0000-7000-9000-000000001281'; // Senior QA Automation Engineer (E2E run 6 Dec)
 const TOKEN = '0190d4a2-0000-7000-8000-000000000001.secret+token';
 let outbound = false;
+// The invitation the module answers a reissue with; null for a plain one.
+let reissued: object | null = null;
 let refused = false;
 let takesPlaceAsked = false;
 
@@ -92,8 +100,11 @@ vi.mock('@/server/workspace', () => ({
       return handler(ctx, input);
     },
 }));
+// Where email goes out: what "Send again" queues (AIV-P2-208). Null: email is not configured.
+const queued: { ctx: unknown; email: { template: string; to: string; data: { link: string; words?: string } } }[] = [];
+let notifications: object | null = null;
 vi.mock('@/server/notifications', () => ({
-  getNotifications: () => null,
+  getNotifications: () => notifications,
   outboundOn: () => outbound,
   senderFor: async () => null,
 }));
@@ -130,7 +141,10 @@ beforeEach(() => {
   featureLock.mockReset();
   logged.length = 0;
   refused = false;
+  reissued = null;
   takesPlaceAsked = false;
+  notifications = null;
+  queued.length = 0;
 });
 
 describe('Scenario: A removed hiring owner is not emailed', () => {
@@ -172,52 +186,10 @@ describe('Scenario: Removing a member cuts their connections', () => {
   });
 });
 
-const invite = (name = '') => {
-  const form = new FormData();
-  form.set('email', 'hassan@example.com');
-  form.set('name', name);
-  form.set('role', 'hiring_owner');
-  form.set('title', 'Head of Engineering');
-  form.append('jobIds', 'aaaaaaaa-0000-4000-8000-000000000001');
-  return inviteMember(initialInviteState, form);
-};
-
-// AIV-P1-205: with outbound email off the invitation is made with no email alongside and its link returned once.
+// AIV-P1-205: with outbound email off a new link is returned once ("Add people" is addPeople.test.ts).
 describe('Scenario: Creating an invitation shows a single-use link once', () => {
-  const job = { id: 'aaaaaaaa-0000-4000-8000-000000000001', hiringOwnerUserId: null };
-
-  it('outbound off: nothing is emailed and the link carries the token only', async () => {
-    outbound = false;
-    jobs.listJobs.mockResolvedValueOnce([job]);
-    const state = await invite();
-    expect(calls).toEqual(['authorize member.invite', 'invite link only']);
-    expect(state.invited).toEqual({
-      email: 'hassan@example.com',
-      expiresAt: EXPIRES.toISOString(),
-      path: `/invite?${new URLSearchParams({ token: TOKEN })}`,
-    });
-    expect(state.invited?.path).not.toContain('hassan');
-  });
-
-  // AIV-P1-381: the name typed at invite is stored with the invitation, and none typed is no name.
-  it('passes the invitee’s display name to the invitation, or null when left empty', async () => {
-    outbound = false;
-    jobs.listJobs.mockResolvedValue([job]);
-    await invite('Hassan Idris');
-    await invite();
-    const names = workspaces.inviteMember.mock.calls.map((c) => (c[1] as { name: string | null }).name);
-    expect(names.slice(-2)).toEqual(['Hassan Idris', null]);
-  });
-
-  it('outbound on: the email is queued alongside and no link is shown', async () => {
-    outbound = true;
-    jobs.listJobs.mockResolvedValueOnce([job]);
-    const state = await invite();
-    expect(calls).toEqual(['authorize member.invite', 'invite with email']);
-    expect(state.invited?.path).toBeNull();
-  });
-
   it('"Make a new link" returns the new link once', async () => {
+    outbound = false;
     const form = new FormData();
     form.set('intent', 'reissue');
     form.set('invitationId', HEAD);
@@ -230,19 +202,83 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
   });
 });
 
+const emailOn = () => {
+  outbound = true;
+  notifications = {
+    origin: 'https://app.credalent.example',
+    notifications: { queueEmail: async (within: unknown, email: never) => void queued.push({ ctx: within, email }) },
+  };
+};
+
+// AIV-P2-208, "Invitations": "Send again" reuses the new-link path and, where email goes out, emails the new link.
+describe('Scenario: "Send again" replaces the link and emails it', () => {
+  const sendAgain = () => {
+    const form = new FormData();
+    form.set('intent', 'reissue');
+    form.set('invitationId', HEAD);
+    return manageMember(initialManageState, form);
+  };
+  const sent = {
+    id: HEAD,
+    email: 'hassan@example.com',
+    role: 'recruiter',
+    jobIds: [],
+    clientIds: [],
+    expiresAt: EXPIRES,
+    words: 'Welcome! Start with the QA job.',
+    invitedBy: 'admin',
+  };
+
+  // SAFETY: mutation check: passed no `alongside` to reissueInvitationLink in the reissue -> this test failed (nothing queued)
+  it('outbound on: the new link is emailed in the same transaction and never shown, whoever sent the first one', async () => {
+    emailOn();
+    reissued = sent;
+    expect(await sendAgain()).toEqual({ error: null, done: 1, link: null });
+    // Handed to the module, which queues it before its audit entry (AGENTS.md 3.6).
+    expect(workspaces.reissueInvitationLink.mock.calls[0]?.[3]).toBeTypeOf('function');
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.ctx).toEqual({ tx: ctx.tx, workspaceId: 'w1' });
+    expect(queued[0]?.email).toMatchObject({ template: 'member-invitation', to: 'hassan@example.com', causedBy: HEAD });
+    expect(queued[0]?.email.data.link).toBe(
+      `https://app.credalent.example/invite?${new URLSearchParams({ token: TOKEN })}`,
+    );
+    expect(queued[0]?.email.data.words).toBe(sent.words);
+  });
+
+  // SAFETY: mutation check: dropped `invitation.invitedBy === ctx.userId` from queueInvitationEmail -> this test failed
+  // (the first inviter's words left under the second admin's name)
+  it('sent again by another admin: the first inviter’s words are left out, as the email signs them with its sender', async () => {
+    emailOn();
+    reissued = { ...sent, invitedBy: 'another-admin' };
+    expect(await sendAgain()).toEqual({ error: null, done: 1, link: null });
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.email.data).not.toHaveProperty('words');
+  });
+
+  it('outbound on but email cannot be queued: the change fails as a whole, and no link is handed out', async () => {
+    outbound = true;
+    reissued = sent;
+    expect(await sendAgain()).toEqual({ error: 'failed', done: 0, link: null });
+  });
+
+  it('an ended link takes a place again when its role uses one: at the limit nothing is reissued', async () => {
+    listed = invitationUntil(new Date(Date.now() - 1000));
+    featureLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.members' });
+    expect(await sendAgain()).toMatchObject({ error: 'quota_reached', feature: 'core.members', link: null });
+    expect(workspaces.reissueInvitationLink).not.toHaveBeenCalled();
+  });
+});
+
 describe("Scenario: The invitee's email and the token stay out of logs", () => {
   // SAFETY: mutation check: logged error.message in logFailure -> this test failed (the email and token were logged)
-  it('a failed invite or new link logs neither, even when the error repeats them', async () => {
+  it('a failed new link logs neither, even when the error repeats them', async () => {
     outbound = false;
-    jobs.listJobs.mockResolvedValueOnce([{ id: 'aaaaaaaa-0000-4000-8000-000000000001', hiringOwnerUserId: null }]);
-    workspaces.inviteMember.mockRejectedValueOnce(new Error(`duplicate hassan@example.com ${TOKEN}`));
-    expect((await invite()).error).toBe('failed');
     workspaces.reissueInvitationLink.mockRejectedValueOnce(new Error(`no row for hassan@example.com ${TOKEN}`));
     const form = new FormData();
     form.set('intent', 'reissue');
     form.set('invitationId', HEAD);
     expect((await manageMember(initialManageState, form)).error).toBe('failed');
-    expect(logged).toHaveLength(2);
+    expect(logged).toHaveLength(1);
     const text = JSON.stringify(logged);
     expect(text).not.toContain('hassan@example.com');
     expect(text).not.toContain(TOKEN.split('.')[1]);
@@ -301,15 +337,8 @@ describe('Scenario: Invite a hiring owner for one job', () => {
 
 // AIV-P1-301: a form action's rejection never shows the 403 page, but its redirect is followed.
 describe('Scenario: A refused member action shows the No access page', () => {
-  // SAFETY: mutation check: removed refusedToNoAccess from the catch -> these tests failed (the 403 digest was rethrown)
-  it('inviteMember redirects to /no-access and stores nothing', async () => {
-    refused = true;
-    await expect(invite()).rejects.toMatchObject({
-      digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
-    });
-    expect(workspaces.inviteMember).not.toHaveBeenCalled();
-  });
-
+  // SAFETY: mutation check: removed refusedToNoAccess from manageMember's catch -> this test failed (the 403 digest was
+  // rethrown); addPeople's is addPeople.test.ts
   it('manageMember redirects to /no-access and changes nothing', async () => {
     refused = true;
     await expect(remove(HEAD)).rejects.toMatchObject({
@@ -355,44 +384,13 @@ const atLimit = { error: 'quota_reached', feature: 'core.members' };
 
 // AIV-P2-207 (ADR-029 point 12): only the owner, admins and recruiters use a place.
 describe('Scenario: At the limit, free roles still join', () => {
-  const job = { id: 'aaaaaaaa-0000-4000-8000-000000000001', hiringOwnerUserId: null };
-  const inviteAs = (as: string) => {
-    const form = new FormData();
-    form.set('email', 'priya@example.com');
-    form.set('role', as);
-    if (as === 'hiring_owner' || as === 'interviewer') form.append('jobIds', job.id);
-    return inviteMember(initialInviteState, form);
-  };
-  beforeEach(() => {
-    jobs.listJobs.mockResolvedValue([job]);
-    featureLock.mockResolvedValue(atLimit);
-  });
-
-  // SAFETY: mutation check: made placeLock ask the limit for every role -> the two free rows failed (refused)
-  // SAFETY: mutation check: made placeLock answer null for every role -> the two paying rows failed (invited)
-  it.each([
-    ['interviewer', true],
-    ['hiring_owner', true],
-    ['recruiter', false],
-    ['admin', false],
-  ])('at the limit a %s is invited: %s', async (as, invited) => {
-    const state = await inviteAs(as);
-    if (invited) expect(state).toMatchObject({ error: null, invited: { email: 'priya@example.com' } });
-    else expect(state).toMatchObject({ ...atLimit, invited: null });
-    expect(workspaces.inviteMember).toHaveBeenCalledTimes(invited ? 1 : 0);
-    expect(featureLock).toHaveBeenCalledTimes(invited ? 0 : 1);
-  });
+  beforeEach(() => featureLock.mockResolvedValue(atLimit));
 
   it('a hiring owner or guest interviewer invited to one job is free too', async () => {
     const input = { jobId: QA, name: 'Huda Client', email: 'huda@example.com', reason: 'Signs off the hire' };
     for (const as of ['hiring_owner', 'interviewer'] as const)
       expect(await inviteToJob({ ...input, role: as })).toMatchObject({ ok: true });
     expect(featureLock).not.toHaveBeenCalled();
-  });
-
-  it('nobody is invited as the owner: the form is refused before anything is asked', async () => {
-    expect(await inviteAs('owner')).toMatchObject({ error: 'failed', invited: null });
-    expect(calls).toEqual([]);
   });
 });
 
@@ -407,6 +405,10 @@ describe('a role change the module refuses with a reason', () => {
   });
 });
 
+// SAFETY: mutation check: made placeLock ask the limit for every role -> "a change to a free role never asks the limit"
+// and "'Copy the link again' for a hiring owner" failed (refused)
+// SAFETY: mutation check: made placeLock answer null for every role -> "at the limit the change is refused", "an ended
+// link takes a place again" and '"Make a new link" is refused at the limit' failed (changed, or a new link made)
 describe('Scenario: A role change can need a place', () => {
   // SAFETY: mutation check: dropped the takesPlace callback from manageMember's changeRole call -> this test failed
   // (the role was changed at the limit)

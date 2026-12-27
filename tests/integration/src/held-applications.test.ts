@@ -314,6 +314,7 @@ beforeAll(async () => {
     }),
     createReleasedReadsHandler({ now: () => NOW }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       applicationOf: readApplicationStageAsSystem,
       ai: {
         generateStructured: (async () => {
@@ -329,6 +330,7 @@ beforeAll(async () => {
       now: () => NOW,
     }),
     ...createAssessmentHandlers({
+      jobOpen: async () => true,
       audit,
       approvedRubric,
       evidenceForJob: readEvidenceForJobAsSystem,
@@ -358,6 +360,7 @@ beforeAll(async () => {
   mappingOff = [
     createReleasedReadsHandler({ now: () => NOW }) as Handler<unknown>,
     ...createAssessmentHandlers({
+      jobOpen: async () => true,
       audit,
       approvedRubric,
       evidenceForJob: readEvidenceForJobAsSystem,

@@ -122,21 +122,30 @@ export type WorkspaceStore = {
   deleteGrantsOf(workspaceId: string, userId: string): Promise<JobGrant[]>;
   insertInvitation(
     workspaceId: string,
-    invitation: Omit<Invitation, 'acceptedAt' | 'revokedAt' | 'createdAt'> & { tokenHash: string },
+    invitation: Omit<Invitation, 'acceptedAt' | 'revokedAt' | 'createdAt'> & {
+      tokenHash: string;
+      requestKey?: string;
+    },
   ): Promise<Invitation>;
+  /**
+   * The invitations an "Add people" send with this key made (AIV-P2-209), oldest first; none for a new key. Holds the key
+   * to commit, so a second send with it waits for the first and then finds its invitations.
+   */
+  claimInvitationRequest(workspaceId: string, requestKey: string): Promise<Invitation[]>;
   /** Invitations neither accepted nor revoked (open or expired), newest first. */
   listInvitations(workspaceId: string): Promise<Invitation[]>;
   /** The invitation with this token hash; null when none. `lock` holds it until commit, so two accepts cannot both join. */
   findInvitationByHash(workspaceId: string, tokenHash: string, lock: boolean): Promise<Invitation | null>;
   /**
-   * Replaces the token hash and expiry of an invitation neither accepted nor revoked, in one update, and marks it sent
-   * by link (the admin now holds it); the invitation, or null when there is no such open one.
+   * Replaces the token hash and expiry of an invitation neither accepted nor revoked, in one update, and marks how the
+   * new link is sent (`link`: the admin now holds it); the invitation, or null when there is no such open one.
    */
   replaceInvitationToken(
     workspaceId: string,
     invitationId: string,
     tokenHash: string,
     expiresAt: Date,
+    channel: Invitation['channel'],
   ): Promise<Invitation | null>;
   /** Sets `acceptedAt` or `revokedAt` on an invitation neither accepted nor revoked; false when it was. */
   closeInvitation(

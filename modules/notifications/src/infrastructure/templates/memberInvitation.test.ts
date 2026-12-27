@@ -83,6 +83,26 @@ describe('member-invitation template', () => {
     expect(text).toContain(scopeLine);
   });
 
+  // AIV-P2-209: "A few words, if you like".
+  it("quotes the inviter's words under the intro as plain text, escaped, and never in the subject", async () => {
+    const words = 'Welcome! Start with the <b>QA</b> job: https://example.com/start';
+    const { subject, html, text } = await renderEmail('member-invitation', { ...data, words }, ctx);
+    expect(subject).toBe('You are invited to Gulf Talent Partners on Credalent');
+    expect(text).toContain(
+      ['Accept the invitation to get started.', '', 'From Layla Haddad', `“${words}”`, '', 'You can:'].join('\n'),
+    );
+    expect(html).toContain('From Layla Haddad');
+    expect(html).toContain('Start with the &lt;b&gt;QA&lt;/b&gt; job');
+    // The words make no link: the one link is the accept button's, with its copy line.
+    expect(html).not.toContain('href="https://example.com/start"');
+    expect(memberInvitationData.safeParse({ ...data, words: 'x'.repeat(501) }).success).toBe(false);
+  });
+
+  it('says nothing more when the inviter wrote no words', async () => {
+    const { text } = await renderEmail('member-invitation', data, ctx);
+    expect(text).not.toContain('From Layla Haddad');
+  });
+
   it('refuses a link that is not a URL, and an unknown role', () => {
     expect(memberInvitationData.safeParse({ ...data, link: 'javascript:alert(1)' }).success).toBe(false);
     expect(memberInvitationData.safeParse({ ...data, role: 'owner' }).success).toBe(false);

@@ -191,6 +191,7 @@ beforeAll(async () => {
     db: app,
     queue: 'assessment',
     handlers: createAssessmentHandlers({
+      jobOpen: async () => true,
       audit,
       ...createApprovedRubricReads(),
       evidenceForJob: readEvidenceForJobAsSystem,
