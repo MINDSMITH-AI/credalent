@@ -47,9 +47,10 @@ const ALLOWED = [
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).
   'auth.amr',
   'auth.acr',
-  // Which payment a person must look at in Stripe (AIV-P4-029): Stripe's own opaque ids, never an account, email or amount.
-  'stripe.event_id',
-  'stripe.subscription_id',
+  // Which payment a person must look at in Stripe (AIV-P4-029): Stripe's own opaque ids, never an account, email or
+  // amount. Not named `_id`, which keeps hex only: Stripe's start with a word (`evt_…`).
+  'stripe.event',
+  'stripe.subscription',
   // Per-call AI telemetry (packages/ai): exact keys, so nothing else under these prefixes passes (AIV-P0-027).
   'credalent.ai.operation',
   'credalent.ai.task',

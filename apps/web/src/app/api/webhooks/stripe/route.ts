@@ -21,8 +21,8 @@ export const POST = publicEntry(
         log.error(
           {
             area: 'stripe-webhook',
-            'stripe.event_id': outcome.paidAfterEnd.eventId,
-            'stripe.subscription_id': outcome.paidAfterEnd.subscriptionId,
+            'stripe.event': outcome.paidAfterEnd.eventId,
+            'stripe.subscription': outcome.paidAfterEnd.subscriptionId,
           },
           'payment for an ended subscription',
         );

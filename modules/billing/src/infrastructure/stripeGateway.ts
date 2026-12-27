@@ -172,8 +172,7 @@ export function stripeGateway({
         await stripe.customers.del(customerId);
       } catch (error) {
         // Deleted by an earlier try, or by hand.
-        if (!(error instanceof Stripe.errors.StripeInvalidRequestError && error.code === 'resource_missing'))
-          throw error;
+        if (!isGone(error)) throw error;
       }
     },
     async unpaidInvoice(subscriptionId) {

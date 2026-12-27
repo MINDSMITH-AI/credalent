@@ -89,7 +89,7 @@ describe('POST /api/webhooks/stripe (AIV-P4-005)', () => {
     h.apply.mockResolvedValue({ paidAfterEnd: { eventId: 'evt_test_001', subscriptionId: 'sub_1' } });
     expect(await post(BODY, sign(BODY))).toBe(200);
     expect(h.error).toHaveBeenCalledExactlyOnceWith(
-      { area: 'stripe-webhook', 'stripe.event_id': 'evt_test_001', 'stripe.subscription_id': 'sub_1' },
+      { area: 'stripe-webhook', 'stripe.event': 'evt_test_001', 'stripe.subscription': 'sub_1' },
       'payment for an ended subscription',
     );
   });
