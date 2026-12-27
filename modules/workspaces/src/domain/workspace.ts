@@ -174,6 +174,13 @@ const MESSAGES = {
   invitation_invalid: 'This invitation is no longer valid. Ask your workspace admin for a new one.',
   invitation_email: 'This invitation was sent to another email address.',
   already_member: 'This person is already a member of the workspace.',
+  group_exists: 'A group with this name already exists.',
+  group_name: 'Enter a name of up to 80 characters.',
+  group_not_found: 'No such group in this workspace',
+  group_leader: 'The leader must be a member of the group. Choose another leader first.',
+  group_clients_only: 'In an agency a group holds clients; a job follows its client.',
+  group_target_taken: 'This client or job is already in a group.',
+  choice_role: 'Only a recruiter is given a choice for one job.',
 } as const;
 
 export type WorkspaceErrorCode = keyof typeof MESSAGES;

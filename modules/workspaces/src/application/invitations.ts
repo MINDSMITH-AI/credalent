@@ -20,7 +20,8 @@ import {
 import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
-import type { WorkspaceContext } from './context.ts';
+import { memberReach, type WorkspaceContext } from './context.ts';
+import { leaveGroups } from './groups.ts';
 import { assertUndoKept, endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -328,12 +329,19 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         await store.setActiveWorkspace(user.userId, workspaceId);
         if (alongside) {
           // As every request of the new member runs: their role, and their job scope from the grants just made.
-          const scoped = JOB_SCOPED_ROLES.includes(role);
-          await store.setJobScope(
-            scoped ? 'granted' : 'all',
-            scoped ? await store.listGrants(workspaceId, user.userId) : [],
+          const reach = await memberReach(store, { workspaceId, userId: user.userId, role });
+          await store.setJobScope(reach);
+          await alongside(
+            {
+              userId: user.userId,
+              workspaceId,
+              role,
+              status: 'active',
+              tx,
+              ...(reach && role === 'recruiter' && { reach }),
+            },
+            invitation,
           );
-          await alongside({ userId: user.userId, workspaceId, role, status: 'active', tx }, invitation);
         }
         await store.audit(workspaceId, user.userId, {
           action: 'invitation.accepted',
@@ -377,6 +385,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
           subject: { type: 'member', id: userId },
           before: { grantId: grant.id, jobId: grant.jobId, clientId: grant.clientId },
         });
+      await leaveGroups(store, ctx.workspaceId, ctx.userId, userId);
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);

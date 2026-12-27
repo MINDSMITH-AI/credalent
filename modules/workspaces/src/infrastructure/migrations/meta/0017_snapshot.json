@@ -35,12 +35,8 @@
           "tableFrom": "active_workspace",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -81,12 +77,8 @@
           "tableFrom": "ai_token_usage",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -94,10 +86,7 @@
       "compositePrimaryKeys": {
         "ai_token_usage_workspace_id_usage_day_pk": {
           "name": "ai_token_usage_workspace_id_usage_day_pk",
-          "columns": [
-            "workspace_id",
-            "usage_day"
-          ]
+          "columns": ["workspace_id", "usage_day"]
         }
       },
       "uniqueConstraints": {},
@@ -106,9 +95,7 @@
           "name": "ai_token_usage_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"ai_token_usage\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"ai_token_usage\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -164,12 +151,8 @@
           "tableFrom": "branding",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -181,9 +164,7 @@
           "name": "branding_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"branding\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"branding\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -261,12 +242,8 @@
           "tableFrom": "client",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -276,10 +253,7 @@
         "client_workspace_id_key": {
           "name": "client_workspace_id_key",
           "nullsNotDistinct": false,
-          "columns": [
-            "workspace_id",
-            "id"
-          ]
+          "columns": ["workspace_id", "id"]
         }
       },
       "policies": {
@@ -287,9 +261,7 @@
           "name": "client_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"client\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"client\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -326,12 +298,8 @@
           "tableFrom": "directory",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -435,12 +403,8 @@
           "tableFrom": "invitation",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -450,9 +414,7 @@
         "invitation_token_hash_unique": {
           "name": "invitation_token_hash_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token_hash"
-          ]
+          "columns": ["token_hash"]
         }
       },
       "policies": {
@@ -460,9 +422,7 @@
           "name": "invitation_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"invitation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"invitation\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -534,12 +494,8 @@
           "tableFrom": "job_grant",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -548,14 +504,8 @@
           "tableFrom": "job_grant",
           "tableTo": "member",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id",
-            "user_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "user_id"
-          ],
+          "columnsFrom": ["workspace_id", "user_id"],
+          "columnsTo": ["workspace_id", "user_id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -564,14 +514,8 @@
           "tableFrom": "job_grant",
           "tableTo": "client",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id",
-            "client_id"
-          ],
-          "columnsTo": [
-            "workspace_id",
-            "id"
-          ],
+          "columnsFrom": ["workspace_id", "client_id"],
+          "columnsTo": ["workspace_id", "id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -581,12 +525,7 @@
         "job_grant_member_target_key": {
           "name": "job_grant_member_target_key",
           "nullsNotDistinct": true,
-          "columns": [
-            "workspace_id",
-            "user_id",
-            "job_id",
-            "client_id"
-          ]
+          "columns": ["workspace_id", "user_id", "job_id", "client_id"]
         }
       },
       "policies": {
@@ -594,9 +533,7 @@
           "name": "job_grant_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"job_grant\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"job_grant\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -658,12 +595,8 @@
           "tableFrom": "member",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -671,10 +604,7 @@
       "compositePrimaryKeys": {
         "member_workspace_id_user_id_pk": {
           "name": "member_workspace_id_user_id_pk",
-          "columns": [
-            "workspace_id",
-            "user_id"
-          ]
+          "columns": ["workspace_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -683,9 +613,7 @@
           "name": "member_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
@@ -693,9 +621,7 @@
           "name": "member_own_read",
           "as": "PERMISSIVE",
           "for": "SELECT",
-          "to": [
-            "aivera_app"
-          ],
+          "to": ["aivera_app"],
           "using": "\"workspaces\".\"member\".\"user_id\" = nullif(current_setting('app.user_id', true), '')::uuid"
         }
       },
@@ -748,12 +674,8 @@
           "tableFrom": "settings",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -765,9 +687,7 @@
           "name": "settings_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"settings\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"settings\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -852,9 +772,7 @@
           "name": "workspace_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"workspace\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"workspace\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }

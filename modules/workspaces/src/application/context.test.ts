@@ -16,7 +16,12 @@ const J1: JobResource = { jobId: 'job-1' };
 const J2: JobResource = { jobId: 'job-2' };
 
 // A faked JobGrants port: every member holds a grant on job J1 only (the real lookup is tested in tests/integration).
-const useCases = (member: Member | null = null, status: WorkspaceStatus | null = 'active') =>
+const useCases = (
+  member: Member | null = null,
+  status: WorkspaceStatus | null = 'active',
+  groups: { clientIds: string[]; jobIds: string[] }[] = [],
+  scopes: unknown[] = [],
+) =>
   contextUseCases<null>({
     inWorkspace: (_workspaceId, work) =>
       work(
@@ -24,7 +29,9 @@ const useCases = (member: Member | null = null, status: WorkspaceStatus | null =
           findMember: async () => member,
           shareWorkspace: async () => status && { id: W1, status },
           listGrants: async () => [],
-          setJobScope: async () => {},
+          groupsOf: async () => groups,
+          listJobChoices: async () => [{ jobId: 'job-look', choice: 'look' }],
+          setJobScope: async (reach: unknown) => void scopes.push(reach),
         } as unknown as WorkspaceStore,
         null,
       ),
@@ -134,6 +141,8 @@ const MATRIX: Record<Action, [string, string, string, string, string]> = {
   'workspace.plan': ['YYY', '---', '---', '---', '---'],
   'owner.hand_over': ['YYY', '---', '---', '---', '---'],
   'owner.hand_over_answer': ['YYY', 'YYY', '---', '---', '---'],
+  'group.view': ['YYY', 'YYY', '---', '---', '---'],
+  'group.manage': ['YYY', 'YYY', '---', '---', '---'],
 };
 
 describe('authorize: the permission map', () => {
@@ -201,6 +210,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'support.request',
     'member.self',
     'workspace.plan',
+    'group.view',
   ];
 
   // SAFETY: mutation check: removed the allowedWhile check from authorize -> this test failed (writes allowed)
@@ -318,5 +328,99 @@ describe('authorize: admin-only actions need a second factor', () => {
     const member = { userId: 'u', role: 'admin', status: 'active' } as Member;
     const seen = await useCases(member).withWorkspace({ userId: 'u', secondFactor: false }, W1, async (c) => c);
     expect(seen.secondFactor).toBe(false);
+  });
+});
+
+const member = (role: Role): Member => ({ workspaceId: W1, userId: 'u', role, status: 'active', title: null });
+
+// AIV-P2-215 (ADR-029 point 11): a recruiter in a group reaches only that group's jobs.
+describe('a recruiter in a group', () => {
+  const reach = {
+    jobIds: ['job-1', 'job-look'],
+    clientIds: ['client-1'],
+    hiddenJobIds: ['job-hidden'],
+    lookJobIds: ['job-look'],
+  };
+  const grouped = (action: Action, resource?: JobResource) =>
+    useCases()
+      .authorize({ ...ctx('recruiter'), reach }, action, resource)
+      .then(
+        () => 'allowed',
+        () => '403',
+      );
+
+  // SAFETY: mutation check: removed the `ctx.reach` branch from authorize -> this test failed (job-2 was allowed)
+  it('is refused a job outside their reach, by a job action and by a workspace action that names the job', async () => {
+    expect(await grouped('job.view', J1)).toBe('allowed');
+    expect(await grouped('job.view', J2)).toBe('403');
+    expect(await grouped('candidate.create', J2)).toBe('403');
+    expect(await grouped('job.view', { jobId: 'job-9', clientId: 'client-1' })).toBe('allowed');
+  });
+
+  it('is refused a job action that names no job, and keeps workspace actions that name none', async () => {
+    expect(await grouped('job.view')).toBe('403');
+    expect(await grouped('job.list')).toBe('allowed');
+    expect(await grouped('job.create')).toBe('allowed');
+  });
+
+  // SAFETY: mutation check: dropped `!reach.hiddenJobIds.includes(jobId)` from reachCovers -> this test failed
+  it('never reaches a job marked "Not on it", even through its client', async () => {
+    expect(await grouped('job.view', { jobId: 'job-hidden', clientId: 'client-1' })).toBe('403');
+  });
+
+  // SAFETY: mutation check: removed the lookJobIds line from authorize -> this test failed (rubric.edit was allowed)
+  it('reads a job they "Can look" at and writes nothing on it', async () => {
+    const look = { jobId: 'job-look' };
+    expect(await grouped('job.view', look)).toBe('allowed');
+    expect(await grouped('ranking.export', look)).toBe('allowed');
+    for (const action of ['rubric.edit', 'candidate.note', 'decision.record', 'candidate.create'] as const)
+      expect(await grouped(action, look)).toBe('403');
+  });
+
+  // SAFETY: mutation check: `setJobScope(null)` for every member in withWorkspace -> this test failed (scope was null)
+  it('gets the reach of their groups and choices from withWorkspace, and the database scope with it', async () => {
+    const scopes: unknown[] = [];
+    const seen = await useCases(
+      member('recruiter'),
+      'active',
+      [{ clientIds: ['client-1'], jobIds: ['job-1'] }],
+      scopes,
+    ).withWorkspace({ userId: 'u' }, W1, async (c) => c.reach);
+    expect(seen).toEqual({
+      jobIds: ['job-1', 'job-look'],
+      clientIds: ['client-1'],
+      hiddenJobIds: [],
+      lookJobIds: ['job-look'],
+    });
+    expect(scopes).toEqual([seen]);
+  });
+
+  it('in no group sees every job, as do the owner and an admin who are in one', async () => {
+    const groups = [{ clientIds: [], jobIds: ['job-1'] }];
+    for (const [role, of] of [
+      ['recruiter', []],
+      ['admin', groups],
+      ['owner', groups],
+    ] as const) {
+      const scopes: unknown[] = [];
+      const seen = await useCases(member(role), 'active', [...of], scopes).withWorkspace(
+        { userId: 'u' },
+        W1,
+        async (c) => c.reach,
+      );
+      expect(seen).toBeUndefined();
+      expect(scopes).toEqual([null]);
+    }
+  });
+
+  it('a hiring owner keeps their grants as the database scope, with no reach on the context', async () => {
+    const scopes: unknown[] = [];
+    const seen = await useCases(member('hiring_owner'), 'active', [], scopes).withWorkspace(
+      { userId: 'u' },
+      W1,
+      async (c) => c.reach,
+    );
+    expect(seen).toBeUndefined();
+    expect(scopes).toEqual([{ jobIds: [], clientIds: [], hiddenJobIds: [], lookJobIds: [] }]);
   });
 });

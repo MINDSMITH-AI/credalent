@@ -35,12 +35,8 @@
           "tableFrom": "active_workspace",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -94,12 +90,8 @@
           "tableFrom": "member",
           "tableTo": "workspace",
           "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["workspace_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -107,10 +99,7 @@
       "compositePrimaryKeys": {
         "member_workspace_id_user_id_pk": {
           "name": "member_workspace_id_user_id_pk",
-          "columns": [
-            "workspace_id",
-            "user_id"
-          ]
+          "columns": ["workspace_id", "user_id"]
         }
       },
       "uniqueConstraints": {},
@@ -119,9 +108,7 @@
           "name": "member_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"member\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }
@@ -190,9 +177,7 @@
           "name": "workspace_tenant_isolation",
           "as": "PERMISSIVE",
           "for": "ALL",
-          "to": [
-            "public"
-          ],
+          "to": ["public"],
           "using": "\"workspaces\".\"workspace\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"workspaces\".\"workspace\".\"id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         }

@@ -30,6 +30,7 @@ import {
   workspace,
 } from './schema.ts';
 import { SupportAccessError } from '../domain/supportAccess.ts';
+import { groupStore } from './groups.ts';
 
 const memberColumns = {
   userId: member.userId,
@@ -75,7 +76,7 @@ const nameTaken = (error: unknown): never => {
 };
 
 /** A PostgreSQL array literal of uuids read back from the database, for `current_setting(...)::uuid[]`. */
-const uuidArray = (ids: (string | null)[]) => `{${ids.filter((id) => id !== null).join(',')}}`;
+const uuidArray = (ids: string[]) => `{${ids.join(',')}}`;
 
 /** Every client of the workspace, archived too, in its scoped transaction. */
 export const readClients = (tx: Tx, workspaceId: string) =>
@@ -87,6 +88,7 @@ export const readClients = (tx: Tx, workspaceId: string) =>
  */
 export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
   return {
+    ...groupStore(tx),
     async insertWorkspace(values) {
       const [row] = await tx.insert(workspace).values(values).returning();
       if (!row) throw new Error('insert into workspaces.workspace returned no row');
@@ -401,10 +403,11 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         .set({ status })
         .where(and(inWorkspace(workspaceId), eq(member.userId, userId)));
     },
-    async setJobScope(scope, grants) {
-      await tx.execute(sql`select set_config('app.job_scope', ${scope}, true),
-        set_config('app.job_ids', ${uuidArray(grants.map((g) => g.jobId))}, true),
-        set_config('app.client_ids', ${uuidArray(grants.map((g) => g.clientId))}, true)`);
+    async setJobScope(reach) {
+      await tx.execute(sql`select set_config('app.job_scope', ${reach ? 'granted' : 'all'}, true),
+        set_config('app.job_ids', ${uuidArray(reach?.jobIds ?? [])}, true),
+        set_config('app.client_ids', ${uuidArray(reach?.clientIds ?? [])}, true),
+        set_config('app.job_hidden_ids', ${uuidArray(reach?.hiddenJobIds ?? [])}, true)`);
     },
     async audit(workspaceId, actorUserId, values) {
       await audit.record({ tx, workspaceId, actor: { type: 'user', id: actorUserId } }, values);

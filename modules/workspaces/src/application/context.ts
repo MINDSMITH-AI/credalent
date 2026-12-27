@@ -9,6 +9,7 @@ import {
   type Action,
   type JobResource,
 } from '../domain/permissions.ts';
+import { grantReach, reachCovers, recruiterReach, type Reach } from '../domain/groups.ts';
 import { withDefaults } from '../domain/settings.ts';
 import type { Member, Role, Workspace, WorkspaceStatus, WorkspaceType } from '../domain/workspace.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -25,7 +26,26 @@ export type WorkspaceContext<Tx> = {
   tx: Tx;
   /** Whether the session proved a second factor (AIV-P1-396); absent where no person's session is involved. */
   secondFactor?: boolean;
+  /**
+   * Set by `withWorkspace` for a recruiter in a group (ADR-029 point 11): the jobs they reach. Absent for everyone
+   * else, a recruiter in no group included, who sees every job.
+   */
+  reach?: Reach;
 };
+
+/**
+ * The jobs a member is narrowed to (ADR-005 point 6, ADR-029 point 11): a hiring owner's or interviewer's grants, a
+ * recruiter's groups and per-job choices, or null for the owner, admins and a recruiter in no group, who see every job.
+ */
+export async function memberReach(
+  store: Pick<WorkspaceStore, 'listGrants' | 'groupsOf' | 'listJobChoices'>,
+  { workspaceId, userId, role }: Pick<Member, 'workspaceId' | 'userId' | 'role'>,
+): Promise<Reach | null> {
+  if (JOB_SCOPED_ROLES.includes(role)) return grantReach(await store.listGrants(workspaceId, userId));
+  if (role !== 'recruiter') return null;
+  const groups = await store.groupsOf(workspaceId, userId);
+  return groups.length === 0 ? null : recruiterReach(groups, await store.listJobChoices(workspaceId, userId));
+}
 
 /**
  * The signed-in user, from the server-side session, and whether it proved a second factor (AIV-P1-396). The web app
@@ -86,11 +106,8 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
         // Held until commit, so a suspension cannot land in the middle of this request's work.
         const workspace = await store.shareWorkspace(workspaceId);
         if (!workspace) throw new ForbiddenError();
-        const scoped = JOB_SCOPED_ROLES.includes(member.role);
-        await store.setJobScope(
-          scoped ? 'granted' : 'all',
-          scoped ? await store.listGrants(workspaceId, member.userId) : [],
-        );
+        const reach = await memberReach(store, member);
+        await store.setJobScope(reach);
         return fn({
           userId: session.userId,
           workspaceId,
@@ -98,6 +115,7 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
           status: workspace.status,
           tx,
           ...(session.secondFactor !== undefined && { secondFactor: session.secondFactor }),
+          ...(reach && member.role === 'recruiter' && { reach }),
         });
       });
     },
@@ -110,7 +128,8 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
     listMembers: (ctx: WorkspaceContext<Tx>): Promise<Member[]> => storeFor(ctx.tx).listMembers(ctx.workspaceId),
 
     /**
-     * Throws `ForbiddenError` unless the context's role, and for job-scoped roles a job grant, allows `action`, and
+     * Throws `ForbiddenError` unless the context's role, and for job-scoped roles a job grant, and for a recruiter in a
+     * group that group's reach, allows `action`, and
      * `WorkspacePausedError` for anything but a read while the workspace is not active, so every action that
      * authorises (every server entry point, AGENTS.md 1.3) inherits the suspension check. `ctx` must come from
      * `withWorkspace`, which loaded the role and status in its transaction.
@@ -122,6 +141,14 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
       // again with one.
       if (ctx.secondFactor === false && adminOnly(action)) throw new SecondFactorRequiredError();
       if (!allowedWhile(ctx.status, action)) throw new WorkspacePausedError(ctx.status);
+      if (ctx.reach) {
+        // A recruiter in a group (ADR-029 point 11): a job named is checked whatever the action's scope, and a job
+        // they "Can look" at takes reads only. Fails closed: a job action with no job named is refused.
+        if (!resource && permission.scope === 'workspace') return;
+        if (!resource || !reachCovers(ctx.reach, resource)) throw new ForbiddenError();
+        if (!('reads' in permission) && ctx.reach.lookJobIds.includes(resource.jobId)) throw new ForbiddenError();
+        return;
+      }
       if (permission.scope === 'workspace' || !JOB_SCOPED_ROLES.includes(ctx.role)) return;
       // Fails closed: a job-scoped role with no job named is refused.
       if (!resource || !(await grants.covers(ctx, resource))) throw new ForbiddenError();
