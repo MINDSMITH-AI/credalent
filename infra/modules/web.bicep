@@ -50,9 +50,10 @@ param samplingRatio string
 param maintenance bool
 @description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
 param statusUrl string
-@description('The Front Door host name and profile id (AIV-P1-402, frontdoor.bicep); both empty without it.')
+@description('The app registration and sender of Event Grid\'s Entra token (AIV-P1-416, delivery-reports.md); empty without them.')
 param acsWebhookAudience string = ''
 param acsWebhookCallerId string = ''
+@description('The Front Door host name and profile id (AIV-P1-402, frontdoor.bicep); both empty without it.')
 param publicHost string = ''
 param frontDoorId string = ''
 

@@ -35,7 +35,13 @@ resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2024-02-
           rateLimitThreshold: rule.limit
           action: 'Block'
           matchConditions: [
-            { matchVariable: 'RequestUri', operator: 'RegEx', matchValue: map(rule.paths, path => '^https?://[^/]+${path}') }
+            // Decoded first, so a percent-encoded path counts as the path it names.
+            {
+              matchVariable: 'RequestUri'
+              operator: 'RegEx'
+              matchValue: map(rule.paths, path => '^https?://[^/]+${path}')
+              transforms: ['UrlDecode']
+            }
           ]
         }),
         [
@@ -45,7 +51,8 @@ resource waf 'Microsoft.Network/FrontDoorWebApplicationFirewallPolicies@2024-02-
             priority: 200
             ruleType: 'RateLimitRule'
             rateLimitDurationInMinutes: 1
-            rateLimitThreshold: 120
+            // High enough for a whole office behind one address and a bulk CV upload.
+            rateLimitThreshold: 600
             action: 'Block'
             matchConditions: [{ matchVariable: 'RequestMethod', operator: 'Equal', matchValue: ['POST'] }]
           }
