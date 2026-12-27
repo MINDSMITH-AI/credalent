@@ -85,6 +85,15 @@ describe('POST /api/webhooks/stripe (AIV-P4-005)', () => {
     expect(JSON.stringify(h.error.mock.calls)).not.toMatch(/sara|sub_1|evt_/);
   });
 
+  it('Scenario: A payment for an ended Plus is raised by Stripe’s ids only (AIV-P4-029)', async () => {
+    h.apply.mockResolvedValue({ paidAfterEnd: { eventId: 'evt_test_001', subscriptionId: 'sub_1' } });
+    expect(await post(BODY, sign(BODY))).toBe(200);
+    expect(h.error).toHaveBeenCalledExactlyOnceWith(
+      { area: 'stripe-webhook', 'stripe.event': 'evt_test_001', 'stripe.subscription': 'sub_1' },
+      'payment for an ended subscription',
+    );
+  });
+
   it('a paid subscription no account holds is acknowledged and raised for a person', async () => {
     h.apply.mockResolvedValue('unmatched');
     expect(await post(BODY, sign(BODY))).toBe(200);

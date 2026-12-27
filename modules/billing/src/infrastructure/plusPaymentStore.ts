@@ -52,6 +52,12 @@ export function plusPaymentStore(
         .set({ checkoutSessionId })
         .where(and(mine(candidateAccountId), eq(subscription.checkoutId, checkoutId)));
     },
+    async settleCheckout(candidateAccountId, stripeCustomerId, updatedAt) {
+      await tx
+        .update(subscription)
+        .set({ stripeCustomerId, checkoutId: null, checkoutSessionId: null, updatedAt })
+        .where(mine(candidateAccountId));
+    },
     async savePaid(candidateAccountId, { stripe, status, currentPeriodEnd }, at) {
       await tx
         .update(subscription)

@@ -66,6 +66,12 @@ const MEMBER_ROLE_KEYS = new Set([
 
 // SAFETY: mutation check: put "Free to browse and apply. Always." back in candidate.home.free -> "Always." failed
 describe('the message catalogue', () => {
+  it('the privacy page says what Stripe may keep after a deletion (AIV-P4-029)', () => {
+    expect(message('legal.privacy.processors.body')).toContain(
+      'Deleting your account deletes your customer record at Stripe, which may keep the payment records the law requires of it.',
+    );
+  });
+
   it.each([
     // Build talk
     'next request',

@@ -4,6 +4,7 @@ import { startPlusCheckout } from './startPlusCheckout.ts';
 const h = vi.hoisted(() => ({
   userId: null as string | null,
   open: true,
+  signedUp: true,
   startCheckout: vi.fn(),
   error: vi.fn(),
 }));
@@ -14,6 +15,11 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@credalent/observability', () => ({ log: { error: h.error } }));
 vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: async () => h.userId }));
+vi.mock('@/server/candidateAccounts', () => ({
+  getCandidateAccounts: () => ({
+    withAccount: async () => ({ fullName: h.signedUp ? 'Sara Al Qahtani' : null, workType: 'software_engineering' }),
+  }),
+}));
 vi.mock('@/server/flags', () => ({
   candidateSite: () => {
     if (!h.open) throw new Error('404');
@@ -28,6 +34,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.userId = SARA;
   h.open = true;
+  h.signedUp = true;
 });
 
 describe('startPlusCheckout (AIV-P4-004)', () => {
@@ -41,6 +48,14 @@ describe('startPlusCheckout (AIV-P4-004)', () => {
     h.userId = null;
     await expect(startPlusCheckout()).rejects.toThrow(
       'redirect /candidates/sign-in?next=%2Fcandidates%2Fplus%2Fcheckout',
+    );
+    expect(h.startCheckout).not.toHaveBeenCalled();
+  });
+  // SAFETY: mutation check: removed the action's account check -> this test failed (startCheckout was called)
+  it('Scenario: A deleted account cannot start a payment from another device (AIV-P4-029)', async () => {
+    h.signedUp = false;
+    await expect(startPlusCheckout()).rejects.toThrow(
+      'redirect /candidates/signup?next=%2Fcandidates%2Fplus%2Fcheckout',
     );
     expect(h.startCheckout).not.toHaveBeenCalled();
   });
