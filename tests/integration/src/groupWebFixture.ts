@@ -126,22 +126,13 @@ export async function startGroupWeb(web: WebHolder) {
     workspaces.createGroup(ctx, { name: 'Falcon Pay desk', leaderUserId: layla, clientIds: [clients.falcon] }),
   );
 
-  /** Applies as Omar, with one CV claim on the job's first competency, assessed and released. */
-  const apply = async (jobId: string, displayName: string, excerpt: string) => {
-    const email = `${displayName.toLowerCase().replace(' ', '.')}@example.com`;
-    const applied = await as(omar, (ctx) =>
-      intake.receiveApplication(ctx, {
-        jobId,
-        source: 'careers_page',
-        person: { displayName, synthetic: true, identifiers: [{ type: 'email', value: email }] },
-      }),
-    );
-    await admin.execute(sql`update intake.application set held = false where id = ${applied.applicationId}`);
-    await as(omar, async (ctx) => {
+  /** Records, as Omar, one CV claim of the person on the job's first competency; gives the approved rubric. */
+  const claim = (jobId: string, candidateId: string, excerpt: string) =>
+    as(omar, async (ctx) => {
       const rubric = await rubrics.approvedRubric(ctx.tx, gulf, jobId);
       if (!rubric?.competencies[0]) throw new Error('The rubric was not approved.');
       await evidence.recordEvidence(ctx, {
-        candidateId: applied.personId,
+        candidateId,
         source: {
           kind: 'cv',
           label: 'CV',
@@ -163,13 +154,29 @@ export async function startGroupWeb(web: WebHolder) {
         ],
         synthetic: true,
       });
-      await assessment.assessCandidate(ctx, {
+      return rubric;
+    });
+
+  /** Applies as Omar, with one CV claim on the job's first competency, assessed and released. */
+  const apply = async (jobId: string, displayName: string, excerpt: string) => {
+    const email = `${displayName.toLowerCase().replace(' ', '.')}@example.com`;
+    const applied = await as(omar, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId,
+        source: 'careers_page',
+        person: { displayName, synthetic: true, identifiers: [{ type: 'email', value: email }] },
+      }),
+    );
+    await admin.execute(sql`update intake.application set held = false where id = ${applied.applicationId}`);
+    const rubric = await claim(jobId, applied.personId, excerpt);
+    await as(omar, async (ctx) =>
+      assessment.assessCandidate(ctx, {
         candidateId: applied.personId,
         jobId,
         rubric: { versionId: rubric.id, competencies: rubric.competencies },
         evidence: await evidence.listEvidenceForCandidate(ctx, applied.personId, jobId),
-      });
-    });
+      }),
+    );
     return applied;
   };
   // Tarek applied to both clients' jobs, Sami and Huda to Falcon Pay's only, Mariam and Noor to Dune Logistics' only.
@@ -219,6 +226,7 @@ export async function startGroupWeb(web: WebHolder) {
     app,
     as,
     rows,
+    claim,
     workspaces,
     jobs,
     intake,

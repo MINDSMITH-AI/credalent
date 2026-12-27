@@ -81,6 +81,11 @@ export type Reads = {
   /** Every person in the workspace the member may list; only names, emails and phones. */
   people(ctx: WorkspaceContext): Promise<PersonRead[]>;
   person(ctx: WorkspaceContext, personId: string): Promise<PersonRead | null>;
+  /**
+   * Every person's name in the workspace, read as the workspace for a recruiter in a group, whose own list is shorter
+   * (ADR-029 point 11). Only to redact what is sent to the model (ADR-006 point 7): never returned, keyed or logged.
+   */
+  redactionNames(ctx: WorkspaceContext): Promise<string[]>;
   /** Interviews the member may see: ongoing, or of one candidate on one job (any status). */
   interviews(ctx: WorkspaceContext, of?: { candidateId: string; jobId: string }): Promise<InterviewRead[]>;
   interview(ctx: WorkspaceContext, interviewId: string): Promise<InterviewRead | null>;
@@ -352,7 +357,10 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
   const listed = everyone ?? (await reads.people(ctx));
   for (const person of listed)
     if (toKeys(question, [{ key: 'C0', candidateId: person.id, name: person.name }]) !== question) keyFor(person);
-  out.others = listed.map((p) => p.name);
+  // SAFETY: a recruiter in a group lists only the people they reach, yet a source on their own job, or their question,
+  // may name anyone: it is redacted with every name in the workspace, as for everyone else (AIV-P2-220). Such a name
+  // gets no key, so no answer can give it back; everyone else's list is already the whole workspace, read once.
+  out.others = ctx.reach ? await reads.redactionNames(ctx) : listed.map((p) => p.name);
   // Names in evidence text become keys too; anything missed is redacted by @credalent/ai.
   out.sources = out.sources.map((s) => ({ ...s, text: toKeys(s.text, out.people) }));
   return out;
