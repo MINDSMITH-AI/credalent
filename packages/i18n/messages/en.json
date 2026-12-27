@@ -2784,7 +2784,8 @@
         "messages": "Messages",
         "trust": "Trust",
         "quality": "Quality",
-        "subscription": "Subscription"
+        "subscription": "Subscription",
+        "administration": "Administration"
       },
       "overview": "Overview",
       "workspaces": "Workspaces",
