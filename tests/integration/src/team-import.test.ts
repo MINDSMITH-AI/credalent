@@ -178,8 +178,6 @@ async function deliver(event: Event, { count = 1, send = sendPrepared as SendPre
     queue: 'notifications',
     handlers: [createTeamInvitationHandler({ ...config(), audit: createAudit(app, clock), send }) as never],
     now: clock,
-    // Aborted: a failed message is abandoned at once, not after its back-off.
-    signal: AbortSignal.abort(),
   });
   await consumer.handle({
     body: {
