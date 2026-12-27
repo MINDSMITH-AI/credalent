@@ -47,7 +47,7 @@ describe('assertCanChangeRole', () => {
   });
 
   // AIV-P2-206 (ADR-029 point 10): this replaces the last-admin rule. Removing a member asks the same question.
-  // SAFETY: mutation check: removed `target.role === 'owner' ||` from assertCanChangeRole -> the three owner-target rows failed
+  // SAFETY: mutation check: removed the owner check from `managed` -> two of the owner-target rows failed (the owner demoting themselves is also oneself)
   it.each<[string, string, string, Role]>([
     ['an admin demoting the owner', 'yara', 'ayesha', 'admin'],
     ['an admin making the owner a recruiter (or removing them)', 'yara', 'ayesha', 'recruiter'],
@@ -78,18 +78,25 @@ describe('assertCanChangeRole', () => {
       'interviewer',
       'last_admin',
     ],
-    ['one of two admins stepping down', [member('alex', 'admin'), member('sam', 'admin')], 'alex', 'recruiter', null],
-    ['its only admin keeping the admin role', [member('alex', 'admin')], 'alex', 'admin', null],
+    ['an admin changing the other one', [member('alex', 'admin'), member('sam', 'admin')], 'sam', 'recruiter', null],
   ])('with no owner, %s: %s', (_label, members, target, role, code) => {
     const attempt = () => assertCanChangeRole(members, 'alex', target, role);
     if (code) expect(attempt).toThrow(expect.objectContaining({ code }));
     else expect(attempt).not.toThrow();
   });
 
-  it('an admin may step down, with or without another admin: the owner stays', () => {
+  // SAFETY: mutation check: removed the refusal from assertMayManage -> both rows failed
+  it.each(['recruiter', 'admin'] as const)('AIV-P2-212: nobody changes themselves, to %s or anything else', (role) => {
     const members = [member('ayesha', 'owner'), member('yara', 'admin')];
-    expect(() => assertCanChangeRole(members, 'yara', 'yara', 'recruiter')).not.toThrow();
+    expect(() => assertCanChangeRole(members, 'yara', 'yara', role)).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
+    );
+  });
+
+  it('the owner may make an admin something else, and a paused person is changed as an active one is', () => {
+    const members = [member('ayesha', 'owner'), member('yara', 'admin'), member('olivia', 'recruiter', 'paused')];
     expect(() => assertCanChangeRole(members, 'ayesha', 'yara', 'interviewer')).not.toThrow();
+    expect(() => assertCanChangeRole(members, 'yara', 'olivia', 'interviewer')).not.toThrow();
   });
 
   it('a removed or unknown member cannot be given a role', () => {

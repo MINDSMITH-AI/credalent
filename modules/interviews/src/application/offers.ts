@@ -26,6 +26,8 @@ export type OfferStore = {
   /** Marks the offer whose email was not delivered; false for one replaced since. */
   markUndelivered(workspaceId: string, offerId: string, at: Date): Promise<boolean>;
   list(workspaceId: string): Promise<TimeOffer[]>;
+  /** Moves an offer nobody has picked from yet to another interviewer (AIV-P2-213); false when there is none of theirs. */
+  setInterviewer(workspaceId: string, interviewId: string, from: string, to: string): Promise<boolean>;
 };
 
 export type OfferPorts = Ports & {
@@ -159,6 +161,8 @@ export function offerUseCases(ports: OfferPorts) {
       // SAFETY: an emailed offer confirmed twice sends one email, whose link stays good. A link to copy is shown once and
       // only its hash is kept, so a repeat, whose first answer was lost, makes a new link for the same offer.
       if (before?.id === id && before.channel === 'email') return { status: 'repeated' };
+      // SAFETY: held before the check, so no times are offered with someone who is being removed (AIV-P2-213).
+      await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [interviewerUserId]);
       const result = await checked(ctx, found, input);
       if (result.status === 'clash') return result;
       const { times } = result;

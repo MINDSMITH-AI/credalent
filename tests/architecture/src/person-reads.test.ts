@@ -203,6 +203,7 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
   },
+  'evidence.handOverRequest': adminOnly,
   'evidence.draftRequestMessage': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',

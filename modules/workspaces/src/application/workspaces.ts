@@ -38,6 +38,8 @@ export type WorkspaceStore = {
   /** Clears the user's active-workspace pointer when it names this workspace (their membership here ended). */
   clearActiveWorkspace(userId: string, workspaceId: string): Promise<void>;
   findMember(workspaceId: string, userId: string): Promise<Member | null>;
+  /** The member and when they were first added. */
+  findMemberSince(workspaceId: string, userId: string): Promise<(Member & { since: Date }) | null>;
   listMembers(workspaceId: string): Promise<Member[]>;
   /** Every member, locked until commit, so two concurrent role changes cannot both remove an admin. */
   lockMembers(workspaceId: string): Promise<Member[]>;

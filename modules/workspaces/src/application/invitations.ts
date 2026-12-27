@@ -18,9 +18,16 @@ import {
   type Action,
   type JobResource,
 } from '../domain/permissions.ts';
-import { grantReach, reachCovers, recruiterReach, type Reach } from '../domain/groups.ts';
+import { grantReach, mayHold, reachCovers, recruiterReach, type Reach, type WorkKind } from '../domain/groups.ts';
 import { withDefaults } from '../domain/settings.ts';
-import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
+import {
+  assertCanChangeRole,
+  assertMayManage,
+  onTeam,
+  WorkspaceError,
+  type JobGrant,
+  type Role,
+} from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
 import { memberReach, type WorkspaceContext } from './context.ts';
 import { leaveGroups } from './groups.ts';
@@ -99,30 +106,40 @@ const unique = (ids: string[]) => [...new Set(ids)];
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /**
- * Who may interview on a job, for every job at once: an active owner, admin or recruiter, unless a group narrows the
- * recruiter away from it or to looking only (ADR-029 point 11), and a hiring owner or interviewer granted the job or
- * its client. The one copy of this rule for a member's request; `canInterviewAsSystem` asks the same of one person.
+ * Every active member's role and the jobs they reach; null for one who sees every job.
  * shortcut: one read of choices per recruiter who is in a group; read them together past a few dozen such recruiters.
  */
-const mayInterview = async (store: WorkspaceStore, workspaceId: string) => {
+const activeReaches = async (store: WorkspaceStore, workspaceId: string) => {
   const grants = Map.groupBy(await store.listGrants(workspaceId), (g) => g.userId);
   const groups = await store.listGroups(workspaceId);
-  const reaches = new Map<string, Reach | null>();
+  const reaches = new Map<string, { role: Role; reach: Reach | null }>();
   for (const m of await store.listMembers(workspaceId)) {
+    // SAFETY: a paused person is given no work (AIV-P2-212).
     if (m.status !== 'active') continue;
     const mine = groups.filter((g) => g.memberUserIds.includes(m.userId));
-    reaches.set(
-      m.userId,
-      JOB_SCOPED_ROLES.includes(m.role)
+    reaches.set(m.userId, {
+      role: m.role,
+      reach: JOB_SCOPED_ROLES.includes(m.role)
         ? grantReach(grants.get(m.userId) ?? [])
         : m.role === 'recruiter' && mine.length > 0
           ? recruiterReach(mine, await store.listJobChoices(workspaceId, m.userId))
           : null,
-    );
+    });
   }
+  return reaches;
+};
+
+/**
+ * Who may interview on a job, for every job at once: an active owner, admin or recruiter, unless a group narrows the
+ * recruiter away from it or to looking only (ADR-029 point 11), and a hiring owner or interviewer granted the job or
+ * its client. The one copy of this rule for a member's request; `canInterviewAsSystem` asks the same of one person.
+ */
+const mayInterview = async (store: WorkspaceStore, workspaceId: string) => {
+  const reaches = await activeReaches(store, workspaceId);
   return (userId: string, job: JobResource) => {
-    const reach = reaches.get(userId);
-    if (reach === undefined) return false;
+    const found = reaches.get(userId);
+    if (!found) return false;
+    const { reach } = found;
     return reach === null || (reachCovers(reach, job) && !reach.lookJobIds.includes(job.jobId));
   };
 };
@@ -282,6 +299,35 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return (await storeFor(ctx.tx).listInvitations(ctx.workspaceId)).filter((i) => invitesOwnerOf(i, jobId));
     },
 
+    /**
+     * Admins (AIV-P2-213): whether an active member may be given a piece of a leaving person's work, for every member
+     * and job at once (`mayHold`).
+     */
+    async whoMayHold(ctx: WorkspaceContext<Tx>) {
+      await authorize(ctx, 'member.invite');
+      const reaches = await activeReaches(storeFor(ctx.tx), ctx.workspaceId);
+      return (userId: string, kind: WorkKind, job: JobResource | null) => {
+        const found = reaches.get(userId);
+        return !!found && mayHold(kind, found.role, found.reach, job);
+      };
+    },
+
+    /** Admins (AIV-P2-212): one person on the team, active or paused, and since when; null for anyone else. */
+    async getTeamMember(ctx: WorkspaceContext<Tx>, userId: string) {
+      await authorize(ctx, 'member.invite');
+      const found = await storeFor(ctx.tx).findMemberSince(ctx.workspaceId, userId);
+      return found && onTeam(found) ? found : null;
+    },
+
+    /**
+     * Admins (AIV-P2-212): holds the members until commit and throws unless the caller may change this person
+     * (`assertMayManage`). First in a hand-over or a sign-out, so nothing is read or written for a refused one.
+     */
+    async holdPerson(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      assertMayManage(await storeFor(ctx.tx).lockMembers(ctx.workspaceId), ctx.userId, userId);
+    },
+
     /** Admins and recruiters: whether a member may interview on a job, for the slot rules and the schedule lists. */
     async whoMayInterview(ctx: WorkspaceContext<Tx>): Promise<(userId: string, job: JobResource) => boolean> {
       await authorize(ctx, 'job_access.view');
@@ -353,8 +399,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     },
 
     /**
-     * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the active owner, admins and recruiters, and
-     * the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
+     * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the owner, admins and recruiters on the team,
+     * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
      * nothing: the caller has authorised the invitation it is about to make.
      */
     async seatsUsed(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number> {
@@ -365,7 +411,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       // shortcut: inviting an address that already holds an open invitation is refused at the limit though it adds no
       // seat; compare addresses if admins hit it.
       return (
-        members.filter((m) => m.status === 'active' && recruits(m.role)).length +
+        members.filter((m) => onTeam(m) && recruits(m.role)).length +
         invitations.filter((i) => recruits(i.role) && invitationState(i, at) === 'open').length
       );
     },
@@ -423,8 +469,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const workspace = await store.shareWorkspace(workspaceId);
         if (workspace?.status !== 'active') throw new WorkspacePausedError(workspace?.status ?? 'suspended');
         if (invitation.email !== user.email.trim().toLowerCase()) throw new WorkspaceError('invitation_email');
-        if ((await store.findMember(workspaceId, user.userId))?.status === 'active')
-          throw new WorkspaceError('already_member');
+        const already = await store.findMember(workspaceId, user.userId);
+        // SAFETY: a paused person is a member already: an invitation never brings them back (AIV-P2-212).
+        if (already && onTeam(already)) throw new WorkspaceError('already_member');
         const role: Role = invitation.role;
         await store.activateMember({ workspaceId, userId: user.userId, role, title: invitation.title });
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
@@ -482,7 +529,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      */
     async changeJobAccess(ctx: WorkspaceContext<Tx>, userId: string, access: JobAccess): Promise<void> {
       await authorize(ctx, 'job_access.manage');
-      const current = await storeFor(ctx.tx).listGrants(ctx.workspaceId, userId);
+      const store = storeFor(ctx.tx);
+      assertMayManage(await store.lockMembers(ctx.workspaceId), ctx.userId, userId);
+      const current = await store.listGrants(ctx.workspaceId, userId);
       const kept = (g: JobGrant) =>
         g.jobId ? access.jobIds.includes(g.jobId) : !!g.clientId && access.clientIds.includes(g.clientId);
       for (const grant of current.filter((g) => !kept(g))) await ports.revokeJobAccess(ctx, grant.id);
