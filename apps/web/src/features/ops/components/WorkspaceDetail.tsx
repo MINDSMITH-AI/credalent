@@ -3,7 +3,7 @@
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
 import type { ReactNode } from 'react';
-import type { OperatorActionRow, WorkspaceRow } from '../domain/workspaces.ts';
+import { shortId, type OperatorActionRow, type WorkspaceRow } from '../domain/workspaces.ts';
 import { WorkspaceStatus } from './WorkspaceBadges.tsx';
 
 /**
@@ -27,6 +27,8 @@ export function WorkspaceDetail({
   const t = useTranslations('ops.workspaces');
   const timeZone = useTimeZone();
   const facts: [string, ReactNode][] = [
+    // The same id the Workspaces list shows, as text: a tooltip is not there on touch (AIV-P1-765).
+    [t('detail.id'), shortId(workspace.id)],
     [t('columns.type'), t(`type.${workspace.type}`)],
     [t('columns.created', { timeZone: zoneLabel(timeZone) }), t('createdOn', { value: workspace.createdAt })],
     [t('columns.members'), t('count', { count: workspace.activeMembers })],

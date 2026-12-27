@@ -7,6 +7,7 @@
 //   (active, drafts, closed) so reload and Back keep the tab.
 // - Each tab has a plain empty state, and a failed load a plain error with "Try again" (AIV-P1-670).
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide"), not the artboard's "rubric".
+// - "Add a job" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
 import { useTranslations } from '@credalent/i18n/react';
 import { Card, Empty, FilterTabs, Pager, Tile, Toolbar } from '@credalent/ui';
 import { Briefcase, TriangleAlert } from 'lucide-react';

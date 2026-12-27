@@ -1,6 +1,7 @@
 'use client';
 
 // The support list (AIV-P2-187), ported from A-Support.dc.html. Deviations:
+// - "New request for a customer" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
 // - The "One problem, 2 requests" band is SupportProblems.tsx, above the list (AIV-P2-189).
 // - No search box: the list is ordered from the platform index, which holds nothing anybody typed (ADR-028 point 3).
 // - "Who has it" also has an Assign button on every row, so a request goes to anyone on the team from the list

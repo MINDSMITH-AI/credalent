@@ -7,7 +7,7 @@ export default async function JobsLoading() {
   return (
     <JobsList
       view={{ status: 'loading' }}
-      header={<JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} add={t('jobsList.add')} />}
+      header={<JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} />}
     />
   );
 }

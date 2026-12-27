@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { buttonClassName, PageHeader } from '@credalent/ui';
+import { buttonClassName, FormFooter, PageHeader } from '@credalent/ui';
 import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { MessageTabs } from '@/features/ops/components/MessageTabs.tsx';
@@ -14,19 +14,15 @@ export function MessagesClient({ view }: { view: MessagesView }) {
   const actions = useMessagesController();
   return (
     <>
-      <PageHeader
-        title={t('title')}
-        actions={
-          <>
-            <Link href="/ops/notifications/new" className={buttonClassName('primary')}>
-              <Plus aria-hidden="true" className="size-4" />
-              {t('write')}
-            </Link>
-          </>
-        }
-      />
+      <PageHeader title={t('title')} />
       <MessageTabs current="messages" />
       <MessagesList view={view} actions={actions} />
+      <FormFooter>
+        <Link href="/ops/notifications/new" className={buttonClassName('primary')}>
+          <Plus aria-hidden="true" className="size-4" />
+          {t('write')}
+        </Link>
+      </FormFooter>
     </>
   );
 }
