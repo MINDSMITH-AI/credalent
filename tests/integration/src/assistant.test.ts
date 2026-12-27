@@ -118,7 +118,6 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
     },
     evidence: {
       listEvidenceForCandidate: async () => [],
-      getEvidenceItem: async () => null,
       getOpenRequest: async () => null,
       createDraftRequest: async () => {
         throw new Error('not in this suite');
