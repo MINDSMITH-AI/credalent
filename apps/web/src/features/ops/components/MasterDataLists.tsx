@@ -53,7 +53,7 @@ export function JobTypesList({ draft, view, list }: Props<JobTypeRow>) {
     );
   const columns: DataTableColumn<JobTypeRow>[] = [
     { id: 'name', header: t('columns.jobType'), nowrap: true, cell: (row) => strong(row.label) },
-    { id: 'family', header: t('list.columns.family'), cell: (row) => family(row.family) },
+    { id: 'family', header: t('list.columns.family'), nowrap: true, cell: (row) => family(row.family) },
     {
       id: 'competencies',
       header: t('columns.competencies'),

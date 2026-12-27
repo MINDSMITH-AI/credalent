@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from '@credalent/i18n/react';
-import { Button, PageHeader, SuccessBanner } from '@credalent/ui';
+import { Button, FormFooter, PageHeader, SuccessBanner } from '@credalent/ui';
 import { FileText, Plus, TriangleAlert } from 'lucide-react';
 import { AssignDialog, NewRequestDialog, SavedAnswersDialog } from '@/features/ops/components/SupportDialogs.tsx';
 import { SupportList } from '@/features/ops/components/SupportList.tsx';
@@ -35,10 +35,6 @@ export function SupportClient({ queue, answers }: { queue: SupportQueue; answers
               <TriangleAlert aria-hidden="true" className="size-4" />
               {t('problem.new')}
             </Button>
-            <Button variant="primary" onClick={() => create.onOpenChange(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              {t('new.title')}
-            </Button>
           </>
         }
       />
@@ -48,6 +44,12 @@ export function SupportClient({ queue, answers }: { queue: SupportQueue; answers
       </SuccessBanner>
       <ProblemBands problems={queue.problems} />
       <SupportList queue={queue} {...list} onAssign={assign.onOpen} />
+      <FormFooter>
+        <Button variant="primary" onClick={() => create.onOpenChange(true)}>
+          <Plus aria-hidden="true" className="size-4" />
+          {t('new.title')}
+        </Button>
+      </FormFooter>
       <AssignDialog view={assign} team={queue.team} me={queue.me} />
       <SavedAnswersDialog view={saved} answers={answers} />
       <NewRequestDialog view={create} />

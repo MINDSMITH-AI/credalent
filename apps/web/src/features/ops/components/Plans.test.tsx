@@ -130,6 +130,8 @@ describe('Plans', () => {
       />,
     );
     expect(screen.getByRole('heading', { level: 1, name: 'Plans' })).toBeTruthy();
+    // AIV-P1-765: the Add is in the bottom bar.
+    expect(screen.getByRole('button', { name: 'Create plan' }).closest('[data-page-bar]')).toBeTruthy();
     // AIV-P1-764: the title is the menu's word, and a page the menu opens has no breadcrumb.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     expect(screen.getByRole('radio', { name: /Workspace plans/ }).closest('label')?.textContent).toContain('2');
@@ -292,7 +294,31 @@ const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> =>
   ...change,
 });
 
+const barOf = () => document.querySelector<HTMLElement>('[data-page-bar]') as HTMLElement;
+
 describe('Create a plan', () => {
+  // AIV-P1-765: one bar on both steps, for a new plan and for a draft being edited.
+  it.each([
+    ['a new plan', null],
+    ['a draft', { name: 'Team' }],
+  ])('has the bar on both steps, for %s', async (_case, editing) => {
+    const onPreview = vi.fn();
+    const onSave = vi.fn(async () => {});
+    const names = () => [...barOf().querySelectorAll('a, button')].map((b) => b.textContent);
+    const { rerender } = show(<Form {...view({ editing, onPreview, onSave })} />);
+    expect(names()).toEqual(['Cancel', 'Preview pricing card']);
+    await userEvent.click(within(barOf()).getByRole('button', { name: 'Preview pricing card' }));
+    expect(onPreview).toHaveBeenCalledOnce();
+    rerender(
+      <IntlProvider {...intl}>
+        <Form {...view({ editing, step: 'preview', preview: team, onSave })} />
+      </IntlProvider>,
+    );
+    expect(document.querySelectorAll('[data-page-bar]')).toHaveLength(1);
+    expect(names()).toEqual(['Back to edit', 'Save']);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   // AIV-P1-764: the breadcrumb starts at the menu's section, and the draft rule is said once, before any preview.
   it('opens under "Plans" and says once that a plan starts as a draft', () => {
     show(<Form {...view()} />);

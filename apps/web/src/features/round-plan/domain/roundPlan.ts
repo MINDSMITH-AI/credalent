@@ -1,3 +1,4 @@
+import type { SaveFailure } from '@/features/shell/domain/saveFailure.ts';
 import { MAX_ROUNDS, type PlanRound, type RoundFormat, type RoundPlanView as PlanSource } from '@credalent/interviews';
 
 export type CompetencyOption = { id: string; name: string };
@@ -53,8 +54,10 @@ export type RoundPlanView = Omit<RoundPlanData, 'rounds'> & {
   keys: string[];
   canAdd: boolean;
   saving: boolean;
-  /** The last save's outcome; null before a save, and again after any change. */
-  outcome: SaveOutcome | null;
+  /** The last save's outcome, or why it threw; null before a save, and again after any change. */
+  outcome: SaveOutcome | SaveFailure | null;
+  /** The rounds differ from the stored ones: "Unsaved changes". */
+  dirty: boolean;
   onAdd: () => void;
   onRemove: (index: number) => void;
   onMove: (index: number, to: number) => void;

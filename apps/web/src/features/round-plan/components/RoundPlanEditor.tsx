@@ -14,6 +14,16 @@ import { fixed, roundControlId, testsOf, type RoundPlanView, type Tests } from '
 export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
   const t = useTranslations('roundPlan');
   const tForm = useTranslations('forms');
+  const ta = useTranslations('access');
+  const { outcome } = view;
+  const said =
+    outcome === null
+      ? ''
+      : outcome === 'saveFailed' || outcome === 'saveForbidden'
+        ? ta(outcome)
+        : t(`outcomes.${outcome}`);
+  // On the workspace default's page a save that did not happen is said in the bar (AIV-P1-765).
+  const barError = view.jobId === null && !view.saving && outcome !== 'saved' ? said : '';
   const choosable = view.competencies !== null && view.competencies.length > 0;
   // The default's page title is the H1, so its rounds sit one level down; a job's plan has its own H2 above them.
   const RoundHeading = view.jobId === null ? 'h2' : 'h3';
@@ -140,7 +150,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
             {/* The workspace's rounds are their page's one form: Save is in the page's bottom bar (AIV-P1-761). A
                 job's rounds are one section of its Interviews tab, so their Save stays with them. */}
             {view.jobId === null ? (
-              <FormFooter>
+              <FormFooter error={barError || undefined} unsaved={view.dirty ? tForm('unsaved') : undefined}>
                 <Button variant="primary" disabled={view.saving} onClick={view.onSave}>
                   {tForm('save')}
                 </Button>
@@ -151,9 +161,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
               </Button>
             )}
             {/* Stays mounted so the change of its text is announced. */}
-            <output className="text-meta text-text-2">
-              {view.saving ? t('saving') : view.outcome ? t(`outcomes.${view.outcome}`) : ''}
-            </output>
+            <output className="text-meta text-text-2">{view.saving ? t('saving') : barError ? '' : said}</output>
           </div>
         )}
       </section>
