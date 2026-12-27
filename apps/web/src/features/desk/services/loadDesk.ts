@@ -377,7 +377,13 @@ async function hireCard(): Promise<HireCard | null> {
     );
     if (!result?.value) return null;
     const { northStar, passLine, groupJobsOnly } = result.value;
-    return { status: 'ready', before: northStar.baseline, now: northStar.actual, target: passLine, groupJobsOnly };
+    return {
+      status: 'ready',
+      before: northStar.baseline,
+      now: northStar.actual,
+      target: passLine,
+      ...(groupJobsOnly && { groupJobsOnly }),
+    };
   } catch (error) {
     unstable_rethrow(error);
     log.error({ area: 'desk', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'hires card failed');

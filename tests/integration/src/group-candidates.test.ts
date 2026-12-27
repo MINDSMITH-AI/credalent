@@ -297,6 +297,14 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     // Nothing says the person was known: the lookup before the add reads as nobody (the scenario above).
     expect(await apply(LAYLA, f1, 'Mariam Saleh')).toBe(mariam);
     expect(await names(LAYLA)).toEqual(['Mariam Saleh', 'Sami Haddad', 'Tarek Mansour']);
+    // First in her list, as someone added just now, though the workspace first held Mariam months before.
+    await admin.execute(sql`update candidates.person set created_at = '2026-10-03T08:00:00Z' where id = ${mariam}`);
+    await admin.execute(sql`update intake.application set received_at = '2026-12-28T08:00:00Z'
+      where person_id = ${mariam} and job_id = ${f1}`);
+    const first = async (userId: string) =>
+      as(userId, async (ctx) => (await candidates.searchPeople(ctx, { query: '', offset: 0, limit: 1 })).people[0]?.id);
+    expect(await first(LAYLA)).toBe(mariam);
+    expect(await first(RANA)).not.toBe(mariam);
     expect((await as(LAYLA, (ctx) => intake.listApplicationsOfPeople(ctx, [mariam]))).map((a) => a.jobId)).toEqual([
       f1,
     ]);

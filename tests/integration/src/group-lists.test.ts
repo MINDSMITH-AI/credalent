@@ -337,7 +337,7 @@ describe("Feature: Lists, figures and notifications respect a recruiter's group 
     // No group, no change: Rana and Omar read the whole workspace.
     for (const who of [RANA, OMAR]) {
       const all = await as(who, (ctx) => insights.getDashboard(ctx));
-      expect(all.groupJobsOnly).toBe(false);
+      expect(all.groupJobsOnly).toBeUndefined();
       expect(all.northStar.actual).toMatchObject({ basis: 'observed', value: 2, sample: { n: 2, of: 1 } });
       expect(all.declined).toBe(1);
       expect(byKey(all, 'shortlist_acceptance_rate')).toMatchObject({ sample: { n: 2, of: 3 } });

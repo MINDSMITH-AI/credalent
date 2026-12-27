@@ -412,6 +412,27 @@ export async function jobBoundSources(
         or(isNull(linkRead.sourceId), eq(linkRead.via, 'portal')),
       ),
     );
+  // One link is one source whoever it was sent to: an answer to each request that names it is that request's job's too.
+  // shortcut: a link first sent as an answer and later added to an application by hand stays the request's, as its
+  // mapping does (`requeue`), so a recruiter in a group on the other job reads the added one as not inspected yet.
+  const links = await tx
+    .selectDistinct({ sourceId: linkRead.sourceId, jobId: request.jobId })
+    .from(linkRead)
+    .innerJoin(
+      requestAnswer,
+      and(eq(requestAnswer.workspaceId, linkRead.workspaceId), eq(requestAnswer.link, linkRead.url)),
+    )
+    .innerJoin(
+      request,
+      and(
+        eq(request.workspaceId, requestAnswer.workspaceId),
+        eq(request.id, requestAnswer.requestId),
+        eq(request.candidateId, linkRead.candidateId),
+      ),
+    )
+    .where(
+      and(eq(linkRead.workspaceId, workspaceId), anyOf(linkRead.candidateId, candidateIds), eq(linkRead.via, 'portal')),
+    );
   const references = await tx
     .select({ sourceId: referenceDetail.sourceId, jobId: referenceDetail.jobId })
     .from(referenceDetail)
@@ -431,7 +452,7 @@ export async function jobBoundSources(
         eq(source.kind, 'interview_note'),
       ),
     );
-  return [...answers, ...references, ...interviews];
+  return [...answers, ...links, ...references, ...interviews];
 }
 
 /**

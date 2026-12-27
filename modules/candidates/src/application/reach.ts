@@ -3,9 +3,9 @@ import { CandidateError } from '../domain/person.ts';
 
 /**
  * A person as a recruiter in a group reaches them (ADR-029 point 11): the jobs they see the person on, and whether the
- * person is also on a job they do not see.
+ * person is also on a job they do not see. `since` is the first application the recruiter sees.
  */
-export type ReachedPerson = { jobs: JobResource[]; elsewhere: boolean };
+export type ReachedPerson = { jobs: JobResource[]; elsewhere: boolean; since: Date };
 
 /** Each person on a job the caller sees, by person id; null for anyone a group does not narrow. */
 export type PeopleInReach = (ctx: WorkspaceContext) => Promise<Map<string, ReachedPerson> | null>;

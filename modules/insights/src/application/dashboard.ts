@@ -22,7 +22,7 @@ export type HiresReading = {
   /** The pilot pass line: the baseline cut by the workspace's `pilotPassLinePercent`, a reference like its baseline. */
   passLine: MetricValue;
   /** The figures count only the jobs of the reader's groups (a recruiter in one, ADR-029 point 11): the page says so. */
-  groupJobsOnly: boolean;
+  groupJobsOnly?: true;
 };
 
 export type Dashboard = HiresReading & {
@@ -55,7 +55,7 @@ export function dashboardUseCases(
     const { pilotPassLinePercent } = await settings.getSettings(ctx);
     return {
       northStar,
-      groupJobsOnly: jobIds !== null,
+      ...(jobIds !== null && { groupJobsOnly: true as const }),
       passLine:
         northStar.baseline.value === null
           ? northStar.baseline

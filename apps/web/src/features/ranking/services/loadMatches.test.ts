@@ -9,14 +9,18 @@ const fake = vi.hoisted(() => ({
   items: vi.fn(),
   files: vi.fn((): unknown => ({})),
   jobs: vi.fn(),
+  /** A recruiter in a group carries `reach`. */
+  member: {} as { reach?: object },
+  sources: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({
   inActiveWorkspace: async (fn: (c: object) => Promise<unknown>) => ({
-    value: await fn({ workspaceId: 'w1', tx: {} }),
+    value: await fn({ workspaceId: 'w1', tx: {}, ...fake.member }),
   }),
 }));
 vi.mock('@/server/matching', () => ({ getMatchRuns: () => ({ getMatch: fake.match }) }));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: fake.jobs }) }));
+vi.mock('@/server/evidence', () => ({ getEvidence: () => ({ describeSources: fake.sources }) }));
 vi.mock('@/server/files', () => ({ getFiles: fake.files }));
 vi.mock('@credalent/evidence/composition', () => ({ readJobEvidenceAsSystem: fake.items }));
 
@@ -40,6 +44,7 @@ const result = (candidateId: string, more: object = {}) => ({
 });
 const item = (candidateId: string, source: object) => ({
   id: `i-${candidateId}`,
+  sourceId: `s-${candidateId}`,
   excerpt: 'Wrote the release test plan.',
   excerptSpan: null,
   source: { kind: 'document', label: 'Test plan', url: null, blobFileId: null, capturedAt: new Date(), ...source },
@@ -87,6 +92,25 @@ describe('loadMatches', () => {
     expect(data.rows[2]?.score).toBeNull();
     expect(data.leftOut).toEqual([{ reason: 'archived', people: [{ personId: 'a1', name: 'Youssef Aziz' }] }]);
     expect(data.open).toBe(true);
+  });
+
+  // SAFETY: mutation check: the `shown` filter dropped from loadMatches -> this test failed (Hala's source was cited)
+  it('cites no source a recruiter in a group is not shown, and asks for nobody else', async () => {
+    await load();
+    expect(fake.sources).not.toHaveBeenCalled();
+    fake.member.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    fake.sources.mockResolvedValue([{ id: 's-p2' }]);
+    try {
+      const data = await load();
+      expect(data.rows.map((r) => [r.name, r.cited?.href ?? null])).toEqual([
+        ['Hala Saleh', null],
+        ['Noura Al Ketbi', '/api/files/f2/link'],
+        ['Lukas Schmidt', null],
+      ]);
+      expect(data.rows[0]?.score).toEqual({ backed: 66, upTo: 81 });
+    } finally {
+      delete fake.member.reach;
+    }
   });
 
   it('offers no file link with no storage, and nothing on a closed job', async () => {

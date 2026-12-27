@@ -580,10 +580,6 @@ export const applicationPeople = (tx: Tx, workspaceId: string, jobId: string) =>
     .from(application)
     .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
 
-/**
- * Every application of each person who is on one of `jobIds`, as (person, job) pairs: the caller's own jobs and any
- * other. For `createPeopleInReach`, which runs it as the workspace.
- */
 /** The ids of the files on the arrivals of the applications to these jobs (ADR-029 point 11); not authorised itself. */
 export const filesOnJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]): Promise<string[]> => {
   if (jobIds.length === 0) return [];
@@ -601,9 +597,13 @@ export const filesOnJobs = async (tx: Tx, workspaceId: string, jobIds: readonly 
   return [...new Set(rows.flatMap((r) => r.fileIds))];
 };
 
+/**
+ * Every application of each person who is on one of `jobIds`, as (person, job) pairs: the caller's own jobs and any
+ * other. For `createPeopleInReach`, which runs it as the workspace.
+ */
 export const applicationsOfPeopleOn = (tx: Tx, workspaceId: string, jobIds: readonly string[]) =>
   tx
-    .select({ personId: application.personId, jobId: application.jobId })
+    .select({ personId: application.personId, jobId: application.jobId, receivedAt: application.receivedAt })
     .from(application)
     .where(
       and(

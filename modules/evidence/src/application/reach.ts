@@ -70,8 +70,24 @@ export function candidateAccess({ authorize, peopleInReach, storeFor }: ReachPor
     if (sourceId && (await otherJobSources(ctx, [candidateId])).has(sourceId.toLowerCase())) throw new ForbiddenError();
   };
 
+  /**
+   * Whether a stored record read by its id is the caller's to see, for a read that answers null for no such record: a
+   * recruiter in a group gets the same null for a record they do not see, so the two are told apart by nobody, and a
+   * source with no read yet is no refusal. True for anyone else, whom `open` has authorised.
+   */
+  const sees = async (ctx: WorkspaceContext, action: Action, candidateId: string, sourceId?: string) => {
+    try {
+      await onRecord(ctx, action, candidateId, sourceId);
+      return true;
+    } catch (error) {
+      if (error instanceof ForbiddenError) return false;
+      throw error;
+    }
+  };
+
   return {
     otherJobSources,
+    sees,
     /** Before a record is read by its id: everyone but a recruiter in a group, whom `onRecord` checks on the record. */
     open: async (ctx: WorkspaceContext, action: Action) => {
       if (!ctx.reach) await authorize(ctx, action);

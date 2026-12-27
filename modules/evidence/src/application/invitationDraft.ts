@@ -6,7 +6,7 @@ import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { isCandidatesWord, type SourceKind } from '../domain/evidence.ts';
 import { legacyScanCredit } from '../domain/mapping.ts';
-import type { CandidateJob, EvidenceItemView, EvidenceStore } from './evidence.ts';
+import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
 import { candidateAccess, type PeopleInReach } from './reach.ts';
 import { PULL_REQUEST_CHECK_METHOD } from './repositoryRead.ts';
 
@@ -25,8 +25,8 @@ export type InvitationDraftPorts = {
   storeFor(tx: Tx): Pick<EvidenceStore, 'list' | 'jobBound'>;
   peopleInReach?: PeopleInReach | undefined;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
-  /** The candidate's application for the job, for a recruiter in a group (ADR-029 point 11). */
-  candidateJob: CandidateJob;
+  /** The jobs a recruiter in a group sees; null for anyone else (ADR-029 point 11). */
+  jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Reads the identifiers to redact in `ctx.tx`, then returns the model call, which uses no transaction (AIV-P1-169). */
   draftWorks?: (
     ctx: WorkspaceContext,
@@ -80,7 +80,7 @@ const sourceOf = (item: EvidenceItemView): InvitationSource => ({
 export function invitationDraftUseCases({
   storeFor,
   authorize,
-  candidateJob,
+  jobsInReach,
   peopleInReach,
   draftWorks,
 }: InvitationDraftPorts) {
@@ -92,10 +92,13 @@ export function invitationDraftUseCases({
     ): Promise<InvitationDraft> {
       const { workspaceId, items, ask } = await inWorkspace(async (ctx) => {
         // No job is named to the policy: hiring owners and interviewers are refused, as for the invitation itself.
-        // SAFETY: a recruiter in a group drafts only for a candidate on a job they work on (ADR-029 point 11): the work
-        // of anyone else reaches neither them nor the model.
-        const job = ctx.reach ? await candidateJob(ctx, candidateId, jobId) : null;
-        await authorize(ctx, 'candidate.create', job ?? undefined);
+        // SAFETY: a recruiter in a group invites to a job they work on, and only a candidate they see on another of
+        // their jobs (ADR-029 point 11): someone invited has no application on this one yet. The work of anyone else
+        // reaches neither them nor the model.
+        const mine = await jobsInReach(ctx);
+        const job = mine?.find((j) => j.jobId === jobId.toLowerCase());
+        await authorize(ctx, 'candidate.create', job);
+        if (mine) await access.onCandidate(ctx, 'candidate.view', candidateId);
         const hidden = await access.otherJobSources(ctx, [candidateId]);
         const found = workToName(
           (await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId)).filter((i) => !hidden.has(i.sourceId)),

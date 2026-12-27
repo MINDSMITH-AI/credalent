@@ -477,8 +477,7 @@ export function cvParseUseCases(
       await access.open(ctx, 'candidate.view');
       const store = cvStoreFor(ctx.tx);
       const found = await store.find(ctx.workspaceId, sourceId);
-      await access.onRecord(ctx, 'candidate.view', found?.parse.candidateId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.parse.candidateId))) return null;
       const notes = await store.notes(ctx.workspaceId, sourceId);
       return {
         status: found.parse.status,

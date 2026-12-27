@@ -203,6 +203,23 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
   },
+  'evidence.draftRequestMessage': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.draftInvitation': {
+    test: 'group-evidence.test.ts',
+    title:
+      'inviting someone from one of her jobs to another drafts from their work; a person she does not see is refused',
+  },
+  'assessment.explainRanking': {
+    test: 'group-connector.test.ts',
+    title: 'what the model writes about a candidate is refused for a person or a job she does not see',
+  },
+  'assessment.suggestInterviewQuestions': {
+    test: 'group-connector.test.ts',
+    title: 'what the model writes about a candidate is refused for a person or a job she does not see',
+  },
   'evidence.countPendingReads': {
     test: 'group-evidence.test.ts',
     title: "One candidate, one record: what entered through the other job's request or interview is not on hers",
@@ -359,7 +376,8 @@ export const personReads = (module: string, source: string): string[] =>
     .filter(
       (m) =>
         module === 'candidates' ||
-        (NAMES_A_RECORD.test(m.parameters) && m.parameters.includes('ctx: WorkspaceContext')),
+        (NAMES_A_RECORD.test(m.parameters) &&
+          /\b(ctx: WorkspaceContext|inWorkspace: InWorkspace)\b/.test(m.parameters)),
     )
     .map((m) => `${module}.${m.name}`);
 

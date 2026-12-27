@@ -229,7 +229,6 @@ describe('Scenario: Metrics are per workspace', () => {
     expect(await workspaces.withWorkspace({ userId: ZAID }, w1, (ctx) => insights.getHires(ctx))).toEqual({
       northStar: d.northStar,
       passLine: d.passLine,
-      groupJobsOnly: false,
     });
     expect(d.northStar.actual).toEqual({ basis: 'not_yet_available', value: null });
     for (const key of ['candidates_interviewed_per_completed_hire', 'hiring_manager_hours_per_hire'])

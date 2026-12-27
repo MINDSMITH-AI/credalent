@@ -3,6 +3,7 @@ import type { WorkspaceContext } from '@credalent/workspaces';
 import { credentialSchema } from '../domain/credentials.ts';
 import { EvidenceError } from '../domain/evidence.ts';
 import type { Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
 export type CredentialStore = {
@@ -27,7 +28,7 @@ export type CredentialStore = {
 
 export type CredentialPorts = Pick<
   Ports,
-  'storeFor' | 'authorize' | 'candidateJob' | 'audit' | 'publishMappingRequested' | 'now'
+  'storeFor' | 'authorize' | 'candidateJob' | 'peopleInReach' | 'audit' | 'publishMappingRequested' | 'now'
 > & { credentialStoreFor(tx: Tx): CredentialStore };
 
 export function credentialUseCases(p: CredentialPorts) {
@@ -53,6 +54,9 @@ export function credentialUseCases(p: CredentialPorts) {
       const { confirmed, supportsItemId, ...facts } = parsed.data;
       const evidence = p.storeFor(ctx.tx);
       const [source] = await evidence.describe(ctx.workspaceId, [sourceId]);
+      // SAFETY: what answered another job's request is not this recruiter's to record on (ADR-029 point 11).
+      if ((await candidateAccess(p).otherJobSources(ctx, [candidateId])).has(sourceId.toLowerCase()))
+        throw new EvidenceError('not_found');
       if (source?.candidateId !== candidateId || (source.kind !== 'assessment' && source.kind !== 'certification'))
         throw new EvidenceError('not_found');
       // SAFETY: only an issuer confirms a certificate; a test result has no verification page to check.

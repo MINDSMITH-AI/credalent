@@ -54,6 +54,7 @@ let nearest: string[] = [];
 
 /** Gulf Talent Partners, an agency: Layla in "Falcon Pay desk", Rana in no group, Omar the admin. */
 let gulf: string;
+let falcon: string;
 let f1: string;
 let d1: string;
 /** Tarek applied to both clients' jobs, Sami to Falcon Pay's only, Mariam to Dune Logistics' only. */
@@ -312,10 +313,6 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   listOriginGroups: (ctx) => evidence.listOriginGroups(ctx, candidateId),
   listDuplicateFlags: (ctx) => evidence.listDuplicateFlags(ctx, candidateId),
   listCandidateCvs: (ctx) => evidence.listCandidateCvs(ctx, candidateId),
-  getCvParse: (ctx) => evidence.getCvParse(ctx, of.cvSourceId),
-  getDocumentRead: (ctx) => evidence.getDocumentRead(ctx, of.documentSourceId),
-  getLinkRead: (ctx) => evidence.getLinkRead(ctx, of.linkSourceId),
-  getRepositoryRead: (ctx) => evidence.getRepositoryRead(ctx, of.repositorySourceId),
   listRepositorySkillGrades: (ctx) => evidence.listRepositorySkillGrades(ctx, candidateId, user(600)),
   listEvidenceForCandidate: (ctx) => evidence.listEvidenceForCandidate(ctx, candidateId, jobId),
   listComparisons: (ctx) => evidence.listComparisons(ctx, candidateId, jobId),
@@ -323,6 +320,17 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   getQuestionAnswers: (ctx) => evidence.getQuestionAnswers(ctx, candidateId, jobId),
   getOpenRequest: (ctx) => evidence.getOpenRequest(ctx, candidateId, jobId),
 });
+
+/** The reads of a source by its id, which answer null for no such read: whether each found one, as this member. */
+const readsById = (userId: string, of: Held) =>
+  as(userId, async (ctx) =>
+    [
+      await evidence.getCvParse(ctx, of.cvSourceId),
+      await evidence.getDocumentRead(ctx, of.documentSourceId),
+      await evidence.getLinkRead(ctx, of.linkSourceId),
+      await evidence.getRepositoryRead(ctx, of.repositorySourceId),
+    ].map((read) => read !== null),
+  );
 
 /** What changes an evidence request by its id, and what reads it. Asked as Layla. */
 const requestWrites = (requestId: string): Record<string, Try> => ({
@@ -439,7 +447,7 @@ beforeAll(async () => {
   await addMember(LAYLA, 'recruiter');
   await addMember(RANA, 'recruiter');
   await as(OMAR, (ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
-  const falcon = (await as(OMAR, (ctx) => workspaces.addClient(ctx, 'Falcon Pay'))).id;
+  falcon = (await as(OMAR, (ctx) => workspaces.addClient(ctx, 'Falcon Pay'))).id;
   const dune = (await as(OMAR, (ctx) => workspaces.addClient(ctx, 'Dune Logistics'))).id;
   const job = (title: string, clientId: string) =>
     as(OMAR, (ctx) =>
@@ -543,6 +551,10 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       repositorySourceId: UNKNOWN,
     };
     expect(await answers(LAYLA, byId(nobody, UNKNOWN, d1))).toEqual(all403(hers));
+    // A read of one source answers null for a hidden one as for none, so a source never read refuses nobody's page.
+    expect(await readsById(LAYLA, ofMariam)).toEqual([false, false, false, false]);
+    expect(await readsById(LAYLA, nobody)).toEqual([false, false, false, false]);
+    expect(await readsById(RANA, ofMariam)).toEqual([true, true, true, true]);
     expect(
       await answers(LAYLA, {
         hiddenFlag: (ctx) => evidence.resolveDuplicateFlag(ctx, hiddenFlagId, 'same_template'),
@@ -571,13 +583,13 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       requestRepositoryRefresh: 'done',
       createDraftRequests: 'done',
       listCandidateCvs: 'done',
-      getCvParse: 'done',
       sendRequest: 'evidence:nothing_to_request',
       saveRequestMessage: 'done',
       saveRequestFacts: 'done',
       closeRequest: 'done',
       getRequest: 'done',
     });
+    expect(await readsById(LAYLA, ofSami)).toEqual([true, true, true, true]);
     await as(LAYLA, async (ctx) => {
       expect((await evidence.listEvidenceForCandidate(ctx, sami, f1)).map((i) => i.id)).toContain(ofSami.itemId);
       expect(await evidence.listCandidateCvs(ctx, sami)).toHaveLength(1);
@@ -678,8 +690,10 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       hits: [tareksItemId],
       pending: 1,
     });
-    expect(await refusal(as(LAYLA, (ctx) => evidence.getLinkRead(ctx, tareksDune.linkSourceId)))).toBe('403');
-    expect(await refusal(as(LAYLA, (ctx) => evidence.getLinkRead(ctx, tareksOwnLinkSourceId)))).toBe('done');
+    await as(LAYLA, async (ctx) => {
+      expect(await evidence.getLinkRead(ctx, tareksDune.linkSourceId)).toBeNull();
+      expect(await evidence.getLinkRead(ctx, tareksOwnLinkSourceId)).not.toBeNull();
+    });
     // Nothing changes for a recruiter in no group.
     expect(await read(RANA)).toEqual({
       shared: true,
@@ -813,6 +827,48 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
 
   // SAFETY: mutation check: the last `authorize(ctx, action, job)` removed from `onRecord` and from `requestAccess`
   // (a job in reach is enough) -> this test failed (Layla wrote on the job she only looks at)
+  // SAFETY: mutation check: the answers' links left out of jobBoundSources -> this test failed (the link Tarek sent
+  // for her job too stayed hidden from her)
+  it('a link he sent for both jobs is hers too', async () => {
+    const hers = () => as(LAYLA, async (ctx) => (await evidence.listWorkLinks(ctx, tarek, f1)).map((l) => l.sourceId));
+    expect(await hers()).not.toContain(tareksDune.linkSourceId);
+    const requestId = crypto.randomUUID();
+    await admin.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by, status,
+        sent_at, created_at)
+      values (${requestId}, ${gulf}, ${tarek}, ${f1}, ${LAYLA}, 'answered', ${NOW.toISOString()}, ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into evidence.request_item (workspace_id, request_id, competency_id, kind, claim)
+      values (${gulf}, ${requestId}, ${COMPETENCY}, 'ask', 'Show the retrieval work.')`);
+    await admin.execute(sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, link,
+        interview, updated_at)
+      select ${gulf}, ${requestId}, ${COMPETENCY}, url, false, ${NOW.toISOString()} from evidence.link_read
+        where source_id = ${tareksDune.linkSourceId}`);
+    expect(await hers()).toContain(tareksDune.linkSourceId);
+    await admin.execute(sql`delete from evidence.request where id = ${requestId}`);
+  });
+
+  // SAFETY: mutation check: `onCandidate` dropped from draftInvitation -> this test failed (Mariam Saleh's work was
+  // drafted from for Layla)
+  it('inviting someone from one of her jobs to another drafts from their work; a person she does not see is refused', async () => {
+    const f2 = (
+      await as(OMAR, (ctx) =>
+        jobs.createJob(ctx, {
+          title: 'Falcon analyst',
+          jobType: 'ai_llm_engineering',
+          description: 'Falcon analyst, a synthetic job.',
+          synthetic: true,
+          clientId: falcon,
+        }),
+      )
+    ).id;
+    const draft = (candidateId: string, jobId: string) =>
+      refusal(evidence.draftInvitation((work) => as(LAYLA, work), { candidateId, jobId }));
+    // Sami is on Falcon Pay's first job only: no application on the one he is invited to.
+    expect(await draft(sami, f2)).toBe('done');
+    expect(await draft(mariam, f2)).toBe('403');
+    expect(await draft(sami, d1)).toBe('403');
+    expect(await draft(UNKNOWN, f2)).toBe('403');
+  });
+
   it('"Can look": she reads the job\'s evidence, requests and files, and changes nothing', async () => {
     await look('look');
     try {

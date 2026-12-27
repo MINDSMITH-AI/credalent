@@ -640,11 +640,13 @@ export const createPeopleInReach =
       applicationsOfPeopleOn(ctx.tx, ctx.workspaceId, [...mine.keys()]),
     );
     const found = new Map<string, ReachedPerson>();
-    for (const { personId, jobId } of rows) {
-      const person = found.get(personId) ?? { jobs: [], elsewhere: false };
+    for (const { personId, jobId, receivedAt } of rows) {
+      const person = found.get(personId) ?? { jobs: [], elsewhere: false, since: new Date(8.64e15) };
       const job = mine.get(jobId);
-      if (job) person.jobs.push(job);
-      else person.elsewhere = true;
+      if (job) {
+        person.jobs.push(job);
+        if (receivedAt < person.since) person.since = receivedAt;
+      } else person.elsewhere = true;
       found.set(personId, person);
     }
     return found;

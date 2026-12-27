@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { ForbiddenError, type InWorkspace } from '@credalent/workspaces';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DUNE_CLAIM, startGroupWeb, type GroupWeb } from './groupWebFixture.ts';
@@ -75,6 +76,8 @@ const call = (userId: string, tool: string, args: object) => {
   const grant = { grantId: crypto.randomUUID(), workspaceChosen: true, workspaceId: g.gulf, scope: 'write' };
   return found.call({ userId, ...grant, client: 'Claude' }, args);
 };
+/** A step of a use case that opens its own transactions, as Layla. */
+const step: InWorkspace = (work) => g.as(g.layla, work);
 const textOf = (result: ToolResult) => result.content[0]?.text ?? '';
 /** A write tool's preview: its confirmation id. */
 async function prepare(userId: string, tool: string, args: object) {
@@ -335,6 +338,36 @@ describe("Feature: The ChatGPT and Claude tools follow a recruiter's group (AIV-
     const preview = await call(g.layla, 'add_cvs_from_chat', INPUTS['add_cvs_from_chat']?.(falcon) ?? {});
     expect(preview.isError, textOf(preview)).toBeFalsy();
     expect(textOf(preview)).toContain('Add 1 CV (1 PDF) to Falcon engineer?');
+  });
+
+  // The web app's own profile page, with the sources recorded with no read of their own, as the demo's seed does.
+  // SAFETY: mutation check: `sees` in getCvParse replaced by a refusal of a missing read -> this test failed (her own
+  // job's profile was the 403 page)
+  it('the profile page opens for a person on her job, with nothing of the other job, and not for one who is not', async () => {
+    const { loadProfile } = await import(webFile('evidence-profile/services/loadProfile.ts'));
+    const profile = await loadProfile(g.tarek, g.f1);
+    expect(typeof profile).toBe('object');
+    expect(JSON.stringify(profile)).toContain('Tarek Mansour');
+    // His CV is one record both groups share, so its line is hers to read; nothing else of the other job is there: not
+    // the job, its id, its client, its score or its competencies.
+    const said = JSON.stringify(profile).replaceAll(DUNE_CLAIM, '');
+    expect(said).not.toMatch(HIDDEN);
+    expect(said).not.toContain(g.d1);
+    expect(await loadProfile(g.mariam, g.f1)).toBe('notFound');
+    expect(await loadProfile(g.tarek, g.d1)).toBe('notFound');
+  });
+
+  it('what the model writes about a candidate is refused for a person or a job she does not see', async () => {
+    for (const [candidateId, jobId] of [
+      [g.mariam, g.d1],
+      [g.mariam, g.f1],
+      [g.tarek, g.d1],
+    ] as const) {
+      await expect(g.assessment.explainRanking(step, candidateId, jobId)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(g.assessment.suggestInterviewQuestions(step, candidateId, jobId)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+    }
   });
 
   it('get_cv_upload_link gives her a link for her own job', async () => {

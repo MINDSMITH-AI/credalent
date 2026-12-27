@@ -494,8 +494,7 @@ export function repositoryReadUseCases(ports: RepositoryPorts & Pick<Ports, 'peo
     async getRepositoryRead(ctx: WorkspaceContext, sourceId: string): Promise<RepositoryReadView | null> {
       await access.open(ctx, 'candidate.view');
       const found = await readStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      await access.onRecord(ctx, 'candidate.view', found?.read.candidateId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.read.candidateId))) return null;
       const proofs = await readStoreFor(ctx.tx).proofs(ctx.workspaceId, [found.read.candidateId]);
       const { githubLogin: _githubLogin, emails: _emails, url: _url, ...read } = found.read;
       const authorship = authorshipOf(found.read);

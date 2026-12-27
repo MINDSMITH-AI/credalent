@@ -124,6 +124,8 @@ export type PeoplePage = {
   limit: number;
   archived?: boolean;
   ids?: readonly string[];
+  /** Set by the use case: the page follows the order of `ids`, not the people's own (a recruiter in a group). */
+  inOrder?: boolean;
 };
 /**
  * A person as the all-people list shows them: no contact details. Archived: when, by which member and why (the reason is
@@ -323,7 +325,14 @@ export function peopleUseCases({
       // shortcut: every such person's id goes into the query; page them in SQL past a few thousand.
       const mine = await reached(ctx);
       await authorize(ctx, 'candidate.view', mine ? JOBS_IN_REACH : undefined);
-      const ids = mine ? (page.ids?.filter((id) => mine.has(id.toLowerCase())) ?? [...mine.keys()]) : page.ids;
+      // Newest first by the first application they see, as the row's date says, never by when the workspace first held
+      // the person: the order would tell them the person was known.
+      const since = (id: string) => mine?.get(id.toLowerCase())?.since.getTime() ?? 0;
+      const ids = mine
+        ? (page.ids?.filter((id) => mine.has(id.toLowerCase())) ?? [...mine.keys()]).toSorted(
+            (a, b) => since(b) - since(a) || b.localeCompare(a),
+          )
+        : page.ids;
       const limit = Math.min(Math.max(Math.trunc(page.limit), 1), PEOPLE_PAGE_MAX);
       return storeFor(ctx.tx).searchPeople(ctx.workspaceId, {
         query: page.query.trim(),
@@ -331,6 +340,7 @@ export function peopleUseCases({
         limit,
         archived: page.archived === true,
         ...(ids && { ids }),
+        ...(mine && { inOrder: true }),
       });
     },
 

@@ -30,18 +30,18 @@ const callFrom = (source: string, open: number): string => {
 };
 
 /**
- * The actions of `actions` a source authorises with no job: a `workspaceAction('<action>', …)` whose options have no
- * `resource`, and an `authorize(ctx, '<action>')` with no third argument.
+ * The actions of `actions` a source authorises with no job: a `workspaceAction`, `mcpTool` or `mcpWriteTool` whose
+ * options have no `resource`, and an `authorize(ctx, '<action>')` with no third argument.
  */
 // shortcut: text, not types: an action passed as a variable, or a `resource` that is only a word in a comment inside
 // the call, is not seen. Parse the call if either ever hides one.
 export const unnamedJobs = (source: string, actions: readonly string[]): string[] =>
-  [...source.matchAll(/\b(workspaceAction|authorize)\(/g)].flatMap((match) => {
+  [...source.matchAll(/\b(workspaceAction|mcpTool|mcpWriteTool|authorize)\(/g)].flatMap((match) => {
     const kind = match[1] ?? '';
     const call = callFrom(source, match.index + kind.length);
     const action = /^\(\s*(?:\w+,\s*)?'([\w.]+)'/.exec(call)?.[1];
     if (!action || !actions.includes(action)) return [];
-    const names = kind === 'workspaceAction' ? /\bresource\b/.test(call) : /^\(\s*\w+,\s*'[\w.]+'\s*,\s*\S/.test(call);
+    const names = kind === 'authorize' ? /^\(\s*\w+,\s*'[\w.]+'\s*,\s*\S/.test(call) : /\bresource\b/.test(call);
     return names ? [] : [action];
   });
 

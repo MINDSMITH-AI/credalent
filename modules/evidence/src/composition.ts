@@ -391,6 +391,7 @@ export function createEvidence(
     }),
     ...invitationDraftUseCases({
       ...ports,
+      jobsInReach,
       ...(drafting && {
         draftWorks: async (ctx, { candidateId, jobId }) => {
           const { identifiers } = await candidateOf(drafting.readPerson, ctx.tx, ctx.workspaceId, candidateId);

@@ -621,7 +621,8 @@ export function evidenceUseCases({
         // (ADR-029 point 11); an item of anyone else, or no such item, is refused alike.
         const [item] = await storeFor(ctx.tx).list(ctx.workspaceId, { itemId }, null);
         const job = item && (await candidateJob(ctx, item.candidateId, link.jobId));
-        await authorize(ctx, 'candidate.create', job ?? undefined);
+        const hidden = item && (await access.otherJobSources(ctx, [item.candidateId])).has(item.sourceId);
+        await authorize(ctx, 'candidate.create', (!hidden && job) || undefined);
       }
       checkLink(link);
       const note = reason.trim();
@@ -789,8 +790,8 @@ export function evidenceUseCases({
       });
       // SAFETY: a recruiter in a group reads a flag only between two applicants they work on (ADR-029 point 11); a
       // flag naming anyone else, or no such flag, is refused alike, and the throw undoes the write above.
-      await access.onRecord(ctx, 'candidate.create', before?.candidateId);
-      await access.onRecord(ctx, 'candidate.create', before?.otherCandidateId);
+      await access.onRecord(ctx, 'candidate.create', before?.candidateId, before?.sourceId);
+      await access.onRecord(ctx, 'candidate.create', before?.otherCandidateId, before?.otherSourceId);
       if (!before) throw new EvidenceError('flag_not_found');
       await audit(ctx, {
         action: 'evidence.flag_resolved',
