@@ -49,7 +49,7 @@ describe('operator-invitation template', () => {
         ...footer('You are receiving this because someone on the Credalent team invited this email address.'),
       ].join('\n'),
     );
-    expect(html).toContain(`href="${link.replace('&', '&amp;')}"`);
+    expect(html).toContain(`href="${link.replaceAll('&', '&amp;')}"`);
   });
 
   it('Scenario: Access ends by itself: an invitation with a last day says when access stops', async () => {
