@@ -67,7 +67,7 @@ export type StripeSubscription = {
 
 /** What a Stripe subscription means here; null for a state that says nothing yet (a first payment not finished). */
 export function planFromStripe(
-  stripe: StripeSubscription,
+  stripe: Pick<StripeSubscription, 'status' | 'ending' | 'periodStart' | 'periodEnd' | 'endedAt'>,
 ): { status: Exclude<SubscriptionStatus, 'pending'>; currentPeriodEnd: Date } | null {
   switch (stripe.status) {
     case 'active':

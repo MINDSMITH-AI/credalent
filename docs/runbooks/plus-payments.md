@@ -40,7 +40,7 @@ Then check: the audit log at `/ops/audit` has "A candidate’s Plus changed afte
 
 ## Cancelling and deleting
 
-A candidate cancels or resumes at `/candidates/plus` ("Manage plan" on My applications); a cancelled Plus runs to the end of the paid month. Deleting the account ends Plus at once, without a refund, closes a payment page left open, and deletes nothing if Stripe cannot be reached. **Never remove the Stripe keys while people pay:** without them nothing can be cancelled, and a candidate who pays, or who once opened the payment page and did not finish, cannot delete their account until the keys are back. Cancel the subscriptions in Stripe first.
+A candidate cancels or resumes at `/candidates/plus` ("Manage plan" on My applications); a cancelled Plus runs to the end of the paid month. Deleting the account ends Plus at once, without a refund, deletes the customer at Stripe (their email and card; Stripe may keep the payment records the law requires of it), closes a payment page left open, and deletes nothing if Stripe cannot be reached. **Never remove the Stripe keys while people pay:** without them nothing can be cancelled, and a candidate who has ever paid, or who once opened the payment page and did not finish, cannot delete their account until the keys are back. Cancel the subscriptions in Stripe first.
 
 ## Locally
 
@@ -57,3 +57,4 @@ stripe listen --forward-to localhost:3000/api/webhooks/stripe
 
 - **"Confirming your payment" never ends:** Stripe, Developers > Webhooks shows the deliveries. 400 is a wrong signing secret; 500 is in our logs under `area: stripe-webhook`; 503 is a missing key. Fix it and Stripe's next retry (for up to three days), or **Resend**, starts Plus.
 - **The log line "paid subscription matches no account":** someone is paying for a Plus no account here holds. Find the subscription in Stripe by the event's time and make sure no other environment uses that Stripe account; then refund it and cancel it. The event is not stored, so once the row is put right **Resend** applies it.
+- **The log line "payment for an ended subscription":** an invoice was paid for a Plus that is over. It carries Stripe's event id and subscription id: open the subscription in Stripe. If the payment came after the subscription ended, or the candidate got nothing for it, refund it. If it came before (a last payment whose event was late, or an account deleted just after paying), nothing is owed.

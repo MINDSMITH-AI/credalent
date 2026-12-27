@@ -1,10 +1,13 @@
 'use server';
 
 import type { CheckoutStart } from '@credalent/billing';
+import { isSignedUp } from '@credalent/candidate-accounts';
 import { log } from '@credalent/observability';
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
+import { signUpHref } from '@/features/candidate-account/domain/signup.ts';
 import { signInHref } from '@/features/candidate-sign-in/domain/candidateSignIn.ts';
+import { getCandidateAccounts } from '@/server/candidateAccounts';
 import { getCandidateSessionUserId } from '@/server/candidateAuth';
 import { candidateSite } from '@/server/flags';
 import { getPlusPayments } from '@/server/plusPayments';
@@ -21,6 +24,10 @@ export const startPlusCheckout = sessionEntry(
     candidateSite();
     const userId = await getCandidateSessionUserId();
     if (!userId) redirect(signInHref(PLUS_CHECKOUT) as Route);
+    // SAFETY: the page's own check, made again: a session outlives an account deleted on another device.
+    const accounts = getCandidateAccounts();
+    if (!isSignedUp(await accounts.withAccount(userId, (ctx) => accounts.getMyAccount(ctx))))
+      redirect(signUpHref(PLUS_CHECKOUT) as Route);
     try {
       return (await getPlusPayments()?.startCheckout(userId)) ?? 'failed';
     } catch (error) {

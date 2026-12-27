@@ -56,6 +56,16 @@ describe('Delete my account and data (AIV-P3-014)', () => {
     expect(field.getAttribute('aria-describedby')).toBe(dialog.getByRole('alert').id);
   });
 
+  it('a deletion that did not finish says so, and can be tried again (AIV-P4-029)', () => {
+    show('failed');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete my account and data' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('alert').textContent).toBe(
+      'Your account could not be fully deleted yet. Try again to finish it.',
+    );
+    expect(dialog.getByRole('button', { name: 'Delete my account and data' })).toHaveProperty('disabled', false);
+  });
+
   it('Escape closes the dialog and returns focus to the button that opened it', async () => {
     show();
     const open = screen.getByRole('button', { name: 'Delete my account and data' });

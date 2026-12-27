@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { checkoutStep } from './checkout.ts';
 
 const until = new Date('2027-01-18T00:00:00.000Z');
-const none: PlusPlan = { plus: false, status: null, until: null, paid: false, pageOpen: false };
-const pending: PlusPlan = { plus: false, status: 'pending', until, paid: false, pageOpen: true };
-const member: PlusPlan = { plus: true, status: 'active', until, paid: true, pageOpen: false };
+const none: PlusPlan = { plus: false, status: null, until: null, paid: false, atStripe: false };
+const pending: PlusPlan = { plus: false, status: 'pending', until, paid: false, atStripe: true };
+const member: PlusPlan = { plus: true, status: 'active', until, paid: true, atStripe: true };
 
 describe('checkoutStep (AIV-P4-004)', () => {
   it.each([

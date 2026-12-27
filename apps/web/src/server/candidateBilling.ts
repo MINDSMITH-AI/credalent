@@ -45,12 +45,11 @@ export const plusPrice = (): string => formatMoney(PLUS_PRICE, defaultLocale);
 
 /**
  * Before the account is deleted (AIV-P4-006): stops everything that could charge it, or throws, and then nothing is
- * deleted. SAFETY: with Stripe's keys gone it cannot be stopped, so an account Stripe may still charge is not deleted.
+ * deleted, and removes the account's customer at Stripe. SAFETY: with Stripe's keys gone neither can be done, so an
+ * account Stripe still holds something of is not deleted.
  */
 export async function closeMyPlus(userId: string): Promise<void> {
   const stripe = getPlusPayments();
   if (stripe) return stripe.close(userId);
-  const { status, paid, pageOpen } = await getPlusPlan(userId);
-  if (pageOpen || (paid && (status === 'active' || status === 'past_due')))
-    throw new Error('Plus cannot be stopped: Stripe is not set up');
+  if ((await getPlusPlan(userId)).atStripe) throw new Error('Plus cannot be stopped: Stripe is not set up');
 }

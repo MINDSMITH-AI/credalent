@@ -44,6 +44,11 @@ let hold: () => Promise<void>;
 let requests: string[];
 /** Stripe answers, but does not do it. */
 let ignores: boolean;
+/** Stripe can be read, and refuses to void an invoice or delete a customer. */
+let refuses: boolean;
+/** The invoice of a failed renewal, which its own page can still take a payment for. */
+let openInvoice: boolean;
+let customers: Set<string>;
 function update(id: string, over: Partial<StripeSubscription>): StripeSubscription {
   const found = subs.get(id);
   if (!found) throw new Error('no such subscription');
@@ -90,8 +95,19 @@ const gateway: PaymentGateway = {
   },
   async end(id) {
     await hold();
-    requests.push('end now');
-    return update(id, { status: 'canceled', endedAt: now });
+    const already = subs.get(id)?.status === 'canceled';
+    if (!already) requests.push('end now');
+    const ended = already ? update(id, {}) : update(id, { status: 'canceled', endedAt: now });
+    if (openInvoice) {
+      if (refuses) throw new Error('Stripe is away');
+      requests.push('void the invoice');
+      openInvoice = false;
+    }
+    return ended;
+  },
+  async deleteCustomer(id) {
+    if (refuses) throw new Error('Stripe is away');
+    if (customers.delete(id)) requests.push(`delete ${id}`);
   },
   unpaidInvoice: async () => invoice,
   // Unsigned: the test's body is the event itself.
@@ -127,6 +143,7 @@ function payOnPage(id = SUB) {
   const [checkoutId, page] = [...pages].at(-1) ?? [];
   if (!checkoutId || !page) throw new Error('no page is open');
   page.status = 'complete';
+  customers.add('cus_1');
   subs.set(id, {
     id,
     customerId: 'cus_1',
@@ -163,7 +180,10 @@ const grantPlus = () =>
     fields: { accountId: sara, endsOn: '2027-02-28', reason: 'University partnership: graduate cohort, 2026' },
   });
 /** Stripe could not charge for the next month, and has already moved the period on to it. */
-const renewalFails = () => change({ status: 'past_due', periodStart: RENEWS, periodEnd: NEXT });
+const renewalFails = () => {
+  openInvoice = true;
+  return change({ status: 'past_due', periodStart: RENEWS, periodEnd: NEXT });
+};
 
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
@@ -208,6 +228,9 @@ beforeEach(() => {
   subs = new Map();
   requests = [];
   ignores = false;
+  refuses = false;
+  openInvoice = false;
+  customers = new Set();
   hold = async () => {};
   invoice = { url: 'https://pay.example/invoice' };
 });
@@ -227,7 +250,7 @@ describe('Pay for Plus through Stripe (AIV-P4-004)', () => {
       status: 'active',
       until: RENEWS,
       paid: true,
-      pageOpen: false,
+      atStripe: true,
     });
     expect(await row()).toMatchObject({
       stripe_customer_id: 'cus_1',
@@ -418,7 +441,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
       status: 'past_due',
       until: RENEWS,
       paid: true,
-      pageOpen: false,
+      atStripe: true,
     });
     expect((await written()).emails).toBe(1);
     // Paid with another card: Plus again, to the end of that month.
@@ -448,7 +471,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
       status: 'cancel_at_period_end',
       until: new Date('2027-03-01T00:00:00.000Z'),
       paid: false,
-      pageOpen: false,
+      atStripe: true,
     });
   });
 
@@ -494,7 +517,7 @@ describe('Stripe webhooks (AIV-P4-005)', () => {
 
 describe('Cancel Plus (AIV-P4-006)', () => {
   const DEC_2 = new Date('2026-12-02T09:00:00.000Z');
-  const ENDING = { plus: true, status: 'cancel_at_period_end', until: RENEWS, paid: true, pageOpen: false };
+  const ENDING = { plus: true, status: 'cancel_at_period_end', until: RENEWS, paid: true, atStripe: true };
 
   it('Scenario: Cancel and keep Plus to the end of the month', async () => {
     await onPlus();
@@ -558,7 +581,7 @@ describe('Cancel Plus (AIV-P4-006)', () => {
     now = new Date('2026-12-19T09:00:00.000Z');
     await deliver('invoice.payment_failed');
     expect(await payments.cancel(sara)).toBe(true);
-    expect(requests).toEqual(['end now']);
+    expect(requests).toEqual(['end now', 'void the invoice']);
     // It stopped with the paid month, not on the day of the press; Stripe's event after it says nothing new.
     expect(await billing.plusPlan(sara)).toMatchObject({ plus: false, status: 'ended', until: RENEWS });
     const before = await written();
@@ -583,7 +606,7 @@ describe('Cancel Plus (AIV-P4-006)', () => {
     now = new Date('2026-12-18T01:00:00.000Z');
     renewalFails();
     await payments.cancel(sara);
-    expect(requests).toEqual(['end now']);
+    expect(requests).toEqual(['end now', 'void the invoice']);
     expect(await billing.plusPlan(sara)).toMatchObject({ plus: false, status: 'ended' });
   });
 
@@ -611,13 +634,165 @@ describe('Cancel Plus (AIV-P4-006)', () => {
   });
 });
 
+/** Stripe has used all its retries: it cancels the subscription and leaves the invoice open. */
+const givesUp = () => change({ status: 'canceled', endedAt: NEXT });
+
+describe('Close the gaps in Plus payments (AIV-P4-029)', () => {
+  // SAFETY: mutation check: removed the `gateway.end` call in applyStripeEvent -> this test and the next failed (the invoice stayed open)
+  it('Scenario: The unpaid invoice of an ended Plus can no longer be paid', async () => {
+    await onPlus();
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    givesUp();
+    const id = `evt_${randomUUID()}`;
+    expect(await deliver('customer.subscription.deleted', SUB, id)).toBe('applied');
+    expect((await row())?.['status']).toBe('ended');
+    expect(requests).toEqual(['void the invoice']);
+    const before = await written();
+    expect(await deliver('customer.subscription.deleted', SUB, id)).toBe('duplicate');
+    expect(await written()).toEqual(before);
+  });
+
+  it('Scenario: Stripe cannot void the invoice: nothing is stored, and the next delivery does both', async () => {
+    await onPlus();
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    givesUp();
+    const [before, id] = [await written(), `evt_${randomUUID()}`];
+    refuses = true;
+    await expect(deliver('customer.subscription.deleted', SUB, id)).rejects.toThrow('Stripe is away');
+    expect(await written()).toEqual(before);
+    expect((await row())?.['status']).toBe('past_due');
+    refuses = false;
+    expect(await deliver('customer.subscription.deleted', SUB, id)).toBe('applied');
+    expect((await row())?.['status']).toBe('ended');
+    expect(requests).toEqual(['void the invoice']);
+  });
+
+  it('Scenario: A payment for an ended Plus is raised for a person, and grants nothing', async () => {
+    await onPlus();
+    givesUp();
+    await deliver('customer.subscription.deleted');
+    const raised = { paidAfterEnd: { eventId: 'evt_late', subscriptionId: SUB } };
+    const id = `evt_${randomUUID()}`;
+    expect(await deliver('invoice.paid', SUB, id)).toEqual({ paidAfterEnd: { eventId: id, subscriptionId: SUB } });
+    expect(await plan()).toBe('free');
+    // Buying again has let go of the old subscription: its payment is still raised.
+    await payments.startCheckout(sara);
+    expect(await deliver('invoice.paid', SUB, 'evt_late')).toEqual(raised);
+    expect((await row())?.['status']).toBe('pending');
+  });
+
+  // SAFETY: mutation check: queued the email on every `invoice.payment_failed` too -> this test and the next failed (more than one)
+  it.each([
+    ['invoice.payment_failed', 'customer.subscription.updated'],
+    ['customer.subscription.updated', 'invoice.payment_failed'],
+  ])('Scenario Outline: One email for a failed renewal: %s before %s', async (first, second) => {
+    await onPlus();
+    renewalFails();
+    await deliver(first);
+    expect((await written()).emails).toBe(1);
+    await deliver(second);
+    for (let retry = 0; retry < 3; retry += 1) await deliver('invoice.payment_failed');
+    expect((await written()).emails).toBe(1);
+  });
+
+  it('Scenario: A later month that fails is a new failure', async () => {
+    await onPlus();
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    change({ status: 'active' });
+    await deliver('invoice.paid');
+    const JAN = change({ status: 'past_due', periodStart: NEXT, periodEnd: new Date('2027-02-18T00:00:00.000Z') });
+    await deliver('invoice.payment_failed');
+    expect((await written()).emails).toBe(2);
+    // And so is one while the month before it is still unpaid.
+    change({ periodStart: JAN.periodEnd, periodEnd: new Date('2027-03-18T00:00:00.000Z') });
+    await deliver('invoice.payment_failed');
+    expect((await written()).emails).toBe(3);
+  });
+
+  // SAFETY: mutation check: saved the cancelled subscription over the row instead of clearing the checkout -> this test failed (the complimentary Plus ended)
+  it('Scenario: A refunded checkout does not block a complimentary Plus from ending cleanly', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    await grantPlus();
+    const given = await billing.plusPlan(sara);
+    const before = await written();
+    change({ status: 'canceled', endedAt: START });
+    expect(await deliver('customer.subscription.deleted')).toBe('applied');
+    expect(await row()).toMatchObject({ checkout_id: null, checkout_session_id: null, stripe_subscription_id: null });
+    expect(await billing.plusPlan(sara)).toEqual({ ...given, atStripe: false });
+    expect(await written()).toEqual({ ...before, events: before.events + 1 });
+    now = new Date('2027-03-01T09:00:00.000Z');
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/2' });
+  });
+});
+
 describe('Deleting the account (AIV-P4-006)', () => {
   // SAFETY: mutation check: `close` ended it at the period end, as cancelling does -> this test and the third failed
   it('a paid Plus ends now, so not even a renewal already started is charged', async () => {
     await onPlus();
     await payments.close(sara);
-    expect(requests).toEqual(['end now']);
+    expect(requests).toEqual(['end now', 'delete cus_1']);
     expect((await row())?.['status']).toBe('ended');
+  });
+
+  // SAFETY: mutation check: removed the `deleteCustomer` call -> every case of this test and the next failed (the customer stayed)
+  it.each([
+    ['active', async () => {}],
+    ['cancel_at_period_end', async () => void (await payments.cancel(sara))],
+    [
+      'past_due',
+      async () => {
+        renewalFails();
+        await deliver('invoice.payment_failed');
+      },
+    ],
+    [
+      'ended',
+      async () => {
+        change({ status: 'canceled', endedAt: RENEWS });
+        await deliver('customer.subscription.deleted');
+      },
+    ],
+  ])('Scenario Outline: Deleting the account deletes the Stripe customer: %s (AIV-P4-029)', async (status, reach) => {
+    await onPlus();
+    await reach();
+    expect((await row())?.['status']).toBe(status);
+    await payments.close(sara);
+    expect(customers.size).toBe(0);
+    expect(subs.get(SUB)?.status).toBe('canceled');
+    expect(openInvoice).toBe(false);
+    expect(await row()).toMatchObject({ status: 'ended', stripe_customer_id: null });
+    expect((await billing.plusPlan(sara)).atStripe).toBe(false);
+  });
+
+  it('a customer left from an earlier Plus goes too, with a payment page open or a complimentary Plus on', async () => {
+    await onPlus();
+    change({ status: 'canceled', endedAt: START });
+    await deliver('customer.subscription.deleted');
+    await payments.startCheckout(sara);
+    await grantPlus();
+    await payments.close(sara);
+    expect(customers.size).toBe(0);
+    expect(await row()).toMatchObject({ status: 'cancel_at_period_end', stripe_customer_id: null });
+  });
+
+  // SAFETY: mutation check: swallowed the error of `deleteCustomer` -> this test failed (it resolved)
+  it('Scenario: Stripe fails while the account is being deleted: refused, and trying again finishes it (AIV-P4-029)', async () => {
+    await onPlus();
+    const [before, stored] = [await written(), await row()];
+    refuses = true;
+    await expect(payments.close(sara)).rejects.toThrow('Stripe is away');
+    expect(await written()).toEqual(before);
+    expect(await row()).toEqual(stored);
+    refuses = false;
+    // Deleted at Stripe by the first try, whose answer never came.
+    customers.clear();
+    await payments.close(sara);
+    await payments.close(sara);
+    expect(await row()).toMatchObject({ status: 'ended', stripe_customer_id: null });
   });
 
   // SAFETY: mutation check: `close` skipped the open payment page -> this test and the next failed
@@ -632,7 +807,7 @@ describe('Deleting the account (AIV-P4-006)', () => {
     await payments.startCheckout(sara);
     payOnPage();
     await payments.close(sara);
-    expect(requests).toEqual(['end now']);
+    expect(requests).toEqual(['end now', 'delete cus_1']);
     await deliver('checkout.session.completed');
     expect((await row())?.['status']).toBe('ended');
   });
@@ -679,6 +854,7 @@ describe('isolation of the new tables', () => {
         db: relayDb,
         schemas: ['billing'],
         queueFor: () => 'candidates',
+        batchSize: 1000,
         send: async (_queue, envelope) => void sent.push([envelope.type, envelope.payload]),
         now: () => new Date('2027-06-01T00:00:00.000Z'),
       })();

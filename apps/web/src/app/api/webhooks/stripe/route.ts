@@ -16,6 +16,16 @@ export const POST = publicEntry(
       const outcome = await payments.applyStripeEvent(await request.text(), signature);
       // Someone is paying for a Plus that no account here holds: a person has to look in Stripe.
       if (outcome === 'unmatched') log.error({ area: 'stripe-webhook' }, 'paid subscription matches no account');
+      // Paid for a Plus that is over: a person checks it in Stripe and refunds it if nothing was received for it.
+      if (typeof outcome === 'object')
+        log.error(
+          {
+            area: 'stripe-webhook',
+            'stripe.event_id': outcome.paidAfterEnd.eventId,
+            'stripe.subscription_id': outcome.paidAfterEnd.subscriptionId,
+          },
+          'payment for an ended subscription',
+        );
       return new Response(null, { status: 200 });
     } catch (error) {
       if (error instanceof InvalidSignature) return new Response(null, { status: 400 });

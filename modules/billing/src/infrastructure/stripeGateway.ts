@@ -139,17 +139,29 @@ export function stripeGateway({
     setEnding: async (subscriptionId, ending) =>
       toSubscription(await stripe.subscriptions.update(subscriptionId, { cancel_at_period_end: ending })),
     async end(subscriptionId) {
-      const expand = ['latest_invoice'];
-      const found = await stripe.subscriptions.retrieve(subscriptionId, { expand });
-      const ended = OVER.has(found.status) ? found : await stripe.subscriptions.cancel(subscriptionId, { expand });
-      const { latest_invoice: invoice } = ended;
-      // Cancelling stops Stripe collecting it, but its page would still take a payment for a Plus that is over.
-      if (invoice && typeof invoice !== 'string') {
-        if (invoice.status === 'open') await stripe.invoices.voidInvoice(invoice.id);
-        // A renewal in its first hour: never finalised, so never charged.
-        if (invoice.status === 'draft') await stripe.invoices.update(invoice.id, { auto_advance: false });
-      }
+      const found = await stripe.subscriptions.retrieve(subscriptionId);
+      const ended = OVER.has(found.status) ? found : await stripe.subscriptions.cancel(subscriptionId);
+      // Cancelling stops Stripe collecting them, but an open invoice's page would still take a payment.
+      const { data: open } = await stripe.invoices.list({ subscription: subscriptionId, status: 'open', limit: 100 });
+      for (const invoice of open) await stripe.invoices.voidInvoice(invoice.id);
+      // A renewal in its first hour: never finalised, so never charged.
+      const { data: drafts } = await stripe.invoices.list({
+        subscription: subscriptionId,
+        status: 'draft',
+        limit: 100,
+      });
+      for (const invoice of drafts)
+        if (invoice.auto_advance) await stripe.invoices.update(invoice.id, { auto_advance: false });
       return toSubscription(ended);
+    },
+    async deleteCustomer(customerId) {
+      try {
+        await stripe.customers.del(customerId);
+      } catch (error) {
+        // Deleted by an earlier try, or by hand.
+        if (!(error instanceof Stripe.errors.StripeInvalidRequestError && error.code === 'resource_missing'))
+          throw error;
+      }
     },
     async unpaidInvoice(subscriptionId) {
       // Without this Stripe charges the old card again next month: the card that pays becomes the subscription's.

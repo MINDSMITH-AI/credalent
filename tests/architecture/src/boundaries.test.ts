@@ -433,7 +433,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
 
   // AIV-P4-002: the candidate site and the operator console are the only places whose copy names Plus, with the email to a
   // candidate whose renewal failed and the privacy page's line on who takes the payment (AIV-P4-005), each by its key.
-  // SAFETY: mutation check: added "Plus" to a `ranking` message, and to another `emails` one, in en.json -> this test failed
+  // SAFETY: mutation check: added "Plus" to a `ranking` message, to another `emails` one, and in a new key under
+  // `emails.plusPaymentFailed` (AIV-P4-029), in en.json -> this test failed each time, naming the key
   it('no recruiter copy says "Plus"', () => {
     const {
       candidate: _site,
@@ -446,9 +447,13 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
           ? [key]
           : []
         : Object.entries(copy as object).flatMap(([name, inner]) => naming(inner, key ? `${key}.${name}` : name));
-    expect(naming(others, '').filter((key) => !key.startsWith('emails.plusPaymentFailed.'))).toEqual([
+    expect(naming(others, '')).toEqual([
       'legal.privacy.processors.body',
       'emails.layout.reasonPlus',
+      'emails.plusPaymentFailed.subject',
+      'emails.plusPaymentFailed.preheader',
+      'emails.plusPaymentFailed.heading',
+      'emails.plusPaymentFailed.body',
     ]);
   });
 
