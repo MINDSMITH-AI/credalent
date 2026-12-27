@@ -12,11 +12,18 @@ export function RoleRequestActions({ request, view }: { request: RoleRequestReco
   const who = { role: request.role, email: request.email };
   return (
     <div className="flex flex-col items-start gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" disabled={view.handling} aria-label={t('handleName', who)} onClick={view.onHandle}>
+      <div className="flex items-center gap-2">
+        <Button
+          size="compact"
+          variant="secondary"
+          disabled={view.handling}
+          aria-label={t('handleName', who)}
+          onClick={view.onHandle}
+        >
           {t('handle')}
         </Button>
         <ReasonedChange
+          size="compact"
           labels={{
             open: t('decline.open'),
             openLabel: t('decline.openName', who),

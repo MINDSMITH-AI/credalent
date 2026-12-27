@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -214,12 +215,22 @@ describe('Feature: Request a new role family from the website', () => {
     expect(acsCalls).toHaveLength(0);
   });
 
+  // SAFETY: mutation check: logged `parsed.request` in the action's catch -> this test failed (the whole error alone does not: query errors are redacted)
   it('a request that cannot be stored queues no email: one transaction', async () => {
     await admin.execute(sql`revoke insert on ops.role_request from aivera_app`);
+    const lines: unknown[] = [];
+    const spies = (['info', 'warn', 'error'] as const).map((level) =>
+      vi.spyOn(log, level).mockImplementation(((...args: unknown[]) => void lines.push(args)) as never),
+    );
     try {
       expect(await requestRoleFamily(request())).toEqual({ status: 'failed' });
       expect(await teamMail()).toBe(0);
+      // An error's message and stack are not in its JSON, so read it as a log transport would.
+      const logged = inspect(lines, { depth: 10 });
+      expect(logged).toContain('role request failed');
+      for (const personal of ['Nadia', 'nadia', 'Rahman', NOTE, 'Actuarial']) expect(logged).not.toContain(personal);
     } finally {
+      for (const spy of spies) spy.mockRestore();
       await admin.execute(sql`grant insert on ops.role_request to aivera_app`);
     }
   });

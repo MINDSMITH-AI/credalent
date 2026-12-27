@@ -190,4 +190,4 @@ Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A del
 
 ## Job requests from the website (`/ops/requests`)
 
-What a visitor sends with "Tell us the role you need" is emailed to the team inbox and listed here. An Owner, Admin or Sales operator marks it handled, or declines it with a note that is kept in the audit log. A request is deleted 180 days after it arrived, by the worker's daily pass, whatever its state. Where sending is off the website's form fails and nothing is listed.
+What a visitor sends with "Tell us the role you need" is emailed to the team inbox and listed here. An Owner, Admin or Sales operator marks it handled, or declines it with a note that is kept in the audit log. A request is deleted 180 days after it arrived, by the worker's daily pass, whatever its state: 180 days is the ticket's proposal and awaits the owner's confirmation. The team email's own record is not deleted by it. Where sending is off the website's form fails and nothing is listed.

@@ -5994,7 +5994,6 @@
       },
       "columns": {
         "role": "Job",
-        "name": "Name",
         "email": "Email",
         "received": "Received",
         "details": "Details",

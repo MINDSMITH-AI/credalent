@@ -73,6 +73,7 @@ it('Scenario: a stored request is listed as open, and a retried send stores it o
   expect(rows).toEqual([{ ...NADIA, id: expect.any(String), status: 'open', receivedAt: now }]);
 });
 
+// SAFETY: mutation check: removed the `status = open` guard in `close` -> this test failed
 it('Scenario: handled moves it and is audited with the operator and the request id, once', async () => {
   await requests.store(NADIA);
   const id = await firstOpenId();
@@ -104,6 +105,7 @@ it('Scenario: declining needs a note of 10 characters, which the audit keeps', a
   ]);
 });
 
+// SAFETY: mutation check: purged with a retention of 0 days -> this test failed
 it('Scenario: the daily job deletes only requests older than 180 days, each audited by its id only', async () => {
   const today = new Date('2026-12-01T09:00:00.000Z');
   for (const [age, role] of [
@@ -125,6 +127,7 @@ it('Scenario: the daily job deletes only requests older than 180 days, each audi
   for (const entry of expired) expect(entry.row).not.toMatch(/nadia|Rahman|Two hires|Old/);
 });
 
+// SAFETY: mutation check: removed the REVOKE UPDATE in grants.sql -> this test failed
 it('the app may change only a request’s decision, never its words', async () => {
   await requests.store(NADIA);
   await expect(app.execute(sql`update ops.role_request set email = 'x@example.com'`)).rejects.toThrow();

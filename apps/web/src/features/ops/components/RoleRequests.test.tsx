@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -73,10 +73,23 @@ function Actions({ onDecline }: { onDecline: () => Promise<void> }) {
   );
 }
 
+const page = (value: RoleRequestList, done: 'handled' | null) => (
+  <IntlProvider {...intl}>
+    <RoleRequestsList
+      list={value}
+      openId={null}
+      onOpen={() => {}}
+      done={done}
+      onFilterChange={() => {}}
+      renderActions={() => <button type="button">Act</button>}
+    />
+  </IntlProvider>
+);
+
 describe('role requests', () => {
   it('Scenario: lists the job, the received time and the email, with the note behind the arrow', async () => {
     show(<List value={list} />);
-    expect(screen.getByRole('radio', { name: /Open/ })).toHaveProperty('checked', true);
+    expect(screen.getByRole('radio', { name: 'Open 1' })).toHaveProperty('checked', true);
     const table = screen.getByRole('table', { name: 'Job requests from the website' });
     expect(within(table).getByText('Actuarial analyst')).toBeTruthy();
     expect(within(table).getByText('nadia@example.com')).toBeTruthy();
@@ -88,6 +101,14 @@ describe('role requests', () => {
       }),
     );
     expect(screen.getByText('Their note: Two hires in March.')).toBeTruthy();
+  });
+
+  it('moves focus to the confirmation when the row acted on is gone', async () => {
+    const emptied = { ...list, counts: { open: 0, handled: 1, declined: 0 }, rows: [] };
+    const view = render(page(list, null));
+    screen.getByRole('button', { name: 'Act' }).focus();
+    view.rerender(page(emptied, 'handled'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Marked as handled.'));
   });
 
   it('Scenario: Empty', () => {

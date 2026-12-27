@@ -1,4 +1,3 @@
-import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { usePending } from '@/features/pending';
 import { canDecline, type RoleRequestActionsView } from '../domain/roleRequests.ts';
@@ -6,13 +5,12 @@ import { declineRoleRequest, markRoleRequestHandled } from '../services/roleRequ
 
 /**
  * "Mark handled" and "Decline" for one open role request (AIV-P5-016). Declining goes through the preview card with its
- * note; a refusal says so and changes nothing. `onDone` runs before the list reloads without the request.
+ * note; a refusal says so and changes nothing. The action reloads the list without the request.
  */
 export function useRoleRequestActionsController(
   id: string,
   onDone: (status: 'handled' | 'declined') => void,
 ): RoleRequestActionsView {
-  const router = useRouter();
   const [handling, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
@@ -30,7 +28,6 @@ export function useRoleRequestActionsController(
           return;
         }
         onDone('handled');
-        router.refresh();
       }),
     declineOpen: open,
     onDeclineOpenChange: (next) => {
@@ -44,7 +41,6 @@ export function useRoleRequestActionsController(
       await declineRoleRequest({ id, note });
       setOpen(false);
       onDone('declined');
-      router.refresh();
     },
   };
 }

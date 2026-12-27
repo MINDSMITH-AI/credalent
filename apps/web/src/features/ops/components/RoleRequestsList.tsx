@@ -8,7 +8,7 @@ import { DataTable, FilterTabs, IconButton, Pager, SuccessBanner, type DataTable
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ROLE_REQUEST_PAGE_SIZE, roleRequestsHref, type RoleRequestList } from '../domain/roleRequests.ts';
 
 type Props = {
@@ -45,17 +45,19 @@ function DetailsArrow({
   );
 }
 
+// The widths leave the job and the email the rest; both are cut in the row and shown in full behind the arrow, as the
+// name is. Without the fixed layout the table is wider than its panel at 1024 and 1280 px and the buttons are cut off.
+const FIXED =
+  '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-2 [&_td:not([colspan])]:overflow-hidden ' +
+  '[&_td:not([colspan])]:px-2';
+
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: Record<
-  'role' | 'name' | 'email' | 'received' | 'arrow' | 'actions',
-  Omit<DataTableColumn<Row>, 'header'>
-> = {
-  role: { id: 'role', cell: (row) => <span className="block max-w-64 truncate font-bold text-text">{row.role}</span> },
-  name: { id: 'name', cell: (row) => <span className="block max-w-40 truncate">{row.name}</span> },
-  email: { id: 'email', cell: (row) => <span className="block max-w-56 truncate">{row.email}</span> },
-  received: { id: 'received', nowrap: true, cell: (row) => row.received },
-  arrow: { id: 'details', actions: true, cell: (row) => row.arrow },
-  actions: { id: 'actions', nowrap: true, cell: (row) => row.actions },
+const cells: Record<'role' | 'email' | 'received' | 'arrow' | 'actions', Omit<DataTableColumn<Row>, 'header'>> = {
+  role: { id: 'role', cell: (row) => <span className="block truncate font-bold text-text">{row.role}</span> },
+  email: { id: 'email', cell: (row) => <span className="block truncate">{row.email}</span> },
+  received: { id: 'received', width: '12rem', nowrap: true, cell: (row) => row.received },
+  arrow: { id: 'details', width: '3.5rem', actions: true, cell: (row) => row.arrow },
+  actions: { id: 'actions', width: '14rem', nowrap: true, cell: (row) => row.actions },
 };
 
 export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, renderActions }: Props) {
@@ -63,6 +65,19 @@ export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, r
   const tp = useTranslations('pager');
   const zone = zoneLabel(useTimeZone());
   const { filter, page, counts, rows } = list;
+  const banner = useRef<HTMLDivElement>(null);
+  const moved = useRef('');
+  // The row that was acted on is gone, and focus with it: move it to the confirmation, once for each row. The timeout
+  // lets the closing dialog try its own trigger first, which is gone too.
+  useEffect(() => {
+    const change = done ? `${done} ${counts[filter]}` : '';
+    if (change === moved.current) return;
+    moved.current = change;
+    if (change)
+      setTimeout(() => {
+        if (document.activeElement === document.body) banner.current?.focus();
+      });
+  });
   const shown: Row[] = rows.map((row) => ({
     ...row,
     received: t('received', { at: row.receivedAt, zone }),
@@ -71,12 +86,11 @@ export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, r
   }));
   const headers = {
     role: t('columns.role'),
-    name: t('columns.name'),
     email: t('columns.email'),
     received: t('columns.received'),
   };
   const columns: DataTableColumn<Row>[] = [
-    ...(['role', 'name', 'email', 'received'] as const).map((id) => ({ ...cells[id], header: headers[id] })),
+    ...(['role', 'email', 'received'] as const).map((id) => ({ ...cells[id], header: headers[id] })),
     { ...cells.arrow, header: t('columns.details') },
     ...(filter === 'open' ? [{ ...cells.actions, header: t('columns.actions') }] : []),
   ];
@@ -89,9 +103,12 @@ export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, r
         onValueChange={(value) => onFilterChange(value as RoleRequestStatus)}
         tabs={ROLE_REQUEST_STATUSES.map((id) => ({ value: id, label: t(`filters.${id}`), count: counts[id] }))}
       />
-      <SuccessBanner>{done && t(done === 'handled' ? 'handled' : 'declinedDone')}</SuccessBanner>
+      <div ref={banner} tabIndex={-1} className={done ? undefined : 'sr-only'}>
+        <SuccessBanner>{done && t(done === 'handled' ? 'handled' : 'declinedDone')}</SuccessBanner>
+      </div>
       <DataTable
         caption={t('caption')}
+        className={FIXED}
         columns={columns}
         rows={shown}
         getRowId={(row) => row.id}
