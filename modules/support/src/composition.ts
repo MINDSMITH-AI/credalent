@@ -3,6 +3,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { withCandidateAccount, withWorkspace } from '@credalent/db/with-workspace';
 import type { WorkspacesContract } from '@credalent/workspaces';
+import { insertExampleRequest, type ExampleRequest } from './infrastructure/exampleSeed.ts';
 import { candidateUseCases } from './application/candidate.ts';
 import { consoleUseCases, type CandidateReply, type ProblemFixed, type TeamReply } from './application/console.ts';
 import { memberUseCases } from './application/member.ts';
@@ -18,6 +19,20 @@ import {
 } from './infrastructure/repository.ts';
 
 export { supportErasure as personErasure } from './infrastructure/erasure.ts';
+export type { ExampleRequest } from './infrastructure/exampleSeed.ts';
+
+/**
+ * One of the business seed's requests (AIV-P2-225), for `tools/seed` only. Its mark is its synthetic workspace, so any
+ * other is refused.
+ */
+export async function seedExampleRequest(
+  db: Db,
+  isSynthetic: (workspaceId: string) => Promise<boolean>,
+  request: ExampleRequest,
+): Promise<void> {
+  if (!(await isSynthetic(request.workspaceId))) throw new Error('support examples go to synthetic workspaces only');
+  await withWorkspace(db, request.workspaceId, (tx) => insertExampleRequest(tx, request));
+}
 export type { CandidateReply, TeamReply } from './application/console.ts';
 export type { CandidateQuestion, CandidateQuestions } from './application/candidate.ts';
 export { QUESTIONS_PER_DAY, SupportError } from './domain/request.ts';

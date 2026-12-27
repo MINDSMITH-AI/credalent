@@ -44,3 +44,5 @@ export type SupportContract = ReturnType<typeof memberUseCases>;
 
 /** The operator team's side, for code behind `platformOperator()` only. User ids in and out; names are the caller's. */
 export type SupportConsole = ReturnType<typeof consoleUseCases>;
+
+export type { RequestFact } from '../domain/figures.ts';
