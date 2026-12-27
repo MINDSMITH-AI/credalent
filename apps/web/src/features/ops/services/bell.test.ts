@@ -37,7 +37,13 @@ beforeEach(() => {
     ],
     news: [
       { kind: 'team', what: 'joined', at, workspaceId: null, company: null },
-      { kind: 'subscription', what: 'subscription_ended', at, workspaceId: 'w', company: 'Demo Hiring Co' },
+      {
+        kind: 'subscription',
+        what: 'subscription_ended',
+        at: new Date(at.getTime() + 60_000),
+        workspaceId: 'w',
+        company: 'Demo Hiring Co',
+      },
     ],
     more: { support: 2 },
     waiting: 7,
@@ -59,10 +65,15 @@ it('says what each row is, whose, how old and where it leads', async () => {
   ]);
   expect(bell.news.map(({ title, line, href, isNew }) => [title, line, href, isNew])).toEqual([
     ['A person joined the team', null, '/ops/team', false],
-    ['A subscription was ended', 'Demo Hiring Co', '/ops/workspaces/w', false],
+    ['A subscription was ended', 'Demo Hiring Co', '/ops/workspaces/w', true],
   ]);
   expect(bell.more).toEqual([{ kind: 'support', count: 2, href: '/ops/support' }]);
   expect(bell.unread).toEqual(['Flagged job listings could not be read']);
+});
+
+it('marks everything new for a person who never opened it', async () => {
+  openOperatorBell.mockResolvedValue({ ...(await openOperatorBell()), seenAt: null });
+  expect((await openBell()).news.map((n) => n.isNew)).toEqual([true, true]);
 });
 
 it('lists five of a kind and counts the rest', () => {

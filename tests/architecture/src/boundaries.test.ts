@@ -148,13 +148,12 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // server/operator.ts only; their unchecked writes and the console's team changes reach nothing else.
   // SAFETY: mutation check: removed the operator-team-built-in-server check -> this test failed
   // SAFETY: mutation check: allowed every server file (TEAM_BUILDER_FILES matched any) -> this test failed (teamElsewhere.ts missing)
-  // SAFETY: mutation check: let the worker build it for any use (dropped WORKER_TEAM_WRITE) -> this test failed (main.ts missing)
   it('createOperatorTeam or createTeamConsole outside server/operatorTeam.ts and server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'operator-team-built-in-server')
         .map((v) => v.file),
-    ).toEqual(['apps/backend/worker/src/main.ts', 'apps/web/src/server/teamElsewhere.ts']);
+    ).toEqual(['apps/web/src/server/teamElsewhere.ts']);
   });
 
   // AIV-P3-008: the candidate site's recruiter-role context is used by candidate-site code only.

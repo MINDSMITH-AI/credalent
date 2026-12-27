@@ -136,6 +136,9 @@ const ALLOWED = [
   'credalent.evidence.remap_requested',
   'credalent.evidence.remap_failed',
   'credalent.support_access.failed',
+  // Emails one notification sweep queued and failed to (AIV-P2-183, AIV-P2-231): counts, never an address.
+  'credalent.notifications.queued',
+  'credalent.notifications.failed',
   // CVs attached in ChatGPT that were stored but never linked (AIV-P1-232): a count, never a file name.
   'credalent.mcp.left_out',
   // Why a sign-in failed: the cause's class name and code (AIV-P0-930). Trusted only because apps/web auth.ts
@@ -209,6 +212,21 @@ export const LISTED = {
   // The queue a worker message came from (AIV-P1-125): the namespace's queue names (infra/modules/messaging.bicep,
   // storage.bicep), never a payload value.
   'credalent.worker.queue': ['assessment', 'candidates', 'evidence', 'jobs', 'notifications', 'malware-scan-results'],
+  // Which of the operator bell's reads failed (AIV-P2-230): the ops module's kinds, never an item.
+  'credalent.ops.bell_source': [
+    'approval',
+    'second_ok',
+    'support',
+    'listing',
+    'skills',
+    'subscription',
+    'plus',
+    'trial',
+    'master_data',
+    'evaluation',
+    'team',
+    'support_access',
+  ],
   // Which email template a send was (AIV-P2-090): the notifications module's template names, never its data.
   'notification.template': [
     'evidence-request',

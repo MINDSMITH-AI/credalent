@@ -21,7 +21,7 @@ export function addSupportMinutes(from: Date, minutes: number): Date {
     if (!isWorkday(day)) continue;
     at = Math.max(at, day + OPENS);
     const open = Math.max(0, day + CLOSES - at);
-    if (left <= open) return new Date(at + left - OFFSET);
+    if (open && left <= open) return new Date(at + left - OFFSET);
     left -= open;
   }
 }

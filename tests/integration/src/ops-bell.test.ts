@@ -126,7 +126,7 @@ beforeAll(async () => {
   const ports = { configuredOwners: () => new Set([PIA_EMAIL, THEO_EMAIL]), now: clock };
   team = createOperatorTeam(app, audit, ports);
   approvals = createApprovals(app, audit, ports);
-  settings = createBellSettings(app, audit, clock);
+  settings = createBellSettings(app, audit);
   const create = async (name: string, creatorUserId: string) =>
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'several', synthetic: true, creatorUserId }))
       .id;
@@ -275,10 +275,18 @@ describe('Good to know', () => {
 
 describe("An operator's own bell row", () => {
   it('answers when it was last opened, then notes this time, with no audit entry', async () => {
-    expect(await settings.open(PIA)).toEqual({ seenAt: null, email: true });
+    expect(await settings.open(PIA, now)).toEqual({ seenAt: null, email: true });
     later(5);
-    expect(await settings.open(PIA)).toEqual({ seenAt: START, email: true });
+    expect(await settings.open(PIA, now)).toEqual({ seenAt: START, email: true });
     expect([...(await admin.execute(sql`select 1 from audit.platform_entry`))]).toEqual([]);
+  });
+
+  it('notes nothing when a source could not be read: what was not shown stays new', async () => {
+    await settings.open(PIA, null);
+    expect(await settings.all()).toEqual([]);
+    await settings.open(PIA, START);
+    await settings.open(PIA, null);
+    expect(await settings.all()).toEqual([{ userId: PIA, seenAt: START, email: true }]);
   });
 
   it('keeps the email switch, audited by the operator’s row id, once per change', async () => {
@@ -343,9 +351,11 @@ describe('The emails (AIV-P2-231)', () => {
     await pending();
     later(31);
     expect(await sweep({ outbound: false })).toEqual({ queued: 0, failed: 0 });
-    await settings.open(PIA);
+    await settings.open(PIA, now);
     await settings.setEmail(THEO, false);
     expect(await sweep()).toEqual({ queued: 0, failed: 0 });
+    // The switch is the email's alone: the bell still shows it.
+    expect(await needs('owner', THEO)).toEqual(['approval']);
     await settings.setEmail(THEO, true);
     await admin.execute(sql`update workspaces.workspace set status = 'active'`);
     expect(await sweep()).toEqual({ queued: 0, failed: 0 });

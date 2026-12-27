@@ -130,13 +130,16 @@ describe('The emails', () => {
     const nine = sweepOf({
       now: NINE,
       sources: {
-        listings: async () => {
+        support: async () => {
           throw new Error('down');
         },
+        listings: async () => [{ workspaceId: 'w', postedAt: before(NINE, 60) }],
       },
     });
     await nine.sweep();
-    expect(nine.sent).toEqual([['pia.platform@example.com', '2027-01-04', { counts: [], failed: ['listing'] }]]);
+    expect(nine.sent).toEqual([
+      ['pia.platform@example.com', '2027-01-04', { counts: [{ what: 'listing', count: 1 }], failed: ['support'] }],
+    ]);
   });
 });
 

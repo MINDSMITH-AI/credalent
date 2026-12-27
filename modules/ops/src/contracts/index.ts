@@ -79,7 +79,6 @@ export type { SaveMonthInput, SetDecisionInput } from '../application/business.t
 export type BusinessRecordsContract = ReturnType<typeof businessUseCases>;
 
 export type { BellCounts, BellMail, BellSettings, BellSources } from '../application/bell.ts';
-export { NEEDS_KINDS, NEWS_KINDS } from '../domain/bell.ts';
 export type { BellEntry, NeedsItem, NeedsKind, NewsItem, NewsKind, NewsWhat } from '../domain/bell.ts';
 /**
  * Each operator's own bell (AIV-P2-230, AIV-P2-231): when they last opened it and whether they want its email. The user

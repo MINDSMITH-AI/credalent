@@ -13,7 +13,7 @@
 // requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
 // it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
 // the support count is plain text, as the recruiter's counts. No search box or "Operator console" label in the bar; its bell
-// is the operator's own (AIV-P2-230), which no artboard draws.
+// is the operator's own (AIV-P2-230; its deviations are in OperatorBell.tsx).
 // Deviation (owner, 27 Dec 2026): the operator's menu items are 36 px with a mouse (44 px on touch) with no gap between
 // them, and its groups are in the order of `OPS_NAV_GROUPS`, not the artboards' (44 px; Subscription last).
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row

@@ -123,8 +123,11 @@ describe('The panel', () => {
     expect(found.violations.map((v) => v.id)).toEqual([]);
   });
 
-  it('gives the focus back to the bell on Escape', async () => {
-    await open();
+  it('opens with Tab and Enter, and gives the focus back to the bell on Escape', async () => {
+    render(tree());
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog')).toBeTruthy();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^Notifications/);

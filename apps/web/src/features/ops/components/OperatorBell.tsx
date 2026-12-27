@@ -1,5 +1,7 @@
-// The operator console's bell and its panel (AIV-P2-230, AIV-P2-231). No artboard draws it: it follows R-Bell, the
-// recruiter's, with these differences:
+// The operator console's bell and its panel (AIV-P2-230, AIV-P2-231). The A-* artboards draw the
+// button in the top bar and no panel. The button differs from them: it opens the panel (theirs links to Support), its
+// label says how many things need the person (theirs "3 new"), and its badge is the shared one's token, not a raw red.
+// The panel follows R-Bell, the recruiter's, with these differences:
 // - No tabs, "mark all", clear or settings page: "Needs you" is what waits now, for everyone, and goes when it is handled.
 // - A whole row is the link: the bell only opens pages, so a row has no button.
 // - The one setting, the email switch, is at the panel's foot.

@@ -249,7 +249,10 @@ export const evaluationItems = (runs: readonly { finishedAt: Date | null }[], no
 
 /** How long an urgent item waits for somebody to open the bell or handle it. */
 export const WAIT_MS = 30 * 60_000;
-/** An item older than this is not emailed by itself: the first sweep after the owner turns this on is not a flood. */
+/**
+ * An item older than this is not emailed by itself: the first sweep after the owner turns this on is not a flood.
+ * shortcut: an approval or second OK that old is in the bell only, count it in the summary if one is ever missed.
+ */
 export const EMAIL_WITHIN_MS = 7 * DAY;
 
 type Urgent = Pick<NeedsItem, 'urgentAt'>;
@@ -262,7 +265,10 @@ export const emailNow = (item: Urgent, seenAt: Date | null, now: Date): boolean 
 
 /** The Gulf wall clock: Asia/Dubai is UTC+4 all year, so a fixed offset is exact. */
 const GULF_OFFSET = 4 * 3_600_000;
-/** 09:00 to 09:15: a worker that restarts at 09:00 still sends, and nothing that comes up later in the day does. */
+/**
+ * 09:00 to 09:15: a worker that restarts at 09:00 still sends, and nothing that comes up later in the day does.
+ * shortcut: a worker down for all of it sends no summary that day, keep the last day sent when that matters.
+ */
 const SUMMARY_FROM = 9 * 60;
 const SUMMARY_MINUTES = 15;
 

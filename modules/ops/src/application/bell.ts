@@ -139,17 +139,19 @@ export type BellStore = {
 
 export function bellUseCases({
   inTransaction,
-  now,
 }: {
   inTransaction<T>(work: (store: BellStore) => Promise<T>): Promise<T>;
-  now(): Date;
 }) {
   return {
-    /** Opens the bell: answers the settings as they were, so what came since is new, then notes the time. Not audited. */
-    open: (userId: string): Promise<BellSettings> =>
+    /**
+     * Opens the bell: answers the settings as they were, so what came since is new, then notes `readAt`, when its reading
+     * began: what arrives during it was not shown. Null when a source could not be read, and nothing is noted: what was
+     * not shown stays new and still gets its email. Not audited.
+     */
+    open: (userId: string, readAt: Date | null): Promise<BellSettings> =>
       inTransaction(async (store) => {
         const before = await store.get(userId);
-        await store.save(userId, { seenAt: now() });
+        if (readAt) await store.save(userId, { seenAt: readAt });
         return before ?? { seenAt: null, email: true };
       }),
     all: () => inTransaction((store) => store.all()),

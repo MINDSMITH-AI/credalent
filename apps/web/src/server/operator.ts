@@ -1636,7 +1636,7 @@ export async function supportOpenCount(): Promise<number | null> {
 
 // The operator bell (AIV-P2-230, ADR-028 point 11): the rules are the ops module's; this wires what they read.
 let bellSettings: BellSettingsContract | undefined;
-const getBellSettings = () => (bellSettings ??= createBellSettings(getDb(), getAudit(), clock));
+const getBellSettings = () => (bellSettings ??= createBellSettings(getDb(), getAudit()));
 
 /** One reading of the bell's sources, each read at most once and only for a role that is told of it. */
 const bell = () =>
@@ -1654,7 +1654,11 @@ const bell = () =>
       entries: (actions, since) => getAudit().listPlatformNews(actions, since),
     },
     billing: billingScreens(),
-    onFailed: (kind, error) => void failed(`bell.${kind}`)(error),
+    onFailed: (kind, error) =>
+      log.warn(
+        { 'credalent.ops.bell_source': kind, 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'operator bell read failed',
+      ),
     now: clock,
   });
 
@@ -1684,6 +1688,7 @@ export type OperatorBell = {
  */
 export async function openOperatorBell(): Promise<OperatorBell> {
   const operator = await platformOperator('console.open');
+  const readAt = clock();
   const read = bell();
   const needs = await read.needsYou(operator);
   const news = await read.goodToKnow(operator);
@@ -1693,6 +1698,7 @@ export async function openOperatorBell(): Promise<OperatorBell> {
   const companies = new Map(
     ((named && (await read.workspaces().catch(failed('bell.names')))) || []).map((w) => [w.id, w.name]),
   );
+  const unread = [...needs.failed, ...news.failed];
   const company = (id: string | null) => (id && companies.get(id)) || null;
   const rows: BellNeed[] = [];
   // One label after another: the bell takes one connection at a time.
@@ -1705,8 +1711,8 @@ export async function openOperatorBell(): Promise<OperatorBell> {
     news: news.items.map((item) => ({ ...item, company: company(item.workspaceId) })),
     more,
     waiting: needs.items.length,
-    failed: [...needs.failed, ...news.failed],
-    ...(await getBellSettings().open(operator.userId)),
+    failed: unread,
+    ...(await getBellSettings().open(operator.userId, unread.length ? null : readAt)),
     now: clock(),
   };
 }

@@ -261,7 +261,7 @@ const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
 const { createSupportPurge, openSupportRequests, problemWorkspaces } = await import('@credalent/support/composition');
 const { operatorEmailsOf } = await import('@credalent/ops');
-const { bellEmailSweep, createApprovals, createBellSettings, createOperatorTeam } =
+const { bellEmailSweep, createApprovals, createBellSettings, operatorsInForce } =
   await import('@credalent/ops/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
@@ -1119,15 +1119,14 @@ const emailOperators = (() => {
   // Never its value: it holds the operators' emails (AGENTS.md 1.2).
   if (!configured) log.warn({ area: 'ops' }, 'platform operator config invalid');
   const owners = configured ?? new Set<string>();
-  const team = createOperatorTeam(appDb, audit, { configuredOwners: () => owners, now });
   const skills = createSkillReview(appDb, audit);
   return systemConsumer(
     "email operators what waits for them: the bell's own reads, counts and a link only, in the reserved Credalent tenant",
     bellEmailSweep({
       outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
       billing: env.PILOT_MODE === 'off',
-      team: () => team.inForce(),
-      settings: () => createBellSettings(appDb, audit, now).all(),
+      team: () => operatorsInForce(appDb, audit, { configuredOwners: () => owners, now }),
+      settings: () => createBellSettings(appDb, audit).all(),
       sources: {
         workspaces: () => createWorkspaceDirectory(appDb).listForBell(),
         requests: () => createApprovals(appDb, audit, { configuredOwners: () => owners, now }).waiting(),
@@ -1147,7 +1146,8 @@ const emailOperators = (() => {
         encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
         now,
       }),
-      onFailed: (kind, error) => log.warn({ read: kind, ...errorType(error) }, 'operator bell read failed'),
+      onFailed: (kind, error) =>
+        log.warn({ 'credalent.ops.bell_source': kind, ...errorType(error) }, 'operator bell read failed'),
       onRecipientFailed: (error) => log.error(errorType(error), 'operator email failed'),
       now,
     }),

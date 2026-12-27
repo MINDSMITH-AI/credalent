@@ -161,10 +161,8 @@ const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // the sign-in write and an invitation's two uses, and server/operator.ts, behind platformOperator(). Seeds and tests
 // build them too; they are not apps.
 const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole)\b/;
-// The worker (AIV-P2-231) builds the team for one read, who is on it now: `WORKER_TEAM_WRITE` fails if it does more.
 const TEAM_BUILDER_FILES = /[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/;
 const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
-const WORKER_TEAM_WRITE = /\bcreateTeamConsole\b|\bteam\.(?!inForce\()/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
 const CANDIDATE_SITE_CONTEXT = /\b(?:createCandidateSite|getCandidateSite)\b/;
@@ -464,14 +462,14 @@ export function findViolations(root: string): Violation[] {
       if (
         kind === 'apps' &&
         !/\.test\.tsx?$/.test(file) &&
-        (WORKER_MAIN.test(file) ? WORKER_TEAM_WRITE : TEAM_BUILDER).test(readFileSync(file, 'utf8')) &&
+        TEAM_BUILDER.test(readFileSync(file, 'utf8')) &&
         !TEAM_BUILDER_FILES.test(file)
       )
         violations.push({
           rule: 'operator-team-built-in-server',
           file: rel,
           detail:
-            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole) only in server/operatorTeam.ts and server/operator.ts, and the worker only to read who is on it (inForce): their writes check no caller (ADR-029)",
+            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
         });
 
       if (
