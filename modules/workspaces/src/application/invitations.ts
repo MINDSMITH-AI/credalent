@@ -12,6 +12,7 @@ import {
 } from '../domain/invitation.ts';
 import {
   ForbiddenError,
+  isAdmin,
   JOB_SCOPED_ROLES,
   recruits,
   WorkspacePausedError,
@@ -533,7 +534,15 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const already = await store.findMember(workspaceId, user.userId);
         // SAFETY: a paused person is a member already: an invitation never brings them back (AIV-P2-212).
         if (already && onTeam(already)) throw new WorkspaceError('already_member');
-        const role: Role = invitation.role;
+        // A workspace with no owner and no admin (one the owner data step found without an admin) gives the owner role
+        // to the first admin who joins (ADR-029 point 10). One that has an admin keeps them: a joiner never passes the
+        // people already there. The workspace row is locked first, so two admins joining at once cannot both be first.
+        let role: Role = invitation.role;
+        if (role === 'admin') {
+          await store.lockWorkspace(workspaceId);
+          const members = await store.listMembers(workspaceId);
+          if (!members.some((m) => onTeam(m) && isAdmin(m.role))) role = 'owner';
+        }
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
         for (const clientId of invitation.clientIds)

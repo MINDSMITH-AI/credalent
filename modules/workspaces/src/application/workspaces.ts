@@ -200,7 +200,7 @@ export type CreateWorkspaceInput = {
    * work until an operator approves it. The seed and tests leave it out: active at once.
    */
   needsApproval?: boolean;
-  /** The signed-in user, from the request context; becomes the workspace's first admin. */
+  /** The signed-in user, from the request context; becomes the workspace's owner (ADR-029 point 10). */
   creatorUserId: string;
 };
 
@@ -213,7 +213,7 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
       return inWorkspace(id, async (store) => {
         const { creatorUserId, synthetic = false, needsApproval = false, ...fields } = input;
         const status = needsApproval ? 'pending_approval' : 'active';
-        // Every workspace starts as an in-house team; an admin makes it an agency with setWorkspaceType.
+        // Every workspace starts as an in-house team; its owner or an admin makes it an agency with setWorkspaceType.
         const workspace = await store.insertWorkspace({
           id,
           type: 'in_house',
@@ -222,7 +222,7 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
           synthetic,
           status,
         });
-        await store.insertMember({ workspaceId: id, userId: creatorUserId, role: 'admin', status: 'active' });
+        await store.insertMember({ workspaceId: id, userId: creatorUserId, role: 'owner', status: 'active' });
         // The creator lands in the new workspace (AIV-P0-010).
         await store.setActiveWorkspace(creatorUserId, id);
         await store.audit(id, creatorUserId, { action: 'workspace.created', subject: { type: 'workspace', id } });

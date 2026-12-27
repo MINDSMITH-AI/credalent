@@ -291,7 +291,7 @@ export const TeamInvitationRequestedV1 = {
 
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
-  /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
+  /** Creates the workspace, makes the creator its owner (ADR-029 point 10) and their active workspace, in one transaction. */
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;
   /** The user's active membership of the workspace; null when they are not a member, or are invited or removed. */
   getMembership(userId: string, workspaceId: string): Promise<Member | null>;

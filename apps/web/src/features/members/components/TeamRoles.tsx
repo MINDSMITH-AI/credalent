@@ -14,7 +14,7 @@ import { TEAM_ROLES, type RoleCard, type RoleMark, type RoleTableRow } from '../
  * - Each mark carries its word: "Yes" beside its tick, "No" as the dash's accessible text, with the legend above
  *   (status never by colour or shape alone, AGENTS.md 4).
  * - One table with no pager, as the artboard draws it: the rows are read against each other.
- * - With no owner yet (ADR-029 point 10, release 1) the Owner card says "Nobody yet".
+ * - With no owner yet (ADR-029 point 10: a workspace made before the owner role) the Owner card says "Nobody yet".
  * - A recruiter, who may not list invitations, sees how many people hold a role but not how many are invited, and no
  *   "People" tab, "Add people" or hand-over card.
  * - No "Groups" tab (AIV-P2-216).

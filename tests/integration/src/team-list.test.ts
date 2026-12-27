@@ -95,9 +95,10 @@ const addMember = (workspaceId: string, userId: string, role: AssignableRole) =>
     ),
   );
 /** Makes `userId` the workspace's owner, as the release that gives each workspace its owner will (ADR-029 point 10). */
-const makeOwner = (workspaceId: string, userId: string) =>
+/** As a workspace still without an owner (ADR-029 point 10): its creator is an admin. */
+const withoutOwner = (workspaceId: string) =>
   admin.execute(
-    sql`update workspaces.member set role = 'owner' where workspace_id = ${workspaceId} and user_id = ${userId}`,
+    sql`update workspaces.member set role = 'admin' where workspace_id = ${workspaceId} and role = 'owner'`,
   );
 const as = <T>(userId: string, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>) =>
   workspaces.withWorkspace({ userId, secondFactor: true }, workspaceId, fn);
@@ -163,12 +164,12 @@ beforeAll(async () => {
       })
     ).id;
   meridian = await make('Meridian Talent');
-  await makeOwner(meridian, ayesha);
   await addMember(meridian, yara, 'admin');
   await addMember(meridian, olivia, 'recruiter');
   await addMember(meridian, maya, 'hiring_owner');
   await addMember(meridian, dana, 'interviewer');
   other = await make('Gulf Talent Partners');
+  await withoutOwner(other);
   await addMember(other, zaid, 'recruiter');
 });
 
@@ -240,7 +241,7 @@ describe('Scenario Outline: Who may open what', () => {
       handOver: { owner: 'Ayesha Perera', step: 'choose' },
     });
     expect((await rolesPage(yara, meridian)).handOver).toMatchObject({ owner: 'Ayesha Perera', step: 'none' });
-    // ADR-029 point 10, release 1: nobody is the owner, and the page still reads.
+    // ADR-029 point 10: a workspace can still be without an owner, and the page still reads.
     const none = await rolesPage(ayesha, other);
     expect(none.handOver).toBeNull();
     expect(none.cards.slice(0, 2).map((c) => [c.role, c.people])).toEqual([
