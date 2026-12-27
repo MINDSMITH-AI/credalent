@@ -175,6 +175,14 @@ const MESSAGES = {
   invitation_email: 'This invitation was sent to another email address.',
   already_member: 'This person is already a member of the workspace.',
   invitations_invalid: 'Add 1 to 20 whole email addresses, each once, and at most 500 characters of your own words.',
+  group_exists: 'A group with this name already exists.',
+  group_name: 'Enter a name of up to 80 characters.',
+  group_not_found: 'No such group in this workspace',
+  group_leader: 'The leader must be a member of the group. Choose another leader first.',
+  group_clients_only: 'In an agency a group holds clients; a job follows its client.',
+  has_group_jobs: 'Take every job out of its group before making this workspace an agency.',
+  group_target_taken: 'This client or job is already in a group.',
+  choice_role: 'Only a recruiter is given a choice for one job.',
 } as const;
 
 export type WorkspaceErrorCode = keyof typeof MESSAGES;

@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// AIV-P2-209: migration 0029 adds the inviter's words and the send's key to an invitation. Expand only (ADR-004 point
+// AIV-P2-209: migration 0030 adds the inviter's words and the send's key to an invitation. Expand only (ADR-004 point
 // 3): an invitation stored before it is untouched, and the image before it still stores one its own way. Stored as the
 // non-superuser aivera_migrator, for whom row-level security is forced. Synthetic ids only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
@@ -37,7 +37,7 @@ const inGulf = <T>(work: (tx: Parameters<Parameters<Db['transaction']>[0]>[0]) =
     await tx.execute(sql`select set_config('app.workspace_id', ${GULF}, true)`);
     return work(tx);
   });
-/** An invitation as the image before 0029 stores it: it names neither new column. */
+/** An invitation as the image before 0030 stores it: it names neither new column. */
 const oldInsert = (n: number, email: string) =>
   inGulf((tx) =>
     tx.execute(sql`insert into workspaces.invitation (id, workspace_id, email, role, token_hash, invited_by, expires_at)
@@ -53,13 +53,13 @@ beforeAll(async () => {
     `postgres://aivera_migrator:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`,
     { max: 1 },
   );
-  // The workspaces migrations as they were before this ticket: 0000 to 0028.
-  before = mkdtempSync(join(tmpdir(), 'workspaces-0028-'));
+  // The workspaces migrations as they were before this ticket: 0000 to 0029.
+  before = mkdtempSync(join(tmpdir(), 'workspaces-0029-'));
   cpSync(migrations, before, { recursive: true });
   const journal = JSON.parse(readFileSync(join(before, 'meta', '_journal.json'), 'utf8')) as {
     entries: { idx: number }[];
   };
-  journal.entries = journal.entries.filter((e) => e.idx <= 28);
+  journal.entries = journal.entries.filter((e) => e.idx <= 29);
   writeFileSync(join(before, 'meta', '_journal.json'), JSON.stringify(journal));
 });
 
@@ -69,7 +69,7 @@ afterAll(async () => {
   await container?.stop();
 });
 
-describe('Migration 0029 is expand-only', () => {
+describe('Migration 0030 is expand-only', () => {
   it('applies on the schema before it: old invitations stay as they were, and the previous image still stores one', async () => {
     await run(before);
     await inGulf((tx) =>

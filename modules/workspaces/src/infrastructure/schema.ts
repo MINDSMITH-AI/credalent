@@ -17,8 +17,10 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { ACCENTS } from '../domain/branding.ts';
+import { JOB_CHOICES } from '../domain/groups.ts';
 import { HAND_OVER_STATUSES } from '../domain/handOver.ts';
 import { INVITATION_CHANNELS } from '../domain/invitation.ts';
 import {
@@ -392,6 +394,126 @@ export const handOver = workspaces
       check('hand_over_status_check', sql`${t.status} in ('asked', 'accepted', 'ended')`),
       check('hand_over_accepted_check', sql`(${t.status} = 'accepted') = (${t.acceptedAt} is not null)`),
       tenantPolicy('hand_over_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// Groups (AIV-P2-214, ADR-029 point 11): people, one leader, and an agency's clients or an in-house team's jobs. Every
+// row is keyed with the workspace, so none can name another workspace's member, client or group even though key checks
+// bypass row-level security. Job ids are opaque ids of the jobs module (no foreign key across modules, ADR-004 6).
+export const workGroup = workspaces
+  .table(
+    'work_group',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      name: text().notNull(),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      uniqueIndex('work_group_workspace_name_idx').on(t.workspaceId, sql`lower(${t.name})`),
+      // The target of the composite keys below.
+      unique('work_group_workspace_id_key').on(t.workspaceId, t.id),
+      check('work_group_name_check', sql`char_length(btrim(${t.name})) between 1 and 80`),
+      tenantPolicy('work_group_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+const inGroup = (t: { workspaceId: AnyPgColumn; groupId: AnyPgColumn }) =>
+  foreignKey({ columns: [t.workspaceId, t.groupId], foreignColumns: [workGroup.workspaceId, workGroup.id] }).onDelete(
+    'cascade',
+  );
+
+// A person may be in several groups. The leader is a member's flag, so a leader is always a member, and one per group.
+export const workGroupMember = workspaces
+  .table(
+    'work_group_member',
+    {
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      groupId: uuid('group_id').notNull(),
+      userId: uuid('user_id').notNull(),
+      leader: boolean().notNull().default(false),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.groupId, t.userId] }),
+      inGroup(t),
+      foreignKey({ columns: [t.workspaceId, t.userId], foreignColumns: [member.workspaceId, member.userId] }),
+      uniqueIndex('work_group_member_leader_idx')
+        .on(t.workspaceId, t.groupId)
+        .where(sql`${t.leader}`),
+      index('work_group_member_user_idx').on(t.workspaceId, t.userId),
+      tenantPolicy('work_group_member_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A client is in at most one group, so in an agency a job follows its client's group.
+export const workGroupClient = workspaces
+  .table(
+    'work_group_client',
+    {
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      groupId: uuid('group_id').notNull(),
+      clientId: uuid('client_id').notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.clientId] }),
+      inGroup(t),
+      foreignKey({ columns: [t.workspaceId, t.clientId], foreignColumns: [client.workspaceId, client.id] }),
+      index('work_group_client_group_idx').on(t.workspaceId, t.groupId),
+      tenantPolicy('work_group_client_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// A job is in at most one group.
+export const workGroupJob = workspaces
+  .table(
+    'work_group_job',
+    {
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      groupId: uuid('group_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.jobId] }),
+      inGroup(t),
+      index('work_group_job_group_idx').on(t.workspaceId, t.groupId),
+      tenantPolicy('work_group_job_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// An admin's choice for one recruiter on one job (AIV-P2-215): no row means the group decides. A table of its own, not
+// job_grant: a "Not on it" row must never read as a grant.
+export const recruiterJob = workspaces
+  .table(
+    'recruiter_job',
+    {
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id),
+      userId: uuid('user_id').notNull(),
+      jobId: uuid('job_id').notNull(),
+      choice: text({ enum: JOB_CHOICES }).notNull(),
+      setBy: uuid('set_by').notNull(),
+      setAt: timestamp('set_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.userId, t.jobId] }),
+      foreignKey({ columns: [t.workspaceId, t.userId], foreignColumns: [member.workspaceId, member.userId] }),
+      // Must list exactly JOB_CHOICES (domain/groups.ts); changing them needs a new migration.
+      check('recruiter_job_choice_check', sql`${t.choice} in ('hidden', 'look', 'work')`),
+      tenantPolicy('recruiter_job_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

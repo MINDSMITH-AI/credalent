@@ -93,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(30);
+    expect(await applied()).toBe(31);
     dbMigrate();
-    expect(await applied()).toBe(30);
+    expect(await applied()).toBe(31);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -117,8 +117,15 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'invitation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_grant', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'member', owner: 'aivera_migrator', rls: true, forced: true },
+      // A recruiter's choice for one job (AIV-P2-215).
+      { name: 'recruiter_job', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'settings', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'support_access', owner: 'aivera_migrator', rls: true, forced: true },
+      // Groups of people, clients and jobs (AIV-P2-214).
+      { name: 'work_group', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'work_group_client', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'work_group_job', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'work_group_member', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'workspace', owner: 'aivera_migrator', rls: true, forced: true },
     ]);
   });
@@ -306,16 +313,25 @@ describe('getMembership returns active memberships only', () => {
 
 describe('Scenario: The application role cannot switch RLS off', () => {
   // SAFETY: mutation check: ran ALTER TABLE workspaces.member OWNER TO aivera_app -> this test failed (the ALTER succeeded)
-  it.each(['member', 'workspace', 'client', 'job_grant', 'ai_token_usage', 'settings', 'branding', 'hand_over'])(
-    'aivera_app running DISABLE ROW LEVEL SECURITY on %s gets a permission error',
-    async (table) => {
-      await expect(
-        app.execute(
-          sql`alter table ${sql.identifier('workspaces')}.${sql.identifier(table)} disable row level security`,
-        ),
-      ).rejects.toThrow(expect.objectContaining({ code: '42501' }));
-    },
-  );
+  it.each([
+    'member',
+    'workspace',
+    'client',
+    'job_grant',
+    'ai_token_usage',
+    'settings',
+    'branding',
+    'hand_over',
+    'work_group',
+    'work_group_member',
+    'work_group_client',
+    'work_group_job',
+    'recruiter_job',
+  ])('aivera_app running DISABLE ROW LEVEL SECURITY on %s gets a permission error', async (table) => {
+    await expect(
+      app.execute(sql`alter table ${sql.identifier('workspaces')}.${sql.identifier(table)} disable row level security`),
+    ).rejects.toThrow(expect.objectContaining({ code: '42501' }));
+  });
 });
 
 describe('Scenario: The last admin cannot be removed', () => {

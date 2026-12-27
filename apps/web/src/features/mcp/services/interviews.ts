@@ -9,7 +9,7 @@ import {
   type Clash,
   type InterviewErrorCode,
 } from '@credalent/interviews';
-import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { z } from 'zod';
 import { InvitationRefused, invitationFor, sendInvitation } from '@/features/interviews';
 import { getIdentity } from '@/server/auth';
@@ -162,16 +162,8 @@ export const listInterviewsToSchedule = mcpTool(
     // The interviewers on the job, by the module's own rule (`canInterview`): active admins and recruiters, and hiring
     // owners and interviewers the job (or its client) is granted to.
     const job = await storedJob(ctx, jobId);
-    const grants = await getWorkspaces().listJobGrants(ctx);
-    const members = (await getWorkspaces().listMembers(ctx)).filter(
-      (m) =>
-        m.status === 'active' &&
-        (!JOB_SCOPED_ROLES.includes(m.role) ||
-          grantsCover(
-            grants.filter((g) => g.userId === m.userId),
-            job,
-          )),
-    );
+    const may = await getWorkspaces().whoMayInterview(ctx);
+    const members = (await getWorkspaces().listMembers(ctx)).filter((m) => may(m.userId, job));
     const interviewers = await Promise.all(
       members.map(async (m) => ({ id: m.userId, name: await memberName(t, ctx, m.userId) })),
     );

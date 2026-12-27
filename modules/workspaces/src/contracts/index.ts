@@ -8,6 +8,8 @@ import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clien
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { HandOverView } from '../application/handOver.ts';
+import type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
+import type { Group, JobChoice } from '../domain/groups.ts';
 import type { Branding } from '../domain/branding.ts';
 import type {
   ConnectorChange,
@@ -83,6 +85,8 @@ export type {
 } from '../domain/supportAccess.ts';
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 export type { HandOverView } from '../application/handOver.ts';
+export type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
+export type { Group, JobChoice, Reach } from '../domain/groups.ts';
 export { UNDO_DAYS, type HandOver } from '../domain/handOver.ts';
 export {
   canExtend,
@@ -145,6 +149,7 @@ export {
   JOB_SCOPED_ROLES,
   // The map itself, read on the server to draw "What each role can do" from what is checked (AIV-P2-208).
   PERMISSIONS,
+  JOBS_IN_REACH,
   recruits,
   SecondFactorRequiredError,
   WorkspacePausedError,
@@ -274,6 +279,37 @@ export interface WorkspacesContract {
   /** The old owner, within `UNDO_DAYS` of the hand-over: the two swap back. `ForbiddenError` otherwise. Audited last. */
   undoHandOver(ctx: WorkspaceContext): Promise<void>;
 
+  /** Groups of people, clients and jobs (AIV-P2-214): the owner and admins. */
+  listGroups(ctx: WorkspaceContext): Promise<Group[]>;
+  /**
+   * `WorkspaceError`: `group_name`, `group_exists`, `not_found` (a person who is not an active member), `not_agency`
+   * (a client in an in-house team), `group_clients_only` (a job in an agency), `client_not_found`, `group_target_taken`.
+   */
+  createGroup(ctx: WorkspaceContext, input: CreateGroupInput): Promise<Group>;
+  renameGroup(ctx: WorkspaceContext, groupId: string, name: string): Promise<void>;
+  /** Its people, clients and jobs stay in the workspace and belong to no group. */
+  deleteGroup(ctx: WorkspaceContext, groupId: string): Promise<void>;
+  /** `group_leader` unless the person is in the group. */
+  setGroupLeader(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
+  addGroupMember(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
+  /** `group_leader` for the leader: another is chosen first. */
+  removeGroupMember(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
+  /** A client or a job is in one group at most (`group_target_taken`). */
+  addGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
+  removeGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
+  /** The jobs a recruiter in a group can see, by id and client; null for anyone else (ADR-029 point 11). */
+  jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
+  /** Whether a member may interview on a job (ADR-029 point 11), for every job at once: admins and recruiters. */
+  whoMayInterview(ctx: WorkspaceContext): Promise<(userId: string, job: JobResource) => boolean>;
+  /** Before a new job is stored: a recruiter in a group keeps a job none of their groups holds (AIV-P2-215). */
+  keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
+  /** A recruiter's per-job choices (AIV-P2-215): the owner and admins. */
+  listJobChoices(ctx: WorkspaceContext, userId: string): Promise<{ jobId: string; choice: JobChoice }[]>;
+  /** "Not on it", "Can look" or "Works on it" for one recruiter on one job; null lets their groups decide again. */
+  setJobChoice(
+    ctx: WorkspaceContext,
+    input: { userId: string; jobId: string; choice: JobChoice | null },
+  ): Promise<void>;
   /** Runs `fn` in the workspace's scoped transaction if the user is an active member; otherwise `ForbiddenError`. */
   withWorkspace<T>(session: Session, workspaceId: string, fn: (ctx: WorkspaceContext) => Promise<T>): Promise<T>;
   /** The context's workspace, read in its checked transaction. */

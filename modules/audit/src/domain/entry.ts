@@ -294,6 +294,18 @@ export const ACTIONS = [
   'owner.hand_over_ended',
   'owner.handed_over',
   'owner.hand_over_undone',
+  // AIV-P2-214: groups of people, clients and jobs (ADR-029 point 11). The group is the subject; user, client and job
+  // ids only, never a name.
+  'group.created',
+  'group.renamed',
+  'group.deleted',
+  'group.leader_set',
+  'group.member_added',
+  'group.member_removed',
+  'group.target_added',
+  'group.target_removed',
+  // AIV-P2-215: an admin's choice for one recruiter on one job; the member is the subject, the job id and choice.
+  'job_access.choice_set',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

@@ -183,6 +183,7 @@ const {
 } = await import('@credalent/intake/composition');
 const {
   activeMemberAsSystem,
+  canInterviewAsSystem,
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
@@ -1035,7 +1036,7 @@ const remindScorecards = systemConsumer(
     }),
     maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
     readJob: readJobAsSystem,
-    canInterview: canSeeJobAsSystem,
+    canInterview: canInterviewAsSystem,
     workspaceIds: async () =>
       (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
     now,
@@ -1059,7 +1060,10 @@ const tellScorecardsDue = systemConsumer(
 // on and the web app's address is set.
 const emailWhatNeedsYou = (() => {
   const audit = createAudit(appDb, now);
-  const workspaces = createWorkspaces(appDb, audit, now);
+  // As the web app wires it: a recruiter in a group reads what waits on the jobs they see (ADR-029 point 11).
+  const workspaces: ReturnType<typeof createWorkspaces> = createWorkspaces(appDb, audit, now, undefined, async (ctx) =>
+    (await jobs.listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
+  );
   const jobs = createJobs(workspaces, audit, now);
   return systemConsumer(
     'email members what needs them and they have not seen: each member in their own workspace transaction, as themselves',

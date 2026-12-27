@@ -187,6 +187,28 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     },
   );
 
+  // AIV-P2-215: the reads that name no job are refused for a recruiter in a group; the page skips them, not fails.
+  // SAFETY: mutation check: `!ctx.reach` dropped from the file names, duplicates and CV mentions reads -> this test
+  // failed (the page was "not found" for her own job)
+  it('a recruiter in a group gets her job\'s rows without file names or duplicates, not "not found"', async () => {
+    setUp();
+    fake.fileNames.mockRejectedValue(new ForbiddenError());
+    fake.detect.mockRejectedValue(new ForbiddenError());
+    const grouped = ctx as { reach?: object };
+    grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    try {
+      const data = await loadRanking(JOB);
+      if (!data || data === 'notFound') throw new Error('no ranking');
+      expect(data.rows).toHaveLength(7);
+      expect(data.rows.every((row) => !row.fileName && !row.duplicates)).toBe(true);
+      expect(fake.fileNames).not.toHaveBeenCalled();
+      expect(fake.detect).not.toHaveBeenCalled();
+    } finally {
+      delete grouped.reach;
+      fake.detect.mockImplementation(async () => []);
+    }
+  });
+
   it('a recruiter gets "Re-assess" on the scored row only, for that candidate and job (AIV-P1-201)', async () => {
     setUp();
     const data = await loadRanking(JOB);
