@@ -12,7 +12,8 @@ import { createAudit } from '@credalent/audit/composition';
 import { PersonCreatedV1, type CandidatesContract, type FindOrCreatePersonInput } from '@credalent/candidates';
 import { createCandidates } from '@credalent/candidates/composition';
 import { createDb, enqueue, outboxTable, uuidv7, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createRelay, type RelayPorts } from '@credalent/db/relay';
+import { createRelay, MAX_SEND_ATTEMPTS, outboxReadings, type RelayPorts } from '@credalent/db/relay';
+import { listParked, pruneMessages, requeueParked } from '@credalent/db/retention';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -339,13 +340,17 @@ describe('Outbox row-level security and roles (ADR-005)', () => {
   });
 
   // SAFETY: mutation check: removed the REVOKE from 0003_outbox_grants.sql -> this test failed (the update ran)
-  it('the app cannot mark or delete events, so it cannot suppress one', async () => {
+  // SAFETY: mutation check: policy outbox_app_retention dropped -> this test failed (the unsent row was deleted)
+  it('the app cannot mark or delete an event still to send, so it cannot suppress one', async () => {
+    await enqueueMany(1);
     await expect(
       withWorkspace(app, w1, (tx) => tx.execute(sql`update candidates.outbox set sent_at = now()`)),
     ).rejects.toMatchObject({ code: '42501' });
-    await expect(withWorkspace(app, w1, (tx) => tx.execute(sql`delete from candidates.outbox`))).rejects.toMatchObject({
-      code: '42501',
-    });
+    const unsent = async () => [...(await rows())].filter((r) => r.sent_at === null).length;
+    await withWorkspace(app, w1, (tx) => tx.execute(sql`delete from candidates.outbox`));
+    await withWorkspace(app, w1, (tx) => tx.execute(sql`update candidates.outbox set attempts = 99`));
+    expect(await unsent()).toBe(1);
+    expect([...(await rows())].find((r) => r.sent_at === null)?.attempts).toBe(0);
   });
 
   // SAFETY: mutation check: removed the policy outbox_relay_read from 0002_outbox.sql -> this test failed (the relay saw no rows)
@@ -374,5 +379,95 @@ describe('Outbox row-level security and roles (ADR-005)', () => {
         nextAttemptAt: NOW,
       }),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
+const parkedState = () =>
+  admin.execute<{ attempts: number; parked_reason: string | null }>(
+    sql`select attempts, parked_reason from candidates.outbox`,
+  );
+/** Passes far enough apart that every back-off has run out. */
+const passes = async (count: number, overrides: Partial<RelayPorts>) => {
+  const relayOnce = relay(overrides);
+  for (let i = 0; i < count; i++) {
+    clock = new Date(clock.getTime() + 10 * 60_000);
+    await relayOnce();
+  }
+};
+
+// AIV-P1-425: a stuck event is seen and parked, and retention never touches what was not sent.
+describe('Scenario: A stuck event is seen, parked and never lost silently', () => {
+  beforeEach(async () => {
+    await admin.execute(sql`delete from candidates.outbox`);
+    await admin.execute(sql`delete from candidates.inbox`);
+  });
+  const DAY = 24 * 60 * 60_000;
+  // SAFETY: mutation check: `park` forced false in relay.ts -> this test failed (no reason, retried for ever)
+  it('parks a row no queue takes after 10 attempts, lists it, and a requeue sends it', async () => {
+    await enqueueMany(1);
+    await passes(MAX_SEND_ATTEMPTS + 5, { queueFor: () => undefined });
+    expect([...(await parkedState())]).toEqual([
+      { attempts: MAX_SEND_ATTEMPTS, parked_reason: 'no queue for event type' },
+    ]);
+    expect(outboxReadings.parked.get('candidates')).toBe(1);
+
+    const [event] = await withWorkspace(app, w1, (tx) => listParked(tx, ['candidates']));
+    expect(event).toMatchObject({ type: PersonCreatedV1.type, reason: 'no queue for event type' });
+    expect(await withWorkspace(app, w2, (tx) => listParked(tx, ['candidates']))).toEqual([]);
+    const requeue = (workspace: string) =>
+      withWorkspace(app, workspace, (tx) => requeueParked(tx, 'candidates', event?.id ?? '', clock));
+    expect(await requeue(w2)).toBe(false);
+    expect(await requeue(w1)).toBe(true);
+    expect(await requeue(w1)).toBe(false);
+    await passes(1, {});
+    expect(sent).toHaveLength(1);
+  });
+
+  it('never parks a row for an outage, or a type waiting for a feature', async () => {
+    await enqueueMany(1);
+    const outage = Object.assign(new Error('down'), { retryable: true });
+    await passes(MAX_SEND_ATTEMPTS + 2, { send: async () => Promise.reject(outage) });
+    expect([...(await parkedState())][0]?.parked_reason).toBeNull();
+    await passes(2, { queueFor: () => undefined, waits: new Set([PersonCreatedV1.type]) });
+    expect([...(await parkedState())][0]?.parked_reason).toBeNull();
+    expect(outboxReadings.oldest.get('candidates')).toBe(0);
+  });
+
+  it('reports the age of the oldest due event, and nothing for a send delayed on purpose', async () => {
+    await enqueueMany(1);
+    await passes(1, { queueFor: () => undefined });
+    expect(outboxReadings.oldest.get('candidates')).toBe((clock.getTime() - NOW.getTime()) / 1000);
+    await admin.execute(sql`update candidates.outbox set attempts = 0,
+      next_attempt_at = ${new Date(clock.getTime() + DAY).toISOString()}`);
+    await passes(1, {});
+    expect(outboxReadings.oldest.get('candidates')).toBe(0);
+  });
+
+  // SAFETY: mutation check: policy outbox_app_retention dropped and the age filter removed -> this test failed
+  it('prunes only long-sent rows and old inbox rows, keeping the keys a sweep asks about again', async () => {
+    await enqueueMany(5);
+    const ids = [...(await rows())].map((r) => r.id);
+    const [old, recent, unsent, stuck, sweep] = ids;
+    const longAgo = new Date(Date.now() - 15 * DAY).toISOString();
+    await admin.execute(sql`update candidates.outbox set sent_at = ${longAgo} where id in (${old}, ${sweep})`);
+    await admin.execute(sql`update candidates.outbox set dedupe_key = 'repository-reread:a:b:v1' where id = ${sweep}`);
+    await admin.execute(sql`update candidates.outbox set sent_at = now() where id = ${recent}`);
+    await admin.execute(sql`update candidates.outbox set parked_reason = 'send refused' where id = ${stuck}`);
+    await admin.execute(sql`insert into candidates.inbox (consumer, message_id, workspace_id, handled_at) values
+      ('t.old', ${uuidv7()}, ${w1}, ${new Date(Date.now() - 31 * DAY).toISOString()}),
+      ('t.new', ${uuidv7()}, ${w1}, ${new Date(Date.now() - 3 * DAY).toISOString()})`);
+    const schemas = { outboxes: ['candidates'], inboxes: ['candidates'] };
+    expect(await withWorkspace(app, w2, (tx) => pruneMessages(tx, schemas, new Date()))).toEqual({
+      outbox: 0,
+      inbox: 0,
+    });
+    expect(await withWorkspace(app, w1, (tx) => pruneMessages(tx, schemas, new Date()))).toEqual({
+      outbox: 1,
+      inbox: 1,
+    });
+    expect([...(await rows())].map((r) => r.id).toSorted()).toEqual([recent, unsent, stuck, sweep].toSorted());
+    // The database holds the line even for a delete with no condition at all.
+    await withWorkspace(app, w1, (tx) => tx.execute(sql`delete from candidates.outbox`));
+    expect([...(await rows())]).toHaveLength(4);
   });
 });

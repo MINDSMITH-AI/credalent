@@ -253,6 +253,7 @@ const {
 const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
+const { pruneMessages } = await import('@credalent/db/retention');
 const { dbFields, log } = await import('@credalent/observability');
 const { PlanChangedV1 } = await import('@credalent/billing');
 const {
@@ -286,6 +287,23 @@ const fileReading = Boolean(env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZUR
 // and insights) and InterviewCompleted.v1 (insights, AIV-P2-024).
 // `decisions` is relayed for PackReady.v1 and PackMembersAdded.v1, the pack summaries (AIV-P2-011), and for
 // DecisionsRecorded.v1, the stage change in intake (AIV-P2-012).
+// Where the daily pruning looks (AIV-P1-425): every workspace-scoped outbox and inbox. The candidate-account outboxes
+// are not pruned (packages/db accountOutboxTable).
+const MESSAGE_SCHEMAS = {
+  outboxes: ['candidates', 'jobs', 'intake', 'evidence', 'notifications', 'interviews', 'decisions', 'files'],
+  inboxes: [
+    'assessment',
+    'billing',
+    'candidates',
+    'decisions',
+    'evidence',
+    'insights',
+    'intake',
+    'interviews',
+    'jobs',
+    'notifications',
+  ],
+};
 const OUTBOXES = [
   'candidates',
   'jobs',
@@ -407,6 +425,26 @@ const QUEUES: Record<string, string> = {
   [EvidenceRequestOpenedV1.type]: UNHANDLED_QUEUE,
   [EvidenceRequestQuietV1.type]: UNHANDLED_QUEUE,
 };
+// Types a feature that is off here leaves unmapped: their rows wait in the outbox for it, never parked (AIV-P1-425).
+const waits = new Set(
+  [
+    EvidenceMappingRequestedV1,
+    SheetImportRequestedV1,
+    CatalogueEvalRequestedV1,
+    JobCodeReadingOnV1,
+    EvidenceCodeReadingRequestedV1,
+    RepositoryReadRequestedV1,
+    RepositoryRefreshRequestedV1,
+    GitHubProfileExpandRequestedV1,
+    CvParseRequestedV1,
+    DocumentReadRequestedV1,
+    LinkReadRequestedV1,
+    FileCleanV1,
+    FileRejectedV1,
+  ]
+    .map((event) => event.type)
+    .filter((type) => !QUEUES[type]),
+);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
@@ -990,6 +1028,7 @@ const relayOnce = createRelay({
   db: relayDb,
   schemas: OUTBOXES,
   queueFor: (type) => QUEUES[type],
+  waits,
   send: (queue, envelope) => outboxBus.send(queue, envelope, stop.signal),
   now,
   signal: stop.signal,
@@ -1011,6 +1050,19 @@ const purgeSupport = systemConsumer(
   createSupportPurge(appDb, createAudit(appDb, now), now),
 );
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
+// Sent outbox rows and old inbox rows (AIV-P1-425). Unsent and parked rows are never deleted.
+const pruneOldMessages = systemConsumer(
+  'prune sent outbox rows and old inbox rows: every workspace in its own transaction, under its RLS',
+  async () => {
+    const removed = { outbox: 0, inbox: 0 };
+    for (const { id } of await createWorkspaceDirectory(appDb).listStatuses()) {
+      const pruned = await withWorkspace(appDb, id, (tx) => pruneMessages(tx, MESSAGE_SCHEMAS, now()));
+      removed.outbox += pruned.outbox;
+      removed.inbox += pruned.inbox;
+    }
+    return removed;
+  },
+);
 let purgedAt = 0;
 
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
@@ -1216,6 +1268,12 @@ while (!stop.signal.aborted) {
   const wait = await relayPass();
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {
+    try {
+      // Row counts only (AGENTS.md 1.2).
+      log.info(await pruneOldMessages(), 'sent messages pruned');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'message pruning failed');
+    }
     purgedAt = now().getTime();
     try {
       // Counts only, never a transcript's text (AGENTS.md 1.2).
