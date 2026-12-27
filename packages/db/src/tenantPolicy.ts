@@ -54,6 +54,7 @@ export function parentScopePolicy(name: string, column: AnyPgColumn, parent: Any
  * Runs `work` seeing every job, then puts the caller's job scope back. Only for what must be true of the whole
  * workspace whoever asks (a clash, a duplicate merge, "no other job has this"); the caller has authorised the action,
  * and nothing of another job's records may be returned to them.
+ * Never run it beside another query on the same `tx` (`Promise.all`): that query would run with the widened scope.
  */
 export async function inWholeWorkspace<T>(tx: Tx, work: () => PromiseLike<T>): Promise<T> {
   const [before] = await tx.execute<{ scope: string | null }>(
