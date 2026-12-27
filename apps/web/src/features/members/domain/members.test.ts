@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { acceptView } from './accept.ts';
 import {
   inTeamFilter,
-  parseInviteForm,
   parseManageForm,
   possessive,
   ROLE_ROWS,
@@ -14,7 +13,6 @@ import {
 } from './members.ts';
 
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
-const CLIENT = '0190d4a2-0000-7000-9000-000000002031';
 
 const form = (fields: Record<string, string | string[]>) => {
   const data = new FormData();
@@ -22,57 +20,6 @@ const form = (fields: Record<string, string | string[]>) => {
     for (const v of Array.isArray(value) ? value : [value]) data.append(key, v);
   return data;
 };
-
-describe('parseInviteForm', () => {
-  it('a hiring owner with a client is an invitation to that client', () => {
-    expect(
-      parseInviteForm(
-        form({ email: ' faisal@example.com ', role: 'hiring_owner', title: 'Head of Engineering', clientIds: CLIENT }),
-      ),
-    ).toEqual({
-      input: {
-        email: 'faisal@example.com',
-        name: '',
-        role: 'hiring_owner',
-        title: 'Head of Engineering',
-        jobIds: [],
-        clientIds: [CLIENT],
-      },
-    });
-  });
-
-  it('takes the invitee’s display name, trimmed', () => {
-    const parsed = parseInviteForm(
-      form({ email: 'hana@example.com', name: '  Hana Owner ', role: 'recruiter', title: '' }),
-    );
-    expect(parsed).toMatchObject({ input: { name: 'Hana Owner' } });
-  });
-
-  it('a hiring owner or interviewer with no job or client asks for jobs', () => {
-    expect(parseInviteForm(form({ email: 'huda@example.com', role: 'interviewer', title: '' }))).toEqual({
-      error: 'jobsRequired',
-    });
-  });
-
-  it("drops the picker's choices for a recruiter, who sees every job", () => {
-    const parsed = parseInviteForm(
-      form({ email: 'omar.agency@example.com', role: 'recruiter', title: '', jobIds: JOB }),
-    );
-    expect(parsed).toMatchObject({ input: { role: 'recruiter', jobIds: [], clientIds: [] } });
-  });
-
-  it.each([
-    ['a bad email', { email: 'not-an-email', role: 'recruiter', title: '' }, 'email'],
-    ['an unknown role', { email: 'huda@example.com', role: 'owner', title: '' }, 'failed'],
-    [
-      'a job id that is not a uuid',
-      { email: 'huda@example.com', role: 'interviewer', title: '', jobIds: 'x' },
-      'failed',
-    ],
-  ])('refuses %s', (_label, fields, error) => {
-    expect(parseInviteForm(form(fields))).toEqual({ error });
-  });
-});
 
 describe('parseManageForm', () => {
   it('reads each change and refuses a malformed one', () => {

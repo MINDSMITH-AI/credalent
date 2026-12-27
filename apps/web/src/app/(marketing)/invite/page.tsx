@@ -36,7 +36,8 @@ export async function generateMetadata({ searchParams }: PageProps<'/invite'>): 
 // Public: an invitation link (AIV-P1-003), steps one and two of joining (AIV-P2-217, R-Join; JoinPage.tsx lists the
 // deviations). The token travels in the query string, which telemetry strips. Reading it shows only the workspace's
 // name, the invited role, and who invited with their words (AIV-P2-209); joining needs a session whose verified email
-// is the invited one.
+// is the invited one. Decided: the words show on step one, before sign-in, to whoever holds the link, as R-Join draws
+// and the ticket asks; an account with another email is not shown them.
 export default async function InvitePage({ searchParams }: PageProps<'/invite'>) {
   const { token, found, limited } = await lookup((await searchParams).token);
   const t = await getTranslations(defaultLocale, defaultTimeZone);

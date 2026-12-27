@@ -66,13 +66,7 @@ export function TeamRoles({ cards, table }: { cards: RoleCard[]; table: RoleTabl
     <div className="flex flex-col gap-6">
       <ul aria-label={t('rolesPage.cardsLabel')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {cards.map(({ role, people, invited, usesPlace }) => (
-          <Card
-            key={role}
-            as="li"
-            title={t(`roles.${role}`)}
-            level={2}
-            className={role === 'owner' ? 'border-brand' : undefined}
-          >
+          <Card key={role} as="li" title={t(`roles.${role}`)} level={2}>
             <p className="text-body text-text-2">{t(`rolesPage.does.${role}`)}</p>
             <p className="mt-3 text-label font-bold text-text">
               {invited

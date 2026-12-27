@@ -3,17 +3,20 @@ import { loadMembers, withLastActive } from '@/features/members/services/loadMem
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { featureState } from '@/server/features';
 import { outboundOn } from '@/server/notifications';
-import { inActiveWorkspace } from '@/server/workspace';
-import { screenMetadata } from '../../Placeholder.tsx';
+import { inActiveWorkspace, settingsLocked } from '@/server/workspace';
+import { screenMetadata } from '../../../Placeholder.tsx';
 import { TeamClient } from './TeamClient.tsx';
-import { TeamHeader } from './TeamHeader.tsx';
+import { TeamHeader } from '../TeamHeader.tsx';
 
 export const generateMetadata = screenMetadata('team');
 
 // "Team" (AIV-P2-208, R-Team.dc.html): everyone in the workspace, for the owner and admins. `loadMembers` authorises
-// `member.invite`, so a recruiter, a hiring owner and an interviewer get the 403 page. Loading and error: this folder's.
+// `member.invite`, as this folder's layout does above the loading state, so a recruiter, a hiring owner and an
+// interviewer get a 403. Loading and error: this folder's.
 export default async function TeamPage() {
   await requireScreen('team');
+  // The layout says why (AIV-P1-480); without a second factor nothing is read.
+  if (await settingsLocked()) return null;
   const result = await inActiveWorkspace(async (ctx) => {
     const data = await loadMembers(ctx);
     const seats = await featureState(ctx, 'core.members');

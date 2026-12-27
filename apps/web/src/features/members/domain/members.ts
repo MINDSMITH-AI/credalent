@@ -1,8 +1,18 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { ASSIGNABLE_ROLES, type Action, type Role } from '@credalent/workspaces';
+import type { Action, AssignableRole, Role } from '@credalent/workspaces';
 import { z } from 'zod';
 
-// Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003).
+// Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003). Only types come from the module
+// packages: a value would pull the module into the page's script.
+
+/** The roles a person is added with or changed to, in the artboard's order. Never the owner (ADR-029 point 10). */
+export const ADD_ROLES = [
+  'admin',
+  'recruiter',
+  'hiring_owner',
+  'interviewer',
+] as const satisfies readonly AssignableRole[];
+export type AddRole = (typeof ADD_ROLES)[number];
 
 /** Roles that work on named jobs only; the form shows the job picker for these. */
 export const JOB_SCOPED: readonly Role[] = ['hiring_owner', 'interviewer'];
@@ -53,18 +63,6 @@ export const possessive = (name: string) => (name.endsWith('s') ? `${name}'` : `
 export const OWNER_NAME_MAX = 120;
 const ids = z.array(z.uuid()).max(200);
 const formIds = (form: FormData, name: string) => form.getAll(name).map(String);
-
-const inviteForm = z.object({
-  email: z.email().max(254),
-  /** The invitee's display name (AIV-P1-381); empty when the inviter left it out. */
-  name: z.string().trim().max(OWNER_NAME_MAX),
-  // Never `owner` (ADR-029 point 10): the module and the database refuse it too.
-  role: z.enum(ASSIGNABLE_ROLES),
-  title: z.string().trim().max(120),
-  jobIds: ids,
-  clientIds: ids,
-});
-export type InviteForm = z.infer<typeof inviteForm>;
 
 /**
  * A link the admin copies and sends themselves (AIV-P1-205), shown once: `path` is `/invite?token=…`, the token
@@ -117,45 +115,8 @@ export type InviteOwnerView = {
   onCopyAgain: (invitationId: string) => Promise<void>;
 };
 
-export type InviteError = 'email' | 'jobsRequired' | 'failed';
-/** What the invite form shows after a submit: the error and what was typed, or the address just invited. */
-export type InviteState = (
-  | { error: InviteError | null; feature?: undefined }
-  /** A lock: the plan's members limit (AIV-P5-070); nobody was invited. */
-  | FeatureLock
-) & {
-  /** `path` is set when outbound email is off: the link to copy; null when Credalent emailed it. */
-  invited: { email: string; expiresAt: string; path: string | null } | null;
-  values: { email: string; name: string; title: string };
-};
-export const initialInviteState: InviteState = {
-  error: null,
-  invited: null,
-  values: { email: '', name: '', title: '' },
-};
-
-/**
- * The posted invite form, validated (AGENTS.md 3.7): the input, or the error to show. A job-scoped role with no job
- * or client is refused here and again by the module and the database.
- */
-export function parseInviteForm(form: FormData): { input: InviteForm } | { error: InviteError } {
-  const parsed = inviteForm.safeParse({
-    email: String(form.get('email') ?? '').trim(),
-    name: form.get('name') ?? '',
-    role: form.get('role'),
-    title: form.get('title') ?? '',
-    // The picker's choices only count for the roles that show it.
-    jobIds: JOB_SCOPED.includes(form.get('role') as Role) ? formIds(form, 'jobIds') : [],
-    clientIds: JOB_SCOPED.includes(form.get('role') as Role) ? formIds(form, 'clientIds') : [],
-  });
-  if (!parsed.success) return { error: parsed.error.issues.some((i) => i.path[0] === 'email') ? 'email' : 'failed' };
-  const { role, jobIds, clientIds } = parsed.data;
-  if (JOB_SCOPED.includes(role) && jobIds.length + clientIds.length === 0) return { error: 'jobsRequired' };
-  return { input: parsed.data };
-}
-
 const manageForm = z.discriminatedUnion('intent', [
-  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ASSIGNABLE_ROLES) }),
+  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ADD_ROLES) }),
   z.object({ intent: z.literal('jobs'), userId: z.uuid(), jobIds: ids, clientIds: ids }),
   z.object({ intent: z.literal('remove'), userId: z.uuid() }),
   z.object({ intent: z.literal('revoke'), invitationId: z.uuid() }),

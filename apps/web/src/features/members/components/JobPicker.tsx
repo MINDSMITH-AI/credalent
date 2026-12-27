@@ -14,7 +14,7 @@ type JobPickerProps = {
 
 /**
  * The jobs a hiring owner or interviewer works on: all of a client's jobs (agencies), or specific jobs. Posts `clientIds`
- * and `jobIds`. Used by the invite form and by "Edit jobs".
+ * and `jobIds`. Used by "Add people" and by "Edit jobs".
  */
 export function JobPicker({ jobs, clients, defaultJobIds = [], defaultClientIds = [], errorId }: JobPickerProps) {
   const t = useTranslations('members.picker');

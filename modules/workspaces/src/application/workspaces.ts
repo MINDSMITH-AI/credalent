@@ -135,14 +135,15 @@ export type WorkspaceStore = {
   /** The invitation with this token hash; null when none. `lock` holds it until commit, so two accepts cannot both join. */
   findInvitationByHash(workspaceId: string, tokenHash: string, lock: boolean): Promise<Invitation | null>;
   /**
-   * Replaces the token hash and expiry of an invitation neither accepted nor revoked, in one update, and marks it sent
-   * by link (the admin now holds it); the invitation, or null when there is no such open one.
+   * Replaces the token hash and expiry of an invitation neither accepted nor revoked, in one update, and marks how the
+   * new link is sent (`link`: the admin now holds it); the invitation, or null when there is no such open one.
    */
   replaceInvitationToken(
     workspaceId: string,
     invitationId: string,
     tokenHash: string,
     expiresAt: Date,
+    channel: Invitation['channel'],
   ): Promise<Invitation | null>;
   /** Sets `acceptedAt` or `revokedAt` on an invitation neither accepted nor revoked; false when it was. */
   closeInvitation(

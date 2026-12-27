@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TeamClient } from '@/app/(recruiter)/app/settings/members/TeamClient.tsx';
+import { TeamClient } from '@/app/(recruiter)/app/settings/members/(list)/TeamClient.tsx';
 import type { ManageState, MemberRow } from '../domain/members.ts';
 import { MembersTable } from './MembersTable.tsx';
 

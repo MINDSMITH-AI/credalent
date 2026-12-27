@@ -1,7 +1,6 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { ASSIGNABLE_ROLES } from '@credalent/workspaces';
 import {
   Avatar,
   Button,
@@ -19,6 +18,7 @@ import {
 } from '@credalent/ui';
 import { Briefcase, Clock, Pencil, Trash2 } from 'lucide-react';
 import {
+  ADD_ROLES,
   JOB_SCOPED,
   sees,
   TEAM_FILTERS,
@@ -344,7 +344,7 @@ export function MembersTable({
             <Hidden name="intent" value="role" />
             <Hidden name="userId" value={open.id} />
             <Select name="role" defaultValue={open.role} aria-label={t('actions.roleFor', { person: open.label })}>
-              {ASSIGNABLE_ROLES.map((r) => (
+              {ADD_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {t(`roles.${r}`)}
                 </option>

@@ -1698,6 +1698,11 @@ describe('AIV-P1-003: invitations to the workspace and to its jobs', () => {
           async () => {},
         ),
       );
+      // "Send again" (AIV-P2-208): emailed again, the channel says so.
+      const again = await asOmar((ctx) =>
+        workspaces.reissueInvitationLink(ctx, invitation.id, undefined, async () => {}),
+      );
+      expect(again.invitation.channel).toBe('email');
       const { invitation: reissued } = await asOmar((ctx) => workspaces.reissueInvitationLink(ctx, invitation.id));
       expect(reissued.channel).toBe('link');
       expect(await audit.listFor(gulf, { type: 'invitation', id: invitation.id })).toContainEqual(

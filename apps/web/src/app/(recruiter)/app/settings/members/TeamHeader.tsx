@@ -13,7 +13,7 @@ type Props = {
 };
 
 /**
- * The header the team pages, their loading state and their error share (AIV-P2-208, R-Team and R-Roles artboards): the
+ * The header of Team and Roles, and of the list's loading state (AIV-P2-208, R-Team and R-Roles artboards): the
  * way back to Settings, the title and its line, "Add people" and the tabs. Deviations: no "Add many at once"
  * (AIV-P2-210) and no "Groups" tab (AIV-P2-216).
  */

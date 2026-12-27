@@ -40,7 +40,13 @@ const workspaces = {
       alongside?: (invitation: object, token: string) => Promise<void>,
       fresh?: () => Promise<void>,
     ) => {
-      const invitations = input.emails.map((email) => ({ ...input, email, expiresAt: EXPIRES, id: `i-${email}` }));
+      const invitations = input.emails.map((email) => ({
+        ...input,
+        email,
+        expiresAt: EXPIRES,
+        id: `i-${email}`,
+        invitedBy: ctx.userId,
+      }));
       if (state.replay) return invitations.map((invitation) => ({ invitation, token: null }));
       const made = [];
       try {
@@ -211,6 +217,8 @@ describe('Scenario: Not enough places', () => {
     expect(state.queued).toEqual([]);
   });
 
+  // SAFETY: mutation check: removed `if (lock) throw new AddRefused(...)` from assertRoomFor -> this test failed (with no
+  // plan the recruiter was stored and emailed)
   it('one recruiter still fits, and a full or missing plan answers its own lock', async () => {
     state.seats = { lock: null, used: 9, limit: 10 };
     expect((await addPeople(two({ emails: ['hana@example.com'] }))).ok).toBe(true);
@@ -220,6 +228,13 @@ describe('Scenario: Not enough places', () => {
       error: 'quota_reached',
       feature: 'core.members',
     });
+    state.seats = { lock: { error: 'feature_not_in_plan', feature: 'core.members' } };
+    expect(await addPeople(two({ emails: ['omar@example.com'] }))).toEqual({
+      ok: false,
+      error: 'feature_not_in_plan',
+      feature: 'core.members',
+    });
+    expect(state.stored).toEqual([]);
   });
 
   it('where nothing is limited (the pilot) twenty recruiters pass', async () => {
@@ -261,6 +276,8 @@ describe('Scenario: Refused', () => {
     expect(state.queued).toEqual([]);
   });
 
+  // SAFETY: mutation check: removed refusedToNoAccess from addPeople's catch -> this test failed (the 403 digest was
+  // rethrown, not the redirect to /no-access)
   it('a recruiter, hiring owner or interviewer gets the 403 page, before any job, member or place is read', async () => {
     state.forbidden = true;
     await expect(addPeople(two())).rejects.toThrow('NEXT_REDIRECT');
@@ -296,6 +313,7 @@ describe('Scenario: Email off or failing', () => {
     expect(workspaces.inviteMembers.mock.calls[0]?.[2]).toBeUndefined();
   });
 
+  // SAFETY: mutation check: logged error.message in logFailure -> this test failed (the address and her words were logged)
   it('if queuing an email fails nobody is invited, and the log holds no address and no word of hers', async () => {
     state.queueFails = true;
     expect(await addPeople(two())).toEqual({ ok: false, error: 'failed' });

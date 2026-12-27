@@ -266,8 +266,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     /**
      * Admins (AIV-P1-205). A new link for an invitation neither accepted nor revoked: the stored hash is replaced in one
      * guarded update, so the old link opens nothing, the expiry restarts under `invitationDays` and the channel becomes
-     * `link` (an emailed invitation's link is now the admin's to send). Audited last; the
-     * new token is returned once. Throws `invitation_invalid` for an unknown, accepted or revoked invitation, or one of
+     * `email` when `alongside` is given ("Send again", AIV-P2-208: the caller queues the email there, before the audit
+     * write), else `link` (the link is now the admin's to send). Audited last; the new token is returned once. Throws `invitation_invalid` for an unknown, accepted or revoked invitation, or one of
      * another workspace. With `jobId`, "Copy the link again" in the job header (AIV-P1-280): admins and recruiters, for
      * that job's hiring-owner invitation only (`invitesOwnerOf`).
      */
@@ -275,6 +275,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       ctx: WorkspaceContext<Tx>,
       invitationId: string,
       jobId?: string,
+      alongside?: Alongside,
     ): Promise<{ invitation: Invitation; token: string }> {
       const store = storeFor(ctx.tx);
       if (jobId === undefined) await authorize(ctx, 'member.invite');
@@ -289,8 +290,16 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       }
       const token = newToken(ctx.workspaceId);
       const expiresAt = invitationExpiry(now(), withDefaults(await store.readSettings(ctx.workspaceId)).invitationDays);
-      const invitation = await store.replaceInvitationToken(ctx.workspaceId, invitationId, hashToken(token), expiresAt);
+      const invitation = await store.replaceInvitationToken(
+        ctx.workspaceId,
+        invitationId,
+        hashToken(token),
+        expiresAt,
+        alongside ? 'email' : 'link',
+      );
       if (!invitation) throw new WorkspaceError('invitation_invalid');
+      // The email with the new link, queued in this transaction and before the audit entry, which stays last.
+      await alongside?.(invitation, token);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'invitation.link_reissued',
         subject: { type: 'invitation', id: invitationId },

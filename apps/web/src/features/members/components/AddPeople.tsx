@@ -196,6 +196,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
           </ul>
           {named.length > 0 && <p className="text-text-2">{t('add.preview.jobs', { jobs: named.join(', ') })}</p>}
           <EmailPreview email={view.email} to={view.addresses} />
+          {view.emailFailed && <p className="text-text-2">{t('add.preview.noEmail')}</p>}
           {view.error && (
             <p role="alert" className="text-err-text">
               {t(`add.errors.${view.error}`)}

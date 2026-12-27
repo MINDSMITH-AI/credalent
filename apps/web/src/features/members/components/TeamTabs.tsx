@@ -7,6 +7,9 @@ import Link from 'next/link';
 /**
  * "People" and "Roles" (R-Team and R-Roles artboards): two pages of one section, so links, with the current one marked.
  * Deviation: no "Groups" tab, which is AIV-P2-216.
+ * shortcut: the same markup as the operator console's `TeamTabs` (features/ops/components/OperatorTeam.tsx), as
+ * `@credalent/ui` has no link component of the router's; make one shared tabs-as-links there when a third section
+ * needs them.
  */
 export function TeamTabs({ current }: { current: 'people' | 'roles' }) {
   const t = useTranslations('members.team');

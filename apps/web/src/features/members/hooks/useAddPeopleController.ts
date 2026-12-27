@@ -25,8 +25,9 @@ type Options = {
 /**
  * "Add people" (AIV-P2-209): the typed addresses, the role, the jobs and the words; what is wrong with them; the
  * preview with the email; and what sending answered. Nothing is sent until the preview is confirmed, and the server
- * validates everything again. The request key is made when the form opens, so a send that reaches the server twice
- * makes one invitation each; "Add more people" starts a new one.
+ * validates everything again. The request key is made when the form opens and again on every change of it, so a send
+ * that reaches the server twice makes one invitation each, and a changed form is never answered as the first send's
+ * replay; "Add more people" starts a new one.
  */
 export function useAddPeopleController({ onTeam, places, outbound }: Options): AddPeopleView {
   const [emails, setEmails] = useState('');
@@ -38,6 +39,7 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
   const [previewOpen, setPreviewOpen] = useState(false);
   const [email, setEmail] = useState<EmailPreviewState>({ status: 'off' });
+  const [emailFailed, setEmailFailed] = useState(false);
   // The addresses the server found in the team since the page loaded.
   const [joined, setJoined] = useState<string[]>([]);
   const [error, setError] = useState<AddPeopleView['error']>(null);
@@ -62,12 +64,17 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
     requestKey,
   };
   const edited = () => setError(null);
+  // SAFETY: what is sent changed, so it is a new send: the key of a send whose answer was lost must not answer it.
+  const changed = () => {
+    edited();
+    setRequestKey(crypto.randomUUID());
+  };
 
   return {
     emails,
     onEmails: (value) => {
       setEmails(value);
-      edited();
+      changed();
     },
     onBlur: () => setChecked(true),
     addresses,
@@ -77,17 +84,20 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
       setRole(next);
       // The picker leaves the page with a role that sees every job, so its ticks go with it.
       if (!JOB_SCOPED.includes(next)) setAccess({ jobIds: [], clientIds: [] });
-      edited();
+      changed();
     },
     scoped,
     access,
     onAccess: (jobIds, clientIds) => {
       setAccess({ jobIds, clientIds });
-      edited();
+      changed();
     },
     jobsMissing: tried && jobsMissing,
     words,
-    onWords: setWords,
+    onWords: (value) => {
+      setWords(value);
+      changed();
+    },
     place,
     canSend,
     previewOpen,
@@ -99,13 +109,16 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
       setPreviewOpen(true);
       if (!outbound) return;
       setEmail({ status: 'loading' });
-      void previewInvitationEmail(input).then(
-        (rendered) => setEmail(rendered ? { status: 'ready', email: rendered } : { status: 'off' }),
-        () => setEmail({ status: 'off' }),
-      );
+      setEmailFailed(false);
+      const shown = (rendered: Awaited<ReturnType<typeof previewInvitationEmail>>) => {
+        setEmail(rendered ? { status: 'ready', email: rendered } : { status: 'off' });
+        setEmailFailed(!rendered);
+      };
+      void previewInvitationEmail(input).then(shown, () => shown(null));
     },
     onClosePreview: () => setPreviewOpen(false),
     email,
+    emailFailed,
     onConfirm: async () => {
       edited();
       // A second press while the first is still sent is ignored; the server's request key covers a repeat that gets through.

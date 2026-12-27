@@ -16,7 +16,7 @@ export const generateMetadata = async (): Promise<Metadata> => ({
 // "Add people" (AIV-P2-209, R-TeamInvite.dc.html; AddPeople.tsx lists the deviations). The owner and admins only: the
 // loader authorises `member.invite`, so anyone else gets the 403 page, and the action checks again.
 export default async function AddPeoplePage() {
-  await requireScreen('settings');
+  await requireScreen('team');
   // The layout says why (AIV-P1-480); without a second factor nothing is read.
   if (await settingsLocked()) return null;
   const loaded = await inActiveWorkspace(loadAddPeople);

@@ -27,7 +27,7 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
     {
       route: '/settings/people',
       at: [
-        app('settings/members/page.tsx'),
+        app('settings/members/(list)/page.tsx'),
         web('features/members/services/memberActions.ts'),
         web('features/members/services/loadAddPeople.ts'),
       ],

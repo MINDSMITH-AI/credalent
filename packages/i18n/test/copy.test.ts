@@ -42,7 +42,6 @@ const MEMBER_ROLE_KEYS = new Set([
   // The member's icon button and dialog for changing their role (AIV-P1-381).
   'members.actions.changeRoleFor',
   'members.roleDialog.title',
-  'members.invite.role',
   // Settings > Members and roles and its "What each role can do" (AIV-P1-108).
   'settings.nav.members',
   'members.section.title',

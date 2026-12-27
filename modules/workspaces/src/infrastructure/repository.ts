@@ -345,10 +345,10 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       const [row] = await (lock ? query.for('update') : query);
       return row ?? null;
     },
-    async replaceInvitationToken(workspaceId, invitationId, tokenHash, expiresAt) {
+    async replaceInvitationToken(workspaceId, invitationId, tokenHash, expiresAt, channel) {
       const [row] = await tx
         .update(invitation)
-        .set({ tokenHash, expiresAt, channel: 'link' })
+        .set({ tokenHash, expiresAt, channel })
         .where(
           and(
             eq(invitation.workspaceId, workspaceId),

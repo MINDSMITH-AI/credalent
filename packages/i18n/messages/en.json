@@ -7519,30 +7519,14 @@
       "noJobs": "There are no jobs yet. Add a job first, then invite its hiring owner."
     },
     "invite": {
-      "title": "Invite member",
-      "email": "Email",
-      "role": "Role",
-      "jobTitle": "Job title",
-      "optional": "(optional)",
-      "jobTitleHint": "Shown in the app, such as “CPO, Payments”.",
-      "name": "Name",
-      "nameHint": "How this person appears in Credalent, such as “Hana Owner”. They can change it after they join.",
-      "allJobs": "Workspace admins and recruiters see every job.",
-      "submit": "Send invitation",
-      "submitLink": "Create invitation link",
-      "sent": "Invitation sent to {email}. It expires on {expiresAt, date, fullDate}.",
       "errors": {
-        "email": "Enter an email address.",
-        "jobsRequired": "Choose the jobs this person works on.",
-        "limit": "Your plan’s member limit is reached. Nobody was invited.",
-        "failed": "The invitation was not sent. Try again."
+        "jobsRequired": "Choose the jobs this person works on."
       }
     },
     "accept": {
       "title": "Join a workspace",
       "body": "{workspace} invited you to Credalent as {role}.",
       "bodyFrom": "{inviter} invited you to {workspace} as {role}.",
-      "wordsFrom": "From {inviter}",
       "quoted": "“{words}”",
       "join": "Join {workspace}",
       "otherEmail": "This invitation was sent to another email address. Sign out, then open the link again and sign in with the address it was sent to.",
@@ -7772,7 +7756,8 @@
         "jobs": "Jobs: {jobs}",
         "consequence": "{count, plural, one {They get one email with their own link.} other {Each person gets one email with their own link.}}",
         "consequenceLink": "No email is sent here: you get {count, plural, one {a link} other {# links}} to send yourself, shown once.",
-        "sending": "Sending…"
+        "sending": "Sending…",
+        "noEmail": "We could not load the email preview. Try again."
       },
       "errors": {
         "input": "Check the addresses. Nobody was invited.",

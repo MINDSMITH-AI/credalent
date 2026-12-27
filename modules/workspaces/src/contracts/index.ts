@@ -431,12 +431,15 @@ export interface WorkspacesContract {
    * Admins (AIV-P1-205). Replaces the link of an invitation neither accepted nor revoked: the old one opens nothing, the
    * expiry restarts, `invitation.link_reissued` is audited last, and the new token is returned once. Throws
    * `invitation_invalid` for an unknown, accepted or revoked invitation, or one of another workspace. With `jobId`,
-   * admins and recruiters, for that job's hiring-owner invitation only (AIV-P1-280).
+   * admins and recruiters, for that job's hiring-owner invitation only (AIV-P1-280). `alongside` runs with the new
+   * token before the audit write (the caller queues the email there, "Send again", AIV-P2-208) and makes the channel
+   * `email`; without it the channel is `link`.
    */
   reissueInvitationLink(
     ctx: WorkspaceContext,
     invitationId: string,
     jobId?: string,
+    alongside?: (invitation: Invitation, token: string) => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string }>;
   /** Admins. Invitations neither accepted nor revoked, newest first, expired ones included. */
   /**

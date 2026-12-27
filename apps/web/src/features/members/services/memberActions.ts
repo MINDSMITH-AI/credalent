@@ -29,9 +29,7 @@ import type { RenderedEmail } from '@/features/decision-pack/domain/emailPreview
 import { inviteQuery } from '../domain/accept.ts';
 import { addPeopleSchema, type AddPeopleInput, type AddPeopleResult } from '../domain/addPeople.ts';
 import {
-  initialInviteState,
   possessive,
-  parseInviteForm,
   parseManageForm,
   copyAgainSchema,
   handOverSchema,
@@ -41,7 +39,6 @@ import {
   type InviteOwnerInput,
   type InviteOwnerResult,
   type InviteLink,
-  type InviteState,
   type ManageState,
 } from '../domain/members.ts';
 import { teamEmails } from './loadAddPeople.ts';
@@ -94,7 +91,8 @@ async function queueInvitationEmail(ctx: WorkspaceContext, invitation: Invitatio
         expiresAt: invitation.expiresAt,
         link: `${email.origin}/invite${inviteQuery(token)}`,
         // The inviter's own words (AIV-P2-209); the key is left out when there are none.
-        ...(invitation.words && { words: invitation.words }),
+        // SAFETY: the email signs them with its sender, so "Send again" by anyone else leaves them out.
+        ...(invitation.words && invitation.invitedBy === ctx.userId && { words: invitation.words }),
       },
     },
   );
@@ -157,52 +155,6 @@ async function reissueLock(ctx: WorkspaceContext, invitationId: string, jobId?: 
 const logFailure = (area: string, error: unknown) =>
   // The name only: an error's detail can repeat the email typed (AGENTS.md 1.2).
   log.error({ area, 'error.type': error instanceof Error ? error.name : 'unknown' }, 'members change failed');
-
-/**
- * "Invite" (AIV-P1-003): validates the form (AGENTS.md 3.7), then, as an admin of the active workspace (`member.invite`
- * in the module; anyone else gets the 403 page), stores the invitation and queues its email in one transaction. With
- * outbound email off (AIV-P1-205) nothing is queued: the link is returned once for the admin to send themselves. The
- * workspace and the inviter come from the server, never from the form.
- */
-export async function inviteMember(_previous: InviteState, form: FormData): Promise<InviteState> {
-  const values = {
-    email: String(form.get('email') ?? ''),
-    name: String(form.get('name') ?? ''),
-    title: String(form.get('title') ?? ''),
-  };
-  const parsed = parseInviteForm(form);
-  if ('error' in parsed) return { error: parsed.error, invited: null, values };
-  const { input } = parsed;
-  let result;
-  try {
-    const emailed = outboundOn();
-    result = await inActiveWorkspace(async (ctx) => {
-      await assertOwnJobs(ctx, input.jobIds);
-      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody who uses a place is invited and members
-      // keep access.
-      await getWorkspaces().authorize(ctx, 'member.invite');
-      const lock = await placeLock(ctx, input.role);
-      if (lock) return lock;
-      const { invitation, token } = await getWorkspaces().inviteMember(
-        ctx,
-        { ...input, name: input.name || null, title: input.title || null },
-        emailed ? (sent, sentToken) => queueInvitationEmail(ctx, sent, sentToken) : undefined,
-      );
-      return { expiresAt: invitation.expiresAt.toISOString(), path: emailed ? null : `/invite${inviteQuery(token)}` };
-    });
-  } catch (error) {
-    refusedToNoAccess(error);
-    unstable_rethrow(error);
-    if (error instanceof WorkspaceError && error.code === 'jobs_required')
-      return { error: 'jobsRequired', invited: null, values };
-    logFailure('members-invite', error);
-    return { error: 'failed', invited: null, values };
-  }
-  if (!result) redirect(NO_ACCESS);
-  if ('feature' in result.value) return { ...result.value, invited: null, values };
-  revalidatePath(MEMBERS);
-  return { ...initialInviteState, invited: { email: input.email, ...result.value } };
-}
 
 const inviteOwner = workspaceAction(
   'job.invite',
@@ -292,13 +244,17 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
       else if (input.intent === 'reissue') {
         const lock = await reissueLock(ctx, input.invitationId);
         if (lock) return lock;
-        const { invitation, token } = await workspaces.reissueInvitationLink(ctx, input.invitationId);
-        // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, for an
-        // invitation first sent by email or by link; where it does not, the link is shown once to copy.
-        // shortcut: the module marks a reissued invitation `link` even when it is emailed again; nothing reads the
-        // channel on the team list. Keep the channel in `reissueInvitationLink` when a screen needs it.
-        if (outboundOn()) await queueInvitationEmail(ctx, invitation, token);
-        else {
+        // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, before the
+        // module's audit entry, for an invitation first sent by email or by link; where it does not, the link is
+        // shown once to copy.
+        const emailed = outboundOn();
+        const { invitation, token } = await workspaces.reissueInvitationLink(
+          ctx,
+          input.invitationId,
+          undefined,
+          emailed ? (sent, sentToken) => queueInvitationEmail(ctx, sent, sentToken) : undefined,
+        );
+        if (!emailed) {
           const expiresAt = invitation.expiresAt.toISOString();
           link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
         }

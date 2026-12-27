@@ -1,25 +1,18 @@
 // "Add people" (AIV-P2-209, R-TeamInvite.dc.html): one or several addresses, one role, the jobs and a few words.
 // Pure: no React, no I/O (ADR-003). Only types come from the module packages: a value would pull the module into the
-// page's script.
-import type { Action, AssignableRole } from '@credalent/workspaces';
+// page's script (the roles are members.ts's own list).
+import type { Action } from '@credalent/workspaces';
 import { z } from 'zod';
 import type { EmailPreviewState } from '@/features/decision-pack/domain/emailPreview.ts';
 import { ROLE_CAN } from '@/features/join/domain/join.ts';
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { EMAIL_MAX, JOB_SCOPED, placeFor, type InviteLink, type Places } from './members.ts';
+import { ADD_ROLES, EMAIL_MAX, JOB_SCOPED, placeFor, type AddRole, type InviteLink, type Places } from './members.ts';
+
+export { ADD_ROLES, type AddRole };
 
 /** The most people one send adds, and the longest "few words": the workspaces module's `INVITATIONS_MAX` and `INVITATION_WORDS_MAX`. */
 export const ADD_MAX = 20;
 export const WORDS_MAX = 500;
-
-/** The roles a person is added with, in the artboard's order. Never the owner (ADR-029 point 10). */
-export const ADD_ROLES = [
-  'admin',
-  'recruiter',
-  'hiring_owner',
-  'interviewer',
-] as const satisfies readonly AssignableRole[];
-export type AddRole = (typeof ADD_ROLES)[number];
 
 /** The addresses as typed: split on commas, semicolons and white space, lower-case, blanks dropped. */
 export const parseAddresses = (typed: string): string[] =>
@@ -159,6 +152,8 @@ export type AddPeopleView = {
   onClosePreview: () => void;
   /** The email as the first person gets it; `off` where no email leaves. */
   email: EmailPreviewState;
+  /** Email leaves here, but its preview could not be rendered: the card says so. */
+  emailFailed: boolean;
   /** Resolves to `false` when the server refused: the preview then says why and stays open. */
   onConfirm: () => Promise<boolean>;
   error: 'input' | 'onTeam' | 'jobsRequired' | 'places' | 'failed' | null;

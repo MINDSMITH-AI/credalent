@@ -45,7 +45,7 @@ describe('inviteMember', () => {
 describe('reissueInvitationLink on a job', () => {
   const owner = { id: 'invitation-1', role: 'hiring_owner', jobIds: ['job-1'], clientIds: [] };
   const setup = (jobOpen: () => Promise<void>) => {
-    const replaceInvitationToken = vi.fn(async () => owner);
+    const replaceInvitationToken = vi.fn(async (..._args: unknown[]) => owner);
     const audit = vi.fn(async () => {});
     const store = {
       listInvitations: async () => [owner],
@@ -70,7 +70,11 @@ describe('reissueInvitationLink on a job', () => {
       status: 'active',
       tx: null,
     };
-    return { run: () => useCases.reissueInvitationLink(ctx, 'invitation-1', 'job-1'), replaceInvitationToken, audit };
+    return {
+      run: (alongside?: () => Promise<void>) => useCases.reissueInvitationLink(ctx, 'invitation-1', 'job-1', alongside),
+      replaceInvitationToken,
+      audit,
+    };
   };
 
   // SAFETY: mutation check: removed `ports.jobOpen?.(ctx, jobId)` from reissueInvitationLink -> this test failed (the token was replaced)
@@ -88,7 +92,26 @@ describe('reissueInvitationLink on a job', () => {
     const { run, replaceInvitationToken, audit } = setup(async () => {});
     await run();
     expect(replaceInvitationToken).toHaveBeenCalledOnce();
+    expect(replaceInvitationToken.mock.calls[0]).toHaveLength(5);
+    expect(replaceInvitationToken.mock.calls[0]?.at(-1)).toBe('link');
     expect(audit).toHaveBeenCalledOnce();
+  });
+
+  // AIV-P2-208 "Send again" (AGENTS.md 3.6): the email is queued before the audit entry, which stays the last write.
+  // SAFETY: mutation check: moved `await alongside?.(invitation, token)` after the audit write -> this test failed
+  it('with an email alongside: the channel is email, and the email is queued before the audit entry', async () => {
+    const { run, replaceInvitationToken, audit } = setup(async () => {});
+    const order: string[] = [];
+    audit.mockImplementation(async () => void order.push('audit'));
+    await run(async () => void order.push('email'));
+    expect(replaceInvitationToken.mock.calls[0]?.at(-1)).toBe('email');
+    expect(order).toEqual(['email', 'audit']);
+  });
+
+  it('an email that cannot be queued stops the reissue before its audit entry', async () => {
+    const { run, audit } = setup(async () => {});
+    await expect(run(() => Promise.reject(new Error('no email')))).rejects.toThrow('no email');
+    expect(audit).not.toHaveBeenCalled();
   });
 });
 

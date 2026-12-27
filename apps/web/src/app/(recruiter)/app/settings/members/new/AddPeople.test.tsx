@@ -145,6 +145,37 @@ describe('Scenario: Two recruiters', () => {
     expect((await screen.findByRole('status')).textContent).toContain('2 invitations sent.');
     expect(send).toHaveBeenCalledTimes(1);
   });
+
+  // SAFETY: mutation check: removed `setRequestKey(crypto.randomUUID())` from the controller's `changed` -> this test
+  // failed (the changed form was sent under the first send's key, which the server answers as a replay)
+  it('a send that failed is tried again under the same key, and a changed form under a new one', async () => {
+    show();
+    await type('hana@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    await within(dialog).findByRole('alert');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    const key = (call: number) => (send.mock.calls[call]?.[0] as { requestKey: string } | undefined)?.requestKey;
+    expect(key(0)).toMatch(/^[0-9a-f-]{36}$/);
+    expect(key(1)).toBe(key(0));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await type(', bilal@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send 2 invitations' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send 2 invitations' }));
+    expect(send.mock.calls[2]?.[0]).toMatchObject({ emails: ['hana@example.com', 'bilal@example.com'] });
+    expect(key(2)).not.toBe(key(0));
+  });
+
+  it('an email preview that cannot be loaded says so, and the people can still be sent to', async () => {
+    preview.mockResolvedValueOnce(null);
+    show();
+    await type('hana@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'See the email' }));
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByText('We could not load the email preview. Try again.')).toBeTruthy();
+    expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Send invitation' }).disabled).toBe(false);
+  });
 });
 
 describe('"What will they do?"', () => {
