@@ -29,7 +29,7 @@ import {
 } from '../domain/summary.ts';
 import { renderTranscript, transcriptVerdict, type ProposalNote } from '../domain/transcript.ts';
 import { refusedByAssessment } from './decision.ts';
-import { draftOpen, holdsScorecard, scorecardHolder, type Ports } from './interviews.ts';
+import { draftOpen, heldForWriting, holdsScorecard, scorecardHolder, type Ports } from './interviews.ts';
 import type { TranscriptStore } from './transcripts.ts';
 
 /** The summaries store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -286,7 +286,7 @@ export function summaryUseCases(ports: SummaryPorts & DecisionPorts) {
       competencyIds: readonly string[],
     ): Promise<ScorecardDraft | null> {
       const asked = fillInput.parse(competencyIds);
-      const { interview, proposals } = await proposed(ctx, summaryId);
+      const { interview, proposals } = await heldForWriting(ports, ctx, () => proposed(ctx, summaryId));
       draftOpen(interview);
       const drafts = storeFor(ctx.tx);
       const stored = await drafts.findDraft(ctx.workspaceId, interview.id);

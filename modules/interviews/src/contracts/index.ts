@@ -4,6 +4,7 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type {
+  BookingHold,
   CreateInterviewInput,
   InterviewFilter,
   RescheduleInterviewInput,
@@ -321,6 +322,11 @@ export interface InterviewsContract {
    * `interviewGaps`.
    */
   createInterview(ctx: WorkspaceContext, input: CreateInterviewInput): Promise<{ interviewId: string }>;
+  /**
+   * Admins and recruiters on the job: holds every round and interviewer one transaction is about to book, in the one
+   * order the module takes them, until it commits (AIV-P2-213). First, by a caller that books in more than one step.
+   */
+  holdForBooking(ctx: WorkspaceContext, jobId: string, booking: BookingHold): Promise<void>;
   /**
    * A job's interview rounds (AIV-P2-095): its own plan, else the workspace default, else three built-in rounds. For
    * anyone who may see the job's interviews (`interview.view`); null for a job the context cannot see. With `jobId`

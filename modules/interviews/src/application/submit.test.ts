@@ -60,6 +60,7 @@ function setup(over: Partial<SubmitPorts> = {}, row = interview(), draft: Scorec
   const calls: string[] = [];
   const store = {
     find: vi.fn<InterviewStore['find']>(async () => row),
+    lockRound: vi.fn<InterviewStore['lockRound']>(async () => undefined),
     findDraft: vi.fn<InterviewStore['findDraft']>(async () => draft),
     moveStatus: vi.fn<InterviewStore['moveStatus']>(async () => (calls.push('complete'), true)),
     saveDraft: vi.fn<InterviewStore['saveDraft']>(async () => void calls.push('store scorecard')),

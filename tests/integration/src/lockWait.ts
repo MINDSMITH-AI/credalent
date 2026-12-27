@@ -1,4 +1,4 @@
-import type { Db } from '@credalent/db';
+import { withWorkspace, type Db, type Tx } from '@credalent/db';
 import { sql } from 'drizzle-orm';
 
 /** Resolves once the app role waits on a row lock, so a race test never sleeps a fixed time (AIV-P1-575). */
@@ -20,3 +20,29 @@ export const deferred = <T = void>() => {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 };
+
+/** Holds an interviewer's bookings as scheduling and a removal do (the interviews store's `lockInterviewers`). */
+export const holdInterviewer = (tx: Tx, workspaceId: string, userId: string) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`interviews.interviewer:${workspaceId}:${userId}`}, 0))`,
+  );
+
+/**
+ * Runs `held` in a transaction on `db` and starts `late` on another connection while it is open; once `late` waits on a
+ * lock, `then` runs in the first transaction, which commits. Resolves to what `late` threw or answered.
+ */
+export async function whileHeld(
+  { admin, db, workspaceId }: { admin: Db; db: Db; workspaceId: string },
+  held: (tx: Tx) => Promise<unknown>,
+  late: () => Promise<unknown>,
+  then: (tx: Tx) => Promise<unknown> = async () => undefined,
+): Promise<unknown> {
+  let waiting: Promise<unknown> | undefined;
+  await withWorkspace(db, workspaceId, async (tx) => {
+    await held(tx);
+    waiting = late().catch((error: unknown) => error);
+    await untilLockWait(admin);
+    await then(tx);
+  });
+  return waiting;
+}

@@ -94,7 +94,7 @@ const publishListingChange: Ports['publishListingChange'] = (ctx, { listed, jobI
 export function createJobs(
   workspaces: Pick<
     WorkspacesContract,
-    'authorize' | 'listClients' | 'clientName' | 'getWorkspace' | 'setJobOwner' | 'keepNewJob'
+    'authorize' | 'listClients' | 'clientName' | 'getWorkspace' | 'setJobOwner' | 'holdMembers' | 'keepNewJob'
   >,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
@@ -109,6 +109,7 @@ export function createJobs(
     listClients: (ctx) => workspaces.listClients(ctx),
     clientName: (ctx, job) => workspaces.clientName(ctx, job),
     setJobOwner: (ctx, input) => workspaces.setJobOwner(ctx, input),
+    holdMembers: (ctx) => workspaces.holdMembers(ctx),
     keepNewJob: (ctx, job) => workspaces.keepNewJob(ctx, job),
     publishedCatalogue: (ctx, version) => readPublishedCatalogue(ctx.tx, version),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,

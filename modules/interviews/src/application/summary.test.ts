@@ -103,6 +103,7 @@ function setup(interview = INTERVIEW) {
   const shared = {
     storeFor: () => ({
       find: async (_w: string, interviewId: string) => (interviewId === interview.id ? interview : null),
+      lockRound: async () => undefined,
       findDraft: async () => drafts.draft,
       saveDraft: async ({ competencies, recommendation }: ScorecardDraft) => {
         calls.push('draft');

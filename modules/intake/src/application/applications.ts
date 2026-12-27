@@ -165,6 +165,8 @@ type Connector = { client: string; tool: string; confirmed: string };
 export type ChooseOptions = {
   connector?: Connector;
   alongside?: (chosen: ChooseForInterviewResult['chosen']) => Promise<void>;
+  /** Who `alongside` books, besides the member: held together with them before anything is written. */
+  interviewerUserIds?: readonly string[];
 };
 
 /**
@@ -172,6 +174,15 @@ export type ChooseOptions = {
  * assessment package; without them `chooseForInterview` throws.
  */
 export type InterviewPorts = {
+  /**
+   * The interviews contract's `holdForBooking`, in `ctx.tx`: every round and interviewer this choice books, in one order,
+   * so two choices with each other's members, or a removal at the same time, never wait on each other (AIV-P2-213).
+   */
+  holdForBooking(
+    ctx: WorkspaceContext,
+    jobId: string,
+    booking: { applicationIds: readonly string[]; round: 1; interviewerUserIds: readonly string[] },
+  ): Promise<void>;
   /**
    * The interviews contract's `createInterview`, in `ctx.tx`; it authorises `interview.schedule` on the job itself and
    * takes the round's competencies from the job's plan, or the candidate's evidence gaps (AIV-P2-095).
@@ -1086,7 +1097,7 @@ export function applicationUseCases({
     async chooseForInterview(
       ctx: WorkspaceContext,
       raw: ChooseForInterviewInput,
-      { connector, alongside }: ChooseOptions = {},
+      { connector, alongside, interviewerUserIds = [] }: ChooseOptions = {},
     ): Promise<ChooseForInterviewResult> {
       if (!interviews) throw new Error('Choosing for interview is not wired in this app');
       const input = chooseForInterviewInputSchema.parse(raw);
@@ -1109,6 +1120,11 @@ export function applicationUseCases({
       // The Round 1 guide is written from the gaps (AIV-P2-160): someone not assessed yet refuses the whole choice.
       // SAFETY: mutation check: dropped this refusal -> held-applications.test.ts "Interview and evidence request" failed
       if (applications.some((a) => a.held && choosable(a))) throw new IntakeError('not_assessed');
+      await interviews.holdForBooking(ctx, job.jobId, {
+        applicationIds: applications.map((a) => a.id),
+        round: 1,
+        interviewerUserIds: [ctx.userId, ...interviewerUserIds],
+      });
       const changes: StageChange[] = [];
       const chosen: ChooseForInterviewResult['chosen'] = [];
       const skipped: string[] = [];

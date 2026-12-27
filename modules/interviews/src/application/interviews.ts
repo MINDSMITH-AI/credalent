@@ -55,7 +55,9 @@ export type InterviewStore = {
   ): Promise<boolean>;
   /**
    * Holds each interviewer's bookings until commit: whoever books them next waits, then sees this one (AIV-P1-312), so a
-   * clash check and the write after it are one step. Taken after `lockRound`, never before it: one order, no deadlock.
+   * clash check and the write after it are one step. One order everywhere, so no deadlock: every round (`lockRound`)
+   * first, then every interviewer in one call. A transaction that books in more than one step (choosing for interview
+   * with a time) holds them all first with `holdForBooking`; what each step then locks it holds already.
    */
   lockInterviewers(workspaceId: string, userIds: readonly string[]): Promise<void>;
   /** Moves a `scheduled` interview's time while it is still `from`, so a start, a cancel or another move meanwhile wins. */
@@ -251,6 +253,9 @@ export const createInterviewInputSchema = z.strictObject({
 });
 export type CreateInterviewInput = z.input<typeof createInterviewInputSchema>;
 
+/** What one transaction is about to book: these applications in one round, with these interviewers. */
+export type BookingHold = { applicationIds: readonly string[]; round: number; interviewerUserIds: readonly string[] };
+
 /** The clashes the person was shown and chose to keep the time with (AIV-P2-007); any other warns again (AIV-P1-313). */
 const keepClashesSchema = z
   .array(z.strictObject({ interviewerUserId: z.uuid(), clashAt: z.date() }))
@@ -346,6 +351,24 @@ export async function scorecardHolder(
   if (!job) throw new ForbiddenError();
   await ports.authorize(ctx, 'scorecard.submit', job);
   return interview;
+}
+
+/**
+ * What `read` finds, once more under the round's lock, for a write to a scorecard: a hand-over (AIV-P2-213) holds the
+ * round, so a save, a fill or a submit that was on its way waits for it and is then refused.
+ * SAFETY: refused too when the interviewer changed in between: nobody's draft lands on someone else's interview, whoever
+ * saves it (AGENTS.md 1.6).
+ */
+export async function heldForWriting<T extends { interview: Interview }>(
+  ports: Pick<Ports, 'storeFor'>,
+  ctx: WorkspaceContext,
+  read: () => Promise<T>,
+): Promise<T> {
+  const { interview: seen } = await read();
+  await ports.storeFor(ctx.tx).lockRound(ctx.workspaceId, seen.applicationId, seen.round);
+  const found = await read();
+  if (found.interview.interviewerUserId !== seen.interviewerUserId) throw new ForbiddenError();
+  return found;
 }
 
 const open = (interview: Interview) => interview.status !== 'completed' && interview.status !== 'cancelled';
@@ -645,7 +668,9 @@ export function interviewUseCases(ports: Ports) {
 
     async saveScorecardDraft(ctx: WorkspaceContext, interviewId: string, raw: ScorecardDraft): Promise<void> {
       const draft = scorecardDraftSchema.parse(raw);
-      const interview = await scorecardHolder(ports, ctx, interviewId);
+      const { interview } = await heldForWriting(ports, ctx, async () => ({
+        interview: await scorecardHolder(ports, ctx, interviewId),
+      }));
       draftOpen(interview);
       const ids = draft.competencies.map((c) => c.competencyId);
       // Every competency of the interview's rubric version may be rated (AIV-P1-473), the interview's own first.
@@ -664,6 +689,19 @@ export function interviewUseCases(ports: Ports) {
         updatedBy: ctx.userId,
         updatedAt: now(),
       });
+    },
+
+    async holdForBooking(
+      ctx: WorkspaceContext,
+      jobId: string,
+      { applicationIds, round, interviewerUserIds }: BookingHold,
+    ): Promise<void> {
+      const job = await jobResource(ctx, jobId);
+      if (!job) throw new InterviewError('job_not_found');
+      await authorize(ctx, 'interview.schedule', job);
+      const store = storeFor(ctx.tx);
+      for (const id of [...new Set(applicationIds)].toSorted()) await store.lockRound(ctx.workspaceId, id, round);
+      await store.lockInterviewers(ctx.workspaceId, interviewerUserIds);
     },
 
     async createInterview(ctx: WorkspaceContext, raw: CreateInterviewInput): Promise<{ interviewId: string }> {

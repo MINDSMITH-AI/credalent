@@ -366,7 +366,7 @@ function setupChoose(
     auditBatchConfirmed: vi.fn(),
     auditStageChanged,
     auditLinkAdded: vi.fn(),
-    interviews: { createInterview },
+    interviews: { createInterview, holdForBooking: vi.fn() },
     removal,
     findOrCreatePerson: vi.fn(),
     findPerson: vi.fn(),

@@ -17,7 +17,7 @@ import {
 } from '../domain/scorecard.ts';
 import type { LiveTaskStore } from './liveTasks.ts';
 import { recordAndApply } from './decision.ts';
-import { scorecardHolder, type Ports } from './interviews.ts';
+import { heldForWriting, scorecardHolder, type Ports } from './interviews.ts';
 import type { DecisionPorts, SummaryPorts } from './summary.ts';
 
 export type SubmitPorts = Pick<
@@ -61,7 +61,9 @@ export function submitUseCases(ports: SubmitPorts) {
       raw: SubmitScorecardInput,
     ): Promise<SubmittedScorecard> {
       const { previewId } = submitInput.parse(raw);
-      const interview = await scorecardHolder(ports, ctx, interviewId);
+      const { interview } = await heldForWriting(ports, ctx, async () => ({
+        interview: await scorecardHolder(ports, ctx, interviewId),
+      }));
       if (interview.status === 'completed') throw new InterviewError('scorecard_submitted');
       const status = effectiveStatus(interview, now());
       if (status === 'cancelled') throw new InterviewError('scorecard_closed');
