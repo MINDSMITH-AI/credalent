@@ -172,9 +172,10 @@ export function workspaceAction<Input, Result>(
     withSpan(`action ${action}`, async () => {
       const input = options.input.parse(raw);
       const result = await inActiveWorkspace(async (ctx) => {
-        // With no job named this is the role's gate, as it always was for a recruiter: the handler's use cases check
-        // the stored record's job, also for a recruiter in a group (ADR-029 point 11).
-        await getWorkspaces().authorize(ctx, action, (await options.resource?.(ctx, input)) ?? JOBS_IN_REACH);
+        // With no job named this is the role's gate, as it always was for a recruiter: for one in a group it says so
+        // (ADR-029 point 11), and the handler's use cases check the stored record's job.
+        const resource = (await options.resource?.(ctx, input)) ?? (ctx.reach && JOBS_IN_REACH);
+        await getWorkspaces().authorize(ctx, action, resource);
         return handler(ctx, input);
       });
       if (!result) forbidden();
