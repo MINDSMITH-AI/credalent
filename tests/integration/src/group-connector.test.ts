@@ -305,15 +305,18 @@ describe("Feature: The ChatGPT and Claude tools follow a recruiter's group (AIV-
     });
   });
 
-  it('on her own job the tools that contact a candidate work as for anyone: an invitation is sent at her click', async () => {
+  it('on her own job the tools that contact a candidate work as for anyone: an invitation and an evidence request are sent at her click', async () => {
     // The interview the scenario above scheduled.
     const invitation = await prepare(g.layla, 'send_interview_invitation', { interviewId: g.samiInterview });
     expect((await click(invitation)).message).toBe('Sent. You can go back to Claude.');
     const [queued] = await g.admin.execute(sql`select count(*)::int as n from notifications.message`);
     expect(queued).toEqual({ n: 1 });
-    // An evidence request is prepared and shown on her page; its send is the todo below.
     const request = await prepare(g.layla, 'request_evidence', INPUTS['request_evidence']?.(falcon) ?? {});
-    expect(await open(request)).toMatchObject({ status: 'ready' });
+    expect((await click(request)).message).toBe('Sent. You can go back to Claude.');
+    const [sent] = await g.admin.execute(
+      sql`select status from evidence.request where candidate_id = ${g.huda} and job_id = ${g.f1}`,
+    );
+    expect(sent).toEqual({ status: 'sent' });
   });
 
   it('a job she adds for her group’s client is hers; one for a client outside it is never created', async () => {
@@ -326,10 +329,16 @@ describe("Feature: The ChatGPT and Claude tools follow a recruiter's group (AIV-
     expect(made).toEqual({ n: 1 });
   });
 
-  // Not yet hers: intake's `issueUploadLink` authorises `candidate.create` with no job, which refuses a recruiter in a
-  // group. The tool already authorises `file.upload` on the stored job; this passes once intake checks the job it reads.
+  // The files it stores are linked after the response, each read naming the stored job: that is proven with the
+  // files port faked in apps/web/src/features/mcp/services/uploads.test.ts (this suite has no blob storage).
+  it('add_cvs_from_chat prepares on her own job', async () => {
+    const preview = await call(g.layla, 'add_cvs_from_chat', INPUTS['add_cvs_from_chat']?.(falcon) ?? {});
+    expect(preview.isError, textOf(preview)).toBeFalsy();
+    expect(textOf(preview)).toContain('Add 1 CV (1 PDF) to Falcon engineer?');
+  });
+
+  // Not yet hers: intake's `issueUploadLink` (modules/intake uploadLinks.ts) authorises `candidate.create` before it
+  // reads the job, with no job named, which refuses a recruiter in a group. The tool already authorises `file.upload` on
+  // the stored job; this passes once intake authorises on the job it resolves.
   it.todo('get_cv_upload_link gives her a link for her own job');
-  // Not yet hers: evidence's `sendRequests` authorises `candidate.create` with no job too (as `draftRequestMessage` and
-  // `saveRequestMessage` do, for a draft with no saved message). request_evidence authorises on the stored job already.
-  it.todo('request_evidence is sent at her click for a candidate on her own job');
 });

@@ -153,18 +153,20 @@ async function linkWhenScanned(userId: string, workspaceId: string, jobId: strin
   try {
     const files = getFiles()?.files;
     if (!files) return;
+    // The job is named on every read of her own upload: a recruiter in a group is refused without it (AIV-P2-220).
+    const findClean = (ctx: WorkspaceContext, id: string) => files.findCleanUpload(ctx, id, jobId);
     const scanning = async () =>
-      (await inScope((ctx) => Promise.all(fileIds.map((id) => files.getStatus(ctx, id))))).includes('pending');
+      (await inScope((ctx) => Promise.all(fileIds.map((id) => files.getStatus(ctx, id, jobId))))).includes('pending');
     for (const until = Date.now() + SCAN_WAIT_MS; (await scanning()) && Date.now() < until;)
       await new Promise((done) => setTimeout(done, SCAN_POLL_MS));
     await inScope(async (ctx) => {
       const clean = [];
-      for (const id of fileIds) if ((await files.findCleanUpload(ctx, id))?.purpose === 'cv') clean.push(id);
+      for (const id of fileIds) if ((await findClean(ctx, id))?.purpose === 'cv') clean.push(id);
       const linked =
         clean.length > 0 &&
         (
           await linkCleanCvs(
-            { files, intake: getIntake() },
+            { files: { findCleanUpload: findClean }, intake: getIntake() },
             ctx,
             // The member confirmed the responsibility statement shown in the chat's preview (AIV-P1-104).
             { jobId, rightToProcessConfirmed: true, source: 'recruiter', fileIds: clean, batchId: randomUUID() },
