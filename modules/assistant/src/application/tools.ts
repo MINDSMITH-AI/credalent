@@ -76,7 +76,8 @@ export type Reads = {
   /** The candidate's latest result per competency on the job; null with none. */
   assessment(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<CompetencyRead[] | null>;
   evidence(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<EvidenceRead[]>;
-  evidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceRead | null>;
+  /** One of the candidate's items for the job, by id: read on that job, never by the id alone (AIV-P2-220). */
+  evidenceItem(ctx: WorkspaceContext, itemId: string, candidateId: string, jobId: string): Promise<EvidenceRead | null>;
   /** Every person in the workspace the member may list; only names, emails and phones. */
   people(ctx: WorkspaceContext): Promise<PersonRead[]>;
   person(ctx: WorkspaceContext, personId: string): Promise<PersonRead | null>;
@@ -260,7 +261,7 @@ export async function gather(reads: Reads, ctx: WorkspaceContext, context: PageC
         { id: `facts:${row.candidateId}`, kind: 'document', text: rowLine(key, row, names, out.ranking, total) },
         { label: `${person.name} · ranking`, href: candidateHref(row.candidateId, theJob.id) },
       );
-      const lead = row.leadItemId ? await reads.evidenceItem(ctx, row.leadItemId) : null;
+      const lead = row.leadItemId ? await reads.evidenceItem(ctx, row.leadItemId, row.candidateId, theJob.id) : null;
       if (lead) addItem(lead, theJob.id, person);
       // The interviewer's word, never the candidate's claim (AIV-P1-490): "who first" weighs submitted scorecards.
       for (const s of scorecards.filter((card) => card.candidateId === row.candidateId))
