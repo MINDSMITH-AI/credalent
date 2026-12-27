@@ -11,6 +11,8 @@ const ZAID = '0190d4a2-0000-7000-8000-0000000000a2';
 const fake = vi.hoisted(() => ({ userId: '', role: 'recruiter' as Role, setDisplayName: vi.fn(), record: vi.fn() }));
 const ctx = () =>
   ({ userId: fake.userId, workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
+// The files wiring loads the evidence and intake modules, which this test has no use for.
+vi.mock('@/server/files', () => ({ getFiles: vi.fn() }));
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),

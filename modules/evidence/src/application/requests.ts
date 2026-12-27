@@ -1,7 +1,13 @@
 import type { AsksFor } from '../domain/credentials.ts';
 import { recordFallback } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
-import type { Action, InWorkspace, JobResource, WorkspaceContext } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  type Action,
+  type InWorkspace,
+  type JobResource,
+  type WorkspaceContext,
+} from '@credalent/workspaces';
 import { assertJobOpen } from '@credalent/jobs';
 import { auditReasonSchema, type NewEntry } from '@credalent/audit';
 import { EvidenceError } from '../domain/evidence.ts';
@@ -36,6 +42,7 @@ import type { CandidateJob, EvidenceStore } from './evidence.ts';
 import type { LinkReadStore } from './linkRead.ts';
 import type { MappingStore } from './mapping.ts';
 import { listedProfileClaims, type ProfileExpansionStore } from './profileExpansion.ts';
+import { candidateAccess, type PeopleInReach } from './reach.ts';
 import type { ApprovedRubricPort } from './repositoryRead.ts';
 
 export type EvidenceRequest = {
@@ -289,6 +296,8 @@ export type RequestPorts = {
   linkStoreFor(tx: Tx): Pick<LinkReadStore, 'find'>;
   /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
   candidateJob: CandidateJob;
+  /** The people a recruiter in a group reaches (ADR-029 point 11), to leave another job's answers out of a draft. */
+  peopleInReach?: PeopleInReach | undefined;
   /** The workspaces contract's `jobsInReach`: the jobs a recruiter in a group sees; null for anyone else. */
   jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Whether a request holds any of the recruiter's own questions (AIV-P2-163): a send needs something to ask. */
@@ -309,6 +318,22 @@ export type RequestPorts = {
 };
 
 const DAY_MS = 86_400_000;
+
+/**
+ * How a use case keyed by a request id authorises (ADR-029 point 11): anyone but a recruiter in a group as before, with
+ * no job; a recruiter in a group on the stored request's job, so a write on a job they only look at is refused.
+ */
+export const requestAccess =
+  (p: Pick<RequestPorts, 'authorize' | 'requestStoreFor' | 'jobsInReach'>) =>
+  async (ctx: WorkspaceContext, action: Action, requestId: string): Promise<void> => {
+    const jobs = await p.jobsInReach(ctx);
+    if (!jobs) return p.authorize(ctx, action);
+    const stored = await p.requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId);
+    const job = stored && jobs.find((j) => j.jobId === stored.jobId);
+    // SAFETY: a request on a job outside their reach, and no such request, are refused alike.
+    if (!job) throw new ForbiddenError();
+    await p.authorize(ctx, action, job);
+  };
 const expiry = (from: Date) => new Date(from.getTime() + PORTAL_TOKEN_DAYS * DAY_MS);
 
 // shortcut: requests are open to admins and recruiters (`candidate.create`), as evidence recording is; hiring owners
@@ -326,6 +351,16 @@ export function requestUseCases(ports: RequestPorts) {
     linkStoreFor,
     hasQuestions,
   } = ports;
+
+  const onRequest = requestAccess(ports);
+  const access = candidateAccess(ports);
+  /** The candidate's items for the job; for a recruiter in a group, none that entered through a job they do not see. */
+  const itemsFor = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
+    const hidden = await access.otherJobSources(ctx, [candidateId]);
+    return (await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId)).filter(
+      (i) => !hidden.has(i.sourceId),
+    );
+  };
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
     const found = await load(ctx, requestId);
@@ -360,7 +395,9 @@ export function requestUseCases(ports: RequestPorts) {
   };
 
   const sendAll = async (ctx: WorkspaceContext, sends: RequestSend[]): Promise<SentRequest[]> => {
-    await authorize(ctx, 'candidate.create');
+    // SAFETY: a recruiter in a group is checked on every request's job before anything is written.
+    if (ctx.reach) for (const { requestId } of sends) await onRequest(ctx, 'candidate.create', requestId);
+    else await authorize(ctx, 'candidate.create');
     const requests = requestStoreFor(ctx.tx);
     // The policy the preview stated (AIV-P1-107): the workspace's at the send, not the draft's default.
     // An admin's change between preview and send applies the new policy; the stored row and audit say which.
@@ -565,7 +602,7 @@ export function requestUseCases(ports: RequestPorts) {
           throw new EvidenceError('link_not_requestable');
       }
       const links = linkSource ? [linkItem(linkSource.read.sourceId, linkSource.read.url)] : [];
-      const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId);
+      const stored = await itemsFor(ctx, input.candidateId, input.jobId);
       const claims = openClaims(input.jobId, stored);
       const asks =
         linkSource || skill
@@ -710,7 +747,7 @@ export function requestUseCases(ports: RequestPorts) {
           skip('open_request');
           continue;
         }
-        const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+        const stored = await itemsFor(ctx, candidateId, jobId);
         const claims = openClaims(jobId, stored).filter((c) => competencyIds.includes(c.competencyId));
         const asks = named.filter((c) => !claims.some((x) => x.competencyId === c.id)).map(competencyAsk);
         // SAFETY: mutation check: dropped this filter -> evidence-gap-requests.test.ts "No repeat asks" failed
@@ -787,7 +824,7 @@ export function requestUseCases(ports: RequestPorts) {
      * `nothing_to_request` when it asks nothing, and refuses a closed job.
      */
     async prepareLink(ctx: WorkspaceContext, requestId: string): Promise<SentRequest> {
-      await authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const found = await loadDraft(ctx, requestId);
       // As the send checks them, so a link the person shares can be sent.
       const candidateOn = await candidateJob(ctx, found.candidateId, found.jobId);
@@ -815,7 +852,7 @@ export function requestUseCases(ports: RequestPorts) {
       requestId: string,
       sealReminders?: QueueRequestEmail,
     ): Promise<SentRequest> {
-      await authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       // Not locked: a lock would queue a double click's two reissues one after the other, and the second would read
       // the first's new hash and issue a second link. A close or answer racing it leaves a link that opens nothing.
       const found = await load(ctx, requestId);
@@ -857,7 +894,7 @@ export function requestUseCases(ports: RequestPorts) {
      * `EvidenceError('request_status')` for any other request, or when a racing resend cleared the failure first.
      */
     async resendRequest(ctx: WorkspaceContext, requestId: string, queueEmail: QueueRequestEmail): Promise<SentRequest> {
-      await authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const found = await load(ctx, requestId);
       if (found.status !== 'sent' || found.sentChannel !== 'email' || !found.deliveryFailedAt || found.message === null)
         throw new EvidenceError('request_status');
@@ -976,7 +1013,7 @@ export function requestUseCases(ports: RequestPorts) {
      */
     async draftRequestMessage(inWorkspace: InWorkspace, requestId: string): Promise<RequestDraft> {
       const { request, sources, ask } = await inWorkspace(async (ctx) => {
-        await authorize(ctx, 'candidate.create');
+        await onRequest(ctx, 'candidate.create', requestId);
         const found = await loadDraft(ctx, requestId);
         // A competency ask is phrased by the template, never the model (AIV-P1-455): only claims reach it.
         const claimed = found.items.filter((i) => i.itemId !== null);
@@ -1022,7 +1059,7 @@ export function requestUseCases(ports: RequestPorts) {
       message: string,
       connector?: { client: string; tool: string },
     ): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       await loadDraft(ctx, requestId);
       if (!(await requestStoreFor(ctx.tx).setMessage(ctx.workspaceId, requestId, message)))
         throw new EvidenceError('request_status');
@@ -1039,7 +1076,7 @@ export function requestUseCases(ports: RequestPorts) {
 
     /** The request with its items, or null when the workspace has none. Admins and recruiters. */
     async getRequest(ctx: WorkspaceContext, requestId: string): Promise<EvidenceRequestView | null> {
-      await authorize(ctx, 'candidate.view');
+      await onRequest(ctx, 'candidate.view', requestId);
       return requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId);
     },
   };

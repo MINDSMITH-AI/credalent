@@ -798,11 +798,13 @@ async function memberStillWants(
   tx: Tx,
   row: MessageRow,
 ) {
-  if (!row.memberId || !(row.template in MEMBER_EMAILS)) return true;
+  if (!row.memberId) return true;
+  // Whatever the template (a client's reply has no choice of its own): still a member, who still sees its job.
+  if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
+  if (!(row.template in MEMBER_EMAILS)) return true;
   // Turned off while it waited.
   const rule = ruleOfEmail(row.template as TemplateName);
   if (rule && !(await readRule(tx, rule)).enabled) return false;
-  if (!(await reads.member(tx, row.workspaceId, row.memberId, row.jobId ?? null))) return false;
   // Refused, taken back, lapsed or no longer an admin: nothing to answer (AIV-P5-060).
   if (
     row.template === 'support-access-request' &&

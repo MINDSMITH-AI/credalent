@@ -18,7 +18,9 @@ export interface InsightsContract {
    * nothing was counted), its `baseline` (the workspace's own, or the illustrative one labelled so) and its
    * `projection`. Every value carries its basis; render it with `formatMetric` and the value-basis marker from
    * `@credalent/ui`, never `value` itself (lint rule `credalent/metric-value-with-basis`). Admins and recruiters
-   * (`insights.view`): `ForbiddenError` for anyone else, as the figures span every job. A zod error for an unknown key.
+   * (`insights.view`): `ForbiddenError` for anyone else, as the figures span every job. For a recruiter in a group
+   * (ADR-029 point 11) every figure counts the jobs they see only, each authorised by name; the baseline stays the
+   * workspace's own. A zod error for an unknown key.
    */
   getMetric(ctx: WorkspaceContext, key: MetricKey): Promise<MetricReading>;
   /**
@@ -34,7 +36,8 @@ export interface InsightsContract {
   /**
    * Saves the workspace's own baseline for a metric (AIV-P2-025): a positive value and its source, which replaces the
    * illustrative one, going forward. Audits `insights.baseline_changed` (the metric and the values, never the source)
-   * last. Admins and recruiters (`insights.baseline`): `ForbiddenError` otherwise. A zod error for an invalid input.
+   * last. Admins and recruiters (`insights.baseline`): `ForbiddenError` otherwise, and for a recruiter in a group, as
+   * the baseline is the whole workspace's. A zod error for an invalid input.
    */
   setBaseline(ctx: WorkspaceContext, input: BaselineInput): Promise<void>;
 }

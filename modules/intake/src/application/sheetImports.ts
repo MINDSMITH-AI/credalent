@@ -13,7 +13,7 @@ import {
   type SheetStatus,
   type SheetUnreadable,
 } from '../domain/sheet.ts';
-import type { ReceiveBatchInput } from './applications.ts';
+import { addingTo, type ReceiveBatchInput } from './applications.ts';
 
 /** A sheet import as stored (AIV-P1-103). `headers` and `rows` hold the sheet's values: never log them. */
 export type SheetImport = {
@@ -112,19 +112,25 @@ const mappingSchema = z.strictObject({
 const FETCHES_AT_ONCE = 8;
 
 export function sheetImportUseCases(p: SheetPorts) {
-  /** The member's own import, or `sheet_not_found`: another member's import reads as missing. */
+  const adding = addingTo(p);
+  /**
+   * The member's own import, or `sheet_not_found`: another member's import reads as missing, and so does one on a job
+   * a recruiter in a group no longer sees, so it never says who is on that job (ADR-029 point 11).
+   */
   async function own(ctx: WorkspaceContext, id: string): Promise<SheetImport> {
-    await p.authorize(ctx, 'candidate.create');
+    if (!ctx.reach) await p.authorize(ctx, 'candidate.create');
     const sheet = await p.sheetStoreFor(ctx.tx).find(ctx.workspaceId, id);
     if (sheet?.createdBy !== ctx.userId) throw new IntakeError('sheet_not_found');
+    // SAFETY: mutation check: removed this job check -> group-people.test.ts "sheet import" failed (not sheet_not_found)
+    if (ctx.reach && !(await p.jobResource(ctx, sheet.jobId))) throw new IntakeError('sheet_not_found');
+    if (ctx.reach) await adding(ctx, sheet.jobId);
     return sheet;
   }
 
   return {
     /** The member's clean sheet upload, for the job: the worker reads its header row next. */
     async startSheetImport(ctx: WorkspaceContext, input: { jobId: string; fileId: string }) {
-      await p.authorize(ctx, 'candidate.create');
-      if (!(await p.jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await adding(ctx, input.jobId);
       await p.jobOpen(ctx, input.jobId);
       const sheet: SheetImport = {
         id: p.newId(),

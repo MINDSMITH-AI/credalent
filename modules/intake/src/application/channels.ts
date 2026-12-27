@@ -6,6 +6,7 @@ import { JobClosedError } from '@credalent/jobs';
 import { JOBS_IN_REACH, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { IntakeError, wordingVersion, type ImportBatch, type Source } from '../domain/application.ts';
+import { addingTo } from './applications.ts';
 import {
   ADDABLE_REASONS,
   CHANNEL_DAILY_CAP,
@@ -87,10 +88,17 @@ export type ChannelPorts = {
   timeZone(ctx: WorkspaceContext): Promise<string>;
   /** A stored file's scan status and hash, read as the system; null when there is none. */
   fileState(tx: Tx, workspaceId: string, fileId: string): Promise<{ status: string; sha256: string | null } | null>;
-  /** The files module's `storeUpload` as a `cv`; absent where the app only settles (the worker). */
-  storeFile?(ctx: WorkspaceContext, file: { fileName: string; contentType: string; data: Buffer }): Promise<string>;
-  /** Deletes a stored file no application holds; absent in the worker. */
-  discardFile?(ctx: WorkspaceContext, fileId: string): Promise<void>;
+  /** The files module's `storeUpload` as a `cv`, for the arrival's job; absent where the app only settles (the worker). */
+  storeFile?(
+    ctx: WorkspaceContext,
+    file: { fileName: string; contentType: string; data: Buffer },
+    jobId: string,
+  ): Promise<string>;
+  /**
+   * Deletes a stored file no application holds; absent in the worker. `jobId` is the arrival's job, which a recruiter
+   * in a group names to discard (ADR-029 point 11).
+   */
+  discardFile?(ctx: WorkspaceContext, fileId: string, jobId: string): Promise<void>;
   file(
     ctx: WorkspaceContext,
     arrival: { jobId: string; source: Source; fileId: string; sha256: string },
@@ -159,12 +167,12 @@ const resultOf = ({ id, status, reason }: Arrival): ChannelArrivalResult => ({ a
 export function channelUseCases(ports: ChannelPorts) {
   const { channelStoreFor, authorize, jobResource, jobOpen, fileState, newId, now } = ports;
 
-  /** Every command: admins and recruiters (`candidate.create`), on a job of this workspace. */
-  async function onJob(ctx: WorkspaceContext, jobId: string) {
-    await authorize(ctx, 'candidate.create');
-    // SAFETY: mutation check: removed this check -> channel-arrivals.test.ts "another workspace's job" failed
-    if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
-  }
+  /**
+   * Every command: admins and recruiters (`candidate.create`), on a job of this workspace, which a recruiter in a group
+   * must work on (ADR-029 point 11).
+   */
+  // SAFETY: mutation check: removed the job check -> channel-arrivals.test.ts "another workspace's job" failed
+  const onJob = addingTo(ports);
 
   /**
    * The two reads: the same people, by a `reads` action (`file.download`, the files' own audience), so the page still
@@ -327,7 +335,7 @@ export function channelUseCases(ports: ChannelPorts) {
       const overCap = (await store.countAcceptedSince(ctx.workspaceId, jobId, since)) >= CHANNEL_DAILY_CAP;
       if (overCap && answersSender) throw new IntakeError('daily_limit');
       if (!ports.storeFile) throw new Error('storing arrivals is not wired in this app');
-      const fileId = await ports.storeFile(ctx, { fileName, contentType: readable.contentType, data });
+      const fileId = await ports.storeFile(ctx, { fileName, contentType: readable.contentType, data }, jobId);
       const state = (await fileState(ctx.tx, ctx.workspaceId, fileId))?.status;
       const rejected = state !== 'clean' && state !== 'pending';
       if (rejected && answersSender) throw new IntakeError('file_rejected');
@@ -426,7 +434,7 @@ export function channelUseCases(ports: ChannelPorts) {
       await store.updateArrival(ctx.workspaceId, arrival.id, { status: 'dismissed', fileName: null });
       if (arrival.fileId) {
         if (!ports.discardFile) throw new Error('discarding arrivals is not wired in this app');
-        await ports.discardFile(ctx, arrival.fileId);
+        await ports.discardFile(ctx, arrival.fileId, jobId);
       }
       await ports.auditDismissed(ctx, arrival);
     },

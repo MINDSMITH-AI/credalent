@@ -19,7 +19,13 @@ export const uploadRequestSchema = z.strictObject({
   contentType: z.string().max(255),
   size: z.number().int().positive(),
 });
+/**
+ * A member's upload request: with the job it is for, which a recruiter in a group must name (ADR-029 point 11). A logo
+ * or a job description has none.
+ */
+export const memberUploadSchema = uploadRequestSchema.extend({ jobId: z.uuid().optional() });
 export const fileIdSchema = z.uuid();
+export const jobIdSchema = z.uuid().optional();
 
 /** `tooMany`: the evidence portal's cap of files per request (AIV-P1-041). */
 export type UploadMessage = LimitMessage | 'empty' | 'notAccepted' | 'failed' | 'tooMany';

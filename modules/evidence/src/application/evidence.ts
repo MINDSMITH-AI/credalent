@@ -28,6 +28,7 @@ import {
   type ReferenceView,
 } from '../domain/reference.ts';
 import { referenceTargets, referenceViews } from './references.ts';
+import { candidateAccess, type PeopleInReach } from './reach.ts';
 import type { Comparison, Resolution } from '../domain/corroboration.ts';
 import type { LinkVia } from '../domain/link.ts';
 import type { RepositoryVia } from '../domain/repository.ts';
@@ -142,6 +143,10 @@ export type EvidenceStore = {
   ): Promise<(Comparison & { rubricVersionId: string }) | null>;
   /** The comparisons of the candidate's newest mapping run for the job, oldest first. */
   comparisons(workspaceId: string, candidateId: string, jobId: string): Promise<Comparison[]>;
+  /** The candidates' sources that entered through one job alone, each with that job (`jobBoundSources`). */
+  jobBound(workspaceId: string, candidateIds: readonly string[]): Promise<{ sourceId: string; jobId: string }[]>;
+  /** Whose comparison it is and for which job, or null: read before a recruiter in a group resolves it. */
+  comparisonOf(workspaceId: string, comparisonId: string): Promise<{ candidateId: string; jobId: string } | null>;
   /** Deletes all the workspace's evidence; false, with nothing deleted, if any source is not synthetic. */
   deleteSynthetic(workspaceId: string): Promise<boolean>;
 };
@@ -161,6 +166,8 @@ export type Ports = {
    * authorised against the record's job and the agency client's grant, never the request's job id (AIV-P1-091).
    */
   candidateJob: CandidateJob;
+  /** The people a recruiter in a group reaches, for what names a candidate but no job (ADR-029 point 11). */
+  peopleInReach?: PeopleInReach;
   /** Writes `EvidenceRecorded.v1` to the outbox in `tx`, so it commits only with the evidence. */
   /**
    * `dedupeKey` defaults to the source id; a re-read of the source passes its own, and a re-read for a newer skill
@@ -290,7 +297,7 @@ export type RecordInterviewSummaryInput = {
 
 // shortcut: recording and linking are open to admins and recruiters (`candidate.create`). Hiring owners and
 // interviewers read through a job: `listEvidenceForCandidate`, `listComparisons` and `getEvidenceMapping` authorise
-// against the candidate's application on it (AIV-P1-091); the reads with no job (`getEvidenceItem`, origin groups,
+// against the candidate's application on it (AIV-P1-091); the reads with no job (origin groups,
 // duplicate flags) stay admins and recruiters until a screen needs them for a job.
 export function evidenceUseCases({
   storeFor,
@@ -306,7 +313,15 @@ export function evidenceUseCases({
   sha1,
   newId,
   now,
+  peopleInReach,
 }: Ports) {
+  const access = candidateAccess({ authorize, peopleInReach, storeFor });
+  /** The items a member may read: for a recruiter in a group, none that entered through a job they do not see. */
+  const shown = async <T extends { sourceId: string; candidateId: string }>(ctx: WorkspaceContext, items: T[]) => {
+    if (!ctx.reach) return items;
+    const hidden = await access.otherJobSources(ctx, [...new Set(items.map((i) => i.candidateId))]);
+    return items.filter((i) => !hidden.has(i.sourceId));
+  };
   /** Stores a source and its items; the caller has authorised. */
   async function record(ctx: WorkspaceContext, input: RecordEvidenceInput): Promise<RecordEvidenceResult> {
     checkSource(input.source);
@@ -388,7 +403,7 @@ export function evidenceUseCases({
     },
 
     async recordEvidence(ctx: WorkspaceContext, input: RecordEvidenceInput): Promise<RecordEvidenceResult> {
-      await authorize(ctx, 'candidate.create');
+      await access.onCandidate(ctx, 'candidate.create', input.candidateId);
       return record(ctx, input);
     },
 
@@ -403,7 +418,8 @@ export function evidenceUseCases({
     },
 
     async recordReferenceCall(ctx: WorkspaceContext, input: StructuredReference): Promise<RecordEvidenceResult> {
-      await authorize(ctx, 'candidate.create');
+      // A recruiter in a group is authorised below, on the candidate's job.
+      await access.open(ctx, 'candidate.create');
       const parsed = referenceSchema(now().toISOString().slice(0, 10)).safeParse(input);
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
@@ -533,7 +549,14 @@ export function evidenceUseCases({
       comparisonId: string,
       input: { note: string; limit: string; standingItemId: string | null },
     ): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      await access.open(ctx, 'candidate.create');
+      if (ctx.reach) {
+        // SAFETY: a recruiter in a group resolves only on a job they work on (ADR-029 point 11), checked on the stored
+        // comparison before anything is written: one on a job outside their reach, or no such id, is refused alike.
+        const of = await storeFor(ctx.tx).comparisonOf(ctx.workspaceId, comparisonId);
+        const job = of && (await candidateJob(ctx, of.candidateId, of.jobId));
+        await authorize(ctx, 'candidate.create', job ?? undefined);
+      }
       const note = input.note.trim();
       const limit = input.limit.trim();
       if (!note) throw new EvidenceError('resolution_note');
@@ -592,7 +615,15 @@ export function evidenceUseCases({
 
     /** A person's link; a changed level is audited with the old and new level and the reason (AIV-P2-063). */
     async linkToCompetency(ctx: WorkspaceContext, itemId: string, link: CompetencyLink, reason: string): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      await access.open(ctx, 'candidate.create');
+      if (ctx.reach) {
+        // SAFETY: a recruiter in a group links only an item of a candidate on the link's job, which they work on
+        // (ADR-029 point 11); an item of anyone else, or no such item, is refused alike.
+        const [item] = await storeFor(ctx.tx).list(ctx.workspaceId, { itemId }, null);
+        const job = item && (await candidateJob(ctx, item.candidateId, link.jobId));
+        const hidden = item && (await access.otherJobSources(ctx, [item.candidateId])).has(item.sourceId);
+        await authorize(ctx, 'candidate.create', (!hidden && job) || undefined);
+      }
       checkLink(link);
       const note = reason.trim();
       if (!note) throw new EvidenceError('level_reason');
@@ -620,11 +651,16 @@ export function evidenceUseCases({
     ): Promise<Map<string, Map<string, CvMentions>>> {
       // SAFETY: no job named on purpose: a job-scoped role is refused, so no job's scope needs checking (AGENTS.md 1.3).
       // SAFETY: mutation check: removed this authorize -> cv-mentions.test.ts "refuses a hiring owner" failed
-      await authorize(ctx, 'candidate.view');
-      const people = [...new Set([...of.values()].flatMap((job) => job.candidateIds))];
+      // A recruiter in a group reads only the candidates they see on each job (ADR-029 point 11).
+      const seen = await access.narrowed(ctx, 'candidate.view');
+      const asked = [...of].map(
+        ([jobId, job]) =>
+          [jobId, seen ? job.candidateIds.filter((id) => seen(id, jobId)) : job.candidateIds, job.mustHaves] as const,
+      );
+      const people = [...new Set(asked.flatMap(([, candidateIds]) => candidateIds))];
       const claims = Map.groupBy(await storeFor(ctx.tx).cvClaims(ctx.workspaceId, people), (c) => c.candidateId);
       return new Map(
-        [...of].map(([jobId, { candidateIds, mustHaves }]) => [
+        asked.map(([jobId, candidateIds, mustHaves]) => [
           jobId,
           new Map(
             candidateIds.map((id) => {
@@ -644,13 +680,18 @@ export function evidenceUseCases({
       competencies: readonly MustHaveTerms[],
     ): Promise<Set<string>> {
       // SAFETY: no job named on purpose, as listCvMentionsForJobs: a job-scoped role is refused (AGENTS.md 1.3).
-      await authorize(ctx, 'candidate.view');
+      const seen = await access.narrowed(ctx, 'candidate.view');
+      // A recruiter in a group reads only the people they see (ADR-029 point 11): nobody else is read or returned.
+      const asked = seen ? [...people].filter(([personId]) => seen(personId)) : [...people];
       const items = Map.groupBy(
-        await storeFor(ctx.tx).excerpts(ctx.workspaceId, [...people.values()].flat()),
+        await storeFor(ctx.tx).excerpts(
+          ctx.workspaceId,
+          asked.flatMap(([, ids]) => ids),
+        ),
         (i) => i.candidateId,
       );
       return new Set(
-        [...people].flatMap(([personId, ids]) =>
+        asked.flatMap(([personId, ids]) =>
           noRelatedSkills(
             competencies,
             ids.flatMap((id) => items.get(id) ?? []),
@@ -664,7 +705,8 @@ export function evidenceUseCases({
     // shortcut: no paging; a candidate holds tens of items, not thousands. Page when the evidence profile needs it.
     async listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
-      return storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+      // SAFETY: the other job's request answers, reference calls and interview notes are not hers (ADR-029 point 11).
+      return shown(ctx, await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId));
     },
 
     async citedExcerpts(
@@ -682,7 +724,10 @@ export function evidenceUseCases({
         job = await candidateJob(ctx, ref.candidateId, jobId);
       }
       await authorize(ctx, 'candidate.view', job ?? undefined);
-      const items = await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId);
+      const items = await shown(
+        ctx,
+        await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId),
+      );
       // SAFETY: only items linked to this job, and never the candidate's own word: a claim is never quoted.
       return items
         .filter((i) => i.competencies.length > 0 && !i.openContradiction && !isCandidatesWord(i))
@@ -695,38 +740,58 @@ export function evidenceUseCases({
         }));
     },
 
-    async getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null> {
-      await authorize(ctx, 'candidate.view');
-      const [item] = await storeFor(ctx.tx).list(ctx.workspaceId, { itemId }, null);
-      return item ?? null;
-    },
-
     /** The candidate's sources grouped into origins: near-duplicate sources form one (AIV-P1-071, for AIV-P1-029). */
     async listOriginGroups(ctx: WorkspaceContext, candidateId: string): Promise<string[][]> {
-      await authorize(ctx, 'candidate.view');
-      return groupOrigins(await storeFor(ctx.tx).fingerprints(ctx.workspaceId, candidateId));
+      await access.onCandidate(ctx, 'candidate.view', candidateId);
+      const hidden = await access.otherJobSources(ctx, [candidateId]);
+      return groupOrigins(
+        (await storeFor(ctx.tx).fingerprints(ctx.workspaceId, candidateId)).filter((s) => !hidden.has(s.id)),
+      );
     },
 
     async listDuplicateFlags(ctx: WorkspaceContext, candidateId: string): Promise<DuplicateFlag[]> {
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).flags(ctx.workspaceId, candidateId);
+      await access.onCandidate(ctx, 'candidate.view', candidateId);
+      const flags = await storeFor(ctx.tx).flags(ctx.workspaceId, candidateId);
+      // SAFETY: "Also submitted by another applicant" never tells a recruiter in a group of an applicant they do not
+      // see (ADR-029 point 11): such a flag is left to an admin.
+      const seen = await access.narrowed(ctx, 'candidate.view');
+      if (!seen) return flags;
+      const hidden = await access.otherJobSources(
+        ctx,
+        flags.flatMap((f) => [f.candidateId, f.otherCandidateId]),
+      );
+      return flags.filter(
+        (f) =>
+          seen(f.candidateId) && seen(f.otherCandidateId) && !hidden.has(f.sourceId) && !hidden.has(f.otherSourceId),
+      );
     },
 
     async describeSources(ctx: WorkspaceContext, sourceIds: readonly string[]): Promise<SourceDescription[]> {
       // SAFETY: no job named, so a hiring owner or interviewer is refused: the source may be another job's applicant's.
-      await authorize(ctx, 'candidate.view');
-      return sourceIds.length ? storeFor(ctx.tx).describe(ctx.workspaceId, sourceIds) : [];
+      const seen = await access.narrowed(ctx, 'candidate.view');
+      const found = sourceIds.length ? await storeFor(ctx.tx).describe(ctx.workspaceId, sourceIds) : [];
+      // SAFETY: a recruiter in a group is told of no source of a candidate they do not see (ADR-029 point 11).
+      if (!seen) return found;
+      const hidden = await access.otherJobSources(
+        ctx,
+        found.map((s) => s.candidateId),
+      );
+      return found.filter((s) => seen(s.candidateId) && !hidden.has(s.id));
     },
 
     /** A person's reading of a flag. Changes the flag alone: no score, rank, stage or contact (AGENTS.md 1.5). */
     async resolveDuplicateFlag(ctx: WorkspaceContext, flagId: string, resolution: DuplicateResolution): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      await access.open(ctx, 'candidate.create');
       if (!DUPLICATE_RESOLUTIONS.includes(resolution)) throw new EvidenceError('resolution');
       const before = await storeFor(ctx.tx).resolveFlag(ctx.workspaceId, flagId, {
         resolution,
         resolvedBy: ctx.userId,
         resolvedAt: now(),
       });
+      // SAFETY: a recruiter in a group reads a flag only between two applicants they work on (ADR-029 point 11); a
+      // flag naming anyone else, or no such flag, is refused alike, and the throw undoes the write above.
+      await access.onRecord(ctx, 'candidate.create', before?.candidateId, before?.sourceId);
+      await access.onRecord(ctx, 'candidate.create', before?.otherCandidateId, before?.otherSourceId);
       if (!before) throw new EvidenceError('flag_not_found');
       await audit(ctx, {
         action: 'evidence.flag_resolved',

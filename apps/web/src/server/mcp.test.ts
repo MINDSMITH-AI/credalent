@@ -5,6 +5,7 @@ import {
   type WorkspaceContext,
   type WorkspaceStatus,
 } from '@credalent/workspaces';
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import * as assessmentTools from '@/features/mcp/services/assessment';
@@ -1079,5 +1080,54 @@ describe('Every tool makes a named audit choice', () => {
     // @ts-expect-error `audit` is required: an entry builder or noAudit(why).
     const undeclared = () => mcpTool('member.self', async () => ({}), options);
     expect(undeclared).toBeTypeOf('function');
+  });
+});
+
+// AIV-P2-220 (ADR-029 point 11): every registered tool says how a recruiter in a group is kept to their jobs: the test
+// that proves it on PostgreSQL, or why it needs none. A new tool with no case fails here.
+describe('Every tool has a scope case for a recruiter in a group', () => {
+  const PROOF = '../../../../tests/integration/src/group-connector.test.ts';
+  const BY_ID = 'answers a Dune Logistics id as an unknown one, and writes nothing';
+  const LISTS = 'The lists hold her jobs, their clients and their candidates only';
+  const SCOPE: Record<string, { test: string } | { exempt: string }> = {
+    whoami: { exempt: "The member's own name, role and workspace: no job or candidate." },
+    list_workspaces: { exempt: "The member's own memberships: it opens no workspace." },
+    switch_workspace: { exempt: "The member's own memberships: it opens no workspace." },
+    list_job_types: { exempt: 'The published catalogue, the same for every member: no job or candidate.' },
+    list_jobs: { test: LISTS },
+    get_job: { test: BY_ID },
+    create_job_draft: { test: BY_ID },
+    get_cv_upload_link: { test: BY_ID },
+    add_cvs_from_chat: { test: BY_ID },
+    get_job_progress: { test: BY_ID },
+    get_ranking: { test: BY_ID },
+    get_candidate_evidence: { test: BY_ID },
+    request_evidence: { test: BY_ID },
+    choose_for_interview: { test: BY_ID },
+    list_interviews_to_schedule: { test: BY_ID },
+    schedule_interview: { test: BY_ID },
+    send_interview_invitation: { test: BY_ID },
+    get_interview_links: { test: BY_ID },
+  };
+
+  // SAFETY: mutation check: removed get_ranking from SCOPE -> this test failed
+  it('covers every tool the server registers', async () => {
+    const response = await POST(rpc('tools/list', {}, { authorization: 'Bearer t-ayesha' }));
+    const { tools } = ((await response.json()) as { result: { tools: { name: string }[] } }).result;
+    expect(Object.keys(SCOPE).toSorted()).toEqual(tools.map((tool) => tool.name).toSorted());
+  });
+
+  // SAFETY: mutation check: removed get_ranking from the integration suite's INPUTS -> this test failed
+  it('each case is a test of the integration suite that runs the tool by name', () => {
+    const suite = readFileSync(new URL(PROOF, import.meta.url), 'utf8');
+    for (const [name, scope] of Object.entries(SCOPE)) {
+      if ('exempt' in scope) {
+        expect(scope.exempt.trim(), name).not.toBe('');
+        continue;
+      }
+      expect(suite, name).toContain(scope.test);
+      // The outline runs every tool in the suite's INPUTS table; the lists test calls its tools by name.
+      expect(suite, name).toMatch(scope.test === BY_ID ? new RegExp(`^  ${name}: \\(`, 'm') : `'${name}'`);
+    }
   });
 });

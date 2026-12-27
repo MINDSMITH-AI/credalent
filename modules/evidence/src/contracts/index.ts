@@ -515,8 +515,6 @@ export interface EvidenceContract {
     jobId: string,
     refs: readonly { itemId: string; candidateId: string }[],
   ): Promise<CitedExcerpt[]>;
-  /** The item with its source and every competency link, or null when the workspace has none. Admins and recruiters. */
-  getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null>;
   /**
    * The candidate's source ids grouped into origins, oldest first (AIV-P1-071): near-duplicate sources (by text
    * fingerprint, similarity at least `NEAR_DUPLICATE_THRESHOLD`) form one origin, so one write-up never counts as two

@@ -82,6 +82,7 @@ function setup(overrides: Partial<Reads> = {}, interviews: InterviewRead[] = [])
     }),
     people: async () => persons,
     person: async (_c, id) => persons.find((p) => p.id === id) ?? null,
+    redactionNames: async () => [...persons.map((p) => p.name), 'Mariam Saleh'],
     interviews: async (_c, of) => interviews.filter((i) => !of || i.candidateId === of.candidateId),
     interview: async () => null,
     pack: async () => null,
@@ -391,6 +392,34 @@ describe('names on a page with no job', () => {
   });
 });
 
+/** What the model was sent. */
+const request = (t: ReturnType<typeof setup>) => JSON.stringify(t.served.service?.mock.calls[0]?.[1]);
+
+// AIV-P2-220 (ADR-006 point 7): a recruiter in a group lists fewer people than the workspace holds.
+describe("a recruiter in a group: the whole workspace's names are redacted", () => {
+  const grouped = { ...ctx, reach: { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] } };
+
+  // SAFETY: mutation check: `out.others` taken from the member's own list in gather -> this test failed (the prompt
+  // held "Mariam Saleh")
+  it('a name they cannot list is redacted in the question, and gets no key', async () => {
+    const t = setup();
+    await t.use(answer({})).ask(grouped, asked('Compare Sara Al Qahtani with Mariam Saleh', { page: 'desk' }));
+    expect(request(t)).toContain('Compare C1 with [PERSON]');
+    expect(request(t)).not.toMatch(/Mariam|Saleh/);
+  });
+
+  it('for anyone else the names are their own list, read once: the workspace read is not made', async () => {
+    const redactionNames = vi.fn(async () => ['Mariam Saleh']);
+    const people = vi.fn(async () => persons);
+    const t = setup({ redactionNames, people });
+    await t.use(answer({})).ask(ctx, asked('Compare Sara Al Qahtani with Mariam Saleh', { page: 'desk' }));
+    expect(redactionNames).not.toHaveBeenCalled();
+    expect(people).toHaveBeenCalledTimes(1);
+    // Not in their list, so not redacted: as before.
+    expect(request(t)).toContain('Compare C1 with Mariam Saleh');
+  });
+});
+
 describe('Scenario: An uncited claim is not shown', () => {
   it('rejects an answer citing a source it was not given, asks once more, then says it could not answer', async () => {
     const t = setup();
@@ -577,6 +606,23 @@ describe('Scenario: A proposed stage move is only a preview', () => {
     expect(t.commands.createDraftRequest).not.toHaveBeenCalled();
   });
 
+  // AIV-P2-220, ADR-029 point 11: "Can look" reads only.
+  // SAFETY: mutation check: dropped the lookJobIds condition in ask -> this test failed (a preview was stored)
+  it('previews no change on a job the member only looks at, and still answers', async () => {
+    const t = setup({}, [held]);
+    const looking = { ...ctx, reach: { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [JOB] } };
+    const use = t.use(
+      answer({
+        statements: [{ text: 'C1 leads.', citations: [{ sourceId: 'S2', quote: '72 of 100' }] }],
+        action: { type: 'move_stage', candidates: ['C1'] },
+      }),
+    );
+    const result = await use.ask(looking, asked('Move Sara to Round 2'));
+    expect(result).toMatchObject({ status: 'answered', previews: [], skipped: [] });
+    expect(result.status === 'answered' && result.statements).toHaveLength(1);
+    expect(t.proposals.size).toBe(0);
+  });
+
   describe('confirming', () => {
     // SAFETY: mutation check: called planNextRound in `store` (apply on propose) -> the preview test above failed
     it('applies the move once, as the member, and audits who confirmed it', async () => {
@@ -614,6 +660,32 @@ describe('Scenario: A proposed stage move is only a preview', () => {
         preview: null,
         skipped: { candidateName: 'Sara Al Qahtani', reason: 'next_round_planned' },
       });
+      expect(t.commands.planNextRound).not.toHaveBeenCalled();
+      expect(t.auditConfirmed).not.toHaveBeenCalled();
+    });
+
+    // AIV-P2-220 (Scenario: An old confirmation): an admin took the job out of the recruiter's reach after the preview.
+    // SAFETY: mutation check: confirmAction applied the stored action without reading the person and the job's ranking
+    // again -> this test failed (planNextRound ran for both proposals)
+    it("refuses a proposal whose job or candidate has left the member's reach: nothing is applied or audited", async () => {
+      let sees: 'job' | 'person only' | 'neither' = 'job';
+      const t = setup(
+        {
+          person: async (_c, id) => (sees === 'neither' ? null : (persons.find((p) => p.id === id) ?? null)),
+          ranking: async () => {
+            if (sees !== 'job') throw new ForbiddenError();
+            return [row(SARA, 1, 72, 85, 'ev-sara')];
+          },
+        },
+        [held],
+      );
+      const [first, second] = [await proposeMove(t), await proposeMove(t)];
+      // Still theirs through another job: the job's own read refuses.
+      sees = 'person only';
+      await expect(first.use.confirmAction(ctx, first.proposalId)).rejects.toThrow(ForbiddenError);
+      // On no job they see: not found, as an unknown proposal is.
+      sees = 'neither';
+      await expect(second.use.confirmAction(ctx, second.proposalId)).rejects.toThrow('This preview is not available.');
       expect(t.commands.planNextRound).not.toHaveBeenCalled();
       expect(t.auditConfirmed).not.toHaveBeenCalled();
     });

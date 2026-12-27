@@ -187,10 +187,13 @@ export function matchRunUseCases(ports: MatchRunPorts) {
   const matching = async (ctx: WorkspaceContext, requested: string) => {
     // SAFETY: no job named on purpose: a job-scoped role is refused before anything is read (AGENTS.md 1.3).
     // SAFETY: mutation check: removed this authorize -> matchRun.test.ts "refuses before reading anything" failed
-    await ports.authorize(ctx, 'candidate.create');
+    if (!ctx.reach) await ports.authorize(ctx, 'candidate.create');
     const [found] = await ports.jobs.jobsFor(ctx, 'job.view', [requested]);
     if (!found) throw new ForbiddenError();
-    const [jobId, { approvedVersionId: versionId }] = found;
+    const [jobId, { approvedVersionId: versionId, clientId }] = found;
+    // A recruiter in a group checks people against a job they work on (ADR-029 point 11).
+    // SAFETY: mutation check: removed this authorize -> group-people.test.ts "match run" failed (a job she only looks at answered no_approved_guide, not 403)
+    if (ctx.reach) await ports.authorize(ctx, 'candidate.create', { jobId, clientId });
     if (!versionId) throw new MatchError('no_approved_guide');
     const { eligible, leftOut } = await ports.eligible(ctx, jobId);
     const signatures = await ports.evidence.signatures(

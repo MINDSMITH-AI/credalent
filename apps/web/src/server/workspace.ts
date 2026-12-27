@@ -169,7 +169,11 @@ export function workspaceSteps(workspaceId?: string): InWorkspace {
 export function workspaceAction<Input, Result>(
   action: Action,
   handler: (ctx: WorkspaceContext, input: Input) => Promise<Result>,
-  options: { input: z.ZodType<Input>; resource?: (ctx: WorkspaceContext, input: Input) => Promise<JobResource> },
+  options: {
+    input: z.ZodType<Input>;
+    /** Undefined names no job, as leaving `resource` out does. */
+    resource?: (ctx: WorkspaceContext, input: Input) => Promise<JobResource | undefined>;
+  },
 ): (input: Input) => Promise<Result> {
   return (raw) =>
     withSpan(`action ${action}`, async () => {

@@ -65,6 +65,12 @@ describe('the merge and undo actions', () => {
     applications = [{ jobId: JOB }];
   });
 
+  // AIV-P2-219. SAFETY: mutation check: answered every CandidateError as 'refused' -> this test failed
+  it('a merge that reaches a job a recruiter in a group does not see comes back as askAdmin, no job named', async () => {
+    candidates.mergePeople.mockRejectedValueOnce(new CandidateError('ask_admin'));
+    expect(await merge()).toEqual({ ok: false, error: 'askAdmin' });
+  });
+
   it('a merge the module refuses (already merged, the undo window passed) comes back as refused', async () => {
     candidates.mergePeople.mockRejectedValueOnce(new CandidateError('merge_people'));
     expect(await merge()).toEqual({ ok: false, error: 'refused' });

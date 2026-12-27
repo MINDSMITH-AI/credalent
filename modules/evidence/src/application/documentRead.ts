@@ -8,6 +8,7 @@ import { checkSource, type EvidenceItem, type EvidenceSource } from '../domain/e
 import { fingerprintText } from '../domain/fingerprint.ts';
 import { DocumentUnreadable, parseOutcome, type CvParseStore, type ParsePorts } from './cvParse.ts';
 import { flagCrossApplicantCopies, type Ports } from './evidence.ts';
+import { candidateAccess, type ReachPorts } from './reach.ts';
 
 export type DocumentRead = { workspaceId: string; sourceId: string; candidateId: string; status: DocumentReadStatus };
 
@@ -81,18 +82,19 @@ export async function queueDocumentRead(
   return { sourceId: source.id };
 }
 
-export function documentReadUseCases(p: DocumentPorts) {
+export function documentReadUseCases(p: DocumentPorts & ReachPorts) {
+  const access = candidateAccess(p);
   return {
     /** Stores a pending `document` source for the file and asks the worker to read it (`evidence.document.read`). */
     async requestDocumentRead(ctx: WorkspaceContext, input: RequestDocumentReadInput): Promise<{ sourceId: string }> {
-      await p.authorize(ctx, 'candidate.create');
+      await access.onCandidate(ctx, 'candidate.create', input.candidateId);
       return queueDocumentRead(p, ctx.tx, ctx.workspaceId, input);
     },
 
     async getDocumentRead(ctx: WorkspaceContext, sourceId: string): Promise<DocumentReadView | null> {
-      await p.authorize(ctx, 'candidate.view');
+      await access.open(ctx, 'candidate.view');
       const found = await p.documentStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.read.candidateId, sourceId))) return null;
       const notes = await p.cvStoreFor(ctx.tx).notes(ctx.workspaceId, sourceId);
       return {
         status: found.read.status,

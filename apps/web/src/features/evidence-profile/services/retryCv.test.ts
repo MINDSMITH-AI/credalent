@@ -10,6 +10,8 @@ const SOURCE = '0190d4a2-0000-7000-8000-0000000000c1';
 const CANDIDATE = '0190d4a2-0000-7000-8000-0000000000a1';
 const JOB = '0190d4a2-0000-7000-9000-000000001031';
 const ctx = {};
+const workspaces = vi.hoisted(() => ({ authorize: vi.fn(), getJob: vi.fn() }));
+vi.mock('@/server/jobs', () => ({ getJobs: () => ({ getJob: workspaces.getJob }) }));
 const evidence = vi.hoisted(() => ({
   retryCvParse: vi.fn(),
   retryMapping: vi.fn(),
@@ -27,7 +29,7 @@ vi.mock('@/server/evidence', () => ({ getEvidence: () => evidence }));
 const intake = vi.hoisted(() => ({ release: vi.fn(async () => ({ released: 0 })) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => intake }));
 vi.mock('@/server/workspace', () => ({
-  getWorkspaces: () => ({ authorize: async () => {} }),
+  getWorkspaces: () => ({ authorize: workspaces.authorize }),
   inActiveWorkspace: async (fn: (c: object) => unknown) => ({ value: await fn(ctx) }),
 }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -43,7 +45,10 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  workspaces.getJob.mockImplementation(async (_c: unknown, id: string) => ({ id, clientId: null }));
+});
 
 describe('the CV "Try again" action', () => {
   it('a failed CV is read again by its source id, from the job it is asked on', async () => {
@@ -136,5 +141,35 @@ describe('at the evidence check quota (AIV-P5-043)', () => {
     await reassess();
     expect(usesEvidenceCheck).toHaveBeenCalledWith(ctx, CANDIDATE, JOB);
     expect(intake.release).toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-219 (ADR-029 point 11): the policy refuses a bare `candidate.create` for a recruiter in a group.
+describe('for a recruiter in a group', () => {
+  const grouped = ctx as { reach?: object };
+  const targets = [
+    { kind: 'mapping', candidateId: CANDIDATE, jobId: JOB },
+    { kind: 'reassess', candidateId: CANDIDATE, jobId: JOB },
+  ] as const;
+  beforeEach(() => {
+    grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    return () => {
+      delete grouped.reach;
+    };
+  });
+
+  // SAFETY: mutation check: authorised with no job again -> this test failed (called with the action alone)
+  it.each(targets)('"$kind" names the job to the policy on her own job', async (target) => {
+    expect(await retryCv(target)).toEqual({ ok: true });
+    expect(workspaces.authorize).toHaveBeenCalledWith(ctx, 'candidate.create', { jobId: JOB, clientId: null });
+  });
+
+  it.each(targets)('"$kind" on a job outside her reach is the 403 page, and nothing is queued', async (target) => {
+    // Row-level security hides the job from her.
+    workspaces.getJob.mockResolvedValue(null);
+    await expect(retryCv(target)).rejects.toThrow('403');
+    expect(intake.release).not.toHaveBeenCalled();
+    expect(evidence.retryMapping).not.toHaveBeenCalled();
+    expect(evidence.reassess).not.toHaveBeenCalled();
   });
 });

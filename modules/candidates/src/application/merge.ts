@@ -1,7 +1,8 @@
 import type { Tx } from '@credalent/db';
-import type { Action, WorkspaceContext } from '@credalent/workspaces';
+import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { likelyReasons, type LikelyReason } from '../domain/duplicates.ts';
+import { personAccess, type PeopleInReach } from './reach.ts';
 import { CandidateError, MERGE_REASON_MAX, type Person } from '../domain/person.ts';
 import type { CandidateStore } from './people.ts';
 
@@ -93,7 +94,9 @@ export type AuditEntry = {
 
 export type MergePorts = {
   storeFor(tx: Tx): CandidateStore & MergeStore;
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The people a recruiter in a group reaches (ADR-029 point 11); see `personAccess`. */
+  peopleInReach?: PeopleInReach;
   applications: PersonRecords & {
     list(tx: Tx, workspaceId: string, personId: string): Promise<PersonMergeSummary['applications']>;
   };
@@ -116,6 +119,7 @@ const validReason = (reason: string) => {
 
 export function mergeUseCases(ports: MergePorts) {
   const { storeFor, authorize, applications, evidence, audit, newId, now } = ports;
+  const { reached, onPeople } = personAccess(ports);
 
   /**
    * Folds `mergedId` into `survivorId` in `ctx.tx`: their applications and evidence move by the modules' own calls,
@@ -189,9 +193,12 @@ export function mergeUseCases(ports: MergePorts) {
     // shortcut: reads every unmerged person of the workspace and compares in memory; store a name key with an index
     // once a workspace holds more than ~5,000 people.
     async detectDuplicates(ctx: WorkspaceContext, personIds: string[]): Promise<DuplicateReport[]> {
-      await authorize(ctx, 'candidate.duplicates');
+      // A recruiter in a group compares the people they reach with each other only (ADR-029 point 11).
+      const mine = await reached(ctx);
+      await onPeople(ctx, 'candidate.duplicates', personIds);
       const store = storeFor(ctx.tx);
-      const people = await store.listPeople(ctx.workspaceId);
+      const everyone = await store.listPeople(ctx.workspaceId);
+      const people = mine ? everyone.filter((p) => mine.has(p.id)) : everyone;
       const merges = await store.activeMergesInto(ctx.workspaceId, personIds);
       const at = now();
       return personIds.flatMap((personId) => {
@@ -220,7 +227,8 @@ export function mergeUseCases(ports: MergePorts) {
     },
 
     async previewMerge(ctx: WorkspaceContext, survivorId: string, mergedId: string): Promise<MergePreview> {
-      await authorize(ctx, 'candidate.duplicates');
+      // Both records whole: one that is also on a job the caller does not see is an admin's to merge (`ask_admin`).
+      await onPeople(ctx, 'candidate.duplicates', [survivorId, mergedId], true);
       const store = storeFor(ctx.tx);
       const survivor = await store.getPerson(ctx.workspaceId, survivorId);
       const merged = await store.getPerson(ctx.workspaceId, mergedId);
@@ -235,7 +243,7 @@ export function mergeUseCases(ports: MergePorts) {
       mergedId: string,
       reason: string,
     ): Promise<{ mergeId: string }> {
-      await authorize(ctx, 'candidate.merge');
+      await onPeople(ctx, 'candidate.merge', [survivorId, mergedId], true);
       const done = await merge(ctx, survivorId, mergedId, { reason: validReason(reason), automatic: false });
       if (!done) throw new CandidateError('merge_people'); // only an automatic merge is skipped
       return done;

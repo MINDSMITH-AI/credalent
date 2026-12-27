@@ -57,6 +57,8 @@ export type ArchiveView = {
   reasonMissing: boolean;
   /** The preview's check could not be read: nothing opened. */
   checkFailed: boolean;
+  /** Someone chosen is an admin's to archive or restore: "Ask an admin to do this.", nothing changed. */
+  askAdmin: boolean;
   done: ArchiveOutcome | null;
   onPreview: (mode: ArchiveMode, people: readonly ArchiveTarget[]) => Promise<void>;
   /** Resolves false, changing nothing, while the reason is empty. */

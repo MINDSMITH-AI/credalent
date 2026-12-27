@@ -7,6 +7,8 @@ import { searchPeople } from './searchPeople.ts';
 const W1 = '0190d4a2-0000-7000-8000-000000000001';
 const fake = vi.hoisted(() => ({
   role: 'recruiter' as Role,
+  /** Set for a recruiter in a group. */
+  reach: undefined as WorkspaceContext['reach'],
   authorize: vi.fn(),
   search: vi.fn(),
   applications: vi.fn(),
@@ -16,7 +18,15 @@ const fake = vi.hoisted(() => ({
   hired: vi.fn(),
   logInfo: vi.fn(),
 }));
-const ctx = () => ({ userId: 'u1', workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
+const ctx = () =>
+  ({
+    userId: 'u1',
+    workspaceId: W1,
+    role: fake.role,
+    status: 'active',
+    tx: {},
+    ...(fake.reach && { reach: fake.reach }),
+  }) as WorkspaceContext;
 vi.mock('@credalent/observability', () => ({
   log: { info: fake.logInfo, warn: vi.fn(), error: vi.fn() },
   annotateSpan: vi.fn(),
@@ -97,6 +107,30 @@ describe('searchPeople', () => {
 
   // AIV-P1-475: the query is a name or email fragment, personal data (AGENTS.md 1.2).
   // SAFETY: mutation check: added `query` to the log line in searchPeople.ts -> this test failed
+  // AIV-P2-219: the applications read are hers only (intake narrows them), so the row's dates are too.
+  // SAFETY: mutation check: built her rows as everyone's (no `ownJobsOnly`) -> this test failed (first arrived 3 Oct)
+  it('Scenario: Same email, new CV. A recruiter in a group reads her own first arrival and no earlier archive', async () => {
+    fake.reach = { jobIds: ['j-ai'], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    const [known, archivedOn, added] = ['2026-10-03', '2026-11-01', '2026-12-27'].map(
+      (d) => new Date(`${d}T08:00:00Z`),
+    );
+    fake.search.mockResolvedValue({
+      total: 1,
+      people: [{ id: 'p-1', displayName: 'Tarek Mansour', createdAt: known, wasArchivedAt: archivedOn }],
+    });
+    fake.applications.mockResolvedValue([{ personId: 'p-1', jobId: 'j-ai', stage: 'new', receivedAt: added }]);
+    try {
+      const page = await searchPeople({ query: '', page: 0, archived: false });
+      expect(page.rows[0]).toMatchObject({ firstArrived: added, wasArchivedAt: null });
+    } finally {
+      fake.reach = undefined;
+    }
+    expect((await searchPeople({ query: '', page: 0, archived: false })).rows[0]).toMatchObject({
+      firstArrived: known,
+      wasArchivedAt: archivedOn,
+    });
+  });
+
   it('logs the result count, never the query', async () => {
     await searchPeople({ query: 'Fatima', page: 0, archived: false });
     expect(fake.logInfo).toHaveBeenCalledWith(

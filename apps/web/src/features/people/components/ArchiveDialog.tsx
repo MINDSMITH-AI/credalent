@@ -34,6 +34,11 @@ export function ArchiveDialog({ view }: { view: ArchiveView }) {
           </>
         )}
       </SuccessBanner>
+      {view.askAdmin && (
+        <p role="alert" className="text-body text-err-text">
+          {t('askAdmin')}
+        </p>
+      )}
       {view.checkFailed && (
         <p role="alert" className="text-body text-err-text">
           {t('checkFailed')}

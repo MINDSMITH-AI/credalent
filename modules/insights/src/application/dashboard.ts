@@ -5,7 +5,7 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { z } from 'zod';
 import { thinCompetencies, type ThinCompetency } from '../domain/evidence.ts';
 import { METRIC_KEYS, type MetricKey, type MetricReading, type MetricValue } from '../domain/metrics.ts';
-import type { metricUseCases, Ports } from './metrics.ts';
+import { inJobs, type JobIds, type metricUseCases, type Ports } from './metrics.ts';
 
 /** The rows of "Supporting metrics", in the artboard's order. */
 export const SUPPORTING = [
@@ -21,6 +21,8 @@ export type HiresReading = {
   northStar: MetricReading;
   /** The pilot pass line: the baseline cut by the workspace's `pilotPassLinePercent`, a reference like its baseline. */
   passLine: MetricValue;
+  /** The figures count only the jobs of the reader's groups (a recruiter in one, ADR-029 point 11): the page says so. */
+  groupJobsOnly?: true;
 };
 
 export type Dashboard = HiresReading & {
@@ -48,11 +50,12 @@ export function dashboardUseCases(
   },
 ) {
   const { storeFor, authorize, rolesEvidence, metrics, settings, audit, now } = ports;
-  async function hires(ctx: WorkspaceContext): Promise<HiresReading> {
-    const northStar = await metrics.read(ctx, 'interviews_per_completed_hire');
+  async function hires(ctx: WorkspaceContext, jobIds: JobIds): Promise<HiresReading> {
+    const northStar = await metrics.read(ctx, 'interviews_per_completed_hire', jobIds);
     const { pilotPassLinePercent } = await settings.getSettings(ctx);
     return {
       northStar,
+      ...(jobIds !== null && { groupJobsOnly: true as const }),
       passLine:
         northStar.baseline.value === null
           ? northStar.baseline
@@ -61,27 +64,29 @@ export function dashboardUseCases(
   }
   return {
     async getHires(ctx: WorkspaceContext): Promise<HiresReading> {
-      await authorize(ctx, 'insights.view');
-      return hires(ctx);
+      return hires(ctx, await metrics.viewed(ctx));
     },
 
     async getDashboard(ctx: WorkspaceContext): Promise<Dashboard> {
-      await authorize(ctx, 'insights.view');
+      const jobIds = await metrics.viewed(ctx);
       const store = storeFor(ctx.tx);
       // One after another: the reads share the request's transaction.
-      const roles = await rolesEvidence(ctx);
+      const roles = inJobs(await rolesEvidence(ctx), jobIds);
       const supporting: MetricReading[] = [];
-      for (const key of SUPPORTING) supporting.push(await metrics.read(ctx, key, roles));
-      const shortlist = await store.shortlistCounts(ctx.workspaceId);
+      for (const key of SUPPORTING) supporting.push(await metrics.read(ctx, key, jobIds, roles));
+      const shortlist = await store.shortlistCounts(ctx.workspaceId, jobIds);
       return {
-        ...(await hires(ctx)),
+        ...(await hires(ctx, jobIds)),
         supporting,
         declined: shortlist.declined,
         thin: thinCompetencies(roles),
       };
     },
 
-    /** Admins and recruiters (`insights.baseline`); audited last, with the metric and value, never the source text. */
+    /**
+     * Admins and recruiters (`insights.baseline`), never a recruiter in a group: the baseline is the whole workspace's
+     * and names no job, so `authorize` refuses them. Audited last, with the metric and value, never the source text.
+     */
     async setBaseline(ctx: WorkspaceContext, raw: BaselineInput): Promise<void> {
       const input = baselineInputSchema.parse(raw);
       await authorize(ctx, 'insights.baseline');

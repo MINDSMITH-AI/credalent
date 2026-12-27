@@ -82,10 +82,16 @@ export function ValueClient({
         />
       )}
       {ready && <NorthStarPanel reading={ready.northStar} />}
-      <ValueLegend />
+      <ValueLegend groupJobsOnly={ready?.groupJobsOnly} />
       <div className="grid items-stretch gap-6 lg:grid-cols-12">
         {ready && (
-          <NorthStarCard reading={ready.northStar} passLine={ready.passLine} baseline={baseline} rounds={data.rounds} />
+          <NorthStarCard
+            reading={ready.northStar}
+            passLine={ready.passLine}
+            // The baseline is the whole workspace's: a recruiter in a group reads it and cannot set it.
+            baseline={ready.groupJobsOnly ? null : baseline}
+            rounds={data.rounds}
+          />
         )}
         <SupportingMetrics
           view={

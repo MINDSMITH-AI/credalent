@@ -546,7 +546,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         if (alongside) {
           // As every request of the new member runs: their role, and their job scope from the grants just made.
           const reach = await memberReach(store, { workspaceId, userId: user.userId, role });
-          await store.setJobScope(reach);
+          await store.setJobScope(reach, reach !== null && role === 'recruiter');
           await alongside(
             {
               userId: user.userId,

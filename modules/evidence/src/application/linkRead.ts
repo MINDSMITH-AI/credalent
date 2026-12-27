@@ -15,6 +15,7 @@ import {
 } from '../domain/link.ts';
 import type { CvParseStore, ParsePorts } from './cvParse.ts';
 import { flagCrossApplicantCopies, type Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 
 /** `url` is the link exactly as supplied, shown as text with "We could not open this link"; never logged. */
 export type LinkRead = {
@@ -146,19 +147,21 @@ export async function queueLinkRead(
 }
 
 export function linkReadUseCases(
-  p: LinkPorts & Pick<Ports, 'authorize'> & { cvStoreFor(tx: Tx): Pick<CvParseStore, 'notes'> },
+  p: LinkPorts &
+    Pick<Ports, 'authorize' | 'peopleInReach' | 'storeFor'> & { cvStoreFor(tx: Tx): Pick<CvParseStore, 'notes'> },
 ) {
+  const access = candidateAccess(p);
   return {
     async requestLinkRead(ctx: WorkspaceContext, input: RequestLinkReadInput): Promise<{ sourceId: string }> {
-      await p.authorize(ctx, 'candidate.create');
+      await access.onCandidate(ctx, 'candidate.create', input.candidateId);
       const { sourceId } = await queueLinkRead(p, ctx.tx, ctx.workspaceId, input);
       return { sourceId };
     },
 
     async getLinkRead(ctx: WorkspaceContext, sourceId: string): Promise<LinkReadView | null> {
-      await p.authorize(ctx, 'candidate.view');
+      await access.open(ctx, 'candidate.view');
       const found = await p.linkStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.read.candidateId, sourceId))) return null;
       const notes = await p.cvStoreFor(ctx.tx).notes(ctx.workspaceId, sourceId);
       return {
         status: found.read.status,

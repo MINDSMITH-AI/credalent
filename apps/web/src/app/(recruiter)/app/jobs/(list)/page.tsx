@@ -39,18 +39,16 @@ export default async function JobsPage() {
       timeZone: await workspaceTimeZone(ctx),
       canAdd: recruits(ctx.role),
       active: ctx.status === 'active',
-      // My desk does not apply a group's reach yet (AIV-P2-220): a recruiter in one sees the list without its scores.
-      grouped: ctx.reach !== undefined,
       // AIV-P5-070: only who may add a job is told about the limit.
       full: recruits(ctx.role) ? await featureState(ctx, 'core.jobs') : null,
     };
   });
   if (!result) notFound();
-  const { jobs, facts, packs, clients, timeZone, canAdd, active, grouped, full } = result.value;
+  const { jobs, facts, packs, clients, timeZone, canAdd, active, full } = result.value;
   // The highest score comes from My desk's own cards, read after the list's transaction has ended.
   // shortcut: reads the whole desk again; share one read with My desk when the Jobs list must load faster.
   // A workspace an operator paused refuses the desk's new-work reads (AIV-P2-037): no score is shown then.
-  const desk = active && !grouped ? await loadDesk() : null;
+  const desk = active ? await loadDesk() : null;
   const clientName = new Map(clients.map((c) => [c.id, c.name]));
   // AIV-P1-489: open jobs with one title are named apart, as My desk names them.
   const titles = distinctTitles(

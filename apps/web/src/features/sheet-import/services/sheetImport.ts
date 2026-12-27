@@ -1,11 +1,13 @@
 'use server';
 
 import { IntakeError } from '@credalent/intake';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { log } from '@credalent/observability';
 import { ZodError, type z } from 'zod';
 import { RIGHT_TO_PROCESS_KEY } from '@/features/add-applicants/domain/addApplicants.ts';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
+import { jobAddedTo } from '@/server/reachJob';
 import { workspaceAction } from '@/server/workspace';
 import {
   addSheetImportSchema,
@@ -45,17 +47,25 @@ async function refusing<T>(work: () => Promise<SheetActionResult<T>>): Promise<S
   }
 }
 
+/**
+ * The job of the member's own import, for a recruiter in a group to name to the policy (ADR-029 point 11): intake
+ * reads it only while they still work on that job, and says "not found" otherwise.
+ */
+// shortcut: reads the whole check to learn the job; add a job-only read to intake if a group's sheets are slow.
+const jobOfImport = async (ctx: WorkspaceContext, { sheetImportId }: { sheetImportId: string }) =>
+  ctx.reach ? jobAddedTo(ctx, await getIntake().getSheetImport(ctx, sheetImportId)) : undefined;
+
 const start = workspaceAction(
   'candidate.create',
   async (ctx, input: z.infer<typeof startSheetImportSchema>): Promise<SheetActionResult<{ sheetImportId: string }>> => {
     const files = getFiles()?.files;
     if (!files) return { ok: false, error: 'failed' };
     // SAFETY: the browser's word that the sheet is clean is never trusted; the files module's own record decides.
-    const clean = await files.findCleanUpload(ctx, input.fileId);
+    const clean = await files.findCleanUpload(ctx, input.fileId, input.jobId);
     if (clean?.purpose !== 'candidate_sheet') return { ok: false, error: 'notAccepted' };
     return { ok: true, ...(await getIntake().startSheetImport(ctx, input)) };
   },
-  { input: startSheetImportSchema },
+  { input: startSheetImportSchema, resource: jobAddedTo },
 );
 
 const confirm = workspaceAction(
@@ -64,7 +74,7 @@ const confirm = workspaceAction(
     await getIntake().confirmSheetMapping(ctx, input);
     return { ok: true };
   },
-  { input: confirmMappingSchema },
+  { input: confirmMappingSchema, resource: jobOfImport },
 );
 
 const add = workspaceAction(
@@ -73,7 +83,7 @@ const add = workspaceAction(
     await getIntake().addSheetImport(ctx, { ...input, wordingKey: RIGHT_TO_PROCESS_KEY });
     return { ok: true };
   },
-  { input: addSheetImportSchema },
+  { input: addSheetImportSchema, resource: jobOfImport },
 );
 
 /** The member's clean sheet upload, for the job: the worker reads its header row next. */

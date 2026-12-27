@@ -1,6 +1,12 @@
 import type { Tx } from '@credalent/db';
 import { assertJobOpen, type JobStage } from '@credalent/jobs';
-import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  JOBS_IN_REACH,
+  type Action,
+  type JobResource,
+  type WorkspaceContext,
+} from '@credalent/workspaces';
 import { z } from 'zod';
 import {
   changedFields,
@@ -44,8 +50,8 @@ export type PackStore = {
   insertHire(hire: Hire): Promise<boolean>;
   /** The pack's recorded hires, oldest first. */
   listHires(workspaceId: string, packId: string): Promise<Hire[]>;
-  /** Everyone with a recorded hire in the workspace (AIV-P2-154). */
-  listHiredCandidateIds(workspaceId: string): Promise<string[]>;
+  /** Every recorded hire in the workspace, with its job (AIV-P2-154). */
+  listHired(workspaceId: string): Promise<{ candidateId: string; jobId: string }[]>;
   /** The job's packs, newest first, each with its members' candidate ids in pack order. */
   listForJobs(workspaceId: string, jobIds: readonly string[]): Promise<(PackSummary & { jobId: string })[]>;
   /**
@@ -328,8 +334,12 @@ export function packUseCases(ports: Ports) {
 
     async listHiredCandidateIds(ctx: WorkspaceContext): Promise<string[]> {
       // No job named: admins and recruiters only, as the people list it narrows.
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).listHiredCandidateIds(ctx.workspaceId);
+      await authorize(ctx, 'candidate.view', JOBS_IN_REACH);
+      const hired = await storeFor(ctx.tx).listHired(ctx.workspaceId);
+      // A recruiter in a group hears of a hire only on a job they see (ADR-029 point 11).
+      // SAFETY: mutation check: kept every hire -> group-people.test.ts "hired" failed (another group's hire was listed)
+      const seen = ctx.reach && (await ports.jobsFor(ctx, 'candidate.view', [...new Set(hired.map((h) => h.jobId))]));
+      return [...new Set(hired.filter((h) => !seen || seen.has(h.jobId)).map((h) => h.candidateId))];
     },
 
     async listPacks(ctx: WorkspaceContext, jobId: string): Promise<PackSummary[]> {

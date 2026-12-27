@@ -39,7 +39,7 @@ import { invitationDraftUseCases } from './application/invitationDraft.ts';
 import { readOrKeep, type HoldPorts } from './application/keptReads.ts';
 import { keptReadStore } from './infrastructure/keptReadStore.ts';
 import { JobCodeReadingOnV1, JobReopenedV1, RubricApprovedV1 } from '@credalent/jobs';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
 import { FileCleanV1, FileRejectedV1 } from '@credalent/files';
 import { annotateSpan, log, withSpan } from '@credalent/observability';
 import { eq, sql } from 'drizzle-orm';
@@ -49,7 +49,7 @@ import { followUpPolicy } from './domain/request.ts';
 import { askedSkills } from './domain/code-selection.ts';
 import { canonicalize, isTestingRubric, targetSkills } from './domain/skill-signals/classify.ts';
 import { cvParseUseCases, parseCv, parseOutcome, type CvPorts, type ParsePorts } from './application/cvParse.ts';
-import type { WorkspacesContract } from '@credalent/workspaces';
+import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { documentReadUseCases, readDocument, type DocumentPorts, type ReadPorts } from './application/documentRead.ts';
 import { evidenceUseCases, type Ports } from './application/evidence.ts';
 import { followUpDue, startFollowUps, type FollowUpPorts } from './application/followUps.ts';
@@ -75,6 +75,7 @@ import {
   type NotDelivered,
   type OutcomePorts,
   type RequestOutcome,
+  type RequestPorts,
 } from './application/requests.ts';
 import {
   ContradictionResolvedV1,
@@ -111,7 +112,12 @@ import {
   queueProfileExpansion,
   type ExpansionQueuePorts,
 } from './application/profileExpansion.ts';
-import { evidenceStore, evidenceSignatures, readsPending } from './infrastructure/repository.ts';
+import {
+  evidenceStore,
+  evidenceSignatures,
+  readFileOwnersAsSystem,
+  readsPending,
+} from './infrastructure/repository.ts';
 import { proofStore, proofsFor } from './infrastructure/githubProofStore.ts';
 import { repositoryReadStore, onGitHubProof } from './infrastructure/repositoryReadStore.ts';
 import { answerStore, requestStore } from './infrastructure/requestStore.ts';
@@ -298,13 +304,20 @@ export function createEvidence(
   search?: EvidenceSearch,
   /** The jobs module's approved rubric read, for competency asks (AIV-P1-455); without it none is drafted. */
   approvedRubric?: ApprovedRubricPort,
+  /**
+   * The people a recruiter in a group reaches (the intake module's `createPeopleInReach`, ADR-029 point 11); without it
+   * such a recruiter reaches no candidate where a call names no job.
+   */
+  peopleInReach?: Ports['peopleInReach'],
 ): EvidenceContract {
+  const jobsInReach: RequestPorts['jobsInReach'] = (ctx) => workspaces.jobsInReach(ctx);
   const ports: Ports = {
     storeFor: evidenceStore,
     publishRecorded,
     publishContradictionResolved,
     publishMappingRequested,
     candidateJob,
+    ...(peopleInReach && { peopleInReach }),
     authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     timeZone: async (ctx) => (await workspaces.getSettings(ctx)).timeZone,
@@ -322,7 +335,17 @@ export function createEvidence(
       await ports.authorize(ctx, 'candidate.view', job ?? undefined);
       return job ? proofsFor(ctx.tx, ctx.workspaceId, candidateId) : [];
     },
-    ...searchUseCases({ ...ports, ...(search && { search }) }),
+    ...searchUseCases({
+      ...ports,
+      ...(search && {
+        search: {
+          ...search,
+          // SAFETY: every name in the workspace is redacted from a query, also of a person a recruiter in a group
+          // does not see (ADR-029 point 11): read as the workspace. The names only redact; none goes back to the member.
+          names: (tx, workspaceId) => asWholeWorkspace(tx, () => search.names(tx, workspaceId)),
+        },
+      }),
+    }),
     ...repositoryReadUseCases({
       ...ports,
       readStoreFor: repositoryReadStore,
@@ -331,9 +354,10 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...codeReadingUseCases({ ...ports, storeFor: codeReadingStore, readStoreFor: repositoryReadStore }),
-    ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
+    ...portalSubmissionUseCases({ ...ports, jobsInReach, submissionStoreFor: portalSubmissionStore }),
     ...questionUseCases({
       ...ports,
+      jobsInReach,
       requestStoreFor: requestStore,
       requestQuestionStoreFor: requestQuestionStore,
       submissionStoreFor: portalSubmissionStore,
@@ -367,6 +391,7 @@ export function createEvidence(
     }),
     ...invitationDraftUseCases({
       ...ports,
+      jobsInReach,
       ...(drafting && {
         draftWorks: async (ctx, { candidateId, jobId }) => {
           const { identifiers } = await candidateOf(drafting.readPerson, ctx.tx, ctx.workspaceId, candidateId);
@@ -386,7 +411,7 @@ export function createEvidence(
     ...requestUseCases({
       ...ports,
       ...outcomePorts(now),
-      jobsInReach: (ctx) => workspaces.jobsInReach(ctx),
+      jobsInReach,
       hasQuestions: async (tx, workspaceId, requestId) =>
         (await requestQuestionStore(tx).list(workspaceId, requestId)).length > 0,
       mappingStoreFor: mappingStore,
@@ -521,6 +546,54 @@ export const readRequestAsSystem = async (tx: Tx, workspaceId: string, requestId
 };
 
 export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
+
+/**
+ * What a recruiter in a group reaches in the files module (ADR-029 point 11), for its `inReach` port: a file a person
+ * on a job they see is held with (a source's file for any of the person's jobs, an evidence request's answer for its
+ * own job only), and the evidence requests (a portal upload's uploader) on the jobs they see. Asked only for such a
+ * recruiter; the files module authorises.
+ * A file an application arrived with that evidence never held (a CV before its parse is queued, an attachment that is
+ * not a CV) is linked only in intake: `filesOnJobs` is intake's read of the files on applications of the jobs she sees,
+ * which the app supplies; without it such a file is not hers to open.
+ */
+export const createFilesInReach = (
+  workspaces: Pick<WorkspacesContract, 'jobsInReach'>,
+  peopleInReach: NonNullable<Ports['peopleInReach']>,
+  filesOnJobs?: (tx: Tx, workspaceId: string, jobIds: readonly string[]) => Promise<readonly string[]>,
+) => ({
+  async files(ctx: WorkspaceContext, fileIds: readonly string[]): Promise<Set<string>> {
+    const people = await peopleInReach(ctx);
+    if (!people) return new Set(fileIds);
+    const owners = await readFileOwnersAsSystem(ctx.tx, ctx.workspaceId, fileIds);
+    const jobs = (await workspaces.jobsInReach(ctx)) ?? [];
+    const arrived = new Set(
+      filesOnJobs && jobs.length
+        ? await filesOnJobs(
+            ctx.tx,
+            ctx.workspaceId,
+            jobs.map((j) => j.jobId),
+          )
+        : [],
+    );
+    return new Set([
+      ...owners
+        .filter((o) => people.get(o.candidateId)?.jobs.some((j) => !o.jobId || j.jobId === o.jobId))
+        .map((o) => o.fileId),
+      ...fileIds.filter((id) => arrived.has(id)),
+    ]);
+  },
+  async uploaders(ctx: WorkspaceContext, requestIds: readonly string[]): Promise<Set<string>> {
+    const jobs = await workspaces.jobsInReach(ctx);
+    if (!jobs) return new Set(requestIds);
+    const requests = requestStore(ctx.tx);
+    const seen = new Set<string>();
+    for (const id of requestIds) {
+      const found = await requests.get(ctx.workspaceId, id);
+      if (found && jobs.some((j) => j.jobId === found.jobId)) seen.add(id);
+    }
+    return seen;
+  },
+});
 
 export { seedRepositoryRead } from './infrastructure/repositoryReadStore.ts';
 

@@ -110,7 +110,8 @@ export const PERMISSIONS = {
   // summaries and sources (AGENTS.md 1.9, AIV-P1-091).
   'file.download': { reads: true, scope: 'job', roles: ['owner', 'admin', 'recruiter'] },
   // Asking the assistant and confirming its proposals (AIV-P2-028, AIV-P2-030): the recruiter's drawer. Each read and
-  // each confirmed command is also checked by its own module, with the member's job scope.
+  // each confirmed command is also checked by its own module, with the member's job scope. So it is not one of
+  // `CANDIDATE_DATA_ACTIONS` (AIV-P2-220): a recruiter in a group asks on their role, and reads their jobs only.
   'assistant.ask': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Reading one's own name, role and workspace from a connected assistant (AIV-P1-226, the MCP tool `whoami`), and
   // listing and disconnecting one's own connected apps (AIV-P1-228). Disconnect writes (a revocation and its audit
@@ -176,7 +177,6 @@ export const CANDIDATE_DATA_ACTIONS: readonly Action[] = [
   'file.upload',
   'insights.view',
   'insights.baseline',
-  'assistant.ask',
 ];
 
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */

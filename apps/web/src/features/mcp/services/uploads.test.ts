@@ -189,6 +189,15 @@ describe('Scenario: The confirm call fetches, scans and links', () => {
       }),
       expect.objectContaining({ synthetic: true }),
     );
+    // AIV-P2-220: every read of her own upload names the stored job, which a recruiter in a group is refused without.
+    // SAFETY: mutation check: dropped `jobId` from getStatus and findCleanUpload in linkWhenScanned -> this test failed
+    expect(h.getStatus.mock.calls.map((c) => c[2])).toEqual([JOB, JOB, JOB]);
+    expect(h.findCleanUpload.mock.calls.map((c) => c[2])).toEqual([JOB, JOB, JOB]);
+    const ports = h.linkCleanCvs.mock.calls[0]?.[0] as {
+      files: { findCleanUpload: (c: unknown, id: string) => unknown };
+    };
+    await ports.files.findCleanUpload({}, 'stored-1');
+    expect(h.findCleanUpload).toHaveBeenLastCalledWith({}, 'stored-1', JOB);
   });
 
   it('a host that gives the confirm call fresh download URLs for the same files still confirms', async () => {

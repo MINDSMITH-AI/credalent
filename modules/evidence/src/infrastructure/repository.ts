@@ -18,12 +18,15 @@ import {
   linkRead,
   mapping,
   mergedPullRequest,
+  portalSubmission,
   profileExpansion,
   referenceDetail,
   repositoryRead,
   repositorySkillGrade,
   repositorySkillSignal,
   request,
+  requestAnswer,
+  requestQuestionAnswer,
   source,
   sourceNote,
 } from './schema.ts';
@@ -303,6 +306,14 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       if (!run) throw new Error('comparison without a mapping run');
       return { ...before, rubricVersionId: run.rubricVersionId };
     },
+    jobBound: (workspaceId, candidateIds) => jobBoundSources(tx, workspaceId, candidateIds),
+    async comparisonOf(workspaceId, comparisonId) {
+      const [found] = await tx
+        .select({ candidateId: comparison.candidateId, jobId: comparison.jobId })
+        .from(comparison)
+        .where(and(eq(comparison.workspaceId, workspaceId), eq(comparison.id, comparisonId)));
+      return found ?? null;
+    },
     comparisons(workspaceId, candidateId, jobId) {
       const newest = tx
         .select({ id: mapping.id })
@@ -368,6 +379,120 @@ export const readInspectedItemIdsAsSystem = async (
     .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
     .where(and(eq(item.workspaceId, workspaceId), inArray(item.id, [...itemIds])));
   return new Set(rows.filter((row) => !isCandidatesWord(row)).map((row) => row.id));
+};
+
+/**
+ * The sources of these candidates that entered through one job alone, each with that job (ADR-029 point 11): what an
+ * evidence request was answered with (a file, a link, a note, a reviewed work sample), a reference call, and an
+ * interviewer's summary or scorecard. A source of several jobs has a row for each. Every other source is the person's
+ * own proof, shared by their jobs: a CV, a repository, a document or link sent with no request, and a CV's own link
+ * that an answer names again (it keeps `via` `cv`).
+ */
+export async function jobBoundSources(
+  tx: Tx,
+  workspaceId: string,
+  candidateIds: readonly string[],
+): Promise<{ sourceId: string; jobId: string }[]> {
+  if (candidateIds.length === 0) return [];
+  const answers = await tx
+    .selectDistinct({ sourceId: portalSubmission.sourceId, jobId: request.jobId })
+    .from(portalSubmission)
+    .innerJoin(
+      request,
+      and(eq(request.workspaceId, portalSubmission.workspaceId), eq(request.id, portalSubmission.requestId)),
+    )
+    .leftJoin(
+      linkRead,
+      and(eq(linkRead.workspaceId, portalSubmission.workspaceId), eq(linkRead.sourceId, portalSubmission.sourceId)),
+    )
+    .where(
+      and(
+        eq(portalSubmission.workspaceId, workspaceId),
+        anyOf(portalSubmission.candidateId, candidateIds),
+        or(isNull(linkRead.sourceId), eq(linkRead.via, 'portal')),
+      ),
+    );
+  // One link is one source whoever it was sent to: an answer to each request that names it is that request's job's too.
+  // SAFETY: only once the candidate sent the answer: one saved and not sent is shown to nobody (`answersOf`).
+  // shortcut: a link first sent as an answer and later added to an application by hand stays the request's, as its
+  // mapping does (`requeue`), so a recruiter in a group on the other job reads the added one as not inspected yet.
+  const links = await tx
+    .selectDistinct({ sourceId: linkRead.sourceId, jobId: request.jobId })
+    .from(linkRead)
+    .innerJoin(
+      requestAnswer,
+      and(eq(requestAnswer.workspaceId, linkRead.workspaceId), eq(requestAnswer.link, linkRead.url)),
+    )
+    .innerJoin(
+      request,
+      and(
+        eq(request.workspaceId, requestAnswer.workspaceId),
+        eq(request.id, requestAnswer.requestId),
+        eq(request.candidateId, linkRead.candidateId),
+        or(eq(request.status, 'answered'), isNotNull(request.ingestedAt)),
+      ),
+    )
+    .where(
+      and(eq(linkRead.workspaceId, workspaceId), anyOf(linkRead.candidateId, candidateIds), eq(linkRead.via, 'portal')),
+    );
+  const references = await tx
+    .select({ sourceId: referenceDetail.sourceId, jobId: referenceDetail.jobId })
+    .from(referenceDetail)
+    .where(and(eq(referenceDetail.workspaceId, workspaceId), anyOf(referenceDetail.candidateId, candidateIds)));
+  const interviews = await tx
+    .selectDistinct({ sourceId: source.id, jobId: competencyLink.jobId })
+    .from(source)
+    .innerJoin(item, and(eq(item.workspaceId, source.workspaceId), eq(item.sourceId, source.id)))
+    .innerJoin(
+      competencyLink,
+      and(eq(competencyLink.workspaceId, item.workspaceId), eq(competencyLink.itemId, item.id)),
+    )
+    .where(
+      and(
+        eq(source.workspaceId, workspaceId),
+        anyOf(source.candidateId, candidateIds),
+        eq(source.kind, 'interview_note'),
+      ),
+    );
+  return [...answers, ...links, ...references, ...interviews];
+}
+
+/**
+ * Whose each of `fileIds` is (ADR-029 point 11, for the files module's reach): the candidate of a source that holds the
+ * file, whoever's job it came for (a person's proof is one record), and, for a file an evidence request was answered
+ * with, the request's candidate and its job, since an answer is that job's alone. A file nothing here holds is left
+ * out. Unauthorised: the caller decides who may open it.
+ */
+export const readFileOwnersAsSystem = async (
+  tx: Tx,
+  workspaceId: string,
+  fileIds: readonly string[],
+): Promise<{ fileId: string; candidateId: string; jobId: string | null }[]> => {
+  if (fileIds.length === 0) return [];
+  const ids = [...fileIds];
+  const sources = await tx
+    .select({ id: source.id, fileId: source.blobFileId, candidateId: source.candidateId })
+    .from(source)
+    .where(and(eq(source.workspaceId, workspaceId), inArray(source.blobFileId, ids)));
+  // SAFETY: a source made from an evidence request's answer is that request's job's, as the answer row is: the worker's
+  // read of the file never opens it to the person's other jobs.
+  const bound = Map.groupBy(
+    await jobBoundSources(tx, workspaceId, [...new Set(sources.map((s) => s.candidateId))]),
+    (b) => b.sourceId,
+  );
+  const answered = (answer: typeof requestAnswer | typeof requestQuestionAnswer) =>
+    tx
+      .select({ fileId: answer.fileId, candidateId: request.candidateId, jobId: request.jobId })
+      .from(answer)
+      .innerJoin(request, and(eq(request.workspaceId, answer.workspaceId), eq(request.id, answer.requestId)))
+      .where(and(eq(answer.workspaceId, workspaceId), anyOf(answer.fileId, ids)));
+  return [
+    ...sources.flatMap(({ id, ...row }) =>
+      (bound.get(id)?.map((b) => b.jobId) ?? [null]).map((jobId: string | null) => ({ ...row, jobId })),
+    ),
+    ...(await answered(requestAnswer)),
+    ...(await answered(requestQuestionAnswer)),
+  ].flatMap(({ fileId, ...row }) => (fileId ? [{ fileId, ...row }] : []));
 };
 
 /**

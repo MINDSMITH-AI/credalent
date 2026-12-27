@@ -109,7 +109,7 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
         const workspace = await store.shareWorkspace(workspaceId);
         if (!workspace) throw new ForbiddenError();
         const reach = await memberReach(store, member);
-        await store.setJobScope(reach);
+        await store.setJobScope(reach, reach !== null && member.role === 'recruiter');
         return fn({
           userId: session.userId,
           workspaceId,

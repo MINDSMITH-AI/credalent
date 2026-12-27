@@ -390,6 +390,11 @@ describe('a recruiter in a group', () => {
     expect(await grouped('job.view', { jobId: 'job-hidden', clientId: 'client-1' })).toBe('403');
   });
 
+  it('asks the assistant with no job named: each read behind it is checked by its own module (AIV-P2-220)', async () => {
+    expect(await grouped('assistant.ask')).toBe('allowed');
+    expect(await attempt('hiring_owner', 'assistant.ask')).toBe('403');
+  });
+
   // SAFETY: mutation check: removed the lookJobIds line from authorize -> this test failed (rubric.edit was allowed)
   it('reads a job they "Can look" at and writes nothing on it', async () => {
     const look = { jobId: 'job-look' };

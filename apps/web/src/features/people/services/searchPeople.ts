@@ -65,7 +65,7 @@ export const searchPeople = workspaceAction(
     }));
     // The count only: the query is personal data (AIV-P1-475).
     log.info({ area: 'people', 'people.count': people.length, 'people.total': total }, 'people searched');
-    return { total, rows: toAllPeopleRows(named, applications, jobs) };
+    return { total, rows: toAllPeopleRows(named, applications, jobs, ctx.reach !== undefined) };
   },
   { input: searchPeopleSchema },
 );

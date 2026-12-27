@@ -7,6 +7,7 @@ import { ForbiddenError } from '@credalent/workspaces';
 import { ZodError } from 'zod';
 import { getFiles } from '@/server/files';
 import { getIntake } from '@/server/intake';
+import { jobAddedTo } from '@/server/reachJob';
 import { getJobs } from '@/server/jobs';
 import { getWorkspaces, workspaceAction } from '@/server/workspace';
 import {
@@ -38,7 +39,7 @@ const add = workspaceAction(
     const synthetic = (await getWorkspaces().getWorkspace(ctx))?.synthetic ?? false;
     return linkCleanCvs({ files, intake: getIntake() }, ctx, input, { displayName, synthetic });
   },
-  { input: addApplicantsSchema },
+  { input: addApplicantsSchema, resource: jobAddedTo },
 );
 
 const REFUSALS = {
@@ -98,7 +99,16 @@ const addByLink = workspaceAction(
     if (!result.ok) throw new Refused(result);
     return result;
   },
-  { input: addApplicantsByLinkSchema },
+  {
+    input: addApplicantsByLinkSchema,
+    // A recruiter in a group names the link's own job (ADR-029 point 11); a link no longer theirs reads as expired.
+    async resource(ctx, { token }) {
+      if (!ctx.reach) return undefined;
+      const jobId = await getIntake().openUploadLink(ctx, token);
+      if (!jobId) throw new Refused({ ok: false, error: 'linkExpired' });
+      return jobAddedTo(ctx, { jobId });
+    },
+  },
 );
 
 /** Carries a refusal out of the transaction, which rolls it back. */
@@ -130,7 +140,7 @@ const check = workspaceAction(
     if (!files) return { ok: false, error: 'failed' };
     return checkCleanCvs({ files, intake: getIntake() }, ctx, input);
   },
-  { input: checkCvsSchema },
+  { input: checkCvsSchema, resource: jobAddedTo },
 );
 
 export async function checkCvs(input: CheckCvsInput): Promise<CheckCvsResult> {
@@ -160,9 +170,9 @@ const discard = workspaceAction(
     if (!files) return;
     // SAFETY: see "a job outside the workspace" in addApplicants.test.ts.
     if (!(await getJobs().getJob(ctx, jobId))) throw new ForbiddenError();
-    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids));
+    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids, jobId), jobId);
   },
-  { input: discardCvsSchema },
+  { input: discardCvsSchema, resource: jobAddedTo },
 );
 
 export async function discardCvs(input: DiscardCvsInput): Promise<void> {
