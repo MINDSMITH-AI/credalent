@@ -9,8 +9,8 @@ import { parseCsv } from '../domain/sheet.ts';
 import type { SheetLimits } from './sheetFile.ts';
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-// What is posted back, whatever the file holds: no name, address or link is longer, and no sheet anyone maps is wider.
-const MAX_CHARS = 2000;
+// What is posted back, whatever the file holds: no name, address or signed link is longer, and no sheet anyone maps is wider.
+const MAX_CHARS = 8000;
 const MAX_COLUMNS = 1000;
 const MAX_TOTAL = 20_000_000;
 

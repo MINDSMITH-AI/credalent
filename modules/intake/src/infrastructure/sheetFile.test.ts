@@ -150,7 +150,7 @@ describe('a hostile file costs its own thread, never the process', () => {
       read(sharing('Ab'.repeat(500_000), `<row>${SHARED.repeat(3000)}</row><row>${SHARED}</row>`), LIST),
     );
     expect(answer).toEqual(
-      [Array(1000).fill('Ab'.repeat(1000)), ['Ab'.repeat(1000)]].map((row, n) =>
+      [Array(1000).fill('Ab'.repeat(4000)), ['Ab'.repeat(4000)]].map((row, n) =>
         n ? [...row, ...Array(999).fill('')] : row,
       ),
     );

@@ -7,8 +7,9 @@ import { inThread, THREAD_TIMEOUT_MS } from '@credalent/documents';
 import { MAX_SHEET_ROWS } from '../domain/sheet.ts';
 
 /** What one caller takes: `unpacked` is a workbook's XML in bytes, `rows` the most rows, header included. */
-export type SheetLimits = { unpacked: number; rows: number; skipBlank?: true };
-const IMPORT_LIMITS: SheetLimits = { unpacked: 20 * 1024 * 1024, rows: MAX_SHEET_ROWS + 1 };
+export type SheetLimits = { unpacked: number; rows: number; skipBlank?: true; timeoutMs?: number };
+// 30 seconds: nobody waits on an import, and its container has a quarter of a CPU, shared with the CVs being read.
+const IMPORT_LIMITS: SheetLimits = { unpacked: 20 * 1024 * 1024, rows: MAX_SHEET_ROWS + 1, timeoutMs: 30_000 };
 
 /** Exported for the tests: starts the thread for one file. */
 export const reader = (data: Buffer, contentType: string, limits: SheetLimits) =>
@@ -19,6 +20,8 @@ export const reader = (data: Buffer, contentType: string, limits: SheetLimits) =
   });
 
 /** One file at a time in a process, so several at once cannot add up to more than it has. */
+// shortcut: the line has no end and every workspace shares it, so an admin sending many slow files makes others wait;
+// refuse once a few are waiting when that is ever seen.
 const turn = limiter(1);
 
 /**
@@ -30,7 +33,7 @@ export async function readSheetCells(
   contentType: string,
   limits: SheetLimits = IMPORT_LIMITS,
   start: typeof reader = reader,
-  timeoutMs = THREAD_TIMEOUT_MS,
+  timeoutMs = limits.timeoutMs ?? THREAD_TIMEOUT_MS,
 ): Promise<string[][] | 'unreadable'> {
   try {
     return await turn(() => inThread<string[][]>(start(data, contentType, limits), timeoutMs));
