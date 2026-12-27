@@ -197,11 +197,13 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
     /**
      * Called by the jobs module before it stores a new job (AIV-P2-215): a recruiter in a group who adds a job that no
      * group of theirs holds through its client keeps it, as "Works on it", audited, and their scope takes it for the
-     * rest of this request. Nothing for anyone else. Choosing a group for a new job is the groups screen's. Its entry
+     * rest of this request. A job for a client outside their groups is refused. Nothing for anyone else. Choosing a group for a new job is the groups screen's. Its entry
      * is written before the job's own writes (AGENTS.md 3.6 names it): the job's `job.created` stays the last.
      */
     async keepNewJob(ctx: WorkspaceContext<Tx>, job: { jobId: string; clientId: string | null }): Promise<void> {
       if (!ctx.reach || (job.clientId && ctx.reach.clientIds.includes(job.clientId))) return;
+      // A client they list only because an admin gave them one of its jobs is not theirs to add jobs for.
+      if (job.clientId) throw new ForbiddenError();
       const store = storeFor(ctx.tx);
       // The members lock first, as every member change takes it: the row below is keyed to the member, and saving the
       // job locks the members next (`setJobOwner`).

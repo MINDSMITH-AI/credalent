@@ -290,7 +290,9 @@ export function filesUseCases(p: Ports) {
      * quarantine and the final container for blobs with no row if storage shows it matters.
      */
     async storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string> {
-      await p.authorize(ctx, 'file.upload');
+      // A job's description is the job's, not a candidate's: `job.create`, which the same roles hold, so a recruiter in
+      // a group, who uploads no candidate file without a job (ADR-029 point 11), can still add a job from a file.
+      await p.authorize(ctx, input.purpose === 'job_description' ? 'job.create' : 'file.upload');
       const { data, ...request } = input;
       const refused = checkUpload({ ...request, size: data.length });
       if (refused) throw new FileError(refused);

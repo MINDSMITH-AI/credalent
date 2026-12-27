@@ -397,7 +397,7 @@ export function createTeamsTranscriptHandler(config: {
  * switched to aivera_public (SET LOCAL ROLE, undone at its end), which may read only the two columns grants.sql names;
  * the offer is then read, and the time booked, in that workspace's scoped transaction as aivera_app. The reads of the
  * job and the interviewer come from the app's composition root, as the system: `canInterview` is the workspaces
- * composition's `canSeeJobAsSystem`, `findApplication` the intake composition's.
+ * composition's `canInterviewAsSystem`, `findApplication` the intake composition's.
  */
 export function createTimePicks(config: {
   db: Db;
@@ -789,7 +789,7 @@ export function slotId({ id, timesMoved }: { id: string; timesMoved: number }, s
  * `scorecardReminderMax`, with the reminder sealed on the interviewer's booking email (`interview-scheduled`, queued by
  * the web app with the slot's cause), through `reminders` (the notifications composition's `createReminderQueue`).
  * `readJob` is the jobs composition's `readJobAsSystem`, `canInterview` the workspaces composition's
- * `canSeeJobAsSystem`, `maxReminders` reads its `settingsAsSystem`. Idempotent. Counts only.
+ * `canInterviewAsSystem`, `maxReminders` reads its `settingsAsSystem`. Idempotent. Counts only.
  */
 export function createScorecardReminderSweep(config: {
   db: Db;

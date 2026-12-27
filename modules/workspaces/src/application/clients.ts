@@ -226,9 +226,18 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize, visibleJobs }:
       });
     },
 
-    /** Every grant in the workspace, for admins and recruiters. */
+    /**
+     * The jobs a recruiter in a group can see, for a module that holds only job ids (ADR-029 point 11); null for
+     * anyone else, whom a group does not narrow. None where the app does not wire the jobs read.
+     */
+    async jobsInReach(ctx: WorkspaceContext<Tx>): Promise<JobResource[] | null> {
+      return ctx.reach ? ((await visibleJobs?.(ctx)) ?? []) : null;
+    },
+
+    /** Every grant in the workspace, for admins and recruiters; never a recruiter in a group, whom it would tell of jobs outside it. */
     async listJobGrants(ctx: WorkspaceContext<Tx>): Promise<JobGrant[]> {
       await authorize(ctx, 'job_access.view');
+      if (ctx.reach) throw new ForbiddenError();
       return storeFor(ctx.tx).listGrants(ctx.workspaceId);
     },
   };

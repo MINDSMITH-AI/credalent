@@ -7,9 +7,16 @@ import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates
 import { createDb, DbQueryError, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
 import { PackError, type DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
-import { createEvidenceRecords } from '@credalent/evidence/composition';
+import type { EvidenceContract } from '@credalent/evidence';
+import { createEvidence, createEvidenceRecords } from '@credalent/evidence/composition';
 import { IntakeError, type IntakeContract } from '@credalent/intake';
-import { applicationRecords, applicationStages, createIntake, findApplication } from '@credalent/intake/composition';
+import {
+  applicationRecords,
+  applicationStages,
+  createCandidateJobResolver,
+  createIntake,
+  findApplication,
+} from '@credalent/intake/composition';
 import type { InterviewsContract } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import { assertJobOpen, JobError, type JobsContract } from '@credalent/jobs';
@@ -43,6 +50,7 @@ let jobs: JobsContract;
 let intake: IntakeContract;
 let interviews: InterviewsContract;
 let decisions: DecisionsContract;
+let evidence: EvidenceContract;
 
 /** Gulf Talent Partners, an agency with no owner yet: Omar its admin, two clients, four jobs. */
 let gulf: string;
@@ -59,6 +67,11 @@ let falconInterview: string;
 let duneInterview: string;
 let falconPack: string;
 let dunePack: string;
+/** The applicant on each of those jobs, and their open evidence request, as stored. */
+let falconPerson: string;
+let dunePerson: string;
+let falconRequest: string;
+let duneRequest: string;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -120,6 +133,9 @@ const create = (name: string) =>
   refusal(as(OMAR, gulf, (ctx) => workspaces.createGroup(ctx, { name, leaderUserId: OMAR })));
 
 const both = (ids: string[]) => ids.toSorted();
+/** An evidence request's status as stored. */
+const status = async (id: string) =>
+  (await admin.execute<{ status: string }>(sql`select status from evidence.request where id = ${id}`))[0]?.status;
 
 /** One synthetic applicant for a job, as "Add applicants" files it. */
 const applicant = (jobId: string, name = 'Sami Haddad') => ({
@@ -159,6 +175,7 @@ beforeAll(async () => {
   const assessment = createAssessment(workspaces, audit, jobs, () => NOW);
   intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
   decisions = createDecisions(workspaces, jobs, assessment, audit, () => NOW);
+  evidence = createEvidence(workspaces, audit, () => NOW, createCandidateJobResolver(jobs));
   interviews = createInterviews(
     workspaces,
     jobs,
@@ -220,7 +237,10 @@ beforeAll(async () => {
         source: 'email',
       }),
     );
-    const [interviewId, packId] = [crypto.randomUUID(), crypto.randomUUID()];
+    const [interviewId, packId, requestId] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await admin.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by, status,
+        created_at)
+      values (${requestId}, ${gulf}, ${personId}, ${jobId}, ${OMAR}, 'draft', ${NOW.toISOString()})`);
     await admin.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id,
         round, interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
       values (${interviewId}, ${gulf}, ${applicationId}, ${jobId}, ${personId}, 1, ${OMAR}, ${tomorrow}, 'scheduled',
@@ -233,9 +253,18 @@ beforeAll(async () => {
         prepared_at, status, synthetic)
       values (${packId}, ${gulf}, ${jobId}, ${crypto.randomUUID()}, 'Round 1 shortlist', ${OMAR},
         ${NOW.toISOString()}, 'ready', true)`);
-    seeded.push(interviewId, packId);
+    seeded.push(interviewId, packId, personId, requestId);
   }
-  [falconInterview = '', falconPack = '', duneInterview = '', dunePack = ''] = seeded;
+  [
+    falconInterview = '',
+    falconPack = '',
+    falconPerson = '',
+    falconRequest = '',
+    duneInterview = '',
+    dunePack = '',
+    dunePerson = '',
+    duneRequest = '',
+  ] = seeded;
 }, 240_000);
 
 afterAll(async () => {
@@ -388,7 +417,8 @@ describe('Feature: Keep groups of people, clients and jobs (AIV-P2-214)', () => 
 
   // The tenancy suite discovers the five tables and proves the same for each of them (tenancy.test.ts).
   // SAFETY: mutation check: each of the five tables' tenant policy replaced by USING (true) -> this test failed
-  // (Gulf Talent Partners' groups were returned in the other workspace)
+  // (Gulf Talent Partners' groups were returned in the other workspace). `work_group_job` and `recruiter_job` hold no
+  // row here: their policies are proven by the tenancy suite, which seeds both.
   it("Scenario: Row-level security alone isolates groups. Another workspace's groups are not returned", async () => {
     const other = await created('Northwind Talent', AYESHA);
     for (const table of ['work_group', 'work_group_member', 'work_group_client', 'recruiter_job', 'work_group_job']) {
@@ -454,7 +484,8 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(LAYLA, gulf, async (ctx) => {
       expect(await jobs.getJob(ctx, d1)).toBeNull();
       expect(await jobs.getJobHeader(ctx, d1)).toBeNull();
-      expect(await jobs.getApprovedRubric(ctx, d1)).toBeNull();
+      expect(await jobs.listRubricVersions(ctx, d1)).toBeNull();
+      expect(await jobs.listRubricVersions(ctx, f1)).toHaveLength(1);
       expect(await interviews.getRoundPlan(ctx, d1)).toBeNull();
       // An interview and its scorecard by id.
       expect(await interviews.getInterview(ctx, duneInterview)).toBeNull();
@@ -591,6 +622,55 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     );
   });
 
+  // SAFETY: mutation check: `reachOf` returning null for everyone in the evidence requests use cases -> this test
+  // failed (Layla was refused her own job's requests, where the bare action is refused for her)
+  // SAFETY: mutation check: `seen` left as every job id asked in openRequestsOf, and `mine?.get(stored.jobId)` replaced
+  // by the Falcon job in closeRequest -> this test failed (she listed and closed the Dune request)
+  // SAFETY: mutation check: `!ctx.reach` dropped from authorizeCandidates (cvParse.ts) -> this test failed (her own
+  // job's CV statuses were refused)
+  it('evidence requests and CV statuses follow the jobs she sees, so she can close her own job', async () => {
+    await as(LAYLA, gulf, async (ctx) => {
+      expect([...(await evidence.listOpenRequestsForJobs(ctx, [f1, d1])).keys()]).toEqual([f1]);
+      expect((await evidence.listOpenRequests(ctx, f1)).map((r) => r.id)).toEqual([falconRequest]);
+      expect(await evidence.listOpenRequests(ctx, d1)).toEqual([]);
+      expect(await evidence.listUndeliveredRequests(ctx)).toEqual([]);
+      expect((await evidence.getOpenRequest(ctx, falconPerson, f1))?.id).toBe(falconRequest);
+      expect(await evidence.listCvStatuses(ctx, f1, [falconPerson])).toHaveLength(1);
+    });
+    expect(
+      [...(await as(RANA, gulf, (ctx) => evidence.listOpenRequestsForJobs(ctx, [f1, d1]))).keys()].toSorted(),
+    ).toEqual(both([f1, d1]));
+    const tries: ((ctx: WorkspaceContext) => Promise<unknown>)[] = [
+      (ctx) => evidence.closeRequest(ctx, duneRequest),
+      (ctx) => evidence.closeRequest(ctx, crypto.randomUUID()),
+      (ctx) => evidence.getOpenRequest(ctx, dunePerson, d1),
+      (ctx) => evidence.listCvStatuses(ctx, d1, [dunePerson]),
+      (ctx) => evidence.listCvStatuses(ctx, f1, [dunePerson]),
+    ];
+    for (const attempt of tries) expect(await refusal(as(LAYLA, gulf, attempt)), attempt.toString()).toBe('403');
+    // What closing her own job does to its open requests (the web action's steps), as Layla.
+    await as(LAYLA, gulf, async (ctx) => {
+      for (const { id } of await evidence.listOpenRequests(ctx, f1)) await evidence.closeRequest(ctx, id);
+    });
+    expect([await status(falconRequest), await status(duneRequest)]).toEqual(['closed', 'draft']);
+  });
+
+  // SAFETY: mutation check: `ofJobs` dropped from listClients -> this test failed (the given job's client was not listed)
+  it('lists the client of a job an admin gave her, without making that client hers to add jobs for', async () => {
+    await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: d1, choice: 'work' }));
+    expect((await as(LAYLA, gulf, (ctx) => workspaces.listClients(ctx))).map((c) => c.name).toSorted()).toEqual([
+      'Dune Logistics',
+      'Falcon Pay',
+    ]);
+    expect(await refusal(newJob(gulf, LAYLA, 'Dune planner', dune))).toBe('403');
+    expect(await refusal(as(LAYLA, gulf, (ctx) => workspaces.renameClient(ctx, dune, 'Dune')))).toBe(
+      'client_not_found',
+    );
+    expect(await refusal(as(LAYLA, gulf, (ctx) => workspaces.listJobGrants(ctx)))).toBe('403');
+    await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: d1, choice: null }));
+    expect((await as(LAYLA, gulf, (ctx) => workspaces.listClients(ctx))).map((c) => c.name)).toEqual(['Falcon Pay']);
+  });
+
   it('a choice is for an active recruiter only, and does nothing for one in no group', async () => {
     const set = (userId: string) =>
       refusal(as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId, jobId: d1, choice: 'hidden' })));
@@ -635,7 +715,7 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: f2, choice: 'hidden' }));
     expect(await unfiltered(LAYLA)).toEqual(['Falcon engineer']);
     await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: f2, choice: null }));
-    // A write outside the scope is refused by the policy's check, not only hidden.
+    // A write outside the scope reaches no row.
     await expect(
       as(LAYLA, gulf, ({ tx }) => tx.execute(sql`update jobs.job set title = 'Taken' where id = ${d1} returning id`)),
     ).resolves.toHaveLength(0);

@@ -176,7 +176,6 @@ describe('workspaceAction', () => {
     expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.view', { jobId: 'J2' });
   });
 
-  // Correlation (AIV-P0-018): the span carries the workspace id, never the user's email.
   // AIV-P2-215: with no job named, a recruiter in a group passes the role's gate by saying so; nobody else changes.
   it('names JOBS_IN_REACH for a recruiter in a group when the entry point names no job', async () => {
     const bare = workspaceAction('interview.schedule', handler, { input: z.object({ candidateId: z.string() }) });
@@ -190,6 +189,7 @@ describe('workspaceAction', () => {
     expect(fake.authorize).toHaveBeenLastCalledWith({ ...ctx, reach }, 'candidate.view', { jobId: 'J2' });
   });
 
+  // Correlation (AIV-P0-018): the span carries the workspace id, never the user's email.
   it('runs in a span named after the action, tagged with the workspace id', async () => {
     await viewCandidate({ candidateId: 'C1' });
     expect(telemetry.withSpan).toHaveBeenCalledWith('action candidate.view', expect.any(Function));

@@ -30,7 +30,9 @@ import { bulkActionsFor } from '../domain/selection.ts';
  */
 async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
-  if (!recruits(ctx.role)) return found;
+  // Duplicates compare against every person in the workspace: not for a recruiter in a group until candidate records
+  // apply their reach (AIV-P2-219).
+  if (!recruits(ctx.role) || ctx.reach) return found;
   const candidates = getCandidates();
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
@@ -186,7 +188,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       };
       // AIV-P2-159 for those not assessed yet: which must-haves each held CV mentions (no model call).
       const held = applicants.filter((a) => a.held && !offJob(a.stage)).map((a) => a.personId);
-      const terms = mayAct(ctx) && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
+      // As the duplicates above: CV mentions are read with no job named, so not for a recruiter in a group yet.
+      const terms = mayAct(ctx) && !ctx.reach && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
       const found = terms?.get(jobId)
         ? await getEvidence().listCvMentionsForJobs(
             ctx,

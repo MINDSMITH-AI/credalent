@@ -287,7 +287,7 @@ function identifiersOfPerson(person: Awaited<ReturnType<ReadPerson>>, extraNames
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one.
  */
 export function createEvidence(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings'>,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'getSettings' | 'jobsInReach'>,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
   // Fails closed: with no resolver a hiring owner or interviewer reads nothing (the intake module's resolver, AIV-P1-091).
@@ -386,6 +386,7 @@ export function createEvidence(
     ...requestUseCases({
       ...ports,
       ...outcomePorts(now),
+      jobsInReach: (ctx) => workspaces.jobsInReach(ctx),
       hasQuestions: async (tx, workspaceId, requestId) =>
         (await requestQuestionStore(tx).list(workspaceId, requestId)).length > 0,
       mappingStoreFor: mappingStore,
