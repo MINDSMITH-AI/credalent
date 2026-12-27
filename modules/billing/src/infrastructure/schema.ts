@@ -64,7 +64,7 @@ export const subscription = billing
       checkoutId: uuid('checkout_id'),
       checkoutSessionId: text('checkout_session_id'),
       // Their row in `plus_member`, made with the payment page and dropped when Stripe ends the subscription, at the latest
-      // when the account goes, so that row then leads to nobody (ADR-031 point 9).
+      // when the account goes. No stored link is left then, though its days may still match this row's (ADR-031 point 9).
       plusMemberId: uuid('plus_member_id'),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),

@@ -892,6 +892,7 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
       today.slice(0, 7),
     ).plus;
   const PAYING = { startedOn: '2026-11-18', endedOn: null, netMinor: 4667, leaveReason: null, example: false };
+  const NO_VAT_RULE = new Date('2017-12-01T09:00:00.000Z');
   const DEC_18 = new Date('2026-12-18T09:00:00.000Z');
 
   beforeEach(async () => {
@@ -916,7 +917,6 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     expect(await counted('2026-11-18')).toBe(1);
   });
 
-  // SAFETY: mutation check: removed `onConflictDoNothing` in addMember (the primary key is the guard) -> this test failed
   it("Scenario: The same event twice, the payment's other event or a renewal leaves one row", async () => {
     await payments.startCheckout(sara);
     payOnPage();
@@ -933,6 +933,58 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     expect(first).toMatchObject([PAYING]);
   });
 
+  // SAFETY: mutation check: removed `onConflictDoNothing` in addMember -> this test failed (the primary key refused the second row)
+  it('the first payment applied again, by a row put back to before it, is still one row', async () => {
+    await payments.startCheckout(sara);
+    const before = await row();
+    payOnPage();
+    await deliver('checkout.session.completed');
+    const first = await members();
+    await admin.execute(sql`update billing.subscription set plan = 'free', status = 'pending',
+      stripe_subscription_id = null, checkout_id = ${before?.['checkout_id']} where candidate_account_id = ${sara}`);
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await plan()).toBe('plus');
+    expect(await members()).toEqual(first);
+  });
+
+  it('the two events of one payment at the same moment leave one row', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    expect(await Promise.all([deliver('checkout.session.completed'), deliver('invoice.paid')])).toEqual([
+      'applied',
+      'applied',
+    ]);
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  // SAFETY: mutation check: added the member on every change, not on the first payment alone -> this test failed (vat_missing)
+  it('with no VAT rule in force, cancelling, resuming and a renewal still work', async () => {
+    await onPlus();
+    // The first rule starts on 1 January 2018, and rules are never removed.
+    now = NO_VAT_RULE;
+    expect(await payments.cancel(sara)).toBe(true);
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    expect(await payments.resume(sara)).toBe(true);
+    change({ periodStart: RENEWS, periodEnd: NEXT });
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await billing.plusPlan(sara)).toMatchObject({ status: 'active', until: NEXT });
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  it('with no VAT rule in force, a first payment stores nothing, and its next delivery is applied', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    const [id, today] = [`evt_${randomUUID()}`, now];
+    now = NO_VAT_RULE;
+    await expect(deliver('invoice.paid', SUB, id)).rejects.toThrow('vat_missing');
+    expect(await plan()).toBe('free');
+    expect(await members()).toEqual([]);
+    now = today;
+    expect(await deliver('invoice.paid', SUB, id)).toBe('applied');
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  // SAFETY: mutation check: kept `plusMemberId` in savePaid when Plus ends -> this test and the failed renewal's failed (the id was still there)
   it('Scenario: Plus ends by cancelling: paid to the end of the month, and resuming takes the end away', async () => {
     await onPlus();
     await payments.cancel(sara);
@@ -974,7 +1026,6 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     expect(await members()).toMatchObject([PAYING]);
   });
 
-  // SAFETY: mutation check: kept `plusMemberId` when Plus ends and the checkout is settled -> this test failed (the id was still there)
   it('Scenario: Plus ends by deleting the account: the row stays, and nothing leads from it to the account', async () => {
     await onPlus();
     const [member] = await members();
@@ -1014,6 +1065,7 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     expect(await members()).toEqual([]);
   });
 
+  // SAFETY: mutation check: kept `plusMemberId` in settleCheckout -> this test failed (the id outlived the account)
   it('Scenario: A complimentary Plus writes no row, and leaves the row of a Plus that was paid before it', async () => {
     await grantPlus();
     expect(await plan()).toBe('plus');
@@ -1024,6 +1076,8 @@ describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
     now = DEC_18;
     await grantPlus();
     expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    await payments.close(sara);
+    expect(await link()).toBeNull();
   });
 });
 

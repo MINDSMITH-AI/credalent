@@ -83,6 +83,8 @@ export function plusPaymentStore(
       await tx.insert(plusMember).values(member).onConflictDoNothing();
     },
     async setMemberEnd(id, endedOn) {
+      // shortcut: joined and left on one day counts as one day, because the table refuses an end on the day of joining;
+      // allow equal days if that matters.
       await tx
         .update(plusMember)
         .set({ endedOn: endedOn && sql`greatest(${endedOn}::date, ${plusMember.startedOn} + 1)` })
