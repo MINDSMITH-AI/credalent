@@ -65,8 +65,7 @@ const urlFor = (role: string) =>
 const config = () => ({
   workspaces,
   // As the web app and the worker wire them (identity, and the members limit under billing's lock).
-  teamEmails: async (ctx: WorkspaceContext) =>
-    (await workspaces.listMembers(ctx)).flatMap((m) => (m.status === 'active' ? (EMAILS.get(m.userId) ?? []) : [])),
+  emailsOf: async (_ctx: WorkspaceContext, userIds: string[]) => userIds.flatMap((id) => EMAILS.get(id) ?? []),
   placesFree: async (ctx: WorkspaceContext) => {
     if (limit === null) return null;
     await claimLimit(ctx.tx, ctx.workspaceId, 'core.members');
@@ -543,6 +542,23 @@ describe('Scenario: Redelivery sends once', () => {
 });
 
 describe('Scenario: Checked again at send time', () => {
+  // SAFETY: mutation check: counted only active members as the team in teamImport.ts -> this test failed
+  it('someone paused is still on the team: flagged in the list, and not sent when paused meanwhile', async () => {
+    const id = await company('Paused person');
+    const pause = () =>
+      admin.execute(
+        sql`update workspaces.member set status = 'paused' where workspace_id = ${id} and user_id = ${user(8)}`,
+      );
+    EMAILS.set(user(8), 'sami@example.com');
+    await bring(id, [person(1, { email: 'sami@example.com' }), person(2)]);
+    await confirm(id);
+    await addMember(id, user(8), 'recruiter');
+    await pause();
+    await work(id);
+    expect(await invited(id)).toEqual(['person2@example.com']);
+    expect((await read(id)).rows).toMatchObject([{ email: 'sami@example.com', problem: 'member', notSent: 'check' }]);
+  });
+
   it('a person who became a member meanwhile is not sent', async () => {
     const id = await company('Joined');
     await bring(id, [person(1), person(2, { email: 'sami@example.com' })]);
@@ -604,10 +620,12 @@ describe('Scenario: Checked again at send time', () => {
   });
 
   // SAFETY: mutation check: took the sender's stored membership and role as an active admin's in
-  // createTeamInvitationHandler -> both rows failed (2 invited)
+  // createTeamInvitationHandler -> the first two rows failed (2 invited);
+  // let a paused member through there -> the third failed
   it.each([
     ['is no longer an admin', sql`role = 'recruiter'`],
     ['was removed', sql`status = 'removed'`],
+    ['was paused', sql`status = 'paused'`],
   ])('when the sender %s nobody is invited and each row says why', async (_case, change) => {
     const id = await company(`Sender ${_case}`);
     await bring(id, people(2));

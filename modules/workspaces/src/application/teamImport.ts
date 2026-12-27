@@ -15,6 +15,7 @@ import {
   type TeamImportRow,
 } from '../domain/teamImport.ts';
 import { invitationState, type Invitation } from '../domain/invitation.ts';
+import { onTeam } from '../domain/workspace.ts';
 import type { WorkspaceContext, WorkspacesContract } from '../contracts/index.ts';
 
 /** The list's two tables over a workspace-scoped transaction. */
@@ -66,10 +67,13 @@ export type SendPrepared = (
 ) => Promise<void>;
 
 export type TeamImportPorts = {
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'inviteMembers' | 'listGroups' | 'listInvitations'>;
+  workspaces: Pick<
+    WorkspacesContract,
+    'authorize' | 'inviteMembers' | 'listGroups' | 'listInvitations' | 'listMembers'
+  >;
   storeFor(ctx: WorkspaceContext): TeamImportStore;
-  /** The active members' emails, read in the context's transaction (identity holds them). */
-  teamEmails(ctx: WorkspaceContext): Promise<string[]>;
+  /** These people's emails, read in the context's transaction (identity holds them). */
+  emailsOf(ctx: WorkspaceContext, userIds: string[]): Promise<string[]>;
   /** The places left, null where nothing is limited. `claim` holds the count to the end of the transaction. */
   placesFree(ctx: WorkspaceContext, options?: { claim: true }): Promise<number | null>;
   /** Writes TeamInvitationRequested.v1 for the row: the worker makes its invitation. */
@@ -98,7 +102,11 @@ export function teamImportUseCases(ports: TeamImportPorts) {
   const checked = async (ctx: WorkspaceContext, rows: readonly ListedPerson[]) =>
     checkRows(
       rows,
-      await ports.teamEmails(ctx),
+      // Someone paused is still on the team (AIV-P2-212): they are not invited a second time.
+      await ports.emailsOf(
+        ctx,
+        (await workspaces.listMembers(ctx)).filter(onTeam).map((m) => m.userId),
+      ),
       (await workspaces.listInvitations(ctx)).filter((i) => invitationState(i, now()) === 'open').map((i) => i.email),
       (await workspaces.listGroups(ctx)).map((group) => group.name),
     );

@@ -904,14 +904,7 @@ for (const told of createInboxHandlers({
     createTeamInvitationHandler({
       audit,
       workspaces,
-      teamEmails: async (ctx) => {
-        const active = (await workspaces.listMembers(ctx)).filter((m) => m.status === 'active');
-        const users = await identity.getUsers(
-          active.map((m) => m.userId),
-          ctx,
-        );
-        return [...users.values()].map((user) => user.email);
-      },
+      emailsOf: async (ctx, userIds) => [...(await identity.getUsers(userIds, ctx)).values()].map((user) => user.email),
       // As the web app's guard counts them (apps/web/src/server/features.ts), under the same lock.
       placesFree: async (ctx) => {
         const held = (await entitlements.entitlementsFor(ctx.workspaceId))['core.members'];

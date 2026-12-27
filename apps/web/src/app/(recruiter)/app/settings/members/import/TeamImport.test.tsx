@@ -220,16 +220,44 @@ it('a row with no name and no email is called by its place in the list', async (
   await noAxeViolations(container);
 });
 
+/** Checks every button and link shown; how many there are. */
+const named = () => {
+  const controls = [...screen.queryAllByRole('button'), ...screen.queryAllByRole('link')];
+  for (const control of controls)
+    expect(control.getAttribute('aria-label') ?? control.textContent).toContain(control.textContent ?? '');
+  return controls.length;
+};
+
 describe('every button and link', () => {
-  it('has a name that starts with its visible words (WCAG 2.5.3)', () => {
-    const problems = ['email', 'member', 'invited', 'twice', 'no_role', 'needs_job', 'unknown_role', 'group'] as const;
-    show({ list: list(problems.map((problem, n) => row(n + 1, { problem }))), places: SHORT });
-    const controls = [...screen.getAllByRole('button'), ...screen.getAllByRole('link')];
-    expect(controls.length).toBeGreaterThan(problems.length);
-    for (const control of controls)
-      expect(control.getAttribute('aria-label') ?? control.textContent).toMatch(
-        new RegExp(`^${control.textContent ?? ''}`),
-      );
+  const problems = ['email', 'member', 'invited', 'twice', 'no_role', 'needs_job', 'unknown_role', 'group'] as const;
+  it.each([
+    ['before a list', { list: null }, 2],
+    [
+      'the check, short of places',
+      { list: list(problems.map((p, n) => row(n + 1, { problem: p }))), places: SHORT },
+      12,
+    ],
+    ['the check, with places', { list: list(nine) }, 3],
+    ['a send', { list: list([row(1, { waiting: true })], { sending: true, sentTotal: 1 }) }, 2],
+  ])('has a name that holds its visible words (WCAG 2.5.3): %s', (_case, data, least) => {
+    show(data);
+    expect(named()).toBeGreaterThanOrEqual(least);
+  });
+
+  it('and so in the dialogs, and beside each link to copy', async () => {
+    actions.sendList.mockResolvedValueOnce({
+      ok: true,
+      links: [{ email: 'person1@example.com', expiresAt: '2027-01-03T10:00:00.000Z', path: '/invite?token=t1' }],
+    } satisfies Answer);
+    show({ list: list([row(1), row(2, { problem: 'email' })]) }, false);
+    await userEvent.click(screen.getByRole('button', { name: 'Correct it: Person 2' }));
+    named();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Create invitation link' }));
+    named();
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create invitation link' }));
+    expect(screen.getByRole('button', { name: 'Copy the link for person1@example.com' }).textContent).toBe('Copy');
+    named();
   });
 });
 

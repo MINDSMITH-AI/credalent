@@ -29,7 +29,7 @@ async function playWorker(workspaceId: string, admin: string) {
         createTeamInvitationHandler({
           audit,
           workspaces: createWorkspaces(db, audit),
-          teamEmails: async () => [admin],
+          emailsOf: async () => [admin],
           placesFree: async () => null,
           send: createPreparedQueue({ encryptionKey: ENCRYPTION_KEY }),
         }) as never,

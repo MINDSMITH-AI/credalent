@@ -214,7 +214,7 @@ export async function accessRequestWaitsAsSystem(
 }
 
 export type TeamImportContract = ReturnType<typeof teamImportUseCases>;
-type TeamImportConfig = Pick<TeamImportPorts, 'workspaces' | 'teamEmails' | 'placesFree'> & { now?: () => Date };
+type TeamImportConfig = Pick<TeamImportPorts, 'workspaces' | 'emailsOf' | 'placesFree'> & { now?: () => Date };
 
 /** "Add many at once" (AIV-P2-210, AIV-P2-211): the list of new people, for the owner and admins. */
 export const createTeamImport = ({ now = () => new Date(), ...ports }: TeamImportConfig): TeamImportContract =>

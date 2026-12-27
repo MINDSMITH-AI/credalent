@@ -1,11 +1,11 @@
 import 'server-only';
 import { listPlaces, listRole, type WorkspaceContext } from '@credalent/workspaces';
 import { createTeamImport, type TeamImportContract } from '@credalent/workspaces/composition';
+import { getIdentity } from '@/server/auth';
 import { clock } from '@/server/clock';
 import { featureState } from '@/server/features';
 import { getWorkspaces } from '@/server/workspace';
 import type { TeamImportData } from '../domain/teamImport.ts';
-import { teamEmails } from './loadAddPeople.ts';
 
 /** The plan's places and how many are used; null where nothing is limited (the pilot). */
 async function seats(ctx: WorkspaceContext, options?: { claim: true }) {
@@ -18,7 +18,7 @@ let teamImport: TeamImportContract | undefined;
 export const getTeamImport = (): TeamImportContract =>
   (teamImport ??= createTeamImport({
     workspaces: getWorkspaces(),
-    teamEmails,
+    emailsOf: async (ctx, userIds) => [...(await getIdentity().getUsers(userIds, ctx)).values()].map((u) => u.email),
     placesFree: async (ctx, options) => {
       const held = await seats(ctx, options);
       return held && Math.max(0, held.limit - held.used);
