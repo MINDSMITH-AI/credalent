@@ -1,19 +1,26 @@
 import type { Tx } from '@credalent/db/client';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { and, count, countDistinct, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
-import type { InsightsStore } from '../application/metrics.ts';
+import type { InsightsStore, JobIds } from '../application/metrics.ts';
 import type { DecisionCounts, HireCounts, ShortlistCounts } from '../domain/metrics.ts';
 import { hire, interview, pack, shortlistDecision, workspaceBaseline } from './schema.ts';
+
+/** Only these jobs' rows, for a recruiter in a group (ADR-029 point 11); every job's with null. None reads no row. */
+const onJobs = (column: AnyPgColumn, jobIds: JobIds) => (jobIds ? inArray(column, [...jobIds]) : undefined);
 
 /**
  * The read models over a workspace-scoped transaction. The `workspace_id` filter here is the first layer; row-level
  * security on the transaction's `app.workspace_id` is the second (ADR-005).
  */
 export function insightsStore(tx: Tx): InsightsStore {
-  async function hireCounts(workspaceId: string): Promise<HireCounts> {
-    const inWorkspace = eq(interview.workspaceId, workspaceId);
-    const hiredJobs = tx.select({ jobId: hire.jobId }).from(hire).where(eq(hire.workspaceId, workspaceId));
+  async function hireCounts(workspaceId: string, jobIds: JobIds): Promise<HireCounts> {
+    // SAFETY: mutation check: `onJobs` returning undefined always -> "Figures say what they cover ..." failed
+    // (tests/integration/src/group-lists.test.ts: Layla's North Star read Dune Logistics' hire)
+    const inWorkspace = and(eq(interview.workspaceId, workspaceId), onJobs(interview.jobId, jobIds));
+    const hired = and(eq(hire.workspaceId, workspaceId), onJobs(hire.jobId, jobIds));
+    const hiredJobs = tx.select({ jobId: hire.jobId }).from(hire).where(hired);
     const [[hires], [held], [underWay]] = await Promise.all([
-      tx.select({ n: count() }).from(hire).where(eq(hire.workspaceId, workspaceId)),
+      tx.select({ n: count() }).from(hire).where(hired),
       tx
         .select({
           n: count(),
@@ -56,7 +63,7 @@ export function insightsStore(tx: Tx): InsightsStore {
     };
   }
 
-  async function shortlistCounts(workspaceId: string): Promise<ShortlistCounts> {
+  async function shortlistCounts(workspaceId: string, jobIds: JobIds): Promise<ShortlistCounts> {
     const [row] = await tx
       .select({
         decided: count(),
@@ -64,11 +71,11 @@ export function insightsStore(tx: Tx): InsightsStore {
         declined: sql<number>`count(*) filter (where not ${shortlistDecision.accepted} and not ${shortlistDecision.held})::int`,
       })
       .from(shortlistDecision)
-      .where(eq(shortlistDecision.workspaceId, workspaceId));
+      .where(and(eq(shortlistDecision.workspaceId, workspaceId), onJobs(shortlistDecision.jobId, jobIds)));
     return { decided: row?.decided ?? 0, accepted: row?.accepted ?? 0, declined: row?.declined ?? 0 };
   }
 
-  async function decisionCounts(workspaceId: string): Promise<DecisionCounts> {
+  async function decisionCounts(workspaceId: string, jobIds: JobIds): Promise<DecisionCounts> {
     // A pack's decision time is its first recorded decision (they are recorded together, AIV-P2-012).
     const decided = tx
       .select({ packId: shortlistDecision.packId, decidedAt: sql<Date>`min(${shortlistDecision.decidedAt})`.as('d') })
@@ -85,7 +92,7 @@ export function insightsStore(tx: Tx): InsightsStore {
       })
       .from(pack)
       .innerJoin(decided, eq(decided.packId, pack.packId))
-      .where(eq(pack.workspaceId, workspaceId));
+      .where(and(eq(pack.workspaceId, workspaceId), onJobs(pack.jobId, jobIds)));
     return {
       decided: row?.n ?? 0,
       medianDays: row?.median === null || row?.median === undefined ? null : Number(row.median),

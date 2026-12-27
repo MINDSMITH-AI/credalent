@@ -10,6 +10,7 @@ import { NorthStarCard } from './NorthStarCard.tsx';
 import { NorthStarPanel } from './NorthStarPanel.tsx';
 import { SupportingMetrics, type SupportingRow, type SupportingView } from './SupportingMetrics.tsx';
 import { ThinEvidence } from './ThinEvidence.tsx';
+import { ValueLegend } from './ValueLegend.tsx';
 
 // AIV-P2-025 to 027: the value dashboard's cards over fixtures. Synthetic cast and ids only.
 vi.mock('next/link', () => ({
@@ -60,6 +61,17 @@ const baselineView = (over: Partial<BaselineView> = {}): BaselineView => ({
   failed: false,
   onSave: vi.fn(async () => undefined),
   ...over,
+});
+
+describe("Feature: Lists, figures and assistants respect a recruiter's group (AIV-P2-220)", () => {
+  it('Scenario: Figures say what they cover. "Your group\'s jobs" for a recruiter in a group, and for no one else', () => {
+    show(<ValueLegend groupJobsOnly />);
+    expect(screen.getByText('Your group’s jobs')).toBeTruthy();
+    cleanup();
+    show(<ValueLegend />);
+    expect(screen.queryByText('Your group’s jobs')).toBeNull();
+    expect(screen.getByText('How values are labelled')).toBeTruthy();
+  });
 });
 
 describe('Feature: Interviews per hire (AIV-P2-025)', () => {

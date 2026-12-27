@@ -93,13 +93,18 @@ export function DeskKpis({ needsYou, oldest, coverage, hires, onRetry }: Props) 
           </Card>
         ) : hires.now.value === null ? (
           <FigureCard
-            label={t('hires')}
+            label={t(hires.groupJobsOnly ? 'hiresGroup' : 'hires')}
             value={null}
             basis={<ValueBasis basis="not-available" label={notYet} />}
             detail={t('hiresNone')}
           />
         ) : (
-          <HiresCard before={hires.before} now={hires.now} target={hires.target} />
+          <HiresCard
+            title={t(hires.groupJobsOnly ? 'hiresGroup' : 'hires')}
+            before={hires.before}
+            now={hires.now}
+            target={hires.target}
+          />
         ))}
     </div>
   );
@@ -146,7 +151,17 @@ function useFigure() {
  * Before (the baseline), Now (observed) and Target (the pass line), each printed with its own basis marker: the baseline
  * and the target are never under "Observed" (AGENTS.md 1.7). An illustrative baseline reads "about N" and says so.
  */
-function HiresCard({ before, now, target }: { before: MetricValue; now: MetricValue; target: MetricValue }) {
+function HiresCard({
+  title,
+  before,
+  now,
+  target,
+}: {
+  title: string;
+  before: MetricValue;
+  now: MetricValue;
+  target: MetricValue;
+}) {
   const t = useTranslations('desk.kpi');
   const basis = useTranslations('insights.basis');
   const note = useTranslations('insights.note');
@@ -163,7 +178,7 @@ function HiresCard({ before, now, target }: { before: MetricValue; now: MetricVa
       : [{ ...r, text, number: r.value.value, basis: r.value.basis, note: r.value.note }];
   });
   return (
-    <Card level={2} title={t('hires')} contentClassName="flex flex-col gap-3">
+    <Card level={2} title={title} contentClassName="flex flex-col gap-3">
       <Vbar
         max={Math.max(...rows.map((r) => r.number))}
         unavailableLabel={basis('not_yet_available')}
