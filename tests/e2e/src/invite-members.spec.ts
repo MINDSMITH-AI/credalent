@@ -209,23 +209,37 @@ const ramiStored = () =>
     }),
   );
 
-// AIV-P2-212 "Pause and resume". That every request of a paused person is refused is tests/integration/src/team-person.test.ts.
-test('pause a member: he reads "Paused" on the team until he is resumed', async ({ page }) => {
+/** Rami as the other specs and a retry know him, whatever the test reached. */
+const resumeRami = () =>
+  inHarbour(async (db, workspaceId) => {
+    const [rami, tariq] = await Promise.all(
+      ['rami@example.com', 'tariq.agency@example.com'].map(
+        async (email) => (await createIdentity(db, { trustedIssuer: '' }).findUsersByEmails([email]))[0]?.id ?? '',
+      ),
+    );
+    const workspaces = createWorkspaces(db, createAudit(db));
+    await workspaces.withWorkspace({ userId: tariq ?? '' }, workspaceId, async (ctx) => {
+      if ((await workspaces.getTeamMember(ctx, rami ?? ''))?.status === 'paused')
+        await workspaces.resumeMember(ctx, rami ?? '');
+    });
+  });
+
+// AIV-P2-212 "Pause and resume". What a paused person meets, and the resume, are tests/integration/src/team-person.test.ts.
+test('pause a member, on their page after a preview', async ({ page }) => {
   await openMembers(page);
   await openPerson(page, 'rami@example.com');
-  const change = async (button: string, says: RegExp) => {
-    await page.getByRole('button', { name: button }).click();
+  try {
+    await page.getByRole('button', { name: 'Pause access' }).click();
     await page
-      .getByRole('dialog', { name: new RegExp(`^${button} for `) })
-      .getByRole('button', { name: button })
+      .getByRole('dialog', { name: /^Pause access for / })
+      .getByRole('button', { name: 'Pause access' })
       .click();
-    await expect(page.getByText(says)).toBeVisible();
-  };
-  await change('Pause access', / is paused\.$/);
-  expect(await ramiStored()).toEqual({ status: 'paused', action: 'member.paused' });
-  // Resumed again, as the other specs know him.
-  await change('Resume access', / can work here again\.$/);
-  expect(await ramiStored()).toEqual({ status: 'active', action: 'member.resumed' });
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume access' })).toBeVisible();
+    expect(await ramiStored()).toEqual({ status: 'paused', action: 'member.paused' });
+  } finally {
+    await resumeRami();
+  }
 });
 
 // AIV-P2-060 Scenario: The active-workspace pointer follows membership. Lina's active workspace was Gulf Talent Partners

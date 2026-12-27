@@ -60,6 +60,7 @@ const olivia = (over: Partial<PersonFacts> = {}): PersonFacts => ({
   ],
   clients: null,
   work: [],
+  askedToOwn: false,
   lately: [],
   ...over,
 });
@@ -243,9 +244,9 @@ describe('Scenario: Pause and resume', () => {
     await userEvent.keyboard('{Enter}');
     const preview = dialog(PAUSE);
     for (const says of [
-      'Their place stays used. Their other workspaces work as before.',
+      'Their place stays used. Their other workspaces work as before. Their ChatGPT or Claude connection stops here too.',
       'They still hold: 2 interviews. A pause hands nothing over.',
-      'They are refused here from the next page they open, and so is their ChatGPT or Claude connection.',
+      'They are refused here from the next page they open.',
       'Resuming gives back what they could do, with the same jobs.',
     ])
       expect(preview.textContent).toContain(says);
@@ -261,17 +262,23 @@ describe('Scenario: Pause and resume', () => {
     expect(screen.getByRole('status').textContent).toBe('Olivia Thompson is paused.');
   });
 
-  it('Escape and Cancel pause nobody; a hiring owner uses no place, and their jobs are named', async () => {
+  it('Escape and Cancel pause nobody; a hiring owner has no place and no connection, and their jobs are counted', async () => {
     const job = { key: 'job:qa', kind: 'job', items: [{ id: 'qa', label: 'QA Automation Engineer' }], choices: [] };
     show(olivia({ role: 'hiring_owner', work: [job as WorkGroup, ...WORK] }));
     await press('Pause access');
-    expect(dialog(PAUSE).textContent).not.toContain('place');
+    expect(dialog(PAUSE).textContent).not.toMatch(/place|ChatGPT|Claude|take over/);
     expect(dialog(PAUSE).textContent).toContain('They still hold: 1 job, 2 interviews.');
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
     await press('Pause access');
     await press('Cancel', dialog(PAUSE));
     expect(actions.pause).not.toHaveBeenCalled();
+  });
+
+  it('an admin asked to take the workspace over: the preview says that request ends', async () => {
+    show(olivia({ role: 'admin', askedToOwn: true }));
+    await press('Pause access');
+    expect(dialog(PAUSE).textContent).toContain('The request for them to take over the workspace ends.');
   });
 
   it('someone paused is resumed after a preview of their own', async () => {

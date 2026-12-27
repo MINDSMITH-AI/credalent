@@ -100,6 +100,7 @@ const manage = async (as: string, fields: Record<string, string | string[]>) => 
 type Person = {
   status: string;
   jobIds: string[];
+  askedToOwn: boolean;
   work: {
     kind: string;
     items: { id: string; label: string }[];
@@ -328,8 +329,9 @@ const connect = async () => {
 describe('Scenario: Pause and resume', () => {
   // Through the app's own entry points. Olivia's connection is bound to this workspace and she works in another too, so
   // only the pause stops her; Karim works here alone, so no other workspace answers his API request.
-  // SAFETY: mutation check: made withWorkspace refuse only someone removed or unknown -> this test failed (her web step and her
-  // assistant's tool call ran)
+  // SAFETY: mutation check: made withWorkspace refuse only someone removed or unknown -> this test failed (her web step
+  // ran). The assistant's call stops before it, at her active memberships: removed stopIfPaused from mcpTool -> this test
+  // failed (it still ran nothing, but told her to create a workspace)
   it('the next web, API and connected-assistant requests are refused; once resumed, each works as before', async () => {
     const mcp = await connect();
     const { GET } = await load('app/api/notifications/route.ts');
@@ -340,12 +342,20 @@ describe('Scenario: Pause and resume', () => {
       const step = await workspaceSteps(ws)(async (ctx: { role: string }) => ctx.role).catch((e: Error) => e.message);
       const { status, result } = await mcp();
       who.userId = id.karim;
-      return { web: step, mcp: [status, result.isError ?? false], api: ((await GET()) as Response).status };
+      return {
+        web: step,
+        mcp: [status, result.isError ? result.content[0]?.text : 'ran'],
+        api: ((await GET()) as Response).status,
+      };
     };
-    const works = { web: 'recruiter', mcp: [200, false], api: 200 };
+    const works = { web: 'recruiter', mcp: [200, 'ran'], api: 200 };
     expect(await requests()).toEqual(works);
     for (const target of [id.olivia, id.karim]) expect(await access(id.ayesha, target, 'pause')).toEqual({ ok: true });
-    expect(await requests()).toEqual({ web: expect.stringContaining('NEXT_403'), mcp: [200, true], api: 403 });
+    expect(await requests()).toEqual({
+      web: expect.stringContaining('NEXT_403'),
+      mcp: [200, 'Your access to Meridian Talent is paused. Ask your workspace admin.'],
+      api: 403,
+    });
     for (const target of [id.olivia, id.karim]) expect(await access(id.ayesha, target, 'resume')).toEqual({ ok: true });
     expect(await requests()).toEqual(works);
   });
@@ -402,7 +412,8 @@ describe('Scenario: Pause and resume', () => {
     expect((await memberOf(id.ayesha))?.status).toBe('active');
   });
 
-  // SAFETY: mutation check: removed .for('update') from lockMembers -> this test failed (the second pause never waited)
+  // SAFETY: mutation check: removed .for('update') from lockMembers -> this test failed (it waited for the row it
+  // writes, then paused Yara too: no active admin was left)
   it('two admins pause each other at the same moment: the second waits, is paused by then, and changes nobody', async () => {
     const late = await whileHeld(
       { admin, db: app, workspaceId: ws },
@@ -430,8 +441,6 @@ describe('Scenario: Pause: what someone paused still has, and is left out of', (
   // The one context behind the web app, the MCP endpoint and the connected assistant.
   // SAFETY: mutation check: made withWorkspace refuse only someone removed or unknown -> this test failed (her request ran)
   it('is refused on the next request in this workspace and works as before in the other', async () => {
-    // The pointer she had here is cleared, as at a removal.
-    expect(await rows(sql`select 1 as at from workspaces.active_workspace where user_id = ${id.olivia}`)).toEqual([]);
     const open = (workspaceId: string) =>
       workspaces.withWorkspace({ userId: id.olivia }, workspaceId, async (ctx) => ctx.role);
     await expect(open(ws)).rejects.toThrow(ForbiddenError);
@@ -443,6 +452,27 @@ describe('Scenario: Pause: what someone paused still has, and is left out of', (
     expect(listed).toContain(other);
     expect(listed).not.toContain(ws);
     expect(await workspaces.getMembership(id.olivia, ws)).toBeNull();
+  });
+
+  // SAFETY: mutation check: dropped the status from listOwnMemberships' filter -> this test failed (her active workspaces were
+  // listed as paused)
+  it('each person is told the names of the workspaces where they themselves are paused, and of no other', async () => {
+    expect(await workspaces.listMyPausedWorkspaces(id.olivia)).toContainEqual({ id: ws, name: 'Meridian Talent' });
+    expect((await workspaces.listMyPausedWorkspaces(id.olivia)).map((w) => w.id)).not.toContain(other);
+    expect((await workspaces.listMyPausedWorkspaces(id.dana)).map((w) => w.id)).not.toContain(ws);
+    await access(id.ayesha, id.olivia, 'resume');
+    expect((await workspaces.listMyPausedWorkspaces(id.olivia)).map((w) => w.id)).not.toContain(ws);
+  });
+
+  it('the page knows an open request to take the workspace over, which a pause ends', async () => {
+    await makeOwner(id.ayesha);
+    await workspaces.withWorkspace({ userId: id.ayesha, secondFactor: true }, ws, (ctx) =>
+      workspaces.askHandOver(ctx, id.yara),
+    );
+    expect(await page(id.ayesha, id.yara)).toMatchObject({ askedToOwn: true });
+    expect(await page(id.ayesha, id.karim)).toMatchObject({ askedToOwn: false });
+    await access(id.ayesha, id.yara, 'pause');
+    expect(await page(id.ayesha, id.yara)).toMatchObject({ askedToOwn: false });
   });
 
   it('gets no notification and no work: every read the worker makes of the team leaves her out', async () => {

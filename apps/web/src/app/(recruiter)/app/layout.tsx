@@ -27,7 +27,7 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
 import { getSupportAccess } from '@/server/supportAccess';
-import { inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
 import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
@@ -47,13 +47,26 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
   // The server-side session check behind the proxy's redirect (AIV-P0-009), then the workspace context (AIV-P0-010):
   // a removed member lands on their other workspace (AIV-P2-060), and a signed-in user with no workspace (yet, or any
-  // more) gets the message below (a platform operator goes to the console instead, AIV-P2-058).
+  // more) gets the message below, or that their access is paused (a platform operator goes to the console instead, AIV-P2-058).
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
   const member = await currentMember();
   if (!member) {
     // A platform operator who belongs to no workspace runs Credalent, not a team: the console, not "create one".
     if (await isPlatformOperator(userId)) redirect('/ops');
+    // AIV-P2-212: paused, not without a workspace: they are told so and never offered to create one.
+    const paused = await getWorkspaces().listMyPausedWorkspaces(userId);
+    if (paused.length > 0) {
+      const t = await getTranslations(defaultLocale, defaultTimeZone);
+      const workspace = new Intl.ListFormat(defaultLocale, { type: 'conjunction' }).format(paused.map((w) => w.name));
+      return (
+        <AccessMessage title={t('access.memberPausedTitle')} body={t('access.memberPaused', { workspace })}>
+          <form action={signOut} className="mt-2">
+            <Button type="submit">{t('access.signOut')}</Button>
+          </form>
+        </AccessMessage>
+      );
+    }
     const [t, catalogue, user] = await Promise.all([
       getTranslations(defaultLocale, defaultTimeZone),
       getCatalogue().getPublishedCatalogue(),

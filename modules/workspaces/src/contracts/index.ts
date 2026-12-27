@@ -616,6 +616,8 @@ export interface WorkspacesContract {
    * callers pass the user id from the session only.
    */
   listMyWorkspaces(userId: string): Promise<MyWorkspace[]>;
+  /** The workspaces the user's access is paused in (AIV-P2-212), id and name only, by the same named read. */
+  listMyPausedWorkspaces(userId: string): Promise<{ id: string; name: string }[]>;
   /**
    * Re-checks membership; throws `ForbiddenError` and keeps the current active workspace when refused. The pointer is the
    * user's, not a device's (ADR-009): the browser and ChatGPT or Claude move together. Audited `workspace.switched` with

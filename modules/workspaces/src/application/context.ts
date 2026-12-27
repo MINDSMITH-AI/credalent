@@ -83,8 +83,8 @@ export type JobGrants<Tx> = {
 export type ActiveWorkspaces = {
   /** The pointer checked against the user's active memberships, moved when stale, in one transaction (pickActiveWorkspace). */
   resolve(userId: string): Promise<string | null>;
-  /** The user's active memberships, oldest first, through the named cross-workspace read (listOwnMemberships). */
-  memberships(userId: string): Promise<{ workspaceId: string; role: Role }[]>;
+  /** The user's active (or paused) memberships, oldest first, through the named cross-workspace read (listOwnMemberships). */
+  memberships(userId: string, status?: 'active' | 'paused'): Promise<{ workspaceId: string; role: Role }[]>;
 };
 
 export type ContextPorts<Tx> = {
@@ -185,6 +185,19 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
         ),
       );
       return found.filter((w) => w !== null);
+    },
+
+    /**
+     * The workspaces the user's access is paused in (AIV-P2-212), by name only, so they are told that and not that they
+     * have none. Read as `listMyWorkspaces`; it opens nothing for them.
+     */
+    async listMyPausedWorkspaces(userId: string): Promise<{ id: string; name: string }[]> {
+      const found = await Promise.all(
+        (await active.memberships(userId, 'paused')).map(({ workspaceId }) =>
+          inWorkspace(workspaceId, (store) => store.findWorkspace(workspaceId)),
+        ),
+      );
+      return found.flatMap((w) => (w ? [{ id: w.id, name: w.name }] : []));
     },
 
     /**

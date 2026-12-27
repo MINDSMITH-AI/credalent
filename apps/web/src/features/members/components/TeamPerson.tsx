@@ -130,7 +130,7 @@ export function TeamPerson({ view }: { view: PersonView }) {
 
 const noop = () => {};
 
-/** What a pause leaves as it is: their place where their role uses one, and the jobs and interviews they hold. */
+/** What a pause leaves as it is and what it stops: a place and a connection only where their role may have one. */
 function PauseKeeps({ person }: Pick<PersonView, 'person'>) {
   const tp = useTranslations('members.person');
   const held = (['job', 'interview'] as const).flatMap((kind) => {
@@ -142,6 +142,8 @@ function PauseKeeps({ person }: Pick<PersonView, 'person'>) {
       {[
         !JOB_SCOPED.includes(person.role) && tp('placeKept'),
         tp('otherWorkspaces'),
+        !JOB_SCOPED.includes(person.role) && tp('assistantStops'),
+        person.askedToOwn && tp('handOverEnds'),
         held.length > 0 && tp('pauseHolds', { work: held.join(', ') }),
       ]
         .filter(Boolean)

@@ -70,6 +70,8 @@ export type PersonFacts = {
   jobs: Option[];
   clients: Option[] | null;
   work: WorkGroup[];
+  /** The owner asked them to take the workspace over and waits for their answer: a pause ends that request. */
+  askedToOwn: boolean;
   /** Their last entries in this workspace's audit log, newest first: what and when, never a value or a name. */
   lately: { id: string; action: Action; when: When }[];
 };

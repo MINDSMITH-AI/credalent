@@ -57,6 +57,7 @@ const h = vi.hoisted(() => ({
     getWorkspace: vi.fn(),
     getSettings: vi.fn(),
     listMyWorkspaces: vi.fn(),
+    listMyPausedWorkspaces: vi.fn(async (): Promise<{ id: string; name: string }[]> => []),
     switchWorkspace: vi.fn(),
   },
   telemetry: {

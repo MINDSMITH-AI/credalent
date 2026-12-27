@@ -630,7 +630,6 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         throw new WorkspaceError('access_changed');
       await assertUndoKept(store, ctx.workspaceId, members, userId, now());
       await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
-      await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.paused',
