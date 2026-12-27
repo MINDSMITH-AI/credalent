@@ -46,17 +46,13 @@ function DetailsArrow({
 }
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const cells: Record<'role' | 'from' | 'received' | 'arrow' | 'actions', Omit<DataTableColumn<Row>, 'header'>> = {
-  role: { id: 'role', cell: (row) => <span className="font-bold text-text">{row.role}</span> },
-  from: {
-    id: 'from',
-    cell: (row) => (
-      <span className="block min-w-0">
-        <span className="block truncate">{row.name}</span>
-        <span className="block truncate text-meta text-text-2">{row.email}</span>
-      </span>
-    ),
-  },
+const cells: Record<
+  'role' | 'name' | 'email' | 'received' | 'arrow' | 'actions',
+  Omit<DataTableColumn<Row>, 'header'>
+> = {
+  role: { id: 'role', cell: (row) => <span className="block max-w-64 truncate font-bold text-text">{row.role}</span> },
+  name: { id: 'name', cell: (row) => <span className="block max-w-40 truncate">{row.name}</span> },
+  email: { id: 'email', cell: (row) => <span className="block max-w-56 truncate">{row.email}</span> },
   received: { id: 'received', nowrap: true, cell: (row) => row.received },
   arrow: { id: 'details', actions: true, cell: (row) => row.arrow },
   actions: { id: 'actions', nowrap: true, cell: (row) => row.actions },
@@ -73,9 +69,14 @@ export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, r
     arrow: <DetailsArrow row={row} open={row.id === openId} onOpen={onOpen} />,
     actions: filter === 'open' ? renderActions(row) : null,
   }));
-  const headers = { role: t('columns.role'), from: t('columns.from'), received: t('columns.received') };
+  const headers = {
+    role: t('columns.role'),
+    name: t('columns.name'),
+    email: t('columns.email'),
+    received: t('columns.received'),
+  };
   const columns: DataTableColumn<Row>[] = [
-    ...(['role', 'from', 'received'] as const).map((id) => ({ ...cells[id], header: headers[id] })),
+    ...(['role', 'name', 'email', 'received'] as const).map((id) => ({ ...cells[id], header: headers[id] })),
     { ...cells.arrow, header: t('columns.details') },
     ...(filter === 'open' ? [{ ...cells.actions, header: t('columns.actions') }] : []),
   ];
@@ -96,9 +97,12 @@ export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, r
         getRowId={(row) => row.id}
         renderDetails={(row) =>
           row.id === openId && (
-            <p className="text-body whitespace-pre-wrap text-text">
-              {row.note === null ? t('noNote') : `${t('note')}: ${row.note}`}
-            </p>
+            <div className="flex flex-col gap-1 text-body wrap-anywhere text-text">
+              {/* In full here: a long one is cut in its row. */}
+              <p className="font-bold">{row.role}</p>
+              <p>{`${row.name}, ${row.email}`}</p>
+              <p className="whitespace-pre-wrap">{row.note === null ? t('noNote') : `${t('note')}: ${row.note}`}</p>
+            </div>
           )
         }
         emptyMessage={t(`empty.${filter}`)}

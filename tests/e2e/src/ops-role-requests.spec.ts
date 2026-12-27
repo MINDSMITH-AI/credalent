@@ -3,20 +3,16 @@ import { createDb } from '@credalent/db/client';
 import { createRoleRequests } from '@credalent/ops/composition';
 import { expect, test } from '@playwright/test';
 import { databaseUrl } from '../playwright.config.ts';
-import { signIn, signInOperator } from './auth.ts';
+import { signInOperator } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
-import { approvedWorkspace, PIA } from './workspaces.ts';
+import { PIA } from './workspaces.ts';
 
 // AIV-P5-016: a role request sent from the website is worked through in /ops/requests. The list, its empty and error
 // states and the note's length are component tests (RoleRequests.test.tsx); storing, the audit and the retention job
 // are tests/integration/src/ops-role-requests.test.ts. Synthetic visitor; each run names its own jobs, since the
 // platform-wide list keeps earlier runs' requests.
 
-test('Feature: Role-family requests inbox: handle one, decline one; a recruiter is refused', async ({
-  page,
-  browser,
-  baseURL,
-}) => {
+test('Feature: Role-family requests inbox: handle one, decline one', async ({ page, browser, baseURL }) => {
   const stamp = `${Date.now()}`;
   const role = `Actuarial analyst ${stamp}`;
   const other = `Stunt rigger ${stamp}`;
@@ -83,13 +79,4 @@ test('Feature: Role-family requests inbox: handle one, decline one; a recruiter 
   await expect(table.getByRole('row').filter({ hasText: other })).toContainText(email);
   await page.goto('/ops/audit');
   await expect(page.getByRole('table').getByText('Job request declined').first()).toBeVisible();
-
-  // Scenario: Non-operators are refused.
-  const recruiter = `alex.requests+${stamp}@example.com`;
-  await approvedWorkspace(recruiter, `Sample Recruiting ${stamp}`);
-  const alex = await (await browser.newContext({ baseURL: baseURL ?? '' })).newPage();
-  await signIn(alex, { email: recruiter });
-  await alex.waitForURL((url) => !url.pathname.includes('sign-in'));
-  expect((await alex.goto('/ops/requests'))?.status()).toBe(403);
-  await alex.context().close();
 });

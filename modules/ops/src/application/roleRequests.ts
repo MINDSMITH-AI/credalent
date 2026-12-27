@@ -9,6 +9,7 @@ import {
 } from '../domain/roleRequests.ts';
 
 /** The platform entry's actor where the clock, not a person, made the change: the nil UUID. */
+// shortcut: the audit page shows it as "Name not set"; label it when a second system action is logged there.
 const CLOCK = '00000000-0000-0000-0000-000000000000';
 
 export interface RoleRequestStore {

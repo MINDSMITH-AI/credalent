@@ -5,7 +5,7 @@ import { unstable_rethrow } from 'next/navigation';
 import { getDb } from '@/server/db';
 import { getTeamInbox } from '@/server/notifications';
 import { publicEntry } from '@/server/publicEntry';
-import { getRoleRequests } from '@/server/roleRequests';
+import { roleRequestsIn } from '@/server/roleRequests';
 import { parseRoleRequest, type RoleRequestResult } from '../domain/roleRequest.ts';
 
 /**
@@ -30,16 +30,17 @@ export const requestRoleFamily = publicEntry(
     if (!team) return { status: 'failed' };
     const { name, email, role, note } = parsed.request;
     try {
-      const queued = await team.inbox.queueTeamEmail(getDb(), {
-        to: team.to,
-        data: { name, email, role, note },
+      // One transaction: no email without its stored request, nor a request without its email.
+      const queued = await getDb().transaction(async (tx) => {
+        const sent = await team.inbox.queueTeamEmail(tx, { to: team.to, data: { name, email, role, note } });
+        // After the hourly limit, so it bounds what is stored too. A retry stores nothing more.
+        if (!('limited' in sent)) await roleRequestsIn(tx).store({ name, email, role, note });
+        return sent;
       });
       if ('limited' in queued) {
         log.info({ area: 'website', 'notifications.sender_hash': queued.fromHash }, 'role request refused: limit');
         return { status: 'limited' };
       }
-      // After the email, so the hourly limit bounds what is stored too. A retry stores nothing more.
-      await getRoleRequests().store({ name, email, role, note });
       log.info(
         { area: 'website', 'notification.id': queued.messageId, 'notifications.sender_hash': queued.fromHash },
         'role request queued',

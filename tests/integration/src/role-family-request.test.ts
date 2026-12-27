@@ -130,6 +130,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await admin.execute(sql`delete from notifications.message where template = 'role-family-request'`);
   await admin.execute(sql`update notifications.outbox set sent_at = now() where sent_at is null`);
+  await admin.execute(sql`delete from ops.role_request`);
   acsCalls = [];
 });
 
@@ -138,9 +139,15 @@ afterAll(async () => {
   await container?.stop();
 });
 
+/** What the console's list would hold (AIV-P5-016); the tests reuse one request, which is stored once while open. */
+const stored = async () =>
+  (await admin.execute<{ n: number }>(sql`select count(*)::int as n from ops.role_request`))[0]?.n;
+
 describe('Feature: Request a new role family from the website', () => {
   it('Scenario: Requesting a role family: the visitor is thanked and the team inbox receives one email, replies going to them', async () => {
     expect(await requestRoleFamily(request())).toEqual({ status: 'sent' });
+    // SAFETY: mutation check: removed the `store` line from the action -> this test failed
+    expect(await stored()).toBe(1);
     await relayAndSend();
     expect(acsCalls).toHaveLength(1);
     expect(acsCalls[0]).toMatchObject({
@@ -164,6 +171,10 @@ describe('Feature: Request a new role family from the website', () => {
       });
     expect(await requestRoleFamily(request({ email: ` ${NADIA.toUpperCase()} ` }))).toEqual({ status: 'limited' });
     expect(await teamMail()).toBe(5);
+    // The refused 6th added nothing: the two spellings of the address are the only two requests.
+    const before = await stored();
+    expect(await requestRoleFamily(request({ role: 'Stunt rigger' }))).toEqual({ status: 'limited' });
+    expect(await stored()).toBe(before);
     expect(await requestRoleFamily(request({ email: 'layla.haddad@example.com' }))).toEqual({ status: 'sent' });
     expect(await teamMail()).toBe(6);
   });
@@ -198,8 +209,19 @@ describe('Feature: Request a new role family from the website', () => {
     expect(await requestRoleFamily(request({ website: 'https://spam.credalent.example' }))).toEqual({ status: 'sent' });
     expect(await requestRoleFamily({ website: 'x' })).toEqual({ status: 'sent' });
     expect(await teamMail()).toBe(0);
+    expect(await stored()).toBe(0);
     await relayAndSend();
     expect(acsCalls).toHaveLength(0);
+  });
+
+  it('a request that cannot be stored queues no email: one transaction', async () => {
+    await admin.execute(sql`revoke insert on ops.role_request from aivera_app`);
+    try {
+      expect(await requestRoleFamily(request())).toEqual({ status: 'failed' });
+      expect(await teamMail()).toBe(0);
+    } finally {
+      await admin.execute(sql`grant insert on ops.role_request to aivera_app`);
+    }
   });
 
   it('with sending off (the pilot) a request fails and nothing is queued', async () => {
@@ -208,6 +230,7 @@ describe('Feature: Request a new role family from the website', () => {
     web.outbound = 'on';
     expect(result).toEqual({ status: 'failed' });
     expect(await teamMail()).toBe(0);
+    expect(await stored()).toBe(0);
   });
 
   // SAFETY: mutation check: queued team mail under W1 instead of the reserved tenant -> this test failed (a row read in W1)

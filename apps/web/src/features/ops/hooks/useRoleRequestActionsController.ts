@@ -1,5 +1,6 @@
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { canDecline, type RoleRequestActionsView } from '../domain/roleRequests.ts';
 import { declineRoleRequest, markRoleRequestHandled } from '../services/roleRequests.ts';
 
@@ -12,7 +13,7 @@ export function useRoleRequestActionsController(
   onDone: (status: 'handled' | 'declined') => void,
 ): RoleRequestActionsView {
   const router = useRouter();
-  const [handling, start] = useTransition();
+  const [handling, run] = usePending();
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
@@ -20,7 +21,7 @@ export function useRoleRequestActionsController(
     handling,
     failed,
     onHandle: () =>
-      start(async () => {
+      void run(async () => {
         setFailed(false);
         try {
           await markRoleRequestHandled({ id });
