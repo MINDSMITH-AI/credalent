@@ -624,8 +624,11 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
 
   // SAFETY: mutation check: `reachOf` returning null for everyone in the evidence requests use cases -> this test
   // failed (Layla was refused her own job's requests, where the bare action is refused for her)
-  // SAFETY: mutation check: `seen` left as every job id asked in openRequestsOf, and `mine?.get(stored.jobId)` replaced
-  // by the Falcon job in closeRequest -> this test failed (she listed and closed the Dune request)
+  // SAFETY: mutation check: `seen` left as every job id asked in openRequestsOf, with its per-job check removed, and
+  // closeRequest checking any job she sees in place of the stored request's -> this test failed (the Dune job's
+  // requests were listed for her)
+  // SAFETY: mutation check: the job filter dropped from listUndeliveredRequests -> this test failed (the Dune
+  // request's failed email was listed for her)
   // SAFETY: mutation check: `!ctx.reach` dropped from authorizeCandidates (cvParse.ts) -> this test failed (her own
   // job's CV statuses were refused)
   it('evidence requests and CV statuses follow the jobs she sees, so she can close her own job', async () => {
@@ -635,11 +638,24 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
       expect(await evidence.listOpenRequests(ctx, d1)).toEqual([]);
       expect(await evidence.listUndeliveredRequests(ctx)).toEqual([]);
       expect((await evidence.getOpenRequest(ctx, falconPerson, f1))?.id).toBe(falconRequest);
+      // The id asked in capitals, as an address may spell it.
+      expect((await evidence.listOpenRequests(ctx, f1.toUpperCase())).map((r) => r.id)).toEqual([falconRequest]);
       expect(await evidence.listCvStatuses(ctx, f1, [falconPerson])).toHaveLength(1);
     });
     expect(
       [...(await as(RANA, gulf, (ctx) => evidence.listOpenRequestsForJobs(ctx, [f1, d1]))).keys()].toSorted(),
     ).toEqual(both([f1, d1]));
+    // Both requests sent, their emails not delivered: she is told of her own job's only, and of none she only looks at.
+    await admin.execute(sql`update evidence.request set status = 'sent', sent_at = ${NOW.toISOString()},
+        message = 'Synthetic message', delivery_failed_at = ${NOW.toISOString()}, delivery_failure = 'bounced'
+      where id in (${falconRequest}, ${duneRequest})`);
+    const undelivered = (userId: string) =>
+      as(userId, gulf, async (ctx) => (await evidence.listUndeliveredRequests(ctx)).map((r) => r.requestId).toSorted());
+    expect(await undelivered(LAYLA)).toEqual([falconRequest]);
+    expect(await undelivered(RANA)).toEqual(both([falconRequest, duneRequest]));
+    await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: f1, choice: 'look' }));
+    expect(await undelivered(LAYLA)).toEqual([]);
+    await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: f1, choice: null }));
     const tries: ((ctx: WorkspaceContext) => Promise<unknown>)[] = [
       (ctx) => evidence.closeRequest(ctx, duneRequest),
       (ctx) => evidence.closeRequest(ctx, crypto.randomUUID()),
@@ -652,7 +668,7 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(LAYLA, gulf, async (ctx) => {
       for (const { id } of await evidence.listOpenRequests(ctx, f1)) await evidence.closeRequest(ctx, id);
     });
-    expect([await status(falconRequest), await status(duneRequest)]).toEqual(['closed', 'draft']);
+    expect([await status(falconRequest), await status(duneRequest)]).toEqual(['closed', 'sent']);
   });
 
   // SAFETY: mutation check: `ofJobs` dropped from listClients -> this test failed (the given job's client was not listed)

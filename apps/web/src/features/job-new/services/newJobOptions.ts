@@ -38,7 +38,11 @@ export async function newJobOptions(ctx: WorkspaceContext): Promise<NewJobOption
   ).filter((o) => o !== null);
   const clients =
     workspace.type === 'agency'
-      ? (await workspaces.listClients(ctx)).filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
+      ? (await workspaces.listClients(ctx))
+          // A recruiter in a group adds jobs for their groups' clients only (ADR-029 point 11), not for one they list
+          // because an admin gave them a single job of it.
+          .filter((c) => !c.archivedAt && (!ctx.reach || ctx.reach.clientIds.includes(c.id)))
+          .map((c) => ({ value: c.id, label: c.name }))
       : null;
   return {
     hiringOwners: hiringOwners.toSorted((a, b) => a.label.localeCompare(b.label)),

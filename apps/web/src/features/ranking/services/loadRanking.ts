@@ -113,8 +113,9 @@ export async function cvsOf(
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
-  // `file.upload`: admins and recruiters only; with no storage account there is no file to name.
-  const files = mayRetry && fileIds.length ? getFiles()?.files : undefined;
+  // `file.upload`: admins and recruiters only; with no storage account there is no file to name. Not for a recruiter
+  // in a group yet either: file names are read with no job named (AIV-P2-219).
+  const files = mayRetry && !ctx.reach && fileIds.length ? getFiles()?.files : undefined;
   const fileNames = files ? await files.fileNames(ctx, fileIds) : new Map<string, string>();
   const found = new Map(
     statuses.map((status) => {
