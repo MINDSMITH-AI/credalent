@@ -38,6 +38,8 @@ export const OPERATOR_PERMISSIONS = {
   'trial.extend': { owner: Y },
   'company.people': { owner: Y, admin: Y, support: Y },
   'company.owner': { owner: TWO },
+  'business.view': { owner: Y, admin: Y, sales: Y, marketing: Y, view_only: Y },
+  'business.money': { owner: Y },
 } as const satisfies Record<string, Partial<Record<OperatorRole, Cell>>>;
 
 export type OperatorAction = keyof typeof OPERATOR_PERMISSIONS;

@@ -682,6 +682,24 @@ export function aiTokenUsageStore(tx: Tx) {
 }
 
 /**
+ * The business seed's only write here (AIV-P2-225): the day an example company signed up, and its trial's last day.
+ * Refused for a workspace not flagged synthetic. The row filter and RLS both apply.
+ */
+export async function setExampleSignUp(
+  tx: Tx,
+  workspaceId: string,
+  signUp: { createdAt: Date; trialEndsOn: string | null },
+): Promise<void> {
+  const changed = await tx
+    .update(workspace)
+    .set(signUp)
+    // SAFETY: mutation check: dropped `synthetic` from this filter -> "the example-only writes refuse" failed
+    .where(and(eq(workspace.id, workspaceId), eq(workspace.synthetic, true)))
+    .returning({ id: workspace.id });
+  if (changed.length === 0) throw new Error('synthetic workspaces only');
+}
+
+/**
  * A subscription ends the workspace's trial (AIV-P5-057), in that subscription's transaction.
  * The row filter and RLS both apply.
  */
