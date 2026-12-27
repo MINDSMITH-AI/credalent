@@ -94,7 +94,7 @@ export function documentReadUseCases(p: DocumentPorts & ReachPorts) {
     async getDocumentRead(ctx: WorkspaceContext, sourceId: string): Promise<DocumentReadView | null> {
       await access.open(ctx, 'candidate.view');
       const found = await p.documentStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      await access.onRecord(ctx, 'candidate.view', found?.read.candidateId);
+      await access.onRecord(ctx, 'candidate.view', found?.read.candidateId, sourceId);
       if (!found) return null;
       const notes = await p.cvStoreFor(ctx.tx).notes(ctx.workspaceId, sourceId);
       return {

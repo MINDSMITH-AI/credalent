@@ -143,6 +143,8 @@ export type EvidenceStore = {
   ): Promise<(Comparison & { rubricVersionId: string }) | null>;
   /** The comparisons of the candidate's newest mapping run for the job, oldest first. */
   comparisons(workspaceId: string, candidateId: string, jobId: string): Promise<Comparison[]>;
+  /** The candidates' sources that entered through one job alone, each with that job (`jobBoundSources`). */
+  jobBound(workspaceId: string, candidateIds: readonly string[]): Promise<{ sourceId: string; jobId: string }[]>;
   /** Whose comparison it is and for which job, or null: read before a recruiter in a group resolves it. */
   comparisonOf(workspaceId: string, comparisonId: string): Promise<{ candidateId: string; jobId: string } | null>;
   /** Deletes all the workspace's evidence; false, with nothing deleted, if any source is not synthetic. */
@@ -295,7 +297,7 @@ export type RecordInterviewSummaryInput = {
 
 // shortcut: recording and linking are open to admins and recruiters (`candidate.create`). Hiring owners and
 // interviewers read through a job: `listEvidenceForCandidate`, `listComparisons` and `getEvidenceMapping` authorise
-// against the candidate's application on it (AIV-P1-091); the reads with no job (`getEvidenceItem`, origin groups,
+// against the candidate's application on it (AIV-P1-091); the reads with no job (origin groups,
 // duplicate flags) stay admins and recruiters until a screen needs them for a job.
 export function evidenceUseCases({
   storeFor,
@@ -313,7 +315,13 @@ export function evidenceUseCases({
   now,
   peopleInReach,
 }: Ports) {
-  const access = candidateAccess({ authorize, peopleInReach });
+  const access = candidateAccess({ authorize, peopleInReach, storeFor });
+  /** The items a member may read: for a recruiter in a group, none that entered through a job they do not see. */
+  const shown = async <T extends { sourceId: string; candidateId: string }>(ctx: WorkspaceContext, items: T[]) => {
+    if (!ctx.reach) return items;
+    const hidden = await access.otherJobSources(ctx, [...new Set(items.map((i) => i.candidateId))]);
+    return items.filter((i) => !hidden.has(i.sourceId));
+  };
   /** Stores a source and its items; the caller has authorised. */
   async function record(ctx: WorkspaceContext, input: RecordEvidenceInput): Promise<RecordEvidenceResult> {
     checkSource(input.source);
@@ -696,7 +704,8 @@ export function evidenceUseCases({
     // shortcut: no paging; a candidate holds tens of items, not thousands. Page when the evidence profile needs it.
     async listEvidenceForCandidate(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
-      return storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+      // SAFETY: the other job's request answers, reference calls and interview notes are not hers (ADR-029 point 11).
+      return shown(ctx, await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId));
     },
 
     async citedExcerpts(
@@ -714,7 +723,10 @@ export function evidenceUseCases({
         job = await candidateJob(ctx, ref.candidateId, jobId);
       }
       await authorize(ctx, 'candidate.view', job ?? undefined);
-      const items = await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId);
+      const items = await shown(
+        ctx,
+        await storeFor(ctx.tx).list(ctx.workspaceId, { itemIds: refs.map((ref) => ref.itemId) }, jobId),
+      );
       // SAFETY: only items linked to this job, and never the candidate's own word: a claim is never quoted.
       return items
         .filter((i) => i.competencies.length > 0 && !i.openContradiction && !isCandidatesWord(i))
@@ -727,17 +739,13 @@ export function evidenceUseCases({
         }));
     },
 
-    async getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<EvidenceItemView | null> {
-      await access.open(ctx, 'candidate.view');
-      const [item] = await storeFor(ctx.tx).list(ctx.workspaceId, { itemId }, null);
-      await access.onRecord(ctx, 'candidate.view', item?.candidateId);
-      return item ?? null;
-    },
-
     /** The candidate's sources grouped into origins: near-duplicate sources form one (AIV-P1-071, for AIV-P1-029). */
     async listOriginGroups(ctx: WorkspaceContext, candidateId: string): Promise<string[][]> {
       await access.onCandidate(ctx, 'candidate.view', candidateId);
-      return groupOrigins(await storeFor(ctx.tx).fingerprints(ctx.workspaceId, candidateId));
+      const hidden = await access.otherJobSources(ctx, [candidateId]);
+      return groupOrigins(
+        (await storeFor(ctx.tx).fingerprints(ctx.workspaceId, candidateId)).filter((s) => !hidden.has(s.id)),
+      );
     },
 
     async listDuplicateFlags(ctx: WorkspaceContext, candidateId: string): Promise<DuplicateFlag[]> {
@@ -746,7 +754,15 @@ export function evidenceUseCases({
       // SAFETY: "Also submitted by another applicant" never tells a recruiter in a group of an applicant they do not
       // see (ADR-029 point 11): such a flag is left to an admin.
       const seen = await access.narrowed(ctx, 'candidate.view');
-      return seen ? flags.filter((f) => seen(f.candidateId) && seen(f.otherCandidateId)) : flags;
+      if (!seen) return flags;
+      const hidden = await access.otherJobSources(
+        ctx,
+        flags.flatMap((f) => [f.candidateId, f.otherCandidateId]),
+      );
+      return flags.filter(
+        (f) =>
+          seen(f.candidateId) && seen(f.otherCandidateId) && !hidden.has(f.sourceId) && !hidden.has(f.otherSourceId),
+      );
     },
 
     async describeSources(ctx: WorkspaceContext, sourceIds: readonly string[]): Promise<SourceDescription[]> {
@@ -754,7 +770,12 @@ export function evidenceUseCases({
       const seen = await access.narrowed(ctx, 'candidate.view');
       const found = sourceIds.length ? await storeFor(ctx.tx).describe(ctx.workspaceId, sourceIds) : [];
       // SAFETY: a recruiter in a group is told of no source of a candidate they do not see (ADR-029 point 11).
-      return seen ? found.filter((s) => seen(s.candidateId)) : found;
+      if (!seen) return found;
+      const hidden = await access.otherJobSources(
+        ctx,
+        found.map((s) => s.candidateId),
+      );
+      return found.filter((s) => seen(s.candidateId) && !hidden.has(s.id));
     },
 
     /** A person's reading of a flag. Changes the flag alone: no score, rank, stage or contact (AGENTS.md 1.5). */

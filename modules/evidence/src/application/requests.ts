@@ -42,6 +42,7 @@ import type { CandidateJob, EvidenceStore } from './evidence.ts';
 import type { LinkReadStore } from './linkRead.ts';
 import type { MappingStore } from './mapping.ts';
 import { listedProfileClaims, type ProfileExpansionStore } from './profileExpansion.ts';
+import { candidateAccess, type PeopleInReach } from './reach.ts';
 import type { ApprovedRubricPort } from './repositoryRead.ts';
 
 export type EvidenceRequest = {
@@ -288,6 +289,8 @@ export type RequestPorts = {
   linkStoreFor(tx: Tx): Pick<LinkReadStore, 'find'>;
   /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
   candidateJob: CandidateJob;
+  /** The people a recruiter in a group reaches (ADR-029 point 11), to leave another job's answers out of a draft. */
+  peopleInReach?: PeopleInReach | undefined;
   /** The workspaces contract's `jobsInReach`: the jobs a recruiter in a group sees; null for anyone else. */
   jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Whether a request holds any of the recruiter's own questions (AIV-P2-163): a send needs something to ask. */
@@ -343,6 +346,14 @@ export function requestUseCases(ports: RequestPorts) {
   } = ports;
 
   const onRequest = requestAccess(ports);
+  const access = candidateAccess(ports);
+  /** The candidate's items for the job; for a recruiter in a group, none that entered through a job they do not see. */
+  const itemsFor = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
+    const hidden = await access.otherJobSources(ctx, [candidateId]);
+    return (await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId)).filter(
+      (i) => !hidden.has(i.sourceId),
+    );
+  };
 
   const loadDraft = async (ctx: WorkspaceContext, requestId: string) => {
     const found = await load(ctx, requestId);
@@ -584,7 +595,7 @@ export function requestUseCases(ports: RequestPorts) {
           throw new EvidenceError('link_not_requestable');
       }
       const links = linkSource ? [linkItem(linkSource.read.sourceId, linkSource.read.url)] : [];
-      const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId: input.candidateId }, input.jobId);
+      const stored = await itemsFor(ctx, input.candidateId, input.jobId);
       const claims = openClaims(input.jobId, stored);
       const asks =
         linkSource || skill
@@ -729,7 +740,7 @@ export function requestUseCases(ports: RequestPorts) {
           skip('open_request');
           continue;
         }
-        const stored = await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId);
+        const stored = await itemsFor(ctx, candidateId, jobId);
         const claims = openClaims(jobId, stored).filter((c) => competencyIds.includes(c.competencyId));
         const asks = named.filter((c) => !claims.some((x) => x.competencyId === c.id)).map(competencyAsk);
         // SAFETY: mutation check: dropped this filter -> evidence-gap-requests.test.ts "No repeat asks" failed

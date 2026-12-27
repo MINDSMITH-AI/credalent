@@ -5,6 +5,8 @@ import {
   type JobResource,
   type WorkspaceContext,
 } from '@credalent/workspaces';
+import type { Tx } from '@credalent/db';
+import type { EvidenceStore } from './evidence.ts';
 
 /**
  * Each person a recruiter in a group reaches, by person id, with the jobs they see them on (the intake module's
@@ -16,6 +18,7 @@ export type ReachPorts = {
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
   /** Without it a recruiter in a group reaches nobody: fails closed. */
   peopleInReach?: PeopleInReach | undefined;
+  storeFor(tx: Tx): Pick<EvidenceStore, 'jobBound'>;
 };
 
 /**
@@ -23,24 +26,52 @@ export type ReachPorts = {
  * before, with no job; a recruiter in a group on a job they see the candidate on. Evidence rows carry no job and no
  * row-level security narrows them by person, so this is the control.
  */
-export function candidateAccess({ authorize, peopleInReach }: ReachPorts) {
+export function candidateAccess({ authorize, peopleInReach, storeFor }: ReachPorts) {
   const reached = async (ctx: WorkspaceContext) =>
     ctx.reach ? ((await peopleInReach?.(ctx)) ?? new Map<string, { jobs: JobResource[] }>()) : null;
 
   /**
-   * For a recruiter in a group only, once the stored record's candidate is known: `ForbiddenError` for a candidate on
-   * no job they see, and for no record alike; a write needs a job they do not only look at.
+   * For a recruiter in a group, the candidates' sources that entered through a job they do not see the candidate on:
+   * the other job's evidence request answers, reference calls and interview notes. A person on two groups' jobs is
+   * one record with the shared proof (their CV, repositories, documents sent with no request), and these are not it.
+   * Empty for anyone else.
    */
-  const onRecord = async (ctx: WorkspaceContext, action: Action, candidateId: string | null | undefined) => {
+  const otherJobSources = async (
+    ctx: WorkspaceContext,
+    candidateIds: readonly string[],
+  ): Promise<ReadonlySet<string>> => {
+    const mine = await reached(ctx);
+    if (!mine) return new Set();
+    const seen = new Set(candidateIds.flatMap((id) => mine.get(id.toLowerCase())?.jobs.map((j) => j.jobId) ?? []));
+    const bound = Map.groupBy(
+      await storeFor(ctx.tx).jobBound(ctx.workspaceId, [...new Set(candidateIds)]),
+      (b) => b.sourceId,
+    );
+    return new Set([...bound].flatMap(([sourceId, jobs]) => (jobs.some((b) => seen.has(b.jobId)) ? [] : [sourceId])));
+  };
+
+  /**
+   * For a recruiter in a group only, once the stored record's candidate is known: `ForbiddenError` for a candidate on
+   * no job they see, for a source that entered through a job they do not see, and for no record alike; a write needs
+   * a job they do not only look at.
+   */
+  const onRecord = async (
+    ctx: WorkspaceContext,
+    action: Action,
+    candidateId: string | null | undefined,
+    sourceId?: string,
+  ) => {
     const mine = await reached(ctx);
     if (!mine) return;
     const jobs = (candidateId && mine.get(candidateId.toLowerCase())?.jobs) || [];
     const job = jobs.find((j) => !ctx.reach?.lookJobIds.includes(j.jobId)) ?? jobs[0];
-    if (!job) throw new ForbiddenError();
+    if (!job || !candidateId) throw new ForbiddenError();
     await authorize(ctx, action, job);
+    if (sourceId && (await otherJobSources(ctx, [candidateId])).has(sourceId.toLowerCase())) throw new ForbiddenError();
   };
 
   return {
+    otherJobSources,
     /** Before a record is read by its id: everyone but a recruiter in a group, whom `onRecord` checks on the record. */
     open: async (ctx: WorkspaceContext, action: Action) => {
       if (!ctx.reach) await authorize(ctx, action);
