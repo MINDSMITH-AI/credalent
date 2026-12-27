@@ -1127,11 +1127,26 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
     expect(
       await screen.findByText(
-        'Not saved. This interview has a new interviewer. Reload the page to see their scorecard.',
+        'Not saved. This interview has a new interviewer. Reload the page. What you typed here is not kept.',
         {},
         { timeout: 3000 },
       ),
     ).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: sent `data.interviewerUserId` instead of the one kept with the draft in useScorecardController
+  // -> this test failed (the words of the person who left were saved as the new interviewer's)
+  it('a page read again after a hand-over still saves its words as the first interviewer’s', async () => {
+    const user = userEvent.setup();
+    const { rerender } = show();
+    rerender(
+      <IntlProvider {...intl}>
+        <ScorecardClient data={data({ interviewerUserId: '0190d4a2-0000-7000-9000-0000000000a2' })} />
+      </IntlProvider>,
+    );
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    await waitFor(() => expect(fake.save).toHaveBeenCalled(), { timeout: 3000 });
+    expect(fake.save.mock.calls.at(-1)?.[0].interviewerUserId).toBe(data().interviewerUserId);
   });
 
   it.each([
@@ -1141,6 +1156,10 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     ['rubricChanged', 'Not submitted. The job’s scoring guide changed after this interview was planned.'],
     ['notHeld', 'Not submitted. This interview has not been held yet.'],
     ['closed', 'Not submitted. This interview was cancelled.'],
+    [
+      'newInterviewer',
+      'Not submitted. This interview has a new interviewer. Reload the page to see their scorecard. What you typed here is not kept.',
+    ],
   ] as const)('"%s" says "%s"', async (outcome, text) => {
     fake.submit.mockResolvedValue(outcome);
     const user = userEvent.setup();
@@ -1149,6 +1168,20 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'See the ranking' })).toBeNull();
+  });
+
+  it('a submit whose save is refused for a new interviewer says so beside Submit, and sends nothing', async () => {
+    fake.save.mockResolvedValue('newInterviewer');
+    const user = userEvent.setup();
+    await ready(user);
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
+    expect(
+      await screen.findByText(
+        'Not submitted. This interview has a new interviewer. Reload the page to see their scorecard. What you typed here is not kept.',
+      ),
+    ).toBeTruthy();
+    expect(fake.submit).not.toHaveBeenCalled();
   });
 
   it('a submit the network drops says "Not submitted" and keeps the form', async () => {

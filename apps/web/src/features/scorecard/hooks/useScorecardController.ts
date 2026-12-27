@@ -67,7 +67,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       setOutcome(saved === 'submitted' ? 'already' : 'closed');
       router.refresh();
     }
-    return saved === true;
+    return saved;
   };
 
   // Leaving by another link within the autosave delay still saves what was typed.
@@ -160,7 +160,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // save ran is saved too before leaving.
     for (;;) {
       const sent = latest.current;
-      if (!(await save())) return;
+      if ((await save()) !== true) return;
       if (latest.current === sent) return router.push(href as Route);
     }
   }
@@ -191,7 +191,9 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     setConfirming(null);
     setOutcome('submitting');
     // Saved first, in its own transaction: a submit that fails leaves the ratings saved ("try again").
-    if (!(await save())) return setOutcome((now) => (now === 'already' || now === 'closed' ? now : null));
+    const saved = await save();
+    if (saved === 'newInterviewer') return setOutcome(saved);
+    if (saved !== true) return setOutcome((now) => (now === 'already' || now === 'closed' ? now : null));
     const ended = await submitScorecard({ interviewId: data.interviewId, previewId, interviewerUserId }).catch(
       () => 'failed' as const,
     );

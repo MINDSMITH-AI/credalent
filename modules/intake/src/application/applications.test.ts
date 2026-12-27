@@ -428,6 +428,19 @@ describe('chooseForInterview', () => {
     expect(publishApplicationReceived).not.toHaveBeenCalled();
   });
 
+  // Two choices of the same people hold their rows in one order, whatever order each was asked in (AIV-P2-213).
+  it('moves people in id order, and answers and audits in the order asked', async () => {
+    const { useCases, calls } = setupChoose([app(2), app(1)]);
+    const { chosen } = await useCases.chooseForInterview(recruiter, {
+      jobId: JOB.jobId,
+      applicationIds: [id(2), id(1)],
+      reason: 'First shortlist',
+    });
+    expect(chosen.map((c) => c.applicationId)).toEqual([id(2), id(1)]);
+    expect(calls.filter((c) => c.startsWith('stage:'))).toEqual([`stage:${id(1)}`, `stage:${id(2)}`]);
+    expect(calls.filter((c) => c.startsWith('audit:'))).toEqual([`audit:${id(2)}`, `audit:${id(1)}`]);
+  });
+
   // SAFETY: mutation check: removed `application.stage === 'interview' ||` from the skip -> this test failed (a second interview for id(1))
   it('skips someone already chosen: no stage change, interview or audit for them', async () => {
     const { useCases, createInterview, auditStageChanged } = setupChoose([app(1, 'interview'), app(2)]);

@@ -704,6 +704,26 @@ describe('meeting link (AIV-P1-197)', () => {
   });
 });
 
+describe('A guest’s accepted invitation', () => {
+  it('holds its rounds in the order a removal does, whatever order they are read in (AIV-P2-213)', async () => {
+    const { useCases, store } = setup({}, []);
+    const row = (applicationId: string, round: number) => ({
+      id: id(80 + round),
+      applicationId,
+      round,
+      invitationId: id(90),
+      addedBy: AYESHA,
+    });
+    store.pendingOf.mockResolvedValue([row(id(2), 1), row(id(1), 2), row(id(1), 1)] as never);
+    await useCases.activatePendingInterviewers(ctxAs('interviewer', LINA), id(90));
+    expect(store.lockRound.mock.calls.map(([, application, round]) => [application, round])).toEqual([
+      [id(1), 1],
+      [id(1), 2],
+      [id(2), 1],
+    ]);
+  });
+});
+
 describe('scorecard draft (AIV-P2-004)', () => {
   const HUDA = id(3);
   const started = stored({ status: 'in_progress' });

@@ -1,9 +1,11 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { InterviewError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadScorecard, seesInterview } from './loadScorecard.ts';
 import { saveScorecardDraft } from './saveDraft.ts';
+import { submitScorecard } from './submitScorecard.ts';
 
 // AIV-P2-004: the scorecard page's read and its save, with the workspace context and every module faked. Synthetic
 // cast and ids only.
@@ -14,6 +16,7 @@ const fake = vi.hoisted(() => ({
   scorecard: vi.fn(),
   interview: vi.fn(),
   save: vi.fn(),
+  submit: vi.fn(),
   rows: vi.fn(),
   latest: vi.fn(),
   questions: vi.fn(),
@@ -44,6 +47,7 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     getScorecard: fake.scorecard,
     saveScorecardDraft: fake.save,
+    submitScorecard: fake.submit,
     getInterview: fake.interview,
     getGuide: fake.guide,
     getConsent: fake.consent,
@@ -369,6 +373,14 @@ describe('saveScorecardDraft', () => {
     inWorkspace();
     expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe(true);
     expect(fake.save).toHaveBeenCalledWith(ctx, ID, draft, ID);
+  });
+
+  it('an interview handed over since the page was opened answers "newInterviewer" to a save and a submit', async () => {
+    inWorkspace();
+    fake.save.mockRejectedValue(new InterviewError('interviewer_changed'));
+    fake.submit.mockRejectedValue(new InterviewError('interviewer_changed'));
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('newInterviewer');
+    expect(await submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).toBe('newInterviewer');
   });
 
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {
