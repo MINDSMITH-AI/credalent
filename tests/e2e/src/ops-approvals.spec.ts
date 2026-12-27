@@ -47,7 +47,21 @@ test('Scenario: The operator approves a waiting workspace, and the creator gets 
   const creatorEmail = `nadia+approve-${stamp}@example.com`;
   const creator = await signUpWorkspace(browser, baseURL ?? '', creatorEmail, name);
   await signIn(page, { email: PIA });
-  await page.goto('/ops/approvals');
+  // AIV-P2-230: the bell counts the waiting workspace, leads to it, and counts one less once it is approved.
+  await page.goto('/ops');
+  const bell = page.getByRole('button', { name: /^Notifications/ });
+  const needing = async () =>
+    Number(/(\d+) things? needs? you/.exec((await bell.getAttribute('aria-label')) ?? '')?.[1] ?? 0);
+  await expect.poll(needing).toBeGreaterThan(0);
+  const before = await needing();
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'What needs you' });
+  const waiting = panel.getByRole('link', { name: 'A workspace waits for approval' }).first();
+  await expect(waiting).toBeVisible();
+  await expectAccessible(page);
+  await waiting.click();
+  await expect(page).toHaveURL(/\/ops\/approvals$/);
+  await expect(panel).toBeHidden();
   const approve = approvalRow(page, name).getByRole('button', { name: `Approve ${name}`, exact: true });
   await hydrated(approve);
   await approve.click();
@@ -56,6 +70,10 @@ test('Scenario: The operator approves a waiting workspace, and the creator gets 
     .getByRole('button', { name: 'Confirm' })
     .click();
   await expect(approvalRow(page, name)).toHaveCount(0);
+  await expect(async () => {
+    await page.goto('/ops');
+    await expect.poll(needing, { timeout: 5000 }).toBeLessThan(before);
+  }).toPass();
   // The row leaves the list before the decision is saved: reload until the workspace is open.
   await expect(async () => {
     await creator.page.goto('/app/jobs/new');

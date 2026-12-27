@@ -116,6 +116,11 @@ export const message = notifications
       uniqueIndex('message_needs_you_key')
         .on(t.workspaceId, t.causedBy)
         .where(sql`${t.template} = 'needs-you'`),
+      // One email per operator and thing that waits, and one summary per operator and day (AIV-P2-231): its cause is the
+      // workspace, the request or the day's id, so a second sweep or an overlapping worker revision queues nothing more.
+      uniqueIndex('message_operator_bell_key')
+        .on(t.workspaceId, t.template, t.causedBy, t.recipientHash)
+        .where(sql`${t.template} in ('operator-waiting', 'operator-summary')`),
       // One visitor's team-inbox emails in the last hour (AIV-P5-014: `queueTeamEmail`'s limit).
       index('message_sender_idx')
         .on(t.workspaceId, t.senderHash, t.createdAt)

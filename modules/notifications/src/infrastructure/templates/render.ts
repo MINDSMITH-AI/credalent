@@ -33,6 +33,7 @@ import { rubricApproval, rubricApproved, rubricReturned } from './Rubric.tsx';
 import { scorecardOverdue, scorecardReminder } from './ScorecardReminder.tsx';
 import { listingModerated } from './ListingModerated.tsx';
 import { renderNeedsYou } from './needsYou.ts';
+import { renderOperatorBell } from './operatorBell.ts';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 import { operatorInvitation, operatorRoleChanged } from './OperatorTeam.tsx';
 
@@ -75,9 +76,10 @@ export type TemplateContext = {
   layout: Omit<LayoutCopy, 'title' | 'preheader'> & { copyLinkLabel: string; noteLabel: string };
 };
 
-// 'needs-you' is plain HTML (needsYou.ts): the worker renders it.
+// Plain HTML (plainLetter.ts): the worker renders them.
+type PlainTemplate = 'needs-you' | 'operator-waiting' | 'operator-summary';
 const TEMPLATES: {
-  [T in Exclude<TemplateName, 'needs-you'>]: (
+  [T in Exclude<TemplateName, PlainTemplate>]: (
     data: TemplateData[T],
     context: TemplateContext,
   ) => { subject: string; element: ReactElement; text: string[]; attachments?: Attachment[] };
@@ -153,7 +155,7 @@ const REASONS = {
   'support-access-request': 'emails.layout.reasonMember',
   'operator-invitation': 'emails.layout.reasonOperatorInvited',
   'operator-role-changed': 'emails.layout.reasonOperator',
-} as const satisfies Record<Exclude<TemplateName, 'needs-you'>, string>;
+} as const satisfies Record<Exclude<TemplateName, PlainTemplate>, string>;
 
 export async function renderEmail<T extends TemplateName>(
   template: T,
@@ -162,7 +164,9 @@ export async function renderEmail<T extends TemplateName>(
 ): Promise<Rendered> {
   if (template === 'needs-you')
     return renderNeedsYou(data as TemplateData['needs-you'], { ...ctx, workspace: ctx.sender.workspace });
-  const own = template as Exclude<TemplateName, 'needs-you'>;
+  if (template === 'operator-waiting' || template === 'operator-summary')
+    return renderOperatorBell(template, data as TemplateData['operator-waiting'], ctx);
+  const own = template as Exclude<TemplateName, PlainTemplate>;
   const t = await getTranslations(ctx.locale, ctx.timeZone);
   const privacyUrl = `${ctx.origin}/privacy`;
   const replies = ctx.sender.email

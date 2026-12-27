@@ -176,7 +176,12 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
         .filter((v) => v.rule === 'platform-audit-read-console-only')
         .map((v) => v.file)
         .toSorted(),
-    ).toEqual(['apps/web/src/features/jobs/services/x.ts', 'modules/jobs/src/application/x.ts']);
+    ).toEqual([
+      'apps/backend/worker/src/main.ts',
+      'apps/web/src/features/jobs/services/news.ts',
+      'apps/web/src/features/jobs/services/x.ts',
+      'modules/jobs/src/application/x.ts',
+    ]);
   });
 
   // SAFETY: mutation check: removed the no-code-catalogue check -> this test failed
@@ -477,6 +482,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'emails.plusPaymentFailed.preheader',
       'emails.plusPaymentFailed.heading',
       'emails.plusPaymentFailed.body',
+      // To operators only (AIV-P2-231).
+      'emails.operatorBell.count.plus_given',
     ]);
   });
 

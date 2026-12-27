@@ -18,6 +18,7 @@ import {
   type NotificationList,
   type NotificationView,
 } from '../domain/notifications.ts';
+import { ageIn } from '../domain/age.ts';
 
 const DAY = 86_400_000;
 
@@ -38,14 +39,7 @@ async function inWords(ctx: WorkspaceContext, rows: InboxNotification[]): Promis
   );
   const now = clock();
   const day = (at: Date) => formatDate(at, defaultLocale, timeZone);
-  const age = (at: Date) => {
-    const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
-    if (minutes < 1) return t('bell.age.now');
-    if (minutes < 60) return t('bell.age.minutes', { count: minutes });
-    if (day(at) === day(now)) return t('bell.age.hours', { count: Math.floor(minutes / 60) });
-    if (day(at) === day(new Date(now.getTime() - DAY))) return t('bell.age.yesterday');
-    return now.getTime() - at.getTime() < 7 * DAY ? t('bell.age.weekday', { at }) : t('bell.age.date', { at });
-  };
+  const age = ageIn(t, timeZone, now);
   const when = (at: Date): NotificationView['when'] => {
     if (day(at) === day(now) || day(at) === day(new Date(now.getTime() - DAY))) return 'recent';
     return now.getTime() - at.getTime() < 7 * DAY ? 'week' : 'older';

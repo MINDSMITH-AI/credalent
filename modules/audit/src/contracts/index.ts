@@ -7,6 +7,7 @@ import type {
   NewEntry,
   NewPlatformEntry,
   PlatformEntryPage,
+  PlatformNews,
   PlatformEntryQuery,
   Subject,
 } from '../domain/entry.ts';
@@ -25,6 +26,7 @@ export type {
   PlatformAction,
   PlatformEntry,
   PlatformEntryPage,
+  PlatformNews,
   PlatformEntryQuery,
   Subject,
   Values,
@@ -82,4 +84,10 @@ export interface AuditContract {
    * input before any query. Console code only (architecture rule `platform-audit-read-console-only`).
    */
   listPlatformEntries(query?: PlatformEntryQuery): Promise<PlatformEntryPage>;
+  /**
+   * The newest entries of these actions since a time (at most 50 of each), for the operator bell (AIV-P2-230): never a
+   * note. Through the same database function. The caller decides who may see each action; console code and the worker's
+   * operator emails only (`platform-audit-read-console-only`).
+   */
+  listPlatformNews(actions: readonly string[], since: Date): Promise<PlatformNews[]>;
 }

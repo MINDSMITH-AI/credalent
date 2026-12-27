@@ -478,6 +478,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'operatorRole',
   'operatorPaused',
   'operatorLastDay',
+  // AIV-P2-231: whether an operator wants the bell's email.
+  'operatorEmails',
   // AIV-P2-200: the operator action (a name from the permission map) a second person was asked to agree to.
   'operatorAction',
   'dailyTokenBudget',
@@ -678,6 +680,9 @@ export const platformEntryQuerySchema = z
   .strict();
 export type PlatformEntryQuery = z.input<typeof platformEntryQuerySchema>;
 export type PlatformEntryFilter = z.output<typeof platformEntryQuerySchema>;
+
+/** A platform entry as the operator bell reads it (AIV-P2-230): the note never leaves the database. */
+export type PlatformNews = Omit<PlatformEntry, 'id' | 'note'>;
 
 /** One page of the platform audit log, newest first. A full page has a cursor; the page after it may be empty. */
 export type PlatformEntryPage = { entries: PlatformEntry[]; nextCursor: string | null };

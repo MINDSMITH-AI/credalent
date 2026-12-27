@@ -9,6 +9,7 @@ import {
   type PlatformAction,
   type PlatformEntry,
   type PlatformEntryFilter,
+  type PlatformNews,
   type Values,
 } from '../domain/entry.ts';
 import { entry, note, platformEntry } from './schema.ts';
@@ -159,6 +160,24 @@ export async function selectPlatformEntries(
   const rows = await tx.execute<PlatformRow>(sql`select * from audit.list_platform_entries(
     ${action ?? null}::text, ${actorId ?? null}::uuid, ${targetId ?? null}::uuid, ${from?.toISOString() ?? null}::timestamptz,
     ${to?.toISOString() ?? null}::timestamptz, ${cursor ?? null}::uuid, ${pageSize}::int)`);
+  return rows.map(({ occurred_at, actor_id, subject_type, subject_id, ...rest }) => ({
+    ...rest,
+    occurredAt: new Date(occurred_at),
+    actorId: actor_id,
+    subject: subject_type && subject_id ? { type: subject_type, id: subject_id } : null,
+  }));
+}
+
+/**
+ * The newest entries of each of `actions` since `since`, without their notes, through the same read function in one query.
+ * shortcut: the newest 50 of each action; the bell shows a few of each. Add a grouped count when it must say how many.
+ */
+export async function selectPlatformNews(tx: Tx, actions: readonly string[], since: Date): Promise<PlatformNews[]> {
+  const rows = await tx.execute<Omit<PlatformRow, 'id' | 'note'>>(sql`
+    select e.occurred_at, e.actor_id, e.action, e.subject_type, e.subject_id, e.before, e.after
+    from jsonb_array_elements_text(${JSON.stringify(actions)}::jsonb) as wanted (action),
+      lateral audit.list_platform_entries(wanted.action, null, null, ${since.toISOString()}::timestamptz, null, null, 50) e
+    order by e.occurred_at desc`);
   return rows.map(({ occurred_at, actor_id, subject_type, subject_id, ...rest }) => ({
     ...rest,
     occurredAt: new Date(occurred_at),

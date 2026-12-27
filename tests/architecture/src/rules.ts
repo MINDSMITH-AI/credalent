@@ -162,6 +162,7 @@ const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // build them too; they are not apps.
 const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole)\b/;
 const TEAM_BUILDER_FILES = /[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/;
+const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
 const CANDIDATE_SITE_CONTEXT = /\b(?:createCandidateSite|getCandidateSite)\b/;
@@ -169,7 +170,9 @@ const CANDIDATE_SITE_CONTEXT_USERS =
   /[/\\]src[/\\](?:server[/\\]apply\.ts$|app[/\\]\(candidate(?:-auth)?\)[/\\]|features[/\\]candidate-[^/\\]+[/\\])/;
 // AIV-P2-053 (ADR-012 point 8): the platform audit log is read only by console code (and server/operator.ts, which
 // wires the console's reads).
-const PLATFORM_AUDIT_READ = /\.listPlatformEntries\(/;
+const PLATFORM_AUDIT_READ = /\.(?:listPlatformEntries|listPlatformNews)\(/;
+// AIV-P2-231: the worker's operator emails count the same news as the bell, without a note.
+const PLATFORM_AUDIT_LOG = /\.listPlatformEntries\(/;
 // AIV-P1-056: setJobOwner trusts the job id and the previous owner it is given, so only the jobs module, which passes
 // the job it is saving, calls it.
 const JOB_OWNER_CALL = /\.setJobOwner\(/;
@@ -459,9 +462,9 @@ export function findViolations(root: string): Violation[] {
 
       if (
         kind === 'apps' &&
-        !TEAM_BUILDER_FILES.test(file) &&
         !/\.test\.tsx?$/.test(file) &&
-        TEAM_BUILDER.test(readFileSync(file, 'utf8'))
+        TEAM_BUILDER.test(readFileSync(file, 'utf8')) &&
+        !TEAM_BUILDER_FILES.test(file)
       )
         violations.push({
           rule: 'operator-team-built-in-server',
@@ -487,13 +490,13 @@ export function findViolations(root: string): Violation[] {
         !(kind === 'apps' && (OPS_READ_AREA.test(file) || OPERATOR_SERVER.test(file))) &&
         unit !== 'modules/ops' &&
         !/\.test\.tsx?$/.test(file) &&
-        PLATFORM_AUDIT_READ.test(readFileSync(file, 'utf8'))
+        (WORKER_MAIN.test(file) ? PLATFORM_AUDIT_LOG : PLATFORM_AUDIT_READ).test(readFileSync(file, 'utf8'))
       )
         violations.push({
           rule: 'platform-audit-read-console-only',
           file: rel,
           detail:
-            'listPlatformEntries is called only from app/(ops), features/ops*, server/ops*, server/operator.ts or modules/ops (ADR-012)',
+            'listPlatformEntries and listPlatformNews are called only from app/(ops), features/ops*, server/ops*, server/operator.ts or modules/ops, and listPlatformNews from the worker for the operator emails (ADR-012)',
         });
 
       if (

@@ -1,5 +1,21 @@
 // The operator team's rules (AIV-P2-198, ADR-029 points 1 to 4). Pure: no I/O; the caller passes the time.
+import { z } from 'zod';
 import type { OperatorRole } from './permissions.ts';
+
+const configuredEmails = z
+  .string()
+  .transform((value) => value.split(',').map((email) => email.trim().toLowerCase()))
+  .pipe(z.array(z.email()).min(1));
+/**
+ * PLATFORM_OPERATOR_EMAILS as the web app and the worker read it (ADR-012 point 1): comma-separated, compared lower-case
+ * with the identity user's email. Nobody when unset or empty; null when it is invalid, which the caller logs without
+ * its value and treats as nobody (fails closed).
+ */
+export function operatorEmailsOf(value: string | undefined): ReadonlySet<string> | null {
+  if (!value?.trim()) return new Set();
+  const parsed = configuredEmails.safeParse(value);
+  return parsed.success ? new Set(parsed.data) : null;
+}
 
 /** One person on the operator team as stored. `lastDay` is a UTC calendar day (`2027-01-31`). */
 export type Operator = {

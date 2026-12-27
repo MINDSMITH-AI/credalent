@@ -60,6 +60,9 @@ const env = z
     AI_PROVIDER: z.enum(['fake']).optional(),
     // The recruiter pilot (AIV-P2-094, ADR-023 point 1): on, the worker's feature guard holds nothing and no check is overage.
     PILOT_MODE: z.enum(['on', 'off']).default('on'),
+    // The first Owners (AIV-P2-231, ADR-012 point 1), the web app's own secret: who the operator emails go to is the team
+    // in the database and these. Unset, empty or invalid: nobody is an operator, so nobody is emailed.
+    PLATFORM_OPERATOR_EMAILS: z.string().optional(),
   })
   .refine(
     (e) =>
@@ -214,7 +217,10 @@ const {
   createApprovedRubricReads,
   createCatalogueEvalHandler,
   readCodeReadingOnAsSystem,
+  createCatalogueEditor,
   createJobs,
+  createListingModeration,
+  createSkillReview,
   readJobAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
@@ -226,6 +232,7 @@ const {
   createInboxHandlers,
   createCandidateNotificationPurge,
   createNeedsYouSweep,
+  createOperatorBellMail,
   createNotificationPurge,
   closeNotifications,
   createMessageSweep,
@@ -256,7 +263,10 @@ const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
 const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
-const { createSupportPurge, problemWorkspaces } = await import('@credalent/support/composition');
+const { createSupportPurge, openSupportRequests, problemWorkspaces } = await import('@credalent/support/composition');
+const { operatorEmailsOf } = await import('@credalent/ops');
+const { bellEmailSweep, createApprovals, createBellSettings, operatorsInForce } =
+  await import('@credalent/ops/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
 // ticket adds its schema, its events and their queue (infra/modules/messaging.bicep).
@@ -1142,6 +1152,50 @@ const emailWhatNeedsYou = (() => {
     }),
   );
 })();
+// What waits for an operator (AIV-P2-231), on the same minute: at once when it waited 30 minutes with their bell unopened,
+// and the 09:00 summary. The bell's own rules pick the items for each person's role as it is now. Off unless OUTBOUND is
+// on and the web app's address is set.
+const errorType = (error: unknown) => ({ 'error.type': error instanceof Error ? error.name : 'unknown' });
+const emailOperators = (() => {
+  const audit = createAudit(appDb, now);
+  const configured = operatorEmailsOf(env.PLATFORM_OPERATOR_EMAILS);
+  // Never its value: it holds the operators' emails (AGENTS.md 1.2).
+  if (!configured) log.warn({ area: 'ops' }, 'platform operator config invalid');
+  const owners = configured ?? new Set<string>();
+  const skills = createSkillReview(appDb, audit);
+  return systemConsumer(
+    "email operators what waits for them: the bell's own reads, counts and a link only, in the reserved Credalent tenant",
+    bellEmailSweep({
+      outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
+      billing: env.PILOT_MODE === 'off',
+      team: () => operatorsInForce(appDb, audit, { configuredOwners: () => owners, now }),
+      settings: () => createBellSettings(appDb, audit).all(),
+      sources: {
+        workspaces: () => createWorkspaceDirectory(appDb).listForBell(),
+        requests: () => createApprovals(appDb, audit, { configuredOwners: () => owners, now }).waiting(),
+        support: () => openSupportRequests(appDb),
+        listings: () => createListingModeration(appDb, audit).flaggedEverywhere(),
+        skills: async () => {
+          const pending = await skills.listPending();
+          return { count: pending.length, oldest: pending[0]?.proposedAt ?? null };
+        },
+        evaluations: () => createCatalogueEditor(appDb, audit).listEvalRuns(),
+        entries: (actions, since) => audit.listPlatformNews(actions, since),
+      },
+      mail: createOperatorBellMail({
+        db: appDb,
+        origin: env.APP_ORIGIN ?? '',
+        synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
+        encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+        now,
+      }),
+      onFailed: (kind, error) =>
+        log.warn({ 'credalent.ops.bell_source': kind, ...errorType(error) }, 'operator bell read failed'),
+      onRecipientFailed: (error) => log.error(errorType(error), 'operator email failed'),
+      now,
+    }),
+  );
+})();
 // An operator's messages that are due (AIV-P2-190), on the same minute and before the email pass, so "act now" goes at
 // once. Each workspace once, in its own transaction; a retry tells nobody twice.
 const sendMessages = systemConsumer(
@@ -1300,6 +1354,17 @@ while (!stop.signal.aborted) {
         );
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'needs-you email sweep failed');
+    }
+    try {
+      const swept = await emailOperators();
+      // Counts only, never an operator or what waits (AGENTS.md 1.2).
+      if (swept.queued || swept.failed)
+        log.info(
+          { 'credalent.notifications.queued': swept.queued, 'credalent.notifications.failed': swept.failed },
+          'operator emails swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'operator email sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).

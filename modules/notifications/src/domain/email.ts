@@ -73,6 +73,8 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'support-access-request',
   'operator-invitation',
   'operator-role-changed',
+  'operator-waiting',
+  'operator-summary',
 ]);
 
 /**
@@ -509,6 +511,53 @@ export const operatorRoleChangedData = z.strictObject({
 });
 export type OperatorRoleChangedData = z.infer<typeof operatorRoleChangedData>;
 
+const operatorCount = z.enum([
+  'approval',
+  'second_ok',
+  'support_due',
+  'support',
+  'listing',
+  'skills',
+  'subscription_started',
+  'subscription_changed',
+  'subscription_ended',
+  'plus_given',
+  'trial_ending',
+  'trial_ended',
+  'published',
+  'evaluated',
+  'joined',
+  'role_changed',
+  'removed',
+  'access_approved',
+  'access_refused',
+  'access_ended',
+]);
+const operatorSource = z.enum([
+  'approval',
+  'second_ok',
+  'support',
+  'listing',
+  'skills',
+  'subscription',
+  'plus',
+  'trial',
+  'master_data',
+  'evaluation',
+  'team',
+  'support_access',
+]);
+/**
+ * What waits for an operator, or their 09:00 summary (AIV-P2-231): how many of each kind and what could not be read, and
+ * the one link. Strict, so no company, person, number or text can be added to it.
+ */
+export const operatorBellData = z.strictObject({
+  counts: z.array(z.strictObject({ what: operatorCount, count: z.int().min(1) })),
+  failed: z.array(operatorSource),
+  link: z.url({ protocol: /^https?$/ }),
+});
+export type OperatorBellData = z.infer<typeof operatorBellData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -545,6 +594,8 @@ export const TEMPLATES = {
   'support-access-request': supportAccessRequestData,
   'operator-invitation': operatorInvitationData,
   'operator-role-changed': operatorRoleChangedData,
+  'operator-waiting': operatorBellData,
+  'operator-summary': operatorBellData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };
