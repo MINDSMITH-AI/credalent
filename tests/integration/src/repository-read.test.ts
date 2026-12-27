@@ -2041,6 +2041,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
       },
     });
     const handlers = createCodeReadingHandlers({
+      jobOpen: async () => true,
       ai,
       github: githubConfig(),
       readingOn: readCodeReadingOnAsSystem,
@@ -2065,6 +2066,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
   const map = async (candidateId: string) => {
     const sent: string[] = [];
     const mappers = createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       ai: {
         generateStructured: async (input: { sources: readonly { text: string }[] }) => {
           sent.push(...input.sources.map((source) => source.text));

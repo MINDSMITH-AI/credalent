@@ -293,6 +293,7 @@ beforeAll(async () => {
   assessment = createAssessment(workspaces, audit, jobs, clock);
   const fake = fakeProvider();
   mappingHandlers = createEvidenceMappingHandlers({
+    jobOpen: async () => true,
     ai: createAiClient({
       provider: {
         ...fake,
@@ -350,6 +351,7 @@ beforeAll(async () => {
     assessment: consumer(
       'assessment',
       createAssessmentHandlers({
+        jobOpen: async () => true,
         audit,
         ...createApprovedRubricReads(),
         evidenceForJob: readEvidenceForJobAsSystem,

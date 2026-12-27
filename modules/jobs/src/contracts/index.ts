@@ -349,6 +349,15 @@ export const JobCodeReadingOnV1 = {
   payload: z.strictObject({ jobId: z.uuid() }),
 } satisfies EventDefinition<{ jobId: string }>;
 
+/**
+ * Written to `jobs.outbox` in the transaction that reopens a closed job (AIV-P1-747), so its applicants are mapped (or,
+ * with evidence mapping off, scored) with the evidence recorded while it was closed. Opaque ids only.
+ */
+export const JobReopenedV1 = {
+  type: 'JobReopened.v1',
+  payload: z.strictObject({ jobId: z.uuid() }),
+} satisfies EventDefinition<{ jobId: string }>;
+
 /** Written to `jobs.outbox` in the transaction that lists a job on the candidate site (AIV-P1-015). Opaque ids only. */
 export const JobPublishedV1 = {
   type: 'JobPublished.v1',

@@ -44,6 +44,7 @@ The back end is a modular monolith ([ADR-002](../adr/ADR-002-repository-layout.m
 | Event                             | From       | To (queue)                                       | Starts                                                         |
 | --------------------------------- | ---------- | ------------------------------------------------ | -------------------------------------------------------------- |
 | `RubricApproved.v1`               | `jobs`     | `evidence` when mapping is on, else `assessment` | mapping or assessment for each applicant                       |
+| `JobReopened.v1`                  | `jobs`     | `evidence` when mapping is on, else `assessment` | mapping or assessment for each applicant (AIV-P1-747)          |
 | `JobCodeReadingOn.v1`             | `jobs`     | `evidence`                                       | a reading request per applicant                                |
 | `EvidenceRecorded.v1`             | `evidence` | `evidence` when mapping is on, else `assessment` | re-assessment or mapping; a reading request where the job asks |
 | `EvidenceCodeReadingRequested.v1` | `evidence` | `evidence`                                       | the worker job `evidence.code-reading`                         |

@@ -11,7 +11,7 @@ import {
   EvidenceMappingFailedV1,
   EvidenceRecordedV1,
 } from '@credalent/evidence';
-import { RubricApprovedV1, type JobsContract } from '@credalent/jobs';
+import { JobReopenedV1, RubricApprovedV1, type JobsContract } from '@credalent/jobs';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { assessmentUseCases, type Ports } from './application/assessment.ts';
 import { calibrationUseCases, type DraftPorts } from './application/calibration.ts';
@@ -288,7 +288,7 @@ type WorkerConfig = {
   identifiersOf: FirstPassPorts['identifiersOf'];
   now?: () => Date;
   /** A match run's way on (AIV-P2-021): each mapping answer settles one person, and the last queues the next batch. */
-  match?: Pick<RunPorts, 'evidence' | 'jobOpen' | 'candidatesForJobs'>;
+  match?: Pick<RunPorts, 'evidence' | 'candidatesForJobs'>;
   /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
   released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
 };
@@ -372,19 +372,25 @@ const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evide
 /**
  * The `assessment` queue's worker jobs (AIV-P1-031): each scores the candidates an event touches against the job's
  * approved rubric version and stores a result only when it changed, as the system in the envelope's workspace.
- * `EvidenceMapped.v1` scores that candidate for that job; `RubricApproved.v1` and `EvidenceRecorded.v1` reach this
- * queue only while evidence mapping is off (apps/backend/worker), and score every applicant of the job, or every job of the
- * candidate. Each also makes the stored result's first pass (AIV-P1-020): its "What it rests on" line through `ai` (none
+ * `EvidenceMapped.v1` scores that candidate for that job; `RubricApproved.v1`, `JobReopened.v1` and
+ * `EvidenceRecorded.v1` reach this queue only while evidence mapping is off (apps/backend/worker), and score every
+ * applicant of the job, or every open job of the candidate. Each also makes the stored result's first pass (AIV-P1-020): its "What it rests on" line through `ai` (none
  * without a model) with the person's identifiers redacted. The jobs, evidence, intake and candidates reads come from the
  * worker's composition root.
  */
-export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>[] {
+export function createAssessmentHandlers(
+  config: WorkerConfig & {
+    /** Whether the job is open (the jobs module's `readJobAsSystem`): new evidence never scores a closed one (AIV-P1-747). */
+    jobOpen: RunPorts['jobOpen'];
+  },
+): Handler<unknown>[] {
   const ports = workerPorts(config);
   const settle = async (tx: Tx, workspaceId: string, input: Parameters<typeof settleMatch>[3]): Promise<void> => {
     if (!config.match) return;
     await settleMatch(
       {
         ...config.match,
+        jobOpen: config.jobOpen,
         matchStoreFor: matchStore,
         approvedRubric: config.approvedRubric,
         now: ports.now,
@@ -504,12 +510,32 @@ export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>
       holdsWhileCalling: true,
       async handle(tx, { candidateId, sourceId }, envelope) {
         for (const jobId of await config.applications.jobsForCandidate(tx, envelope.workspaceId, candidateId))
-          await assessForJob(ports, tx, envelope.workspaceId, jobId, [candidateId], {
-            cause: 'evidence',
-            causeId: sourceId,
-          });
+          // SAFETY: a closed job's scores stay as they were; `JobReopened.v1` below scores what it missed.
+          if (await config.jobOpen(tx, envelope.workspaceId, jobId))
+            await assessForJob(ports, tx, envelope.workspaceId, jobId, [candidateId], {
+              cause: 'evidence',
+              causeId: sourceId,
+            });
       },
     } satisfies Handler<{ candidateId: string; sourceId: string; itemIds: string[] }>,
+    {
+      event: JobReopenedV1,
+      inbox,
+      consumer: 'assessment.job-reopened',
+      holdsWhileCalling: true,
+      async handle(tx, { jobId }, envelope) {
+        // Closed again before this was delivered: the next reopening asks.
+        if (!(await config.jobOpen(tx, envelope.workspaceId, jobId))) return;
+        await assessForJob(
+          ports,
+          tx,
+          envelope.workspaceId,
+          jobId,
+          await config.applications.candidatesForJob(tx, envelope.workspaceId, jobId),
+          { cause: 'evidence', causeId: jobId },
+        );
+      },
+    } satisfies Handler<{ jobId: string }>,
     ...(config.released
       ? [
           {

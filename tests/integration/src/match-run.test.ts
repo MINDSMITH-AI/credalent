@@ -249,6 +249,7 @@ beforeAll(async () => {
       now: () => NOW,
     }) as Handler<unknown>,
     ...createEvidenceMappingHandlers({
+      jobOpen,
       applicationOf: readApplicationStageAsSystem,
       ai: {
         generateStructured: (async (request: {
@@ -301,11 +302,12 @@ beforeAll(async () => {
       now: () => NOW,
     }),
     ...createAssessmentHandlers({
+      jobOpen,
       audit,
       approvedRubric: rubrics.approvedRubric,
       evidenceForJob: readEvidenceForJobAsSystem,
       applications: createApplicationReads(),
-      match: { evidence: matchEvidence, jobOpen, candidatesForJobs: createApplicationReads().candidatesForJobs },
+      match: { evidence: matchEvidence, candidatesForJobs: createApplicationReads().candidatesForJobs },
       identifiersOf: async () => undefined as never,
       ai: {
         generateStructured: (async (request: { sources: { id: string; text: string }[] }) => {

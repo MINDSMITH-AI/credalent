@@ -280,6 +280,7 @@ beforeAll(async () => {
   );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
+    jobOpen: async () => true,
     applicationOf: async () => null,
     ai: createAiClient({
       provider: {

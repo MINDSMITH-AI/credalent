@@ -189,6 +189,7 @@ beforeAll(async () => {
     );
   const fake = fakeProvider();
   handlers = createEvidenceMappingHandlers({
+    jobOpen: async () => true,
     applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       // Read per call, so each test's answer and failures apply.
@@ -676,6 +677,7 @@ const newCandidate = (displayName: string, email: string) =>
 // A handler of its own: its in-process guard is not the one under test, as another replica's would not be.
 const replica = (rescheduled: Envelope[], now = () => NOW, rubric = () => V2) => {
   const handler = createEvidenceMappingHandlers({
+    jobOpen: async () => true,
     applicationOf: (...args) => applicationOf(...args),
     ai: createAiClient({
       provider: fakeProvider({ completion: answerAt(3) }),
@@ -744,6 +746,7 @@ describe('Feature: Evidence mapping runs in order and stays bounded (AIV-P2-062)
     const rescheduled: Envelope[] = [];
     const delays: number[] = [];
     const ordered = createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,
@@ -1692,6 +1695,7 @@ describe("Feature: A candidate's score arrives sooner after her CV (AIV-P1-184)"
     let tick = NOW.getTime();
     const rescheduled: Envelope[] = [];
     const handler = createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       applicationOf: (...args) => applicationOf(...args),
       ai: createAiClient({
         provider: gated,

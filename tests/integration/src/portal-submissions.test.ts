@@ -477,6 +477,7 @@ beforeAll(async () => {
       now: () => NOW,
     }),
     ...createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       applicationOf: async () => null,
       ai: createAiClient({
         provider: fakeProvider({
@@ -505,6 +506,7 @@ beforeAll(async () => {
       now: () => NOW,
     }).filter((h) => h.event.type !== 'RubricApproved.v1'),
     ...createAssessmentHandlers({
+      jobOpen: async () => true,
       audit,
       approvedRubric,
       evidenceForJob: readEvidenceForJobAsSystem,
