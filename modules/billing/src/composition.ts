@@ -13,6 +13,7 @@ import { featureUseCases } from './application/features.ts';
 import type {
   BillingContract,
   FeatureMasterContract,
+  Invoices,
   PlanContract,
   PlusPayments,
   SubscriptionConsole,
@@ -23,12 +24,14 @@ import type {
   FeatureKey,
   WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
+import { invoiceUseCases, type InvoicePorts } from './application/invoices.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
 import { insertExamplePlusMembers } from './infrastructure/exampleSeed.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
+import { invoiceStore } from './infrastructure/invoiceStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { plusPaymentStore } from './infrastructure/plusPaymentStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
@@ -129,6 +132,25 @@ export function createSubscriptions(
 /** What every customer pays and since when (AIV-P2-222), for the operator console only. Platform data, so no scope. */
 export function createSalesReads(db: Pick<Db, 'transaction'>): SalesReads {
   return { companies: () => db.transaction(readCompanySales), plusMembers: () => db.transaction(readPlusSales) };
+}
+
+/**
+ * Invoices and credit notes (AIV-P5-046 to 051, 069), for the operator console and the worker's monthly run. `app` draws
+ * the PDF and queues or takes back the email in the action's own transaction. `now` is the injected clock.
+ */
+export function createInvoices(
+  db: Db,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  app: Pick<InvoicePorts, 'render' | 'queueEmail' | 'cancelEmail'>,
+  now: () => Date = () => new Date(),
+): Invoices {
+  return invoiceUseCases({
+    inWorkspace: (workspaceId, work) =>
+      withWorkspace(db, workspaceId, (tx) => work(invoiceStore(tx, audit, workspaceId))),
+    ...app,
+    newId: () => uuidv7(),
+    now,
+  });
 }
 
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */

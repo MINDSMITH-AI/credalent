@@ -1,0 +1,44 @@
+// Who an invoice is from and to (AIV-P5-046). Pure. Credalent's own legal and bank details, and a customer's billing
+// details: a business contact, never a candidate. None of these values goes into a log, a URL or an audit entry.
+import { z } from 'zod';
+
+/** ISO 13616: the first four characters move to the end, letters become 10 to 35, and the number mod 97 is 1. */
+const ibanChecks = (iban: string): boolean => {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+  return [...digits].reduce((rest, digit) => (rest * 10 + Number(digit)) % 97, 0) === 1;
+};
+
+const line = (max: number) => z.string().trim().min(1).max(max);
+/** A UAE tax registration number: 15 digits, typed with or without spaces. */
+const trn = z
+  .string()
+  .transform((text) => text.replace(/[\s-]/g, ''))
+  .pipe(z.string().regex(/^\d{15}$/));
+
+export const financeSettingsSchema = z.strictObject({
+  legalName: line(200),
+  address: line(400),
+  trn,
+  accountName: line(200),
+  iban: z
+    .string()
+    .transform((text) => text.replace(/\s/g, '').toUpperCase())
+    .pipe(z.string().refine(ibanChecks)),
+  /** Where a customer asks about an invoice. */
+  billingEmail: z.email().max(254),
+});
+export type FinanceSettings = z.infer<typeof financeSettingsSchema>;
+
+export const billingDetailsSchema = z.strictObject({
+  legalName: line(200),
+  address: line(400),
+  /** Null for a customer that is not registered for VAT. */
+  trn: trn.nullable(),
+  contactName: line(120),
+  contactEmail: z.email().max(254),
+});
+export type BillingDetails = z.infer<typeof billingDetailsSchema>;
+
+/** The two sides of an invoice as they stood when it was issued. */
+export type IssuedAs = { seller: FinanceSettings; buyer: BillingDetails };

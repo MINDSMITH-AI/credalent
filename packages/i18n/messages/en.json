@@ -7022,6 +7022,7 @@
       "repliesNotRead": "Replies to this email are not read.",
       "reasonApplied": "You are receiving this because this email address was used to apply for a job on Credalent.",
       "reasonQuestion": "You are receiving this because you asked us a question from your Credalent account.",
+      "reasonInvoice": "You are receiving this because you are the billing contact of a company that uses Credalent.",
       "reasonPlus": "You are receiving this because you pay for Credalent Plus.",
       "reasonLinkCode": "You are receiving this because an evidence request was sent to this email address.",
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
@@ -7214,6 +7215,33 @@
       "heading": "Your question has an answer",
       "body": "A person at Credalent answered the question you sent from your notifications. Sign in to read it.",
       "button": "Read the answer"
+    },
+    "invoice": {
+      "sentBy": "Sent by Credalent",
+      "subject": {
+        "invoice": "Invoice {number} from Credalent",
+        "reminder": "Reminder: invoice {number} is overdue",
+        "credit_note": "Credit note {number} from Credalent"
+      },
+      "preheader": {
+        "invoice": "{total}, due {due, date, fullDate}. The PDF is attached.",
+        "reminder": "{total} was due {due, date, fullDate}. The PDF is attached.",
+        "credit_note": "{total} taken off invoice {against}. The PDF is attached."
+      },
+      "heading": {
+        "invoice": "Your invoice from Credalent",
+        "reminder": "Your invoice is overdue",
+        "credit_note": "Your credit note from Credalent"
+      },
+      "body": {
+        "invoice": "Invoice {number} for {customer} is attached as a PDF. The total is {total} including VAT, due {due, date, fullDate}.",
+        "reminder": "Invoice {number} for {customer} was due {due, date, fullDate}, and we have not matched a payment of {total} to it yet. If you have paid, reply with the date and the bank''s reference. The invoice is attached again.",
+        "credit_note": "Credit note {number} takes {total} including VAT off invoice {against} for {customer}. It is attached as a PDF."
+      },
+      "payHeading": "Pay by bank transfer",
+      "account": "Account name: {name}",
+      "iban": "IBAN: {iban}",
+      "reference": "Reference: {number}"
     },
     "plusPaymentFailed": {
       "subject": "We could not renew Credalent Plus",

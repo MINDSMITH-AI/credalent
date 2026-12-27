@@ -45,7 +45,9 @@ export function createAcsSender(config: AcsConfig) {
           attachments: email.attachments.map(({ name, contentType, content }) => ({
             name,
             contentType,
-            contentInBase64: Buffer.from(content, 'utf8').toString('base64'),
+            // A PDF is sealed as base64 already; a calendar file is text.
+            contentInBase64:
+              contentType === 'application/pdf' ? content : Buffer.from(content, 'utf8').toString('base64'),
           })),
         }),
         userEngagementTrackingDisabled: true,

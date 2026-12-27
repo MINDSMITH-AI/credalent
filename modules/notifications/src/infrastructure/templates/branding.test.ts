@@ -108,6 +108,17 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'link-code': { code: '042917', deleteUrl },
   'question-answered': { link },
   'plus-payment-failed': { link },
+  invoice: {
+    kind: 'invoice',
+    number: 'CR-INV-2026-0142',
+    against: null,
+    customer: 'Gulf Talent Partners LLC',
+    total: { amountMinor: 190_050, currency: 'AED' },
+    dueOn: '2027-01-10',
+    accountName: 'Credalent Example FZ-LLC',
+    iban: 'AE070331234567890123456',
+    pdf: 'JVBERi0=',
+  },
   'support-access-request': { reason: 'Ticket 4418: email not delivered', link },
   'operator-invitation': { role: 'sales', lastDay: null, expiresAt: at, link },
   'operator-role-changed': { from: 'support', to: 'quality', link },
@@ -165,6 +176,7 @@ const CREDALENT_OWN: TemplateName[] = [
   'support-access-request',
   'operator-invitation',
   'operator-role-changed',
+  'invoice',
 ];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));
 // Credalent's own emails are sent as Credalent (the receipt names only a descriptor; an operator decides a workspace).
