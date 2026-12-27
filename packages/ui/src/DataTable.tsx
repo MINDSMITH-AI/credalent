@@ -301,13 +301,14 @@ export function DataTable<Row>({
       className={cx(
         'group/table flex flex-col overflow-hidden rounded-card border border-border bg-surface shadow-1',
         // Never shorter than its filters, header, three rows and pager: under that, the page's area scrolls.
-        fill && 'lg:min-h-80',
+        fill && 'lg:min-h-70',
         className,
       )}
     >
       {/* The status stays mounted so a change of its text is announced; the table carries aria-busy. */}
       {loadingLabel && <output className="sr-only">{loading ? loadingLabel : ''}</output>}
-      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-border p-4">{toolbar}</div>}
+      {/* 56 px with its 44 px controls. */}
+      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-1.5">{toolbar}</div>}
       {stacked ? (
         <DataTableCards
           plainRows={plainRows}
@@ -458,7 +459,7 @@ export function DataTable<Row>({
         </div>
       )}
       {footer && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-meta text-text-2">
+        <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-6 py-1 text-meta text-text-2">
           {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}
           {Array.isArray(footer) ? <span>{footer}</span> : footer}
         </div>

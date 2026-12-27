@@ -12269,6 +12269,7 @@
     "save": "Save",
     "cancel": "Cancel",
     "saving": "Saving…",
+    "unsaved": "Unsaved changes",
     "leave": {
       "title": "Leave without saving?",
       "body": "What you changed is not saved.",

@@ -7,7 +7,6 @@ import {
   Menu,
   Pager,
   RowActions,
-  Toolbar,
   ToolbarSearch,
   ToolbarSelect,
   type DataTableColumn,
@@ -154,10 +153,12 @@ export function MasterList<Row>({
   const noun = (count: number) => t(`list.nouns.${kind}`, { count });
   return (
     <div className="flex flex-col gap-4">
-      <Toolbar
-        label={t('list.filters')}
-        end={
-          <>
+      <DataTable
+        fill={fill}
+        // The search and filters are the table's own toolbar, inside its card: a block of their own above it cost the
+        // list two rows (owner, 27 Dec 2026).
+        toolbar={
+          <fieldset aria-label={t('list.filters')} className="flex min-w-0 flex-wrap items-center gap-3">
             <ToolbarSearch
               label={t(`list.search.${kind}`)}
               value={list.query}
@@ -183,11 +184,8 @@ export function MasterList<Row>({
                 options={[{ value: '', label: filter.all }, ...filter.options]}
               />
             )}
-          </>
+          </fieldset>
         }
-      />
-      <DataTable
-        fill={fill}
         caption={caption}
         columns={columns}
         rows={list.rows}

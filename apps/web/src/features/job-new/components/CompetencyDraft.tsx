@@ -20,7 +20,7 @@
 // - The industry choice, "Copy competencies from an earlier job" and the role templates are not on the artboard: they sit
 //   below the suggestions.
 // - The sticky "Weights 100%" bar, "Discard", "Save draft" and "Send to hiring owner" are not ported (not this ticket): the
-//   total stays under the list, and Save, "Save draft" and Discard stay under it.
+//   total stays under the list, and Cancel, "Save draft" and Save are in the page's bottom bar.
 // - AIV-P1-289, AIV-P1-482: weights rebalance to 100% on a tick, a removal or a new row, holding the weights the recruiter
 //   typed. Save waits for 100%.
 // - AIV-P1-484: the fairness guard's renames are named under the list, with their reason (AGENTS.md 1.5).
