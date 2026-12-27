@@ -122,7 +122,6 @@ beforeAll(async () => {
   });
   intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
 
-  if (process.env['MUTATE']) await admin.$client.unsafe(process.env['MUTATE']); // MUTATION-HOOK
   gulf = (
     await workspaces.createWorkspace({
       name: 'Gulf Talent Partners',
@@ -165,8 +164,7 @@ afterAll(async () => {
 });
 
 describe("Feature: A recruiter in a group sees only that group's candidates (AIV-P2-219)", () => {
-  // SAFETY: mutation check: `reached` returning null for everyone in personAccess, with the person_job_scope policy
-  // opened -> this test failed (Layla listed Mariam Saleh)
+  // Each layer is proven alone below: "The database refuses too" and "the repository filter alone".
   it('Scenario: The list holds visible people only, and a recruiter in no group sees everyone', async () => {
     expect(await names(LAYLA)).toEqual(['Sami Haddad', 'Tarek Mansour']);
     expect(await names(RANA)).toEqual(['Mariam Saleh', 'Sami Haddad', 'Tarek Mansour']);
@@ -187,8 +185,8 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     expect(all.map((a) => a.jobId).toSorted()).toEqual([f1, d1].toSorted());
   });
 
-  // SAFETY: mutation check: `onPeople` authorising with no person check (the first job of anyone) -> this test failed
-  // (Layla renamed Mariam Saleh)
+  // SAFETY: mutation check: `onPeople` falling back to anyone she reaches when the person is not hers -> this test
+  // failed (she renamed Mariam Saleh)
   it('Scenario Outline: Refused by id. A person who is only on a Dune Logistics job', async () => {
     await as(LAYLA, async (ctx) => {
       expect(await candidates.getPerson(ctx, mariam)).toBeNull();
@@ -211,7 +209,7 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     expect((await as(OMAR, (ctx) => candidates.getPerson(ctx, mariam)))?.displayName).toBe('Mariam Saleh');
   });
 
-  // SAFETY: mutation check: `whole` ignored in onPeople -> this test failed (the merge and the archive went through)
+  // SAFETY: mutation check: `whole` ignored in onPeople -> this test failed (the merge went through)
   it('Scenario: A merge that reaches a hidden job is refused with "Ask an admin", and names no job', async () => {
     const merge = refusal(as(LAYLA, (ctx) => candidates.mergePeople(ctx, sami, tarek, 'Synthetic reason')));
     expect(await merge).toBe('ask_admin');
@@ -233,8 +231,8 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     });
   });
 
-  // SAFETY: mutation check: ALTER the person_job_scope and application_job_scope policies to USING (true) -> this test
-  // failed (the unfiltered reads as Layla returned Mariam Saleh and the Dune application)
+  // SAFETY: mutation check: the person_job_scope, application_job_scope and person_identifier_job_scope policies
+  // altered to USING (true) -> this test failed (the unfiltered reads as Layla returned Mariam Saleh)
   it("The database refuses too: with no repository filter she reads her jobs' people and applications only", async () => {
     const people = (userId: string) =>
       as(userId, async ({ tx }) =>
@@ -256,8 +254,8 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
   });
 
   // The other layer alone: with both policies opened, the use cases' own filters still narrow.
-  // SAFETY: mutation check: `mine` ignored in searchPeople and `jobIds` dropped from listAnyJobForPeople (policies
-  // opened by this test) -> this test failed (Layla listed Mariam Saleh and Tarek's Dune application)
+  // SAFETY: mutation check: the reach ignored in searchPeople and in `viewable`, and `jobIds` dropped from
+  // listAnyJobForPeople (the policies are opened by this test) -> this test failed (Layla listed Mariam Saleh)
   it('with row-level security opened, the repository filter alone still returns her people only', async () => {
     const policies = [
       ['person_job_scope', sql`candidates.person`],
@@ -293,8 +291,8 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     }
   });
 
-  // SAFETY: mutation check: `asWorkspace` not lifting the scope in findOrCreatePerson -> this test failed (the insert
-  // of a second Mariam Saleh hit the identifier already held)
+  // SAFETY: mutation check: `asWorkspace` not lifting the scope in findOrCreatePerson -> this test failed (the add
+  // could not be filed under the record she cannot see)
   it('Scenario: Same email, new CV. It is filed under the one record, and she sees her application only', async () => {
     // Nothing says the person was known: the lookup before the add reads as nobody (the scenario above).
     expect(await apply(LAYLA, f1, 'Mariam Saleh')).toBe(mariam);
