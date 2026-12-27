@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const down = vi.hoisted(() => vi.fn());
 const unavailable = vi.hoisted(() => vi.fn());
+const countVisit = vi.hoisted(() => vi.fn());
+vi.mock('@/server/visits', () => ({ countVisit }));
 vi.mock('@/server/maintenance', () => ({ siteUnavailable: down, unavailableResponse: unavailable }));
 vi.mock('@/server/auth', () => ({ authConfigured: () => false, sessionProxy: vi.fn() }));
 vi.mock('@/server/candidateAuth', () => ({ candidateAuthConfigured: () => false, candidateSessionProxy: vi.fn() }));
@@ -48,6 +50,15 @@ describe('proxy matcher', () => {
 });
 
 describe('proxy', () => {
+  it('lets a public page through unchanged and counts it after the response (AIV-P2-224)', async () => {
+    const counted = Promise.resolve();
+    countVisit.mockReturnValueOnce(counted);
+    const waitUntil = vi.fn();
+    const response = await proxy(new NextRequest('http://x/'), { waitUntil } as never);
+    expect(waitUntil).toHaveBeenCalledExactlyOnceWith(counted);
+    expect([...response.headers.keys()]).toEqual(['x-middleware-next']);
+  });
+
   // SAFETY: mutation check: removed the siteUnavailable check -> both 503 tests failed
   it('answers the 503 before the sign-in redirect when the site is down', async () => {
     down.mockResolvedValue(true);

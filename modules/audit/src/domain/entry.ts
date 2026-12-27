@@ -420,6 +420,9 @@ export const PLATFORM_ACTIONS = [
   'approval.asked',
   'approval.agreed',
   'approval.refused',
+  // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
+  'business.month_saved',
+  'business.decision_day_set',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -428,6 +431,9 @@ export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
  * A new platform action with other values adds its keys here.
  */
 export const PLATFORM_VALUE_KEYS: readonly string[] = [
+  // AIV-P2-222.
+  'month',
+  'decisionOn',
   // AIV-P2-198: an operator's role, whether they are paused and their last day; never their email.
   'operatorRole',
   'operatorPaused',
@@ -694,6 +700,7 @@ const day = z.iso.date().nullable();
  * starts and the last day of a complimentary Plus), checked by `day`, not the phone-like test.
  */
 const PLATFORM_DAY_KEYS: readonly string[] = [
+  'decisionOn',
   'operatorLastDay',
   'effectiveFrom',
   'subscriptionStartsOn',

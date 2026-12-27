@@ -3,6 +3,7 @@ import { operatorMay, type OperatorAction, type OperatorRole } from '@credalent/
 
 /** The console's built sections; each is a link. */
 export const OPS_SECTIONS = [
+  'business',
   'workspaces',
   'support',
   'notifications',
@@ -18,6 +19,7 @@ export type OpsSection = (typeof OPS_SECTIONS)[number];
 /** The sections that have a page (a typed route each). Requests, Subscriptions and Deletions return with their pages (AIV-P1-331). */
 const OPS_SECTION_PAGES: Record<
   OpsSection,
+  | '/ops/business'
   | '/ops/workspaces'
   | '/ops/support'
   | '/ops/notifications'
@@ -28,6 +30,7 @@ const OPS_SECTION_PAGES: Record<
   | '/ops/quality'
   | '/ops/team'
 > = {
+  business: '/ops/business',
   workspaces: '/ops/workspaces',
   support: '/ops/support',
   notifications: '/ops/notifications',
@@ -56,7 +59,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 
 /** The side menu's groups, as every operator artboard draws them (AIV-P2-221). Approvals is not drawn: it is about customers. */
 export const OPS_NAV_GROUPS = [
-  { id: 'platform', items: ['home', 'audit', 'team'] },
+  { id: 'platform', items: ['home', 'business', 'audit', 'team'] },
   { id: 'customers', items: ['workspaces', 'approvals'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation'] },
@@ -66,6 +69,7 @@ export const OPS_NAV_GROUPS = [
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
 const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
+  business: 'business.view',
   workspaces: 'workspaces.view',
   support: 'support.answer',
   notifications: 'news.write',

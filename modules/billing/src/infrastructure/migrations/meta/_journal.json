@@ -176,6 +176,13 @@
       "when": 1798300993498,
       "tag": "0024_stripe_events_force_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798326789064,
+      "tag": "0025_lame_tomas",
+      "breakpoints": true
     }
   ]
 }

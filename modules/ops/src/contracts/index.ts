@@ -8,6 +8,7 @@ import type {
   RemoveOperatorInput,
   TeamMember,
 } from '../application/operators.ts';
+import type { businessUseCases } from '../application/business.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
@@ -33,6 +34,34 @@ export type {
   RemoveOperatorInput,
   TeamMember,
 } from '../application/operators.ts';
+
+export {
+  AUDIENCES,
+  BusinessError,
+  COST_KEYS,
+  DIRECT_COSTS,
+  monthFieldsSchema,
+  monthSchema,
+  SOURCES,
+} from '../domain/business.ts';
+export type {
+  Audience,
+  BusinessErrorCode,
+  BusinessMonth,
+  CostKey,
+  MonthFields,
+  Source,
+  VisitCount,
+} from '../domain/business.ts';
+export { gulfDay, gulfMonth } from '../application/business.ts';
+export type { SaveMonthInput, SetDecisionInput } from '../application/business.ts';
+
+/**
+ * The business dashboard's own records (AIV-P2-222). `saveMonth` and `setDecisionOn` are for operators whose role allows
+ * them: callers check the platformOperator policy first. Both are audited last; the entry names the month, never an amount.
+ * Throw `BusinessError`.
+ */
+export type BusinessRecordsContract = ReturnType<typeof businessUseCases>;
 
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {

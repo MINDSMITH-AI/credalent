@@ -12,6 +12,8 @@ const accounts = vi.hoisted(() => ({
 }));
 const log = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('@/server/candidateAuth', () => ({ getCandidateSessionUserId: async () => (session.read(), session.userId) }));
+const countSignUp = vi.hoisted(() => vi.fn());
+vi.mock('@/server/visits', () => ({ countSignUp }));
 vi.mock('@/server/candidateAccounts', () => ({ getCandidateAccounts: () => accounts }));
 vi.mock('@/server/jobs', () => ({
   getCatalogue: () => ({
@@ -97,6 +99,15 @@ describe('completeSignUp (server action)', () => {
   it('sends someone who already signed up to My applications', async () => {
     accounts.signUp.mockRejectedValueOnce(new CandidateAccountError('already_signed_up'));
     await expect(submit(huda)).rejects.toThrow('NEXT_REDIRECT;/candidates/me');
+  });
+
+  // AIV-P2-224: once, when the account's sign-up is saved; a refused or failed one is not counted.
+  it('counts a candidate sign-up only when it was saved', async () => {
+    accounts.signUp.mockRejectedValueOnce(new CandidateAccountError('already_signed_up'));
+    await expect(submit(huda)).rejects.toThrow('NEXT_REDIRECT');
+    expect(countSignUp).not.toHaveBeenCalled();
+    await expect(submit(huda)).rejects.toThrow('NEXT_REDIRECT');
+    expect(countSignUp).toHaveBeenCalledExactlyOnceWith('candidate');
   });
 
   it('keeps what was typed on a failure and logs no personal data', async () => {

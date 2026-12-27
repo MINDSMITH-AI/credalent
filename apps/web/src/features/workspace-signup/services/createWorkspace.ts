@@ -9,6 +9,7 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { getCatalogue } from '@/server/jobs';
 import { getPlatformSettings } from '@/server/platformSettings';
 import { sessionEntry } from '@/server/publicEntry';
+import { countSignUp } from '@/server/visits';
 import { getWorkspaces } from '@/server/workspace';
 import { parseCreateWorkspaceForm, workspaceName, type CreateWorkspaceState } from '../domain/signup.ts';
 
@@ -34,7 +35,7 @@ export const createWorkspace = sessionEntry(
     try {
       const input = parseCreateWorkspaceForm(form, await getCatalogue().getPublishedCatalogue());
       if (!input) return failed;
-      await getWorkspaces().createWorkspace({
+      const workspace = await getWorkspaces().createWorkspace({
         // No display name from the tenant: the workspace is named after the email, which only its members see.
         name: workspaceName(input.company, user.displayName ?? user.email),
         company: input.company,
@@ -44,6 +45,7 @@ export const createWorkspace = sessionEntry(
         // While the pilot needs approval (AIV-P2-039) the workspace waits for an operator; read on every sign-up.
         needsApproval: await getPlatformSettings().approvalRequired(),
       });
+      await countSignUp('company', workspace.id);
     } catch (error) {
       // The name only: a database error's detail can repeat the company or the person's name (AGENTS.md 1.2).
       log.error(
