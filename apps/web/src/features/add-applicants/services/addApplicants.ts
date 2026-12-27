@@ -170,7 +170,7 @@ const discard = workspaceAction(
     if (!files) return;
     // SAFETY: see "a job outside the workspace" in addApplicants.test.ts.
     if (!(await getJobs().getJob(ctx, jobId))) throw new ForbiddenError();
-    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids, jobId));
+    await files.discardUploads(ctx, fileIds, (ids) => getIntake().attachedFiles(ctx, ids, jobId), jobId);
   },
   { input: discardCvsSchema, resource: jobAddedTo },
 );

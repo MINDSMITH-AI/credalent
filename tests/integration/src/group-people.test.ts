@@ -18,6 +18,7 @@ import {
   createCandidateJobResolver,
   createIntake,
   createPeopleInReach,
+  readFilesOnJobsAsSystem,
 } from '@credalent/intake/composition';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
@@ -139,6 +140,17 @@ const applicationOf = async (personId: string, jobId: string) =>
 const removeFromJob = (applicationId: string) => (ctx: WorkspaceContext) =>
   intake.removeFromJob(ctx, { applicationIds: [applicationId], reason: 'wrong_cv' });
 
+const applyWithFile = (jobId: string, name: string, fileId: string) =>
+  as(OMAR, (ctx) =>
+    receiveConfirmed(intake, ctx, {
+      jobId,
+      person: { displayName: name, identifiers: [{ type: 'email', value: email(name) }], synthetic: true },
+      source: 'email',
+      fileIds: [fileId],
+    }),
+  );
+const filesOn = (jobIds: string[]) => withWorkspace(app, gulf, (tx) => readFilesOnJobsAsSystem(tx, gulf, jobIds));
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -195,15 +207,7 @@ beforeAll(async () => {
       return person && { displayName: person.displayName, email: person.emails[0] ?? null };
     },
   );
-  matching = createMatching(workspaces, {
-    jobs,
-    // shortcut: evidence's own listNoRelatedSkills still authorises with no job, which refuses a recruiter in a group
-    // (its part of AIV-P2-219 is another branch); wire `evidence` itself here once that has merged.
-    evidence: { listNoRelatedSkills: async () => new Set<string>() },
-    candidates,
-    intake,
-    decisions,
-  });
+  matching = createMatching(workspaces, { jobs, evidence, candidates, intake, decisions });
   runs = createMatchRuns(
     workspaces,
     audit,
@@ -376,6 +380,16 @@ describe('Feature: A recruiter in a group adds people only to the jobs she works
     // The refused use rolled back, so the link is still hers to use once.
     expect(await as(LAYLA, (ctx) => intake.useUploadLink(ctx, token))).toBe(f1);
     expect(await as(LAYLA, (ctx) => intake.useUploadLink(ctx, token))).toBeNull();
+  });
+
+  it("the files on her jobs' applications are read by job, for the files module's reach", async () => {
+    const [onFalcon, onDune] = [user(710), user(711)];
+    await applyWithFile(f1, 'Sami Haddad', onFalcon);
+    await applyWithFile(d1, 'Mariam Saleh', onDune);
+    // SAFETY: mutation check: dropped the job filter from filesOnJobs -> this test failed (the Dune Logistics file was listed)
+    expect(await filesOn([f1])).toEqual([onFalcon]);
+    expect((await filesOn([f1, d1])).toSorted()).toEqual([onFalcon, onDune].toSorted());
+    expect(await filesOn([])).toEqual([]);
   });
 
   it('Scenario: files on an application are read for a job she works on', async () => {

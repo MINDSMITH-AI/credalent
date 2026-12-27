@@ -188,13 +188,11 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     },
   );
 
-  // AIV-P2-215, AIV-P2-219: file names are read with no job named, which is refused for a recruiter in a group; the
-  // page skips them, not fails. Her duplicates are read: the candidates module compares only the people she reaches.
-  // SAFETY: mutation check: `!ctx.reach` dropped from the file names reads -> this test failed (the page was "not
-  // found" for her own job)
-  it('a recruiter in a group gets her job\'s rows without file names, not "not found", and a duplicate that is an admin\'s to merge says so with no job named', async () => {
+  // AIV-P2-219: her duplicates are read (the candidates module compares only the people she reaches), and so are file
+  // names and CV mentions, which the files and evidence modules narrow to the jobs she sees.
+  // SAFETY: mutation check: removed the `ask_admin` catch in duplicatesOf -> this test failed (CandidateError thrown)
+  it("a recruiter in a group gets her job's rows with their file names, and a duplicate that is an admin's to merge says so with no job named", async () => {
     setUp();
-    fake.fileNames.mockRejectedValue(new ForbiddenError());
     // Sara may be Tarek Mansour, whose record is also on a job she does not see, and Sami Haddad, who is on hers only.
     fake.detect.mockResolvedValue([
       {
@@ -224,8 +222,7 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
       const data = await loadRanking(JOB);
       if (!data || data === 'notFound') throw new Error('no ranking');
       expect(data.rows).toHaveLength(7);
-      expect(data.rows.every((row) => !row.fileName)).toBe(true);
-      expect(fake.fileNames).not.toHaveBeenCalled();
+      expect(data.rows.find((row) => row.personId === 'p2')?.fileName).toBe(FILE_NAME);
       const [tarek, sami] = data.rows.find((row) => row.personId === 'p1')?.duplicates?.possible ?? [];
       expect(tarek).toEqual({ personId: 'p-tarek', name: 'Tarek Mansour', reasons: ['same_email'], askAdmin: true });
       expect(sami).toMatchObject({ personId: 'p-sami', from: null, survivor: { name: 'Sami Haddad' } });

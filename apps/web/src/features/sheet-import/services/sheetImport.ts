@@ -61,7 +61,7 @@ const start = workspaceAction(
     const files = getFiles()?.files;
     if (!files) return { ok: false, error: 'failed' };
     // SAFETY: the browser's word that the sheet is clean is never trusted; the files module's own record decides.
-    const clean = await files.findCleanUpload(ctx, input.fileId);
+    const clean = await files.findCleanUpload(ctx, input.fileId, input.jobId);
     if (clean?.purpose !== 'candidate_sheet') return { ok: false, error: 'notAccepted' };
     return { ok: true, ...(await getIntake().startSheetImport(ctx, input)) };
   },

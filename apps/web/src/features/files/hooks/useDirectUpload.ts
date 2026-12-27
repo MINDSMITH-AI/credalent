@@ -7,7 +7,7 @@ import { uploadDefaults, uploadFile } from '../services/uploadFile.ts';
  * a reopened form shows no old error. `done` carries the file id for the form that uses it. Polled by hand rather than
  * with TanStack Query: one bounded loop per upload, with no cache to share.
  */
-export function useDirectUpload(purpose: Purpose, services: Partial<typeof uploadDefaults> = {}) {
+export function useDirectUpload(purpose: Purpose, services: Partial<typeof uploadDefaults> = {}, jobId?: string) {
   const s = { ...uploadDefaults, ...services };
   const [state, setUploadState] = useState<DirectUpload>({ phase: 'idle' });
   const run = useRef(0);
@@ -16,7 +16,7 @@ export function useDirectUpload(purpose: Purpose, services: Partial<typeof uploa
     const mine = ++run.current;
     // A reset or a newer file supersedes this upload: its later results are dropped.
     const alive = () => run.current === mine;
-    await uploadFile(purpose, file, (next) => alive() && setUploadState(next), alive, s);
+    await uploadFile(purpose, file, (next) => alive() && setUploadState(next), alive, s, jobId);
   }
 
   // `accept` filters the picker's dialog to the purpose's extensions; the server checks again.

@@ -88,8 +88,12 @@ export type ChannelPorts = {
   timeZone(ctx: WorkspaceContext): Promise<string>;
   /** A stored file's scan status and hash, read as the system; null when there is none. */
   fileState(tx: Tx, workspaceId: string, fileId: string): Promise<{ status: string; sha256: string | null } | null>;
-  /** The files module's `storeUpload` as a `cv`; absent where the app only settles (the worker). */
-  storeFile?(ctx: WorkspaceContext, file: { fileName: string; contentType: string; data: Buffer }): Promise<string>;
+  /** The files module's `storeUpload` as a `cv`, for the arrival's job; absent where the app only settles (the worker). */
+  storeFile?(
+    ctx: WorkspaceContext,
+    file: { fileName: string; contentType: string; data: Buffer },
+    jobId: string,
+  ): Promise<string>;
   /**
    * Deletes a stored file no application holds; absent in the worker. `jobId` is the arrival's job, which a recruiter
    * in a group names to discard (ADR-029 point 11).
@@ -331,7 +335,7 @@ export function channelUseCases(ports: ChannelPorts) {
       const overCap = (await store.countAcceptedSince(ctx.workspaceId, jobId, since)) >= CHANNEL_DAILY_CAP;
       if (overCap && answersSender) throw new IntakeError('daily_limit');
       if (!ports.storeFile) throw new Error('storing arrivals is not wired in this app');
-      const fileId = await ports.storeFile(ctx, { fileName, contentType: readable.contentType, data });
+      const fileId = await ports.storeFile(ctx, { fileName, contentType: readable.contentType, data }, jobId);
       const state = (await fileState(ctx.tx, ctx.workspaceId, fileId))?.status;
       const rejected = state !== 'clean' && state !== 'pending';
       if (rejected && answersSender) throw new IntakeError('file_rejected');

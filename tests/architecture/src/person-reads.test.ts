@@ -14,11 +14,13 @@ type Scope = { test: string } | { exempt: string } | { pending: string };
 const candidates = { test: 'group-candidates.test.ts' };
 const people = { test: 'group-people.test.ts' };
 const groups = { test: 'groups.test.ts' };
+const evidence = { test: 'group-evidence.test.ts' };
 const adminOnly = { exempt: 'admins only: a recruiter is refused by role, in a group or not' };
 const systemOnly = { exempt: 'no member context: the worker reads it in its own workspace transaction' };
-// shortcut: the evidence module's reach for a recruiter in a group is its own part of AIV-P2-219, on another branch;
-// name each method's test here when that part merges (`PENDING` below then shrinks to nothing).
-const evidencePart = { pending: "the evidence module's part of AIV-P2-219" };
+// shortcut: these evidence reads take the candidate with a job and authorise the candidate's stored application on it
+// (`candidateJob`), as `listEvidenceForCandidate` does, whose case is in group-evidence.test.ts; none has a case of its
+// own yet. Give each one when it is next touched: `PENDING` below only shrinks.
+const evidencePart = { pending: "authorises the candidate's application on the named job; no case of its own yet" };
 
 /** The one place a person read's scope case, or its exemption, is written. Keyed `<module>.<method>`. */
 export const PERSON_READS: Record<string, Scope> = {
@@ -55,12 +57,12 @@ export const PERSON_READS: Record<string, Scope> = {
   'evidence.getOpenRequest': groups,
   'evidence.getGitHubProofs': evidencePart,
   'evidence.listReferences': evidencePart,
-  'evidence.listComparisons': evidencePart,
-  'evidence.listEvidenceForCandidate': evidencePart,
-  'evidence.listCvMentionsForJobs': evidencePart,
+  'evidence.listComparisons': evidence,
+  'evidence.listEvidenceForCandidate': evidence,
+  'evidence.listCvMentionsForJobs': evidence,
   'evidence.citedExcerpts': evidencePart,
-  'evidence.listOriginGroups': evidencePart,
-  'evidence.listDuplicateFlags': evidencePart,
+  'evidence.listOriginGroups': evidence,
+  'evidence.listDuplicateFlags': evidence,
   'evidence.listCodeReadings': evidencePart,
   'evidence.listCreditedCode': evidencePart,
   'evidence.listAuthorshipChecks': evidencePart,
@@ -68,21 +70,21 @@ export const PERSON_READS: Record<string, Scope> = {
   'evidence.retryMapping': evidencePart,
   'evidence.reassess': evidencePart,
   'evidence.runFirstPass': evidencePart,
-  'evidence.listCandidateCvs': evidencePart,
+  'evidence.listCandidateCvs': evidence,
   'evidence.countPendingReads': evidencePart,
-  'evidence.createDraftRequests': evidencePart,
+  'evidence.createDraftRequests': evidence,
   'evidence.listSkillAsks': evidencePart,
-  'evidence.createDraftRequest': evidencePart,
+  'evidence.createDraftRequest': evidence,
   'evidence.getRequestState': evidencePart,
-  'evidence.draftInvitation': evidencePart,
-  'evidence.requestRepositoryRefresh': evidencePart,
-  'evidence.listRepositorySkillGrades': evidencePart,
+  'evidence.draftInvitation': evidence,
+  'evidence.requestRepositoryRefresh': evidence,
+  'evidence.listRepositorySkillGrades': evidence,
   'evidence.getEvidenceMapping': evidencePart,
   'evidence.listListedProfiles': evidencePart,
   'evidence.listUnavailableRepositoryReads': evidencePart,
   'evidence.listWorkLinks': evidencePart,
-  'evidence.getRequestAnswers': evidencePart,
-  'evidence.getQuestionAnswers': evidencePart,
+  'evidence.getRequestAnswers': evidence,
+  'evidence.getQuestionAnswers': evidence,
   'evidence.reviewWorkSample': evidencePart,
   'evidence.recordCredential': evidencePart,
 };
@@ -184,6 +186,6 @@ describe('person reads and a recruiter in a group (AIV-P2-219)', () => {
   it('nothing new is left pending', () => {
     const pending = Object.entries(PERSON_READS).flatMap(([read, scope]) => ('pending' in scope ? [read] : []));
     expect(pending.every((read) => read.startsWith('evidence.'))).toBe(true);
-    expect(pending.length).toBeLessThanOrEqual(32);
+    expect(pending.length).toBeLessThanOrEqual(19);
   });
 });

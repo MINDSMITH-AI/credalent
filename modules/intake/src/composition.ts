@@ -50,6 +50,7 @@ import {
   practicalFactsStore,
   applicationsInPlay,
   applicationsOfPeopleOn,
+  filesOnJobs,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
   sheetStore,
@@ -614,6 +615,13 @@ export const createSheetImportHandler = (config: {
     handle: (tx, payload, envelope) => advanceSheetImport(ports, tx, envelope.workspaceId, payload.sheetImportId),
   };
 };
+
+/**
+ * The ids of the files that arrived with an application to any of `jobIds` (a CV before evidence holds it, an attachment
+ * that is not a CV), as the system reads them: the files module's reach for a recruiter in a group (ADR-029 point 11),
+ * wired by the app with the jobs that recruiter sees (`workspaces.jobsInReach`). Not authorised itself.
+ */
+export { filesOnJobs as readFilesOnJobsAsSystem };
 
 /**
  * The people a recruiter in a group reaches, for the candidates module (ADR-029 point 11): everyone with an

@@ -42,9 +42,8 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   ): Promise<MergeSide> => {
     titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
     const files = applications.flatMap((a) => a.files);
-    // With no storage account there is no file to name; the preview then lists the file without its name. Nor for a
-    // recruiter in a group: file names are read with no job named (as `cvsOf` below).
-    const store = files.length && !ctx.reach ? getFiles()?.files : undefined;
+    // With no storage account there is no file to name; the preview then lists the file without its name.
+    const store = files.length ? getFiles()?.files : undefined;
     const names = store
       ? await store.fileNames(ctx, [...new Set(files.map((f) => f.fileId))])
       : new Map<string, string>();
@@ -122,9 +121,9 @@ export async function cvsOf(
   const held = new Set(applicants.filter((a) => a.held).map((a) => a.personId));
   const unnamed = new Set(applicants.filter((a) => a.displayName === UNNAMED_APPLICANT).map((a) => a.personId));
   const fileIds = statuses.flatMap((s) => (unnamed.has(s.candidateId) && s.cv?.fileId ? [s.cv.fileId] : []));
-  // `file.upload`: admins and recruiters only; with no storage account there is no file to name. Not for a recruiter
-  // in a group yet either: file names are read with no job named (AIV-P2-219).
-  const files = mayRetry && !ctx.reach && fileIds.length ? getFiles()?.files : undefined;
+  // `file.upload`: admins and recruiters only; with no storage account there is no file to name. A recruiter in a
+  // group is named only the files of people on the jobs they see: the files module narrows them (AIV-P2-219).
+  const files = mayRetry && fileIds.length ? getFiles()?.files : undefined;
   const fileNames = files ? await files.fileNames(ctx, fileIds) : new Map<string, string>();
   const found = new Map(
     statuses.map((status) => {
@@ -198,8 +197,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       };
       // AIV-P2-159 for those not assessed yet: which must-haves each held CV mentions (no model call).
       const held = applicants.filter((a) => a.held && !offJob(a.stage)).map((a) => a.personId);
-      // As the duplicates above: CV mentions are read with no job named, so not for a recruiter in a group yet.
-      const terms = mayAct(ctx) && !ctx.reach && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
+      const terms = mayAct(ctx) && held.length ? await getJobs().listMustHaveTerms(ctx, [jobId]) : null;
       const found = terms?.get(jobId)
         ? await getEvidence().listCvMentionsForJobs(
             ctx,

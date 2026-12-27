@@ -253,7 +253,7 @@ describe('discardCvs', () => {
     fake.getJob.mockResolvedValue({ id: JOB });
     await discard();
     expect(fake.authorize).toHaveBeenCalledWith(ctx, 'candidate.create', undefined);
-    expect(fake.discardUploads).toHaveBeenCalledWith(ctx, [F1], expect.any(Function));
+    expect(fake.discardUploads).toHaveBeenCalledWith(ctx, [F1], expect.any(Function), JOB);
   });
 
   // SAFETY: mutation check: removed the getJob refusal from the discard action -> this test failed
@@ -314,6 +314,8 @@ describe('for a recruiter in a group', () => {
     await discardCvs({ jobId: JOB, fileIds: [F1] });
     expect(fake.authorize).toHaveBeenLastCalledWith(ctx, 'candidate.create', named);
     expect(fake.attachedFiles).toHaveBeenCalledWith(ctx, [F1], JOB);
+    // Her own uploads are read and discarded with the job, as the files module asks of her.
+    expect(fake.findCleanUpload).toHaveBeenCalledWith(ctx, F1, JOB);
   });
 
   it("a job she cannot see reads as 'jobNotFound', and nothing is filed", async () => {
