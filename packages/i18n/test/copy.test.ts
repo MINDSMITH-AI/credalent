@@ -25,6 +25,12 @@ const MEMBER_ROLE_KEYS = new Set([
   'ops.team.columns.role',
   'ops.team.rolesPage.title',
   'ops.team.rolesPage.noCandidates',
+  // A person's page: the heading of their role choices (AIV-P2-203, A-TeamPerson.dc.html).
+  'ops.team.person.role',
+  // "Your role changed" to someone on the operator team (AIV-P2-203).
+  'emails.operatorRoleChanged.subject',
+  'emails.operatorRoleChanged.heading',
+  'emails.operatorRoleChanged.body',
   'emails.memberInvitation.preheader',
   'members.table.role',
   // AIV-P5-083: a member’s role, in support’s read of the setup.

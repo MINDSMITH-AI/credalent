@@ -113,6 +113,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped setDefaultPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-default/services/d.ts missing)
   // SAFETY: mutation check: dropped editDraftPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-edit/services/e.ts missing)
   // SAFETY: mutation check: dropped listRequests|openCounts|todayFigures|workspaceFacts from OPERATOR_ONLY_CALL -> this test failed (support-a to support-d missing)
+  // SAFETY: mutation check: dropped setPaused|takeBackInvitation, then handOver|heldBy, from OPERATOR_ONLY_CALL -> this test failed (team-a, then team-b missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
@@ -138,7 +139,21 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/support-b/services/b.ts',
       'apps/web/src/features/support-c/services/c.ts',
       'apps/web/src/features/support-d/services/d.ts',
+      'apps/web/src/features/team-a/services/a.ts',
+      'apps/web/src/features/team-b/services/b.ts',
     ]);
+  });
+
+  // AIV-P2-202, AIV-P2-203: the operator team's contracts are built by an app in server/operatorTeam.ts and
+  // server/operator.ts only; their unchecked writes and the console's team changes reach nothing else.
+  // SAFETY: mutation check: removed the operator-team-built-in-server check -> this test failed
+  // SAFETY: mutation check: allowed every server file (TEAM_BUILDER_FILES matched any) -> this test failed (teamElsewhere.ts missing)
+  it('createOperatorTeam or createTeamConsole outside server/operatorTeam.ts and server/operator.ts is reported', () => {
+    expect(
+      findViolations(fixture('operator-writes'))
+        .filter((v) => v.rule === 'operator-team-built-in-server')
+        .map((v) => v.file),
+    ).toEqual(['apps/web/src/server/teamElsewhere.ts']);
   });
 
   // AIV-P3-008: the candidate site's recruiter-role context is used by candidate-site code only.

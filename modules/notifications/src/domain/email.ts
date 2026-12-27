@@ -71,6 +71,8 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'question-answered',
   'plus-payment-failed',
   'support-access-request',
+  'operator-invitation',
+  'operator-role-changed',
 ]);
 
 /**
@@ -479,6 +481,29 @@ export const supportAccessRequestData = z.strictObject({
 });
 export type SupportAccessRequestData = z.infer<typeof supportAccessRequestData>;
 
+// The operator team's roles, as @credalent/ops names them (ADR-029 point 6); a fixed word, never a person.
+const operatorRole = z.enum(['owner', 'admin', 'sales', 'marketing', 'support', 'quality', 'view_only']);
+
+/**
+ * An invitation to Credalent's own operator team (AIV-P2-202), to an employee's work email: never a candidate or a
+ * customer. `lastDay` is the last UTC day of access, as a time inside that day; `link` carries the single-use token.
+ */
+export const operatorInvitationData = z.strictObject({
+  role: operatorRole,
+  lastDay: z.date().nullable(),
+  expiresAt: z.date(),
+  link: z.url({ protocol: /^https?$/ }),
+});
+export type OperatorInvitationData = z.infer<typeof operatorInvitationData>;
+
+/** "Your role changed" to someone on the operator team (AIV-P2-203), with the console's address. */
+export const operatorRoleChangedData = z.strictObject({
+  from: operatorRole,
+  to: operatorRole,
+  link: z.url({ protocol: /^https?$/ }),
+});
+export type OperatorRoleChangedData = z.infer<typeof operatorRoleChangedData>;
+
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
   'application-received': applicationReceivedData,
@@ -513,6 +538,8 @@ export const TEMPLATES = {
   'question-answered': questionAnsweredData,
   'plus-payment-failed': plusPaymentFailedData,
   'support-access-request': supportAccessRequestData,
+  'operator-invitation': operatorInvitationData,
+  'operator-role-changed': operatorRoleChangedData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

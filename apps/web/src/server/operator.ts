@@ -67,12 +67,19 @@ import {
   ApprovalError,
   gulfDay,
   needsSecondPerson,
+  OperatorError,
   operatorMay,
   type OperatorAction as OperatorPermission,
+  type OperatorInvitation,
   type OperatorRole,
+  resendNeedsAsking,
+  teamRule,
   type SaveMonthInput,
   type SetDecisionInput,
+  type TeamConsoleContract,
+  type TeamOptions,
 } from '@credalent/ops';
+import { createTeamConsole } from '@credalent/ops/composition';
 import {
   createCatalogueEditor,
   createCatalogueUsage,
@@ -129,6 +136,7 @@ import {
 } from '@credalent/notifications';
 import {
   createMessageConsole,
+  queueOperatorEmail,
   storeNotification,
   supportDeliveriesAsSystem,
   type BroadcastReads,
@@ -154,7 +162,9 @@ import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
-import type { TeamRow } from '@/features/ops/domain/team.ts';
+import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
+import type { InvitedPerson, InviteInput } from '@/features/ops/domain/teamInvite.ts';
+import { personMay, type TeamPersonFacts } from '@/features/ops/domain/teamPerson.ts';
 import { statusChangeAction } from '@/features/ops/domain/workspaces.ts';
 import { getIdentity, getSessionUserId, sessionProof } from './auth';
 import { withWorkspace } from '@credalent/db/with-workspace';
@@ -398,6 +408,13 @@ const CHANGES = {
   entryState: (by: Asker, input: EntryStateInput, agreed?: Agreed) => live().setEntryState(by.userId, input, agreed),
   import: (by: Asker, input: { version: number; reason: string; file: CatalogueFile }, agreed?: Agreed) =>
     live().importCatalogue(by.userId, { ...input, revision: 0 }, agreed),
+  // The operator team (AIV-P2-202, AIV-P2-203). The team module checks its own rules for the person who acts, whoever
+  // calls: making or removing an Owner without the agreement is refused there too.
+  teamInvite: (by: Asker, input: InviteInput, agreed?: Agreed) => inviteAs(by, input, { ...(agreed && { agreed }) }),
+  teamRole: (by: Asker, input: { operatorId: string; role: OperatorRole }, agreed?: Agreed) =>
+    changeRoleAs(by, input, { ...(agreed && { agreed }) }),
+  teamRemove: (by: Asker, input: { operatorId: string; toUserId: string | null }, agreed?: Agreed) =>
+    teamConsole().remove({ actorId: by.userId, ...input }, { ...(agreed && { agreed }) }),
 };
 type Kind = keyof typeof CHANGES;
 type InputOf<K extends Kind> = Parameters<(typeof CHANGES)[K]>[1];
@@ -431,6 +448,20 @@ const wouldChange = (kind: Kind, operatorId: string, input: unknown): Promise<re
     : null;
 type ResultOf<K extends Kind> = Awaited<ReturnType<(typeof CHANGES)[K]>>;
 
+/**
+ * A team change run and rolled back (`check`), before a second person is asked: one its rules refuse (an address
+ * already on the team, fewer than two Owners left, open work with nobody to take it) is refused to the form and never
+ * waits. Nothing is written, sent or audited.
+ */
+const TEAM_CHECKS: {
+  [K in 'teamInvite' | 'teamRole' | 'teamRemove']: (by: Asker, input: InputOf<K>) => Promise<unknown>;
+} = {
+  teamInvite: (by, input) => teamConsole().invite({ actorId: by.userId, ...input }, { check: true }),
+  teamRole: (by, input) => teamConsole().changeRole({ actorId: by.userId, ...input }, { check: true }),
+  teamRemove: (by, input) => teamConsole().remove({ actorId: by.userId, ...input }, { check: true }),
+};
+const isTeamKind = (kind: Kind): kind is keyof typeof TEAM_CHECKS => kind in TEAM_CHECKS;
+
 /** The change was not applied: it waits for a second person to agree (AIV-P2-200). */
 export type Waiting = 'waiting';
 
@@ -452,8 +483,9 @@ async function guarded<K extends Kind>(
 ): Promise<ResultOf<K> | Waiting> {
   const operator = await platformOperator(action);
   if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
-  // Only a save that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
-  await wouldChange(kind, operator.userId, input);
+  // Only a change that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
+  if (isTeamKind(kind)) await (TEAM_CHECKS[kind] as (by: Asker, input: unknown) => Promise<unknown>)(operator, input);
+  else await wouldChange(kind, operator.userId, input);
   await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
   return 'waiting';
 }
@@ -536,12 +568,14 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
     const waiting = (await getApprovals().waiting()).filter((r) => operatorMay(role, r.action));
     return Promise.all(
       waiting.map(async ({ id, input, askedBy, askedAt, expiresAt }) => {
-        const { workspaceId, ...summary } = requestSummary(storedChange(input));
+        const { workspaceId, operatorId, ...summary } = requestSummary(storedChange(input));
         return {
           id,
           ...summary,
           // A workspace is named by its platform name, read now; a master data entry by the name in the request.
           ...(workspaceId && { subject: (await opsReads().workspaces.getSummary(workspaceId))?.name ?? null }),
+          // A person on the team by their name, or their work email while they have none; only an Owner reads these.
+          ...(operatorId && { subject: await personName(operatorId) }),
           askedByName: await nameOf(askedBy),
           askedAt,
           expiresAt,
@@ -962,16 +996,19 @@ export async function operatorName(userId: string): Promise<string | null> {
  * proven and when they were last active, with their display name from identity. Employees' names and emails, never a
  * candidate's or a customer's: for the roles that manage the team only. Checks the policy itself too.
  */
-export async function teamList(): Promise<{ rows: TeamRow[]; now: Date }> {
-  const { userId } = await platformOperator('team.manage');
-  const members = await getOperatorTeam().list();
+export async function teamList(): Promise<{ rows: TeamRow[]; now: Date; emails: boolean }> {
+  const { userId, role: mine } = await platformOperator('team.manage');
+  const [members, invitations] = await Promise.all([getOperatorTeam().list(), teamConsole().invitations()]);
   const ids = members.flatMap((member) => (member.userId ? [member.userId] : []));
-  const [names, active] = await Promise.all([
+  const [names, active, inviters] = await Promise.all([
     Promise.all(ids.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const)),
     getIdentity().lastActive(ids),
+    Promise.all([...new Set(invitations.map((i) => i.invitedBy))].map(async (id) => [id, await nameOf(id)] as const)),
   ]);
   const nameOfUser = new Map(names);
-  const rows = members.map(({ id, email, role, paused, mfaAt, userId: member }) => ({
+  const invitedBy = new Map(inviters);
+  const now = clock();
+  const rows: TeamRow[] = members.map(({ id, email, role, paused, mfaAt, userId: member, configured }) => ({
     key: id,
     name: (member ? nameOfUser.get(member) : null) ?? null,
     email,
@@ -980,9 +1017,243 @@ export async function teamList(): Promise<{ rows: TeamRow[]; now: Date }> {
     mfaAt,
     lastActiveAt: (member ? active.get(member) : null) ?? null,
     you: member === userId,
+    // A configured Owner who has not signed in has no row yet: their key is their email, which no address may carry.
+    openId: configured && member === null ? null : id,
   }));
+  // The invitations not accepted yet (AIV-P2-202), after the team: who sent each, when, and whether its link ran out.
+  for (const { id, email, role, invitedBy: by, createdAt, lastDay, usable } of invitations)
+    rows.push({
+      key: id,
+      name: null,
+      email,
+      role,
+      paused: false,
+      mfaAt: null,
+      lastActiveAt: null,
+      you: false,
+      openId: null,
+      invited: { by: invitedBy.get(by) ?? null, at: createdAt, ...invitationMay(mine, role, usable, lastDay) },
+    });
   // The server's time, so "today" reads the same on the server and in the browser.
-  return { rows, now: clock() };
+  return { rows, now, emails: getNotifications() !== null };
+}
+
+let teamAdmin: TeamConsoleContract | undefined;
+/**
+ * What the console does to the operator team (AIV-P2-202, AIV-P2-203), with a removed person's open support requests
+ * handed over in the removal's transaction. The module checks the team rules for the person who acts; every function
+ * below checks the policy first.
+ */
+const teamConsole = (): TeamConsoleContract =>
+  (teamAdmin ??= createTeamConsole(getDb(), getAudit(), {
+    configuredOwners: () => env().platformOperators,
+    now: clock,
+    handOver: (tx, input) => supportConsole().handOver(tx, input),
+  }));
+
+/**
+ * What the caller may do to a pending invitation, by the team rules the module applies again: an Admin is offered
+ * nothing on an Owner invitation, and nobody "Send again" on an Owner invitation whose link no longer works, nor on one
+ * whose last day has passed (it is invited again with a new day). `usable`: the link works now (in its 7 days, its
+ * inviter still able to invite, its last day ahead); the list says "link ended" otherwise.
+ */
+function invitationMay(mine: OperatorRole, role: OperatorRole, usable: boolean, lastDay: string | null) {
+  const may = (action: 'resend' | 'take_back') =>
+    !('refused' in teamRule({ userId: '', role: mine }, action, { userId: null, role, configured: false }));
+  const dayPassed = lastDay !== null && lastDay < clock().toISOString().slice(0, 10);
+  return {
+    expired: !usable,
+    may: { sendAgain: may('resend') && !resendNeedsAsking(role, usable) && !dayPassed, takeBack: may('take_back') },
+  };
+}
+
+/** The operator an email of the team is from: named in it, and its replies go to their work email. */
+const teamSender = (by: Asker) => ({
+  name: by.name,
+  shortName: by.name.split(' ')[0] ?? by.name,
+  email: by.email,
+  workspace: 'Credalent',
+});
+
+/** The accept page's address for a link: the token in the query string only, which telemetry strips. */
+const inviteLink = (origin: string, token: string) => `${origin}/invite/team?${new URLSearchParams({ token })}`;
+
+/** The invitation email, queued in the invitation's own transaction; undefined where sending is off. */
+function invitationEmail(by: Asker) {
+  const outbound = getNotifications();
+  if (!outbound) return undefined;
+  return (tx: Tx, invitation: OperatorInvitation, token: string) =>
+    queueOperatorEmail(outbound.notifications, tx, {
+      template: 'operator-invitation',
+      to: invitation.email,
+      causedBy: invitation.id,
+      sender: teamSender(by),
+      data: {
+        role: invitation.role,
+        // A time inside the last UTC day, so the email names that day in any reader's zone east of it.
+        lastDay: invitation.lastDay ? new Date(`${invitation.lastDay}T12:00:00.000Z`) : null,
+        expiresAt: invitation.expiresAt,
+        link: inviteLink(outbound.origin, token),
+      },
+    });
+}
+
+/** Where sending is off, a new link is given once to copy (as workspace invitations are); it is never stored or logged. */
+const copyLink = (token: string | null) =>
+  token !== null && getNotifications() === null ? inviteLink(env().AUTH_URL ?? '', token) : null;
+
+async function inviteAs(by: Asker, input: InviteInput, options: TeamOptions): Promise<InvitedPerson[]> {
+  const withLink = invitationEmail(by);
+  const invited = await teamConsole().invite(
+    { actorId: by.userId, ...input },
+    { ...options, ...(withLink && { withLink }) },
+  );
+  return invited.map(({ invitation, token }) => ({
+    email: invitation.email,
+    link: copyLink(token),
+    sent: token !== null,
+  }));
+}
+
+async function changeRoleAs(by: Asker, input: { operatorId: string; role: OperatorRole }, options: TeamOptions) {
+  const outbound = getNotifications();
+  await teamConsole().changeRole(
+    { actorId: by.userId, ...input },
+    {
+      ...options,
+      // "Your role changed", queued with the change; where sending is off the person is simply not emailed.
+      ...(outbound && {
+        told: (tx, person) =>
+          queueOperatorEmail(outbound.notifications, tx, {
+            template: 'operator-role-changed',
+            to: person.email,
+            causedBy: person.id,
+            sender: teamSender(by),
+            data: { from: person.role, to: input.role, link: `${outbound.origin}/ops` },
+          }),
+      }),
+    },
+  );
+}
+
+/** A person on the team by their row's id: the name they gave, else their work email; null when they are gone. */
+async function personName(operatorId: string): Promise<string | null> {
+  const person = await teamConsole().person(operatorId);
+  return person && ((person.userId ? await nameOf(person.userId) : null) ?? person.email);
+}
+
+/**
+ * "Add people" (AIV-P2-202): one invitation per address, each with a single-use link valid 7 days, emailed in the same
+ * transaction, or given back once to copy where sending is off. An Owner invitation is only asked for (`'waiting'`):
+ * nothing is sent until a second Owner agrees. 403 for a role that may not invite, and for an Admin inviting an Owner.
+ * Throws `OperatorError` (`already_on_team`, `owner_no_last_day`). Input is validated by the caller.
+ */
+export const inviteOperators = (input: InviteInput) =>
+  guarded(input.role === 'owner' ? 'team.owner' : 'team.manage', 'teamInvite', input);
+
+/** "Send again": a new link for a waiting invitation, the old one ends; emailed, or given once to copy. */
+export async function resendOperatorInvitation(invitationId: string): Promise<InvitationResult> {
+  const operator = await platformOperator('team.manage');
+  const { token } = await teamConsole().resendInvitation(
+    { actorId: operator.userId, invitationId },
+    invitationEmail(operator),
+  );
+  return { ok: true, link: copyLink(token) };
+}
+
+/** "Take back": the invitation's link stops working at once. */
+export async function takeBackOperatorInvitation(invitationId: string): Promise<void> {
+  const { userId } = await platformOperator('team.manage');
+  await teamConsole().takeBackInvitation({ actorId: userId, invitationId });
+}
+
+/**
+ * One person in the team for /ops/team/[operatorId] (AIV-P2-203): who they are, what the caller may do to them by the
+ * team rules, the open support requests they hold with who could take them, and their last entries in the platform
+ * audit log (what and when only). Null when nobody on the team has this id. Employees' data: for the roles that manage
+ * the team only. Checks the policy itself too.
+ */
+export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | null> {
+  const actor = await platformOperator('team.manage');
+  const person = await teamConsole().person(operatorId);
+  if (!person) return null;
+  const { id, email, role, paused, lastDay, configured, userId, joinedAt } = person;
+  const [name, held, team, lately] = await Promise.all([
+    userId ? nameOf(userId) : null,
+    userId ? supportConsole().heldBy(userId) : [],
+    platformTeam(),
+    userId ? getAudit().listPlatformEntries({ actorId: userId, pageSize: 5 }) : { entries: [] },
+  ]);
+  return {
+    id,
+    name: name === email ? null : name,
+    email,
+    role,
+    paused,
+    lastDay,
+    configured,
+    you: userId === actor.userId,
+    joinedAt,
+    signedIn: userId !== null,
+    may: personMay({ userId: actor.userId, role: actor.role }, { userId, role, configured, paused, lastDay }),
+    held: held.map((request) => request.number),
+    receivers: team
+      .filter((member) => member.id !== userId)
+      .map(({ id: receiver, name: named }) => ({ id: receiver, name: named })),
+    lately: lately.entries.map((entry) => ({ id: entry.id, action: entry.action, at: entry.occurredAt })),
+    userId,
+    now: clock(),
+    emails: getNotifications() !== null,
+  };
+}
+
+/** The role a person holds now, to pick the action a change to them needs; 404-like refusal when they are gone. */
+async function ownerInvolved(operatorId: string, role?: OperatorRole): Promise<boolean> {
+  const person = await teamConsole().person(operatorId);
+  if (!person) throw new OperatorError('not_found');
+  return person.role === 'owner' || role === 'owner';
+}
+
+/**
+ * "Save the change" on a person's role (AIV-P2-203), with "your role changed" emailed in the same transaction where
+ * sending is on. Making or unmaking an Owner needs `team.owner`, so it is only asked for (`'waiting'`) until a second
+ * Owner agrees. 403 for a role that may not, for an Admin acting on an Owner, for one's own role and for an Owner named
+ * in configuration. Throws `OperatorError` (`not_found`, `unchanged`, `two_owners`).
+ */
+export async function changeOperatorRole(operatorId: string, role: OperatorRole) {
+  await platformOperator('team.manage');
+  const action = (await ownerInvolved(operatorId, role)) ? 'team.owner' : 'team.manage';
+  return guarded(action, 'teamRole', { operatorId, role });
+}
+
+/** "Pause access" and "Resume access": a paused person's next request is refused; resuming gives the same role back. */
+export async function pauseOperator(operatorId: string, paused: boolean): Promise<void> {
+  const { userId } = await platformOperator('team.manage');
+  await teamConsole().setPaused({ actorId: userId, operatorId, paused });
+}
+
+/** "Save the last day": sets or clears the UTC day a person's access ends by itself; an Owner has none. */
+export async function setOperatorLastDay(operatorId: string, lastDay: string | null): Promise<void> {
+  const { userId } = await platformOperator('team.manage');
+  await teamConsole().setLastDay({ actorId: userId, operatorId, lastDay });
+}
+
+/** "Sign out everywhere": every session of the person, in any browser, is refused from its next request (#1199). */
+export async function signOutOperator(operatorId: string): Promise<boolean> {
+  const { userId } = await platformOperator('team.manage');
+  return teamConsole().signOut({ actorId: userId, operatorId }, (id) => getIdentity().revokeSessions(id));
+}
+
+/**
+ * "Remove from team" and "Hand over and remove" (AIV-P2-203): the person's open support requests go to `toUserId` and
+ * their access ends, in one transaction; with open work and nobody chosen, or a receiver who can no longer take it,
+ * nothing changes. Removing an Owner is only asked for (`'waiting'`) until a second Owner agrees. 403 as
+ * `changeOperatorRole`. Throws `OperatorError` (`not_found`, `two_owners`, `hand_over_first`, `receiver_gone`).
+ */
+export async function removeOperator(operatorId: string, toUserId: string | null) {
+  await platformOperator('team.manage');
+  const action = (await ownerInvolved(operatorId)) ? 'team.owner' : 'team.manage';
+  return guarded(action, 'teamRemove', { operatorId, toUserId });
 }
 
 /** Whether new sign-ups wait for approval, for the approvals page. Checks the policy itself too. */

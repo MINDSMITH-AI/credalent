@@ -41,6 +41,11 @@ export type ConsolePorts = {
   /** `work` in the owner's own scoped transaction: `withWorkspace`, or `withCandidateAccount`. */
   inOwner<T>(owner: Owner, work: (store: Store, tx: Tx) => Promise<T>): Promise<T>;
   index: Index;
+  /**
+   * The index and each owner's requests on a transaction the caller holds (AIV-P2-203), so a hand-over commits with
+   * the removal that caused it: `scoped` moves that transaction into the owner's scope, `unscoped` out of every scope.
+   */
+  onTx(tx: Tx): { index: Pick<Index, 'heldBy'>; scoped(owner: Owner): Promise<Store>; unscoped(): Promise<void> };
   /** `work` in one transaction with no workspace set: the saved answers. */
   answers<T>(work: (store: AnswerStore, tx: Tx) => Promise<T>): Promise<T>;
   /** `work` in one transaction with no workspace set: the known problems. */
@@ -210,6 +215,44 @@ export function consoleUseCases(p: ConsolePorts) {
 
     /** Open requests each operator holds, by user id; an operator with none has no key. */
     openCounts: () => p.index.openByAssignee(),
+
+    /** The open requests an operator holds, oldest first, by number ("CR-2041"): what is handed over when they leave. */
+    async heldBy(userId: string): Promise<{ requestId: string; number: string }[]> {
+      const held: { requestId: string; number: string }[] = [];
+      // One after another, as `rowsOf` reads: each is its own scoped transaction, and a person may hold many.
+      for (const { requestId, owner } of await p.index.heldBy(parse(id, userId))) {
+        const number = await p.inOwner(owner, async (store) => (await store.find(requestId))?.number);
+        if (number) held.push({ requestId, number });
+      }
+      return held;
+    },
+
+    /**
+     * A person leaves the operator team (AIV-P2-203): each open request `fromUserId` holds goes to `toUserId`, whom the
+     * caller has checked may answer support, on the caller's transaction `tx`, so it commits or rolls back with their
+     * removal. Each move is audited `support.request_assigned` in both logs, as `assignRequest` is. Answers how many
+     * open requests they held; with no `toUserId` nothing moves, and the caller refuses the removal when that is not 0.
+     * shortcut: a request the person takes, or is passed, after this reads the index and before the removal commits
+     * stays with them (this module cannot see the team, so `takeRequest` and `assignRequest` cannot wait for it); it
+     * stays in the queue's "All" for anyone to take over. Lock the assignee in those two when removals become routine.
+     */
+    async handOver(tx: Tx, input: { actorId: string; fromUserId: string; toUserId: string | null }): Promise<number> {
+      const { actorId, fromUserId, toUserId } = input;
+      const { index, scoped, unscoped } = p.onTx(tx);
+      const rows = await index.heldBy(parse(id, fromUserId));
+      if (toUserId === null) return rows.length;
+      parse(id, toUserId);
+      for (const { requestId, owner } of rows) {
+        const store = await scoped(owner);
+        // Locked request first, then its index row, as every other writer does: one taken or passed on meanwhile stays.
+        const request = await store.find(requestId, 'lock');
+        if (request?.assigneeUserId !== fromUserId || request.status === 'closed') continue;
+        await store.update(requestId, { assigneeUserId: toUserId });
+        await record(tx, request, actorId, 'support.request_assigned', { assigneeUserId: toUserId });
+      }
+      await unscoped();
+      return rows.length;
+    },
 
     /** The request with its text and notes. Reading what a customer wrote is audited (ADR-012 point 8). */
     async getRequestAsTeam(operatorId: string, requestId: string) {
