@@ -23,12 +23,12 @@ export async function loadJoin(ctx: WorkspaceContext): Promise<JoinFacts> {
   return {
     on: domain !== null,
     domain: domain ?? (own ? companyDomain(own.email) : null),
-    requests: requests.flatMap(({ id, userId, askedAt }) => {
+    requests: requests.flatMap(({ id, userId, askedAt, before }) => {
       const user = people.get(userId);
       // Someone whose account is gone cannot be added.
       if (!user) return [];
       const when = { at: askedAt, day: dayWord(askedAt, now, zone) };
-      return [{ id, name: user.displayName, email: user.email, label: personLabel(user), asked: when }];
+      return [{ id, name: user.displayName, email: user.email, label: personLabel(user), asked: when, before }];
     }),
     jobs: asked ? (await getJobs().listJobs(ctx)).map((j) => ({ value: j.id, label: j.title })) : [],
     clients: agency

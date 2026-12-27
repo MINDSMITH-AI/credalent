@@ -53,6 +53,11 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
   'hey.com',
   'duck.com',
   'mozmail.com',
+  'zoho.com',
+  'windowslive.com',
+  'passport.com',
+  'passmail.net',
+  'simplelogin.com',
   'inbox.com',
   'inbox.lv',
   'zohomail.com',
@@ -107,6 +112,10 @@ const PUBLIC_EMAIL_DOMAINS = new Set([
   'naver.com',
   'hanmail.net',
   'daum.net',
+  'saudi.net.sa',
+  'nesma.net.sa',
+  'awalnet.net.sa',
+  'qualitynet.net',
   'emirates.net.ae',
   'eim.ae',
   'maktoob.com',
@@ -128,6 +137,9 @@ export const isPublicEmailDomain = (domain: string) =>
 /**
  * The company's domain in a verified email, lower-case; null for a public provider. The whole domain, so a subdomain is
  * another one: what a company gives out under it (students, guests) is not known here.
+ * shortcut: "verified" is verified when the account was made; someone who has since lost the mailbox keeps the domain, and
+ * once a company's own provider signs people in (AIV-P1-057) it may only assert its own domains, or it could name
+ * anyone's. Check again here if either shows up.
  */
 export function companyDomain(email: string): string | null {
   const domain = email

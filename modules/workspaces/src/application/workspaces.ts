@@ -159,6 +159,8 @@ export type WorkspaceStore = {
   ): Promise<boolean>;
   /** Adds the user as an active member with `role`, or makes an invited or removed member active with it. */
   activateMember(member: Omit<Member, 'status'>): Promise<void>;
+  /** Whoever adds this person to the workspace takes turns until commit, also before they have a member row. */
+  lockPerson(workspaceId: string, userId: string): Promise<void>;
   updateMemberStatus(workspaceId: string, userId: string, status: MemberStatus): Promise<void>;
   /** The workspace's one hand-over request (AIV-P2-206); null when there is none. */
   readHandOver(workspaceId: string): Promise<HandOver | null>;

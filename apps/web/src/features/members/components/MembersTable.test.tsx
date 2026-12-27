@@ -113,8 +113,8 @@ const shown = () =>
     .getAllByRole('row')
     .slice(1)
     .map((row) => within(row).getAllByRole('cell')[1]?.textContent);
-/** The line above the list: the last of the page's two status lines, the first being JoinCard's. */
-const saidAbove = () => screen.getAllByRole('status').at(-1)?.textContent;
+/** The line above the list: the first of the page's two status lines, the last being JoinCard's. */
+const saidAbove = () => screen.getAllByRole('status')[0]?.textContent;
 const posted = () => manage.member.mock.calls.map(([, form]) => Object.fromEntries(form));
 
 describe('Scenario: The team list', () => {
@@ -137,8 +137,8 @@ describe('Scenario: The team list', () => {
     ]);
     expect(cellsOf('Yara R').slice(1, 4)).toEqual(['Workspace admin', 'All jobs', 'Yesterday 17:05 Gulf time']);
     expect(cellsOf('Olivia Thompson').slice(1, 4)).toEqual(['Recruiter', 'All jobs', '20 December 2026']);
-    // AIV-P1-760: the page is this one list, so only its rows scroll (DataTable `fill`).
-    expect(document.querySelectorAll('[data-fill]')).toHaveLength(1);
+    // DESIGN.md "List pages": a card is under the list (AIV-P2-218), so the page scrolls as a whole, not only the rows.
+    expect(document.querySelectorAll('[data-fill]')).toHaveLength(0);
   });
 
   // One line a cell (AGENTS.md 4): the first title and how many more, never a list.

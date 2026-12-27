@@ -421,6 +421,7 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async deleteHandOver(workspaceId) {
       await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
     },
+    lockPerson: (workspaceId, userId) => lockInTransaction(tx, `workspaces.person:${workspaceId}:${userId}`),
     async updateMemberStatus(workspaceId, userId, status) {
       await tx
         .update(member)

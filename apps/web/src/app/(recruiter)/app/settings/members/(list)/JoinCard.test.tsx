@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { AnswerJoinInput, JoinFacts, JoinResult, JoinRow } from '@/features/members/domain/join.ts';
 import type { Places } from '@/features/members/domain/members.ts';
 import { useJoinController } from '@/features/members/hooks/useJoinController.ts';
-import { JoinCard } from '@/features/members/components/JoinCard.tsx';
+import { JoinCard, JoinWaiting } from '@/features/members/components/JoinCard.tsx';
 
 // AIV-P2-218: "Let colleagues join by themselves" on Team. The server actions are replaced: what they do is
 // tests/integration/src/ask-to-join.test.ts. Synthetic cast only (personas.md).
@@ -35,6 +35,7 @@ const row = (name: string, id = name): JoinRow => ({
   email: `${name.toLowerCase().replaceAll(' ', '.')}@example.com`,
   label: name,
   asked: { at: new Date('2026-12-27T05:05:00Z'), day: 'today' },
+  before: false,
 });
 const facts = (over: Partial<JoinFacts> = {}): JoinFacts => ({
   on: true,
@@ -45,7 +46,13 @@ const facts = (over: Partial<JoinFacts> = {}): JoinFacts => ({
   ...over,
 });
 function Harness({ data, places }: { data: JoinFacts; places: Places | null }) {
-  return <JoinCard view={useJoinController(data, places)} />;
+  const view = useJoinController(data, places);
+  return (
+    <>
+      <JoinWaiting facts={data} />
+      <JoinCard view={view} />
+    </>
+  );
 }
 const page = (data: JoinFacts, places: Places | null = null) => (
   <IntlProvider {...intl}>
@@ -120,6 +127,32 @@ describe('the requests', () => {
     ]);
     expect(screen.queryByText(/Nobody is waiting/)).toBeNull();
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+  });
+
+  // The admin's choice is an informed one: a removed person is said to be one, in words with an icon, before the yes.
+  it('someone removed before is marked in their row and in the preview; anyone else is not', async () => {
+    render(page(facts({ requests: [{ ...row('Karim M', 'r1'), before: true }, row('Hana Saleh', 'r2')] })));
+    const [karim, hana] = screen.getAllByRole('row').slice(1) as [HTMLElement, HTMLElement];
+    expect(within(karim).getByText('Was on the team before').parentElement?.querySelector('svg')).toBeTruthy();
+    expect(within(hana).queryByText('Was on the team before')).toBeNull();
+    await press('Yes, add Karim M');
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Was on the team before They were removed from this workspace. “Yes” lets them back in.',
+    );
+    await userEvent.keyboard('{Escape}');
+    await press('Yes, add Hana Saleh');
+    expect(screen.getByRole('dialog').textContent).not.toContain('Was on the team before');
+  });
+
+  it('a line above the list says how many wait and leads to the card; with nobody waiting there is none', () => {
+    const { rerender } = render(page(facts({ requests: [row('Hana Saleh'), row('Omar Haddad')] })));
+    expect(screen.getByText(/2 people are asking to join\./)).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'Answer below' });
+    expect(document.querySelector(link.getAttribute('href') ?? '')?.textContent).toBe(
+      'Let colleagues join by themselves',
+    );
+    rerender(page(facts()));
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('off: no request is shown', () => {

@@ -72,11 +72,18 @@ export function joinStore(tx: Tx): JoinStore {
         .returning({ userId: joinRequest.userId });
       return row?.userId ?? null;
     },
-    endJoinRequests: (workspaceId, by, at) =>
+    endJoinRequests: (workspaceId, by, at, userId) =>
       tx
         .update(joinRequest)
         .set({ status: 'ended', answeredBy: by, answeredAt: at })
-        .where(and(requestsOf(workspaceId), open))
+        .where(
+          and(
+            requestsOf(workspaceId),
+            open,
+            gt(joinRequest.expiresAt, at),
+            userId ? eq(joinRequest.userId, userId) : undefined,
+          ),
+        )
         .returning({ id: joinRequest.id, userId: joinRequest.userId }),
   };
 }

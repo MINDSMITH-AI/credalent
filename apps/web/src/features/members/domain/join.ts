@@ -13,6 +13,8 @@ export type JoinRow = {
   /** The display name, else a masked email: how buttons and dialogs name them. */
   label: string;
   asked: When;
+  /** They were on the team before and were removed: letting them back in is the admin's informed choice. */
+  before: boolean;
 };
 
 /** The "Let colleagues join by themselves" card. */

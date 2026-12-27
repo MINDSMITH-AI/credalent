@@ -8,7 +8,7 @@ import {
 import { ForbiddenError, type Action } from '../domain/permissions.ts';
 import { onTeam, WorkspaceError, type Role } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
-import { admit, checkedAccess, type JobAccess } from './invitations.ts';
+import { admit, checkedAccess, endJoinRequests, type JobAccess } from './invitations.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 /** Asking to join, over one workspace-scoped transaction (AIV-P2-218). Every method filters by `workspaceId`. */
@@ -29,8 +29,13 @@ export type JoinStore = {
     requestId: string,
     answer: { status: Exclude<JoinRequestStatus, 'open' | 'ended'>; by: string; at: Date },
   ): Promise<string | null>;
-  /** Ends every open request, lapsed ones too; those that ended. */
-  endJoinRequests(workspaceId: string, by: string, at: Date): Promise<{ id: string; userId: string }[]>;
+  /** Ends the requests waiting at `at`, only `userId`'s when given; those that ended. A lapsed one is left as it is. */
+  endJoinRequests(
+    workspaceId: string,
+    by: string,
+    at: Date,
+    userId?: string,
+  ): Promise<{ id: string; userId: string }[]>;
 };
 
 /** The signed-in person asking: `email` is their verified one from the identity module, never input. */
@@ -46,7 +51,9 @@ export type JoinPorts<Tx> = {
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
 };
 
-type RequestAction = 'join_request.asked' | 'join_request.accepted' | 'join_request.declined' | 'join_request.ended';
+type RequestAction = 'join_request.asked' | 'join_request.accepted' | 'join_request.declined';
+/** A request as the owner and admins see it; `before`: this person was on the team and was removed. */
+export type WaitingRequest = JoinRequest & { before: boolean };
 /** A request's audit entry: opaque ids and a role, never an email, a name or the domain. */
 const entryOf = (action: RequestAction, id: string) => ({ action, subject: { type: 'join_request', id } });
 
@@ -54,15 +61,18 @@ const entryOf = (action: RequestAction, id: string) => ({ action, subject: { typ
 export function joinUseCases<Tx>({ storeFor, inWorkspace, openTo, newId, now, authorize }: JoinPorts<Tx>) {
   return {
     /** The owner and admins: the domain asking is on for (null: off), and the requests waiting, oldest first. */
-    async getJoin(ctx: WorkspaceContext<Tx>): Promise<{ domain: string | null; requests: JoinRequest[] }> {
+    async getJoin(ctx: WorkspaceContext<Tx>): Promise<{ domain: string | null; requests: WaitingRequest[] }> {
       await authorize(ctx, 'member.invite');
       const store = storeFor(ctx.tx);
-      const team = new Set((await store.listMembers(ctx.workspaceId)).filter(onTeam).map((m) => m.userId));
+      const members = new Map((await store.listMembers(ctx.workspaceId)).map((m) => [m.userId, m]));
       const requests = await store.listJoinRequests(ctx.workspaceId, now());
       return {
         domain: await store.readJoinDomain(ctx.workspaceId),
-        // Someone who joined through an invitation meanwhile has nothing left to answer.
-        requests: requests.filter((r) => !team.has(r.userId)),
+        // Someone on the team has nothing left to answer.
+        requests: requests.flatMap((request) => {
+          const member = members.get(request.userId);
+          return member && onTeam(member) ? [] : [{ ...request, before: member?.status === 'removed' }];
+        }),
       };
     },
 
@@ -83,15 +93,13 @@ export function joinUseCases<Tx>({ storeFor, inWorkspace, openTo, newId, now, au
       });
     },
 
-    /** The owner and admins. The offer goes and every open request ends, each audited. Off already: nothing changes. */
+    /** The owner and admins. The offer goes and every request waiting ends, each audited. Off already: nothing changes. */
     async turnOffJoin(ctx: WorkspaceContext<Tx>): Promise<void> {
       await authorize(ctx, 'member.invite');
       const store = storeFor(ctx.tx);
       // First: it waits for a request being asked, which the next statement then ends.
       if (!(await store.deleteJoinDomain(ctx.workspaceId))) return;
-      const ended = await store.endJoinRequests(ctx.workspaceId, ctx.userId, now());
-      for (const { id, userId } of ended)
-        await store.audit(ctx.workspaceId, ctx.userId, { ...entryOf('join_request.ended', id), after: { userId } });
+      await endJoinRequests(store, ctx.workspaceId, ctx.userId, now());
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'join.turned_off',
         subject: { type: 'workspace', id: ctx.workspaceId },
@@ -103,24 +111,44 @@ export function joinUseCases<Tx>({ storeFor, inWorkspace, openTo, newId, now, au
      * owner) and its jobs, under the rules of an invitation; audited last. The caller claims the place and checks the
      * jobs are the workspace's. Throws `join_request_invalid` for a request that was answered, ended, lapsed or is
      * another workspace's, `already_member` for someone on the team (a paused person is never brought back), and
-     * `jobs_required`, `jobs_not_allowed` or `client_not_found`.
+     * `jobs_required`, `jobs_not_allowed` or `client_not_found`. `emailOf` reads the person's address from identity,
+     * which this module cannot: their invitations to this workspace are taken back, so they hold one place, not two.
+     * shortcut: at the limit, a person whose own invitation holds the last place is refused until it is taken back;
+     * leave that invitation out of the claim if admins hit it.
      */
     async acceptJoinRequest(
       ctx: WorkspaceContext<Tx>,
       requestId: string,
       { role, ...wanted }: JobAccess & { role: Role },
+      emailOf: (userId: string) => Promise<string | null>,
     ): Promise<void> {
       await authorize(ctx, 'member.invite');
       // SAFETY: nobody is added as the owner (ADR-029 point 10).
       if (role === 'owner') throw new ForbiddenError();
       const store = storeFor(ctx.tx);
       const access = await checkedAccess(store, ctx.workspaceId, role, wanted);
-      const members = await store.lockMembers(ctx.workspaceId);
-      const answer = { status: 'accepted', by: ctx.userId, at: now() } as const;
-      const userId = await store.answerJoinRequest(ctx.workspaceId, requestId, answer);
+      const at = now();
+      const userId = (await store.listJoinRequests(ctx.workspaceId, at)).find((r) => r.id === requestId)?.userId;
       if (!userId) throw new WorkspaceError('join_request_invalid');
-      if (members.some((m) => m.userId === userId && onTeam(m))) throw new WorkspaceError('already_member');
+      // SAFETY: held before the request and the member are read again, as an acceptance holds it: of a yes and an
+      // accepted invitation at the same moment, the second finds the first's member and changes nothing.
+      await store.lockPerson(ctx.workspaceId, userId);
+      const member = await store.findMember(ctx.workspaceId, userId);
+      if (member && onTeam(member)) throw new WorkspaceError('already_member');
+      const answer = { status: 'accepted', by: ctx.userId, at } as const;
+      if (!(await store.answerJoinRequest(ctx.workspaceId, requestId, answer)))
+        throw new WorkspaceError('join_request_invalid');
       const grants = await admit(store, ctx.workspaceId, { userId, role, title: null, ...access }, ctx.userId, newId);
+      const email = (await emailOf(userId))?.trim().toLowerCase();
+      for (const invitation of await store.listInvitations(ctx.workspaceId))
+        if (
+          invitation.email === email &&
+          (await store.closeInvitation(ctx.workspaceId, invitation.id, 'revokedAt', at))
+        )
+          await store.audit(ctx.workspaceId, ctx.userId, {
+            action: 'invitation.revoked',
+            subject: { type: 'invitation', id: invitation.id },
+          });
       await store.audit(ctx.workspaceId, ctx.userId, {
         ...entryOf('join_request.accepted', requestId),
         after: { userId, role, grants },

@@ -207,7 +207,6 @@ export function MembersTable({ view, emails = true, link = null, state }: Member
         />
       )}
       <DataTable
-        fill
         caption={t('table.caption')}
         columns={columns}
         stackBelow={{

@@ -188,6 +188,25 @@ export async function admit(
   return targets.length;
 }
 
+/**
+ * Ends the requests to join that still wait (AIV-P2-218), each audited: all when asking is turned off; only `userId`'s
+ * when they join another way or are removed, so an old request never lets a removed person back in.
+ */
+export async function endJoinRequests(
+  store: WorkspaceStore,
+  workspaceId: string,
+  actorUserId: string,
+  at: Date,
+  userId?: string,
+): Promise<void> {
+  for (const ended of await store.endJoinRequests(workspaceId, actorUserId, at, userId))
+    await store.audit(workspaceId, actorUserId, {
+      action: 'join_request.ended',
+      subject: { type: 'join_request', id: ended.id },
+      after: { userId: ended.userId },
+    });
+}
+
 /** Invitations, membership changes and job access (AIV-P1-003, ADR-009). Every write is audited last. */
 export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   const { storeFor, inWorkspace, newId, now, authorize } = ports;
@@ -501,6 +520,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       const workspaceId = workspaceOf(token);
       if (!workspaceId) return Promise.reject(new WorkspaceError('invitation_invalid'));
       return inWorkspace(workspaceId, async (store, tx) => {
+        // SAFETY: first, as a yes to their request to join holds it: the second of the two finds the first's member.
+        await store.lockPerson(workspaceId, user.userId);
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);
         if (!invitation || invitationState(invitation, now()) !== 'open')
           throw new WorkspaceError('invitation_invalid');
@@ -537,6 +558,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
             invitation,
           );
         }
+        await endJoinRequests(store, workspaceId, user.userId, now(), user.userId);
         await store.audit(workspaceId, user.userId, {
           action: 'invitation.accepted',
           subject: { type: 'invitation', id: invitation.id },
@@ -585,6 +607,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endJoinRequests(store, ctx.workspaceId, ctx.userId, now(), userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.removed',
         subject: { type: 'member', id: userId },

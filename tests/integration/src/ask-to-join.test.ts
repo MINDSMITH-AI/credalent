@@ -166,6 +166,37 @@ const askedOf = async (workspaceId: string, asker: Person) => {
   if (!request) throw new Error('no request stored');
   return request.id;
 };
+/** A yes, with the address read from identity as the web app reads it. */
+const accept = (
+  ctx: WorkspaceContext,
+  requestId: string,
+  access: Parameters<WorkspacesContract['acceptJoinRequest']>[2],
+) =>
+  workspaces.acceptJoinRequest(
+    ctx,
+    requestId,
+    access,
+    async (userId) => (await (who.users as ReturnType<typeof createIdentity>).getUser(userId, ctx))?.email ?? null,
+  );
+const invite = (workspaceId: string, by: Person, email: string, role: AssignableRole = 'recruiter') =>
+  as(by.userId, workspaceId, (ctx) =>
+    workspaces.inviteMember(ctx, {
+      email,
+      role,
+      title: null,
+      jobIds: role === 'interviewer' ? [JOB] : [],
+      clientIds: [],
+    }),
+  );
+/** Until `n` of the app's connections wait for a person's turn. */
+const waiting = async (n: number) =>
+  expect(
+    [
+      ...(await admin.execute(
+        sql`select 1 from pg_stat_activity where usename = 'aivera_app' and wait_event = 'advisory'`,
+      )),
+    ].length,
+  ).toBe(n);
 const RECRUITER = { role: 'recruiter', jobIds: [], clientIds: [] } as const;
 const recruiter = () => ({ ...RECRUITER, jobIds: [], clientIds: [] });
 
@@ -184,11 +215,17 @@ describe('Scenario: Ask and say yes', () => {
     expect(await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).toEqual({
       domain,
       requests: [
-        { id: requestId, userId: hana.userId, askedAt: START, expiresAt: new Date(START.getTime() + 30 * DAY) },
+        {
+          id: requestId,
+          userId: hana.userId,
+          askedAt: START,
+          expiresAt: new Date(START.getTime() + 30 * DAY),
+          before: false,
+        },
       ],
     });
 
-    await as(boss.userId, id, (ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter()));
+    await as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter()));
     expect(await memberOf(id, hana.userId)).toEqual({ role: 'recruiter', status: 'active' });
     // Their next page opens the workspace.
     expect(await workspaces.activeWorkspace(hana.userId)).toBe(id);
@@ -206,9 +243,7 @@ describe('Scenario: Ask and say yes', () => {
     const maya = await person(domain);
     const requestId = await askedOf(id, maya);
     const yes = (jobIds: string[]) =>
-      as(boss.userId, id, (ctx) =>
-        workspaces.acceptJoinRequest(ctx, requestId, { role: 'hiring_owner', jobIds, clientIds: [] }),
-      );
+      as(boss.userId, id, (ctx) => accept(ctx, requestId, { role: 'hiring_owner', jobIds, clientIds: [] }));
     expect(await refusal(yes([]))).toBe('jobs_required');
     expect(await memberOf(id, maya.userId)).toBeNull();
     await yes([JOB, JOB]);
@@ -226,7 +261,15 @@ describe('Scenario: Ask and say yes', () => {
     const left = await person(domain);
     await addMember(id, left.userId, 'admin', 'removed');
     const requestId = await askedOf(id, left);
-    await as(boss.userId, id, (ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter()));
+    await askedOf(id, await person(domain));
+    // SAFETY: mutation check: `before` always false in getJoin -> this test failed (the admin was not told)
+    expect(
+      (await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests.map((r) => r.before).toSorted(),
+    ).toEqual([false, true]);
+    expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests.find((r) => r.before)?.userId).toBe(
+      left.userId,
+    );
+    await as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter()));
     expect(await memberOf(id, left.userId)).toEqual({ role: 'recruiter', status: 'active' });
   });
 });
@@ -255,16 +298,20 @@ describe('Scenario: No, or no answer', () => {
       expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toHaveLength(1);
       who.now = new Date(START.getTime() + 30 * DAY);
       expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toEqual([]);
-      expect(await answer((ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter()))).toBe(
-        'join_request_invalid',
-      );
+      expect(await answer((ctx) => accept(ctx, requestId, recruiter()))).toBe('join_request_invalid');
       expect(await answer((ctx) => workspaces.declineJoinRequest(ctx, requestId))).toBe('join_request_invalid');
       expect(await memberOf(id, omar.userId)).toBeNull();
       expect((await workspaces.joinOffers(omar))[0]?.waiting).toBe(false);
       // The one open row takes the new dates, so the unique index never stops them.
       expect(await askedOf(id, omar)).toBe(requestId);
       expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toEqual([
-        { id: requestId, userId: omar.userId, askedAt: who.now, expiresAt: new Date(START.getTime() + 60 * DAY) },
+        {
+          id: requestId,
+          userId: omar.userId,
+          askedAt: who.now,
+          expiresAt: new Date(START.getTime() + 60 * DAY),
+          before: false,
+        },
       ]);
     } finally {
       who.now = START;
@@ -324,7 +371,7 @@ describe('Scenario Outline: Refused, and nothing is stored', () => {
       (ctx) => workspaces.turnOnJoin(ctx, member.email),
       (ctx) => workspaces.turnOffJoin(ctx),
       (ctx) => workspaces.getJoin(ctx),
-      (ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter()),
+      (ctx) => accept(ctx, requestId, recruiter()),
       (ctx) => workspaces.declineJoinRequest(ctx, requestId),
     ];
     for (const work of tries) expect(await refusal(as(member.userId, id, work))).toBe('403');
@@ -363,11 +410,7 @@ describe('Scenario Outline: Refused, and nothing is stored', () => {
     const requestId = await askedOf(id, hana);
     const owner = { role: 'owner', jobIds: [], clientIds: [] } as const;
     expect(
-      await refusal(
-        as(boss.userId, id, (ctx) =>
-          workspaces.acceptJoinRequest(ctx, requestId, { ...owner, jobIds: [], clientIds: [] }),
-        ),
-      ),
+      await refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, { ...owner, jobIds: [], clientIds: [] }))),
     ).toBe('403');
     expect(await memberOf(id, hana.userId)).toBeNull();
   });
@@ -384,11 +427,7 @@ describe('Scenario Outline: Refused, and nothing is stored', () => {
     expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toEqual([]);
     const asAdmin = { role: 'admin', jobIds: [], clientIds: [] } as const;
     expect(
-      await refusal(
-        as(boss.userId, id, (ctx) =>
-          workspaces.acceptJoinRequest(ctx, requestId, { ...asAdmin, jobIds: [], clientIds: [] }),
-        ),
-      ),
+      await refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, { ...asAdmin, jobIds: [], clientIds: [] }))),
     ).toBe('already_member');
     expect(await memberOf(id, olivia.userId)).toEqual({ role: 'recruiter', status: 'paused' });
     // The refusal rolled the answer back with it.
@@ -398,10 +437,95 @@ describe('Scenario Outline: Refused, and nothing is stored', () => {
   it('a request answered already, or an unknown one', async () => {
     const { id, boss, domain } = await company('Answered');
     const requestId = await askedOf(id, await person(domain));
-    const yes = () => refusal(as(boss.userId, id, (ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter())));
-    expect((await Promise.all([yes(), yes()])).toSorted()).toEqual(['done', 'join_request_invalid']);
+    const yes = () => refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter())));
+    expect((await Promise.all([yes(), yes()])).filter((answer) => answer === 'done')).toHaveLength(1);
+    expect(await yes()).toBe('join_request_invalid');
     expect((await actions(id)).filter((a) => a === 'join_request.accepted')).toHaveLength(1);
   });
+});
+
+describe('A request and another way in', () => {
+  // SAFETY: mutation check: removed endJoinRequests from acceptInvitation and removeMember -> this test failed (the old
+  // request was listed again, and a yes let the removed person back in)
+  it('joining by an invitation ends their request, so it is gone when they are removed later', async () => {
+    const { id, boss, domain } = await company('Joined by invitation');
+    const hana = await person(domain);
+    const requestId = await askedOf(id, hana);
+    const { token } = await invite(id, boss, hana.email);
+    await workspaces.acceptInvitation(hana, token);
+    expect((await requests(id)).map((r) => r.status)).toEqual(['ended']);
+    expect((await actions(id)).slice(-2)).toEqual(['join_request.ended', 'invitation.accepted']);
+    await as(boss.userId, id, (ctx) => workspaces.removeMember(ctx, hana.userId));
+    expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toEqual([]);
+    expect(await refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter())))).toBe(
+      'join_request_invalid',
+    );
+    expect((await memberOf(id, hana.userId))?.status).toBe('removed');
+  });
+
+  // SAFETY: mutation check: removed endJoinRequests from removeMember -> this test failed (the request was still open)
+  it('removing someone ends a request of theirs that is still open, audited before the removal', async () => {
+    const { id, boss, domain } = await company('Removed with a request');
+    const omar = await person(domain);
+    await askedOf(id, omar);
+    // Added without an invitation, as the demo seed adds people.
+    await addMember(id, omar.userId, 'recruiter');
+    await as(boss.userId, id, (ctx) => workspaces.removeMember(ctx, omar.userId));
+    expect((await requests(id)).map((r) => r.status)).toEqual(['ended']);
+    expect((await actions(id)).slice(-2)).toEqual(['join_request.ended', 'member.removed']);
+  });
+
+  // SAFETY: mutation check: skipped the closeInvitation loop in acceptJoinRequest -> this test failed (two places used)
+  it('a yes takes back their own open invitation here, audited, so they hold one place; nobody else’s', async () => {
+    const { id, boss, domain } = await company('Invited and asked');
+    const hana = await person(domain);
+    const requestId = await askedOf(id, hana);
+    const mine = await invite(id, boss, hana.email.toUpperCase());
+    await invite(id, boss, 'someone.else@example.com');
+    await as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter()));
+    // Ayesha, Hana and the other invitation.
+    expect(await as(boss.userId, id, (ctx) => workspaces.seatsUsed(ctx))).toBe(3);
+    const open = await as(boss.userId, id, (ctx) => workspaces.listInvitations(ctx));
+    expect(open.map((i) => i.email)).toEqual(['someone.else@example.com']);
+    expect((await actions(id)).slice(-2)).toEqual(['invitation.revoked', 'join_request.accepted']);
+    expect(await refusal(workspaces.acceptInvitation(hana, mine.token))).toBe('invitation_invalid');
+  });
+
+  // SAFETY: mutation check: removed lockPerson from acceptJoinRequest -> both rows of this test failed (the yes did not
+  // wait, so it and the acceptance both ran on "not a member")
+  it.each<['yes' | 'invitation']>([['yes'], ['invitation']])(
+    'of a yes and an accepted invitation at the same moment, with the %s first in line, one decides the role',
+    async (first) => {
+      const { id, boss, domain } = await company(`Same moment ${first}`);
+      const hana = await person(domain);
+      const requestId = await askedOf(id, hana);
+      const { token } = await invite(id, boss, hana.email, 'interviewer');
+      const yes = () => refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter())));
+      const joining = () => refusal(workspaces.acceptInvitation(hana, token));
+      const order = first === 'yes' ? [yes, joining] : [joining, yes];
+      const results: Promise<unknown>[] = [];
+      // The lock both take is held here until both wait for it, in this order.
+      await app.transaction(async (tx) => {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`workspaces.person:${id}:${hana.userId}`}, 0))`,
+        );
+        for (const [n, run] of order.entries()) {
+          results.push(run());
+          await vi.waitFor(() => waiting(n + 1), { timeout: 10_000, interval: 50 });
+        }
+      });
+      const [won, lost] = await Promise.all(results);
+      expect(won).toBe('done');
+      // The yes takes the invitation back; the acceptance makes them a member before the yes looks again.
+      expect(lost).toBe(first === 'yes' ? 'invitation_invalid' : 'already_member');
+      expect(await memberOf(id, hana.userId)).toEqual({
+        role: first === 'yes' ? 'recruiter' : 'interviewer',
+        status: 'active',
+      });
+      const grants = await as(boss.userId, id, (ctx) => workspaces.listJobGrants(ctx));
+      expect(grants).toHaveLength(first === 'yes' ? 0 : 1);
+    },
+  );
 });
 
 describe('Scenario: Turned off', () => {
@@ -417,7 +541,7 @@ describe('Scenario: Turned off', () => {
     expect(await refusal(workspaces.askToJoin(hana, id))).toBe('join_not_offered');
     expect((await requests(id)).map((r) => r.status)).toEqual(['ended', 'ended']);
     expect((await actions(id)).slice(-3)).toEqual(['join_request.ended', 'join_request.ended', 'join.turned_off']);
-    expect(await refusal(as(boss.userId, id, (ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter())))).toBe(
+    expect(await refusal(as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter())))).toBe(
       'join_request_invalid',
     );
     expect(await memberOf(id, hana.userId)).toBeNull();
@@ -426,6 +550,25 @@ describe('Scenario: Turned off', () => {
     await as(boss.userId, id, (ctx) => workspaces.turnOnJoin(ctx, boss.email));
     await as(boss.userId, id, (ctx) => workspaces.turnOnJoin(ctx, boss.email));
     expect((await actions(id)).slice(-2)).toEqual(['join.turned_off', 'join.turned_on']);
+  });
+
+  it('ends only the requests that still wait: a lapsed one has ended by itself and gets no entry', async () => {
+    const { id, boss, domain } = await company('Turned off with a lapsed one');
+    const [omar, hana] = [await person(domain), await person(domain)];
+    await askedOf(id, omar);
+    try {
+      who.now = new Date(START.getTime() + 30 * DAY);
+      await askedOf(id, hana);
+      expect((await as(boss.userId, id, (ctx) => workspaces.getJoin(ctx))).requests).toHaveLength(1);
+      await as(boss.userId, id, (ctx) => workspaces.turnOffJoin(ctx));
+      expect((await actions(id)).filter((a) => a === 'join_request.ended')).toHaveLength(1);
+      expect((await requests(id)).map((r) => [r.user_id, r.status])).toEqual([
+        [omar.userId, 'open'],
+        [hana.userId, 'ended'],
+      ]);
+    } finally {
+      who.now = START;
+    }
   });
 
   // SAFETY: mutation check: `open` made true in askToJoin (the domain not asked again under the lock) -> this test failed
@@ -462,9 +605,7 @@ describe('Scenario: Another workspace', () => {
     const theirs = (work: (ctx: WorkspaceContext) => Promise<unknown>) =>
       refusal(as(there.boss.userId, there.id, work));
     expect((await as(there.boss.userId, there.id, (ctx) => workspaces.getJoin(ctx))).requests).toEqual([]);
-    expect(await theirs((ctx) => workspaces.acceptJoinRequest(ctx, requestId, recruiter()))).toBe(
-      'join_request_invalid',
-    );
+    expect(await theirs((ctx) => accept(ctx, requestId, recruiter()))).toBe('join_request_invalid');
     expect(await theirs((ctx) => workspaces.declineJoinRequest(ctx, requestId))).toBe('join_request_invalid');
     expect((await requests(here.id)).map((r) => r.status)).toEqual(['open']);
   });
@@ -537,7 +678,7 @@ describe('Scenario: No personal data leaks', () => {
   it('no audit value holds the domain, an email or a name', async () => {
     const { id, boss, domain } = await company('No leak');
     const hana = await person(domain, 'Hana Saleh');
-    await as(boss.userId, id, async (ctx) => workspaces.acceptJoinRequest(ctx, await askedOf(id, hana), recruiter()));
+    await as(boss.userId, id, async (ctx) => accept(ctx, await askedOf(id, hana), recruiter()));
     const omar = await person(domain, 'Omar Haddad');
     const second = await askedOf(id, omar);
     await as(boss.userId, id, (ctx) => workspaces.declineJoinRequest(ctx, second));

@@ -89,7 +89,12 @@ export async function answerJoin(raw: AnswerJoinInput): Promise<JoinResult> {
     await assertOwnJobs(ctx, jobIds);
     const lock = await placeLock(ctx, role);
     if (lock) return { ok: false, ...lock };
-    await getWorkspaces().acceptJoinRequest(ctx, requestId, { role, jobIds, clientIds });
+    await getWorkspaces().acceptJoinRequest(
+      ctx,
+      requestId,
+      { role, jobIds, clientIds },
+      async (userId) => (await getIdentity().getUser(userId, ctx))?.email ?? null,
+    );
     return { ok: true };
   });
 }

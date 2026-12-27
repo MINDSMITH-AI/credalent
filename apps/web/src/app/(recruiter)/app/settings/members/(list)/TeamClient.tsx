@@ -1,6 +1,6 @@
 'use client';
 
-import { JoinCard } from '@/features/members/components/JoinCard.tsx';
+import { JoinCard, JoinWaiting } from '@/features/members/components/JoinCard.tsx';
 import { MembersTable } from '@/features/members/components/MembersTable.tsx';
 import { PlacesLine } from '@/features/members/components/PlacesLine.tsx';
 import type { JoinFacts } from '@/features/members/domain/join.ts';
@@ -19,7 +19,7 @@ type Props = {
   join: JoinFacts;
 };
 
-/** The places line and "Let colleagues join by themselves", then the team list with its filters, pages and changes (AIV-P2-208). */
+/** The places line, the team list with its filters, pages and changes (AIV-P2-208), then "Let colleagues join". */
 export function TeamClient({ rows, emails, places, join }: Props) {
   const view = useMembersController(rows);
   const panel = useCopyLink();
@@ -27,8 +27,9 @@ export function TeamClient({ rows, emails, places, join }: Props) {
   return (
     <>
       {places && <PlacesLine places={places} />}
-      <JoinCard view={joining} />
+      <JoinWaiting facts={join} />
       <MembersTable view={view} emails={emails} link={view.state.link && panel(view.state.link)} />
+      <JoinCard view={joining} />
     </>
   );
 }

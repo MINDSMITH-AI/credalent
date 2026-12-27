@@ -1,17 +1,19 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, DataTable, Note, Pager, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
+import { Button, Card, Chip, DataTable, Note, Pager, PreviewConfirmCard, SuccessBanner } from '@credalent/ui';
+import { History } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
-import type { JoinRow, JoinView } from '../domain/join.ts';
+import type { JoinFacts, JoinRow, JoinView } from '../domain/join.ts';
 import { TEAM_PAGE_SIZE } from '../domain/members.ts';
 import { RoleCards } from './AddPeopleParts.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
 /*
  * "Let colleagues join by themselves", from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-218). Deviations:
- * - Above the list, not under it: the list fills the page and only its rows scroll (DESIGN.md "List pages"), so nothing
- *   sits under it, and a request that waits for an answer is seen first.
+ * - While someone waits, a line above the list says so and leads here: under a full page of people the card is out of
+ *   view. The artboard draws no request.
+ * - Someone who was on the team and was removed is marked in their row and in the "Yes" preview.
  * - No envelope icon before the text: it says nothing the words do not.
  * - "Turned on" is not the button's second face: once on, the text says so and the button is "Turn off", confirmed in the
  *   shared preview card because the requests waiting end with it.
@@ -32,7 +34,12 @@ const cells = [
     id: 'person',
     header: 'person',
     nowrap: true,
-    cell: (row: Row) => <b className="text-text">{row.name ?? row.email}</b>,
+    cell: (row: Row) => (
+      <span className="flex items-center gap-3">
+        <b className="text-text">{row.name ?? row.email}</b>
+        {row.before && <Before />}
+      </span>
+    ),
   },
   { id: 'email', header: 'email', nowrap: true, cell: (row: Row) => row.email },
   { id: 'asked', header: 'asked', nowrap: true, cell: (row: Row) => <AskedCell row={row} /> },
@@ -40,6 +47,29 @@ const cells = [
 ] as const;
 
 const noop = () => {};
+
+function Before() {
+  return (
+    <Chip tone="warn" icon={<History aria-hidden="true" className="size-3.5" />}>
+      {useTranslations('members.join')('before')}
+    </Chip>
+  );
+}
+
+/** Above the team list while someone waits for an answer: how many, and the way to the card under it. */
+export function JoinWaiting({ facts }: { facts: JoinFacts }) {
+  const t = useTranslations('members.join');
+  if (!facts.on || facts.requests.length === 0) return null;
+  return (
+    <Note>
+      {t('someone', { count: facts.requests.length })}{' '}
+      {/* The heading takes focus (tabIndex -1), so the keyboard goes on from there. */}
+      <a href="#join-title" className="font-bold text-action underline">
+        {t('answer')}
+      </a>
+    </Note>
+  );
+}
 
 export function JoinCard({ view }: { view: JoinView }) {
   const t = useTranslations('members.join');
@@ -61,7 +91,7 @@ export function JoinCard({ view }: { view: JoinView }) {
             </h2>
             <p className="text-meta text-text-2">
               {facts.on
-                ? `${t('on', { domain })}${facts.requests.length === 0 ? ` ${t('nobody')}` : ''}`
+                ? t(facts.requests.length === 0 ? 'onNobody' : 'on', { domain })
                 : t(facts.domain ? 'off' : 'publicEmail', { domain })}
             </p>
           </div>
@@ -201,6 +231,11 @@ function AddPreview({ view }: { view: JoinView }) {
       onCancel={noop}
     >
       <div className="flex flex-col gap-4">
+        {adding?.before && (
+          <Note tone="warn" lead={t('before')}>
+            {t('beforeWhy')}
+          </Note>
+        )}
         <RoleCards legend={t('what')} value={view.role} onChange={view.onRole} />
         {view.scoped && (
           // The picker's checkboxes are its own; their ticks are read here on every change.
