@@ -2,7 +2,7 @@
 
 - **Status:** Proposed, 28 Dec 2026. Points 1 to 5 are the owner's decisions of 11 Dec 2026 (#1363). Points 11 and 12 are **pending the tax adviser**: no real customer is invoiced before they are settled.
 - **Tickets:** AIV-P5-036 (#1363, stays open for the adviser), AIV-P5-046 to AIV-P5-051 (#1373 to #1378), AIV-P5-053 (#1380), AIV-P5-069 (#1381); epic #291
-- **Extends:** [ADR-012](ADR-012-operator-console.md) (operator console) and [ADR-023](ADR-023-workspace-plans.md) (plans)
+- **Extends:** [ADR-012](ADR-012-operator-console.md) (operator console) and [ADR-023](ADR-023-plan-features-gate-the-app.md) (plans)
 
 ## Context
 
