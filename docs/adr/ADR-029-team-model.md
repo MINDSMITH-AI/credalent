@@ -125,6 +125,17 @@ Each follows from point 11; the owner can change any of them.
 8. **Who may interview** is one rule (`whoMayInterview`, and `canInterviewAsSystem` where no member is signed in): the owner, an admin, a recruiter unless a group narrows them away from the job or to looking only, and a hiring owner or interviewer granted the job or its client.
 9. **An in-house team whose groups hold jobs cannot become an agency** until the jobs leave their groups: an agency's group holds clients only. Deleting a group, which gives its recruiters every job back when they are in no other, writes one audit entry for each person, client and job it held.
 
+## Settled while building candidates under a group (AIV-P2-219, 27 Dec 2026)
+
+Each follows from point 11; the owner can change any of them.
+
+1. **A person follows their applications.** A recruiter in a group reaches a person only through an application on a job they see. Someone who applied to two groups' jobs is one record, seen by both; each sees their own job's application and nothing of the other: not the job, its stage, scores, notes or messages. A person on no job they see is not found by list, search or exact email.
+2. **Both layers again.** The use cases authorise every person-keyed action through one rule (`personAccess` in the candidates module, fed by intake's read of the people on the caller's jobs), and row-level security narrows the same rows under a setting of its own, `app.person_scope`, set only for a recruiter in a group: `intake.application` to the jobs they see, `candidates.person` to people with such an application, a person's identifiers with the person, a team note with its job. A merged record follows the record it was merged into, one step.
+3. **The new policies narrow only when the setting is set.** Unset, as a worker, a hiring owner and the previous image leave it, they narrow nothing: a policy that failed closed on an unset value would break every worker job in the release that adds it ([ADR-004](ADR-004-database-and-migrations.md) point 3). The tenant policy is untouched. Making them fail closed needs every system path to set a scope first, in a release of its own.
+4. **What the workspace does as itself.** Matching an arrival to its person must see everyone, or a recruiter in a group would double a person known to another group. That match runs with the person scope lifted (`asWholeWorkspace`) and returns only the person's id, so the arrival is filed under the one record and nothing says the person was known. Whether a person is also on a job the recruiter does not see is read the same way, as a yes or no that names no job.
+5. **Touching a person whole.** A merge, an archive or a restore of someone who is also on a job the recruiter does not see is refused with "Ask an admin to do this.", which names no job. Renaming and correcting the email of a person they reach is allowed, on a job they work on, not one they only look at.
+6. **Correcting an email to one already held** still says it is held, also when the holder is a person they cannot see. It tells them an address exists in the workspace and nothing else; the alternative is two people with one address.
+
 ## Consequences
 
 - A new operator role cannot be built from the console; adding one is a code change to the permission map and this table.

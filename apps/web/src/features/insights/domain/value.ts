@@ -52,6 +52,8 @@ export type Metrics =
       status: 'ready';
       northStar: MetricReading;
       passLine: MetricValue;
+      /** The figures count the reader's groups' jobs only (a recruiter in a group): the page says "Your group's jobs". */
+      groupJobsOnly?: boolean;
       supporting: MetricReading[];
       declined: number;
       thin: ThinRow[];

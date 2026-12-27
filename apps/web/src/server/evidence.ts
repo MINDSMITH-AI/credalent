@@ -4,7 +4,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
-import { createCandidateJobResolver } from '@credalent/intake/composition';
+import { createCandidateJobResolver, createPeopleInReach } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { aiOrUnavailable } from './ai';
 import { getDb } from './db';
@@ -29,6 +29,8 @@ export const getEvidence = (): EvidenceContract =>
     },
     // Competency asks name a competency of the job's approved rubric, in its own words (AIV-P1-455, AIV-P1-466).
     getApprovedRubricReads().approvedRubric,
+    // A recruiter in a group reaches a candidate's evidence only through the jobs they see (ADR-029 point 11).
+    createPeopleInReach(getWorkspaces()),
   ));
 
 /**
