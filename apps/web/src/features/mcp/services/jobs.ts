@@ -53,7 +53,7 @@ export const listJobs = mcpTool(
     name: 'list_jobs',
     input: listJobsInput,
     output: listJobsOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit('The job list: titles, stages and counts, no candidate data.'),
   },
 );
@@ -72,7 +72,7 @@ export const getJob = mcpTool(
     name: 'get_job',
     input: getJobInput,
     output: getJobOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit("The job's own fields and its scoring guide, no candidate data."),
     // The stored job and its client, read in the member's scope: an ungranted job reads as none and is refused.
     resource: async (ctx, { jobId }) => {
@@ -95,7 +95,7 @@ export const listJobTypes = mcpTool(
     name: 'list_job_types',
     input: listJobTypesInput,
     output: listJobTypesOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit('Job types: no candidate data.'),
   },
 );

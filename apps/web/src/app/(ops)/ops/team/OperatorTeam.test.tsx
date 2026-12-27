@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { OperatorRoles } from '@/features/ops/components/OperatorRoles.tsx';
-import { OperatorTeam, TeamNotes, TeamTabs } from '@/features/ops/components/OperatorTeam.tsx';
+import { OperatorTeam, TeamTabs } from '@/features/ops/components/OperatorTeam.tsx';
 import { roleHolders, type TeamRow } from '@/features/ops/domain/team.ts';
 import { OperatorTeamClient } from './OperatorTeamClient.tsx';
 
@@ -122,15 +122,11 @@ describe('Scenario: The team list', () => {
       <>
         <TeamTabs current="people" />
         <Team />
-        <TeamNotes />
       </>,
     );
     expect(cellsOf('Tom B')[2]).toBe('SupportPaused');
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('link', { name: 'Roles' }).getAttribute('href')).toBe('/ops/team/roles');
-    expect(screen.getByRole('complementary', { name: 'Rules of this team' }).textContent).toContain(
-      'Always two owners',
-    );
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 

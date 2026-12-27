@@ -33,6 +33,8 @@ export type Subscription = {
   /** The payment page that is open: our id for it, which Stripe carries back, and Stripe's own. Null once it is paid. */
   checkoutId: string | null;
   checkoutSessionId: string | null;
+  /** Their row in the business dashboard's list of who pays; null once Plus ended. */
+  plusMemberId: string | null;
 };
 
 export type Entitlements = { plan: 'free' | 'plus'; plusUntil?: Date; features: PlusFeature[] };

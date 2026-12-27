@@ -32,7 +32,7 @@ export const listWorkspaces = mcpSessionTool(
     name: 'list_workspaces',
     input: listWorkspacesInput,
     output: listWorkspacesOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit("The member's own memberships."),
   },
 );

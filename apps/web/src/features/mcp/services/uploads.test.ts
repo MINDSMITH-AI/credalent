@@ -428,7 +428,9 @@ describe('Scenario: Only ChatGPT is offered the tool', () => {
   it('is described with fileParams, and Claude is pointed to get_cv_upload_link', async () => {
     // The descriptor's `openai/fileParams` as tools/list serves it: apps/web/src/server/mcp.test.ts.
     const t = await getTranslations(defaultLocale, defaultTimeZone);
-    expect(t('mcp.tools.add_cvs_from_chat')).toMatch(/^ChatGPT only: .* In Claude, use get_cv_upload_link instead\.$/);
+    expect(t('mcp.tools.add_cvs_from_chat')).toMatch(
+      /Accepts files attached in ChatGPT\. get_cv_upload_link covers other assistants\./,
+    );
   });
 });
 

@@ -338,6 +338,27 @@ describe('Scenario: Errors say how to fix them', () => {
     expect(within(alert).getByRole('button', { name: 'Reload' })).toBeTruthy();
   });
 
+  // AIV-P1-761 "A failed save is said in the bar and loses nothing": refused (403) and unreachable.
+  it.each([
+    ['refused', () => saveCompetency.mockResolvedValue({ ok: false, error: 'failed' })],
+    ['unreachable', () => saveCompetency.mockRejectedValue(new Error('offline'))],
+  ])('a %s save says so in the bar, keeps what was typed and can be pressed again', async (_, fail) => {
+    fail();
+    editCompetency();
+    const meaning = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'What it means' });
+    await userEvent.type(meaning, ' more');
+    const typed = meaning.value;
+    await userEvent.type(screen.getByLabelText('Reason for this version'), REASON);
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.closest('[data-page-bar]')).toBeTruthy();
+    expect(alert.textContent?.length).toBeGreaterThan(10);
+    expect(meaning.value).toBe(typed);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Reason for this version' }).value).toBe(REASON);
+    expect(push).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save' }).disabled).toBe(false));
+  });
+
   it('a duplicate looks like the existing entry, with a link, and asks for a reason to go on', async () => {
     savePack.mockResolvedValue({ ok: false, error: 'duplicate', field: 'label', duplicateOf: 'Telecom' });
     show(<PackFormClient draft={draft} />);

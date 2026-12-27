@@ -1,8 +1,18 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { ASSIGNABLE_ROLES, type InvitationChannel, type Role } from '@credalent/workspaces';
+import type { Action, AssignableRole, Role } from '@credalent/workspaces';
 import { z } from 'zod';
 
-// Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003).
+// Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003). Only types come from the module
+// packages: a value would pull the module into the page's script.
+
+/** The roles a person is added with or changed to, in the artboard's order. Never the owner (ADR-029 point 10). */
+export const ADD_ROLES = [
+  'admin',
+  'recruiter',
+  'hiring_owner',
+  'interviewer',
+] as const satisfies readonly AssignableRole[];
+export type AddRole = (typeof ADD_ROLES)[number];
 
 /** Roles that work on named jobs only; the form shows the job picker for these. */
 export const JOB_SCOPED: readonly Role[] = ['hiring_owner', 'interviewer'];
@@ -18,23 +28,33 @@ export type MemberRow = {
   /** How the row names the person in labels and dialogs: the display name, else a masked email, never the raw address. */
   label: string;
   role: Role;
-  title: string | null;
   jobIds: string[];
   clientIds: string[];
   /** The job titles and client names the row reaches; empty for admins and recruiters, who see every job. */
   access: string[];
+  /** `expired`: an invitation whose link ended. */
   status: 'active' | 'invited' | 'expired';
-  /** How an invitation's link was sent (AIV-P1-205); null for a member. */
-  channel: InvitationChannel | null;
   /** The signed-in admin's own row. */
   self: boolean;
+  /** When the member was last here (AIV-P2-208); null when never, and for an invitation. */
+  lastActive: When | null;
+  /** An invitation: who sent it (`by` null when that person is gone) and when. Null for a member. */
+  invited: { byYou: boolean; by: string | null; at: When } | null;
 };
+
+/** A time and whether it fell today, yesterday or earlier in the workspace's time zone, said by the server. */
+export type When = { at: Date; day: 'today' | 'yesterday' | 'earlier' };
 
 export type Option = { value: string; label: string };
 
-/** The "Jobs" cell: "All jobs" for admins and recruiters, otherwise the job and client names. */
-export const jobsCell = (row: Pick<MemberRow, 'role' | 'access'>, labels: { all: string; none: string }) =>
-  JOB_SCOPED.includes(row.role) ? row.access.join(', ') || labels.none : labels.all;
+/**
+ * The "Sees" cell (AIV-P2-208): every job for the owner, admins and recruiters; otherwise the first job or client name
+ * and how many more, so the cell stays one line ("QA Automation Engineer +2").
+ */
+export const sees = (row: Pick<MemberRow, 'role' | 'access'>) =>
+  JOB_SCOPED.includes(row.role)
+    ? ({ all: false, first: row.access[0] ?? null, more: Math.max(0, row.access.length - 1) } as const)
+    : ({ all: true } as const);
 
 // shortcut: the English possessive ("Dune Logistics' jobs", "Falcon Pay's jobs"); move it into the message per locale
 // when Arabic ships (AIV-P5-007).
@@ -44,27 +64,11 @@ export const OWNER_NAME_MAX = 120;
 const ids = z.array(z.uuid()).max(200);
 const formIds = (form: FormData, name: string) => form.getAll(name).map(String);
 
-const inviteForm = z.object({
-  email: z.email().max(254),
-  /** The invitee's display name (AIV-P1-381); empty when the inviter left it out. */
-  name: z.string().trim().max(OWNER_NAME_MAX),
-  // Never `owner` (ADR-029 point 10): the module and the database refuse it too.
-  role: z.enum(ASSIGNABLE_ROLES),
-  title: z.string().trim().max(120),
-  jobIds: ids,
-  clientIds: ids,
-});
-export type InviteForm = z.infer<typeof inviteForm>;
-
 /**
  * A link the admin copies and sends themselves (AIV-P1-205), shown once: `path` is `/invite?token=…`, the token
  * opaque; the invitee's email is never in it (AGENTS.md 1.2).
  */
 export type InviteLink = { email: string; expiresAt: string; path: string };
-
-/** The status cell's message key: an open invitation sent by link reads "Link copied, not emailed". */
-export const statusKey = (row: Pick<MemberRow, 'status' | 'channel'>) =>
-  row.status === 'invited' && row.channel === 'link' ? 'linked' : row.status;
 
 export const OWNER_REASON_MAX = 500;
 export const EMAIL_MAX = 254;
@@ -111,45 +115,8 @@ export type InviteOwnerView = {
   onCopyAgain: (invitationId: string) => Promise<void>;
 };
 
-export type InviteError = 'email' | 'jobsRequired' | 'failed';
-/** What the invite form shows after a submit: the error and what was typed, or the address just invited. */
-export type InviteState = (
-  | { error: InviteError | null; feature?: undefined }
-  /** A lock: the plan's members limit (AIV-P5-070); nobody was invited. */
-  | FeatureLock
-) & {
-  /** `path` is set when outbound email is off: the link to copy; null when Credalent emailed it. */
-  invited: { email: string; expiresAt: string; path: string | null } | null;
-  values: { email: string; name: string; title: string };
-};
-export const initialInviteState: InviteState = {
-  error: null,
-  invited: null,
-  values: { email: '', name: '', title: '' },
-};
-
-/**
- * The posted invite form, validated (AGENTS.md 3.7): the input, or the error to show. A job-scoped role with no job
- * or client is refused here and again by the module and the database.
- */
-export function parseInviteForm(form: FormData): { input: InviteForm } | { error: InviteError } {
-  const parsed = inviteForm.safeParse({
-    email: String(form.get('email') ?? '').trim(),
-    name: form.get('name') ?? '',
-    role: form.get('role'),
-    title: form.get('title') ?? '',
-    // The picker's choices only count for the roles that show it.
-    jobIds: JOB_SCOPED.includes(form.get('role') as Role) ? formIds(form, 'jobIds') : [],
-    clientIds: JOB_SCOPED.includes(form.get('role') as Role) ? formIds(form, 'clientIds') : [],
-  });
-  if (!parsed.success) return { error: parsed.error.issues.some((i) => i.path[0] === 'email') ? 'email' : 'failed' };
-  const { role, jobIds, clientIds } = parsed.data;
-  if (JOB_SCOPED.includes(role) && jobIds.length + clientIds.length === 0) return { error: 'jobsRequired' };
-  return { input: parsed.data };
-}
-
 const manageForm = z.discriminatedUnion('intent', [
-  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ASSIGNABLE_ROLES) }),
+  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ADD_ROLES) }),
   z.object({ intent: z.literal('jobs'), userId: z.uuid(), jobIds: ids, clientIds: ids }),
   z.object({ intent: z.literal('remove'), userId: z.uuid() }),
   z.object({ intent: z.literal('revoke'), invitationId: z.uuid() }),
@@ -218,3 +185,107 @@ export const handOverSchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.enum(['end', 'accept', 'undo']) }),
 ]);
 export type HandOverInput = z.infer<typeof handOverSchema>;
+
+// ---- The team list and the roles page (AIV-P2-208, R-Team and R-Roles artboards) ----
+
+export const TEAM_FILTERS = ['all', 'admins', 'recruiters', 'hiring_owners', 'interviewers', 'invited'] as const;
+export type TeamFilter = (typeof TEAM_FILTERS)[number];
+
+const FILTER_ROLES: Record<Exclude<TeamFilter, 'all' | 'invited'>, readonly Role[]> = {
+  admins: ['owner', 'admin'],
+  recruiters: ['recruiter'],
+  hiring_owners: ['hiring_owner'],
+  interviewers: ['interviewer'],
+};
+
+/** The rows a filter shows: an invitation shows under "All" and "Invited" only, as R-Team draws it. */
+export const inTeamFilter = (rows: readonly MemberRow[], filter: TeamFilter): MemberRow[] =>
+  filter === 'all'
+    ? [...rows]
+    : filter === 'invited'
+      ? rows.filter((row) => row.kind === 'invitation')
+      : rows.filter((row) => row.kind === 'member' && FILTER_ROLES[filter].includes(row.role));
+
+export const TEAM_PAGE_SIZE = 10;
+
+/** The team list's view model: the filter with its counts, the page of rows and their changes. */
+export type MembersView = {
+  /** The last posted change's result (role, jobs, remove, "Send again"), its action and whether it is being sent. */
+  state: ManageState;
+  action: (form: FormData) => void;
+  pending: boolean;
+  dialog: MemberDialog | null;
+  onOpenDialog: (dialog: MemberDialog) => void;
+  onCloseDialog: () => void;
+  filter: TeamFilter;
+  counts: Record<TeamFilter, number>;
+  onFilter: (filter: TeamFilter) => void;
+  rows: MemberRow[];
+  total: number;
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+  onSendAgain: (row: MemberRow) => void;
+  /** The invitation "Take back" is being confirmed for. */
+  takingBack: MemberRow | null;
+  onTakeBack: (row: MemberRow | null) => void;
+  /** Rejects when the server refused, so the card says nothing was changed and stays open. */
+  onConfirmTakeBack: () => Promise<boolean>;
+  /** What the last "Send again" or "Take back" did, for the line above the list. */
+  said: { what: 'sentAgain' | 'takenBack'; person: string } | null;
+};
+
+/** The five roles, in the order the roles page draws them. */
+export const TEAM_ROLES = ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] as const satisfies Role[];
+
+/**
+ * The rows of "Side by side" and the action of the permission map each one reads, so the table shows what the server
+ * allows. `action: null` is "See every job": every role that is not job-scoped. `every` names the action that reads
+ * all of a job's candidates: a role with `action` but not `every` sees its own only.
+ */
+export const ROLE_ROWS = [
+  { id: 'createJob', group: 'jobs', action: 'job.create' },
+  { id: 'approveGuide', group: 'jobs', action: 'rubric.approve' },
+  { id: 'everyJob', group: 'jobs', action: null },
+  { id: 'addCvs', group: 'candidates', action: 'candidate.create' },
+  { id: 'seeScores', group: 'candidates', action: 'candidate.view', every: 'evidence.matrix' },
+  { id: 'scorecard', group: 'candidates', action: 'scorecard.submit' },
+  { id: 'decide', group: 'candidates', action: 'decision.record' },
+  { id: 'people', group: 'workspace', action: 'member.invite' },
+  { id: 'branding', group: 'workspace', action: 'workspace.settings' },
+  { id: 'connect', group: 'workspace', action: 'assistant.ask' },
+  { id: 'plan', group: 'workspace', action: 'workspace.plan' },
+  { id: 'handOver', group: 'workspace', action: 'owner.hand_over' },
+] as const satisfies readonly {
+  id: string;
+  group: 'jobs' | 'candidates' | 'workspace';
+  action: Action | null;
+  every?: Action;
+}[];
+
+export type RoleMark = 'yes' | 'own' | 'no';
+export type RoleTableRow = {
+  id: (typeof ROLE_ROWS)[number]['id'];
+  group: (typeof ROLE_ROWS)[number]['group'];
+  marks: Record<Role, RoleMark>;
+};
+
+/** "Side by side", from the permission map and the job-scoped roles the caller passes (the module's own). */
+export const roleTable = (
+  permissions: Record<Action, { roles: readonly Role[] }>,
+  jobScoped: readonly Role[],
+): RoleTableRow[] =>
+  ROLE_ROWS.map((row) => ({
+    id: row.id,
+    group: row.group,
+    marks: Object.fromEntries(
+      TEAM_ROLES.map((role): [Role, RoleMark] => {
+        if (row.action === null) return [role, jobScoped.includes(role) ? 'no' : 'yes'];
+        if (!permissions[row.action].roles.includes(role)) return [role, 'no'];
+        return [role, 'every' in row && !permissions[row.every].roles.includes(role) ? 'own' : 'yes'];
+      }),
+    ) as Record<Role, RoleMark>,
+  }));
+
+/** One role card: how many hold the role, how many are invited (null for a viewer who may not list invitations). */
+export type RoleCard = { role: Role; people: number; invited: number | null; usesPlace: boolean };

@@ -1,7 +1,7 @@
 // Pilot-JobNew artboard (docs/01-design/artboards/Pilot-JobNew.dc.html) and, for the job card beside the competencies,
 // R-JobNew (AIV-P1-507), AIV-P1-670. Deviations:
 // - The pilot shell (nav of Jobs and Candidates, top search, "Ask Credalent") is not ported: it is not this ticket.
-// - The steps read Paste, Review, Open as drawn. Open is "Save job and rubric", then the hiring owner's approval, which opens the
+// - The steps read Paste, Review, Open as drawn. Open is Save, then the hiring owner's approval, which opens the
 //   job to candidates (AIV-P1-668): "Open" is how the artboard names that step; no approval word fits it better.
 // - Before drafting the page also shows the right column (the earlier-job and role-template pickers and the draft heading);
 //   the artboard's first step holds only the box, notes, "Draft competencies" and the link.
@@ -18,7 +18,7 @@
 // - Copy follows the plain-words pass (AIV-P1-165 §15: "scoring guide", competencies explained), not the artboard's terms.
 // - Re-drafting over edited competencies first shows the shared preview-confirm card listing what will be replaced
 //   (AIV-P2-064, AGENTS.md 1.5).
-// - "Save job and rubric" is drawn only once there is a draft to save (#677).
+// - Save is drawn only once there is a draft to save (#677).
 // - A job type not set yet follows the title; one already there is never replaced (AIV-P1-E23). The artboard starts from a
 //   fixed job type (#677).
 // - "Save draft" keeps the half-made job in this browser tab only, until it is closed (the AIV-P1-481 keep, sessionStorage): no job record, nothing assessed;
@@ -123,6 +123,7 @@ type NewJobLabels = {
   saveDraft: string;
   /** Says the draft is kept in this browser tab until it is closed, not shared, and that no job exists yet. */
   draftSaved: string;
+  unsaved: string;
   leaveTitle: string;
   leaveBody: string;
   stay: string;
@@ -601,7 +602,7 @@ export function NewJobForm(props: NewJobFormProps) {
                 main save) and Save. Save only once there is a draft to save (AIV-P1-165): until then "Draft competencies"
                 is the one primary. The submit names its form, so it works from the bar. */}
             {(props.dirty || props.drafted) && (
-              <FormFooter>
+              <FormFooter unsaved={props.dirty ? labels.unsaved : undefined}>
                 <Button variant="ghost" onClick={props.onCancel}>
                   {labels.cancel}
                 </Button>

@@ -181,7 +181,7 @@ export const listInterviewsToSchedule = mcpTool(
     name: 'list_interviews_to_schedule',
     input: listInterviewsToScheduleInput,
     output: listInterviewsToScheduleOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
     audit: ({ jobId }, { interviews }) => ({
       subject: { type: 'job', id: jobId },
@@ -290,7 +290,7 @@ export const getInterviewLinks = mcpTool(
     name: 'get_interview_links',
     input: getInterviewLinksInput,
     output: getInterviewLinksOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
     audit: ({ jobId }, { interviews }) => ({
       subject: { type: 'job', id: jobId },

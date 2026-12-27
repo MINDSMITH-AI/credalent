@@ -1,9 +1,9 @@
 'use client';
 
 import { Accordion, Agent, Card, Tile } from '@credalent/ui';
+import type { Route } from 'next';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { INVITE_BUTTON_ID } from '../domain/settings.ts';
 
 export type SettingsArea = {
   id: string;
@@ -19,15 +19,16 @@ export type SettingsArea = {
 };
 
 // AIV-P1-516: the six areas of R-Settings (docs/01-design/artboards/R-Settings.dc.html), each an Accordion row; more
-// than one can be open. The old addresses (/app/settings/members, #branding) name a section, which opens its area.
+// than one can be open. A link to a section (#members, #branding) opens its area.
 export function SettingsAreas({
   areas,
   agent,
 }: {
   areas: SettingsArea[];
-  /** Only for an admin, who may invite: the strip's one suggestion opens "Invite member". */
+  /** Only for an admin, who may invite: the strip's one suggestion opens "Add people" (AIV-P2-209). */
   agent?: { prompt: string; suggestion: string } | undefined;
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [scrollTo, setScrollTo] = useState<string | undefined>(undefined);
   // A key of the section ids, so a re-render with the same areas (a save refreshes the page) never reopens or scrolls.
@@ -54,11 +55,7 @@ export function SettingsAreas({
         <Agent
           prompt={agent.prompt}
           suggestions={[{ id: 'invite', label: agent.suggestion }]}
-          onSelect={() => {
-            // The dialog's button lives in the people area: open it first, then press it, so focus returns there.
-            flushSync(() => setOpen((now) => ({ ...now, people: true })));
-            document.getElementById(INVITE_BUTTON_ID)?.click();
-          }}
+          onSelect={() => router.push('/app/settings/members/new' as Route)}
         />
       )}
       <Card flush>

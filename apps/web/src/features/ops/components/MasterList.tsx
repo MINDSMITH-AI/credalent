@@ -7,7 +7,6 @@ import {
   Menu,
   Pager,
   RowActions,
-  Toolbar,
   ToolbarSearch,
   ToolbarSelect,
   type DataTableColumn,
@@ -26,7 +25,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * Deviations from the mockup:
  * - "Code" is "Key" (one name per thing, the catalogue's own key); Active/Inactive are the lifecycle words (Live, Draft,
  *   Deprecated, Archived) with their icons, and the status filter offers the same four.
- * - Search and filters are the shared Toolbar (label inside each select), the pages the shared Pager (Previous, "Page N
+ * - Search and filters are the table's own toolbar (label inside each select), the pages the shared Pager (Previous, "Page N
  *   of M", Next) and, below 768 px, each row a card (stackBelow), as every list; 10 a page, paged in the browser.
  * - Add <thing> is the one primary, in the footer bar fixed to the window's bottom (owner, 19 Dec 2026), not in the header.
  * - The pencil is the shared RowActions and the ⋯ menu the shared Menu (Change state…, Copy key); nothing is deleted
@@ -153,71 +152,68 @@ export function MasterList<Row>({
   const tp = useTranslations('pager');
   const noun = (count: number) => t(`list.nouns.${kind}`, { count });
   return (
-    <div className="flex flex-col gap-4">
-      <Toolbar
-        label={t('list.filters')}
-        end={
-          <>
-            <ToolbarSearch
-              label={t(`list.search.${kind}`)}
-              value={list.query}
-              onChange={(e) => list.onFilter({ query: e.target.value })}
-            />
+    <DataTable
+      fill={fill}
+      // The search and filters are the table's own toolbar, inside its card: a block of their own above it cost the
+      // list two rows (owner, 27 Dec 2026).
+      toolbar={
+        <fieldset aria-label={t('list.filters')} className="flex min-w-0 flex-wrap items-center gap-3">
+          <ToolbarSearch
+            label={t(`list.search.${kind}`)}
+            value={list.query}
+            onChange={(e) => list.onFilter({ query: e.target.value })}
+          />
+          <ToolbarSelect
+            label={t('list.status')}
+            value={list.status}
+            onValueChange={(value) => list.onFilter({ status: STATUS_FILTERS.find((s) => s === value) ?? '' })}
+            options={[
+              { value: '', label: t('list.allStatuses') },
+              ...STATUS_FILTERS.map((s) => ({
+                value: s,
+                label: s === 'inactive' ? t('list.inactive') : t(`editor.status.${s === 'published' ? 'live' : s}`),
+              })),
+            ]}
+          />
+          {filter && (
             <ToolbarSelect
-              label={t('list.status')}
-              value={list.status}
-              onValueChange={(value) => list.onFilter({ status: STATUS_FILTERS.find((s) => s === value) ?? '' })}
-              options={[
-                { value: '', label: t('list.allStatuses') },
-                ...STATUS_FILTERS.map((s) => ({
-                  value: s,
-                  label: s === 'inactive' ? t('list.inactive') : t(`editor.status.${s === 'published' ? 'live' : s}`),
-                })),
-              ]}
+              label={filter.label}
+              value={list.extra}
+              onValueChange={(value) => list.onFilter({ extra: value })}
+              options={[{ value: '', label: filter.all }, ...filter.options]}
             />
-            {filter && (
-              <ToolbarSelect
-                label={filter.label}
-                value={list.extra}
-                onValueChange={(value) => list.onFilter({ extra: value })}
-                options={[{ value: '', label: filter.all }, ...filter.options]}
-              />
-            )}
-          </>
-        }
-      />
-      <DataTable
-        fill={fill}
-        caption={caption}
-        columns={columns}
-        rows={list.rows}
-        getRowId={getRowId}
-        // An empty list says so; a filter that finds nothing says it matched nothing.
-        emptyMessage={t(list.query.trim() || list.status || list.extra ? 'list.noMatch' : 'list.empty', {
-          noun: noun(2),
-        })}
-        stackBelow={{
-          title: columns[0]?.id ?? 'name',
-          action: 'actions',
-          sortLabel: tc('sortLabel'),
-          ascendingLabel: tc('ascending'),
-          descendingLabel: tc('descending'),
-        }}
-        footer={
-          list.total > 0 && (
-            <Pager
-              page={list.page - 1}
-              pages={list.pageCount}
-              onPage={(p) => list.onPage(p + 1)}
-              summary={tp('summary', { from: list.from, to: list.to, total: list.total })}
-              label={tp('label')}
-              previousLabel={tp('previous')}
-              nextLabel={tp('next')}
-              status={tp('status', { page: list.page, pages: list.pageCount })}
-            />
-          )
-        }
-      />
-    </div>
+          )}
+        </fieldset>
+      }
+      caption={caption}
+      columns={columns}
+      rows={list.rows}
+      getRowId={getRowId}
+      // An empty list says so; a filter that finds nothing says it matched nothing.
+      emptyMessage={t(list.query.trim() || list.status || list.extra ? 'list.noMatch' : 'list.empty', {
+        noun: noun(2),
+      })}
+      stackBelow={{
+        title: columns[0]?.id ?? 'name',
+        action: 'actions',
+        sortLabel: tc('sortLabel'),
+        ascendingLabel: tc('ascending'),
+        descendingLabel: tc('descending'),
+      }}
+      footer={
+        list.total > 0 && (
+          <Pager
+            page={list.page - 1}
+            pages={list.pageCount}
+            onPage={(p) => list.onPage(p + 1)}
+            summary={tp('summary', { from: list.from, to: list.to, total: list.total })}
+            label={tp('label')}
+            previousLabel={tp('previous')}
+            nextLabel={tp('next')}
+            status={tp('status', { page: list.page, pages: list.pageCount })}
+          />
+        )
+      }
+    />
   );
 }

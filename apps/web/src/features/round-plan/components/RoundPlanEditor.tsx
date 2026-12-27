@@ -1,7 +1,7 @@
 'use client';
 
 // The interview rounds of a job, or the workspace default (AIV-P2-096). Deviation: no artboard draws this editor; it is
-// built from the Case file tokens and the shared form controls, as the settings form is. "Save rounds" is the primary
+// built from the Case file tokens and the shared form controls, as the settings form is. Save is the primary
 // button on the workspace default's page (AIV-P1-381) and a secondary on a job's Interviews tab, which already has its
 // one primary action ("Go to ranking") when it is empty. Each round's
 // Move up, Move down and Remove are icon buttons, their words in a tooltip and the name (AIV-P1-319).

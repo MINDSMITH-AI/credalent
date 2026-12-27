@@ -302,8 +302,8 @@ function TimeCell({ row }: { row: AuditRow }) {
   const zone = zoneLabel(useTimeZone());
   return (
     <>
-      <span className="block font-bold text-text">{t('day', { at: row.occurredAt })}</span>{' '}
-      <span className="block text-meta text-text-2">{t('clock', { at: row.occurredAt, zone })}</span>
+      <span className="font-bold text-text">{t('day', { at: row.occurredAt })}</span>{' '}
+      <span className="text-meta text-text-2">{t('clock', { at: row.occurredAt, zone })}</span>
     </>
   );
 }

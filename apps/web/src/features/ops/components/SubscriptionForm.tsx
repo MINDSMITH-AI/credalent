@@ -76,7 +76,7 @@ const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
  *   shared minimum length of a reason). A reason with an email address or a phone number is refused with "Do not
  *   write a name, an email address or a phone number: the reason is kept in the audit log." (the board has no such
  *   check: an audit note outlives a deletion request).
- * - Dates are native date fields, not the board's text "1 Dec 2026". The breadcrumb's "Billing" is text, not a link (#1380).
+ * - Dates are native date fields, not the board's text "1 Dec 2026". The breadcrumb starts at "Plans", the menu's section (AIV-P1-764); "Billing" was text, not a link (#1380).
  * - The preview is the shared PreviewBanner under the form and closes when a field changes, so a stale preview is never the
  *   one created; after creating, the message replaces the form, so a second click cannot create twice. The form shows the
  *   first problem only.
@@ -106,7 +106,12 @@ export function SubscriptionForm(view: SubscriptionFormView) {
       breadcrumb={
         <Breadcrumb
           label={t('breadcrumb.label')}
-          items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
+          items={[
+            <Link key="1" href="/ops/billing/plans">
+              {t('breadcrumb.plans')}
+            </Link>,
+            t('title'),
+          ]}
         />
       }
       title={t('title')}

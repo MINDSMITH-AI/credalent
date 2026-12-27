@@ -16,7 +16,6 @@ export function MessagesClient({ view }: { view: MessagesView }) {
     <>
       <PageHeader
         title={t('title')}
-        description={t('description')}
         actions={
           <>
             <Link href="/ops/notifications/new" className={buttonClassName('primary')}>

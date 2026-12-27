@@ -2,7 +2,6 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import {
-  Breadcrumb,
   Chip,
   DataTable,
   FilterTabs,
@@ -90,8 +89,9 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
 ];
 
 /**
- * Plans and pricing at /ops/billing/plans (AIV-P5-027), from artboard 2.4 (APlans). Deviations from it, each with its reason
+ * Plans at /ops/billing/plans (AIV-P5-027), from artboard 2.4 (APlans). Deviations from it, each with its reason
  * (the same list is in PlanForm.tsx and the PR body):
+ * - The title is "Plans", the menu's word, with no breadcrumb and no line under it (owner, 27 Dec 2026, AIV-P1-764).
  * - "What each workspace plan includes" (AIV-P5-040, #1354) is drawn from what each plan stored, below the plans table, as its
  *   own section with its heading above the table's card (as the plans table's). "What each candidate plan includes" is
  *   not drawn: the feature master is the workspace app's, and a candidate plan stores no features. A cell shows "Not set"
@@ -105,7 +105,7 @@ const columns = (t: Translate, text: PlanText): DataTableColumn<PlanRow>[] => [
  * - The views are the shared FilterTabs (one list, a radio group with counts), not the artboard's pressed pill buttons.
  * - The section heading and its note sit above the table's card: the shared DataTable is itself the card, has no header
  *   slot, and takes plain-text column headers. "Put on sale" is an icon row action, as every table's (AIV-P1-530).
- * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
+ * - No breadcrumb: the menu opens this page (AIV-P1-764); the Billing page and the console sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features' rows of the comparison table (AIV-P2-176) are on no artboard; they are drawn like the others.
  * - The default plan's chip and "Make default" / "Remove default" on a workspace plan on sale (AIV-P5-042) are on no
@@ -137,17 +137,7 @@ export function PlansList({
   const count = (a: PlanAudience) => rows.filter((row) => row.audience === a).length;
   return (
     <>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            label={t('breadcrumb.label')}
-            items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
-          />
-        }
-        title={t('title')}
-        description={t('description')}
-        actions={create}
-      />
+      <PageHeader title={t('title')} actions={create} />
       <div className="flex flex-col gap-4">
         <SuccessBanner>{notice}</SuccessBanner>
         <FilterTabs

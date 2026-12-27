@@ -4,12 +4,18 @@ import { createRequire } from 'node:module';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAudit } from '@credalent/audit/composition';
 import type { BillingContract, PaymentGateway, PlusPayments, StripeSubscription } from '@credalent/billing';
-import { createBilling, createPlusPayments, createSubscriptions } from '@credalent/billing/composition';
+import {
+  createBilling,
+  createPlusPayments,
+  createSalesReads,
+  createSubscriptions,
+} from '@credalent/billing/composition';
 import { createDb, migrateModules, MODULES, withCandidateAccount, type Db } from '@credalent/db';
 import { createRelay } from '@credalent/db/relay';
 import { createNotifications, queueAccountEmail } from '@credalent/notifications/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { customersIn } from '../../../apps/web/src/features/ops-business/domain/figures.ts';
 
 // AIV-P4-004 and AIV-P4-005 against real PostgreSQL as the non-owner aivera_app role, with Stripe's API behind the
 // payment gateway faked. The signature is modules/billing/src/infrastructure/stripeGateway.test.ts. Synthetic values only.
@@ -852,6 +858,226 @@ describe('Deleting the account (AIV-P4-006)', () => {
       throw new Error('Stripe is away');
     };
     await expect(payments.close(sara)).rejects.toThrow('Stripe is away');
+  });
+});
+
+const allMembers = () => createSalesReads(app).plusMembers();
+/** The member Sara's subscription still leads to. */
+const link = async () =>
+  (
+    await admin.execute<{ plus_member_id: string | null }>(
+      sql`select plus_member_id from billing.subscription where candidate_account_id = ${sara}`,
+    )
+  )[0]?.plus_member_id;
+
+describe('Real Plus members on the Business dashboard (AIV-P2-228)', () => {
+  /** The members this test added; the table is shared, and never deleted from. */
+  let earlier: Set<string>;
+  const members = async () => (await allMembers()).filter((m) => !earlier.has(m.id));
+  /** Customers > Plus members, as the dashboard counts them on a Gulf day. */
+  const counted = async (today: string) =>
+    customersIn(
+      {
+        today,
+        pilot: false,
+        money: false,
+        companies: [],
+        plus: await members(),
+        months: [],
+        visits: [],
+        requests: [],
+        team: [],
+        decisionOn: null,
+      },
+      today.slice(0, 7),
+    ).plus;
+  const PAYING = { startedOn: '2026-11-18', endedOn: null, netMinor: 4667, leaveReason: null, example: false };
+  const NO_VAT_RULE = new Date('2017-12-01T09:00:00.000Z');
+  const DEC_18 = new Date('2026-12-18T09:00:00.000Z');
+
+  beforeEach(async () => {
+    earlier = new Set((await allMembers()).map((m) => m.id));
+  });
+
+  it('Scenario: A first payment adds a member: the Gulf date, the price without VAT and no account id', async () => {
+    // 01:00 on 18 November in the Gulf.
+    now = new Date('2026-11-17T21:00:00.000Z');
+    await payments.startCheckout(sara);
+    payOnPage();
+    expect(await members()).toEqual([]);
+    expect(await counted('2026-11-18')).toBe(0);
+    await deliver('checkout.session.completed');
+    const [member, ...more] = await members();
+    expect(more).toEqual([]);
+    // The whole row: a column that named the account would show here.
+    expect(member).toEqual({ id: expect.any(String), ...PAYING });
+    expect(member?.id).not.toBe(sara);
+    // Version 4: random, with no time in it to match against the account's own rows.
+    expect(member?.id[14]).toBe('4');
+    expect(await counted('2026-11-18')).toBe(1);
+  });
+
+  it("Scenario: The same event twice, the payment's other event or a renewal leaves one row", async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    const id = `evt_${randomUUID()}`;
+    expect(await deliver('checkout.session.completed', SUB, id)).toBe('applied');
+    const first = await members();
+    expect(await deliver('checkout.session.completed', SUB, id)).toBe('duplicate');
+    await deliver('invoice.paid');
+    now = DEC_18;
+    change({ periodStart: RENEWS, periodEnd: NEXT });
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await billing.plusPlan(sara)).toMatchObject({ until: NEXT });
+    expect(await members()).toEqual(first);
+    expect(first).toMatchObject([PAYING]);
+  });
+
+  // SAFETY: mutation check: removed `onConflictDoNothing` in addMember -> this test failed (the primary key refused the second row)
+  it('the first payment applied again, by a row put back to before it, is still one row', async () => {
+    await payments.startCheckout(sara);
+    const before = await row();
+    payOnPage();
+    await deliver('checkout.session.completed');
+    const first = await members();
+    await admin.execute(sql`update billing.subscription set plan = 'free', status = 'pending',
+      stripe_subscription_id = null, checkout_id = ${before?.['checkout_id']} where candidate_account_id = ${sara}`);
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await plan()).toBe('plus');
+    expect(await members()).toEqual(first);
+  });
+
+  it('the two events of one payment at the same moment leave one row', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    expect(await Promise.all([deliver('checkout.session.completed'), deliver('invoice.paid')])).toEqual([
+      'applied',
+      'applied',
+    ]);
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  // SAFETY: mutation check: added the member on every change, not on the first payment alone -> this test failed (vat_missing)
+  it('with no VAT rule in force, cancelling, resuming and a renewal still work', async () => {
+    await onPlus();
+    // The first rule starts on 1 January 2018, and rules are never removed.
+    now = NO_VAT_RULE;
+    expect(await payments.cancel(sara)).toBe(true);
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    expect(await payments.resume(sara)).toBe(true);
+    change({ periodStart: RENEWS, periodEnd: NEXT });
+    expect(await deliver('invoice.paid')).toBe('applied');
+    expect(await billing.plusPlan(sara)).toMatchObject({ status: 'active', until: NEXT });
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  it('with no VAT rule in force, a first payment stores nothing, and its next delivery is applied', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    const [id, today] = [`evt_${randomUUID()}`, now];
+    now = NO_VAT_RULE;
+    await expect(deliver('invoice.paid', SUB, id)).rejects.toThrow('vat_missing');
+    expect(await plan()).toBe('free');
+    expect(await members()).toEqual([]);
+    now = today;
+    expect(await deliver('invoice.paid', SUB, id)).toBe('applied');
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  // SAFETY: mutation check: kept `plusMemberId` in savePaid when Plus ends -> this test and the failed renewal's failed (the id was still there)
+  it('Scenario: Plus ends by cancelling: paid to the end of the month, and resuming takes the end away', async () => {
+    await onPlus();
+    await payments.cancel(sara);
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    expect([await counted('2026-12-17'), await counted('2026-12-18')]).toEqual([1, 0]);
+    await payments.resume(sara);
+    expect(await members()).toMatchObject([PAYING]);
+    await payments.cancel(sara);
+    now = DEC_18;
+    change({ status: 'canceled', endedAt: RENEWS });
+    await deliver('customer.subscription.deleted');
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    expect(await link()).toBeNull();
+  });
+
+  // SAFETY: mutation check: dropped the `past_due` check in countMember -> this test failed (the end moved to January)
+  it('Scenario: Plus ends by a failed renewal: the day stays through a second unpaid month', async () => {
+    await onPlus();
+    now = DEC_18;
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    const ended = [{ ...PAYING, endedOn: '2026-12-18' }];
+    expect(await members()).toMatchObject(ended);
+    change({ periodStart: NEXT, periodEnd: new Date('2027-02-18T00:00:00.000Z') });
+    await deliver('invoice.payment_failed');
+    givesUp();
+    await deliver('customer.subscription.deleted');
+    expect(await members()).toMatchObject(ended);
+    expect(await link()).toBeNull();
+  });
+
+  it('a failed renewal paid with another card is the same member, paying again', async () => {
+    await onPlus();
+    now = DEC_18;
+    renewalFails();
+    await deliver('invoice.payment_failed');
+    change({ status: 'active' });
+    await deliver('invoice.paid');
+    expect(await members()).toMatchObject([PAYING]);
+  });
+
+  it('Scenario: Plus ends by deleting the account: the row stays, and nothing leads from it to the account', async () => {
+    await onPlus();
+    const [member] = await members();
+    expect(await link()).toBe(member?.id);
+    now = new Date('2026-12-02T09:00:00.000Z');
+    await payments.close(sara);
+    expect(await members()).toEqual([{ ...member, endedOn: '2026-12-02' }]);
+    expect(await link()).toBeNull();
+  });
+
+  it('an account deleted on the day it paid has paid for that day', async () => {
+    await onPlus();
+    await payments.close(sara);
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-11-19' }]);
+  });
+
+  it('buying Plus again after it ended is a new member, and the first row keeps its end', async () => {
+    await onPlus();
+    now = DEC_18;
+    change({ status: 'canceled', endedAt: RENEWS });
+    await deliver('customer.subscription.deleted');
+    await payments.startCheckout(sara);
+    payOnPage(`${SUB}_2`);
+    await deliver('invoice.paid', `${SUB}_2`);
+    const rows = (await members()).toSorted((a, b) => a.startedOn.localeCompare(b.startedOn));
+    expect(rows).toMatchObject([
+      { ...PAYING, endedOn: '2026-12-18' },
+      { ...PAYING, startedOn: '2026-12-18' },
+    ]);
+  });
+
+  it('a payment refunded before any event of it arrived adds nobody', async () => {
+    await payments.startCheckout(sara);
+    payOnPage();
+    change({ status: 'canceled', endedAt: START });
+    await deliver('customer.subscription.deleted');
+    expect(await members()).toEqual([]);
+  });
+
+  // SAFETY: mutation check: kept `plusMemberId` in settleCheckout -> this test failed (the id outlived the account)
+  it('Scenario: A complimentary Plus writes no row, and leaves the row of a Plus that was paid before it', async () => {
+    await grantPlus();
+    expect(await plan()).toBe('plus');
+    expect(await members()).toEqual([]);
+    [sara, SUB] = [arjun, `sub_${arjun}`];
+    await onPlus();
+    await payments.cancel(sara);
+    now = DEC_18;
+    await grantPlus();
+    expect(await members()).toMatchObject([{ ...PAYING, endedOn: '2026-12-18' }]);
+    await payments.close(sara);
+    expect(await link()).toBeNull();
   });
 });
 

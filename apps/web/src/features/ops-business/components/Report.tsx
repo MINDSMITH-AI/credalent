@@ -158,7 +158,7 @@ export function Report({ view }: { view: ReportView }) {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-meta text-text-2">{t('report.eyebrow')}</span>
-              <h2 className="font-display text-title text-text">{name}</h2>
+              <h2 className="font-display text-section text-text">{name}</h2>
               {headline && <p className="text-body text-text-2">{headline}</p>}
               {view.current && <p className="text-meta text-text-2">{t('report.soFar')}</p>}
               {!view.hasGoals && <p className="text-meta text-text-2">{t('report.noGoals', { month: name })}</p>}

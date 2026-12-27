@@ -17,11 +17,11 @@ type Scope = { test: string; title: string } | { exempt: string } | { pending: s
 
 const adminOnly = { exempt: 'admins only: a recruiter is refused by role, in a group or not' };
 // shortcut: these authorise the stored record's job (the candidate's application to the job named, or the application
-// or upload itself), as the proven reads beside them do; none has a case of its own yet. `listWorkLinks` and
-// `countPendingReads` get theirs in group-evidence.test.ts with their fix. Give each one when it is next touched:
+// or upload itself), as the reads with a case beside them do; none has one of its own yet. Give each one when it is
+// next touched:
 // `PENDING_AT_MOST` below only goes down.
 const storedJob = { pending: "authorises the stored record's job; no case of its own yet" };
-const PENDING_AT_MOST = 32;
+const PENDING_AT_MOST = 30;
 
 /** The one place a person read's scope case, or its exemption, is written. Keyed `<module>.<method>`. */
 export const PERSON_READS: Record<string, Scope> = {
@@ -160,10 +160,6 @@ export const PERSON_READS: Record<string, Scope> = {
     title: 'no list names a person outside her reach: "also submitted by another applicant" stays with an admin',
   },
   'evidence.citedExcerpts': storedJob,
-  'evidence.getEvidenceItem': {
-    test: 'group-evidence.test.ts',
-    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
-  },
   'evidence.listOriginGroups': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
@@ -207,7 +203,10 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
   },
-  'evidence.countPendingReads': storedJob,
+  'evidence.countPendingReads': {
+    test: 'group-evidence.test.ts',
+    title: "One candidate, one record: what entered through the other job's request or interview is not on hers",
+  },
   'evidence.getDocumentRead': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
@@ -269,7 +268,10 @@ export const PERSON_READS: Record<string, Scope> = {
   'evidence.getEvidenceMapping': storedJob,
   'evidence.listListedProfiles': storedJob,
   'evidence.listUnavailableRepositoryReads': storedJob,
-  'evidence.listWorkLinks': storedJob,
+  'evidence.listWorkLinks': {
+    test: 'group-evidence.test.ts',
+    title: "One candidate, one record: what entered through the other job's request or interview is not on hers",
+  },
   'evidence.getRequestAnswers': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
@@ -408,7 +410,6 @@ describe('person reads and a recruiter in a group (AIV-P2-219)', () => {
     for (const read of [
       'candidates.getPerson',
       'intake.listApplicationsOfPeople',
-      'evidence.getEvidenceItem',
       'evidence.describeSources',
       'assessment.getLatestAssessment',
       'decisions.setMemberFacts',

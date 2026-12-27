@@ -25,7 +25,6 @@ export function SupportClient({ queue, answers }: { queue: SupportQueue; answers
     <>
       <PageHeader
         title={t('title')}
-        description={t('description', { count: queue.counts.all })}
         actions={
           <>
             <Button variant="secondary" onClick={() => saved.onOpenChange(true)}>

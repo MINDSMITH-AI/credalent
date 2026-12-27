@@ -18,7 +18,7 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 - **Grid:** `lg:grid-cols-[16rem_minmax(0,1fr)]` (sidebar and main column from the `lg` breakpoint), `bg-bg` behind; below `lg` the sidebar stacks above the page.
 - **Sidebar** (`bg-surface`, `border-e border-border`, sticky, full height):
   - Wordmark "Credalent operations" in `font-display text-section`, and under it the **"Operator" tag**: ink (`bg-action text-on-action`, `rounded-tag`), a shield icon and the word, so no page reads as the recruiter app.
-  - Section list in the groups the operator artboards draw (`A-Notify.dc.html`, AIV-P2-221), each a `text-eyebrow` heading that names its list: Platform (Overview, Audit log), Customers (Workspaces, Approvals), Messages (Support with its open count, Notifications), Trust (Moderation), Quality (Master data, Scoring quality), Subscription (Plans, Feature master; only while the pilot is off). One icon per section (`size-4.5`, `currentColor`). The current section is `aria-current="page"`: `bg-brand-subtle text-brand-text font-bold`. Targets `h-11`.
+  - Section list in groups (`A-Notify.dc.html`, AIV-P2-221), each a `text-eyebrow` heading that names its list, in the order an operator works (owner, 27 Dec 2026; the artboards put Audit log and Team under Platform and Subscription last): Platform (Overview, Business), Customers (Workspaces, Approvals), Subscription (Plans, Feature master; only while the pilot is off), Messages (Support with its open count, Notifications), Trust (Moderation), Quality (Master data, Scoring quality), Administration (Team, Audit log). One icon per section (`size-4.5`, `currentColor`). The current section is `aria-current="page"`: `bg-brand-subtle text-brand-text font-bold`. Targets `h-9` with a mouse, with no gap between a group's items, and 44 px on touch (owner, 27 Dec 2026: the menu is long and grows).
   - A page that is not built is not listed, and a group with no page this operator's role may open is left out, heading included. The page's own ticket adds it to its group (`OPS_NAV_GROUPS` in `features/ops/domain/ops.ts`).
   - The logo stays at the top while the links scroll under it on a short window (AIV-P1-759).
   - **Under the top bar's avatar** (owner, 27 Dec 2026, AIV-P1-759; the artboards draw it at the sidebar's foot): the avatar is a button that opens a panel with the signed-in operator's own name and email (never a list of operators, ADR-012 point 1) and "Sign out". The bar also holds the icon-only theme switch (`Button variant="ghost" size="iconOnly"`) ("Switch to dark theme" / "Switch to light theme" as its accessible name).
@@ -26,10 +26,12 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 
 ## Page header (`features/shell/components/PageHeader.tsx`)
 
-- Breadcrumb on detail pages (`text-meta`, underlined link back to the list).
-- Title `h1` in `font-display text-title`.
-- **Description:** one line under the title in `text-body text-text-2`, `max-w-prose`: what the page is for (lists) or the record's tags (detail: status, type, Synthetic).
-- **Actions** on the right, wrapping under the title on narrow screens. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
+- Breadcrumb on pages below one the side menu opens, starting at that menu section as a link ("Master data / Skills / Add a skill", "Plans / Create a plan", "Notifications / Write a message"); a page the menu opens has none (owner, 27 Dec 2026, AIV-P1-764: the artboards' "Operations", "Billing" and "Billing and plans" roots are gone). The title is the menu's word ("Plans", "Version history").
+- No filler text (AIV-P1-764): no line that only restates a title, on a header, an editor card or a hub card; no explainer card on Feature master and no rule cards under the Team list, which the artboards draw. Hints that state a rule, what is logged or what a save does stay.
+- Title `h1` in `font-display text-section` (owner, 27 Dec 2026, AIV-P1-763: the console's `PageContainer` is `compact`; the artboards draw `text-title`).
+- **Description:** a record's own facts under its title (detail: status, type, Synthetic; a kit's status), the rule a form must state (a plan starts as a draft), and on Business only Sales' "Amounts are before VAT." and What if's "Nothing here changes a real price." A list page has no line under its title.
+- **Width:** the page takes the whole width beside the side menu, with the shared gutter; no 1600 px cap, so a table reaches the window's edge.
+- **Actions** on the right, wrapping under the title on narrow screens; 36 px with a mouse, 44 px on touch. At most one primary button per view (DESIGN.md); operator status changes are secondary buttons that open the preview-confirm card.
 
 ## Stat tile (`Kpi`, `@credalent/ui`)
 

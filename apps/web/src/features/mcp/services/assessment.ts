@@ -108,7 +108,7 @@ export const getRanking = mcpTool(
     name: 'get_ranking',
     input: getRankingInput,
     output: getRankingOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     // The ranking widget renders the result in ChatGPT and Claude (AIV-P1-238): the MCP Apps link, which both read.
     meta: { ui: { resourceUri: RANKING_URI } },
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
@@ -152,7 +152,7 @@ export const getCandidateEvidence = mcpTool(
     name: 'get_candidate_evidence',
     input: getCandidateEvidenceInput,
     output: getCandidateEvidenceOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     // The candidate card renders the result in ChatGPT and Claude (AIV-P1-239), as get_ranking's widget does.
     meta: { ui: { resourceUri: CANDIDATE_URI } },
     // SAFETY: the job is the stored application's, never the input's alone: see "A candidate from another job" in
@@ -187,7 +187,7 @@ export const getJobProgress = mcpTool(
     name: 'get_job_progress',
     input: getJobProgressInput,
     output: getJobProgressOutput,
-    annotations: { readOnlyHint: true, openWorldHint: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     audit: noAudit('Counts only, no candidate data.'),
     resource: (ctx, { jobId }) => storedJob(ctx, jobId),
   },

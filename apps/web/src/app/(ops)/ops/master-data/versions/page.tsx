@@ -26,11 +26,7 @@ export default async function CatalogueVersionsPage({ searchParams }: PageProps<
   if (page > pageCount) notFound();
   return (
     <>
-      <MasterDataHeader
-        page="versions"
-        title={t('ops.catalogue.history.title')}
-        subtitle={t('ops.catalogue.list.subtitles.versions')}
-      />
+      <MasterDataHeader page="versions" title={t('ops.catalogue.history.title')} />
       <CatalogueVersions rows={rows} page={page} pageCount={pageCount} />
     </>
   );

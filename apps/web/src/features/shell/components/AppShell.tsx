@@ -13,6 +13,8 @@
 // requests, Competency library, Subscriptions, Payments, Invoices), so Subscription is neither grey nor marked "Later";
 // it shows only while the pilot is off. "Features" reads "Feature master", its page's name; Approvals is an extra item;
 // the support count is plain text, as the recruiter's counts. No search box, bell or "Operator console" label in the bar.
+// Deviation (owner, 27 Dec 2026): the operator's menu items are 36 px with a mouse (44 px on touch) with no gap between
+// them, and its groups are in the order of `OPS_NAV_GROUPS`, not the artboards' (44 px; Subscription last).
 // Deviation (AIV-P1-462): the sidebar's top padding is 12 px from 1024 px, not the artboard's 16 px, so its logo row
 // shares the 64 px top bar's centre line (the operator console's sidebar too).
 // Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
@@ -88,16 +90,25 @@ export type AppShellProps = {
 };
 
 const navItem =
-  'flex h-11 items-center gap-3 rounded-control px-3 font-normal text-text-2 pointer-coarse:min-h-11 ' +
+  'flex items-center gap-3 rounded-control px-3 font-normal text-text-2 pointer-coarse:min-h-11 ' +
   'transition-colors duration-motion ease-case motion-reduce:transition-none hover:bg-surface-subtle hover:text-text aria-[current=page]:font-bold';
-const navLink = `${navItem} aria-[current=page]:bg-action aria-[current=page]:text-on-action`;
-// AIV-P2-221: the operator artboards mark the current page with the subtle brand tint.
-const operatorLink = `${navItem} aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text`;
+const navLink = `${navItem} h-11 aria-[current=page]:bg-action aria-[current=page]:text-on-action`;
+// AIV-P2-221: the operator artboards mark the current page with the subtle brand tint. 36 px with a mouse, 44 px on
+// touch: the console's menu is long and grows (owner, 27 Dec 2026; AGENTS.md section 4 names the exception).
+// oxlint-disable-next-line credalent/ui-scale -- the one named 36 px exception outside a dense table (AIV-P1-762)
+const operatorHeight = 'h-11 pointer-fine:h-9';
+const operatorLink = `${navItem} ${operatorHeight} aria-[current=page]:bg-brand-subtle aria-[current=page]:text-brand-text`;
 
 const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, 'aria-hidden': true };
 
 // The Main artboard's 18 px section icons (AIV-P1-166), paths copied from Main.dc.html.
 const navIcon = { ...icon, strokeLinecap: 'round', strokeLinejoin: 'round', className: 'size-4.5 shrink-0' } as const;
+const lockIcon = (
+  <svg {...navIcon} className="ms-auto size-4 shrink-0">
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
 const sectionIcons: Record<Exclude<ScreenId, 'account' | 'notifications'>, ReactNode> = {
   desk: (
     <>
@@ -136,6 +147,13 @@ const sectionIcons: Record<Exclude<ScreenId, 'account' | 'notifications'>, React
     </>
   ),
   value: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  team: (
+    <>
+      <circle cx="8" cy="8" r="3.5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M2 20a6 6 0 0 1 12 0M15 14.5a5 5 0 0 1 7 4.5" />
+    </>
+  ),
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -468,11 +486,11 @@ export function AppShell({
         </Link>
         <ul ref={listRef} className="flex flex-col gap-1">
           {operator?.groups.map((group) => (
-            <li key={group.id} className="not-first:mt-4">
-              <p id={`${navId}-${group.id}`} className="mb-1 px-3 text-eyebrow text-text-3 uppercase">
+            <li key={group.id} className="not-first:mt-3">
+              <p id={`${navId}-${group.id}`} className="mb-0.5 px-3 text-eyebrow text-text-3 uppercase">
                 {group.label}
               </p>
-              <ul aria-labelledby={`${navId}-${group.id}`} className="flex flex-col gap-1">
+              <ul aria-labelledby={`${navId}-${group.id}`} className="flex flex-col pointer-coarse:gap-1">
                 {group.items.map(({ id, href, label, icon: itemIcon, count }) => (
                   <li key={id}>
                     <Link
@@ -496,16 +514,20 @@ export function AppShell({
               </ul>
             </li>
           ))}
-          {sections.map(({ id, path }) => (
+          {sections.map(({ id, path, ...screen }) => (
             <li key={id}>
               <Link
                 href={path}
                 onClick={onCloseNav}
                 aria-current={id === activeId ? 'page' : undefined}
+                // "Team" sits under Settings, so it shows the same lock (AIV-P2-208, AIV-P1-480).
+                {...(secondFactorMissing &&
+                  'lock' in screen && { 'aria-label': t('nav.teamLocked'), title: t('nav.teamLocked') })}
                 className={navLink}
               >
                 <svg {...navIcon}>{sectionIcons[id]}</svg>
                 {t(`nav.${id}`)}
+                {secondFactorMissing && 'lock' in screen && lockIcon}
                 {counts[id] !== undefined && (
                   // The space keeps the link's name "Interviews 5" for assistive technology.
                   <>
@@ -565,12 +587,7 @@ export function AppShell({
                 >
                   <svg {...navIcon}>{sectionIcons[id]}</svg>
                   {t(`nav.${id}`)}
-                  {locked && (
-                    <svg {...navIcon} className="ms-auto size-4 shrink-0">
-                      <rect x="5" y="11" width="14" height="9" rx="2" />
-                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                    </svg>
-                  )}
+                  {locked && lockIcon}
                 </Link>
               );
             })}
@@ -579,7 +596,7 @@ export function AppShell({
         )}
       </nav>
       <div ref={pageRef} data-page-scroll className="lg:ms-(--shell-rail) print:ms-0">
-        <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>
+        <PageContainer as="main" id="content" data-page-shell compact={Boolean(operator)} tabIndex={-1}>
           {/* The workspace's notices. In a box of their own, so the styles know when one sits above the page's header
               (its sticky rule then leaves the notice alone); no box while there is none. */}
           <div data-page-notices className="flex flex-col gap-6 empty:hidden">

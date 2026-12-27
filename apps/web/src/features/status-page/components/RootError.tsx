@@ -41,7 +41,9 @@ export function RootError({
     <Frame full={surface === 'site'} wordmark={wordmark}>
       {/* An error page is never indexed; React hoists this into the head. */}
       <meta name="robots" content="noindex" />
-      <h1 className="font-display text-title tracking-tight text-balance">{t('title')}</h1>
+      <h1 className="font-display text-title tracking-tight text-balance in-data-compact:text-section in-data-compact:tracking-normal">
+        {t('title')}
+      </h1>
       {message}
     </Frame>
   );

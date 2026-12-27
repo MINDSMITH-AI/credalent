@@ -5,7 +5,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cache } from 'react';
 import { JoinPage } from '@/features/join/components/JoinPage.tsx';
-import { SignInStep } from '@/features/join/components/JoinSteps.tsx';
+import { InviterWords, SignInStep } from '@/features/join/components/JoinSteps.tsx';
 import { inviteAllowed } from '@/features/join/services/limit.ts';
 import { acceptView, invitationToken, inviteQuery } from '@/features/members/domain/accept.ts';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
@@ -35,7 +35,9 @@ export async function generateMetadata({ searchParams }: PageProps<'/invite'>): 
 
 // Public: an invitation link (AIV-P1-003), steps one and two of joining (AIV-P2-217, R-Join; JoinPage.tsx lists the
 // deviations). The token travels in the query string, which telemetry strips. Reading it shows only the workspace's
-// name and the invited role; joining needs a session whose verified email is the invited one.
+// name, the invited role, and who invited with their words (AIV-P2-209); joining needs a session whose verified email
+// is the invited one. Decided: the words show on step one, before sign-in, to whoever holds the link, as R-Join draws
+// and the ticket asks; an account with another email is not shown them.
 export default async function InvitePage({ searchParams }: PageProps<'/invite'>) {
   const { token, found, limited } = await lookup((await searchParams).token);
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -61,10 +63,23 @@ export default async function InvitePage({ searchParams }: PageProps<'/invite'>)
     title: t('members.accept.join', { workspace }),
     panel: joinPanel(t, invitation.role, workspace),
   };
-  const invited = t('members.accept.body', { workspace, role: t(`members.roles.${invitation.role}`) });
+  const role = t(`members.roles.${invitation.role}`);
+  // The workspaces module holds the inviter's id; their name is identity's. Never their email, on a public page.
+  const inviter = (await getIdentity().getUser(invitation.invitedBy))?.displayName?.trim() || null;
+  const invited = inviter
+    ? t('members.accept.bodyFrom', { inviter, workspace, role })
+    : t('members.accept.body', { workspace, role });
+  const words = invitation.words && (
+    <InviterWords
+      words={t('members.accept.quoted', { words: invitation.words })}
+      name={inviter ?? ''}
+      from={inviter ?? workspace}
+    />
+  );
   if (view === 'signIn')
     return (
       <JoinPage {...frame} step={1} stepLabel={t('join.step', { step: 1 })} lead={invited}>
+        {words}
         <SignInStep
           emailHref={signInPath('/invite', inviteQuery(token.data))}
           google={googleConfigured() ? { action: startSignIn, next } : null}
@@ -84,6 +99,7 @@ export default async function InvitePage({ searchParams }: PageProps<'/invite'>)
     );
   return (
     <JoinPage {...frame} step={2} stepLabel={t('join.step', { step: 2 })} lead={invited}>
+      {words}
       <Join
         token={token.data}
         label={frame.title}

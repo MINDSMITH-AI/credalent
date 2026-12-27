@@ -49,5 +49,17 @@ describe('PageContainer (AIV-P1-530)', () => {
   it('is the page landmark when asked, with one frame', () => {
     render(<PageContainer as="main">content</PageContainer>);
     expect(screen.getByRole('main').className).toContain('gap-6');
+    expect(screen.getByRole('main').className).toContain('max-w-page');
+  });
+
+  // AIV-P1-763: the operator console's tables reach the window's edge.
+  it('compact takes the whole width and marks the page for its header', () => {
+    render(
+      <PageContainer as="main" compact>
+        content
+      </PageContainer>,
+    );
+    expect(screen.getByRole('main').className).not.toContain('max-w-page');
+    expect(screen.getByRole('main').hasAttribute('data-compact')).toBe(true);
   });
 });

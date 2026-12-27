@@ -138,6 +138,9 @@ export const PERMISSIONS = {
   'owner.hand_over': { scope: 'workspace', roles: ['owner'] },
   // Saying yes or no to a hand-over, and undoing one: the use case lets only the person the request names do it.
   'owner.hand_over_answer': { scope: 'workspace', roles: ['owner', 'admin'] },
+  // "What each role can do" (AIV-P2-208, ADR-029 point 9): the role names, how many hold each and what each may do, for
+  // the people who work across the workspace. The team list itself stays on `member.invite`.
+  'team.roles': { reads: true, scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Groups (AIV-P2-214, ADR-029 point 11) and a recruiter's choice for one job (AIV-P2-215): the owner and admins.
   'group.view': { reads: true, scope: 'workspace', roles: ['owner', 'admin'] },
   'group.manage': { scope: 'workspace', roles: ['owner', 'admin'] },

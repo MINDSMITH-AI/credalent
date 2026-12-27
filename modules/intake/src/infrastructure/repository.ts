@@ -907,7 +907,8 @@ export function sheetStore(tx: Tx): SheetStore {
 
 /**
  * The jobs whose evidence is worked on (AIV-P2-160): `jobsForCandidate` without held applications, for the worker's
- * fan-outs, so nobody held is mapped, scored or re-read.
+ * fan-outs, so nobody held is mapped, scored or re-read. Closed jobs are in it: what a read looks for, and the one-off
+ * re-read, still need them. The mapping and scoring fan-outs leave them out themselves (`jobOpen`, AIV-P1-747).
  */
 // SAFETY: mutation check: dropped `eq(application.held, false)` here -> held-applications.test.ts "arrives by" failed
 export const releasedJobsForCandidate = async (tx: Tx, workspaceId: string, personId: string) =>

@@ -6,11 +6,12 @@ import { switchWorkspace } from '../services/switchWorkspace.ts';
 import { useThemeChoice } from './useThemeChoice.ts';
 
 /**
- * How far each page of this visit was scrolled, by path and query: opaque ids only, kept in memory, never stored.
- * Two history entries of one address share a place: the last one scrolled wins, which is close enough for Back.
+ * How far each page of this visit was scrolled, by path: opaque ids only, kept in memory, never stored. By path and not
+ * by query, because a filter, sort or tick rewrites the query without a scroll (AIV-P1-496), and so two history
+ * entries of one path share a place: the last one scrolled wins, which is close enough for Back.
  */
 const scrolled = new Map<string, number>();
-const here = () => window.location.pathname + window.location.search;
+const here = () => window.location.pathname;
 
 export function useShellController(initialTheme: ThemeChoice) {
   const [navOpen, setNavOpen] = useState(false);
@@ -21,6 +22,7 @@ export function useShellController(initialTheme: ThemeChoice) {
   // your place in the ranking), and a new page starts at its top. A link to a place in the page (#clients) keeps the
   // browser's own scroll to it.
   const popped = useRef<number | null>(null);
+  const shown = useRef<string | null>(null);
   // Read by the effect below without making it run when the menu opens or closes.
   const menuOpen = useRef(navOpen);
   useEffect(() => {
@@ -31,8 +33,11 @@ export function useShellController(initialTheme: ThemeChoice) {
     if (!area) return;
     const remember = () => scrolled.set(here(), area.scrollTop);
     // Read at once: the page behind is still drawn, and its own scroll events must not replace the remembered place.
+    // Only when Back leads to another path: one that stays on this page (a # link, ?page=2 to ?page=1) draws no new
+    // page, so nothing would use the place up and the next page would open at it. The same for a Forward back to this
+    // page before the other one was drawn.
     const pop = () => {
-      popped.current = scrolled.get(here()) ?? 0;
+      popped.current = here() === shown.current ? null : (scrolled.get(here()) ?? 0);
     };
     area.addEventListener('scroll', remember, { passive: true });
     window.addEventListener('popstate', pop);
@@ -42,15 +47,27 @@ export function useShellController(initialTheme: ThemeChoice) {
     };
   }, []);
   useEffect(() => {
+    if (shown.current === pathname) return;
+    const first = shown.current === null;
+    shown.current = pathname;
     const back = popped.current;
     popped.current = null;
-    if (pathname && !window.location.hash) document.querySelector('[data-page-scroll]')?.scrollTo?.(0, back ?? 0);
-    // The keyboard scrolls what holds the focus: on a new page, and on the first, the page takes it. Not from anything
-    // that took the focus on purpose outside the page: a dialog, a menu or list that is open, the assistant, or the
-    // shell's own opened menu. Without this PageDown and Space do nothing until a click. The page draws no ring
-    // (globals.css `main#content:focus-visible`).
     const page = document.getElementById('content');
     const active = document.activeElement;
+    if (first) {
+      // The first page is where the browser put it: nothing is scrolled, and the focus is taken only from nobody, so
+      // PageDown and Space scroll the page at once. The cost: Tab then starts in the page, and the skip link and the
+      // top bar are a Shift+Tab away. Without the focus the keyboard would scroll nothing until a click.
+      // A # link keeps its own place for the next Tab.
+      if (active === document.body && !window.location.hash) page?.focus({ preventScroll: true });
+      return;
+    }
+    const area = document.querySelector('[data-page-scroll]');
+    if (back !== null) area?.scrollTo?.(0, back);
+    else if (!window.location.hash) area?.scrollTo?.(0, 0);
+    // The keyboard scrolls what holds the focus: on a new page the page takes it. Not from anything that took the
+    // focus on purpose outside the page: a dialog, a menu or list that is open, the assistant, or the shell's own
+    // opened menu. The page draws no ring (globals.css `main#content:focus-visible`).
     const held = active?.closest('[role="dialog"], [role="menu"], [role="listbox"], [data-assistant-drawer]');
     if (page && !page.contains(active) && !held && !menuOpen.current) page.focus({ preventScroll: true });
   }, [pathname]);

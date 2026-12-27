@@ -111,6 +111,16 @@ Each follows from the points above; the owner can change any of them.
 9. **One lock order.** Every team change, an acceptance included, locks the Owner rows first, then the operator rows it reads, then the invitation; the public accept page's read takes no lock.
 10. **"Sign out everywhere" commits before its audit entry.** The rules are asked under the team's locks; the sessions are then ended by identity on its own connection, with no team lock held, and the entry is written after. A failed audit write leaves the sessions ended and says exactly that ("signed out, but the record could not be written"), never that nothing changed.
 
+## Settled while building "Add people" for a company (AIV-P2-209, 27 Dec 2026)
+
+Each follows from the points above; the owner can change any of them.
+
+1. **One send is all or nothing.** Up to 20 addresses with one role and one set of jobs are invited in one transaction: every invitation, its email, and one audit entry each, written last. An address that is not whole, is written twice, or belongs to an active member, a job of another workspace, or too few places refuses the whole send; nobody is invited.
+2. **Places for a send** are claimed once: a role that uses a place (point 12) is refused when the places used plus the addresses pass the limit. Hiring owners and interviewers are never refused.
+3. **A send has a key**, made when the form opens and kept on each invitation. A second send with the key makes and sends nothing and answers the first one's people without a link: a link is shown once, and "Make a new link" gives another.
+4. **The inviter's words** (up to 500 characters) are kept on the invitation and shown, as plain text, in the email and on the join page; never in a subject, a log or an audit value. The join page names the inviter by their display name only; an inviter whose account has no name is not named by their email on a public page.
+5. **The role's "can" and "Cannot" lists** on the form are the join page's lines and the actions the permission table refuses the role, each held against the module's `authorize` by a test. A hiring owner is not said to decide who goes forward: recruiters record decisions (point 9).
+
 ## Settled while building groups (AIV-P2-214, AIV-P2-215, 27 Dec 2026)
 
 Each follows from point 11; the owner can change any of them.
