@@ -18,6 +18,7 @@ const sub = (status: Subscription['status'], plan: Subscription['plan'] = 'plus'
   stripeSubscriptionId: null,
   checkoutId: null,
   checkoutSessionId: null,
+  plusMemberId: null,
 });
 
 describe('entitlementsAt (AIV-P4-001)', () => {

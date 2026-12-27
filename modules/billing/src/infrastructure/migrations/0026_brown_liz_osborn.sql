@@ -1,0 +1,1 @@
+ALTER TABLE "billing"."subscription" ADD COLUMN "plus_member_id" uuid;
