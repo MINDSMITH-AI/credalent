@@ -1,3 +1,4 @@
+import { createAudit } from '@credalent/audit/composition';
 import { withWorkspace } from '@credalent/db';
 import { createDb } from '@credalent/db/client';
 import { expect, test } from '@playwright/test';
@@ -69,11 +70,13 @@ test('J0: finance fills in the details, writes an invoice and sends it with its 
   const db = createDb(databaseUrl, { max: 1 });
   try {
     const [stored] = await withWorkspace(db, workspaceId, (tx) =>
-      tx.execute(sql`select status, total_minor::int as total, substr(pdf, 1, 4) = '%PDF'::bytea as pdf,
+      tx.execute(sql`select status, (subtotal_minor + vat_minor)::int as total, substr(pdf, 1, 4) = '%PDF'::bytea as pdf,
         (select count(*)::int from notifications.message where template = 'invoice') as emails
         from billing.invoice where number = ${number}`),
     );
     expect(stored).toEqual({ status: 'sent', total: 52_500, pdf: true, emails: 1 });
+    const sends = await createAudit(db).listPlatformNews(['invoice.sent'], new Date(Number(stamp)));
+    expect(sends).toHaveLength(1);
   } finally {
     await db.$client.end();
   }
