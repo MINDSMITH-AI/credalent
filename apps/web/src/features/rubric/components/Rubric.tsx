@@ -108,18 +108,26 @@ export function Rubric({
   const rows: Row[] = editing ? shown.map((c, index) => ({ ...c, id: String(index), index, editor: editing })) : [];
   const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
-  const message = editor && editor.status !== 'idle' && (
-    <div role={editor.status === 'saved' || editor.status === 'sent' ? 'status' : 'alert'} className="mx-5 mb-5">
+  // A save that did not happen is said in the bar (AIV-P1-765); one that did, under the list.
+  // Not while a retry is pending: the same failure again is then announced again.
+  const failed =
+    !editor || editor.pending || editor.status === 'idle' || editor.status === 'saved' || editor.status === 'sent'
+      ? undefined
+      : editor.status === 'saveFailed' || editor.status === 'saveForbidden'
+        ? ta(editor.status)
+        : t(`edit.${editor.status}`);
+  // "Draft saved" goes once something is changed again: the bar then says "Unsaved changes".
+  const done = editor?.status === 'sent' || (editor?.status === 'saved' && !(editor.editing && editor.dirty));
+  const message = editor && done && (
+    <output className="mx-5 mb-5 block">
       <Note>
-        {editor.status === 'sent'
-          ? hiringOwner
+        {editor.status === 'saved'
+          ? t('edit.saved')
+          : hiringOwner
             ? t('edit.sent', { name: hiringOwner })
-            : t('edit.sentNoOwner')
-          : editor.status === 'saveFailed' || editor.status === 'saveForbidden'
-            ? ta(editor.status)
-            : t(`edit.${editor.status}`)}
+            : t('edit.sentNoOwner')}
       </Note>
-    </div>
+    </output>
   );
   // The state of the version the list shows, beside "What the job needs".
   const shownState = rubric?.history.find((h) => h.version === rubric.shown?.version)?.status;
@@ -192,7 +200,7 @@ export function Rubric({
                 <>
                   <Button onClick={editing.onAdd}>{t('edit.add')}</Button>
                   {/* The page's bottom bar (AIV-P1-761): Cancel, Save, and the send for approval where email is on. */}
-                  <FormFooter>
+                  <FormFooter error={failed} unsaved={editing.dirty ? tForm('unsaved') : undefined}>
                     <Button variant="ghost" onClick={editing.onCancel}>
                       {t('edit.cancel')}
                     </Button>

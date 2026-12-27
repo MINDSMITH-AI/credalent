@@ -254,6 +254,17 @@ function Kit({ view, pack = model.packs[0] }: { view: EditorViewModel; pack?: Dr
   );
 }
 
+// AIV-P1-765: a closed row is one line, so a family never wraps.
+describe('the job types list', () => {
+  it('keeps a family on one line', () => {
+    show(<JobTypes view={viewModel()} />);
+    const headers = screen.getAllByRole('columnheader').map((h) => h.textContent);
+    const row = screen.getAllByRole('row')[1] as HTMLElement;
+    const cell = row.children[headers.findIndex((h) => h?.includes('Family'))] as HTMLElement;
+    expect(cell.className).toContain('whitespace-nowrap');
+  });
+});
+
 describe('industry kits', () => {
   it('a kit opens its own page and is edited on another', () => {
     show(<Packs view={viewModel()} />);
