@@ -7756,6 +7756,9 @@
         "used": "They will use a place."
       },
       "assistantEnds": "Their ChatGPT or Claude connection ends.",
+      "placeKept": "Their place stays used.",
+      "otherWorkspaces": "Their other workspaces work as before.",
+      "pauseHolds": "They still hold: {work}. A pause hands nothing over.",
       "save": "Save the change",
       "saving": "Saving…",
       "jobs": "Their jobs",
@@ -7814,6 +7817,16 @@
           "button": "Save jobs",
           "consequence": "It applies from the next page they open."
         },
+        "pause": {
+          "title": "Pause access for {person}?",
+          "button": "Pause access",
+          "consequence": "They are refused here from the next page they open, and so is their ChatGPT or Claude connection. Resuming gives back what they could do, with the same jobs."
+        },
+        "resume": {
+          "title": "Resume access for {person}?",
+          "button": "Resume access",
+          "consequence": "They can work here again from the next page they open, as this page shows it."
+        },
         "signOut": {
           "title": "Sign {person} out everywhere?",
           "button": "Sign out everywhere",
@@ -7828,11 +7841,14 @@
       "errors": {
         "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days. Nothing was changed.",
         "failed": "That did not go through. Nothing was changed. Try again.",
+        "changed": "Their access was already changed. Nothing was changed now. Close this to see it.",
         "receiver": "Someone you chose can no longer take the work. Nothing was changed. Choose again.",
         "left": "They still have open work. Nothing was changed. Choose who takes it:"
       },
       "done": {
         "saved": "Saved.",
+        "paused": "{person} is paused.",
+        "resumed": "{person} can work here again.",
         "signedOut": "{person} is signed out everywhere."
       },
       "did": {

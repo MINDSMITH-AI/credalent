@@ -10,8 +10,11 @@ import { refusedToNoAccess } from '@/server/noAccess';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
+  pausePersonSchema,
   removePersonSchema,
   signOutPersonSchema,
+  type PausePersonInput,
+  type PauseResult,
   type RemovePersonInput,
   type RemoveResult,
 } from '../domain/person.ts';
@@ -51,6 +54,35 @@ export async function removeFromTeam(raw: RemovePersonInput): Promise<RemoveResu
   }
   if (!result) redirect(NO_ACCESS);
   // Every page that names who holds a job, an interview or a request.
+  revalidatePath('/app', 'layout');
+  return { ok: true };
+}
+
+/**
+ * "Pause access" and "Resume access" (AIV-P2-212): the person is refused in this workspace from their next request, or
+ * works here again as before. Audited last, in the one transaction. Who may: as `removeFromTeam`.
+ */
+export async function pausePerson(raw: PausePersonInput): Promise<PauseResult> {
+  const input = pausePersonSchema.safeParse(raw);
+  if (!input.success) return { ok: false, error: 'failed' };
+  const { userId, intent } = input.data;
+  let result;
+  try {
+    result = await inActiveWorkspace(async (ctx) => {
+      await getWorkspaces()[intent === 'pause' ? 'pauseMember' : 'resumeMember'](ctx, userId);
+      return true;
+    });
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    if (refused(error)) redirect(NO_ACCESS);
+    if (error instanceof WorkspaceError && error.code === 'undo_open') return { ok: false, error: 'undoOpen' };
+    if (error instanceof WorkspaceError && error.code === 'access_changed') return { ok: false, error: 'changed' };
+    logFailure(`members-${intent}`, error);
+    return { ok: false, error: 'failed' };
+  }
+  if (!result) redirect(NO_ACCESS);
+  // Every page that offers people for work.
   revalidatePath('/app', 'layout');
   return { ok: true };
 }

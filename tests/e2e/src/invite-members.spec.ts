@@ -197,6 +197,37 @@ test("Scenario: Changing a member's jobs, on their page after a preview", async 
   await expect(row(page, 'rami@example.com').getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
 });
 
+/** Whether Rami's access here works, as stored, and the last entry about him. */
+const ramiStored = () =>
+  inHarbour(async (db, workspaceId) =>
+    withWorkspace(db, workspaceId, async (tx) => {
+      const [stored] = await tx.execute<{ status: string; action: string }>(
+        sql`select m.status, (select e.action from audit.entry e where e.subject_id = m.user_id order by e.seq desc limit 1) as action
+          from workspaces.member m where m.user_id = (select id from identity."user" where email = 'rami@example.com')`,
+      );
+      return stored && { ...stored };
+    }),
+  );
+
+// AIV-P2-212 "Pause and resume". That every request of a paused person is refused is tests/integration/src/team-person.test.ts.
+test('pause a member: he reads "Paused" on the team until he is resumed', async ({ page }) => {
+  await openMembers(page);
+  await openPerson(page, 'rami@example.com');
+  const change = async (button: string, says: RegExp) => {
+    await page.getByRole('button', { name: button }).click();
+    await page
+      .getByRole('dialog', { name: new RegExp(`^${button} for `) })
+      .getByRole('button', { name: button })
+      .click();
+    await expect(page.getByText(says)).toBeVisible();
+  };
+  await change('Pause access', / is paused\.$/);
+  expect(await ramiStored()).toEqual({ status: 'paused', action: 'member.paused' });
+  // Resumed again, as the other specs know him.
+  await change('Resume access', / can work here again\.$/);
+  expect(await ramiStored()).toEqual({ status: 'active', action: 'member.resumed' });
+});
+
 // AIV-P2-060 Scenario: The active-workspace pointer follows membership. Lina's active workspace was Gulf Talent Partners
 // until she was removed from it (seed.ts), so she lands on her other workspace, Harbour Talent; removed from that too,
 // she has none and gets the no-workspace page, never the 403 page. The mutation-checked proof is workspaces.test.ts.

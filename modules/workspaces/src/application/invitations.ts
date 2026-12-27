@@ -615,5 +615,42 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         before: { role: members.find((m) => m.userId === userId)?.role ?? null },
       });
     },
+
+    /**
+     * Admins (AIV-P2-212). The person is refused here from their next request and keeps their role, grants, groups,
+     * place and connections for `resumeMember`. Whoever pauses is another active admin or the owner, asked under the
+     * members lock, so a workspace without an owner always keeps an active admin.
+     */
+    async pauseMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'active'))
+        throw new WorkspaceError('access_changed');
+      await assertUndoKept(store, ctx.workspaceId, members, userId, now());
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
+      await store.clearActiveWorkspace(userId, ctx.workspaceId);
+      await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.paused',
+        subject: { type: 'member', id: userId },
+      });
+    },
+
+    /** Admins (AIV-P2-212). A paused person works here again, as their stored role, grants and groups say. */
+    async resumeMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'paused'))
+        throw new WorkspaceError('access_changed');
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'active');
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.resumed',
+        subject: { type: 'member', id: userId },
+      });
+    },
   };
 }

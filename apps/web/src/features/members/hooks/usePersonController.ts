@@ -3,15 +3,17 @@ import { useState } from 'react';
 import { ADD_ROLES, initialManageState, type ManageState } from '../domain/members.ts';
 import type { PersonDialog, PersonFacts, PersonView } from '../domain/person.ts';
 import { manageMember } from '../services/memberActions.ts';
-import { removeFromTeam, signOutPerson } from '../services/personActions.ts';
+import { pausePerson, removeFromTeam, signOutPerson } from '../services/personActions.ts';
 
 type Answer = { error: PersonView['error']; left?: PersonView['left'] };
+
+const DONE = { signOut: 'signedOut', pause: 'paused', resume: 'resumed' } as const;
 
 const managed = (state: ManageState): Answer => ({ error: state.feature ? 'limit' : state.error });
 
 /**
- * One person's page (AIV-P2-212, AIV-P2-213): the role picked, the open preview (a role change, their jobs, a sign-out
- * or the removal with its hand-over) and what the server answered. Nothing is sent until the preview is confirmed; a
+ * One person's page (AIV-P2-212, AIV-P2-213): the role picked, the open preview (a role change, their jobs, a
+ * pause, a sign-out or the removal with its hand-over) and what the server answered. Nothing is sent until the preview is confirmed; a
  * refusal keeps it open with why nothing changed. The shared preview card ignores a second press while the first is sent.
  */
 export function usePersonController(person: PersonFacts): PersonView {
@@ -39,6 +41,11 @@ export function usePersonController(person: PersonFacts): PersonView {
         return managed(await manageMember(initialManageState, dialog.form));
       case 'signOut':
         return { error: (await signOutPerson({ userId: person.id })).ok ? null : 'failed' };
+      case 'pause':
+      case 'resume': {
+        const result = await pausePerson({ userId: person.id, intent: dialog.kind });
+        return { error: result.ok ? null : result.error };
+      }
       default: {
         const give = person.work.flatMap(({ key, kind, items }) => {
           const to = receivers[key];
@@ -66,8 +73,8 @@ export function usePersonController(person: PersonFacts): PersonView {
       const next = await send();
       if (next.error) {
         setAnswer(next);
-        // Something changed since the page was read: the choices are offered again from what is stored now.
-        if (next.error === 'left' || next.error === 'receiver') {
+        // Something changed since the page was read: the page and its choices are read again from what is stored now.
+        if (next.error === 'left' || next.error === 'receiver' || next.error === 'changed') {
           setReceivers({});
           router.refresh();
         }
@@ -75,7 +82,7 @@ export function usePersonController(person: PersonFacts): PersonView {
       }
       // The person is gone: back to the list, which the action has made fresh.
       if (dialog?.kind === 'remove') router.push('/app/settings/members');
-      setDone(dialog?.kind === 'signOut' ? 'signedOut' : 'saved');
+      setDone(dialog && dialog.kind in DONE ? DONE[dialog.kind as keyof typeof DONE] : 'saved');
       setDialog(null);
       return true;
     },

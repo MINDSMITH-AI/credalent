@@ -597,6 +597,13 @@ export interface WorkspacesContract {
    * members page does), since this module does not know jobs.
    */
   removeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /**
+   * The owner and admins (AIV-P2-212): refuses this person here from their next request; their role, grants, groups and
+   * place stay. Refused as `holdPerson`, `undo_open` as for a removal, and `access_changed` unless they are active.
+   */
+  pauseMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /** The owner and admins: ends a pause, with what they had. As `pauseMember`; `access_changed` unless they are paused. */
+  resumeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
 
   /**
    * The user's active workspace id, re-checked against their active memberships: a pointer to one they left moves to
