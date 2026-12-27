@@ -694,6 +694,12 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       expect(await evidence.getLinkRead(ctx, tareksDune.linkSourceId)).toBeNull();
       expect(await evidence.getLinkRead(ctx, tareksOwnLinkSourceId)).not.toBeNull();
     });
+    // Nor is it hers to link to her job's competencies: that would score her job on it.
+    // SAFETY: mutation check: the hidden-source check dropped from linkToCompetency -> this test failed (it was linked)
+    const link = { jobId: f1, competencyId: COMPETENCY, level: 2 };
+    expect(
+      await refusal(as(LAYLA, (ctx) => evidence.linkToCompetency(ctx, tareksDune.itemId, link, 'Synthetic'))),
+    ).toBe('403');
     // Nothing changes for a recruiter in no group.
     expect(await read(RANA)).toEqual({
       shared: true,

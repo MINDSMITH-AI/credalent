@@ -297,6 +297,7 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     // Nothing says the person was known: the lookup before the add reads as nobody (the scenario above).
     expect(await apply(LAYLA, f1, 'Mariam Saleh')).toBe(mariam);
     expect(await names(LAYLA)).toEqual(['Mariam Saleh', 'Sami Haddad', 'Tarek Mansour']);
+    // SAFETY: mutation check: `inOrder` ignored by the repository -> this test failed (Tarek or Sami came first)
     // First in her list, as someone added just now, though the workspace first held Mariam months before.
     await admin.execute(sql`update candidates.person set created_at = '2026-10-03T08:00:00Z' where id = ${mariam}`);
     await admin.execute(sql`update intake.application set received_at = '2026-12-28T08:00:00Z'
