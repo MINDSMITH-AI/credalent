@@ -11,7 +11,6 @@ export async function TeamHeader({ current }: { current: 'people' | 'roles' }) {
     <>
       <PageHeader
         title={t(`${page}.title`)}
-        description={t(`${page}.subtitle`)}
         // "Add people" (AIV-P2-202): the People page's one primary button.
         actions={
           current === 'people' && (

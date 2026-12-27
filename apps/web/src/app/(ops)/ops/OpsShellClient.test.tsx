@@ -67,22 +67,34 @@ const groups = () =>
 
 describe('The console shell', () => {
   // AIV-P2-221 Scenarios: The groups; Billing screens off.
-  it('groups the built pages as the artboards do, with no billing group in the pilot', () => {
+  it('groups the built pages in the order an operator works, with no billing group in the pilot', () => {
     show();
     expect(within(nav()).getByRole('link', { name: 'Credalent Operations' })).toBeTruthy();
     expect(groups()).toEqual([
-      ['Platform', 'Overview', 'Business', 'Audit log', 'Team'],
+      ['Platform', 'Overview', 'Business'],
       ['Customers', 'Workspaces', 'Approvals'],
       ['Messages', 'Support', 'Notifications'],
       ['Trust', 'Moderation'],
       ['Quality', 'Master data', 'Scoring quality'],
+      ['Administration', 'Team', 'Audit log'],
     ]);
   });
 
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
-  it('with the pilot off, links the plans and the feature master last, and marks the one in view', () => {
+  it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
     show('/ops/billing/features', true);
-    expect(groups().at(-1)).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups()[2]).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups().map(([name]) => name)).toEqual([
+      'Platform',
+      'Customers',
+      'Subscription',
+      'Messages',
+      'Trust',
+      'Quality',
+      'Administration',
+    ]);
+    // AIV-P1-762: 36 px with a mouse only; 44 px otherwise.
+    expect(linkTo('Plans').className.split(' ')).toEqual(expect.arrayContaining(['h-11', 'pointer-fine:h-9']));
     expect(linkTo('Plans').getAttribute('href')).toBe('/ops/billing/plans');
     expect(linkTo('Feature master').getAttribute('href')).toBe('/ops/billing/features');
     expect(linkTo('Feature master').getAttribute('aria-current')).toBe('page');
@@ -188,6 +200,9 @@ describe('the page frame', () => {
     const page = screen.getByRole('main');
     expect(area?.contains(page)).toBe(true);
     expect(page.hasAttribute('data-page-shell')).toBe(true);
+    // AIV-P1-763: the console's pages take the whole width, with the smaller header.
+    expect(page.hasAttribute('data-compact')).toBe(true);
+    expect(page.className).not.toContain('max-w-page');
     expect(area?.contains(nav())).toBe(false);
     expect(area?.contains(screen.getByRole('banner'))).toBe(false);
     // Below 1024 px the area has no class of its own that would make it scroll: the rule is one media query in styles.css.
@@ -266,5 +281,78 @@ describe('the page frame', () => {
     again(rerender, '/ops/workspaces');
     expect(document.activeElement).toBe(inside);
     dialog.remove();
+  });
+
+  it('a Back that stays on the page (a # link, another ?page) leaves nothing behind: the next page opens at its top', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 400;
+    area.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('Back, then Forward before the other page is drawn, leaves nothing behind: the next page opens at its top', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 400;
+    area.dispatchEvent(new Event('scroll'));
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    window.history.replaceState(null, '', '/ops/audit');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.replaceState(null, '', '/ops/workspaces');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.pushState(null, '', '/ops/approvals');
+    again(rerender, '/ops/approvals');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('Back restores the place after a filter or tick rewrote the query without a scroll (AIV-P1-496)', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 250;
+    area.dispatchEvent(new Event('scroll'));
+    window.history.replaceState(null, '', '/ops/audit?action=approved');
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    window.history.replaceState(null, '', '/ops/audit?action=approved');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    again(rerender, '/ops/audit');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 250);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('on the first page scrolls nothing, and takes the focus only when nobody has it', () => {
+    const scrollTo = vi.fn();
+    const own = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = scrollTo;
+    show('/ops');
+    expect(scrollTo).not.toHaveBeenCalled();
+    // PageDown and Space scroll what holds the focus: the page, at once.
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    cleanup();
+    // Someone already typing in the top bar while the page hydrates keeps the focus.
+    const typing = document.createElement('input');
+    document.body.append(typing);
+    typing.focus();
+    show('/ops');
+    expect(document.activeElement).toBe(typing);
+    expect(scrollTo).not.toHaveBeenCalled();
+    typing.remove();
+    Element.prototype.scrollTo = own;
   });
 });

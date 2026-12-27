@@ -33,7 +33,8 @@ export function BusinessFrame({
     <>
       <PageHeader
         title={t(`tabs.${page}`)}
-        description={t(page === 'pilot' && tabs.includes('home') ? 'about.pilotOver' : `about.${page}`)}
+        // Only what a figure rests on or what the page changes (AIV-P1-764); no line saying what the page is.
+        description={page === 'sales' || page === 'whatIf' ? t(`about.${page}`) : undefined}
       />
       <nav
         aria-label={t('title')}

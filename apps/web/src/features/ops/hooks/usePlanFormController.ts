@@ -29,7 +29,7 @@ const omit = (record: Record<string, PlanErrorCode>, key: string) =>
 
 /**
  * "Create a plan" (AIV-P5-027) and, with a `draft`, its edit (AIV-P5-077): edit, preview the card buyers see, then save.
- * Nothing is sent until "Save as draft" or "Save changes"; a refusal shows beside its field and nothing is saved.
+ * Nothing is sent until Save; a refusal shows beside its field and nothing is saved.
  */
 export function usePlanFormController(master: Feature[], draft?: Plan): PlanFormView {
   const [values, setValues] = useState<PlanFormValues>(() =>

@@ -71,7 +71,7 @@ export function SkillRecordForm({
           </Card>
         )}
         <EditorColumns columns="lg:grid-cols-2">
-          <FormSection title={t('cards.skillDetails.title')} lead={t('cards.skillDetails.lead')}>
+          <FormSection title={t('cards.skillDetails.title')}>
             <Field label={t('fields.name')} error={error('name')}>
               {(control) => (
                 <Input
@@ -191,7 +191,7 @@ export function SkillRecordForm({
           </FormSection>
 
           <div className="flex flex-col gap-6">
-            <FormSection title={t('cards.proficiency.title')} lead={t('cards.proficiency.lead')}>
+            <FormSection title={t('cards.proficiency.title')}>
               <LevelsTable
                 caption={t('cards.proficiency.title')}
                 textHeader={t('table.ability')}
@@ -204,7 +204,6 @@ export function SkillRecordForm({
             </FormSection>
             <FormSection
               title={t('cards.linkedCompetencies.title')}
-              lead={t('cards.linkedCompetencies.lead')}
               action={
                 <Link
                   href={masterDataHref('competencies') as Route}

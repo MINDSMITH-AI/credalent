@@ -34,7 +34,6 @@ export function LinkedSkillsCard({
   return (
     <FormSection
       title={t('cards.linkedSkills.title')}
-      lead={t('cards.linkedSkills.lead')}
       action={
         <Button onClick={() => searchRef.current?.focus()}>
           <Plus aria-hidden="true" className="size-4" />

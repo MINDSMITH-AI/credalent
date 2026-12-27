@@ -17,7 +17,7 @@ import { ApplicationDaysFields } from './ApplicationDaysFields.tsx';
 /**
  * "Edit job details" in the job header's menu (AIV-P1-207): the job's title, description, location and next deadline
  * (AIV-P2-018, what "Jobs by pace" on My desk measures it against), prefilled, with
- * "Save details" as the one primary button. The scoring guide never changes here; the form says so and links to it.
+ * Save as the one primary button. The scoring guide never changes here; the form says so and links to it.
  * With the days public applications open and close (AIV-P3-017).
  * Deviations: the Rubric artboard draws no edit form for the job fields (this ticket adds it), nor the application days
  * (no artboard draws them); a controller hook with

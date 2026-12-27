@@ -17,7 +17,7 @@ import {
 import { PlanForm } from './PlanForm.tsx';
 import { PlansList, type PlanRow } from './PlansList.tsx';
 
-// AIV-P5-027: Plans and pricing, and Create a plan. Synthetic plans only.
+// AIV-P5-027: Plans, and Create a plan. Synthetic plans only.
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -117,7 +117,7 @@ const rows: PlanRow[] = [team, enterprise, graduates].map((p) => ({
   action: p.status === 'draft' ? <button type="button">Put on sale: {p.name}</button> : null,
 }));
 
-describe('Plans and pricing', () => {
+describe('Plans', () => {
   it('counts each audience on its tab and shows the workspace plans first, with their price and basis', () => {
     show(
       <List
@@ -129,7 +129,9 @@ describe('Plans and pricing', () => {
         create={<button type="button">Create plan</button>}
       />,
     );
-    expect(screen.getByRole('heading', { level: 1, name: 'Plans and pricing' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Plans' })).toBeTruthy();
+    // AIV-P1-764: the title is the menu's word, and a page the menu opens has no breadcrumb.
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     expect(screen.getByRole('radio', { name: /Workspace plans/ }).closest('label')?.textContent).toContain('2');
     expect(screen.getByRole('radio', { name: /Candidate plans/ }).closest('label')?.textContent).toContain('1');
     const table = screen.getByRole('table', { name: 'Workspace plans' });
@@ -291,6 +293,17 @@ const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> =>
 });
 
 describe('Create a plan', () => {
+  // AIV-P1-764: the breadcrumb starts at the menu's section, and the draft rule is said once, before any preview.
+  it('opens under "Plans" and says once that a plan starts as a draft', () => {
+    show(<Form {...view()} />);
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(crumbs.textContent).not.toContain('Billing');
+    expect(within(crumbs).getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe('/ops/billing/plans');
+    expect(
+      screen.getAllByText('Saved plans start as drafts. Nobody can buy a draft until you put it on sale.'),
+    ).toHaveLength(1);
+  });
+
   it('shows the ranking row as fixed, with no control, and the candidate fields only for candidates', () => {
     show(<Form {...view()} />);
     expect(screen.getByText('Fixed for every plan')).toBeTruthy();
@@ -405,12 +418,15 @@ describe('Create a plan', () => {
     expect(onSave).toHaveBeenCalledOnce();
   });
 
+  it('a failed save is said in the bottom bar (AIV-P1-761)', () => {
+    show(<Form {...view({ step: 'preview', preview: graduates, failure: 'failed' })} />);
+    expect(screen.getByRole('alert').closest('[data-page-bar]')).toBeTruthy();
+  });
+
   it('says it is saved as a draft, and links to the plans', () => {
     show(<Form {...view({ step: 'saved' })} />);
     expect(screen.getByRole('status').textContent).toContain('Saved as a draft.');
-    expect(screen.getByRole('link', { name: 'See it in Plans and pricing' }).getAttribute('href')).toBe(
-      '/ops/billing/plans',
-    );
+    expect(screen.getByRole('link', { name: 'See it in Plans' }).getAttribute('href')).toBe('/ops/billing/plans');
   });
 });
 

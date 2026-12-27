@@ -41,7 +41,7 @@ Credalent shows the work behind every hiring score. The interface is calm, light
 - Spacing is a 4px scale: `space-1` to `space-12`. Cards pad `space-6`; rows pad `space-4` by `space-6`; card grids gap `space-5`; the app gutter is `space-9`.
 - Radii: `radius-tag` 7px chips, `radius-control` 10px buttons, inputs, nav items and tiles, `radius-card` 17px cards, `radius-dialog` 20px dialogs, `radius-full` avatars and bars.
 - Depth comes from the hairline, not the shadow. `shadow-1` on cards is nearly invisible. `shadow-float` only for the hero proof card; `shadow-pop` only for dialogs and menus.
-- Controls are 44px (`control-standard`), 36px in dense tables on fine pointers, 52px for website calls to action.
+- Controls are 44px (`control-standard`), 36px in dense tables and the operator console's side menu and page header buttons on fine pointers, 52px for website calls to action.
 - Focus is a 3px solid `focus` ring, offset 2px, on every control.
 - Motion: `motion-duration` (150ms) on colour and background only. No entrance animation in the product; everything is off under reduced motion.
 - Layout: a 224px sidebar and 76px top bar; four KPI cards on desktop, two on tablet, one on mobile; the sidebar collapses below 1200px; charts stack under actions below 768px.

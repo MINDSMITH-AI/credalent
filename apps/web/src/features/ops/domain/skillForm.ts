@@ -55,7 +55,7 @@ export const skillValuesFor = (row: SkillRow): SkillValues => ({
 });
 
 /**
- * What a footer button sends. "Save draft" on a new skill stores a draft; saving a draft skill keeps it, publishing moves it to
+ * What Save sends (the main save, AIV-P1-761): a new skill is never a draft; saving a draft skill moves it to
  * published in the same save. A proposal's approval is always published (nothing proposed is offered before).
  */
 export const skillSave = (

@@ -213,14 +213,14 @@ describe('Scenario: Invitations', () => {
     ]);
     expect(within(rowOf('sofia@example.com')).getByText('Link ended').parentElement?.querySelector('svg')).toBeTruthy();
     expect(buttonsOf('sofia@example.com')).toEqual([
-      'Send the invitation to s***@example.com again',
+      'Send again to s***@example.com',
       'Take back the invitation to s***@example.com',
     ]);
   });
 
   it('"Send again" for an ended link sends it at once and says so, for an emailed invitation too', async () => {
     show(<Team />);
-    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to s***@example.com again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send again to s***@example.com' }));
     await waitFor(() => expect(posted()).toEqual([{ intent: 'reissue', invitationId: 'sofia@example.com' }]));
     // The status is mounted empty and filled when the action answers.
     await waitFor(() =>
@@ -244,7 +244,7 @@ describe('Scenario: Invitations', () => {
   it('a refused "Send again" says nothing was sent', async () => {
     manage.member.mockImplementation(async (previous) => ({ error: 'failed', done: previous.done, link: null }));
     show(<Team />);
-    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to h***@example.com again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send again to h***@example.com' }));
     expect((await screen.findByRole('alert')).textContent).toBe('That change did not go through. Try again.');
     expect(screen.queryByText(/A new invitation was sent/)).toBeNull();
   });

@@ -4,7 +4,7 @@ import { expectAccessible } from './gallery.ts';
 import { PIA } from './workspaces.ts';
 import { choose as chooseOption } from './choose.ts';
 
-// AIV-P5-027: the operator console's Plans and pricing at /ops/billing/plans and Create a plan at
+// AIV-P5-027: the operator console's Plans at /ops/billing/plans and Create a plan at
 // /ops/billing/plans/new (artboards 2.4 and 2.6). Each run saves its own stamped synthetic plans, so a reused local
 // database works; money, audit and the database's refusals are proven in
 // tests/integration/src/plans.test.ts, refused fields in ops/domain/plans.test.ts and Plans.test.tsx, who is refused in
@@ -38,7 +38,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await signInOperator(page, PIA);
 
   await page.goto('/ops/billing/plans');
-  await expect(page.getByRole('heading', { level: 1, name: 'Plans and pricing' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Plans' })).toBeVisible();
 
   // Scenario: Create a candidate plan as a draft
   await page.getByRole('link', { name: 'Create plan' }).click();
@@ -56,7 +56,7 @@ test('J0: the operator drafts a candidate plan after a preview, puts it on sale 
   await expect(page.getByText('Nobody can buy a draft until you put it on sale.')).toBeVisible();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Saved as a draft.');
-  await page.getByRole('link', { name: 'See it in Plans and pricing' }).click();
+  await page.getByRole('link', { name: 'See it in Plans' }).click();
 
   await choose(page, 'Candidate plans');
   await expect(row(page, name)).toContainText('Draft');

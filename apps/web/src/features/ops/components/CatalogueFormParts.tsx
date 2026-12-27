@@ -74,7 +74,7 @@ export function useFieldError({ shown, refusal }: Pick<RecordFormView<object>, '
   };
 }
 
-/** A card of an editor: its title, one line saying what it holds, and an optional action at the top right. */
+/** A card of an editor: its title, a line under it only where it states a rule, and an optional action at the top right. */
 export function FormSection({
   title,
   lead,
@@ -82,7 +82,7 @@ export function FormSection({
   children,
 }: {
   title: string;
-  lead: string;
+  lead?: string;
   action?: ReactNode;
   children: ReactNode;
 }) {
@@ -91,7 +91,7 @@ export function FormSection({
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
           <h2 className="font-display text-section text-text">{title}</h2>
-          <p className="text-body text-text-2">{lead}</p>
+          {lead && <p className="text-body text-text-2">{lead}</p>}
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>

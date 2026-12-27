@@ -29,12 +29,17 @@ export function PageHeader({ breadcrumb, title, description, actions, as = 'h1',
       >
         {/* Actions that would squeeze the title under 20rem go to their own line (a candidate's four, at 820 px). */}
         <div className="flex min-w-0 flex-col gap-1 md:flex-1 md:basis-80">
-          <Title className={`wrap-anywhere font-display ${step ? 'text-section' : 'text-title'}`}>{title}</Title>
+          {/* In the operator console (`PageContainer compact`) the page's title is the section size (AIV-P1-763). */}
+          <Title
+            className={`wrap-anywhere font-display ${step ? 'text-section' : 'text-title in-data-compact:text-section in-data-compact:tracking-normal'}`}
+          >
+            {title}
+          </Title>
           {/* Full width, not a reading measure: a Jobs intro stays on one line (AIV-P1-525). */}
           {description && <div className="text-meta text-text-3">{description}</div>}
         </div>
         {/* Hidden while it holds no button; a hidden `Agent` puts its reopen button first (AIV-P1-530). */}
-        <div className="flex flex-wrap gap-2 hidden-without-controls md:shrink-0 md:justify-end">
+        <div data-page-actions className="flex flex-wrap gap-2 hidden-without-controls md:shrink-0 md:justify-end">
           <div data-agent-reopen className="contents" />
           {actions}
         </div>

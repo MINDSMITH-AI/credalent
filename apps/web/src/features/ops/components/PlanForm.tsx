@@ -8,7 +8,6 @@ import {
   Card,
   Checkbox,
   Chip,
-  FieldError,
   FormFooter,
   Input,
   PageHeader,
@@ -84,9 +83,8 @@ const seeIt = (chunks: ReactNode) => (
  *   agreement), which hides "Price in AED", "Billing period" and "Extra member" (and "Free trial" by agreement), and the
  *   "Unlimited" box beside "Members included" and "Live jobs", which hides "Extra member" for members.
  * - APlanNew draws create mode only (AIV-P5-077). Editing a draft reuses it with the title "Edit {name}", its own
- *   description, "Who buys it" as plain text, a "Reason" field, the list of changes under the card, and "Save changes" in
- *   place of "Save as draft".
- * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
+ *   description, "Who buys it" as plain text, a "Reason" field, the list of changes under the card, and the same Save.
+ * - The breadcrumb starts at "Plans", the menu's section (AIV-P1-764); the Billing page and sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features (AIV-P2-176) are on no artboard; the list draws them as the other features.
  */
@@ -146,7 +144,6 @@ export function PlanForm(view: PlanFormView) {
         <Breadcrumb
           label={t('breadcrumb.label')}
           items={[
-            <span key="1">{t('breadcrumb.billing')}</span>,
             <Link key="2" href="/ops/billing/plans">
               {t('title')}
             </Link>,
@@ -155,7 +152,8 @@ export function PlanForm(view: PlanFormView) {
         />
       }
       title={title}
-      description={t(editing ? 'edit.description' : 'new.description')}
+      // Said once, on the form and on its preview alike: nobody can buy a draft (AIV-P1-764).
+      description={t(editing ? 'edit.description' : 'new.draftNote')}
     />
   );
 
@@ -409,14 +407,8 @@ export function PlanForm(view: PlanFormView) {
                   ))}
                 </ul>
               ))}
-            <p className="text-meta text-text-2">{t('new.draftNote')}</p>
-            {view.failure && (
-              <div role="alert">
-                <FieldError id="plan-failure">{t(`form.errors.${view.failure}`)}</FieldError>
-              </div>
-            )}
-            {/* The page's bottom bar (AIV-P1-761): back to the form, then the one primary, Save. */}
-            <FormFooter>
+            {/* The page's bottom bar (AIV-P1-761): a failed save on its left, back to the form, then the one primary, Save. */}
+            <FormFooter error={view.failure ? t(`form.errors.${view.failure}`) : undefined}>
               <Button type="button" variant="ghost" onClick={view.onBack}>
                 {t('new.back')}
               </Button>

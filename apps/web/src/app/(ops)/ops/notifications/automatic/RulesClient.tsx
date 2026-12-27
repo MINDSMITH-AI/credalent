@@ -12,7 +12,7 @@ export function RulesClient({ rules, mayChange }: { rules: RuleRowView[]; mayCha
   const actions = useRulesController();
   return (
     <>
-      <PageHeader title={t('title')} description={t('rules.description')} />
+      <PageHeader title={t('title')} />
       <MessageTabs current="automatic" />
       <NotificationRules rules={rules} mayChange={mayChange} actions={actions} />
     </>

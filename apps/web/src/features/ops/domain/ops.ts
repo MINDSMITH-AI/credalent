@@ -57,14 +57,19 @@ export const isBillingSection = (id: string): id is BillingSection => BILLING_SE
 
 export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTION_PAGES } as const;
 
-/** The side menu's groups, as every operator artboard draws them (AIV-P2-221). Approvals is not drawn: it is about customers. */
+/**
+ * The side menu's groups (AIV-P2-221), in the order an operator works (owner, 27 Dec 2026): customers and their money
+ * first, then messages and trust, then what is configured, and who runs the platform last. The artboards put Audit log
+ * and Team under Platform and Subscription last. Approvals is not drawn: it is about customers.
+ */
 export const OPS_NAV_GROUPS = [
-  { id: 'platform', items: ['home', 'business', 'audit', 'team'] },
+  { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals'] },
+  { id: 'subscription', items: ['plans', 'features'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation'] },
   { id: 'quality', items: ['master-data', 'quality'] },
-  { id: 'subscription', items: ['plans', 'features'] },
+  { id: 'administration', items: ['team', 'audit'] },
 ] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
