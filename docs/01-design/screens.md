@@ -245,12 +245,12 @@ The owner's design for the operator team and for the people of a recruiter compa
 | [`A-Roles.dc.html`](artboards/A-Roles.dc.html)                     | 9.4 Operator roles                          | /ops/team/roles                                  |
 | [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                      |
 | [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |
-| [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (extends the built page) |
-| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | /app/settings/members/new                        |
+| [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (People tab, AIV-P2-208) |
+| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new` (AIV-P2-209)         |
 | [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | /app/settings/members/import                     |
 | [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | /app/settings/members/[userId]                   |
 | [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | /app/settings/groups                             |
-| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | /app/settings/roles                              |
+| [`R-Roles.dc.html`](artboards/R-Roles.dc.html)                     | 11.6 Roles in your workspace, and hand over | `/app/settings/members/roles` (AIV-P2-208)       |
 | [`R-Join.dc.html`](artboards/R-Join.dc.html)                       | 11.7 Join from the invitation               | `/invite`, `/invite/welcome` (AIV-P2-217)        |
 
 The accept page of an operator invitation, `/invite/team` (AIV-P2-202), has no artboard: it is the shared status page with one action ("Sign in", "Join the team" or "Sign out"), and says only the invited role.

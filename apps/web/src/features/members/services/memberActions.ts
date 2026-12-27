@@ -1,6 +1,6 @@
 'use server';
 
-import { featureLock } from '@/server/features';
+import { featureLock, featureState } from '@/server/features';
 import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -18,18 +18,18 @@ import { redirect, unstable_rethrow } from 'next/navigation';
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
-import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
+import { getEmailPreview, getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { getOAuth } from '@/server/oauth';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
 import { getAudit } from '@/server/operator';
 import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
+import type { RenderedEmail } from '@/features/decision-pack/domain/emailPreview.ts';
 import { inviteQuery } from '../domain/accept.ts';
+import { addPeopleSchema, type AddPeopleInput, type AddPeopleResult } from '../domain/addPeople.ts';
 import {
-  initialInviteState,
   possessive,
-  parseInviteForm,
   parseManageForm,
   copyAgainSchema,
   handOverSchema,
@@ -39,10 +39,11 @@ import {
   type InviteOwnerInput,
   type InviteOwnerResult,
   type InviteLink,
-  type InviteState,
   type ManageState,
 } from '../domain/members.ts';
+import { teamEmails } from './loadAddPeople.ts';
 
+// Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
 const MEMBERS = '/app/settings';
 
 /** Only the workspace's own jobs may be named: the workspaces module does not know the jobs module's ids. */
@@ -52,6 +53,23 @@ const assertOwnJobs = async (ctx: WorkspaceContext, jobIds: string[]) => {
   if (!jobIds.every((id) => known.has(id))) throw new WorkspaceError('jobs_required');
 };
 
+/** The jobs and clients an invitation names, as its email says them; null for the whole workspace. */
+async function invitationScope(ctx: WorkspaceContext, access: { jobIds: string[]; clientIds: string[] }) {
+  const [jobs, clients, t] = [
+    await getJobs().listJobs(ctx),
+    access.clientIds.length ? await getWorkspaces().listClients(ctx) : [],
+    await getTranslations(defaultLocale, defaultTimeZone),
+  ];
+  return (
+    [
+      ...jobs.filter((j) => access.jobIds.includes(j.id)).map((j) => j.title),
+      ...clients
+        .filter((c) => access.clientIds.includes(c.id))
+        .map((c) => t('emails.memberInvitation.allOfClient', { client: possessive(c.name) })),
+    ].join(', ') || null
+  );
+}
+
 /**
  * Queues the invitation email (EInvite and ERoles artboards) in the invitation's transaction: from the inviting admin,
  * naming the jobs and clients, with the accept link. Throws when this environment cannot send email, so no invitation
@@ -60,30 +78,21 @@ const assertOwnJobs = async (ctx: WorkspaceContext, jobIds: string[]) => {
 async function queueInvitationEmail(ctx: WorkspaceContext, invitation: Invitation, token: string): Promise<void> {
   const email = getNotifications();
   if (!email) throw new Error('email is not configured in this environment');
-  const [sender, jobs, clients, t] = [
-    await senderFor(ctx),
-    await getJobs().listJobs(ctx),
-    invitation.clientIds.length ? await getWorkspaces().listClients(ctx) : [],
-    await getTranslations(defaultLocale, defaultTimeZone),
-  ];
-  const scope = [
-    ...jobs.filter((j) => invitation.jobIds.includes(j.id)).map((j) => j.title),
-    ...clients
-      .filter((c) => invitation.clientIds.includes(c.id))
-      .map((c) => t('emails.memberInvitation.allOfClient', { client: possessive(c.name) })),
-  ].join(', ');
   await email.notifications.queueEmail(
     { tx: ctx.tx, workspaceId: ctx.workspaceId },
     {
       template: 'member-invitation',
       to: invitation.email,
       causedBy: invitation.id,
-      sender,
+      sender: await senderFor(ctx),
       data: {
         role: invitation.role,
-        scope: scope || null,
+        scope: await invitationScope(ctx, invitation),
         expiresAt: invitation.expiresAt,
         link: `${email.origin}/invite${inviteQuery(token)}`,
+        // The inviter's own words (AIV-P2-209); the key is left out when there are none.
+        // SAFETY: the email signs them with its sender, so "Send again" by anyone else leaves them out.
+        ...(invitation.words && invitation.invitedBy === ctx.userId && { words: invitation.words }),
       },
     },
   );
@@ -147,52 +156,6 @@ const logFailure = (area: string, error: unknown) =>
   // The name only: an error's detail can repeat the email typed (AGENTS.md 1.2).
   log.error({ area, 'error.type': error instanceof Error ? error.name : 'unknown' }, 'members change failed');
 
-/**
- * "Invite" (AIV-P1-003): validates the form (AGENTS.md 3.7), then, as an admin of the active workspace (`member.invite`
- * in the module; anyone else gets the 403 page), stores the invitation and queues its email in one transaction. With
- * outbound email off (AIV-P1-205) nothing is queued: the link is returned once for the admin to send themselves. The
- * workspace and the inviter come from the server, never from the form.
- */
-export async function inviteMember(_previous: InviteState, form: FormData): Promise<InviteState> {
-  const values = {
-    email: String(form.get('email') ?? ''),
-    name: String(form.get('name') ?? ''),
-    title: String(form.get('title') ?? ''),
-  };
-  const parsed = parseInviteForm(form);
-  if ('error' in parsed) return { error: parsed.error, invited: null, values };
-  const { input } = parsed;
-  let result;
-  try {
-    const emailed = outboundOn();
-    result = await inActiveWorkspace(async (ctx) => {
-      await assertOwnJobs(ctx, input.jobIds);
-      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody who uses a place is invited and members
-      // keep access.
-      await getWorkspaces().authorize(ctx, 'member.invite');
-      const lock = await placeLock(ctx, input.role);
-      if (lock) return lock;
-      const { invitation, token } = await getWorkspaces().inviteMember(
-        ctx,
-        { ...input, name: input.name || null, title: input.title || null },
-        emailed ? (sent, sentToken) => queueInvitationEmail(ctx, sent, sentToken) : undefined,
-      );
-      return { expiresAt: invitation.expiresAt.toISOString(), path: emailed ? null : `/invite${inviteQuery(token)}` };
-    });
-  } catch (error) {
-    refusedToNoAccess(error);
-    unstable_rethrow(error);
-    if (error instanceof WorkspaceError && error.code === 'jobs_required')
-      return { error: 'jobsRequired', invited: null, values };
-    logFailure('members-invite', error);
-    return { error: 'failed', invited: null, values };
-  }
-  if (!result) redirect(NO_ACCESS);
-  if ('feature' in result.value) return { ...result.value, invited: null, values };
-  revalidatePath(MEMBERS);
-  return { ...initialInviteState, invited: { email: input.email, ...result.value } };
-}
-
 const inviteOwner = workspaceAction(
   'job.invite',
   async (ctx, input): Promise<InviteOwnerResult> => {
@@ -238,7 +201,7 @@ const answered = async (area: string, run: () => Promise<InviteOwnerResult>) => 
   }
   // Every job's header: the input is not read here, so a malformed call cannot reach this line with it.
   revalidatePath('/app/jobs', 'layout');
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return result;
 };
 
@@ -258,7 +221,7 @@ export async function copyInviteLinkAgain(input: CopyAgainInput): Promise<Invite
 
 /**
  * A change to one row of the members list, as an admin of the active workspace: change a member's role or jobs, remove
- * them, revoke an invitation, or replace its link (AIV-P1-205, the new link returned once). Each is authorised and
+ * them, take an invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
  * audited in the module; anyone else gets the 403 page.
  */
 export async function manageMember(previous: ManageState, form: FormData): Promise<ManageState> {
@@ -281,9 +244,20 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
       else if (input.intent === 'reissue') {
         const lock = await reissueLock(ctx, input.invitationId);
         if (lock) return lock;
-        const { invitation, token } = await workspaces.reissueInvitationLink(ctx, input.invitationId);
-        const expiresAt = invitation.expiresAt.toISOString();
-        link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
+        // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, before the
+        // module's audit entry, for an invitation first sent by email or by link; where it does not, the link is
+        // shown once to copy.
+        const emailed = outboundOn();
+        const { invitation, token } = await workspaces.reissueInvitationLink(
+          ctx,
+          input.invitationId,
+          undefined,
+          emailed ? (sent, sentToken) => queueInvitationEmail(ctx, sent, sentToken) : undefined,
+        );
+        if (!emailed) {
+          const expiresAt = invitation.expiresAt.toISOString();
+          link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
+        }
       } else await workspaces.revokeInvitation(ctx, input.invitationId);
       return null;
     });
@@ -317,7 +291,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   }
   if (!result) redirect(NO_ACCESS);
   if (result.value && 'feature' in result.value) return { ...result.value, done: previous.done, link: null };
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return { error: null, done: previous.done + 1, link };
 }
 
@@ -348,6 +322,123 @@ export async function handOverWorkspace(input: HandOverInput): Promise<{ ok: boo
     logFailure('members-hand-over', error);
     return { ok: false };
   }
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return { ok: true };
+}
+
+// "Add people" (AIV-P2-209, R-TeamInvite): one or several addresses with one role, the jobs and a few words.
+
+type AddRefusal = Extract<AddPeopleResult, { ok: false }>;
+
+/** Thrown inside the batch's transaction to refuse it before anything is stored; the action answers `answer`. */
+class AddRefused extends Error {
+  readonly answer: AddRefusal;
+  constructor(answer: AddRefusal) {
+    super('add people refused');
+    this.answer = answer;
+  }
+}
+
+/**
+ * What stops a new send before anything is stored: an address of someone already an active member, then the places.
+ * SAFETY: the limit is claimed once for the whole batch and only for a role that uses a place (ADR-029 point 12): with
+ * fewer places left than addresses nobody is invited; hiring owners and interviewers are free at the limit too.
+ */
+async function assertRoomFor(ctx: WorkspaceContext, { emails, role }: Pick<AddPeopleInput, 'emails' | 'role'>) {
+  const team = new Set(await teamEmails(ctx));
+  const onTeam = emails.filter((email) => team.has(email));
+  if (onTeam.length > 0) throw new AddRefused({ ok: false, error: 'onTeam', onTeam });
+  if (!recruits(role)) return;
+  const { lock, used, limit } = await featureState(ctx, 'core.members', { claim: true });
+  if (lock) throw new AddRefused({ ok: false, ...lock });
+  if (typeof limit === 'number' && used !== undefined && used + emails.length > limit)
+    throw new AddRefused({ ok: false, error: 'quota_reached', feature: 'core.members' });
+}
+
+/**
+ * "Send N invitations" (AIV-P2-209), only from the person's confirm in the preview. Validates the input (AGENTS.md
+ * 3.7), then, as the owner or an admin of the active workspace (`member.invite`; anyone else gets the 403 page), in one
+ * transaction: every invitation, its email where email leaves, and one audit entry each, or none of them. A job of
+ * another workspace, an address already in the team and too few places each refuse the whole send. With outbound email
+ * off each single-use link is returned once to copy. A second send with the same key makes and sends nothing.
+ */
+export async function addPeople(raw: AddPeopleInput): Promise<AddPeopleResult> {
+  const parsed = addPeopleSchema.safeParse(raw);
+  if (!parsed.success)
+    return { ok: false, error: parsed.error.issues.some((i) => i.path[0] === 'jobIds') ? 'jobsRequired' : 'input' };
+  const { words, ...input } = parsed.data;
+  const emailed = outboundOn();
+  let result;
+  try {
+    result = await inActiveWorkspace(async (ctx) => {
+      await getWorkspaces().authorize(ctx, 'member.invite');
+      // SAFETY: only the workspace's own jobs are named; another workspace's job stores nothing.
+      await assertOwnJobs(ctx, input.jobIds);
+      return getWorkspaces().inviteMembers(
+        ctx,
+        { ...input, title: null, words: words || null },
+        // shortcut: each email reads the sender and the jobs again (at most 20 a send); read them once per send if
+        // the limit of addresses ever grows.
+        emailed ? (sent, token) => queueInvitationEmail(ctx, sent, token) : undefined,
+        () => assertRoomFor(ctx, input),
+      );
+    });
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    if (error instanceof AddRefused) return error.answer;
+    if (error instanceof WorkspaceError && error.code === 'jobs_required') return { ok: false, error: 'jobsRequired' };
+    logFailure('members-add', error);
+    return { ok: false, error: 'failed' };
+  }
+  if (!result) redirect(NO_ACCESS);
+  revalidatePath(MEMBERS, 'layout');
+  return {
+    ok: true,
+    again: result.value.every(({ token }) => token === null),
+    people: result.value.map(({ invitation, token }) => ({
+      email: invitation.email,
+      expiresAt: invitation.expiresAt.toISOString(),
+      path: !emailed && token ? `/invite${inviteQuery(token)}` : null,
+    })),
+  };
+}
+
+/**
+ * "See the email" (AIV-P2-209): the invitation email as the first person would get it, from the same template, with
+ * the inviter, the role, the jobs and the words. Rendered only: nothing is stored, queued or signed, and its link opens
+ * nothing. Null where no email leaves, or when it cannot be rendered. The owner and admins only.
+ */
+export async function previewInvitationEmail(raw: AddPeopleInput): Promise<RenderedEmail | null> {
+  const parsed = addPeopleSchema.safeParse(raw);
+  const preview = outboundOn() ? getEmailPreview() : null;
+  if (!parsed.success || !preview) return null;
+  const { role, jobIds, clientIds, words } = parsed.data;
+  let result;
+  try {
+    result = await inActiveWorkspace(async (ctx) => {
+      await getWorkspaces().authorize(ctx, 'member.invite');
+      await assertOwnJobs(ctx, jobIds);
+      const { invitationDays } = await getWorkspaces().getSettings(ctx);
+      return preview.previewEmail(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId },
+        'member-invitation',
+        {
+          role,
+          scope: await invitationScope(ctx, { jobIds, clientIds }),
+          expiresAt: new Date(clock().getTime() + invitationDays * 86_400_000),
+          link: `${preview.origin}/invite`,
+          ...(words && { words }),
+        },
+        await senderFor(ctx),
+      );
+    });
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    logFailure('members-add-preview', error);
+    return null;
+  }
+  if (!result) redirect(NO_ACCESS);
+  return result.value;
 }

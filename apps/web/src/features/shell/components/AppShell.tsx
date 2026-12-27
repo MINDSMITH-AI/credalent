@@ -103,6 +103,12 @@ const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strok
 
 // The Main artboard's 18 px section icons (AIV-P1-166), paths copied from Main.dc.html.
 const navIcon = { ...icon, strokeLinecap: 'round', strokeLinejoin: 'round', className: 'size-4.5 shrink-0' } as const;
+const lockIcon = (
+  <svg {...navIcon} className="ms-auto size-4 shrink-0">
+    <rect x="5" y="11" width="14" height="9" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </svg>
+);
 const sectionIcons: Record<Exclude<ScreenId, 'account' | 'notifications'>, ReactNode> = {
   desk: (
     <>
@@ -141,6 +147,13 @@ const sectionIcons: Record<Exclude<ScreenId, 'account' | 'notifications'>, React
     </>
   ),
   value: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
+  team: (
+    <>
+      <circle cx="8" cy="8" r="3.5" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M2 20a6 6 0 0 1 12 0M15 14.5a5 5 0 0 1 7 4.5" />
+    </>
+  ),
   help: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -501,16 +514,20 @@ export function AppShell({
               </ul>
             </li>
           ))}
-          {sections.map(({ id, path }) => (
+          {sections.map(({ id, path, ...screen }) => (
             <li key={id}>
               <Link
                 href={path}
                 onClick={onCloseNav}
                 aria-current={id === activeId ? 'page' : undefined}
+                // "Team" sits under Settings, so it shows the same lock (AIV-P2-208, AIV-P1-480).
+                {...(secondFactorMissing &&
+                  'lock' in screen && { 'aria-label': t('nav.teamLocked'), title: t('nav.teamLocked') })}
                 className={navLink}
               >
                 <svg {...navIcon}>{sectionIcons[id]}</svg>
                 {t(`nav.${id}`)}
+                {secondFactorMissing && 'lock' in screen && lockIcon}
                 {counts[id] !== undefined && (
                   // The space keeps the link's name "Interviews 5" for assistive technology.
                   <>
@@ -570,12 +587,7 @@ export function AppShell({
                 >
                   <svg {...navIcon}>{sectionIcons[id]}</svg>
                   {t(`nav.${id}`)}
-                  {locked && (
-                    <svg {...navIcon} className="ms-auto size-4 shrink-0">
-                      <rect x="5" y="11" width="14" height="9" rx="2" />
-                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                    </svg>
-                  )}
+                  {locked && lockIcon}
                 </Link>
               );
             })}

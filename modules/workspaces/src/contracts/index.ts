@@ -18,7 +18,13 @@ import type {
   WorkspaceSettings,
   WorkWeekChange,
 } from '../domain/settings.ts';
-import type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
+import type {
+  InvitationView,
+  InviteToJobInput,
+  InviteMemberInput,
+  InviteMembersInput,
+  JobAccess,
+} from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import type {
   AiTokenUse,
@@ -90,8 +96,14 @@ export {
   trialEnded,
 } from '../domain/trial.ts';
 export type { TrialExtension } from '../domain/trial.ts';
-export type { InvitationView, InviteToJobInput, InviteMemberInput, JobAccess } from '../application/invitations.ts';
-export { invitationState, invitesOwnerOf } from '../domain/invitation.ts';
+export type {
+  InvitationView,
+  InviteToJobInput,
+  InviteMemberInput,
+  InviteMembersInput,
+  JobAccess,
+} from '../application/invitations.ts';
+export { INVITATION_WORDS_MAX, INVITATIONS_MAX, invitationState, invitesOwnerOf } from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
@@ -135,6 +147,8 @@ export {
   grantsCover,
   isAdmin,
   JOB_SCOPED_ROLES,
+  // The map itself, read on the server to draw "What each role can do" from what is checked (AIV-P2-208).
+  PERMISSIONS,
   JOBS_IN_REACH,
   recruits,
   SecondFactorRequiredError,
@@ -416,6 +430,20 @@ export interface WorkspacesContract {
     alongside?: (invitation: Invitation, token: string) => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string }>;
   /**
+   * Admins, "Add people" (AIV-P2-209): `inviteMember` for up to `INVITATIONS_MAX` addresses with one role, one set of
+   * jobs and the inviter's words, all or none: every invitation, `alongside` for each (its email), then one
+   * `member.invited` entry each, in the caller's transaction. `fresh` runs before anything is stored, only for a send
+   * that is new: the caller refuses there (throws) for someone already on the team or for too few places. A second
+   * send with the same `requestKey` makes and sends nothing and answers the first one's invitations with a null token.
+   * Throws `invitations_invalid`, and what `inviteMember` throws.
+   */
+  inviteMembers(
+    ctx: WorkspaceContext,
+    input: InviteMembersInput,
+    alongside?: (invitation: Invitation, token: string) => Promise<void>,
+    fresh?: () => Promise<void>,
+  ): Promise<{ invitation: Invitation; token: string | null }[]>;
+  /**
    * Admins and recruiters: `inviteMember` with role hiring owner (AIV-P1-280, Add a job and the job header) or
    * interviewer (a guest interviewer, AIV-P1-281) and a grant to `jobId` only; `member.invited` records the job id and
    * `reason` as its note. The caller checks the job is the workspace's.
@@ -439,12 +467,15 @@ export interface WorkspacesContract {
    * Admins (AIV-P1-205). Replaces the link of an invitation neither accepted nor revoked: the old one opens nothing, the
    * expiry restarts, `invitation.link_reissued` is audited last, and the new token is returned once. Throws
    * `invitation_invalid` for an unknown, accepted or revoked invitation, or one of another workspace. With `jobId`,
-   * admins and recruiters, for that job's hiring-owner invitation only (AIV-P1-280).
+   * admins and recruiters, for that job's hiring-owner invitation only (AIV-P1-280). `alongside` runs with the new
+   * token before the audit write (the caller queues the email there, "Send again", AIV-P2-208) and makes the channel
+   * `email`; without it the channel is `link`.
    */
   reissueInvitationLink(
     ctx: WorkspaceContext,
     invitationId: string,
     jobId?: string,
+    alongside?: (invitation: Invitation, token: string) => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string }>;
   /** Admins. Invitations neither accepted nor revoked, newest first, expired ones included. */
   /**

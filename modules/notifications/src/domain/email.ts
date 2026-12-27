@@ -108,6 +108,11 @@ export const memberInvitationData = z.strictObject({
   /** The accept page: an opaque workspace id and a random token in the query string only (AGENTS.md 1.2). http only
    * for a local or end-to-end origin; deployed origins are https (AUTH_URL). */
   link: z.url({ protocol: /^https?$/ }),
+  /**
+   * "A few words, if you like" from the inviter (AIV-P2-209), shown as their own plain text; left out when none, so an
+   * invitation without words is the data the image before this one reads. Never in the subject.
+   */
+  words: z.string().min(1).max(500).optional(),
 });
 export type MemberInvitationData = z.infer<typeof memberInvitationData>;
 

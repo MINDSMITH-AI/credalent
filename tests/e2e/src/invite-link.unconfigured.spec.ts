@@ -1,42 +1,39 @@
 import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
-import { choose } from './choose.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P1-205, J1 step 4 with outbound email off, as on dev and in the pilot (the "unconfigured" app): Alex, admin of
-// "Demo Hiring Co" (seed.ts), invites a hiring owner for "Applied AI Engineer" from Members and copies the single-use
-// link; the invitee joins through it. Each run invites a new address, so reruns against one database do not collide.
+// "Demo Hiring Co" (seed.ts), adds a hiring owner for "Applied AI Engineer" from Team (AIV-P2-209) and copies the
+// single-use link; the invitee joins through it. Each run invites a new address, so reruns against one database do not collide.
 // The module side (channel, reissue, audit, RLS, admin-only) is mutation-checked in tests/integration/workspaces.test.ts.
 
-const MEMBERS = '/app/settings#members';
+const MEMBERS = '/app/settings/members';
 const INVALID = 'This invitation is no longer valid. Ask your workspace admin for a new one.';
 
 const openMembers = async (page: Page) => {
   await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter' });
   await page.goto(MEMBERS);
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
 };
 const row = (page: Page, email: string) =>
   page.getByRole('table', { name: 'Members and open invitations' }).getByRole('row').filter({ hasText: email });
-/** "Invite member" opens its dialog (retried until React has hydrated). */
-async function openInvite(page: Page) {
-  const form = page.getByRole('dialog', { name: 'Invite member' });
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Invite member' }).click();
-    await expect(form).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  return form;
-}
-
-/** Invites `email` as hiring owner of Applied AI Engineer and returns the link shown once. */
+/** "Add people": `email` as hiring owner of Applied AI Engineer; returns the link shown once after Confirm. */
 async function createLink(page: Page, email: string): Promise<string> {
-  const form = await openInvite(page);
-  await form.getByLabel('Email').fill(email);
-  await choose(form.getByLabel('Role', { exact: true }), { label: 'Hiring owner' });
-  await form.getByLabel('Job title').fill('Head of Engineering');
-  await form.getByLabel('Applied AI Engineer').check();
-  await form.getByRole('button', { name: 'Create invitation link' }).click();
-  const field = form.getByRole('textbox', { name: 'Invitation link', exact: true });
+  await page.getByRole('link', { name: 'Add people', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Add people' })).toBeVisible();
+  const create = page.getByRole('button', { name: 'Create invitation link' });
+  // Typed only once React has hydrated the field: before that the form counts nobody and the button stays off.
+  const address = page.getByRole('textbox', { name: 'Work email' });
+  await hydrated(address);
+  await address.fill(email);
+  await page.getByRole('radio', { name: /^Hiring owner/ }).check();
+  await page.getByRole('checkbox', { name: 'Applied AI Engineer', exact: true }).check();
+  await create.click();
+  await page
+    .getByRole('dialog', { name: 'Preview: add 1 person as Hiring owner' })
+    .getByRole('button', { name: 'Create invitation link' })
+    .click();
+  const field = page.getByRole('textbox', { name: `Invitation link for ${email}`, exact: true });
   await expect(field).toHaveValue(/\/invite\?token=[^&]+$/);
   return field.inputValue();
 }
@@ -53,10 +50,10 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
   await expectAccessible(page);
   expect(first).not.toContain(email.split('@')[0]);
   await expect(
-    page.getByText(`Shown once. Send it to ${email} yourself. Credalent has not emailed it.`, { exact: false }),
+    page.getByText('1 invitation link made. Each link is shown only now. Send it yourself.', { exact: false }),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(row(page, email).getByRole('cell').nth(1)).toHaveText('Hiring owner · link copied, not emailed');
+  await page.getByRole('link', { name: 'Back to Team' }).click();
+  await expect(row(page, email).getByRole('cell').first()).toContainText('Invited by you');
 
   // Another email cannot use the link.
   const rami = await browser.newPage({ baseURL: baseURL ?? '' });
@@ -73,8 +70,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
 
   // A lost link is replaced and the old one stops working.
   await row(page, email).getByRole('button', { name: 'Make a new link for h***@example.com' }).click();
-  const table = page.getByRole('region', { name: 'Members and roles' });
-  const field = table.getByRole('textbox', { name: 'Invitation link', exact: true });
+  const field = page.getByRole('textbox', { name: 'Invitation link', exact: true });
   await expect(field).toHaveValue(/\/invite\?token=/);
   const second = await field.inputValue();
   expect(second).not.toBe(first);
@@ -96,9 +92,11 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
 
   await page.reload();
   await expect(row(page, email).getByRole('cell')).toHaveText([
-    new RegExp(`Head of Engineering.*${email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
+    new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
     'Hiring owner',
     'Applied AI Engineer',
+    // Their last-active time is written without being waited for, so it may not be there yet.
+    /^(Today |Not yet$)/,
     '',
   ]);
 });
