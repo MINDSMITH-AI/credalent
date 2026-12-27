@@ -26,6 +26,8 @@ import type {
   JobAccess,
 } from '../application/invitations.ts';
 import type { Invitation } from '../domain/invitation.ts';
+import type { JoinAsker } from '../application/join.ts';
+import type { JoinOffer, JoinRequest } from '../domain/join.ts';
 import type {
   AiTokenUse,
   AssignableRole,
@@ -33,6 +35,7 @@ import type {
   JobGrant,
   Member,
   PreparedInput,
+  Role,
   Workspace,
   WorkspaceSummary,
   WorkspaceStatusFact,
@@ -106,6 +109,9 @@ export type {
 } from '../application/invitations.ts';
 export { INVITATION_WORDS_MAX, INVITATIONS_MAX, invitationState, invitesOwnerOf } from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
+export { companyDomain, isPublicEmailDomain, JOIN_REQUEST_DAYS } from '../domain/join.ts';
+export type { JoinOffer, JoinRequest } from '../domain/join.ts';
+export type { JoinAsker } from '../application/join.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 export {
@@ -506,6 +512,30 @@ export interface WorkspacesContract {
     /** Runs as the new member, in the acceptance's transaction, before its audit entry (AIV-P1-297). */
     alongside?: (ctx: WorkspaceContext, invitation: Invitation) => Promise<void>,
   ): Promise<{ workspaceId: string }>;
+
+  // "Let colleagues join by themselves" (AIV-P2-218). Every write is audited in the same transaction, last. An `email`
+  // is the signed-in person's own verified one, read from the identity module by the caller, never input.
+  /** The owner and admins: the domain whose people may ask (null: off) and the requests waiting, oldest first. */
+  getJoin(ctx: WorkspaceContext): Promise<{ domain: string | null; requests: JoinRequest[] }>;
+  /** The owner and admins: on for the domain of the caller's own `email`; `join_public_domain` for a public provider. */
+  turnOnJoin(ctx: WorkspaceContext, email: string): Promise<void>;
+  /** The owner and admins: the offer goes and every open request ends. */
+  turnOffJoin(ctx: WorkspaceContext): Promise<void>;
+  /**
+   * The owner and admins: yes, with a role (never owner: `ForbiddenError`) and its jobs. The caller claims the place and
+   * checks the jobs are the workspace's. `join_request_invalid`, `already_member`, `jobs_required`, `jobs_not_allowed`,
+   * `client_not_found`.
+   */
+  acceptJoinRequest(ctx: WorkspaceContext, requestId: string, access: JobAccess & { role: Role }): Promise<void>;
+  /** The owner and admins: no. `join_request_invalid` for a request no longer waiting. */
+  declineJoinRequest(ctx: WorkspaceContext, requestId: string): Promise<void>;
+  /** The workspaces this person may ask to join, by the named read (ADR-005 point 4): only their own domain's. */
+  joinOffers(asker: JoinAsker): Promise<JoinOffer[]>;
+  /**
+   * Stores one request, open for `JOIN_REQUEST_DAYS`; the person is not a member. `join_already_asked` while theirs
+   * waits, and one `join_not_offered` for every other refusal, which never says why.
+   */
+  askToJoin(asker: JoinAsker, workspaceId: string): Promise<void>;
   /** The owner and admins: one person on the team, active or paused, and since when (AIV-P2-212); null for anyone else. */
   getTeamMember(ctx: WorkspaceContext, userId: string): Promise<(Member & { since: Date }) | null>;
   /**

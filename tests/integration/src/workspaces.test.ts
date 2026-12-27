@@ -93,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(32);
+    expect(await applied()).toBe(33);
     dbMigrate();
-    expect(await applied()).toBe(32);
+    expect(await applied()).toBe(33);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -116,6 +116,9 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'hand_over', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'invitation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_grant', owner: 'aivera_migrator', rls: true, forced: true },
+      // Asking to join: the domain that may ask, and the requests (AIV-P2-218).
+      { name: 'join_domain', owner: 'aivera_migrator', rls: true, forced: true },
+      { name: 'join_request', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'member', owner: 'aivera_migrator', rls: true, forced: true },
       // A recruiter's choice for one job (AIV-P2-215).
       { name: 'recruiter_job', owner: 'aivera_migrator', rls: true, forced: true },

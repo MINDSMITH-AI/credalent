@@ -315,6 +315,13 @@ export const ACTIONS = [
   'interview.handed_over',
   'evidence_request.handed_over',
   'support.request_handed_over',
+  // AIV-P2-218: colleagues may ask to join, and each request's steps. User ids and a role only, never the domain.
+  'join.turned_on',
+  'join.turned_off',
+  'join_request.asked',
+  'join_request.accepted',
+  'join_request.declined',
+  'join_request.ended',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

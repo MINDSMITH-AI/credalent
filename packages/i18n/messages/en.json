@@ -8038,7 +8038,73 @@
           "member_removed": "Took a person out of a group",
           "target_added": "Added work to a group",
           "target_removed": "Took work out of a group"
+        },
+        "join": {
+          "turned_on": "Let colleagues ask to join",
+          "turned_off": "Stopped letting colleagues ask to join"
+        },
+        "join_request": {
+          "asked": "Asked to join",
+          "accepted": "Said yes to a person asking to join",
+          "declined": "Said no to a person asking to join",
+          "ended": "Ended a request to join"
         }
+      }
+    },
+    "join": {
+      "title": "Let colleagues join by themselves",
+      "off": "Anyone with an @{domain} email can ask, and you say yes or no.",
+      "on": "On. Anyone with an @{domain} email can ask to join, and you say yes or no.",
+      "nobody": "Nobody is waiting for an answer.",
+      "publicEmail": "This needs a company email address. You are signed in with one from a public email provider.",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "offTitle": "Stop letting colleagues ask?",
+      "offConsequence": "People with an @{domain} email can no longer ask to join.{count, plural, =0 {} one { The # request waiting ends.} other { The # requests waiting end.}}",
+      "waiting": "People asking to join",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "asked": "Asked",
+        "actions": "Actions"
+      },
+      "asked": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}"
+      },
+      "yes": "Yes",
+      "yesTo": "Yes, add {person}",
+      "no": "No",
+      "noTo": "No, do not add {person}",
+      "addTitle": "Add {person} to the team?",
+      "what": "What will they do?",
+      "add": "Yes, add them",
+      "addConsequence": "They get access from the next page they open.",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "said": {
+        "on": "Colleagues can now ask to join.",
+        "off": "Colleagues can no longer ask to join.",
+        "added": "{person} is in the team.",
+        "declined": "You said no to {person}. They were not added."
+      },
+      "errors": {
+        "gone": "This request is no longer waiting for an answer. Nothing was changed.",
+        "publicEmail": "This needs a company email address. Nothing was changed.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      }
+    },
+    "joinAsk": {
+      "list": "Your company’s workspaces",
+      "lead": "Your company is already on Credalent. Someone there answers your request, and sees your name and email.",
+      "ask": "Ask to join {workspace}",
+      "waiting": "Your request to join {workspace} is waiting for an answer.",
+      "sending": "Asking…",
+      "errors": {
+        "tooMany": "You asked several times in the last hour. Try again later.",
+        "failed": "That did not go through. Try again."
       }
     }
   },

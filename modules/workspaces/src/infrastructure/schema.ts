@@ -23,6 +23,7 @@ import { ACCENTS } from '../domain/branding.ts';
 import { JOB_CHOICES } from '../domain/groups.ts';
 import { HAND_OVER_STATUSES } from '../domain/handOver.ts';
 import { INVITATION_CHANNELS } from '../domain/invitation.ts';
+import { JOIN_REQUEST_STATUSES } from '../domain/join.ts';
 import {
   ASSIGNABLE_ROLES,
   MEMBER_STATUSES,
@@ -514,6 +515,68 @@ export const recruiterJob = workspaces
       // Must list exactly JOB_CHOICES (domain/groups.ts); changing them needs a new migration.
       check('recruiter_job_choice_check', sql`${t.choice} in ('hidden', 'look', 'work')`),
       tenantPolicy('recruiter_job_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// "Let colleagues join by themselves" (AIV-P2-218): a row while it is on, no row while it is off. The domain is the one
+// of the admin who turned it on, from their verified email. Both tables go with the workspace (cascade).
+export const joinDomain = workspaces
+  .table(
+    'join_domain',
+    {
+      workspaceId: uuid('workspace_id')
+        .primaryKey()
+        .references(() => workspace.id, { onDelete: 'cascade' }),
+      domain: text().notNull(),
+      turnedOnBy: uuid('turned_on_by').notNull(),
+      turnedOnAt: timestamp('turned_on_at', { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+      index('join_domain_domain_idx').on(t.domain),
+      check('join_domain_domain_check', sql`${t.domain} <> '' and ${t.domain} = lower(${t.domain})`),
+      tenantPolicy('join_domain_tenant_isolation', t.workspaceId),
+      // The named cross-workspace read (ADR-005 point 4): read-only, the rows of the one domain the transaction names in
+      // `app.join_domain`, set only by workspacesOpenTo in its own transaction (tenancy.test.ts).
+      pgPolicy('join_domain_own_read', {
+        for: 'select',
+        to: 'aivera_app',
+        using: sql`${t.domain} = nullif(current_setting('app.join_domain', true), '')`,
+      }),
+    ],
+  )
+  .enableRLS();
+
+// A person's request to join (AIV-P2-218): two opaque ids and times, never an email or a name. One past `expires_at` has
+// lapsed; asking again renews it. Kept after it is answered, as an invitation is.
+export const joinRequest = workspaces
+  .table(
+    'join_request',
+    {
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => workspace.id, { onDelete: 'cascade' }),
+      userId: uuid('user_id').notNull(),
+      status: text({ enum: JOIN_REQUEST_STATUSES }).notNull().default('open'),
+      askedAt: timestamp('asked_at', { withTimezone: true }).notNull(),
+      expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+      answeredBy: uuid('answered_by'),
+      answeredAt: timestamp('answered_at', { withTimezone: true }),
+    },
+    (t) => [
+      // Must list exactly JOIN_REQUEST_STATUSES (domain/join.ts); changing them needs a new migration.
+      check('join_request_status_check', sql`${t.status} in ('open', 'accepted', 'declined', 'ended')`),
+      // An answer always names who gave it and when.
+      check(
+        'join_request_answer_check',
+        sql`(${t.status} = 'open') = (${t.answeredBy} is null) and (${t.status} = 'open') = (${t.answeredAt} is null)`,
+      ),
+      // One open request per person and workspace, also when two are sent at once.
+      uniqueIndex('join_request_one_open')
+        .on(t.workspaceId, t.userId)
+        .where(sql`${t.status} = 'open'`),
+      tenantPolicy('join_request_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

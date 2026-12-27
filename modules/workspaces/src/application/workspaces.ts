@@ -18,6 +18,7 @@ import {
 } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { GroupStore } from './groups.ts';
+import type { JoinStore } from './join.ts';
 import { assertUndoKept, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
@@ -173,7 +174,8 @@ export type WorkspaceStore = {
   audit(workspaceId: string, actorUserId: string, entry: NewEntry): Promise<void>;
   /** Appends an operator's action in this transaction: to the workspace's log as `operator`, and to the platform log. */
   operatorAudit(workspaceId: string, operatorId: string, entry: NewEntry & { action: PlatformAction }): Promise<void>;
-} & GroupStore;
+} & GroupStore &
+  JoinStore;
 
 export type Ports<Tx = unknown> = {
   /** Runs `work` in one transaction scoped to `workspaceId` (row-level security, ADR-005). */

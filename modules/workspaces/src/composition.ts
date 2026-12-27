@@ -12,6 +12,7 @@ import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
+import { joinUseCases } from './application/join.ts';
 import { statusUseCases } from './application/status.ts';
 import { trialEnded } from './domain/trial.ts';
 import { isOpen } from './domain/supportAccess.ts';
@@ -33,6 +34,7 @@ import { ForbiddenError, grantsCover, isAdmin, JOB_SCOPED_ROLES, type JobResourc
 import { reachCovers } from './domain/groups.ts';
 import { withDefaults } from './domain/settings.ts';
 import { groupStore } from './infrastructure/groups.ts';
+import { workspacesOpenTo } from './infrastructure/join.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
@@ -109,6 +111,15 @@ export function createWorkspaces(
       revokeJobAccess: clients.revokeJobAccess,
       ...(jobOpen && { jobOpen }),
       ...(visibleJobs && { visibleJobs }),
+    }),
+    ...joinUseCases({
+      storeFor,
+      inWorkspace,
+      // Its own transaction, as for memberships above: the domain setting must never reach a workspace-scoped one.
+      openTo: (domain) => db.transaction((tx) => workspacesOpenTo(tx, domain)),
+      newId,
+      now,
+      authorize: context.authorize,
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
     ...settingsUseCases({ storeFor, authorize: context.authorize, now }),
