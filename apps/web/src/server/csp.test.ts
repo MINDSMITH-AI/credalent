@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { contentSecurityPolicy } from './csp.ts';
+
+vi.mock('server-only', () => ({}));
 
 const BLOB = 'https://credalentdev.blob.core.windows.net';
 const directive = (policy: string, name: string) => policy.split('; ').find((d) => d.startsWith(`${name} `));

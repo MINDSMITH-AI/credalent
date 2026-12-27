@@ -1,3 +1,4 @@
+import 'server-only';
 // The Content Security Policy of one response (AIV-P1-400), set per request by proxy.ts. Pure: no I/O.
 
 /**

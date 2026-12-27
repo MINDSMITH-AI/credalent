@@ -10,7 +10,7 @@ describe('event ordering', () => {
   it('has a row for every event type in modules/*/src', () => {
     // Any quoted `Name.vN`, so a factory such as `requestEvent('X.v1')` is counted like `type: 'X.v1'`.
     const types = new Set(
-      walk(join(root, 'modules'))
+      [...walk(join(root, 'modules'))]
         .filter((file) => file.includes('/src/') && !file.includes('.test.'))
         .flatMap((file) => [...readFileSync(file, 'utf8').matchAll(/['"]([A-Z]\w+\.v\d+)['"]/g)].map((m) => m[1])),
     );
