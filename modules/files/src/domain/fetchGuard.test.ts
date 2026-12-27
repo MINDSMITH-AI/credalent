@@ -40,7 +40,7 @@ describe('Scenario Outline: CV links that are not HTTPS to a public host are ref
   });
 });
 
-describe('Only a PDF or Word file is kept as a CV', () => {
+describe('Only a PDF, Word or image file is kept as a CV', () => {
   const pdf = Buffer.from('%PDF-1.7\nsynthetic');
   it.each([
     ['application/pdf', Buffer.from('x'), 'application/pdf'],
@@ -51,6 +51,9 @@ describe('Only a PDF or Word file is kept as a CV', () => {
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     ],
     ['application/octet-stream', pdf, 'application/pdf'],
+    ['image/jpeg', Buffer.from('x'), 'image/jpeg'],
+    ['image/png', Buffer.from('x'), 'image/png'],
+    ['image/gif', Buffer.from('GIF89a'), null],
     ['text/html', Buffer.from('<html>'), null],
     ['', Buffer.from('MZ'), null],
   ] as const)('declared "%s"', (declared, data, expected) => {

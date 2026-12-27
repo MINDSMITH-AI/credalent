@@ -27,7 +27,7 @@ const result = (purpose: Purpose, type: string, sizeMb: number) => {
 describe('Scenario Outline: Size and type limits are enforced before upload', () => {
   it.each([
     ['cv', 'pdf', 9, 'allowed'],
-    ['cv', 'pdf', 11, 'PDF or Word, up to 10 MB.'],
+    ['cv', 'pdf', 11, 'PDF, Word, JPG or PNG, up to 10 MB.'],
     ['portal', 'png', 19, 'allowed'],
     ['portal', 'exe', 1, 'PDF, image or document, up to 20 MB.'],
     ['portal', 'pdf', 21, 'PDF, image or document, up to 20 MB.'],
@@ -57,7 +57,8 @@ describe('checkUpload: the declared type, the extension and the size must all ag
     ['a PNG declared as a PDF', { ...pdf, fileName: 'notes.png' }, 'limits.evidence'],
     ['a PDF with no extension', { ...pdf, fileName: 'notes' }, 'limits.evidence'],
     ['an upper-case extension', { ...pdf, fileName: 'NOTES.PDF' }, null],
-    ['a PNG as a CV', { ...pdf, purpose: 'cv', fileName: 'cv.png', contentType: 'image/png' }, 'limits.cv'],
+    ['a PNG as a CV', { ...pdf, purpose: 'cv', fileName: 'cv.png', contentType: 'image/png' }, null],
+    ['a GIF as a CV', { ...pdf, purpose: 'cv', fileName: 'cv.gif', contentType: 'image/gif' }, 'limits.cv'],
     ['a prototype key as the extension', { ...pdf, fileName: 'x.constructor' }, 'limits.evidence'],
   ] as const)('%s', (_label, request, refused) => {
     expect(checkUpload(request)).toBe(refused);

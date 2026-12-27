@@ -5,8 +5,10 @@ import { UPLOAD_LIMITS } from '@credalent/files';
 
 export const CV_CHECK_URL = '/candidates/cv-check/run';
 export const CV_MAX_BYTES = UPLOAD_LIMITS.cv.maxBytes;
+/** The check reads a file's own text, so no photo. */
+export const CV_CHECK_ACCEPT = '.pdf,.docx';
 
-/** Keys under `cvCheck.errors`, but `tooLarge`, which is the upload limit's own sentence. */
+/** Keys under `cvCheck.errors`, but `tooLarge`, which is the limit's own sentence. */
 export type CvCheckError = 'unreadable' | 'tooLarge' | 'limited';
 
 export type CvCheckState =

@@ -14,8 +14,7 @@ import {
 } from '@credalent/ui';
 import { Check as PassIcon, Clock, X } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { acceptFor } from '@/features/files/domain/files.ts';
-import { CV_MAX_BYTES, type CvCheckModel } from '../domain/cvCheck.ts';
+import { CV_CHECK_ACCEPT, CV_MAX_BYTES, type CvCheckModel } from '../domain/cvCheck.ts';
 
 // The free CV check, ported from CCheck.dc.html: "Can software read it?" (AIV-P3-010) and the check against one job
 // (AIV-P3-011). Deviations:
@@ -141,7 +140,6 @@ function JobResults({ title, match }: { title: string; match: CvJobMatch }) {
 
 export function CvCheck({ jobs, job, onJob, file, state, onFile, onRun }: CvCheckModel) {
   const t = useTranslations('cvCheck');
-  const files = useTranslations('files');
   const running = state.phase === 'running';
   const chosen = jobs.find(({ slug }) => slug === job);
   return (
@@ -152,8 +150,8 @@ export function CvCheck({ jobs, job, onJob, file, state, onFile, onRun }: CvChec
           <span className="text-label font-bold">{t('yourCv')}</span>
           <FilePicker
             label={t('upload')}
-            hint={files('limits.cv')}
-            accept={acceptFor('cv')}
+            hint={t('limits')}
+            accept={CV_CHECK_ACCEPT}
             disabled={running}
             selected={
               file && {
@@ -187,7 +185,7 @@ export function CvCheck({ jobs, job, onJob, file, state, onFile, onRun }: CvChec
       <output className="block text-text-2 empty:hidden">{running ? t('running') : null}</output>
       {state.phase === 'error' && (
         <p role="alert" className="font-bold text-err-text">
-          {state.error === 'tooLarge' ? files('limits.cv') : t(`errors.${state.error}`)}
+          {state.error === 'tooLarge' ? t('limits') : t(`errors.${state.error}`)}
         </p>
       )}
       {state.phase === 'done' && (

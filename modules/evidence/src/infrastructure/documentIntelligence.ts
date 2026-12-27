@@ -31,6 +31,8 @@ const layoutSchema = z.object({
     z.object({
       pageNumber: z.number().int().positive(),
       unit: z.string().default(''),
+      width: z.number().optional(),
+      height: z.number().optional(),
       spans: z.array(span),
       lines: z
         .array(z.object({ content: z.string(), polygon: z.array(z.number()).default([]), spans: z.array(span) }))
@@ -108,16 +110,18 @@ export function createDocumentIntelligence(config: DocumentIntelligenceConfig): 
   const base = new URL(config.endpoint);
   const wait = config.wait ?? ((ms: number) => sleep(ms));
   return {
-    async analyze(data, contentType) {
+    async analyze(data, contentType, photoOfPage = false) {
       const token = await config.token();
       const analyze = new URL('/documentintelligence/documentModels/prebuilt-layout:analyze', base);
-      // The service takes add-on features for PDF and images only; this adapter sees PDF and DOCX (`looksLike`), and with
+      // The service takes add-on features for PDF and images only; with
       // a DOCX the request is refused (AIV-P1-172, the dev dry run's 4 stuck DOCX CVs).
       // shortcut: a DOCX gets no font colours, so white-on-white text in it is not flagged; read the
       // DOCX's own run colours if pilot CVs hide text that way.
       analyze.search = new URLSearchParams({
         'api-version': API_VERSION,
-        ...(contentType === 'application/pdf' && { features: 'styleFont' }),
+        ...((contentType === 'application/pdf' || (photoOfPage && contentType.startsWith('image/'))) && {
+          features: 'styleFont',
+        }),
       }).toString();
       const started = await call(analyze.href, token, {
         method: 'POST',

@@ -85,7 +85,7 @@ describe('Add CVs list (AIV-P1-111)', () => {
       'PDFcv-sample-1.pdfUploading… 40%',
       'PDFcv-sample-2.pdfChecking…',
       'PDFcv-sample-3.pdfReady',
-      'PDFcv-sample-4.pdfPDF or Word, up to 10 MB.Not added',
+      'PDFcv-sample-4.pdfPDF, Word, JPG or PNG, up to 10 MB.Not added',
       'PDFcv-sample-5.pdfWe cannot use this file. Try a different file.Not added',
     ]);
     expect(list.querySelectorAll('progress')).toHaveLength(1);

@@ -46,16 +46,19 @@ export const chatCvsConfirms = ({ jobId, files, reason }: z.output<typeof addCvs
 
 const PDF = contentTypeFor('cv.pdf');
 const WORD = contentTypeFor('cv.docx');
+const PHOTOS = [contentTypeFor('cv.jpg'), contentTypeFor('cv.png')];
 
-/** The file's CV kind when it is within the `cv` purpose limits ("PDF or Word, up to 10 MB."), else null. */
-export function cvKind(file: ChatFile): 'pdf' | 'word' | null {
+/** The file's CV kind when it is within the `cv` purpose limits (`files.limits.cv`), else null. */
+export function cvKind(file: ChatFile): 'pdf' | 'word' | 'photo' | null {
   const type = file.mime_type?.split(';')[0]?.trim().toLowerCase() || contentTypeFor(file.file_name ?? '');
   if (file.size !== undefined && (file.size === 0 || file.size > UPLOAD_LIMITS.cv.maxBytes)) return null;
-  return type === PDF ? 'pdf' : type === WORD ? 'word' : null;
+  return type === PDF ? 'pdf' : type === WORD ? 'word' : PHOTOS.includes(type) ? 'photo' : null;
 }
 
 export const addCvsFromChatOutput = z.object({
-  files: z.array(z.object({ fileId: z.string(), kind: z.enum(['pdf', 'word']).nullable(), accepted: z.boolean() })),
+  files: z.array(
+    z.object({ fileId: z.string(), kind: z.enum(['pdf', 'word', 'photo']).nullable(), accepted: z.boolean() }),
+  ),
   reason: z.string(),
   confirmationId: z.uuid().optional(),
   // The confirm call's: how many are being added, and how many could not be fetched.
@@ -71,10 +74,11 @@ const filesOf = (files: readonly ChatFile[]) =>
 export function chatCvsPreview(t: T, title: string, files: readonly ChatFile[], reason: string) {
   const listed = filesOf(files);
   const kinds = listed.filter((f) => f.accepted);
-  const pdf = kinds.filter((f) => f.kind === 'pdf').length;
+  const countOf = (kind: 'pdf' | 'word' | 'photo') => kinds.filter((f) => f.kind === kind).length;
   const types = [
-    pdf > 0 && t('mcp.chatCvs.pdf', { count: pdf }),
-    kinds.length - pdf > 0 && t('mcp.chatCvs.word', { count: kinds.length - pdf }),
+    countOf('pdf') > 0 && t('mcp.chatCvs.pdf', { count: countOf('pdf') }),
+    countOf('word') > 0 && t('mcp.chatCvs.word', { count: countOf('word') }),
+    countOf('photo') > 0 && t('mcp.chatCvs.photo', { count: countOf('photo') }),
   ].filter(Boolean);
   const left = listed.length - kinds.length;
   return {

@@ -128,7 +128,7 @@ describe('ApplyForm', () => {
     cleanup();
     for (const [message, words] of [
       ['tooBig', 'This file is over 10 MB'],
-      ['wrongType', 'Use a PDF or Word file'],
+      ['wrongType', 'Use a PDF, Word, JPG or PNG file'],
     ] as const) {
       show(model({ upload: { phase: 'error', message } }));
       expect(screen.getByText(words)).toBeDefined();
@@ -143,7 +143,7 @@ describe('ApplyForm', () => {
     expect(screen.getByText('This file could not be accepted. Upload a different copy.')).toBeDefined();
     cleanup();
     show(model({ upload: { phase: 'error', message: 'limits.cv' } }));
-    expect(screen.getByText('PDF or Word, up to 10 MB.')).toBeDefined();
+    expect(screen.getByText('PDF, Word, JPG or PNG, up to 10 MB.')).toBeDefined();
   });
 
   it('says at the picker, and to a screen reader on its button, that a signed-out upload has to be chosen again', () => {

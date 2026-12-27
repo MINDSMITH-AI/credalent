@@ -34,7 +34,7 @@ const documents = { extensions: ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'pptx', 'x
  * states both, shown as the picker's hint and as its error. The CApply and Portal artboards' copy.
  */
 export const UPLOAD_LIMITS = {
-  cv: { extensions: ['pdf', 'docx'], maxBytes: 10 * MB, message: 'limits.cv' },
+  cv: { extensions: ['pdf', 'docx', 'jpg', 'jpeg', 'png'], maxBytes: 10 * MB, message: 'limits.cv' },
   evidence: { ...documents, message: 'limits.evidence' },
   portal: { ...documents, message: 'limits.evidence' },
   candidate_sheet: { extensions: ['csv', 'xlsx'], maxBytes: 2 * MB, message: 'limits.sheet' },
@@ -50,6 +50,10 @@ const extensionOf = (fileName: string) => fileName.slice(fileName.lastIndexOf('.
 /** The content type a file name's extension stands for, or null when it is not one Credalent takes. */
 export const contentTypeFor = (fileName: string): string | null =>
   Object.hasOwn(CONTENT_TYPES, extensionOf(fileName)) ? CONTENT_TYPES[extensionOf(fileName) as Extension] : null;
+
+/** The extension a stored CV is saved with, by its content type; its own name can name the candidate. */
+export const cvExtension = (contentType: string): string =>
+  UPLOAD_LIMITS.cv.extensions.find((e) => CONTENT_TYPES[e] === contentType) ?? 'docx';
 
 /** Null when the file is within its purpose's limits; otherwise the message the uploader sees. */
 export function checkUpload({ purpose, fileName, contentType, size }: UploadRequest): LimitMessage | null {

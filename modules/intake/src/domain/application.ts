@@ -280,7 +280,7 @@ const MESSAGES = {
   // Channel arrivals (AIV-P2-167); the words never carry a file name or an address.
   channel_off: 'This channel is not turned on for this job.',
   job_closed: 'This job is closed.',
-  file_type: 'Not a PDF or Word file.',
+  file_type: 'Not a PDF, Word, JPG or PNG file.',
   file_too_large: 'Over 10 MB.',
   file_empty: 'The file is empty.',
   file_rejected: 'The file failed the security scan or is not what its name says.',

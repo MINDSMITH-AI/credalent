@@ -5,6 +5,7 @@ import type { Action, WorkspaceContext } from '@credalent/workspaces';
 import {
   blobName,
   checkUpload,
+  cvExtension,
   FileError,
   finalContainer,
   QUARANTINE,
@@ -329,13 +330,13 @@ export function filesUseCases(p: Ports) {
       // SAFETY: only a clean file leaves storage; pending, infected and rejected files read as not found.
       if (file?.status !== 'clean') return null;
       const expiresAt = new Date(p.now().getTime() + READ_LINK_TTL_MS);
-      // A CV is saved as `cv.pdf` or `cv.docx`: its uploaded name can name the candidate (AIV-P1-707).
+      // A CV is saved as `cv.pdf`, `cv.docx` or a photo's `cv.jpg`: its uploaded name can name the candidate (AIV-P1-707).
       const isCv = file.purpose === 'cv';
       const url = await p.blobs.readUrl(
         file.blobPath,
         expiresAt,
         file.contentType,
-        isCv ? `cv.${file.contentType === 'application/pdf' ? 'pdf' : 'docx'}` : undefined,
+        isCv ? `cv.${cvExtension(file.contentType)}` : undefined,
       );
       // SAFETY: no link leaves without its audit entry: a failed write rolls back and the link is never returned.
       await p.audit(ctx, {
@@ -378,8 +379,8 @@ export function filesUseCases(p: Ports) {
       data: Buffer,
       contentType: string,
     ): Promise<string | null> {
-      const extension = contentType === 'application/pdf' ? 'pdf' : 'docx';
-      if (checkUpload({ purpose: 'cv', fileName: `cv.${extension}`, contentType, size: data.length })) return null;
+      if (checkUpload({ purpose: 'cv', fileName: `cv.${cvExtension(contentType)}`, contentType, size: data.length }))
+        return null;
       const owner = { workspaceId };
       const id = p.newId();
       const blobPath = `${QUARANTINE}/${blobName(owner, id)}`;

@@ -14,8 +14,8 @@
 //   the hand-built bucket bar and legend are dropped: the Kpis state each count with its basis;
 // - "From your ATS", "Forward by email", "Use the 21 sample CVs" and "Keep it open" are not shown: no ATS connector, no
 //   inbound address and no sample set exist, and "Keep it open" waits for the owner to say what it means;
-// - the drop card reads "PDF or Word, or a zip or folder of them, up to 1,000 at once." with "Up to 10 MB each." at
-//   the button, and adds a "Choose a folder" button (AIV-P2-166); the Add CVs dialog it opens states the limits again;
+// - the drop card reads "PDF, Word, JPG or PNG, or a zip or folder of PDF and Word files, up to 1,000 at once."
+//   (images: AIV-P1-757, not drawn) with "Up to 10 MB each." at the button, and adds a "Choose a folder" button (AIV-P2-166); the Add CVs dialog it opens states the limits again;
 // - dropped or chosen files open the existing Add CVs dialog (AIV-P1-019, AIV-P1-102, AIV-P1-104): the source, the
 //   check before adding and the right-to-process confirmation stay, so nothing is added until the recruiter confirms;
 // - the upload icon sits on the subtle surface in ink, not on the highlighter, which marks cited evidence only

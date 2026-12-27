@@ -2,6 +2,7 @@
 // shortcut: the same rules as the evidence link fetch (modules/evidence/src/domain/link.ts, AIV-P1-077), copied because
 // files may not import evidence; move both to one shared guard when either changes.
 import { BlockList, isIP } from 'node:net';
+import { CONTENT_TYPES, UPLOAD_LIMITS } from './files.ts';
 
 /** A CV link is fetched within 10 s, at most the CV upload limit, through at most 3 redirects. */
 export const CV_FETCH_LIMITS = { timeoutMs: 10_000, maxBytes: 10 * 1024 * 1024, maxRedirects: 3 } as const;
@@ -58,15 +59,15 @@ export function isRefusedAddress(address: string): boolean {
   return refused.check(address, family === 4 ? 'ipv4' : 'ipv6');
 }
 
-const PDF = 'application/pdf';
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const PDF = CONTENT_TYPES.pdf;
+const CV_TYPES: readonly string[] = UPLOAD_LIMITS.cv.extensions.map((e) => CONTENT_TYPES[e]);
 
 /**
- * The CV content type of a fetched file: the server's declared PDF or Word type, or a PDF by its magic bytes when the
+ * The CV content type of a fetched file: the server's declared PDF, Word or photo type, or a PDF by its magic bytes when the
  * server says only `application/octet-stream`; null for anything else, which is never stored.
  */
 export function cvContentType(declared: string, data: Buffer): string | null {
   const type = declared.split(';')[0]?.trim().toLowerCase() ?? '';
-  if (type === PDF || type === DOCX) return type;
+  if (CV_TYPES.includes(type)) return type;
   return data.subarray(0, 5).toString('latin1') === '%PDF-' ? PDF : null;
 }

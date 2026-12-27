@@ -179,6 +179,8 @@ describe('Scenario: Downloading a CV (AIV-P1-707)', () => {
   it.each([
     ['application/pdf', 'cv.pdf'],
     ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'cv.docx'],
+    ['image/jpeg', 'cv.jpg'],
+    ['image/png', 'cv.png'],
   ])('a %s CV saves as %s and its audit entry says cv.download', async (contentType, name) => {
     const { useCases, blobs, audit, store } = await clean();
     store.find.mockResolvedValueOnce({

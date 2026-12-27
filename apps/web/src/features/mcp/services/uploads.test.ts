@@ -234,16 +234,16 @@ describe('Scenario: The confirm call fetches, scans and links', () => {
 
 describe('Scenario Outline: A file outside the limits is refused before anything is fetched', () => {
   it.each([
-    ['mime_type "image/png"', file(4, 'image/png')],
+    ['mime_type "image/gif"', file(4, 'image/gif')],
     ['a file the host reports as 15 MB', file(4, PDF, { size: 15 * 1024 * 1024 })],
-  ])('%s: the preview marks it "PDF or Word, up to 10 MB." and it is left out', async (_case, outside) => {
+  ])('%s: the preview marks it "PDF, Word, JPG or PNG, up to 10 MB." and it is left out', async (_case, outside) => {
     const files = [...three, outside];
     const result = await chat({ jobId: JOB, files });
     expect(text(result)).toBe(
       [
         'Add 3 CVs (2 PDF, 1 Word) to Platform Engineer?',
         STATEMENT,
-        '1 file is left out: PDF or Word, up to 10 MB.',
+        '1 file is left out: PDF, Word, JPG or PNG, up to 10 MB.',
         `Reason: ${REASON}`,
         NOTHING_CHANGES,
       ].join('\n'),
@@ -256,10 +256,15 @@ describe('Scenario Outline: A file outside the limits is refused before anything
     expect(h.fetchCv.mock.calls.map((c) => c[2])).not.toContain(outside.download_url);
   });
 
+  it('an image of a CV is taken and counted as one (AIV-P1-757)', async () => {
+    const result = await chat({ jobId: JOB, files: [...three, file(4, 'image/png')] });
+    expect(text(result)).toContain('Add 4 CVs (2 PDF, 1 Word, 1 image) to Platform Engineer?');
+  });
+
   it('no file within the limits: refused with nothing to confirm', async () => {
-    const result = await chat({ jobId: JOB, files: [file(4, 'image/png')] });
+    const result = await chat({ jobId: JOB, files: [file(4, 'image/gif')] });
     expect(result).toMatchObject({ isError: true });
-    expect(text(result)).toBe('None of these files can be added: PDF or Word, up to 10 MB.');
+    expect(text(result)).toBe('None of these files can be added: PDF, Word, JPG or PNG, up to 10 MB.');
   });
 
   it('more than 20 files a call is refused by the input schema', () => {
@@ -421,12 +426,12 @@ describe('Scenario: Only ChatGPT is offered the tool', () => {
 describe('Scenario: File names stay out of logs', () => {
   it('a refused file, a failed fetch and a failed link leave no file name or download URL in a log line or the result', async () => {
     const lines = [vi.spyOn(log, 'error'), vi.spyOn(log, 'warn'), vi.spyOn(log, 'info')];
-    const confirmationId = await previewId([...three, file(4, 'image/png')]);
+    const confirmationId = await previewId([...three, file(4, 'image/gif')]);
     h.fetchCv.mockImplementation(async (_w: string, _u: string, url: string) => {
       if (url.endsWith('/2')) throw new Error(`could not fetch ${NAME} from ${url}`);
       return `stored-${url.slice(-1)}`;
     });
-    const failed = await chat({ jobId: JOB, files: [...three, file(4, 'image/png')], confirmationId });
+    const failed = await chat({ jobId: JOB, files: [...three, file(4, 'image/gif')], confirmationId });
     // SAFETY: mutation check: linkWhenScanned logged `error.message` -> this test failed (the name in a warn line)
     await previewId();
     h.fetchCv.mockImplementation(async (_w: string, _u: string, url: string) => `stored-${url.slice(-1)}`);
