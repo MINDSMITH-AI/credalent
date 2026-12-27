@@ -7,6 +7,7 @@ import {
   type RepositoryReadStatus,
 } from '../domain/repository.ts';
 import type { Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 import type { LinkFailure, LinkReadStatus, LinkVia } from '../domain/link.ts';
 import type { LinkReadStore } from './linkRead.ts';
 import type { GitHubPort, RepositoryReadStore, RequestRepositoryReadInput } from './repositoryRead.ts';
@@ -182,12 +183,14 @@ export type WorkLinkRead = { sourceId: string; url: string } & (
 
 export function listedProfileUseCases(
   ports: Pick<ExpansionQueuePorts, 'profileStoreFor'> &
-    Pick<Ports, 'authorize' | 'candidateJob'> & {
+    Pick<Ports, 'authorize' | 'candidateJob' | 'peopleInReach' | 'storeFor'> & {
       readStoreFor(tx: Tx): Pick<RepositoryReadStore, 'listReaderAppUnavailable' | 'listForCandidate'>;
       linkStoreFor(tx: Tx): Pick<LinkReadStore, 'listForCandidate'>;
     },
 ) {
+  const access = candidateAccess(ports);
   return {
+    // A listed profile comes from the CV, so it is the person's own proof, whatever job asks.
     async listListedProfiles(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
       return listedProfiles(await ports.profileStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId));
@@ -196,14 +199,20 @@ export function listedProfileUseCases(
     /** Repositories not read yet because Credalent's GitHub access is unavailable (AIV-P1-259); never a score input. */
     async listUnavailableRepositoryReads(ctx: WorkspaceContext, candidateId: string, jobId: string) {
       await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      // Repository reads come from the CV, the application or a recruiter, never from a request's answer (an answer's
+      // link is a link read): the person's own, whatever job asks.
       return ports.readStoreFor(ctx.tx).listReaderAppUnavailable(ctx.workspaceId, candidateId);
     },
 
     /** Every repository and link read of the candidate (AIV-P1-469), repositories first; never a score input. */
     async listWorkLinks(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<WorkLinkRead[]> {
       await ports.authorize(ctx, 'candidate.view', (await ports.candidateJob(ctx, candidateId, jobId)) ?? undefined);
-      const repositories = await ports.readStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId);
-      const links = await ports.linkStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId);
+      // SAFETY: a link the candidate sent in answer to another job's evidence request is not shown to a recruiter in a
+      // group who does not see that job (ADR-029 point 11); the CV's links and repositories are the person's own.
+      const hidden = await access.otherJobSources(ctx, [candidateId]);
+      const shown = <T extends { sourceId: string }>(reads: T[]) => reads.filter((r) => !hidden.has(r.sourceId));
+      const repositories = shown(await ports.readStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId));
+      const links = shown(await ports.linkStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId));
       return [
         ...repositories.map((r) => ({ ...r, kind: 'repository' as const })),
         ...links.map((l) => ({ ...l, kind: 'link' as const })),

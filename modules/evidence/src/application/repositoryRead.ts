@@ -477,7 +477,7 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
   }
 }
 
-export function repositoryReadUseCases(ports: RepositoryPorts & Pick<Ports, 'peopleInReach'>) {
+export function repositoryReadUseCases(ports: RepositoryPorts & Pick<Ports, 'peopleInReach' | 'storeFor'>) {
   const { readStoreFor, publishRefreshRequested, authorize, candidateJob, now } = ports;
   const access = candidateAccess(ports);
   return {

@@ -83,6 +83,9 @@ let hiddenFlagId: string;
 let seenFlagId: string;
 /** Tarek's answer to the Dune Logistics request: his, and still not Layla's to open. */
 let tareksDuneAnswerFileId: string;
+/** What entered through the Dune Logistics job alone for Tarek, and a link of his own that no request asked for. */
+let tareksDune: { sourceId: string; itemId: string; linkSourceId: string; interviewItemId: string };
+let tareksOwnLinkSourceId: string;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -252,10 +255,25 @@ const answer = (requestId: string, fileId: string, requestedBy: string) =>
       sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, file_id, interview, updated_at)
           values (${gulf}, ${requestId}, ${COMPETENCY}, ${fileId}, false, ${NOW.toISOString()})`,
     );
-    await tx.execute(
+    const [asked] = await tx.execute<{ candidate: string }>(
       sql`update evidence.request set status = 'answered', sent_at = ${NOW.toISOString()}, requested_by = ${requestedBy},
-          ingested_at = ${NOW.toISOString()} where id = ${requestId}`,
+          ingested_at = ${NOW.toISOString()} where id = ${requestId} returning candidate_id as candidate`,
     );
+    // The worker's read of the answer (`ingestAnswered`): a source holding the file, its item, and the submission row.
+    const [sourceId, itemId] = [crypto.randomUUID(), crypto.randomUUID()];
+    await tx.execute(
+      sql`insert into evidence.source (id, workspace_id, candidate_id, kind, label, blob_file_id, captured_at, synthetic, created_at)
+          values (${sourceId}, ${gulf}, ${asked?.candidate}, 'portal_submission', 'Sent for the evidence request', ${fileId}, ${NOW.toISOString()}, true, ${NOW.toISOString()})`,
+    );
+    await tx.execute(
+      sql`insert into evidence.item (id, workspace_id, source_id, candidate_id, excerpt, provenance, strength, limit_statement, synthetic, created_at)
+          values (${itemId}, ${gulf}, ${sourceId}, ${asked?.candidate}, 'Replayed the cases for the request.', 'submitted', 'supporting', 'Her own account.', true, ${NOW.toISOString()})`,
+    );
+    await tx.execute(
+      sql`insert into evidence.portal_submission (workspace_id, request_id, source_id, candidate_id, competency_id)
+          values (${gulf}, ${requestId}, ${sourceId}, ${asked?.candidate}, ${COMPETENCY})`,
+    );
+    return { sourceId, itemId };
   });
 
 const look = (choice: 'look' | null) =>
@@ -291,7 +309,6 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   createDraftRequest: (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId, questionsOnly: true }),
   createDraftRequests: (ctx) =>
     evidence.createDraftRequests(ctx, jobId, [{ candidateId, competencyIds: [], skillIds: [] }]),
-  getEvidenceItem: (ctx) => evidence.getEvidenceItem(ctx, of.itemId),
   listOriginGroups: (ctx) => evidence.listOriginGroups(ctx, candidateId),
   listDuplicateFlags: (ctx) => evidence.listDuplicateFlags(ctx, candidateId),
   listCandidateCvs: (ctx) => evidence.listCandidateCvs(ctx, candidateId),
@@ -328,7 +345,6 @@ const byRequest = (requestId: string): Record<string, Try> => ({
   listRequestQuestions: (ctx) => evidence.listRequestQuestions(ctx, requestId),
 });
 
-/** Whether the member is issued a link to the file; null when it reads as missing. */
 /** A clean file that arrived with the person's application to the job, as intake links it. */
 const arrived = async (personId: string, jobId: string) => {
   const fileId = crypto.randomUUID();
@@ -344,6 +360,7 @@ const arrived = async (personId: string, jobId: string) => {
   return fileId;
 };
 
+/** Whether the member is issued a link to the file; null when it reads as missing. */
 const linkFor = (userId: string, fileId: string) =>
   as(userId, async (ctx) => ((await files.issueReadLink(ctx, fileId)) ? 'issued' : null));
 
@@ -460,10 +477,32 @@ beforeAll(async () => {
   expect([hiddenFlagId, seenFlagId].every(Boolean)).toBe(true);
   // Tarek's answer to a Dune Logistics request, with a file.
   tareksDuneAnswerFileId = await store('portal', 'answer.pdf');
-  const tareksDune = await as(OMAR, (ctx) =>
+  const duneRequest = await as(OMAR, (ctx) =>
     evidence.createDraftRequest(ctx, { candidateId: tarek, jobId: d1, questionsOnly: true }),
   );
-  await answer(tareksDune.id, tareksDuneAnswerFileId, OMAR);
+  const answered = await answer(duneRequest.id, tareksDuneAnswerFileId, OMAR);
+  // A link he sent as an answer to that request (`via` portal), an interviewer's scorecard for that job, and a link
+  // of his own that no request asked for.
+  const read = { candidateId: tarek, label: 'Shipped product', synthetic: true };
+  const [own, sentLink, scorecard] = await as(OMAR, async (ctx) => [
+    await evidence.requestLinkRead(ctx, { ...read, url: 'https://own.credalent.example/' }),
+    await evidence.requestLinkRead(ctx, { ...read, url: 'https://answer.credalent.example/' }),
+    await evidence.recordInterviewSummary(ctx, {
+      candidateId: tarek,
+      jobId: d1,
+      writtenAt: NOW,
+      from: 'scorecard',
+      items: [{ competencyId: COMPETENCY, excerpt: 'Explained the dispatch board.', strength: 'medium', level: 3 }],
+      synthetic: true,
+    }),
+  ]);
+  await admin.execute(sql`update evidence.link_read set via = 'portal' where source_id = ${sentLink.sourceId}`);
+  await admin.execute(
+    sql`insert into evidence.portal_submission (workspace_id, request_id, source_id, candidate_id, competency_id)
+        values (${gulf}, ${duneRequest.id}, ${sentLink.sourceId}, ${tarek}, ${COMPETENCY})`,
+  );
+  tareksOwnLinkSourceId = own.sourceId;
+  tareksDune = { ...answered, linkSourceId: sentLink.sourceId, interviewItemId: scorecard.itemIds[0] ?? '' };
 }, 300_000);
 
 afterAll(async () => {
@@ -531,7 +570,6 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       retryCvParse: 'evidence:not_retryable',
       requestRepositoryRefresh: 'done',
       createDraftRequests: 'done',
-      getEvidenceItem: 'done',
       listCandidateCvs: 'done',
       getCvParse: 'done',
       sendRequest: 'evidence:nothing_to_request',
@@ -541,10 +579,10 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       getRequest: 'done',
     });
     await as(LAYLA, async (ctx) => {
-      expect((await evidence.getEvidenceItem(ctx, ofSami.itemId))?.candidateId).toBe(sami);
+      expect((await evidence.listEvidenceForCandidate(ctx, sami, f1)).map((i) => i.id)).toContain(ofSami.itemId);
       expect(await evidence.listCandidateCvs(ctx, sami)).toHaveLength(1);
       // Tarek is on her job and on Dune Logistics': his proof is one record, hers to read.
-      expect((await evidence.getEvidenceItem(ctx, tareksItemId))?.candidateId).toBe(tarek);
+      expect((await evidence.listEvidenceForCandidate(ctx, tarek, f1)).map((i) => i.id)).toContain(tareksItemId);
       await evidence.resolveDuplicateFlag(ctx, seenFlagId, 'same_template');
     });
     // The other job is not hers: nothing of his is linked, asked or read for it.
@@ -610,6 +648,50 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await read(OMAR)).toEqual(everything);
   });
 
+  // SAFETY: mutation check: `otherJobSources` answering an empty set for everyone -> this test failed (what Tarek sent
+  // for the Dune Logistics request, and its interviewer's note, came back to Layla on her job)
+  it("One candidate, one record: what entered through the other job's request or interview is not on hers", async () => {
+    nearest = [tareksDune.itemId, tareksItemId];
+    const read = (userId: string) =>
+      as(userId, async (ctx) => {
+        const items = (await evidence.listEvidenceForCandidate(ctx, tarek, f1)).map((i) => i.id);
+        const found = await evidence.searchEvidence(ctx, {
+          query: 'replayed cases',
+          applications: [{ candidateId: tarek, jobId: f1 }],
+        });
+        return {
+          shared: items.includes(tareksItemId),
+          answer: items.includes(tareksDune.itemId),
+          interview: items.includes(tareksDune.interviewItemId),
+          links: (await evidence.listWorkLinks(ctx, tarek, f1)).map((l) => l.sourceId).toSorted(),
+          sources: (await evidence.describeSources(ctx, [tareksDune.sourceId, tareksSourceId])).map((s) => s.id),
+          hits: found.status === 'found' ? found.hits.map((h) => h.itemId).toSorted() : found.status,
+          pending: await evidence.countPendingReads(ctx, f1, [tarek]),
+        };
+      });
+    expect(await read(LAYLA)).toEqual({
+      shared: true,
+      answer: false,
+      interview: false,
+      links: [tareksOwnLinkSourceId],
+      sources: [tareksSourceId],
+      hits: [tareksItemId],
+      pending: 1,
+    });
+    expect(await refusal(as(LAYLA, (ctx) => evidence.getLinkRead(ctx, tareksDune.linkSourceId)))).toBe('403');
+    expect(await refusal(as(LAYLA, (ctx) => evidence.getLinkRead(ctx, tareksOwnLinkSourceId)))).toBe('done');
+    // Nothing changes for a recruiter in no group.
+    expect(await read(RANA)).toEqual({
+      shared: true,
+      answer: true,
+      interview: true,
+      links: [tareksOwnLinkSourceId, tareksDune.linkSourceId].toSorted(),
+      sources: [tareksDune.sourceId, tareksSourceId].toSorted(),
+      hits: [tareksDune.itemId, tareksItemId].toSorted(),
+      pending: 2,
+    });
+  });
+
   // SAFETY: mutation check: `asWholeWorkspace` removed from the search's `names` in createEvidence -> this test failed
   // (as Layla the names to redact held no "Mariam Saleh")
   // SAFETY: mutation check: `mayView` answering true in searchEvidence -> this test failed (Mariam Saleh's item was a hit)
@@ -643,6 +725,8 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
 
   // SAFETY: mutation check: `if (seen && !seen.has(…)) return null` removed from issueReadLink -> this test failed
   // (Layla was issued a link to Mariam Saleh's write-up)
+  // SAFETY: mutation check: `readFileOwnersAsSystem` giving a request's answer source no job (any job the person is
+  // on) -> this test failed (Layla was issued a link to the file Tarek Mansour sent for the Dune Logistics request)
   // SAFETY: mutation check: the people filter dropped from createFilesInReach.files (every held file in reach) ->
   // this test failed (Mariam Saleh's files, names and states came back, and Tarek's Dune Logistics answer)
   it('Scenario: a CV or evidence file link. A Dune-only file reads as a missing one, a Falcon one is issued', async () => {
@@ -733,7 +817,11 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     await look('look');
     try {
       await as(LAYLA, async (ctx) => {
-        expect((await evidence.getEvidenceItem(ctx, ofMariam.itemId))?.candidateId).toBe(mariam);
+        expect((await evidence.listEvidenceForCandidate(ctx, mariam, d1)).map((i) => i.id)).toContain(ofMariam.itemId);
+        // The job is hers to read now, so is what Tarek sent for it.
+        expect((await evidence.listWorkLinks(ctx, tarek, f1)).map((l) => l.sourceId)).toContain(
+          tareksDune.linkSourceId,
+        );
         expect((await evidence.listDuplicateFlags(ctx, sami)).map((f) => f.id).toSorted()).toEqual(
           [hiddenFlagId, seenFlagId].toSorted(),
         );
@@ -761,13 +849,12 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     } finally {
       await look(null);
     }
-    expect(await refusal(as(LAYLA, (ctx) => evidence.getEvidenceItem(ctx, ofMariam.itemId)))).toBe('403');
+    expect(await refusal(as(LAYLA, (ctx) => evidence.listEvidenceForCandidate(ctx, mariam, d1)))).toBe('403');
   });
 
   it('a recruiter in no group is unchanged: every person, request and file of the workspace, with no job named', async () => {
     await as(RANA, async (ctx) => {
-      expect((await evidence.getEvidenceItem(ctx, ofMariam.itemId))?.candidateId).toBe(mariam);
-      expect(await evidence.getEvidenceItem(ctx, UNKNOWN)).toBeNull();
+      expect((await evidence.listEvidenceForCandidate(ctx, mariam, d1)).map((i) => i.id)).toContain(ofMariam.itemId);
       expect(await evidence.getRequest(ctx, UNKNOWN)).toBeNull();
       expect(await evidence.getCvParse(ctx, ofMariam.cvSourceId)).toMatchObject({ status: 'pending' });
       expect(await evidence.listCandidateCvs(ctx, mariam)).toHaveLength(1);

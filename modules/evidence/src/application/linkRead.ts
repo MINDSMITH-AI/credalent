@@ -147,7 +147,8 @@ export async function queueLinkRead(
 }
 
 export function linkReadUseCases(
-  p: LinkPorts & Pick<Ports, 'authorize' | 'peopleInReach'> & { cvStoreFor(tx: Tx): Pick<CvParseStore, 'notes'> },
+  p: LinkPorts &
+    Pick<Ports, 'authorize' | 'peopleInReach' | 'storeFor'> & { cvStoreFor(tx: Tx): Pick<CvParseStore, 'notes'> },
 ) {
   const access = candidateAccess(p);
   return {
@@ -160,7 +161,7 @@ export function linkReadUseCases(
     async getLinkRead(ctx: WorkspaceContext, sourceId: string): Promise<LinkReadView | null> {
       await access.open(ctx, 'candidate.view');
       const found = await p.linkStoreFor(ctx.tx).find(ctx.workspaceId, sourceId);
-      await access.onRecord(ctx, 'candidate.view', found?.read.candidateId);
+      await access.onRecord(ctx, 'candidate.view', found?.read.candidateId, sourceId);
       if (!found) return null;
       const notes = await p.cvStoreFor(ctx.tx).notes(ctx.workspaceId, sourceId);
       return {

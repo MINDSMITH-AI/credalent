@@ -118,7 +118,8 @@ export type CvParseStore = {
   /** Every CV source of the candidate, newest first, with its file id and parse status (AIV-P1-707). */
   listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
-  pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
+  /** `exceptSourceIds`: reads left out of the count. */
+  pendingReads(workspaceId: string, candidateIds: string[], exceptSourceIds?: readonly string[]): Promise<number>;
   /** A finished read of the same file in this workspace, by `readKey`, or null. */
   keptRead(workspaceId: string, readKey: string): Promise<KeptRead | null>;
   /** Keeps the read on the parse's own row, so it is erased with the candidate. */
@@ -211,7 +212,7 @@ const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.ca
 
 export function cvParseUseCases(
   ports: CvPorts &
-    Pick<Ports, 'audit' | 'candidateJob' | 'peopleInReach' | 'publishMappingRequested'> & {
+    Pick<Ports, 'audit' | 'candidateJob' | 'peopleInReach' | 'publishMappingRequested' | 'storeFor'> & {
       mappingStoreFor(tx: Tx): MappingStore;
     },
 ) {
@@ -453,7 +454,11 @@ export function cvParseUseCases(
     /** How many of the job's candidates' evidence reads are still pending (AIV-P1-246), with `listCvStatuses`' access. */
     async countPendingReads(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<number> {
       await authorizeCandidates(ctx, jobId, candidateIds);
-      return cvStoreFor(ctx.tx).pendingReads(ctx.workspaceId, candidateIds);
+      // A recruiter in a group does not count the reads another job's evidence request started (ADR-029 point 11).
+      // A read with no request (a CV's link, a repository, a document) carries no job: it is the person's, and counts
+      // for each of their jobs, for everyone.
+      const hidden = ctx.reach ? [...(await access.otherJobSources(ctx, candidateIds))] : [];
+      return cvStoreFor(ctx.tx).pendingReads(ctx.workspaceId, candidateIds, hidden);
     },
 
     /**
