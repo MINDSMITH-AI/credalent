@@ -78,10 +78,10 @@ const wholeEmail = z.email().max(254);
 const lower = (emails: Iterable<string>) => new Set(Array.from(emails, (email) => email.trim().toLowerCase()));
 
 /**
- * The first thing wrong with each row, in the list's order; null for a ready one. `onTeam` holds the team's
- * emails, `invited` those of the invitations still open
- * (each holds its place already) and `groups` the workspace's group names. Of an email listed twice the first row stands and the later ones are
- * flagged, so leaving those out is the whole fix.
+ * The first thing wrong with each row, in the list's order; null for a ready one. `onTeam` holds the team's emails,
+ * `invited` those of the invitations still open (each holds its place already) and `groups` the workspace's group
+ * names. Of an email listed twice the first row stands and the later ones are flagged, so leaving those out is the
+ * whole fix.
  */
 export function checkRows(
   rows: readonly ListedPerson[],

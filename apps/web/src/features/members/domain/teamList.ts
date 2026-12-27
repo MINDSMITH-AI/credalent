@@ -42,8 +42,7 @@ export function readTeamList(
   if (rows.length === 0) return { error: 'empty' };
   if (rows.length > LIST_MAX) return { error: 'tooLarge' };
   const value = (row: readonly string[], field: keyof ListedPerson) =>
-    // Cut first: one very long cell used on every row must not be copied for each.
-    (row[columns[field]] ?? '').slice(0, 1000).trim().replace(/\s+/g, ' ');
+    (row[columns[field]] ?? '').trim().replace(/\s+/g, ' ');
   return {
     people: rows.map((row) => ({
       name: value(row, 'name'),

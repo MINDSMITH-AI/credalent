@@ -25,6 +25,7 @@ import type { InviteLink } from '../domain/members.ts';
 import {
   askPlacesSchema,
   fixRowSchema,
+  LIST_MAX,
   LIST_MAX_BYTES,
   sendListSchema,
   type BringResult,
@@ -65,7 +66,8 @@ async function step<T>(
 }
 
 // 500 people are a few hundred KB of XML; the rest of 5 MB is formatting. The web app has 1 GB for everyone.
-const LIST_LIMITS = { unpacked: 5 * 1024 * 1024, cells: 1_000_000 };
+// One row more than a list holds, for the column names.
+const LIST_LIMITS = { unpacked: 5 * 1024 * 1024, rows: LIST_MAX + 1, skipBlank: true } as const;
 
 /** The people in an uploaded file, or why it cannot be used. */
 async function peopleIn(
