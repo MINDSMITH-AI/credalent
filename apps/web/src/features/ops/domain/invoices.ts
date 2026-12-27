@@ -3,11 +3,13 @@ import {
   billingDetailsSchema,
   financeSettingsSchema,
   INVOICE_TERMS,
+  dueOn,
   InvoiceError,
   MAX_LINE_NAME,
   MAX_LINES,
   MAX_QUANTITY,
   MAX_UNIT_MINOR,
+  PRINTABLE,
   SubscriptionError,
   type BillingDetails,
   type FinanceSettings,
@@ -22,7 +24,7 @@ import { z } from 'zod';
 import { aedText, filsOf } from '../../ops-business/domain/monthForm.ts';
 
 export { aedText, billingDetailsSchema, filsOf, financeSettingsSchema, INVOICE_TERMS, InvoiceError, MAX_LINE_NAME };
-export { SubscriptionError };
+export { dueOn, PRINTABLE, SubscriptionError };
 export type { BillingDetails, FinanceSettings, InvoiceDocument, InvoiceTerms };
 
 export const INVOICES_PAGE = '/ops/billing/invoices';
@@ -60,13 +62,19 @@ const sixMonthsBefore = (today: string) => {
   return new Date(Date.UTC(year, month - 7, day)).toISOString().slice(0, 10);
 };
 
+/** The month before `today`'s, `YYYY-MM`: the last whole one, which is what "Issued in" counts. */
+export const lastMonth = (today: string) => {
+  const [year = 0, month = 0] = today.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 7);
+};
+
 /** The four tiles, in whole fils. Every one is null, "Not yet available", until there is something to count. */
 export function invoiceTiles(rows: readonly InvoiceListRow[], today: string): InvoiceTiles {
   const invoices = rows.filter((row) => row.kind === 'invoice');
   if (invoices.length === 0) return { issued: null, overdue: null, drafts: null, onTime: null };
   const sum = (some: readonly InvoiceListRow[]) => some.reduce((n, row) => n + row.totalMinor - row.creditedMinor, 0);
   // A draft has no issue day, so it is never counted as issued.
-  const issued = invoices.filter((row) => row.issuedOn?.startsWith(today.slice(0, 7)));
+  const issued = invoices.filter((row) => row.issuedOn?.startsWith(lastMonth(today)));
   const late = invoices.filter((row) => row.overdueDays > 0).toSorted((a, b) => b.overdueDays - a.overdueDays);
   const from = sixMonthsBefore(today);
   const paid = invoices.filter((row) => row.paidOn !== null && row.paidOn >= from);
@@ -113,6 +121,7 @@ export type SaveInvoiceRequest = z.input<typeof saveInvoiceSchema>;
 export const invoiceRefSchema = z.object(ref);
 export type InvoiceRef = z.input<typeof invoiceRefSchema>;
 export const invoiceActionSchema = z.object({ ...ref, requestKey: z.uuid() });
+/** With the version it was confirmed on: a send, a reminder and a credit note go to the contact that was shown. */
 export const sendInvoiceSchema = invoiceActionSchema.extend({ version: z.iso.datetime() });
 export const markPaidSchema = invoiceActionSchema.extend({ paidOn: z.iso.date(), reference: z.string().max(100) });
 export const creditChoiceSchema = z.object({
@@ -125,6 +134,7 @@ export const creditChoiceSchema = z.object({
 export type CreditChoiceRequest = z.input<typeof creditChoiceSchema>;
 export const creditSchema = creditChoiceSchema.extend({
   requestKey: z.uuid(),
+  version: z.iso.datetime(),
   reason: z.string().max(500),
   totalMinor: z.int().min(0),
 });
@@ -146,7 +156,12 @@ const wholeOf = (text: string) => (/^\d{1,6}$/.test(text.trim()) ? Number(text.t
 export function lineOf({ name, quantity, unit }: Pick<LineDraft, 'name' | 'quantity' | 'unit'>) {
   const count = wholeOf(quantity);
   const unitMinor = filsOf(unit);
-  return name.trim() && count && count <= MAX_QUANTITY && unitMinor !== null && unitMinor <= MAX_UNIT_MINOR
+  return name.trim() &&
+    PRINTABLE.test(name.normalize('NFC')) &&
+    count &&
+    count <= MAX_QUANTITY &&
+    unitMinor !== null &&
+    unitMinor <= MAX_UNIT_MINOR
     ? { name: name.trim(), quantity: count, unitMinor }
     : null;
 }

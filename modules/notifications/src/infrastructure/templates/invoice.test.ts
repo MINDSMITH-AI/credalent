@@ -8,6 +8,7 @@ const data: InvoiceData = {
   against: null,
   customer: 'Gulf Talent Partners LLC',
   total: { amountMinor: 190_050, currency: 'AED' },
+  creditedMinor: 0,
   dueOn: '2027-01-10',
   accountName: 'Credalent Example FZ-LLC',
   iban: 'AE070331234567890123456',
@@ -36,6 +37,9 @@ describe('invoice template', () => {
     const reminder = await renderEmail('invoice', { ...data, kind: 'reminder' }, ctx);
     expect(reminder.subject).toBe('Reminder: Credalent invoice CR-INV-2026-0142 is overdue');
     expect(reminder.text).toContain('Reference: CR-INV-2026-0142');
+    expect(reminder.text).not.toContain('credit');
+    const part = await renderEmail('invoice', { ...data, kind: 'reminder', creditedMinor: 25_200 }, ctx);
+    expect(part.text.replaceAll('\u00a0', ' ')).toContain('a payment of AED 1,900.50, after AED 252.00 was credited,');
     const note = await renderEmail(
       'invoice',
       { ...data, kind: 'credit_note', number: 'CR-CN-2026-0007', against: 'CR-INV-2026-0142' },

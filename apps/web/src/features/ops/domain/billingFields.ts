@@ -4,13 +4,14 @@ import {
   billingDetailsSchema,
   DETAILS_FIELDS,
   financeSettingsSchema,
+  PRINTABLE,
   SETTINGS_FIELDS,
   type BillingDetails,
   type FinanceSettings,
 } from './invoices.ts';
 
 export type BillingField = (typeof SETTINGS_FIELDS)[number] | (typeof DETAILS_FIELDS)[number];
-export type FieldError = 'required' | 'trn' | 'iban' | 'email' | 'tooLong' | 'reason';
+export type FieldError = 'required' | 'trn' | 'iban' | 'email' | 'letters' | 'tooLong' | 'reason';
 export type FieldErrors = { [F in BillingField | 'reason']?: FieldError | undefined };
 export type BillingForm =
   | { kind: 'settings'; stored: FinanceSettings | null }
@@ -27,7 +28,8 @@ export const valuesOf = ({ kind, stored }: BillingForm): BillingValues =>
 const errorOf = (field: BillingField, text: string): FieldError => {
   if (text.trim() === '') return 'required';
   if (field === 'trn' || field === 'iban') return field;
-  return field === 'billingEmail' || field === 'contactEmail' ? 'email' : 'tooLong';
+  if (field === 'billingEmail' || field === 'contactEmail') return 'email';
+  return PRINTABLE.test(text.normalize('NFC')) ? 'tooLong' : 'letters';
 };
 
 type Checked =

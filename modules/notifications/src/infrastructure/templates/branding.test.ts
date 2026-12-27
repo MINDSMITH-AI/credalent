@@ -114,6 +114,7 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     against: null,
     customer: 'Gulf Talent Partners LLC',
     total: { amountMinor: 190_050, currency: 'AED' },
+    creditedMinor: 0,
     dueOn: '2027-01-10',
     accountName: 'Credalent Example FZ-LLC',
     iban: 'AE070331234567890123456',

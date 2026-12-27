@@ -21,6 +21,9 @@ import { InvoiceRefusalText } from './InvoiceActions.tsx';
  * - A subscription's lines and their period are not typed: they come from what the customer holds. A draft with no
  *   subscription lines has its period typed.
  * - Payment status is not a switch here: "Mark as paid" is an action on a sent invoice (AIV-P5-051).
+ * - The due day shown is the one it gets if it is sent today.
+ * - Payment terms are the shared Select, not three buttons, and the section titles have no numbers, as in every other
+ *   console form. No "Or pay by card" link on the page it prints: payment is by bank transfer (ADR-032 point 6).
  * - Save and Cancel are in the console's bottom bar and show once something changed; Send is then not the primary.
  */
 export function InvoiceEditor({

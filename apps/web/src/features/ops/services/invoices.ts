@@ -21,7 +21,6 @@ import {
   creditChoiceSchema,
   creditSchema,
   InvoiceError,
-  invoiceActionSchema,
   invoiceHref,
   invoiceRefSchema,
   INVOICES_PAGE,
@@ -82,7 +81,7 @@ export async function undoSend(input: unknown): Promise<InvoiceResult> {
 
 export async function sendReminder(input: unknown): Promise<InvoiceResult> {
   await platformOperator('subscription.change');
-  const fields = invoiceActionSchema.parse(input);
+  const fields = sendInvoiceSchema.parse(input);
   return changed(fields, () => remindInvoice(fields));
 }
 

@@ -10,10 +10,13 @@ export async function BillingDetailsCard({
   workspaceId,
   details,
   vatRateBp,
+  filled = false,
 }: {
   workspaceId: string;
   details: BillingDetails | null;
   vatRateBp: number | null;
+  /** Beside an invoice: says where its Bill to comes from. */
+  filled?: boolean;
 }) {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const k = 'ops.invoices.details';
@@ -23,6 +26,7 @@ export async function BillingDetailsCard({
       <div className="flex flex-col items-start gap-3 wrap-anywhere">
         {details ? (
           <div className="flex flex-col gap-1 text-body">
+            {filled && <span className="text-meta text-text-2">{t('ops.invoices.page.filled')}</span>}
             <b>{details.legalName}</b>
             <span>
               {details.trn ? t(`${k}.taxLine`, { trn: trnText(details.trn), rate }) : t(`${k}.taxLineNoTrn`, { rate })}

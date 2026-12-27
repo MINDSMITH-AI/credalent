@@ -52,6 +52,13 @@ export const documentFixture = (change: Partial<InvoiceDocument>): InvoiceDocume
       contactName: 'Maya Haddad',
       contactEmail: 'finance@gulftalent.example.com',
     },
+    sendTo: {
+      legalName: 'Gulf Talent Partners',
+      address: 'Office 1204, Example Tower\nBusiness Bay, Dubai',
+      trn: '100234567890003',
+      contactName: 'Maya Haddad',
+      contactEmail: 'finance@gulftalent.example.com',
+    },
     credits: null,
     notes: [],
     paidReference: null,

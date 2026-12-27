@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkBilling } from './billingFields.ts';
 import { documentFixture, rowFixture } from './invoices.fixture.ts';
 import { invoicePaper } from './invoicePaper.ts';
-import { filtered, filterOf, invoiceTiles, lineOf, stateOf } from './invoices.ts';
+import { filtered, filterOf, invoiceTiles, lastMonth, lineOf, stateOf } from './invoices.ts';
 
 // AIV-P5-048 to AIV-P5-050. Synthetic customers and figures.
 const rows = [
@@ -31,9 +31,10 @@ describe('the invoices list', () => {
     expect(filterOf('x')).toBe('all');
   });
 
-  it('counts what was issued this month, never the draft or the credit note', () => {
+  it('counts what was issued last month, never the draft or the credit note', () => {
     const tiles = invoiceTiles(rows, '2026-12-11');
-    expect(tiles.issued).toEqual({ minor: 193_200, count: 1 });
+    expect(tiles.issued).toEqual({ minor: 607_950, count: 2 });
+    expect(lastMonth('2027-01-31')).toBe('2026-12');
     expect(tiles.overdue).toEqual({ minor: 414_750, count: 1, customer: 'Example Retail Group', days: 10 });
     expect(tiles.drafts).toBe(1);
     // One of the two paid in the last six months was paid by its due day.
@@ -58,6 +59,7 @@ describe('a typed line', () => {
       { name: 'Workshop', quantity: 2, unitMinor: 50_050 },
     ],
     [{ name: '', quantity: '1', unit: '5' }, null],
+    [{ name: 'ورشة عمل', quantity: '1', unit: '5' }, null],
     [{ name: 'Workshop', quantity: '1.5', unit: '5' }, null],
     [{ name: 'Workshop', quantity: '0', unit: '5' }, null],
     [{ name: 'Workshop', quantity: '1', unit: '-5' }, null],
@@ -87,6 +89,16 @@ describe('the billing forms', () => {
     expect(checkBilling('settings', { ...settings, trn: '123', iban: 'AE08 0331', legalName: ' ' }, 'short')).toEqual({
       ok: false,
       errors: { trn: 'trn', iban: 'iban', legalName: 'required', reason: 'reason' },
+    });
+  });
+
+  it('refuses letters the PDF cannot print, and says so', () => {
+    expect(checkBilling('settings', { ...settings, legalName: 'شركة المثال' }, reason)).toEqual({
+      ok: false,
+      errors: { legalName: 'letters' },
+    });
+    expect(checkBilling('settings', { ...settings, legalName: 'Société Exemple – “Łódź”' }, reason)).toMatchObject({
+      ok: true,
     });
   });
 

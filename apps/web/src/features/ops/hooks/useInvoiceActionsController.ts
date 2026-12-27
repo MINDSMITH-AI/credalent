@@ -90,7 +90,7 @@ export function useInvoiceActionsController(
     refusal,
     done,
     onSend: confirm('send', () => sendInvoiceToContact({ ...ref, requestKey, version: invoice.version })),
-    onRemind: confirm('remind', () => sendReminder({ ...ref, requestKey })),
+    onRemind: confirm('remind', () => sendReminder({ ...ref, requestKey, version: invoice.version })),
     paid: {
       paidOn,
       reference,
@@ -128,7 +128,14 @@ export function useInvoiceActionsController(
       },
       ready: preview !== null && reasonReady(reason),
       onConfirm: confirm('credit', () =>
-        issueCredit({ ...ref, choice: choice(), requestKey, reason, totalMinor: preview?.totalMinor ?? 0 }),
+        issueCredit({
+          ...ref,
+          choice: choice(),
+          requestKey,
+          version: invoice.version,
+          reason,
+          totalMinor: preview?.totalMinor ?? 0,
+        }),
       ),
     },
     undo: {

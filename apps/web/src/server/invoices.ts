@@ -34,7 +34,9 @@ async function queueEmail(tx: Tx, workspaceId: string, email: InvoiceEmail): Pro
         number: document.number ?? '',
         against: document.credits?.number ?? null,
         customer: email.to.legalName,
-        total: { amountMinor: document.totalMinor, currency: 'AED' },
+        // A reminder asks for what is left; an invoice and a credit note have nothing taken off yet.
+        total: { amountMinor: document.totalMinor - document.creditedMinor, currency: 'AED' },
+        creditedMinor: document.creditedMinor,
         dueOn: document.dueOn ?? '',
         accountName: document.seller.accountName,
         iban: document.seller.iban,

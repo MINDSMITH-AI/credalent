@@ -68,6 +68,7 @@ export default async function InvoicePage({
         details={
           invoice.status === 'draft' && (
             <BillingDetailsCard
+              filled
               workspaceId={invoice.workspaceId}
               details={customer.details}
               vatRateBp={invoice.vatRateBp}

@@ -36,7 +36,7 @@ export function InvoiceClient({
   const t = useTranslations('ops.invoices.page');
   const all = useTranslations();
   const format = useFormatter();
-  const editor = useInvoiceEditorController(invoice);
+  const editor = useInvoiceEditorController(invoice, today);
   const actions = useInvoiceActionsController(invoice, { first, undoSeconds, today });
   const draft = invoice.status === 'draft';
   const paper = invoicePaper(draft ? editor.document : invoice, all);

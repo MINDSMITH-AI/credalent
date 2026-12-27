@@ -1094,6 +1094,9 @@ const draftInvoices =
           db: appDb,
           audit: createAudit(appDb, now),
           workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+          // The opaque id and the refusal's code: what the operator has to look at, never who.
+          onFailed: (workspaceId, code) =>
+            log.warn({ 'workspace.id': workspaceId, 'error.type': code }, 'invoice draft failed'),
           now,
         }),
       );

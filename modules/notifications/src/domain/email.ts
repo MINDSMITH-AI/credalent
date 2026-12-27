@@ -504,6 +504,8 @@ export const invoiceData = z.strictObject({
   against: z.string().min(1).nullable(),
   customer: z.string().min(1),
   total: z.strictObject({ amountMinor: z.int().min(0), currency: z.string().length(3) }),
+  /** On a reminder: what credit notes took off already; `total` is what is left. */
+  creditedMinor: z.int().min(0),
   dueOn: z.iso.date(),
   accountName: z.string().min(1),
   iban: z.string().min(1),

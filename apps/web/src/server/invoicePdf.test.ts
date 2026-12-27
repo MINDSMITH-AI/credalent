@@ -1,6 +1,9 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { createRequire } from 'node:module';
+import { readFileSync, realpathSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PRINTABLE } from '@/features/ops/domain/invoices.ts';
 import { documentFixture } from '@/features/ops/domain/invoices.fixture.ts';
 import { invoicePaper } from '@/features/ops/domain/invoicePaper.ts';
 import { invoicePdf } from './invoicePdf';
@@ -84,4 +87,15 @@ describe('the invoice PDF', () => {
     const text = textOf(pdf);
     for (const { name } of lines) expect(text).toContain(name);
   });
+});
+
+it.each(['regular', 'bold'])('every character a form accepts is in the %s font', (weight) => {
+  // fontkit is pdfkit's own dependency, so it is found from there.
+  const pdfkit = createRequire(realpathSync(createRequire(import.meta.url).resolve('pdfkit')));
+  const fontkit = pdfkit('fontkit') as { create(font: Buffer): { characterSet: number[] } };
+  const held = new Set(fontkit.create(readFileSync(`src/app/fonts/inter-${weight}.ttf`)).characterSet);
+  const missing = Array.from({ length: 0xffff }, (_, code) => code).filter(
+    (code) => code !== 0x0a && code !== 0x0d && PRINTABLE.test(String.fromCharCode(code)) && !held.has(code),
+  );
+  expect(missing).toEqual([]);
 });

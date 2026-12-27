@@ -14,6 +14,10 @@ export function invoice(data: InvoiceData, { t, layout }: TemplateContext) {
     customer: data.customer,
     against: data.against ?? '',
     total: formatExactMoney(data.total, defaultLocale),
+    credited:
+      data.creditedMinor > 0
+        ? formatExactMoney({ ...data.total, amountMinor: data.creditedMinor }, defaultLocale)
+        : 'none',
     // Noon, so the day is the same in every time zone the email is written in.
     due: new Date(`${data.dueOn}T12:00:00Z`),
   };

@@ -314,6 +314,7 @@ export {
   financeSettingsSchema,
   type BillingDetails,
   type FinanceSettings,
+  PRINTABLE,
 } from '../domain/billingDetails.ts';
 export {
   INVOICE_STATUSES,
@@ -323,6 +324,7 @@ export {
   MAX_LINES,
   MAX_QUANTITY,
   MAX_UNIT_MINOR,
+  dueOn,
   totalsOf,
   UNDO_SECONDS,
 } from '../domain/invoice.ts';

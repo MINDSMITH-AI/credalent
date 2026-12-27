@@ -146,7 +146,7 @@ export function InvoicesList({
   pages: number;
   total: number;
   pageSize: number;
-  /** A day in the running month, for the tile's words. */
+  /** A day in the last whole month, for the tile's words. */
   month: string;
 }) {
   const t = useTranslations('ops.invoices');

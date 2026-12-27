@@ -66,6 +66,8 @@ export type InvoiceDocument = InvoiceRow & {
   /** As issued; on a draft, today's settings, and null for what is not filled in yet. */
   seller: FinanceSettings | null;
   buyer: BillingDetails | null;
+  /** Who an email about it goes to: the billing contact as it is today, who may have changed since it was issued. */
+  sendTo: BillingDetails | null;
   /** On a credit note: the invoice it is against. */
   credits: { id: string; number: string } | null;
   /** The credit notes against it, oldest first. */
@@ -75,14 +77,17 @@ export type InvoiceDocument = InvoiceRow & {
   undoUntil: Date | null;
   /** The day of the last payment reminder. */
   remindedOn: string | null;
-  /** ISO time of the last change: a save or a send names the version it was made on. */
+  /**
+   * ISO time of the last change to it, to the customer's billing details or to finance's own: an action names the version
+   * it was confirmed on, so nothing goes to a contact, or with a bank account, that was not on the page.
+   */
   version: string;
 };
 
 /** The invoice row as stored, with what its credit notes took back. */
 export type StoredInvoice = Omit<
   InvoiceDocument,
-  'seller' | 'buyer' | 'overdueDays' | 'undoUntil' | 'credited' | 'creditedMinor'
+  'seller' | 'buyer' | 'sendTo' | 'overdueDays' | 'undoUntil' | 'credited' | 'creditedMinor'
 > & {
   subscriptionId: string | null;
   vatVersionId: string;
@@ -139,7 +144,7 @@ export type InvoiceStore = {
   find(id: string): Promise<StoredInvoice | null>;
   byRequestKey(requestKey: string): Promise<{ id: string } | null>;
   forMonth(subscriptionId: string, month: string): Promise<{ id: string; status: InvoiceStatus } | null>;
-  /** The one hand-made draft in progress that has never been issued. */
+  /** The one hand-made draft in progress; one whose send was undone comes first, so its number is used. */
   openManualDraft(): Promise<string | null>;
   /** False, inserting nothing, when the subscription's month already has its invoice. */
   insert(invoice: NewInvoice): Promise<boolean>;
@@ -181,18 +186,26 @@ export type SaveInvoiceInput = By &
   Ref & { version: string; lines: ManualLine[]; periodFrom: string; periodTo: string; termsDays: InvoiceTerms };
 export type SendInvoiceInput = By & Ref & { requestKey: string; version: string };
 export type MarkPaidInput = By & Ref & { requestKey: string; paidOn: string; reference: string };
+export type RemindInput = By & Ref & { requestKey: string; version: string };
 export type CreditInput = Ref & { choice: CreditChoice[] | 'all' };
-export type IssueCreditInput = By & CreditInput & { requestKey: string; reason: string; totalMinor: number };
+export type IssueCreditInput = By &
+  CreditInput & { requestKey: string; version: string; reason: string; totalMinor: number };
 
 /** The actor of a draft the monthly run makes: Credalent itself (the platform log's nil id, as for a Stripe event). */
 export const SYSTEM_ACTOR = '00000000-0000-0000-0000-000000000000';
 const REFERENCE_MAX = 100;
 
 const creditedTotal = (stored: StoredInvoice) => stored.notes.reduce((sum, note) => sum + note.totalMinor, 0);
+const takenBack = (stored: StoredInvoice) => stored.notes.length > 0 && creditedTotal(stored) === stored.totalMinor;
 
 const load = async (store: InvoiceStore, id: string) => {
   const stored = await store.find(id);
   if (!stored) throw new InvoiceError('not_found');
+  return stored;
+};
+const asConfirmed = async (store: InvoiceStore, { id, version }: { id: string; version: string }) => {
+  const stored = await load(store, id);
+  if (stored.version !== version) throw new InvoiceError('changed');
   return stored;
 };
 
@@ -218,10 +231,8 @@ const priceCredit = (stored: StoredInvoice, choice: CreditInput['choice']) => {
 };
 
 const changeable = async (store: InvoiceStore, { id, version }: { id: string; version: string }) => {
-  const stored = await load(store, id);
-  if (stored.status !== 'draft') throw new InvoiceError('not_draft');
-  if (stored.version !== version) throw new InvoiceError('changed');
-  return stored;
+  if ((await load(store, id)).status !== 'draft') throw new InvoiceError('not_draft');
+  return asConfirmed(store, { id, version });
 };
 
 /**
@@ -306,10 +317,9 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     vatMinor: stored.vatMinor,
     totalMinor: stored.totalMinor,
     // Nothing is left to pay on an invoice taken back in full, so it is never late.
-    overdueDays:
-      creditedTotal(stored) === stored.totalMinor && stored.notes.length > 0 ? 0 : daysOverdue(stored, today()),
+    overdueDays: takenBack(stored) ? 0 : daysOverdue(stored, today()),
     creditedMinor: creditedTotal(stored),
-    credited: stored.notes.length === 0 ? 'none' : creditedTotal(stored) === stored.totalMinor ? 'whole' : 'part',
+    credited: stored.notes.length === 0 ? 'none' : takenBack(stored) ? 'whole' : 'part',
   });
 
   const undoUntil = (stored: StoredInvoice) => {
@@ -328,11 +338,13 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       creditedVatMinor: _v,
       ...rest
     } = stored;
+    const details = await store.details();
     return {
       ...rest,
       ...rowOf(stored),
       seller: issuedAs?.seller ?? (await store.settings()),
-      buyer: issuedAs?.buyer ?? (await store.details()),
+      buyer: issuedAs?.buyer ?? details,
+      sendTo: details ?? issuedAs?.buyer ?? null,
       undoUntil: undoUntil(stored),
     };
   }
@@ -530,18 +542,17 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       }),
 
     /** A payment reminder with the PDF as it was sent: only when overdue, and once in seven days. */
-    remind: (input: By & Ref & { requestKey: string }) =>
+    remind: (input: RemindInput) =>
       inWorkspace(input.workspaceId, async (store) => {
         await store.lock();
         if ((await store.byRequestKey(input.requestKey))?.id === input.id) return;
-        const stored = await load(store, input.id);
+        const stored = await asConfirmed(store, input);
         const document = await documentOf(store, stored);
+        const to = document.sendTo;
         if (document.overdueDays === 0) throw new InvoiceError('not_overdue');
         if (stored.remindedOn && addDays(stored.remindedOn, REMINDER_DAYS) > today())
           throw new InvoiceError('reminded_recently');
         const pdf = await store.pdf(stored.id);
-        // The contact as it is today: the person may have changed since the invoice was sent.
-        const to = (await store.details()) ?? stored.issuedAs?.buyer;
         if (!pdf || !to) throw new InvoiceError('details_missing');
         await store.update(stored.id, { remindedAt: now(), requestKey: input.requestKey }, now());
         await queueEmail(store.tx, input.workspaceId, {
@@ -562,7 +573,8 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         await store.lock();
         if ((await store.byRequestKey(input.requestKey))?.id === input.id) return;
         const stored = await load(store, input.id);
-        if (stored.kind !== 'invoice' || stored.status !== 'sent') throw new InvoiceError('not_sent');
+        if (stored.kind !== 'invoice' || stored.status !== 'sent' || takenBack(stored))
+          throw new InvoiceError('not_sent');
         const reference = input.reference.trim();
         if (!reference || reference.length > REFERENCE_MAX) throw new InvoiceError('reference_required');
         if (!isIsoDay(input.paidOn) || input.paidOn > today()) throw new InvoiceError('paid_on_invalid');
@@ -594,11 +606,11 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
         await store.lock();
         const done = await store.byRequestKey(input.requestKey);
         if (done) return done.id;
-        const stored = await load(store, input.id);
+        const stored = await asConfirmed(store, input);
         const { lines, totals } = priceCredit(stored, input.choice);
         const note = checkReason(input.reason);
         if (totals.totalMinor !== input.totalMinor) throw new InvoiceError('changed');
-        if (undoUntil(stored)) throw new InvoiceError('not_sent');
+        if (undoUntil(stored)) throw new InvoiceError('undo_open');
         const { issuedAs } = stored;
         if (!issuedAs || !stored.number) throw new InvoiceError('not_sent');
         const issuedOn = today();
@@ -648,7 +660,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
           kind: 'credit_note',
           document,
           pdf,
-          to: (await store.details()) ?? issuedAs.buyer,
+          to: document.sendTo ?? issuedAs.buyer,
           causedBy: input.requestKey,
         });
         await record(store, input.operatorId, 'invoice.credited', stored.id, {

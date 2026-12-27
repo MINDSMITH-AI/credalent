@@ -52,6 +52,12 @@ const columns = (t: ReturnType<typeof useTranslations<'ops.billing'>>): DataTabl
     cell: (row) => (row.netMinor === null ? emptyValue : whole(row.netMinor)),
   },
   {
+    id: 'period',
+    header: t('columns.period'),
+    nowrap: true,
+    cell: (row) => t(`period.${row.period}`),
+  },
+  {
     id: 'renewal',
     header: t('columns.renewal'),
     nowrap: true,
@@ -73,6 +79,9 @@ const columns = (t: ReturnType<typeof useTranslations<'ops.billing'>>): DataTabl
  * Billing at /ops/billing (AIV-P5-053), from artboard ABilling. Deviations, each with its reason (also in the PR body):
  * - The workspace side only: Plus subscribers, failed payments, candidate rows and the refund form are #298's and #1360's,
  *   so the tiles are the two of the workspaces and two of the invoices, and the table needs no audience filter.
+ * - A workspace on a trial has no subscription yet, so it has no row: the "Paying workspaces" tile counts it.
+ * - No line under a customer's name, and the latest invoices are the Invoices list's own columns (Period and Due, not
+ *   Issued), so a row reads the same on both pages.
  * - Two tables on one page, so the page scrolls as a whole; the title has no line under it (owner, 27 Dec 2026).
  */
 export function BillingOverview({ view }: { view: BillingOverviewView }) {

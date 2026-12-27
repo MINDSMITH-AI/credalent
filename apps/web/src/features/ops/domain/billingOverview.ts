@@ -1,5 +1,5 @@
 // The Billing page (AIV-P5-053). Pure. Monthly revenue is the business dashboard's own sum, so the two never disagree.
-import type { SubscriptionOverview } from '@credalent/billing';
+import type { SubscriptionOverview, SubscriptionPeriod } from '@credalent/billing';
 import { onlyReal, type Book } from '../../ops-business/domain/book.ts';
 import { termsOf } from '../../ops-business/domain/figures.ts';
 import { buys } from '../../ops-business/domain/sales.ts';
@@ -13,6 +13,7 @@ export type SubscriptionRow = {
   members: number;
   /** A month, before VAT; null before it starts. */
   netMinor: number | null;
+  period: SubscriptionPeriod;
   renewsOn: string;
   endsOn: string | null;
   status: 'active' | 'overdue' | 'ending' | 'upcoming';
@@ -51,6 +52,7 @@ export function billingOverview(
           used: company.members,
           members: subscription.members,
           netMinor: started ? (company.sales?.steps.findLast((step) => step.from <= today)?.netMinor ?? null) : null,
+          period: subscription.period,
           renewsOn: subscription.renewsOn,
           endsOn: subscription.endsOn,
           status: owing.has(workspaceId) ? 'overdue' : subscription.endsOn ? 'ending' : started ? 'active' : 'upcoming',

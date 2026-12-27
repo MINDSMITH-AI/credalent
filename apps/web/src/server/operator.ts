@@ -2378,7 +2378,7 @@ export async function undoInvoiceSend(ref: InvoiceRefIds): Promise<void> {
   const { userId } = await invoiceConsole();
   await getInvoices().undoSend({ ...ref, operatorId: userId });
 }
-export async function remindInvoice(input: InvoiceRefIds & { requestKey: string }): Promise<void> {
+export async function remindInvoice(input: InvoiceRefIds & { requestKey: string; version: string }): Promise<void> {
   const { userId } = await invoiceConsole();
   await getInvoices().remind({ ...input, operatorId: userId });
 }
@@ -2393,7 +2393,13 @@ export async function previewCreditNote(input: InvoiceRefIds & { choice: CreditC
   return getInvoices().previewCredit(input);
 }
 export async function issueCreditNote(
-  input: InvoiceRefIds & { choice: CreditChoice[] | 'all'; requestKey: string; reason: string; totalMinor: number },
+  input: InvoiceRefIds & {
+    choice: CreditChoice[] | 'all';
+    requestKey: string;
+    version: string;
+    reason: string;
+    totalMinor: number;
+  },
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });

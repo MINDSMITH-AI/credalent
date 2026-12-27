@@ -20,11 +20,12 @@ Workspaces pay by invoice. A tax invoice cannot be taken back once issued, so it
 8. **A send can be undone for 30 seconds**, while the email waits. The draft keeps its number, so the series has no gap.
 9. **A credit note takes back quantities of the invoice's own lines**, never a typed amount. The last one takes the VAT that is left, so the notes add up to the invoice exactly.
 10. **An unpaid invoice changes nothing else:** no plan ends and no access closes (ADR-023 point 6). Assessment and ranking never read any of it (AGENTS.md 1.8). In the pilot there are no invoices (#703).
-11. **Pending adviser: the exact statements** a UAE tax invoice and credit note must carry.
+11. **Pending adviser: the exact statements** a UAE tax invoice and credit note must carry. Today a credit note names its invoice but prints neither the reason nor that invoice's date.
 12. **Pending adviser: how long they are kept**, and how that sits with deleting a workspace. Until then nothing deletes an invoice.
 
 ## Consequences
 
 - The PDF is kept in the invoice's row (a few KB), not in Blob: one transaction gives the number, keeps the PDF and queues the email.
 - The list reads each workspace in turn: fine to a few hundred customers (ADR-012 point 6).
-- An Arabic invoice needs an Arabic font and shaping; the embedded font is Latin only.
+- An Arabic invoice needs an Arabic font and shaping; the embedded font is Latin only. Other letters are refused where they are typed, so none goes missing from a PDF.
+- A draft cannot be thrown away yet: one made for the wrong customer waits until it is used.

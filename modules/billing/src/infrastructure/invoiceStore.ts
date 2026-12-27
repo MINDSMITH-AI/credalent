@@ -114,8 +114,16 @@ export function invoiceStore(
             )
             .groupBy(invoiceLine.creditsLineId)
         : [];
+      // The billing details and finance's own are part of what is confirmed.
+      const [mineAt] = await tx
+        .select({ at: billingDetails.updatedAt })
+        .from(billingDetails)
+        .where(eq(billingDetails.workspaceId, workspaceId));
+      const [ownAt] = await tx.select({ at: financeSettings.updatedAt }).from(financeSettings);
+      const changes = [found.version, mineAt?.at.toISOString() ?? '', ownAt?.at.toISOString() ?? ''];
       return {
         ...found,
+        version: changes.toSorted().at(-1) ?? found.version,
         lines: lines.map((line): StoredLine => ({
           id: line.id,
           kind: line.kind,
@@ -142,10 +150,10 @@ export function invoiceStore(
       return row ?? null;
     },
     async openManualDraft() {
-      const open = (await list()).find(
-        (row) => row.kind === 'invoice' && row.status === 'draft' && !row.subscriptionId && !row.number,
+      const open = (await list()).filter(
+        (row) => row.kind === 'invoice' && row.status === 'draft' && !row.subscriptionId,
       );
-      return open?.id ?? null;
+      return (open.find((row) => row.number) ?? open[0])?.id ?? null;
     },
     async insert({ subscription, vat, totals, createdAt, ...row }) {
       const inserted = await tx

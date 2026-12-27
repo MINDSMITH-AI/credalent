@@ -1,4 +1,7 @@
 // Builds the billing module for an app (ADR-002: only apps import this).
+import { InvoiceError } from './domain/invoice.ts';
+import { VatError } from './domain/vat.ts';
+import { SubscriptionError } from './domain/workspaceSubscription.ts';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { sql } from 'drizzle-orm';
@@ -156,17 +159,19 @@ export function createInvoices(
 /**
  * The worker's monthly run (AIV-P5-047): each workspace in its own transaction, under its row-level security, drafts the
  * month in progress when it has none. Drafts only: a person sends each. One that fails is counted, and tried again on
- * the next pass. Counts only, never a customer.
+ * the next pass; `onFailed` gets the workspace's opaque id and the refusal's code, never a customer.
  */
 export function createInvoiceRun({
   db,
   audit,
   workspaceIds,
+  onFailed,
   now,
 }: {
   db: Db;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   workspaceIds: () => Promise<string[]>;
+  onFailed: (workspaceId: string, code: string) => void;
   now: () => Date;
 }): () => Promise<{ drafted: number; failed: number }> {
   return async () => {
@@ -177,8 +182,10 @@ export function createInvoiceRun({
           draftMonthAsSystem(invoiceStore(tx, audit, id), { newId: () => uuidv7(), now }),
         );
         if (made) swept.drafted += 1;
-      } catch {
+      } catch (error) {
         swept.failed += 1;
+        const known = error instanceof InvoiceError || error instanceof SubscriptionError || error instanceof VatError;
+        onFailed(id, known ? error.code : error instanceof Error ? error.name : 'unknown');
       }
     return swept;
   };

@@ -2354,8 +2354,6 @@
       },
       "noNumber": "No number yet",
       "monthOf": "{date, date, monthYear}",
-      "day": "{date, date, fullDate}",
-      "none": "None",
       "status": {
         "draft": "Draft",
         "sent": "Sent",
@@ -2387,15 +2385,12 @@
         "open": "Open the draft",
         "opening": "Opening…",
         "cancel": "Cancel",
-        "failed": "The draft could not be opened. Try again.",
         "required": "Choose a customer."
       },
       "page": {
         "draftTitle": "Draft invoice",
         "breadcrumb": "Breadcrumb",
         "download": "Download PDF",
-        "customer": "Customer",
-        "details": "Billing details",
         "filled": "Filled from the workspace",
         "noDetails": "This customer has no billing details yet. Add them before you send.",
         "noSettings": "Credalent’s legal name, TRN and bank details are not filled in yet. Add them before you send.",
@@ -2421,7 +2416,7 @@
         "addLine": "Add a line",
         "removeLine": "Remove {name}",
         "lineN": "line {n}",
-        "lineError": "Enter a description, a whole quantity from 1 and a price such as 500 or 500.50.",
+        "lineError": "Enter a description in Latin letters, a whole quantity from 1 and a price such as 500 or 500.50.",
         "period": "Supply period",
         "from": "From",
         "to": "To",
@@ -2458,7 +2453,8 @@
         "body": "{name} at {email} gets a reminder that {number} for {total} is overdue, with the PDF attached. The next reminder can go in 7 days.",
         "confirm": "Send reminder",
         "pending": "Sending…",
-        "done": "Reminder sent."
+        "done": "Reminder sent.",
+        "doneOff": "Recorded as reminded. Email is off here, so send it yourself."
       },
       "paid": {
         "open": "Mark as paid",
@@ -2479,12 +2475,12 @@
         "all": "Credit everything that is left",
         "preview": "Preview",
         "previewing": "Calculating…",
-        "result": "{total} ({subtotal} + VAT {vat}). It is emailed to {name} at {email} with the PDF.",
+        "result": "{total} ({subtotal} + VAT {vat}).",
         "confirm": "Issue credit note",
         "pending": "Issuing…",
         "done": "Credit note issued.",
         "hint": "At least 10 characters. Recorded in the audit log, not printed.",
-        "quantityError": "Enter a whole number, up to what is left."
+        "emailed": "It is emailed to {name} at {email} with the PDF."
       },
       "dialog": {
         "cancel": "Cancel",
@@ -2515,7 +2511,8 @@
         "changed": "Someone changed this since you opened it. Reload the page.",
         "rate_changed": "The VAT rate changed, so the total is new. Check it and send again.",
         "vat_missing": "There is no VAT rate for the UAE. Add it first.",
-        "other": "That did not go through. Try again."
+        "other": "That did not go through. Try again.",
+        "undo_open": "This can still be undone. Undo the send, or wait 30 seconds."
       },
       "settings": {
         "title": "Finance settings",
@@ -2539,7 +2536,6 @@
       },
       "details": {
         "title": "Billing details",
-        "for": "{customer}",
         "legalName": "Legal name",
         "address": "Billing address",
         "trn": "TRN",
@@ -2560,7 +2556,8 @@
         "iban": "This IBAN is not valid. Check each digit.",
         "email": "Enter an email address.",
         "tooLong": "This is too long.",
-        "reason": "Enter at least 10 characters."
+        "reason": "Enter at least 10 characters.",
+        "letters": "Use Latin letters only: the PDF cannot print the others yet."
       },
       "paper": {
         "taxInvoice": "Tax invoice",
@@ -2638,7 +2635,8 @@
         "members": "Members",
         "price": "Price a month",
         "renewal": "Next renewal",
-        "status": "Status"
+        "status": "Status",
+        "period": "Billed"
       },
       "members": "{used} of {of}",
       "renews": "{date, date, fullDate}",
@@ -2652,7 +2650,11 @@
       "empty": "No workspace has a subscription yet.",
       "exclVat": "Prices are before VAT.",
       "latest": "Latest invoices",
-      "all": "All invoices"
+      "all": "All invoices",
+      "period": {
+        "monthly": "Monthly",
+        "yearly": "Yearly"
+      }
     },
     "title": "Credalent operations",
     "loading": "Loading the overview…",
@@ -7591,7 +7593,7 @@
       },
       "body": {
         "invoice": "Invoice {number} for {customer} is attached as a PDF. The total is {total} including VAT, due {due, date, fullDate}.",
-        "reminder": "Invoice {number} for {customer} was due {due, date, fullDate}, and we have not matched a payment of {total} to it yet. If you have paid, reply with the date and the bank''s reference. The invoice is attached again.",
+        "reminder": "Invoice {number} for {customer} was due {due, date, fullDate}, and we have not matched a payment of {total}{credited, select, none {} other {, after {credited} was credited,}} to it yet. If you have paid, reply with the date and the bank''s reference. The invoice is attached again.",
         "credit_note": "Credit note {number} takes {total} including VAT off invoice {against} for {customer}. It is attached as a PDF."
       },
       "payHeading": "Pay by bank transfer",

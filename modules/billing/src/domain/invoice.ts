@@ -1,6 +1,7 @@
 // Invoices and credit notes to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-069, ADR-032). Pure: no database, clock,
 // PDF or email. Money is integer minor units in AED (AGENTS.md 3.8). Paying never changes ranking: nothing in assessment
 // or ranking reads an invoice (AGENTS.md 1.8).
+import { PRINTABLE } from './billingDetails.ts';
 import type { Money } from './plan.ts';
 import { addMonths } from './subscriptionChange.ts';
 import { addDays, divRound, type FirstInvoice, type SubscriptionPeriod } from './workspaceSubscription.ts';
@@ -49,6 +50,7 @@ export type InvoiceErrorCode =
   | 'settings_missing'
   | 'details_missing'
   | 'undo_too_late'
+  | 'undo_open'
   | 'not_overdue'
   | 'reminded_recently'
   | 'paid_on_invalid'
@@ -188,10 +190,11 @@ const isWhole = (n: number, min: number, max: number) => Number.isInteger(n) && 
 export function checkManualLines(lines: readonly ManualLine[]): InvoiceLine[] {
   if (lines.length > MAX_LINES) throw new InvoiceError('line_invalid');
   return lines.map(({ name, quantity, unitMinor }) => {
-    const text = name.trim();
+    const text = name.trim().normalize('NFC');
     if (
       !text ||
       text.length > MAX_LINE_NAME ||
+      !PRINTABLE.test(text) ||
       !isWhole(quantity, 1, MAX_QUANTITY) ||
       !isWhole(unitMinor, 0, MAX_UNIT_MINOR)
     )

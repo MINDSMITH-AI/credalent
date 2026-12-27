@@ -26,7 +26,9 @@ export function InvoiceRefusalText({ refusal }: { refusal: string | null }) {
  * - Every action is a confirm dialog on the shared preview card: the artboards show the result of a press only.
  * - A credit note is a dialog on its invoice, not a page of its own; quantities can be typed, because #1381 credits part of
  *   a line. No draft of one, no fixed reasons and no choice of how it is settled: none is stored (money goes back
- *   outside Credalent, #1381), and the reason is for our own record, so it is not printed.
+ *   outside Credalent, #1381), and the reason is for our own record, so it is not printed (ADR-032 point 11). The preview
+ *   says the amounts; the A4 page of a note shows once it is issued.
+ * - No line saying nothing changes until you confirm: the shared card does not say so (DESIGN.md).
  */
 export function InvoiceActions({
   invoice,
@@ -45,8 +47,9 @@ export function InvoiceActions({
   const all = useTranslations();
   const { paid, credit, undo, refusal } = view;
   const state = stateOf(invoice);
-  const { buyer, seller } = invoice;
-  const who = { name: buyer?.contactName ?? '', email: buyer?.contactEmail ?? '' };
+  const { buyer, seller, sendTo } = invoice;
+  const who = { name: sendTo?.contactName ?? '', email: sendTo?.contactEmail ?? '' };
+  const owed = aed(invoice.totalMinor - invoice.creditedMinor);
   const number = invoice.number ?? '';
   const paper = invoicePaper(invoice, all);
 
@@ -69,7 +72,10 @@ export function InvoiceActions({
   // Shown in the dialog that was refused, not behind it.
   const refused = <InvoiceRefusalText refusal={view.open ? refusal : null} />;
   const emailOff: ReactNode = !emailsOn && <p className="mt-4 text-text-2">{t('page.emailOff')}</p>;
-  const said = view.done === 'send' ? t(emailsOn ? 'send.done' : 'send.doneOff') : view.done && t(`${view.done}.done`);
+  const said =
+    view.done === 'send' || view.done === 'remind'
+      ? t(`${view.done}.${emailsOn ? 'done' : 'doneOff'}`)
+      : view.done && t(`${view.done}.done`);
 
   return (
     <div className="flex flex-col gap-3">
@@ -108,11 +114,7 @@ export function InvoiceActions({
         {state === 'overdue' && (
           <ReasonedChange
             {...dialog('remind')}
-            labels={labels(
-              'remind',
-              t('remind.title'),
-              t('remind.body', { ...who, number, total: aed(invoice.totalMinor) }),
-            )}
+            labels={labels('remind', t('remind.title'), t('remind.body', { ...who, number, total: owed }))}
             canConfirm
             onConfirm={view.onRemind}
           >
@@ -120,15 +122,11 @@ export function InvoiceActions({
             {refused}
           </ReasonedChange>
         )}
-        {(state === 'sent' || state === 'overdue') && (
+        {(state === 'sent' || state === 'overdue') && invoice.credited !== 'whole' && (
           <ReasonedChange
             {...dialog('paid')}
             primary
-            labels={labels(
-              'paid',
-              t('paid.title', { number }),
-              t('paid.body', { total: aed(invoice.totalMinor - invoice.creditedMinor) }),
-            )}
+            labels={labels('paid', t('paid.title', { number }), t('paid.body', { total: owed }))}
             canConfirm={paid.ready}
             onConfirm={paid.onConfirm}
           >
@@ -158,7 +156,8 @@ export function InvoiceActions({
             {refused}
           </ReasonedChange>
         )}
-        {invoice.kind === 'invoice' && state !== 'draft' && invoice.credited !== 'whole' && (
+        {/* While a send can still be undone, Undo is the way back: no note is issued for what may be a draft again. */}
+        {invoice.kind === 'invoice' && state !== 'draft' && invoice.credited !== 'whole' && !undo.offered && (
           <ReasonedChange
             {...dialog('credit')}
             labels={labels('credit', t('credit.title', { number }), t('credit.body'))}
@@ -203,8 +202,8 @@ export function InvoiceActions({
                     total: aed(credit.preview.totalMinor),
                     subtotal: aed(credit.preview.subtotalMinor),
                     vat: aed(credit.preview.vatMinor),
-                    ...who,
                   })}
+                {credit.preview && emailsOn && ` ${t('credit.emailed', who)}`}
               </p>
             </div>
             {emailOff}

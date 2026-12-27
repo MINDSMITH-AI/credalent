@@ -39,6 +39,9 @@ let teamId = '';
 let emails: InvoiceEmail[] = [];
 let cancelled: string[] = [];
 let alreadySent = false;
+let failures: [workspaceId: string, code: string][] = [];
+/** Which drawing a PDF is: one drawn again is another. */
+let drawn = 0;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -99,7 +102,10 @@ const DETAILS: BillingDetails = {
 };
 
 const ports = {
-  render: async (document: { number: string | null }) => new TextEncoder().encode(`PDF ${document.number ?? 'Draft'}`),
+  render: async (document: { number: string | null; seller: FinanceSettings | null }) => {
+    drawn += 1;
+    return new TextEncoder().encode(`PDF ${document.number ?? 'Draft'} ${document.seller?.iban} #${drawn}`);
+  },
   queueEmail: async (_tx: unknown, _workspaceId: string, email: InvoiceEmail) => void emails.push(email),
   cancelEmail: async (_tx: unknown, _workspaceId: string, causedBy: string) => {
     if (alreadySent) return false;
@@ -122,7 +128,13 @@ const refusal = (work: Promise<unknown>) =>
 const key = () => crypto.randomUUID();
 /** The worker's pass over one workspace; the drafts it leaves are read from the list, newest first. */
 const run = (workspaceId: string, db = app) =>
-  createInvoiceRun({ db, audit: createAudit(db), workspaceIds: async () => [workspaceId], now: () => now })();
+  createInvoiceRun({
+    db,
+    audit: createAudit(db),
+    workspaceIds: async () => [workspaceId],
+    onFailed: (...f) => void failures.push(f),
+    now: () => now,
+  })();
 const log = (action: string) =>
   admin.execute<{ actor_id: string; note: string | null; subject_id: string; after: Record<string, unknown> | null }>(
     sql`select actor_id, note, subject_id, after from audit.platform_entry where action = ${action} order by occurred_at, id`,
@@ -213,6 +225,7 @@ beforeEach(() => {
   emails = [];
   cancelled = [];
   alreadySent = false;
+  failures = [];
 });
 afterAll(async () => {
   await app?.$client.end();
@@ -294,6 +307,32 @@ describe('The monthly run (AIV-P5-047)', () => {
     expect(await invoices.listOf(sample)).toHaveLength(1);
   });
 
+  it('names a draft that could not be made by the workspace’s id and the refusal, leaves nothing half made, and goes on', async () => {
+    const [demo, sample] = [await customer({ startsOn: '2026-12-01' }), await customer({ startsOn: '2026-12-01' })];
+    let first = true;
+    const failing = {
+      ...audit,
+      recordPlatform: async (...entry: Parameters<typeof audit.recordPlatform>) => {
+        if (first) {
+          first = false;
+          throw new SubscriptionError('vat_missing');
+        }
+        return audit.recordPlatform(...entry);
+      },
+    };
+    const swept = await createInvoiceRun({
+      db: app,
+      audit: failing,
+      workspaceIds: async () => [demo, sample],
+      onFailed: (...failure) => void failures.push(failure),
+      now: () => now,
+    })();
+    expect(swept).toEqual({ drafted: 1, failed: 1 });
+    expect(failures).toEqual([[demo, 'vat_missing']]);
+    expect(await invoices.listOf(demo)).toEqual([]);
+    expect(await invoices.listOf(sample)).toHaveLength(1);
+  });
+
   it('nothing is drafted without a subscription or before it starts', async () => {
     expect(await run(await customer())).toEqual({ drafted: 0, failed: 0 });
     expect(await run(await customer({ startsOn: '2026-12-15' }))).toEqual({ drafted: 0, failed: 0 });
@@ -358,12 +397,58 @@ describe('Send, undo, remind and paid (AIV-P5-051)', () => {
     expect(emails).toHaveLength(1);
     expect(emails[0]).toMatchObject({ kind: 'invoice', to: DETAILS, causedBy: requestKey });
     expect(emails[0]?.notBefore).toEqual(new Date('2026-12-01T09:00:30.000Z'));
-    const pdf = await invoices.pdf({ workspaceId: gulf, id });
-    expect(new TextDecoder().decode(pdf?.bytes)).toBe(`PDF ${made.number}`);
+    // One press, one entry, however often it is sent again.
+    const entries = await log('invoice.sent');
+    expect(entries.filter((entry) => entry.subject_id === id)).toHaveLength(1);
+    const again = { operatorId: PIA, workspaceId: gulf, id, version: made.version, lines: [], termsDays: 0 as const };
+    expect(await code(invoices.save({ ...again, periodFrom: '2026-12-01', periodTo: '2026-12-31' }))).toBe('not_draft');
+  });
+
+  // SAFETY: mutation check: `store.pdf(id)` ignored in pdf() -> this test failed
+  it('the PDF is the one that was sent, whatever finance changes after', async () => {
+    const gulf = await customer();
+    const id = await sent(gulf);
+    const text = async () => new TextDecoder().decode((await invoices.pdf({ workspaceId: gulf, id }))?.bytes);
+    const asSent = await text();
+    expect(asSent).toContain(SETTINGS.iban);
+    const moved = { ...SETTINGS, iban: 'GB82WEST12345698765432' };
+    await invoices.saveSettings({ operatorId: PIA, reason: 'We changed our bank', settings: moved });
+    expect(await text()).toBe(asSent);
+    await invoices.saveSettings({ operatorId: PIA, reason: 'Back to the first bank', settings: SETTINGS });
+  });
+
+  // SAFETY: mutation check: billing details left out of the version in find() -> this test failed
+  // SAFETY: mutation check: the version not checked in remind -> this test failed
+  it('is not sent to a contact, or with a bank account, that changed since it was opened', async () => {
+    now = new Date('2026-12-02T09:00:00.000Z'); // after every other test's change to the finance settings
+    const gulf = await customer();
+    const id = await draft(gulf);
+    const { version } = await get(gulf, id);
+    now = new Date(now.getTime() + 1_000);
+    const details = { ...DETAILS, contactName: 'Omar Example', contactEmail: 'accounts@gulftalent.example.com' };
+    await invoices.saveDetails({ operatorId: PIA, workspaceId: gulf, reason: 'New finance contact', details });
+    const old = { operatorId: PIA, workspaceId: gulf, id, requestKey: key(), version };
+    expect(await code(invoices.send(old))).toBe('changed');
+    expect(emails).toEqual([]);
+    await send(gulf, id);
+    // A reminder says who it goes to now, not who the invoice went to.
+    now = new Date('2026-12-20T09:00:00.000Z');
+    await invoices.saveDetails({ operatorId: PIA, workspaceId: gulf, reason: 'Maya is back', details: DETAILS });
+    expect(await get(gulf, id)).toMatchObject({ buyer: details, sendTo: DETAILS });
+    expect(await code(invoices.remind({ ...old, requestKey: key() }))).toBe('changed');
+  });
+
+  it('a hand-made draft whose send was undone is opened again, so its number is used', async () => {
+    const gulf = await customer();
+    const id = await draft(gulf);
+    await send(gulf, id);
+    await invoices.undoSend({ operatorId: PIA, workspaceId: gulf, id });
+    expect(await invoices.start({ operatorId: PIA, workspaceId: gulf })).toBe(id);
   });
 
   // SAFETY: mutation check: trigger invoice_issued_frozen dropped -> this test failed
   // SAFETY: mutation check: trigger invoice_line_draft_only dropped -> this test failed
+  // SAFETY: mutation check: the undone columns not limited in invoice_issued_frozen -> this test failed
   it('what was sent stays as it was when the settings change, and the database refuses to rewrite it', async () => {
     const gulf = await customer();
     const id = await sent(gulf);
@@ -393,6 +478,13 @@ describe('Send, undo, remind and paid (AIV-P5-051)', () => {
         withWorkspace(app, gulf, (tx) => tx.execute(sql`delete from billing.invoice_line where invoice_id = ${id}`)),
       ),
     ).toBe('invoice_line_draft_only');
+    expect(
+      await refusal(
+        withWorkspace(app, gulf, (tx) =>
+          tx.execute(sql`update billing.invoice set status = 'draft', subtotal_minor = 1 where id = ${id}`),
+        ),
+      ),
+    ).toBe('invoice_issued_frozen');
   });
 
   // SAFETY: mutation check: the cancelEmail answer ignored in undoSend -> this test failed
@@ -451,7 +543,10 @@ describe('Send, undo, remind and paid (AIV-P5-051)', () => {
   it('a reminder goes only when it is overdue, once in seven days', async () => {
     const gulf = await customer();
     const id = await sent(gulf);
-    const remind = () => invoices.remind({ operatorId: PIA, workspaceId: gulf, id, requestKey: key() });
+    const remind = async () => {
+      const { version } = await get(gulf, id);
+      return invoices.remind({ operatorId: PIA, workspaceId: gulf, id, requestKey: key(), version });
+    };
     now = new Date('2026-12-15T09:00:00.000Z');
     expect(await code(remind())).toBe('not_overdue');
     now = new Date('2026-12-16T09:00:00.000Z');
@@ -496,16 +591,19 @@ describe('Credit notes (AIV-P5-069)', () => {
     const preview = await invoices.previewCredit({ workspaceId: gulf, id, choice });
     expect(preview).toEqual({ subtotalMinor: 50_000, vatMinor: 2_500, totalMinor: 52_500, whole: false });
     const requestKey = key();
-    const issue = () =>
+    const { version } = await get(gulf, id);
+    const issue = (reason = 'One session was not held') =>
       invoices.credit({
         operatorId: PIA,
         workspaceId: gulf,
         id,
         choice,
         requestKey,
-        reason: 'One session was not held',
+        version,
+        reason,
         totalMinor: preview.totalMinor,
       });
+    expect(await code(issue(' '))).toBe('reason_required');
     const noteId = await issue();
     expect(await issue()).toBe(noteId);
     const note = await get(gulf, noteId);
@@ -531,6 +629,7 @@ describe('Credit notes (AIV-P5-069)', () => {
     ).toBe('credit_too_much');
   });
 
+  // SAFETY: mutation check: `takenBack(stored)` removed from markPaid -> this test failed
   it('an invoice taken back in full is no longer late', async () => {
     const gulf = await customer();
     const id = await sent(gulf);
@@ -542,31 +641,38 @@ describe('Credit notes (AIV-P5-069)', () => {
       id,
       choice: 'all',
       requestKey: key(),
+      version: (await get(gulf, id)).version,
       reason: 'Agreed with the customer',
       totalMinor: 105_000,
     });
     expect(await get(gulf, id)).toMatchObject({ overdueDays: 0, credited: 'whole', status: 'sent' });
+    // Nothing is left to pay, so there is no payment to record.
+    const paid = { operatorId: PIA, workspaceId: gulf, id, requestKey: key(), paidOn: '2026-12-20', reference: 'FT-1' };
+    expect(await code(invoices.markPaid(paid))).toBe('not_sent');
   });
 
+  // SAFETY: mutation check: the undo_open refusal removed -> this test failed
   it('a draft has nothing to credit, and another amount than the preview’s is refused', async () => {
     const gulf = await customer();
     const id = await draft(gulf);
     expect(await code(invoices.previewCredit({ workspaceId: gulf, id, choice: 'all' }))).toBe('not_sent');
     await send(gulf, id);
+    const { version } = await get(gulf, id);
+    const credit = (totalMinor: number) =>
+      invoices.credit({
+        operatorId: PIA,
+        workspaceId: gulf,
+        id,
+        choice: 'all',
+        requestKey: key(),
+        version,
+        reason: 'Agreed with the customer',
+        totalMinor,
+      });
+    // What can still be undone may be a draft again.
+    expect(await code(credit(105_000))).toBe('undo_open');
     now = new Date(now.getTime() + 60_000);
-    expect(
-      await code(
-        invoices.credit({
-          operatorId: PIA,
-          workspaceId: gulf,
-          id,
-          choice: 'all',
-          requestKey: key(),
-          reason: 'Agreed with the customer',
-          totalMinor: 1,
-        }),
-      ),
-    ).toBe('changed');
+    expect(await code(credit(1))).toBe('changed');
   });
 });
 

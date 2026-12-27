@@ -9,7 +9,14 @@ const ibanChecks = (iban: string): boolean => {
   return [...digits].reduce((rest, digit) => (rest * 10 + Number(digit)) % 97, 0) === 1;
 };
 
-const line = (max: number) => z.string().trim().min(1).max(max);
+/**
+ * The characters the PDF's fonts hold (Inter cut to Latin; proven in apps/web invoicePdf.test.ts). Any other would be
+ * missing from a tax invoice that can never be changed, so it is refused where it is typed.
+ */
+export const PRINTABLE =
+  /^[\n\r\u0020-\u007e\u00a0-\u00ac\u00ae-\u0148\u014a-\u01c3\u01c5-\u024f\u2010-\u2026\u20ac]*$/;
+
+const line = (max: number) => z.string().trim().normalize('NFC').min(1).max(max).regex(PRINTABLE);
 /** A UAE tax registration number: 15 digits, typed with or without spaces. */
 const trn = z
   .string()

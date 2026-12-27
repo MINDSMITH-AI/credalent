@@ -5,6 +5,7 @@ import {
   filterOf,
   INVOICE_FILTERS,
   invoiceTiles,
+  lastMonth,
   type InvoiceFilter,
 } from '@/features/ops/domain/invoices.ts';
 import { PAGE_SIZE } from '@/features/ops/domain/masterData.ts';
@@ -40,7 +41,7 @@ export default async function InvoicesPage({ searchParams }: PageProps<'/ops/bil
       pages={pages}
       total={matching.length}
       pageSize={PAGE_SIZE}
-      month={today}
+      month={`${lastMonth(today)}-01`}
     />
   );
 }

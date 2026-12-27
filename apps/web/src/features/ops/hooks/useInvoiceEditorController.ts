@@ -1,7 +1,14 @@
 import { useRef, useState } from 'react';
 import { totalsOf } from '@credalent/billing';
 import { usePending } from '@/features/pending';
-import { aedText, lineOf, type InvoiceDocument, type InvoiceRefusal, type InvoiceTerms } from '../domain/invoices.ts';
+import {
+  aedText,
+  dueOn,
+  lineOf,
+  type InvoiceDocument,
+  type InvoiceRefusal,
+  type InvoiceTerms,
+} from '../domain/invoices.ts';
 import type { InvoiceDraft, InvoiceEditorView } from '../domain/invoiceViews.ts';
 import { saveInvoiceDraft } from '../services/invoices.ts';
 
@@ -32,7 +39,7 @@ const same = (a: InvoiceDraft, b: InvoiceDraft) =>
  * A draft invoice's own lines, period and terms (AIV-P5-049). `document` is what the preview shows while typing: its
  * totals are for display, and the server makes them again from the saved lines.
  */
-export function useInvoiceEditorController(invoice: InvoiceDocument): InvoiceEditorView {
+export function useInvoiceEditorController(invoice: InvoiceDocument, today: string): InvoiceEditorView {
   const stored = draftOf(invoice);
   const [draft, setDraft] = useState(stored);
   const [shown, setShown] = useState(false);
@@ -61,6 +68,8 @@ export function useInvoiceEditorController(invoice: InvoiceDocument): InvoiceEdi
     ...invoice,
     ...(periodOk && { periodFrom, periodTo }),
     termsDays: draft.termsDays,
+    // As if it were sent today, which is what the terms are chosen by.
+    dueOn: dueOn(today, draft.termsDays),
     lines,
     ...totalsOf(lines, invoice.vatRateBp),
   };

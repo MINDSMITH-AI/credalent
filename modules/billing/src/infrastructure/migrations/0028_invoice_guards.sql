@@ -4,16 +4,18 @@ ALTER TABLE "billing"."invoice" FORCE ROW LEVEL SECURITY;--> statement-breakpoin
 ALTER TABLE "billing"."invoice_line" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 -- What an issued invoice says never changes (ADR-032 point 5), whatever the application sends: once sent, only its
 -- payment, its reminder and the last action's key may. The one way back is an undone send, never for a credit note, a
--- paid invoice or one with a credit note. A number, once given, stays.
+-- paid invoice or one with a credit note, and it changes no amount. A number, once given, stays.
 CREATE FUNCTION "billing"."invoice_issued_frozen"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
   may_change text[] := ARRAY['status', 'paid_on', 'paid_reference', 'reminded_at', 'request_key', 'updated_at'];
+  undone text[] := may_change || ARRAY['issued_on', 'due_on', 'issued_as', 'pdf', 'sent_at'];
 BEGIN
   IF OLD.number IS NOT NULL AND NEW.number IS DISTINCT FROM OLD.number THEN
     RAISE EXCEPTION 'invoice_number_frozen' USING ERRCODE = 'check_violation', CONSTRAINT = 'invoice_number_frozen';
   END IF;
   IF OLD.status = 'sent' AND NEW.status = 'draft' AND OLD.kind = 'invoice'
-    AND NOT EXISTS (SELECT 1 FROM billing.invoice note WHERE note.credits_invoice_id = OLD.id) THEN
+    AND NOT EXISTS (SELECT 1 FROM billing.invoice note WHERE note.credits_invoice_id = OLD.id)
+    AND (to_jsonb(NEW) - undone) IS NOT DISTINCT FROM (to_jsonb(OLD) - undone) THEN
     RETURN NEW;
   END IF;
   IF OLD.status <> 'draft' AND (

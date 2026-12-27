@@ -77,6 +77,17 @@ describe('a draft', () => {
     expect(paper()).toContain('Total dueAED 1,932.00');
   });
 
+  it.each([
+    ['30 days', 'Due 10 January 2027'],
+    ['14 days', 'Due 25 December 2026'],
+    ['On receipt', 'Due 11 December 2026'],
+  ])('terms of %s: %s in the preview', async (terms, due) => {
+    render(page(draft()));
+    await user.click(screen.getByLabelText('Payment terms'));
+    await user.click(screen.getByRole('option', { name: terms }));
+    expect(paper()).toContain(due);
+  });
+
   it('a line that is not complete is refused at its field and not sent', async () => {
     render(page(draft()));
     await user.click(button('Add a line'));
@@ -126,6 +137,8 @@ describe('a sent invoice', () => {
       page(documentFixture({ undoUntil: new Date('2026-12-11T08:00:30Z') }), { undoSeconds: 20 }),
     );
     expect(screen.queryByRole('button', { name: 'Add a line' })).toBeNull();
+    // What may be a draft again is not credited.
+    expect(screen.queryByRole('button', { name: 'Issue a credit note' })).toBeNull();
     await user.click(button('Undo'));
     expect(call).toHaveBeenCalledWith('undo', ref);
     rerender(page(documentFixture({})));
@@ -136,7 +149,26 @@ describe('a sent invoice', () => {
   it('offers a reminder once overdue', async () => {
     render(page(documentFixture({ overdueDays: 10 }), { first: 'remind' }));
     await user.click(inDialog().getByRole('button', { name: 'Send reminder' }));
-    expect(call).toHaveBeenCalledWith('remind', { ...ref, requestKey });
+    expect(call).toHaveBeenCalledWith('remind', { ...ref, requestKey, version: '2026-12-11T08:00:00.000Z' });
+    expect(await screen.findByText('Reminder sent.')).toBeTruthy();
+  });
+
+  it('a reminder asks for what is left, of the contact as it is today, and is not called sent when email is off', async () => {
+    const buyer = documentFixture({}).buyer;
+    const sendTo = buyer && { ...buyer, contactName: 'Omar Example', contactEmail: 'accounts@example.com' };
+    const invoice = documentFixture({ overdueDays: 10, creditedMinor: 25_200, credited: 'part', sendTo });
+    render(page(invoice, { first: 'remind', emailsOn: false }));
+    expect(plain(screen.getByRole('dialog'))).toContain(
+      'Omar Example at accounts@example.com gets a reminder that CR-INV-2026-0142 for AED 1,680.00 is overdue',
+    );
+    await user.click(inDialog().getByRole('button', { name: 'Send reminder' }));
+    expect(await screen.findByText('Recorded as reminded. Email is off here, so send it yourself.')).toBeTruthy();
+  });
+
+  it('taken back in full, it asks for no payment and offers no further credit', () => {
+    render(page(documentFixture({ creditedMinor: 193_200, credited: 'whole' })));
+    expect(screen.queryByRole('button', { name: 'Mark as paid' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Issue a credit note' })).toBeNull();
   });
 
   it('is marked as paid with its day and the bank’s reference', async () => {
@@ -162,7 +194,14 @@ describe('a sent invoice', () => {
     const reason = 'Two members left before the period';
     await user.type(inDialog().getByLabelText('Reason'), reason);
     await user.click(inDialog().getByRole('button', { name: 'Issue credit note' }));
-    expect(call).toHaveBeenLastCalledWith('credit', { ...ref, choice, requestKey, reason, totalMinor: 25_200 });
+    expect(call).toHaveBeenLastCalledWith('credit', {
+      ...ref,
+      choice,
+      requestKey,
+      version: '2026-12-11T08:00:00.000Z',
+      reason,
+      totalMinor: 25_200,
+    });
   });
 
   it('drops the credit’s preview when the choice changes, so what is confirmed is what was shown', async () => {
