@@ -100,7 +100,7 @@ export async function teamOnSale(page: Page, name: string) {
   await expect(page.getByRole('status').filter({ hasText: `${name} is on sale.` })).toBeVisible();
 }
 
-/** Puts `workspaceId` on a trial ending `endsOn`: nothing in the app starts one yet (AIV-P5-056, #1364). */
+/** Puts `workspaceId` on a trial ending `endsOn`: the console starts one only from today (AIV-P5-056). */
 export async function onTrial(workspaceId: string, endsOn: string) {
   const db = createDb(databaseUrl, { max: 1 });
   try {
