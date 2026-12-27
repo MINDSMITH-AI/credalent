@@ -304,7 +304,7 @@ export function authConfig(
         checks: ['pkce', 'state', 'nonce'],
         // Auth.js fetches metadata from `${issuer}/.well-known/...`; External ID serves it on the subdomain host.
         [customFetch]: (input: string | URL | Request, init?: RequestInit) =>
-          fetch(isDiscovery(input) ? auth.discovery : input, init),
+          fetch(isDiscovery(input) ? auth.discovery : input, { signal: AbortSignal.timeout(10_000), ...init }),
       },
       ...(auth.google
         ? [

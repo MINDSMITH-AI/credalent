@@ -71,3 +71,25 @@ describe('createDb sign-in mode', () => {
     await db.$client.end();
   });
 });
+
+// AIV-P1-423: a hung identity endpoint ends, so the next connection can ask again.
+// SAFETY: mutation check: `signal` removed from the token request -> the never-answers test failed (timed out).
+describe('entraToken against an identity endpoint that never answers', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('aborts after 10 seconds with a timeout error', async () => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(20));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: URL, init: RequestInit) =>
+          new Promise((_resolve, reject) => init.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+      ),
+    );
+    await expect(entraToken({ ...env, AZURE_CLIENT_ID: 'never' }, NOW)).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+});

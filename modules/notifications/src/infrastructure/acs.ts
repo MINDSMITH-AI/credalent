@@ -29,6 +29,7 @@ export function createAcsSender(config: AcsConfig) {
   return async function send(id: string, email: SealedEmail): Promise<SendResult> {
     const response = await post(`${config.endpoint}/emails:send?api-version=2023-03-31`, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers: {
         authorization: `Bearer ${await config.token()}`,
         'content-type': 'application/json',

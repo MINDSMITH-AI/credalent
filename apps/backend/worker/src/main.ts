@@ -436,6 +436,19 @@ const outboxBus = createOutboxBus(
   env.OUTBOX_UNHEALTHY_AFTER,
 );
 const appCredential = credentialFor(env.AZURE_CLIENT_ID);
+// One AI client for the process, so every handler feeds the same circuit breaker (AIV-P1-423). Built on first use: a
+// process with no model never needs a provider. The catalogue eval keeps its own, for its own budget.
+let shared: ReturnType<typeof createAiClient> | undefined;
+const sharedAi = () => {
+  if (shared) return shared;
+  const provider = providerFromEnv(process.env, appCredential);
+  shared = createAiClient({
+    provider,
+    budget: createAiTokenBudget(sideDb),
+    service: aiService ?? (env.AI_PROVIDER === 'fake' ? fakeService(provider) : undefined),
+  });
+  return shared;
+};
 const appBus = new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, appCredential);
 
 const { identifiersOf } = await import('./identifiers.ts');
@@ -505,9 +518,7 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     },
     jobOpen,
     released: ApplicationReleasedV1,
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    ai: model ? sharedAi() : undefined,
     identifiersOf,
     now,
   }),
@@ -568,9 +579,7 @@ const gate = createFeatureGate({
 const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display names only' });
 (CONSUMERS[SUMMARY_QUEUE] ??= []).push(
   ...createSummaryHandlers({
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    ai: model ? sharedAi() : undefined,
     ...createApprovedRubricReads(),
     identifiersOf,
     memberName: async (userId) => (await identity.getUser(userId))?.displayName ?? null,
@@ -595,12 +604,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 (CONSUMERS[SUMMARY_QUEUE] ??= []).push(
   ...createGuideHandlers({
     draftGuide: createGuideDrafter({
-      ai: model
-        ? createAiClient({
-            provider: providerFromEnv(process.env, appCredential),
-            budget: createAiTokenBudget(sideDb),
-          })
-        : undefined,
+      ai: model ? sharedAi() : undefined,
       ...createApprovedRubricReads(),
       evidence: readEvidenceForJobAsSystem,
       changes: readEvidenceChangesAsSystem,
@@ -615,9 +619,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 // when the member joins, never inside the page's request. It recommends only; it moves no stage.
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
   ...createPackSummaryHandlers({
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    ai: model ? sharedAi() : undefined,
     ...createApprovedRubricReads(),
     snapshot: readAssessmentAsSystem,
     evidence: readEvidenceForJobAsSystem,
@@ -686,10 +688,7 @@ if (mapping)
     ...holdEvidenceChecks(
       gate,
       createEvidenceMappingHandlers({
-        ai: createAiClient({
-          provider: providerFromEnv(process.env, appCredential),
-          budget: createAiTokenBudget(sideDb),
-        }),
+        ai: sharedAi(),
         ...createApprovedRubricReads(),
         applications: createApplicationReads(),
         jobOpen,
@@ -727,10 +726,7 @@ if (model)
   (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
     createEvidenceSearchHandler({
       db: appDb,
-      ai: createAiClient({
-        provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(sideDb),
-      }),
+      ai: sharedAi(),
       readPerson: readPersonAsSystem,
       now,
     }) as (typeof evidenceHandlers)[number],
@@ -765,14 +761,9 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     createRepositoryRefreshHandler({ github, scheduler, now, ...testingReads }),
   );
   if (codeReading) {
-    const provider = providerFromEnv(process.env, appCredential);
     evidenceHandlers.push(
       ...createCodeReadingHandlers({
-        ai: createAiClient({
-          provider,
-          service: aiService ?? fakeService(provider),
-          budget: createAiTokenBudget(sideDb),
-        }),
+        ai: sharedAi(),
         github,
         readingOn: readCodeReadingOnAsSystem,
         ...createApprovedRubricReads(),
@@ -789,10 +780,7 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
 // outboxes until the owner provisions the app and its Key Vault secrets (AIV-P1-074).
 else log.warn('GitHub App not configured: repository reads are not consumed');
 if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE_BLOB_URL) {
-  const ai = createAiClient({
-    provider: providerFromEnv(process.env, appCredential),
-    budget: createAiTokenBudget(sideDb),
-  });
+  const ai = sharedAi();
   const blobs = createBlobStore({ url: env.AZURE_STORAGE_BLOB_URL, credential: appCredential });
   evidenceHandlers.push(
     ...createFileReadHandlers({
