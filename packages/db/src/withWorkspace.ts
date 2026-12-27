@@ -43,6 +43,23 @@ export async function scopeToWorkspace(tx: Tx, workspaceId: string): Promise<voi
   await tx.execute(sql`select set_config('app.workspace_id', ${workspaceId}, true)`);
 }
 
+/**
+ * Runs `work` with the person scope lifted, then puts the member's scope back (ADR-029 point 11): for what the
+ * workspace does as itself inside the transaction of a recruiter in a group, such as matching an arrival to a person
+ * they cannot see. Never for a read whose rows go back to the member.
+ */
+export async function asWholeWorkspace<T>(tx: Tx, work: () => Promise<T>): Promise<T> {
+  const [before] = await tx.execute<{ scope: string | null }>(
+    sql`select current_setting('app.person_scope', true) as scope, set_config('app.person_scope', '', true)`,
+  );
+  try {
+    return await work();
+  } finally {
+    // A failed statement has ended the transaction: there is no scope left to put back, and `work`'s error stands.
+    await tx.execute(sql`select set_config('app.person_scope', ${before?.scope ?? ''}, true)`).catch(() => undefined);
+  }
+}
+
 /** Transactions that pass the same `key` take turns until each commits. */
 export async function lockInTransaction(tx: Tx, key: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);

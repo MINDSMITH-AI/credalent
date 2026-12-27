@@ -1,6 +1,7 @@
-import type { Action, WorkspaceContext } from '@credalent/workspaces';
+import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { ARCHIVE_MAX, ARCHIVE_REASON_MAX, archiveBlock, type ArchiveBlock } from '../domain/archive.ts';
+import { personAccess, type PeopleInReach } from './reach.ts';
 import { CandidateError } from '../domain/person.ts';
 import type { Ports as PeoplePorts } from './people.ts';
 
@@ -26,7 +27,9 @@ export type LiveProcessReads = {
 
 export type ArchivePorts = {
   storeFor: PeoplePorts['storeFor'];
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The people a recruiter in a group reaches (ADR-029 point 11); see `personAccess`. */
+  peopleInReach?: PeopleInReach;
   reads: LiveProcessReads;
   /** Appends `candidate.archived` or `candidate.restored` to the audit log in `ctx.tx`, as the member, with the reason. */
   audit(
@@ -57,7 +60,11 @@ function parse(input: ArchiveInput) {
  * Archive and restore (AIV-P2-140): admins and recruiters (`candidate.archive`). Only the person's archive state
  * changes: no score, rank, stage, file or message. Each person is audited last, as the member, with the reason.
  */
-export function archiveUseCases({ storeFor, authorize, reads, audit, now }: ArchivePorts) {
+export function archiveUseCases({ storeFor, authorize, peopleInReach, reads, audit, now }: ArchivePorts) {
+  // The role first, then the input, as ever; a recruiter in a group is checked on the people once they are known.
+  // An archive and a restore touch the person whole: someone also on a job a recruiter in a group does not see is an
+  // admin's to archive (`ask_admin`), so a live process there is never overlooked.
+  const { onPeople } = personAccess({ authorize, ...(peopleInReach && { peopleInReach }) });
   /** Each listed person who cannot be archived now, and why: read at the call, so a confirm checks again. */
   async function blocks(ctx: WorkspaceContext, personIds: string[]): Promise<Map<string, ArchiveBlock>> {
     const applications = await reads.applications(ctx, personIds);
@@ -96,14 +103,16 @@ export function archiveUseCases({ storeFor, authorize, reads, audit, now }: Arch
 
   return {
     async previewArchive(ctx: WorkspaceContext, personIds: string[]) {
-      await authorize(ctx, 'candidate.archive');
+      if (!ctx.reach) await authorize(ctx, 'candidate.archive');
       const ids = archiveInputSchema.shape.personIds.parse(personIds);
+      if (ctx.reach) await onPeople(ctx, 'candidate.archive', ids, true);
       return [...(await blocks(ctx, ids))].map(([personId, block]) => ({ personId, block }));
     },
 
     async archivePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<ArchiveResult> {
-      await authorize(ctx, 'candidate.archive');
+      if (!ctx.reach) await authorize(ctx, 'candidate.archive');
       const { personIds, reason } = parse(input);
+      if (ctx.reach) await onPeople(ctx, 'candidate.archive', personIds, true);
       // SAFETY: mutation check: skipped blocks() in archivePeople -> archive.test.ts and archive-restore.test.ts "live process" failed
       const blocked = await blocks(ctx, personIds);
       // shortcut: a choose-for-interview or add-to-pack that commits between this read and the update below is not
@@ -119,8 +128,9 @@ export function archiveUseCases({ storeFor, authorize, reads, audit, now }: Arch
     },
 
     async restorePeople(ctx: WorkspaceContext, input: ArchiveInput): Promise<{ restored: string[] }> {
-      await authorize(ctx, 'candidate.archive');
+      if (!ctx.reach) await authorize(ctx, 'candidate.archive');
       const { personIds, reason } = parse(input);
+      if (ctx.reach) await onPeople(ctx, 'candidate.archive', personIds, true);
       const restored = await storeFor(ctx.tx).restore(ctx.workspaceId, personIds);
       for (const id of restored) await audit(ctx, 'candidate.restored', id, reason);
       return { restored };

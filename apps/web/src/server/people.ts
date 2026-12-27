@@ -5,7 +5,7 @@ import { confirmDeletion, createCandidates, openDeletionConfirmation } from '@cr
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { createEvidenceRecords } from '@credalent/evidence/composition';
-import { applicationRecords, createCandidateJobResolver } from '@credalent/intake/composition';
+import { applicationRecords, createCandidateJobResolver, createPeopleInReach } from '@credalent/intake/composition';
 import { workspaceNameAsSystem } from '@credalent/workspaces/composition';
 import { getDb } from './db';
 import { getDecisions } from './decisions';
@@ -30,6 +30,8 @@ export const getCandidates = (): CandidatesContract =>
     applications: applicationRecords,
     evidence: createEvidenceRecords(),
     candidateJob: createCandidateJobResolver(getJobs()),
+    // A recruiter in a group reaches a person only through the jobs they see (ADR-029 point 11).
+    peopleInReach: createPeopleInReach(getWorkspaces()),
     liveProcess: {
       applications: (ctx, personIds) => getIntake().listApplicationsOfPeople(ctx, personIds),
       jobs: async (ctx) =>

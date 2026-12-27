@@ -49,6 +49,7 @@ const MESSAGES = {
   name_reason: 'Give the reason for the correction, in at most 500 characters.',
   email_taken: 'Another candidate in this workspace already has that email. Merge the two instead.',
   person_not_found: 'That person was not found.',
+  ask_admin: 'Ask an admin to do this.',
   merge_not_found: 'That merge was not found or is already undone.',
   undo_expired: 'This merge can no longer be undone.',
   undo_blocked: 'The person this one was merged into has been merged since; undo that merge first.',

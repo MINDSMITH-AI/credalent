@@ -1,6 +1,7 @@
 // The only public surface of @credalent/candidates (ADR-002).
 import type { EventDefinition } from '@credalent/db/outbox';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import type { JobResource, WorkspaceContext } from '@credalent/workspaces';
+export type { PeopleInReach, ReachedPerson } from '../application/reach.ts';
 import { z } from 'zod';
 import type { ArchiveInput, ArchiveResult } from '../application/archive.ts';
 import type { ArchiveBlock } from '../domain/archive.ts';
@@ -95,13 +96,17 @@ export interface CandidatesContract {
    * duplicate of the earliest person too; otherwise nothing merges.
    * Admins and recruiters. Throws `CandidateError` (`invalid_identifier`, `no_identifiers`, `display_name`).
    */
-  findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<FindOrCreatePersonResult>;
+  findOrCreatePerson(
+    ctx: WorkspaceContext,
+    input: FindOrCreatePersonInput,
+    job?: JobResource,
+  ): Promise<FindOrCreatePersonResult>;
   /**
    * The person holding the identifier (normalised first), followed through merges to the person it is part of now, or
    * null: the person `findOrCreatePerson` would file an arrival with only this identifier under. Writes nothing.
    * Admins and recruiters. Throws `CandidateError('invalid_identifier')`.
    */
-  findPerson(ctx: WorkspaceContext, identifier: Identifier): Promise<Person | null>;
+  findPerson(ctx: WorkspaceContext, identifier: Identifier, job?: JobResource): Promise<Person | null>;
   /** The person, or null when the workspace has no such person. Admins and recruiters. */
   getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null>;
   /**
