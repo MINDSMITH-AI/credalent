@@ -15,6 +15,8 @@ for (const path of ['/', '/sign-in', '/candidates', '/jobs']) {
     await page.waitForLoadState('networkidle');
     expect(response?.ok()).toBe(true);
     expect(response?.headers()['content-security-policy']).not.toContain('unsafe-eval');
+    expect(response?.headers()['content-security-policy']).toContain("'strict-dynamic'");
+    expect(response?.headers()['content-security-policy']).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(violations).toEqual([]);
   });
 }

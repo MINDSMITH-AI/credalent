@@ -6,7 +6,9 @@ const unavailable = vi.hoisted(() => vi.fn());
 const countVisit = vi.hoisted(() => vi.fn());
 vi.mock('@/server/visits', () => ({ countVisit }));
 vi.mock('@/server/maintenance', () => ({ siteUnavailable: down, unavailableResponse: unavailable }));
-vi.mock('@/server/auth', () => ({ authConfigured: () => false, sessionProxy: vi.fn() }));
+const configured = vi.hoisted(() => vi.fn(() => false));
+const session = vi.hoisted(() => vi.fn());
+vi.mock('@/server/auth', () => ({ authConfigured: configured, sessionProxy: session }));
 vi.mock('@/server/candidateAuth', () => ({ candidateAuthConfigured: () => false, candidateSessionProxy: vi.fn() }));
 vi.mock('@/server/flags', () => ({ pilotMode: () => false }));
 
@@ -56,7 +58,7 @@ describe('proxy', () => {
     const waitUntil = vi.fn();
     const response = await proxy(new NextRequest('http://x/'), { waitUntil } as never);
     expect(waitUntil).toHaveBeenCalledExactlyOnceWith(counted);
-    expect([...response.headers.keys()]).toEqual(['x-middleware-next']);
+    expect(response.headers.get('x-middleware-next')).toBe('1');
   });
 
   // SAFETY: mutation check: removed the siteUnavailable check -> both 503 tests failed
@@ -105,4 +107,38 @@ describe('proxy', () => {
     expect((await run('/')).headers.get('x-middleware-next')).toBe('1');
     expect(NextResponse.next().headers.get('x-middleware-next')).toBe('1');
   });
+});
+
+const nonceOf = (response: Response) =>
+  /'nonce-([^']+)'/.exec(response.headers.get('content-security-policy') ?? '')?.[1];
+const forwarded = (response: Response) => response.headers.get('x-middleware-request-content-security-policy');
+
+// AIV-P1-400: a nonce per response, which Next reads from the request's copy of the header.
+describe('proxy content security policy', () => {
+  it('gives each response its own nonce and passes the same policy to the app', async () => {
+    const [first, second] = [await run('/'), await run('/')];
+    expect(nonceOf(first)).toBeTruthy();
+    expect(nonceOf(first)).not.toBe(nonceOf(second));
+    expect(forwarded(first)).toBe(first.headers.get('content-security-policy'));
+  });
+
+  it.each(['/sign-in', '/app/jobs'])('sets it on %s', async (path) => {
+    expect(nonceOf(await run(path))).toBeTruthy();
+  });
+
+  // SAFETY: mutation check: the proxy returned Auth.js's own pass-through response -> this test failed
+  it('keeps the request header and the session cookie on a signed-in page', async () => {
+    configured.mockReturnValueOnce(true);
+    session.mockResolvedValueOnce(new Response(null, { headers: { 'x-middleware-next': '1', 'set-cookie': 'a=1' } }));
+    const response = await run('/app/jobs');
+    expect(forwarded(response)).toContain("'nonce-");
+    expect(response.headers.getSetCookie()).toEqual(['a=1']);
+  });
+
+  it.each(['/l/logo/t', '/api/branding/logo', '/share/t/logo', '/dev/mcp-widgets'])(
+    'leaves %s to its own policy',
+    async (path) => {
+      expect((await run(path)).headers.get('content-security-policy')).toBeNull();
+    },
+  );
 });
