@@ -25,8 +25,10 @@ import {
   invitation,
   jobGrant,
   member,
+  recruiterJob,
   settings,
   supportAccess,
+  workGroup,
   workspace,
 } from './schema.ts';
 import { SupportAccessError } from '../domain/supportAccess.ts';
@@ -168,6 +170,9 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.delete(connectorConfirmation).where(eq(connectorConfirmation.workspaceId, workspaceId));
       await tx.delete(handOver).where(eq(handOver.workspaceId, workspaceId));
       await tx.delete(jobGrant).where(eq(jobGrant.workspaceId, workspaceId));
+      // Groups go with their member, client and job rows (cascade); they and the choices reference members and clients.
+      await tx.delete(recruiterJob).where(eq(recruiterJob.workspaceId, workspaceId));
+      await tx.delete(workGroup).where(eq(workGroup.workspaceId, workspaceId));
       await tx.delete(invitation).where(eq(invitation.workspaceId, workspaceId));
       await tx.delete(client).where(eq(client.workspaceId, workspaceId));
       await tx.delete(member).where(inWorkspace(workspaceId));

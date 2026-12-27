@@ -80,7 +80,7 @@ export type {
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 export type { HandOverView } from '../application/handOver.ts';
 export type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
-export { JOB_CHOICES, reachCovers, type Group, type JobChoice, type Reach } from '../domain/groups.ts';
+export type { Group, JobChoice, Reach } from '../domain/groups.ts';
 export { UNDO_DAYS, type HandOver } from '../domain/handOver.ts';
 export {
   canExtend,

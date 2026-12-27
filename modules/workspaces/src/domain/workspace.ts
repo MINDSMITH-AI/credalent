@@ -179,6 +179,7 @@ const MESSAGES = {
   group_not_found: 'No such group in this workspace',
   group_leader: 'The leader must be a member of the group. Choose another leader first.',
   group_clients_only: 'In an agency a group holds clients; a job follows its client.',
+  has_group_jobs: 'Take every job out of its group before making this workspace an agency.',
   group_target_taken: 'This client or job is already in a group.',
   choice_role: 'Only a recruiter is given a choice for one job.',
 } as const;

@@ -59,15 +59,15 @@ const newId = () => uuidv7();
 /** `audit` records role, client, grant and status changes in the same transaction (AIV-P0-013); `now` is the clock (AGENTS.md 3.9). */
 /**
  * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
- * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `seesJob` (AIV-P2-215): whether
- * the caller can see a job, asked for a recruiter in a group acting on a job's invitations.
+ * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `visibleJobs` (AIV-P2-215):
+ * the jobs the caller can see, asked for a recruiter in a group (a job's invitations, and the clients they list).
  */
 export function createWorkspaces(
   db: Db,
   audit: AuditContract,
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
-  seesJob?: InvitationPorts<Tx>['seesJob'],
+  visibleJobs?: InvitationPorts<Tx>['visibleJobs'],
 ): WorkspacesContract {
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
     withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
@@ -87,7 +87,12 @@ export function createWorkspaces(
       memberships: (userId) => db.transaction((tx) => listOwnMemberships(tx, userId)),
     },
   });
-  const clients = clientsUseCases({ storeFor, newId, authorize: context.authorize });
+  const clients = clientsUseCases({
+    storeFor,
+    newId,
+    authorize: context.authorize,
+    ...(visibleJobs && { visibleJobs }),
+  });
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
@@ -103,7 +108,7 @@ export function createWorkspaces(
       grantJobAccess: clients.grantJobAccess,
       revokeJobAccess: clients.revokeJobAccess,
       ...(jobOpen && { jobOpen }),
-      ...(seesJob && { seesJob }),
+      ...(visibleJobs && { visibleJobs }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
     ...settingsUseCases({ storeFor, authorize: context.authorize, now }),
@@ -301,12 +306,16 @@ export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>
  * who is in none, or someone granted the job or its client), as the
  * system in the workspace's scoped transaction: an interviewer the candidate's chosen time is booked with (AIV-P1-312).
  */
-export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: string, job: JobResource) {
+export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: string, job: JobResource, writes = false) {
   const { role, grants } = await readAccess(tx, workspaceId, userId);
   if (role === null) return false;
   const reach = await memberReach({ listGrants: async () => grants, ...groupStore(tx) }, { workspaceId, userId, role });
-  return reach === null || reachCovers(reach, job);
+  return reach === null || (reachCovers(reach, job) && !(writes && reach.lookJobIds.includes(job.jobId)));
 }
+
+/** As `canSeeJobAsSystem`, less a recruiter who only looks at the job: who an interview may be booked with or chased. */
+export const canInterviewAsSystem = (tx: Tx, workspaceId: string, userId: string, job: JobResource) =>
+  canSeeJobAsSystem(tx, workspaceId, userId, job, true);
 
 /**
  * Whether `userId` is still an active admin or recruiter, who see every job, as the system: who may be told what a

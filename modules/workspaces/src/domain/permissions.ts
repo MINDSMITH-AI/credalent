@@ -159,6 +159,23 @@ export type JobResource = { jobId: string; clientId?: string | null };
  */
 export const JOBS_IN_REACH: JobResource = Object.freeze({ jobId: 'jobs-in-reach' });
 
+/**
+ * Workspace actions that read or change candidate data, or figures made of it. A recruiter in a group takes them only
+ * on a job they name and reach (ADR-029 point 11): with no job, the candidate could be on a job outside their groups.
+ */
+export const CANDIDATE_DATA_ACTIONS: readonly Action[] = [
+  'candidate.create',
+  'candidate.duplicates',
+  'candidate.merge',
+  'candidate.rename',
+  'candidate.archive',
+  'evidence_request.view',
+  'file.upload',
+  'insights.view',
+  'insights.baseline',
+  'assistant.ask',
+];
+
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */
 export const JOB_SCOPED_ROLES: readonly Role[] = ['hiring_owner', 'interviewer'];
 

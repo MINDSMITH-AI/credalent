@@ -5,11 +5,11 @@ import { createAssessment } from '@credalent/assessment/composition';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { createDb, DbQueryError, migrateModules, MODULES, withWorkspace, type Db } from '@credalent/db';
-import type { DecisionsContract } from '@credalent/decisions';
+import { PackError, type DecisionsContract } from '@credalent/decisions';
 import { createDecisions } from '@credalent/decisions/composition';
 import { createEvidenceRecords } from '@credalent/evidence/composition';
-import type { IntakeContract } from '@credalent/intake';
-import { applicationRecords, createIntake, findApplication } from '@credalent/intake/composition';
+import { IntakeError, type IntakeContract } from '@credalent/intake';
+import { applicationRecords, applicationStages, createIntake, findApplication } from '@credalent/intake/composition';
 import type { InterviewsContract } from '@credalent/interviews';
 import { createInterviews } from '@credalent/interviews/composition';
 import { assertJobOpen, JobError, type JobsContract } from '@credalent/jobs';
@@ -25,6 +25,7 @@ import {
 import { canSeeJobAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { receiveConfirmed } from './confirmedBatch.ts';
 
 // AIV-P2-214 and AIV-P2-215 (ADR-029 point 11) against real PostgreSQL, connected as the non-owner aivera_app role:
 // groups of people, clients and jobs, and a recruiter in a group reaching only that group's jobs, in the repository
@@ -53,6 +54,11 @@ let d1: string;
 let own: string;
 /** "Falcon Pay desk", led by Layla. */
 let desk: string;
+/** One interview and one decision pack on a Falcon Pay job and on the Dune Logistics job, as stored. */
+let falconInterview: string;
+let duneInterview: string;
+let falconPack: string;
+let dunePack: string;
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -98,16 +104,33 @@ const refusal = (work: Promise<unknown>) =>
     (error: unknown) =>
       error instanceof WorkspaceError
         ? error.code
-        : error instanceof JobError
-          ? `job:${error.code}`
-          : error instanceof ForbiddenError
-            ? '403'
-            : `threw ${String(error)}`,
+        : error instanceof IntakeError
+          ? `intake:${error.code}`
+          : error instanceof PackError
+            ? `pack:${error.code}`
+            : error instanceof JobError
+              ? `job:${error.code}`
+              : error instanceof ForbiddenError
+                ? '403'
+                : `threw ${String(error)}`,
   );
 
 /** Omar making a group named `name` in Gulf Talent Partners, as its refusal. */
 const create = (name: string) =>
   refusal(as(OMAR, gulf, (ctx) => workspaces.createGroup(ctx, { name, leaderUserId: OMAR })));
+
+const both = (ids: string[]) => ids.toSorted();
+
+/** One synthetic applicant for a job, as "Add applicants" files it. */
+const applicant = (jobId: string, name = 'Sami Haddad') => ({
+  jobId,
+  person: {
+    displayName: name,
+    identifiers: [{ type: 'email' as const, value: `${name.toLowerCase().replace(' ', '.')}@example.com` }],
+    synthetic: true,
+  },
+  source: 'email' as const,
+});
 
 const ALL = ['Dune dispatcher', 'Falcon analyst', 'Falcon engineer', 'Office coordinator'];
 const FALCON = ['Falcon analyst', 'Falcon engineer'];
@@ -125,7 +148,7 @@ beforeAll(async () => {
     audit,
     () => NOW,
     async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
-    async (ctx, jobId) => (await jobs.getJob(ctx, jobId)) !== null,
+    async (ctx) => (await jobs.listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
   );
   jobs = createJobs(workspaces, audit, () => NOW);
   const candidates = createCandidates(workspaces, () => NOW, {
@@ -142,6 +165,7 @@ beforeAll(async () => {
     createApprovedRubricReads().approvedRubric,
     findApplication,
     () => NOW,
+    { applicationStages },
   );
 
   gulf = await created('Gulf Talent Partners');
@@ -161,6 +185,57 @@ beforeAll(async () => {
   d1 = await newJob(gulf, OMAR, 'Dune dispatcher', dune);
   own = await newJob(gulf, OMAR, 'Office coordinator');
   await as(OMAR, gulf, (ctx) => workspaces.grantJobAccess(ctx, { userId: HUDA, clientId: dune }));
+  // A draft scoring guide on a job of each client, for "what waits for approval".
+  for (const jobId of [f1, d1])
+    await as(OMAR, gulf, (ctx) =>
+      jobs.saveRubric(ctx, jobId, {
+        successStatement: 'Ships reliable work.',
+        competencies: [
+          {
+            name: 'Evaluation design',
+            evidenceExpected: 'A repository or a document',
+            weightPercent: 100,
+            levelNeeded: 4,
+            type: 'mandatory',
+            origin: 'from_description',
+          },
+        ],
+      }),
+    );
+  // One applicant on a job of each client, then an interview with a picked time and a decision pack as stored.
+  const tomorrow = new Date(NOW.getTime() + 86_400_000).toISOString();
+  const seeded: string[] = [];
+  for (const [jobId, name] of [
+    [f1, 'Tarek Mansour'],
+    [d1, 'Mariam Saleh'],
+  ] as const) {
+    const { personId, applicationId } = await as(OMAR, gulf, (ctx) =>
+      receiveConfirmed(intake, ctx, {
+        jobId,
+        person: {
+          displayName: name,
+          identifiers: [{ type: 'email', value: `${name.toLowerCase().replace(' ', '.')}@example.com` }],
+          synthetic: true,
+        },
+        source: 'email',
+      }),
+    );
+    const [interviewId, packId] = [crypto.randomUUID(), crypto.randomUUID()];
+    await admin.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id,
+        round, interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
+      values (${interviewId}, ${gulf}, ${applicationId}, ${jobId}, ${personId}, 1, ${OMAR}, ${tomorrow}, 'scheduled',
+        ${crypto.randomUUID()}, '{}', ${OMAR}, ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into interviews.time_offers (id, interview_id, workspace_id, interviewer_user_id,
+        times, token_hash, channel, offered_by, created_at, expires_at, picked_at)
+      values (${crypto.randomUUID()}, ${interviewId}, ${gulf}, ${OMAR}, ${`{${tomorrow}}`}, ${(crypto.randomUUID() + crypto.randomUUID()).replaceAll('-', '')},
+        'link', ${OMAR}, ${NOW.toISOString()}, ${tomorrow}, ${NOW.toISOString()})`);
+    await admin.execute(sql`insert into decisions.pack (id, workspace_id, job_id, rubric_version_id, name, prepared_by,
+        prepared_at, status, synthetic)
+      values (${packId}, ${gulf}, ${jobId}, ${crypto.randomUUID()}, 'Round 1 shortlist', ${OMAR},
+        ${NOW.toISOString()}, 'ready', true)`);
+    seeded.push(interviewId, packId);
+  }
+  [falconInterview = '', falconPack = '', duneInterview = '', dunePack = ''] = seeded;
 }, 240_000);
 
 afterAll(async () => {
@@ -353,10 +428,23 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(LAYLA, gulf, async (ctx) => {
       expect((await jobs.listJobsForDesk(ctx)).map((j) => j.title).toSorted()).toEqual(FALCON);
       expect((await workspaces.listClients(ctx)).map((c) => c.name)).toEqual(['Falcon Pay']);
-      // Interviews and decision packs across jobs: none exist, and the read itself is allowed.
-      expect(await interviews.listInterviews(ctx, 'ongoing')).toEqual([]);
-      expect(await decisions.listWorkspacePacks(ctx)).toEqual([]);
+      // Interviews, picked times and decision packs across jobs: Falcon Pay's only.
+      expect((await interviews.listInterviews(ctx, 'ongoing')).map((i) => i.id)).toEqual([falconInterview]);
+      expect((await interviews.listTimeOffers(ctx)).map((o) => o.interviewId)).toEqual([falconInterview]);
+      expect((await decisions.listWorkspacePacks(ctx)).map((p) => p.id)).toEqual([falconPack]);
       expect([...(await intake.listApplicationsForJobs(ctx, [f1, d1])).keys()]).toEqual([f1]);
+      expect((await jobs.listRubricsToApprove(ctx)).map((r) => r.jobId)).toEqual([f1]);
+      expect(await intake.jobChannels(ctx, f1)).toEqual({ on: [], capReached: false });
+    });
+    await as(RANA, gulf, async (ctx) => {
+      expect(both((await interviews.listInterviews(ctx, 'ongoing')).map((i) => i.id))).toEqual(
+        both([falconInterview, duneInterview]),
+      );
+      expect(both((await interviews.listTimeOffers(ctx)).map((o) => o.interviewId))).toEqual(
+        both([falconInterview, duneInterview]),
+      );
+      expect(both((await decisions.listWorkspacePacks(ctx)).map((p) => p.id))).toEqual(both([falconPack, dunePack]));
+      expect(both((await jobs.listRubricsToApprove(ctx)).map((r) => r.jobId))).toEqual(both([f1, d1]));
     });
   });
 
@@ -368,6 +456,13 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
       expect(await jobs.getJobHeader(ctx, d1)).toBeNull();
       expect(await jobs.getApprovedRubric(ctx, d1)).toBeNull();
       expect(await interviews.getRoundPlan(ctx, d1)).toBeNull();
+      // An interview and its scorecard by id.
+      expect(await interviews.getInterview(ctx, duneInterview)).toBeNull();
+      expect(await interviews.getScorecard(ctx, duneInterview)).toBeNull();
+      expect((await interviews.getInterview(ctx, falconInterview))?.id).toBe(falconInterview);
+      // A decision pack by id.
+      expect(await decisions.getPack(ctx, dunePack)).toBeNull();
+      expect((await decisions.getPack(ctx, falconPack))?.id).toBe(falconPack);
       expect([...(await jobs.jobsFor(ctx, 'job.view', [d1, own, f1])).keys()]).toEqual([f1]);
     });
     const details = { title: 'Taken', description: 'x', location: null };
@@ -375,8 +470,9 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
       ['job:not_found', (ctx) => jobs.updateJobDetails(ctx, d1, details)],
       ['job:not_found', (ctx) => jobs.changeStage(ctx, d1, 'collecting_evidence')],
       ['job:not_found', (ctx) => jobs.closeJob(ctx, d1, 'Not ours')],
-      ['threw', (ctx) => intake.listApplicationsForJob(ctx, d1)],
-      ['threw', (ctx) => decisions.listPacks(ctx, d1)],
+      ['intake:job_not_found', (ctx) => intake.listApplicationsForJob(ctx, d1)],
+      ['intake:job_not_found', (ctx) => intake.jobChannels(ctx, d1)],
+      ['pack:job_not_found', (ctx) => decisions.listPacks(ctx, d1)],
       // A job action that names the job outright, as a forged request would.
       ['403', (ctx) => workspaces.authorize(ctx, 'ranking.export', { jobId: d1, clientId: dune })],
       ['403', (ctx) => workspaces.authorize(ctx, 'candidate.create', { jobId: d1, clientId: dune })],
@@ -400,6 +496,22 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     expect(await refusal(as(LAYLA, gulf, (ctx) => jobs.updateJobDetails(ctx, d1, details)))).toBe('403');
     expect(await refusal(as(LAYLA, gulf, (ctx) => jobs.closeJob(ctx, d1, 'Not ours')))).toBe('403');
     expect((await as(OMAR, gulf, (ctx) => jobs.getJob(ctx, d1)))?.title).toBe('Dune dispatcher');
+    // Writes that reach the job through a workspace action: adding a CV, and turning a channel on.
+    expect(await refusal(as(LAYLA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(d1))))).toBe('403');
+    expect(
+      await refusal(
+        as(LAYLA, gulf, (ctx) =>
+          intake.setChannel(ctx, {
+            jobId: d1,
+            channel: 'api',
+            enabled: true,
+            rightToProcessConfirmed: true,
+            wordingKey: 'channels.rightToProcess.v1',
+          }),
+        ),
+      ),
+    ).toBe('403');
+    expect((await as(OMAR, gulf, (ctx) => intake.listApplicationsForJob(ctx, d1))).length).toBe(1);
     expect(await audited(gulf, 'job_access.choice_set')).toContainEqual({
       action: 'job_access.choice_set',
       actor: OMAR,
@@ -462,6 +574,21 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     expect(members.map((m) => m.userId)).not.toContain(LAYLA);
     expect(members.map((m) => m.userId)).toEqual(expect.arrayContaining([OMAR, RANA, HUDA, YARA]));
     await as(OMAR, gulf, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: own, choice: null }));
+  });
+
+  // Until candidate records apply the reach (AIV-P2-219, AIV-P2-220) a recruiter in a group is refused there, on her
+  // own job too, never shown everything (ADR-029, "Settled while building groups", point 7).
+  // SAFETY: mutation check: `refused` false for every workspace action in authorize -> this test failed (Layla added
+  // a CV, and read the workspace's clients' open requests, with no job named)
+  it('candidate data with no job named is refused for a recruiter in a group, and unchanged for others', async () => {
+    for (const action of ['candidate.create', 'candidate.archive', 'evidence_request.view', 'insights.view'] as const) {
+      expect(await refusal(as(LAYLA, gulf, (ctx) => workspaces.authorize(ctx, action))), action).toBe('403');
+      expect(await refusal(as(RANA, gulf, (ctx) => workspaces.authorize(ctx, action))), action).toBe('done');
+    }
+    expect(await refusal(as(LAYLA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(f1))))).toBe('403');
+    expect(await refusal(as(RANA, gulf, (ctx) => receiveConfirmed(intake, ctx, applicant(d1, 'Noor Aziz'))))).toBe(
+      'done',
+    );
   });
 
   it('a choice is for an active recruiter only, and does nothing for one in no group', async () => {
@@ -564,6 +691,28 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     ).toHaveLength(6);
     // In no group again, Layla sees every job, as before the group was made.
     expect(await titles(LAYLA)).toEqual(expect.arrayContaining(ALL));
-    expect((await audited(gulf, 'group.deleted')).at(-1)).toMatchObject({ actor: OMAR, subject: desk });
+    // The log names whose access grew: each person and client the group held, then the group.
+    expect((await audited(gulf, 'group.%')).slice(-4)).toEqual([
+      { action: 'group.member_removed', actor: OMAR, subject: desk, after: { userId: expect.any(String) } },
+      { action: 'group.member_removed', actor: OMAR, subject: desk, after: { userId: expect.any(String) } },
+      { action: 'group.target_removed', actor: OMAR, subject: desk, after: { clientId: falcon } },
+      { action: 'group.deleted', actor: OMAR, subject: desk, after: {} },
+    ]);
+  });
+
+  it('a workspace with groups is deleted whole, and an in-house team with job groups cannot become an agency', async () => {
+    const demo = await created('Demo with groups');
+    await addMember(demo, LAYLA, 'recruiter');
+    const job = await newJob(demo, OMAR, 'Demo job');
+    await as(OMAR, demo, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Demo team', leaderUserId: LAYLA, jobIds: [job] }),
+    );
+    await as(OMAR, demo, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: job, choice: 'look' }));
+    expect(await refusal(as(OMAR, demo, (ctx) => workspaces.setWorkspaceType(ctx, 'agency')))).toBe('has_group_jobs');
+    // The demo reset: the jobs module's rows go first, as the seed's purge does, then the workspace with its groups.
+    await as(OMAR, demo, (ctx) => jobs.purgeSyntheticJobs(ctx));
+    await as(OMAR, demo, (ctx) => workspaces.purgeSyntheticWorkspace(ctx));
+    for (const table of ['work_group', 'work_group_member', 'work_group_job', 'recruiter_job', 'member'])
+      expect(await count(table, demo), table).toBe(0);
   });
 });

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CANDIDATE_DATA_ACTIONS,
   ForbiddenError,
+  JOBS_IN_REACH,
   PERMISSIONS,
   SecondFactorRequiredError,
   WorkspacePausedError,
@@ -361,6 +363,22 @@ describe('a recruiter in a group', () => {
     expect(await grouped('job.view')).toBe('403');
     expect(await grouped('job.list')).toBe('allowed');
     expect(await grouped('job.create')).toBe('allowed');
+    // An entry point whose reads are narrowed says so, and passes on the role; nobody else gains from it.
+    expect(await grouped('interview.view', JOBS_IN_REACH)).toBe('allowed');
+    expect(await attempt('interviewer', 'interview.view', JOBS_IN_REACH)).toBe('403');
+  });
+
+  // SAFETY: mutation check: `refused` false for every workspace action in authorize -> this test failed (each action
+  // on candidate data was allowed with no job named)
+  it.each(CANDIDATE_DATA_ACTIONS)('takes %s only on a job they name and reach', async (action) => {
+    expect(await grouped(action)).toBe('403');
+    expect(await grouped(action, JOBS_IN_REACH)).toBe('403');
+    expect(await grouped(action, J2)).toBe('403');
+    expect(await grouped(action, J1)).toBe('allowed');
+    // A recruiter in no group, and an admin, are not asked for a job.
+    expect(await attempt('recruiter', action)).toBe('allowed');
+    if ('reads' in PERMISSIONS[action]) expect(await grouped(action, { jobId: 'job-look' })).toBe('allowed');
+    else expect(await grouped(action, { jobId: 'job-look' })).toBe('403');
   });
 
   // SAFETY: mutation check: dropped `!reach.hiddenJobIds.includes(jobId)` from reachCovers -> this test failed

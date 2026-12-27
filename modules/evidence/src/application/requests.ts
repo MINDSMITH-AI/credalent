@@ -436,14 +436,24 @@ export function requestUseCases(ports: RequestPorts) {
     ctx: WorkspaceContext,
     jobIds: readonly string[],
   ): Promise<Map<string, OpenRequestStatus[]>> => {
-    // Workspace-wide roles only, so no job's scope needs checking.
-    await authorize(ctx, 'evidence_request.view');
+    // Workspace-wide roles, so no job's scope needs checking, but for a recruiter in a group (ADR-029 point 11): each
+    // job's requests are theirs only when they see the job, asked once per job through one of its candidates.
+    if (!ctx.reach) await authorize(ctx, 'evidence_request.view');
     const byJob = new Map<string, OpenRequestStatus[]>();
+    const seen = new Map<string, boolean>();
     const at = now();
     for (const { jobId, sentChannel, deliveryFailure, ...open } of await requestStoreFor(ctx.tx).openForJobs(
       ctx.workspaceId,
       jobIds,
     )) {
+      if (ctx.reach) {
+        if (!seen.has(jobId)) {
+          const job = await candidateJob(ctx, open.candidateId, jobId);
+          if (job) await authorize(ctx, 'evidence_request.view', job);
+          seen.set(jobId, job !== null);
+        }
+        if (!seen.get(jobId)) continue;
+      }
       const state = requestState({ status: open.status, sentChannel, deliveryFailure }, open.expiresAt, at);
       byJob.set(jobId, [...(byJob.get(jobId) ?? []), { ...open, state }]);
     }
@@ -857,7 +867,11 @@ export function requestUseCases(ports: RequestPorts) {
 
     /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when it is already closed. */
     async closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      // A recruiter in a group is checked on the stored request's job (ADR-029 point 11): one outside their reach, or
+      // no such request, is refused alike.
+      const stored = ctx.reach ? await requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId) : null;
+      const job = stored && (await candidateJob(ctx, stored.candidateId, stored.jobId));
+      await authorize(ctx, 'candidate.create', job ?? undefined);
       const found = await load(ctx, requestId);
       if (!canMove(found.status, 'closed', 'user')) throw new EvidenceError('request_status');
       if (!(await requestStoreFor(ctx.tx).setStatus(ctx.workspaceId, requestId, found.status, 'closed')))

@@ -58,10 +58,10 @@ export type InvitationPorts<Tx> = {
    */
   jobOpen?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<void>;
   /**
-   * Whether the caller can see the job (the jobs contract's `getJob`), asked for a recruiter in a group, whose jobs
-   * this module cannot tell from a job id alone (ADR-029 point 11). Without it they are refused.
+   * The jobs the caller can see (the jobs contract's `listJobs`), asked for a recruiter in a group, whose jobs this
+   * module cannot tell from a job id alone (ADR-029 point 11). Without it they are refused.
    */
-  seesJob?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<boolean>;
+  visibleJobs?(ctx: WorkspaceContext<Tx>): Promise<JobResource[]>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,7 +85,8 @@ const unique = (ids: string[]) => [...new Set(ids)];
 /**
  * Who may interview on a job, for every job at once: an active owner, admin or recruiter, unless a group narrows the
  * recruiter away from it or to looking only (ADR-029 point 11), and a hiring owner or interviewer granted the job or
- * its client. The one copy of this rule.
+ * its client. The one copy of this rule for a member's request; `canInterviewAsSystem` asks the same of one person.
+ * shortcut: one read of choices per recruiter who is in a group; read them together past a few dozen such recruiters.
  */
 const mayInterview = async (store: WorkspaceStore, workspaceId: string) => {
   const grants = Map.groupBy(await store.listGrants(workspaceId), (g) => g.userId);
@@ -118,7 +119,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   const reachesJob = async (ctx: WorkspaceContext<Tx>, jobId: string, writes: boolean) => {
     if (!ctx.reach) return;
     if (writes && ctx.reach.lookJobIds.includes(jobId)) throw new ForbiddenError();
-    if (!(await ports.seesJob?.(ctx, jobId))) throw new ForbiddenError();
+    if (!(await ports.visibleJobs?.(ctx))?.some((job) => job.jobId === jobId)) throw new ForbiddenError();
   };
 
   /** Stores an invitation the caller has authorised, runs `alongside` (its email), then audits it last. */

@@ -2,6 +2,7 @@ import {
   adminOnly,
   allowedWhile,
   ForbiddenError,
+  CANDIDATE_DATA_ACTIONS,
   JOB_SCOPED_ROLES,
   JOBS_IN_REACH,
   PERMISSIONS,
@@ -144,10 +145,16 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
       if (!allowedWhile(ctx.status, action)) throw new WorkspacePausedError(ctx.status);
       if (ctx.reach) {
         // A recruiter in a group (ADR-029 point 11): a job named is checked whatever the action's scope, and a job
-        // they "Can look" at takes reads only. Fails closed: a job action with no job named is refused.
-        if (resource === JOBS_IN_REACH || (!resource && permission.scope === 'workspace')) return;
-        if (!resource || !reachCovers(ctx.reach, resource)) throw new ForbiddenError();
-        if (!('reads' in permission) && ctx.reach.lookJobIds.includes(resource.jobId)) throw new ForbiddenError();
+        // they "Can look" at takes reads only.
+        if (resource && resource !== JOBS_IN_REACH) {
+          if (!reachCovers(ctx.reach, resource)) throw new ForbiddenError();
+          if (!('reads' in permission) && ctx.reach.lookJobIds.includes(resource.jobId)) throw new ForbiddenError();
+          return;
+        }
+        // Fails closed with no job named: a job action unless the entry point says its reads are narrowed
+        // (`JOBS_IN_REACH`), and every action on candidate data, whose candidate may be on a job outside their groups.
+        const refused = permission.scope === 'job' ? !resource : CANDIDATE_DATA_ACTIONS.includes(action);
+        if (refused) throw new ForbiddenError();
         return;
       }
       if (permission.scope === 'workspace' || !JOB_SCOPED_ROLES.includes(ctx.role)) return;

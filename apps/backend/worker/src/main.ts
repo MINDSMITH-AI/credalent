@@ -183,6 +183,7 @@ const {
 } = await import('@credalent/intake/composition');
 const {
   activeMemberAsSystem,
+  canInterviewAsSystem,
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
@@ -1035,7 +1036,7 @@ const remindScorecards = systemConsumer(
     }),
     maxReminders: async (tx, workspaceId) => (await settingsAsSystem(tx, workspaceId)).scorecardReminderMax,
     readJob: readJobAsSystem,
-    canInterview: canSeeJobAsSystem,
+    canInterview: canInterviewAsSystem,
     workspaceIds: async () =>
       (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
     now,

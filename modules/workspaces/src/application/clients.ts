@@ -32,6 +32,8 @@ export type ClientsPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   newId(): string;
   authorize(ctx: WorkspaceContext<Tx>, action: Action, resource?: JobResource): Promise<void>;
+  /** As the invitations' port: the jobs a recruiter in a group can see. */
+  visibleJobs?(ctx: WorkspaceContext<Tx>): Promise<JobResource[]>;
 };
 
 /** Whether the caller reaches the client: anyone but a recruiter in a group whose groups do not hold it. */
@@ -47,7 +49,7 @@ const clientName = (name: string) => {
 };
 
 /** Workspace type, agency clients and job grants (AIV-P0-906, ADR-005 point 6). Every write is audited last. */
-export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts<Tx>) {
+export function clientsUseCases<Tx>({ storeFor, newId, authorize, visibleJobs }: ClientsPorts<Tx>) {
   return {
     /** Admins only. An agency with clients that are not archived cannot become an in-house team. */
     async setWorkspaceType(ctx: WorkspaceContext<Tx>, type: WorkspaceType): Promise<void> {
@@ -57,6 +59,9 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       if (!workspace || workspace.type === type) return;
       if (type === 'in_house' && (await store.countClients(ctx.workspaceId)) > 0)
         throw new WorkspaceError('has_clients');
+      // An agency's groups hold clients, never jobs (AIV-P2-214): the jobs leave their groups first.
+      if (type === 'agency' && (await store.listGroups(ctx.workspaceId)).some((g) => g.jobIds.length > 0))
+        throw new WorkspaceError('has_group_jobs');
       await store.updateType(ctx.workspaceId, type);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'workspace.type_changed',
@@ -76,11 +81,16 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       return (await storeFor(ctx.tx).findClient(ctx.workspaceId, job.clientId))?.name ?? null;
     },
 
-    /** A recruiter in a group lists only their groups' clients (ADR-029 point 11). */
+    /**
+     * A recruiter in a group lists only their groups' clients, and the client of any other job they see, such as one
+     * an admin gave them (ADR-029 point 11).
+     */
     async listClients(ctx: WorkspaceContext<Tx>): Promise<Client[]> {
       await authorize(ctx, 'client.manage');
       const clients = await storeFor(ctx.tx).listClients(ctx.workspaceId);
-      return clients.filter((c) => reaches(ctx, c.id));
+      if (!ctx.reach) return clients;
+      const ofJobs = new Set((await visibleJobs?.(ctx))?.map((job) => job.clientId));
+      return clients.filter((c) => reaches(ctx, c.id) || ofJobs.has(c.id));
     },
 
     /** Admins and recruiters of an agency. Names are unique in the workspace whatever their case. */

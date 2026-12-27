@@ -87,21 +87,16 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
   const record = (store: WorkspaceStore, ctx: WorkspaceContext<Tx>, action: GroupAction, groupId: string, after = {}) =>
     store.audit(ctx.workspaceId, ctx.userId, { action, subject: { type: 'group', id: groupId }, after });
 
-  const addMember = async (store: WorkspaceStore, ctx: WorkspaceContext<Tx>, groupId: string, userId: string) => {
-    if (await store.addGroupMember(ctx.workspaceId, groupId, userId))
-      await record(store, ctx, 'group.member_added', groupId, { userId });
-  };
   /** An agency's group holds clients, an in-house team's holds jobs; each client and job is in one group at most. */
   const addTarget = async (store: WorkspaceStore, ctx: WorkspaceContext<Tx>, groupId: string, target: GroupTarget) => {
-    // `withWorkspace` holds the workspace row shared until commit, so its type cannot change under this read.
-    const agency = (await store.findWorkspace(ctx.workspaceId))?.type === 'agency';
+    // Locked as `addClient` and `setWorkspaceType` lock it, so the type cannot change under this add.
+    const agency = (await store.lockWorkspace(ctx.workspaceId))?.type === 'agency';
     if (target.clientId) {
       if (!agency) throw new WorkspaceError('not_agency');
       const client = await store.findClient(ctx.workspaceId, target.clientId);
       if (!client || client.archivedAt) throw new WorkspaceError('client_not_found');
     } else if (agency) throw new WorkspaceError('group_clients_only');
     await store.addGroupTarget(ctx.workspaceId, groupId, target);
-    await record(store, ctx, 'group.target_added', groupId, target);
   };
 
   return {
@@ -110,7 +105,7 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       return storeFor(ctx.tx).listGroups(ctx.workspaceId);
     },
 
-    /** Nobody's access changes until something reads groups for access (AIV-P2-215). */
+    /** Every write first, then the entries: a recruiter put in the group sees only its work from their next request. */
     async createGroup(ctx: WorkspaceContext<Tx>, input: CreateGroupInput): Promise<Group> {
       const { store, active } = await managing(ctx);
       const name = named(input.name);
@@ -120,10 +115,15 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       await store.insertGroup(ctx.workspaceId, { id, name });
       await store.addGroupMember(ctx.workspaceId, id, input.leaderUserId);
       await store.setGroupLeader(ctx.workspaceId, id, input.leaderUserId);
+      const targets: GroupTarget[] = [
+        ...(input.clientIds ?? []).map((clientId) => ({ clientId })),
+        ...(input.jobIds ?? []).map((jobId) => ({ jobId })),
+      ];
+      for (const userId of people.slice(1)) await store.addGroupMember(ctx.workspaceId, id, userId);
+      for (const target of targets) await addTarget(store, ctx, id, target);
       await record(store, ctx, 'group.created', id, { leaderUserId: input.leaderUserId });
-      for (const userId of people.slice(1)) await addMember(store, ctx, id, userId);
-      for (const clientId of input.clientIds ?? []) await addTarget(store, ctx, id, { clientId });
-      for (const jobId of input.jobIds ?? []) await addTarget(store, ctx, id, { jobId });
+      for (const userId of people.slice(1)) await record(store, ctx, 'group.member_added', id, { userId });
+      for (const target of targets) await record(store, ctx, 'group.target_added', id, target);
       return found(store, ctx.workspaceId, id);
     },
 
@@ -134,11 +134,17 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       await record(store, ctx, 'group.renamed', groupId);
     },
 
-    /** Its people, clients and jobs stay in the workspace and belong to no group. */
+    /**
+     * Its people, clients and jobs stay in the workspace and belong to no group. A recruiter left in no group sees
+     * every job again, so the log names each person, client and job the group held.
+     */
     async deleteGroup(ctx: WorkspaceContext<Tx>, groupId: string): Promise<void> {
       const { store } = await managing(ctx);
-      await found(store, ctx.workspaceId, groupId);
+      const group = await found(store, ctx.workspaceId, groupId);
       await store.deleteGroup(ctx.workspaceId, groupId);
+      for (const userId of group.memberUserIds) await record(store, ctx, 'group.member_removed', groupId, { userId });
+      for (const clientId of group.clientIds) await record(store, ctx, 'group.target_removed', groupId, { clientId });
+      for (const jobId of group.jobIds) await record(store, ctx, 'group.target_removed', groupId, { jobId });
       await record(store, ctx, 'group.deleted', groupId);
     },
 
@@ -162,7 +168,8 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       const { store, active } = await managing(ctx);
       await found(store, ctx.workspaceId, groupId);
       if (!active(userId)) throw new WorkspaceError('not_found');
-      await addMember(store, ctx, groupId, userId);
+      if (await store.addGroupMember(ctx.workspaceId, groupId, userId))
+        await record(store, ctx, 'group.member_added', groupId, { userId });
     },
 
     /** Never the leader (`group_leader`): another is chosen first. */
@@ -178,6 +185,7 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       const { store } = await managing(ctx);
       await found(store, ctx.workspaceId, groupId);
       await addTarget(store, ctx, groupId, target);
+      await record(store, ctx, 'group.target_added', groupId, target);
     },
 
     async removeGroupTarget(ctx: WorkspaceContext<Tx>, groupId: string, target: GroupTarget): Promise<void> {
@@ -189,11 +197,15 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
     /**
      * Called by the jobs module before it stores a new job (AIV-P2-215): a recruiter in a group who adds a job that no
      * group of theirs holds through its client keeps it, as "Works on it", audited, and their scope takes it for the
-     * rest of this request. Nothing for anyone else. Choosing a group for a new job is the groups screen's.
+     * rest of this request. Nothing for anyone else. Choosing a group for a new job is the groups screen's. Its entry
+     * is written before the job's own writes (AGENTS.md 3.6 names it): the job's `job.created` stays the last.
      */
     async keepNewJob(ctx: WorkspaceContext<Tx>, job: { jobId: string; clientId: string | null }): Promise<void> {
       if (!ctx.reach || (job.clientId && ctx.reach.clientIds.includes(job.clientId))) return;
       const store = storeFor(ctx.tx);
+      // The members lock first, as every member change takes it: the row below is keyed to the member, and saving the
+      // job locks the members next (`setJobOwner`).
+      await store.lockMembers(ctx.workspaceId);
       await store.setJobChoice(ctx.workspaceId, {
         userId: ctx.userId,
         jobId: job.jobId,

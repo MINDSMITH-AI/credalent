@@ -43,7 +43,7 @@ export const getWorkspaces = (): WorkspacesContract =>
     createAudit(getDb()),
     clock,
     async (ctx, jobId) => assertJobOpen(await getJobs().getJob(ctx, jobId)),
-    async (ctx, jobId) => (await getJobs().getJob(ctx, jobId)) !== null,
+    async (ctx) => (await getJobs().listJobs(ctx)).map((job) => ({ jobId: job.id, clientId: job.clientId })),
   ));
 
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.
