@@ -192,6 +192,10 @@ const MESSAGES = {
   group_clients_only: 'In an agency a group holds clients; a job follows its client.',
   has_group_jobs: 'Take every job out of its group before making this workspace an agency.',
   group_target_taken: 'This client or job is already in a group.',
+  join_public_domain: 'This needs a company email address, not one from a public email provider.',
+  join_not_offered: 'You cannot ask to join this workspace.',
+  join_already_asked: 'Your request is already waiting for an answer.',
+  join_request_invalid: 'This request is no longer waiting for an answer.',
   choice_role: 'Only a recruiter is given a choice for one job.',
 } as const;
 

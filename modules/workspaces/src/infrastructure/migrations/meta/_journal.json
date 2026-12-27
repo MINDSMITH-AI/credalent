@@ -239,6 +239,13 @@
       "when": 1798397527103,
       "tag": "0033_team_import",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798398171241,
+      "tag": "0034_ask_to_join",
+      "breakpoints": true
     }
   ]
 }

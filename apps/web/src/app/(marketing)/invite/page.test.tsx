@@ -246,9 +246,9 @@ describe('/invite/welcome', () => {
     const aside = within(screen.getByRole('complementary'));
     expect(aside.getByRole('heading', { level: 2 }).textContent).toBe('As an interviewer you can');
     expect(aside.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Interview the candidates you are given',
-      'Fill in your scorecards',
-      'Add notes on the candidates you interview',
+      'Interview assigned candidates',
+      'Fill in the scorecards',
+      'Add notes on those candidates',
     ]);
     expect(aside.queryByText(/Create jobs|decisions|Add and remove/)).toBeNull();
   });

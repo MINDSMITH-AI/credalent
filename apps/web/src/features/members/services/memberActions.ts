@@ -1,6 +1,6 @@
 'use server';
 
-import { featureLock, featureState } from '@/server/features';
+import { featureState } from '@/server/features';
 import { assertJobOpen } from '@credalent/jobs';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
@@ -10,7 +10,6 @@ import {
   recruits,
   WorkspaceError,
   type Invitation,
-  type Role,
   type WorkspaceContext,
 } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
@@ -40,16 +39,10 @@ import {
 } from '../domain/members.ts';
 import { endConnections } from './endConnections.ts';
 import { teamEmails } from './loadAddPeople.ts';
+import { assertOwnJobs, placeLock } from './teamRules.ts';
 
 // Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
 const MEMBERS = '/app/settings';
-
-/** Only the workspace's own jobs may be named: the workspaces module does not know the jobs module's ids. */
-const assertOwnJobs = async (ctx: WorkspaceContext, jobIds: string[]) => {
-  const known = new Set((await getJobs().listJobs(ctx)).map((j) => j.id));
-  // A job that is not the workspace's is treated as no job chosen: the form only offers the workspace's own.
-  if (!jobIds.every((id) => known.has(id))) throw new WorkspaceError('jobs_required');
-};
 
 /** The jobs and clients an invitation names, as its email says them; null for the whole workspace. */
 async function invitationScope(ctx: WorkspaceContext, access: { jobIds: string[]; clientIds: string[] }) {
@@ -95,13 +88,6 @@ async function queueInvitationEmail(ctx: WorkspaceContext, invitation: Invitatio
     },
   );
 }
-
-/**
- * SAFETY: the members limit, claimed only for a role that uses a place (the owner, admins and recruiters, ADR-029 point
- * 12, AIV-P2-207): hiring owners and interviewers are free, so they are invited at the limit too.
- */
-const placeLock = async (ctx: WorkspaceContext, role: Role) =>
-  recruits(role) ? featureLock(ctx, 'core.members') : null;
 
 /** Thrown inside `changeRole`'s transaction to refuse a role change that needs a place at the limit; nothing is written. */
 class PlacesFull extends Error {

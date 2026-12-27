@@ -23,8 +23,7 @@ import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.ts
 /*
  * The team list, from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-208). Deviations:
  * - Someone paused (AIV-P2-212), whom the artboard does not draw, reads "Paused" where their last visit was.
- * - No "Groups" tab (AIV-P2-216) and no "Let colleagues join by themselves" card
- *   (AIV-P2-218).
+ * - No "Groups" tab (AIV-P2-216).
  * - No "Find a person" search: the list is 10 rows a page with its filters.
  * - Every row is one line (AGENTS.md 4): the email follows the name on the same line, and "Invited by you" follows an
  *   invited address, not a second line under it.
@@ -59,10 +58,11 @@ function PersonCell({ row }: { row: MemberRow }) {
   const name = row.name ?? row.email;
   const invited = row.invited;
   return (
-    <span className="flex items-center gap-3">
+    // On a phone the row is a card: the address goes under the name rather than past the card's edge.
+    <span className="flex items-center gap-3 max-sm:flex-wrap">
       <Avatar name={name} />
       <b className="text-text">{row.self ? t('you', { name }) : invited ? row.email : name}</b>
-      <span className="text-meta text-text-2">
+      <span className="text-meta text-text-2 max-sm:min-w-0 max-sm:wrap-anywhere">
         {invited
           ? invited.byYou
             ? t('invitedByYou')
@@ -208,7 +208,6 @@ export function MembersTable({ view, emails = true, link = null, state }: Member
         />
       )}
       <DataTable
-        fill
         caption={t('table.caption')}
         columns={columns}
         stackBelow={{

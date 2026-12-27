@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import RecruiterLayout from './layout.tsx';
 
 // AIV-P0-010, AIV-P2-058: a signed-in user with no workspace is told so; a platform operator goes to the console.
-const state = vi.hoisted(() => ({ operator: false }));
+const state = vi.hoisted(() => ({
+  operator: false,
+  offers: [] as { workspaceId: string; waiting: boolean; ask: string; waitingText: string }[],
+  asker: null as unknown,
+}));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT;${to}`);
@@ -12,10 +16,16 @@ vi.mock('next/navigation', () => ({
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => 'u1',
-  getIdentity: () => ({ getUser: async () => ({ email: 'huda@example.com', displayName: 'Huda' }) }),
+  getIdentity: () => ({ getUser: async () => ({ id: 'u1', email: 'huda@example.com', displayName: 'Huda' }) }),
 }));
 vi.mock('@/features/shell/services/request.ts', () => ({ currentMember: async () => null }));
 vi.mock('@/server/operator', () => ({ isPlatformOperator: async () => state.operator }));
+vi.mock('@/features/members/services/loadJoinOffers.ts', () => ({
+  loadJoinOffers: async (user: unknown) => {
+    state.asker = user;
+    return state.offers;
+  },
+}));
 vi.mock('@/server/jobs', () => ({ getCatalogue: () => ({ getPublishedCatalogue: async () => null }) }));
 vi.mock('@credalent/jobs', async (actual) => ({
   ...(await actual<typeof import('@credalent/jobs')>()),
@@ -29,12 +39,34 @@ describe('a signed-in user with no workspace', () => {
     state.operator = false;
     const page = (await RecruiterLayout({ children: null })) as ReactElement<{
       title: string;
-      children: ReactElement<{ children: string }>[];
+      children: (ReactElement<{ children: string }> | false)[];
     }>;
     expect(page.props.title).toBe('Create workspace');
-    expect(page.props.children[1]?.props.children).toBe(
+    const [offers, , joining] = page.props.children;
+    expect(joining && joining.props.children).toBe(
       'Joining a team instead? Ask your workspace admin to add you to their workspace.',
     );
+    // AIV-P2-218, "No hint to outsiders": with nothing offered the page says nothing about asking.
+    expect(offers).toBe(false);
+  });
+
+  // AIV-P2-218: whose offers are read is the session's user, from identity.
+  it('is offered what their own account may ask to join', async () => {
+    state.operator = false;
+    state.offers = [
+      {
+        workspaceId: 'w1',
+        waiting: false,
+        ask: 'Ask to join Meridian Talent',
+        waitingText: 'Your request to join Meridian Talent is waiting for an answer.',
+      },
+    ];
+    const page = (await RecruiterLayout({ children: null })) as ReactElement<{
+      children: ReactElement<{ offers: unknown }>[];
+    }>;
+    expect(page.props.children[0]?.props.offers).toBe(state.offers);
+    expect(state.asker).toMatchObject({ id: 'u1', email: 'huda@example.com' });
+    state.offers = [];
   });
 
   it('goes to the console when they are a platform operator', async () => {

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { loadJoin } from '@/features/members/services/loadJoin.ts';
 import { loadMembers, withLastActive } from '@/features/members/services/loadMembers.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { featureState } from '@/server/features';
@@ -20,16 +21,17 @@ export default async function TeamPage() {
   const result = await inActiveWorkspace(async (ctx) => {
     const data = await loadMembers(ctx);
     const seats = await featureState(ctx, 'core.members');
-    return { ...data, seats };
+    return { ...data, seats, join: await loadJoin(ctx) };
   });
   if (!result) notFound();
-  const { workspace, seats } = result.value;
+  const { workspace, seats, join } = result.value;
   return (
     <>
       <TeamHeader current="people" workspace={workspace} manages />
       <TeamClient
         rows={await withLastActive(result.value)}
         emails={outboundOn()}
+        join={join}
         places={
           typeof seats.used === 'number' && typeof seats.limit === 'number'
             ? { used: seats.used, limit: seats.limit }

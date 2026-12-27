@@ -336,6 +336,45 @@ describe('Limits are counted from stored rows and take nothing away', () => {
     await admin.execute(sql`delete from workspaces.invitation where workspace_id = ${ws.gulf}`);
   });
 
+  // AIV-P2-218: "Yes" to someone who asked to join claims a place as an invitation does.
+  // SAFETY: mutation check: removed the placeLock return from answerJoin -> this test failed (omar became a recruiter
+  // at 3 of 3)
+  it('at 3 of 3 places a person asking to join is not added as a recruiter, and their request still waits; as an interviewer they are', async () => {
+    const { answerJoin } = await load('features/members/services/joinRequests.ts');
+    as(ids.alex);
+    const requestId = uuidv7();
+    await admin.execute(sql`insert into workspaces.join_request (id, workspace_id, user_id, asked_at, expires_at)
+      values (${requestId}, ${ws.gulf}, ${ids.omar}, now(), now() + interval '30 days')`);
+    const before = await audited();
+    const yes = { answer: 'yes', requestId, clientIds: [] };
+    expect(await answerJoin({ ...yes, role: 'recruiter', jobIds: [] })).toEqual({
+      ok: false,
+      error: 'quota_reached',
+      feature: 'core.members',
+    });
+    const roleOf = async () =>
+      (
+        await admin.execute<{ role: string }>(
+          sql`select role from workspaces.member where workspace_id = ${ws.gulf} and user_id = ${ids.omar}`,
+        )
+      )[0]?.role;
+    expect(await roleOf()).toBeUndefined();
+    expect(await audited()).toBe(before);
+    // Another workspace's job is no job of this one: nothing is stored either.
+    expect(await answerJoin({ ...yes, role: 'interviewer', jobIds: [sampleJob] })).toEqual({
+      ok: false,
+      error: 'jobsRequired',
+    });
+    expect(await audited()).toBe(before);
+    expect(await answerJoin({ ...yes, role: 'interviewer', jobIds: [openJob] })).toEqual({ ok: true });
+    expect(await roleOf()).toBe('interviewer');
+    // As before for the tests after this one.
+    for (const table of ['job_grant', 'member', 'join_request'])
+      await admin.execute(
+        sql`delete from ${sql.identifier('workspaces')}.${sql.identifier(table)} where workspace_id = ${ws.gulf} and user_id = ${ids.omar}`,
+      );
+  });
+
   // SAFETY: mutation check: dropped the takesPlace callback from manageMember's changeRole call -> this test failed
   // (Lina became a recruiter at 3 of 3)
   it('at 3 of 3 places an interviewer is not made a recruiter: the role stays and nothing is audited', async () => {

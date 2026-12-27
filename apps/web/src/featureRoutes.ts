@@ -30,6 +30,8 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
         app('settings/members/(list)/page.tsx'),
         web('features/members/services/memberActions.ts'),
         web('features/members/services/loadAddPeople.ts'),
+        // Shared by the invitations and "Yes" to a person asking to join (AIV-P2-218).
+        web('features/members/services/teamRules.ts'),
         web('features/members/services/teamImport.ts'),
       ],
     },
