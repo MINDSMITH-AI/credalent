@@ -695,6 +695,28 @@ describe('Scenario: A model outage during a run (AIV-P1-424)', { timeout: 300_00
     await consume(sent);
     await drain();
   });
+
+  // SAFETY: mutation check: removed the finishedAt filter from touchRun -> this test failed
+  it('leaves a finished run on its own day', async () => {
+    // A check left queued by a run that stopped, whose mapping is now waiting out an outage.
+    const [check] = await admin.execute(sql`
+      update assessment.match_check set state = 'queued' where (workspace_id, job_id, candidate_id) in (
+        select c.workspace_id, c.job_id, c.candidate_id from assessment.match_check c
+          join assessment.match_run r on r.id = c.run_id where r.finished_at is not null limit 1)
+      returning workspace_id, job_id, candidate_id, run_id`);
+    const read = () => admin.execute(sql`select updated_at from assessment.match_run where id = ${check?.run_id}`);
+    const [run] = await read();
+    await withWorkspace(app, check?.workspace_id as string, (tx) =>
+      createMatchReads(() => new Date(NOW.getTime() + 86_400_000)).waitingForModel(
+        tx,
+        check?.workspace_id as string,
+        check?.job_id as string,
+        check?.candidate_id as string,
+      ),
+    );
+    const [after] = await read();
+    expect(after?.updated_at).toEqual(run?.updated_at);
+  });
 });
 
 describe('Scenario: other workspaces', () => {

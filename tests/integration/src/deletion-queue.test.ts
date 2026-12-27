@@ -173,7 +173,9 @@ describe('Feature: Deletion request queue', () => {
     expect(await mark('done')).toBe('erasing');
     expect((await queue.listDeletionRequests(northwind)).find((r) => r.personId === candidate)).toEqual(request);
     expect((await entries(request?.requestId ?? '')).platform).toEqual([]);
-    expect(await mark('in_progress')).toBe('marked');
+    // Nor in progress: a reason written now would outlive the erasure that already ran.
+    expect(await mark('in_progress')).toBe('erasing');
+    expect((await entries(request?.requestId ?? '')).platform).toEqual([]);
   });
 
   it('a request the erasure finished reads as done and can no longer be changed', async () => {

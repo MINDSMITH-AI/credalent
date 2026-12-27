@@ -456,7 +456,7 @@ export function createDeletionQueue(
         const [request] = await tx.select().from(deletionRequest).where(one).for('update');
         // Gone, or already erased: there is nothing left to say about it.
         if (!request || request.erasedAt) throw new Error('deletion request not open to change');
-        if (status === 'done' && request.approvedAt) return 'erasing';
+        if (request.approvedAt) return 'erasing';
         await tx.update(deletionRequest).set({ status, handledBy: operatorId, handledAt: now(), reason }).where(one);
         const action = 'candidate.deletion_request_marked';
         const before = { status: request.status };
