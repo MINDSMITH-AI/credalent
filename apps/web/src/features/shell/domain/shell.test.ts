@@ -15,8 +15,10 @@ const member = (role: Parameters<typeof shellMember>[0]['role']) =>
 // every page's browser bundle; this test keeps it in step with them.
 describe('shellMember', () => {
   it.each([
-    ['owner', ['member', 'recruiter']],
-    ['admin', ['member', 'recruiter']],
+    // AIV-P2-208: `admin` is the owner and admins, who see "Team" in the sidebar.
+    // SAFETY: mutation check: gave a recruiter the admin capability in shellMember -> this test failed
+    ['owner', ['member', 'recruiter', 'admin']],
+    ['admin', ['member', 'recruiter', 'admin']],
     ['recruiter', ['member', 'recruiter']],
     ['hiring_owner', ['member']],
     ['interviewer', ['member']],

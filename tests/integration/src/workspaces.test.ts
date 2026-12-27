@@ -93,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(30);
+    expect(await applied()).toBe(31);
     dbMigrate();
-    expect(await applied()).toBe(30);
+    expect(await applied()).toBe(31);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -1714,6 +1714,11 @@ describe('AIV-P1-003: invitations to the workspace and to its jobs', () => {
           async () => {},
         ),
       );
+      // "Send again" (AIV-P2-208): emailed again, the channel says so.
+      const again = await asOmar((ctx) =>
+        workspaces.reissueInvitationLink(ctx, invitation.id, undefined, async () => {}),
+      );
+      expect(again.invitation.channel).toBe('email');
       const { invitation: reissued } = await asOmar((ctx) => workspaces.reissueInvitationLink(ctx, invitation.id));
       expect(reissued.channel).toBe('link');
       expect(await audit.listFor(gulf, { type: 'invitation', id: invitation.id })).toContainEqual(

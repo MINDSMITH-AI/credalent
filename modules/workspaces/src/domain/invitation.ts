@@ -20,12 +20,18 @@ export type Invitation = {
   jobIds: string[];
   clientIds: string[];
   channel: InvitationChannel;
+  /** The inviter's own words to the invitee (AIV-P2-209), plain text; null when none. Never in a log or an audit value. */
+  words: string | null;
   invitedBy: string;
   expiresAt: Date;
   acceptedAt: Date | null;
   revokedAt: Date | null;
   createdAt: Date;
 };
+
+/** The most people one "Add people" send invites, and the longest "few words" (AIV-P2-209). */
+export const INVITATIONS_MAX = 20;
+export const INVITATION_WORDS_MAX = 500;
 
 export type InvitationState = 'open' | 'expired' | 'revoked' | 'accepted';
 

@@ -42,11 +42,14 @@ const MEMBER_ROLE_KEYS = new Set([
   // The member's icon button and dialog for changing their role (AIV-P1-381).
   'members.actions.changeRoleFor',
   'members.roleDialog.title',
-  'members.invite.role',
   // Settings > Members and roles and its "What each role can do" (AIV-P1-108).
   'settings.nav.members',
   'members.section.title',
-  'members.roleGuide.title',
+  // The team pages (AIV-P2-208, R-Team and R-Roles artboards): the Roles tab, page and the link to it.
+  'members.team.rolesTab',
+  'members.rolesPage.title',
+  'members.rolesPage.link',
+  'members.rolesPage.cardsLabel',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).

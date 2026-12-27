@@ -216,8 +216,17 @@ export const invitation = workspaces
       acceptedAt: timestamp('accepted_at', { withTimezone: true }),
       revokedAt: timestamp('revoked_at', { withTimezone: true }),
       createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+      // "A few words, if you like" from the inviter (AIV-P2-209), shown in the email and on the join page; null when none.
+      words: text(),
+      // The key of the "Add people" send that made it (AIV-P2-209): a second send with the key makes nothing.
+      requestKey: uuid('request_key'),
     },
     (t) => [
+      // Must match INVITATION_WORDS_MAX.
+      check('invitation_words_check', sql`char_length(${t.words}) <= 500`),
+      uniqueIndex('invitation_request_key')
+        .on(t.workspaceId, t.requestKey, t.email)
+        .where(sql`${t.requestKey} is not null`),
       // Must list exactly INVITATION_CHANNELS.
       check('invitation_channel_check', sql`${t.channel} in ('email', 'link')`),
       // Must list exactly ASSIGNABLE_ROLES: nobody is invited as the owner (ADR-029 point 10).

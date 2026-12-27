@@ -11,6 +11,8 @@ const fake = vi.hoisted(() => ({
   allowed: true,
   google: false,
   user: null as { email: string; displayName: string | null } | null,
+  // The person who sent the invitation (AIV-P2-209), read by `invitedBy`.
+  inviter: null as { email: string; displayName: string | null } | null,
   found: null as unknown,
   find: vi.fn(),
   membership: null as unknown,
@@ -38,7 +40,7 @@ vi.mock('@/features/members/hooks/useAcceptController.ts', () => ({
 vi.mock('@/features/shell/services/request.ts', () => ({ mayOpen: async () => fake.notifications }));
 vi.mock('@/server/auth', () => ({
   getSessionUserId: async () => (fake.user ? 'u-hana' : null),
-  getIdentity: () => ({ getUser: async () => fake.user }),
+  getIdentity: () => ({ getUser: async (id: string) => (id === 'u-ayesha' ? fake.inviter : fake.user) }),
   googleConfigured: () => fake.google,
 }));
 // Open jobs with an approved guide: the ones the jobs page opens on.
@@ -59,12 +61,27 @@ const TOKEN = 'w.secret-token';
 const invitation = (state: string, changes: Record<string, unknown> = {}) => ({
   state,
   workspaceName: 'Meridian Talent',
-  invitation: { email: 'hana@example.com', role: 'recruiter', name: null, ...changes },
+  invitation: {
+    email: 'hana@example.com',
+    role: 'recruiter',
+    name: null,
+    words: null,
+    invitedBy: 'u-ayesha',
+    ...changes,
+  },
 });
 const open = () => InvitePage({ searchParams: Promise.resolve({ token: TOKEN }) } as never);
 
 beforeEach(() => {
-  Object.assign(fake, { allowed: true, google: false, user: null, membership: null, jobs: 4, notifications: true });
+  Object.assign(fake, {
+    allowed: true,
+    google: false,
+    user: null,
+    inviter: null,
+    membership: null,
+    jobs: 4,
+    notifications: true,
+  });
   fake.find.mockReset().mockImplementation(async () => fake.found);
 });
 afterEach(cleanup);
@@ -105,6 +122,48 @@ describe('/invite', () => {
     // The invited address is not on the page (AGENTS.md 1.2), and no name is asked before sign-in.
     expect(document.body.innerHTML).not.toContain('hana@');
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
+  // AIV-P2-209: who invited, and their words, on steps one and two.
+  it('says who invited and shows their words as plain text, before and after sign-in', async () => {
+    const words = 'Welcome! Start with the QA job: https://example.com <b>now</b>';
+    fake.found = invitation('open', { words });
+    fake.inviter = { email: 'ayesha@example.com', displayName: 'Ayesha Perera' };
+    for (const user of [null, { email: 'hana@example.com', displayName: 'Hana Nasser' }]) {
+      fake.user = user;
+      render(await open());
+      expect(screen.getByText('Ayesha Perera invited you to Meridian Talent as Recruiter.')).toBeTruthy();
+      const quote = screen.getByText(`“${words}”`);
+      expect(quote.tagName).toBe('BLOCKQUOTE');
+      // Her own text only: no link and no markup is made from it.
+      expect(within(quote).queryByRole('link')).toBeNull();
+      expect(quote.querySelector('b')).toBeNull();
+      expect(screen.getByText('Ayesha Perera', { selector: 'figcaption' })).toBeTruthy();
+      expect(document.body.innerHTML).not.toContain('ayesha@');
+      cleanup();
+    }
+  });
+
+  it('an inviter with no name is not named by their email, and no words means no quote', async () => {
+    fake.found = invitation('open', { words: 'Welcome!' });
+    fake.inviter = { email: 'ayesha@example.com', displayName: null };
+    render(await open());
+    expect(screen.getByText('Meridian Talent invited you to Credalent as Recruiter.')).toBeTruthy();
+    expect(screen.getByText('Meridian Talent', { selector: 'figcaption' })).toBeTruthy();
+    expect(document.body.innerHTML).not.toContain('ayesha@');
+    cleanup();
+
+    fake.found = invitation('open');
+    render(await open());
+    expect(document.querySelector('blockquote')).toBeNull();
+  });
+
+  it('a wrong account is told to sign out and is not shown the words', async () => {
+    fake.found = invitation('open', { words: 'Welcome!' });
+    fake.inviter = { email: 'ayesha@example.com', displayName: 'Ayesha Perera' };
+    fake.user = { email: 'omar@example.com', displayName: 'Omar Agency' };
+    render(await open());
+    expect(document.querySelector('blockquote')).toBeNull();
   });
 
   it('Google is offered where it is configured', async () => {

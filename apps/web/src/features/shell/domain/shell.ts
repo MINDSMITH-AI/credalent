@@ -47,6 +47,8 @@ export function shellMember({
   // `@credalent/workspaces` brings the whole module with it (about 32 kB on the candidate site).
   const recruiting = role !== 'hiring_owner' && role !== 'interviewer';
   const capabilities: Capability[] = recruiting ? ['member', 'recruiter'] : ['member'];
+  // The owner and admins (the module's `isAdmin`, written here for the same reason): "Team" is in their sidebar.
+  if (role === 'owner' || role === 'admin') capabilities.push('admin');
   return {
     name,
     initials: personInitials(name),

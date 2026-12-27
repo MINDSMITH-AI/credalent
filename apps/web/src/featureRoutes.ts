@@ -21,7 +21,18 @@ const settings = app('settings/(form)/page.tsx');
 const intake = { waitsFor: 'AIV-P2-177 (#1834)' };
 
 export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
-  'core.members': [{ route: '/settings/people', at: [settings, web('features/members/services/memberActions.ts')] }],
+  // The team list shows the places used (AIV-P2-208) and Add people the places its form shows (AIV-P2-209); the
+  // actions refuse a paying role at the limit.
+  'core.members': [
+    {
+      route: '/settings/people',
+      at: [
+        app('settings/members/(list)/page.tsx'),
+        web('features/members/services/memberActions.ts'),
+        web('features/members/services/loadAddPeople.ts'),
+      ],
+    },
+  ],
   'core.jobs': [
     {
       route: '/jobs',

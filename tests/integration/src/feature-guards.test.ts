@@ -83,12 +83,17 @@ const as = (userId: string) => {
 const rows = async (query: ReturnType<typeof sql>) => (await admin.execute<{ n: number }>(query))[0]?.n;
 const audited = () => rows(sql`select count(*)::int as n from audit.entry`);
 
+/** "Add people" with one address (AIV-P2-209), each call a send of its own: a new request key. */
 const invite = async (email: string, role = 'recruiter', jobId?: string) => {
-  const { inviteMember } = await load('features/members/services/memberActions.ts');
-  const form = new FormData();
-  for (const [key, value] of Object.entries({ email, role, name: '', title: '' })) form.set(key, value);
-  if (jobId) form.append('jobIds', jobId);
-  return inviteMember({ error: null, invited: null, values: { email: '', name: '', title: '' } }, form);
+  const { addPeople } = await load('features/members/services/memberActions.ts');
+  return addPeople({
+    emails: [email],
+    role,
+    jobIds: jobId ? [jobId] : [],
+    clientIds: [],
+    words: '',
+    requestKey: uuidv7(),
+  }) as Promise<{ ok: boolean; error?: string }>;
 };
 
 const stage = async (id: string) =>
@@ -291,13 +296,14 @@ describe('A call without the feature answers with the reason and the key, and wr
 });
 
 describe('Limits are counted from stored rows and take nothing away', () => {
-  // SAFETY: mutation check: removed the featureLock call from inviteMember -> this test failed (an invitation was stored)
+  // SAFETY: mutation check: made assertRoomFor return before it asks the places (addPeople, AIV-P2-209) -> this test
+  // failed (an invitation was stored)
   it('at 3 of 3 places no recruiter is invited and the members keep access', async () => {
     as(ids.alex);
-    expect(await invite('priya.invited@example.com')).toMatchObject({
+    expect(await invite('priya.invited@example.com')).toEqual({
+      ok: false,
       error: 'quota_reached',
       feature: 'core.members',
-      invited: null,
     });
     expect(await rows(sql`select count(*)::int as n from workspaces.invitation where workspace_id = ${ws.gulf}`)).toBe(
       0,
@@ -308,24 +314,25 @@ describe('Limits are counted from stored rows and take nothing away', () => {
       ),
     ).toBe(4);
     as(ids.sana);
-    expect(await invite('omar.invited@example.com')).toMatchObject({ error: null });
+    expect(await invite('omar.invited@example.com')).toMatchObject({ ok: true });
   });
 
   // AIV-P2-207 (ADR-029 point 12): hiring owners and interviewers are free, so they join at the limit; a role change
   // that needs a place is refused there. The free invitations are revoked after, so later tests count as before.
-  // SAFETY: mutation check: made placeLock ask the limit for every role -> this test failed (the interviewer was refused)
+  // SAFETY: mutation check: removed `if (!recruits(role)) return;` from assertRoomFor, so every role asks the limit ->
+  // this test failed (the interviewer was refused)
   it('at 3 of 3 places an interviewer and a hiring owner are still invited', async () => {
     as(ids.alex);
     for (const [email, role] of [
       ['lina.guest@example.com', 'interviewer'],
       ['huda.owner@example.com', 'hiring_owner'],
     ] as const)
-      expect(await invite(email, role, openJob)).toMatchObject({ error: null, invited: { email } });
+      expect(await invite(email, role, openJob)).toMatchObject({ ok: true, people: [{ email }] });
     expect(
       await admin.execute(sql`select role from workspaces.invitation where workspace_id = ${ws.gulf} order by role`),
     ).toEqual([{ role: 'hiring_owner' }, { role: 'interviewer' }]);
     // Free people do not move the count: a recruiter is still refused at 3 of 3.
-    expect(await invite('priya.invited@example.com')).toMatchObject({ error: 'quota_reached', invited: null });
+    expect(await invite('priya.invited@example.com')).toMatchObject({ ok: false, error: 'quota_reached' });
     await admin.execute(sql`delete from workspaces.invitation where workspace_id = ${ws.gulf}`);
   });
 
@@ -392,12 +399,13 @@ const waiting = () =>
     where datname = current_database() and usename = 'aivera_app' and wait_event_type = 'Lock'`);
 
 describe('two invitations at the last seat, and a new link for an expired one (AIV-P5-070)', () => {
-  // SAFETY: mutation check: removed claimLimit from featureState -> this test failed (both invitations were made)
+  // SAFETY: mutation check: dropped `{ claim: true }` from assertRoomFor's featureState call (addPeople) -> this test
+  // failed (both invitations were made)
   it('exactly one of two invitations sent at once is made', async () => {
     as(ids.omar);
     // Inserts are held until both calls are waiting on the database, so neither can finish before the other counts.
     const gate = createDb(container.getConnectionUri(), { max: 1 });
-    let sent: Promise<{ error: string | null }[]> | undefined;
+    let sent: Promise<{ ok: boolean; error?: string }[]> | undefined;
     try {
       await gate.transaction(async (tx) => {
         await tx.execute(sql`lock table workspaces.invitation in exclusive mode`);
@@ -407,7 +415,7 @@ describe('two invitations at the last seat, and a new link for an expired one (A
     } finally {
       await gate.$client.end();
     }
-    expect((await sent)?.map((a) => a.error).toSorted()).toEqual([null, 'quota_reached'].toSorted());
+    expect((await sent)?.map((a) => (a.ok ? 'made' : a.error)).toSorted()).toEqual(['made', 'quota_reached']);
     expect(await invitations()).toBe(1);
   });
 
@@ -421,7 +429,7 @@ describe('two invitations at the last seat, and a new link for an expired one (A
     const [expired] = await admin.execute<{ id: string; token_hash: string }>(
       sql`select id, token_hash from workspaces.invitation where workspace_id = ${ws.race}`,
     );
-    expect(await invite('maya.invited@example.com')).toMatchObject({ error: null });
+    expect(await invite('maya.invited@example.com')).toMatchObject({ ok: true });
     const before = await audited();
     const form = new FormData();
     form.set('intent', 'reissue');

@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { activeScreen, canOpen, navigation } from './navigation.ts';
+import { activeScreen, canOpen, inMenu, navigation } from './navigation.ts';
 import { parseTheme } from './shell.ts';
 
 const appDir = new URL('../../../app/', import.meta.url).pathname;
@@ -116,6 +116,8 @@ describe('navigation map (ADR-002 item 4)', () => {
     expect(activeScreen('/app/jobs/123/pack')).toBe('jobs');
     expect(activeScreen('/app/candidates/abc')).toBe('candidates');
     expect(activeScreen('/app/jobsboard')).toBe('desk');
+    expect(activeScreen('/app/settings')).toBe('settings');
+    expect(activeScreen('/app/settings/members/roles')).toBe('team');
     expect(activeScreen('/')).toBeUndefined();
   });
 
@@ -129,7 +131,14 @@ describe('navigation map (ADR-002 item 4)', () => {
     const opened = navigation
       .filter((entry) => canOpen(entry, ['member'], new Set(['inbox', 'candidates'])))
       .map((e) => e.id);
-    expect(opened).toEqual(['desk', 'jobs', 'interviews', 'help', 'account', 'notifications']);
+    // AIV-P2-208: the team pages open for every member, so each page's loader answers the 403 (never a 404); the
+    // sidebar lists "Team" only for the owner and admins.
+    expect(opened).toEqual(['desk', 'jobs', 'interviews', 'team', 'help', 'account', 'notifications']);
+    const team = navigation.find((entry) => entry.id === 'team');
+    // SAFETY: mutation check: inMenu answered true for every member -> this test failed
+    expect(team && inMenu(team, ['member', 'recruiter'])).toBe(false);
+    expect(team && inMenu(team, ['member', 'recruiter', 'admin'])).toBe(true);
+    expect(navigation.filter((entry) => !inMenu(entry, ['member'])).map((e) => e.id)).toEqual(['team']);
     expect(canOpen(flagged, ['member', 'recruiter'], new Set())).toBe(false);
     expect(canOpen(flagged, ['member', 'recruiter'], new Set(['beta']))).toBe(true);
   });
@@ -148,6 +157,7 @@ describe('unbuilt sections (AIV-P1-095)', () => {
       'candidates',
       'packs',
       'value',
+      'team',
       'help',
       'settings',
       'account',
