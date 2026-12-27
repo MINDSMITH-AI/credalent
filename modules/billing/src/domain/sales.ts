@@ -3,7 +3,8 @@
 import type { Feature } from './feature.ts';
 import type { Plan } from './plan.ts';
 import { addOnsHeld, appliedChanges, termsOn, type Change, type Terms } from './subscriptionChange.ts';
-import { invoiceFor, type SubscriptionPeriod } from './workspaceSubscription.ts';
+import { PLUS_PRICE } from './subscription.ts';
+import { invoiceFor, vatOn, type SubscriptionPeriod } from './workspaceSubscription.ts';
 import type { VatTreatment } from './vat.ts';
 
 /** Why a Plus member left, in the artboard's words. */
@@ -28,6 +29,17 @@ export type PlusSales = {
   leaveReason: LeaveReason | null;
   example: boolean;
 };
+
+/**
+ * The Gulf calendar day of `at`: UTC+4 all year, so a fixed offset is exact. `@credalent/ops` has the same; it is not
+ * imported, because ops may read billing and the two would then depend on each other.
+ */
+export const gulfDay = (at: Date): string => new Date(at.getTime() + 4 * 3_600_000).toISOString().slice(0, 10);
+
+/** Plus a month without the VAT it includes, at the UAE rate in force on `day`. Throws `SubscriptionError('vat_missing')`. */
+export const plusNetMinor = (rules: readonly VatTreatment[], day: string): number =>
+  // `vatOn` answers a standard rate only, never null.
+  Math.round((PLUS_PRICE.amountMinor * 10_000) / (10_000 + (vatOn(rules, day).rateBp as number)));
 
 /** Every price a subscription has had. A yearly price counts a twelfth a month. */
 export function salesSteps(

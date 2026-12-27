@@ -1,4 +1,5 @@
 import type { NewPlatformEntry } from '@credalent/audit';
+import { gulfDay, plusNetMinor } from '../domain/sales.ts';
 import {
   entitlementsAt,
   planFromStripe,
@@ -6,6 +7,7 @@ import {
   type Subscription,
   type SubscriptionStatus,
 } from '../domain/subscription.ts';
+import type { VatTreatment } from '../domain/vat.ts';
 import type { SubscriptionStore } from './entitlements.ts';
 
 // Paying for Plus (AIV-P4-004, AIV-P4-005). Opening a payment page grants nothing: only a verified Stripe event does,
@@ -65,6 +67,11 @@ export type PlusPaymentStore = SubscriptionStore & {
     },
     at: Date,
   ): Promise<void>;
+  vatRules(): Promise<VatTreatment[]>;
+  /** Counts who pays on the business dashboard (ADR-031). Once for each id: adding it again changes nothing. */
+  addMember(member: { id: string; startedOn: string; netMinor: number }): Promise<void>;
+  /** `endedOn`: the first day they no longer pay, never the day they joined; null while they pay. No row, no change. */
+  setMemberEnd(id: string, endedOn: string | null): Promise<void>;
   /** `cause`: the Stripe event's id, or an id of its own for the candidate's press. Published once for each. */
   publishChanged(candidateAccountId: string, cause: string, at: Date): Promise<void>;
   /** Queues "update your card" in this transaction. */
@@ -272,6 +279,7 @@ async function saveChange(
   )
     return;
   await store.savePaid(candidateAccountId, { stripe, ...next }, at);
+  await countMember(store, row, { ...next, stripeSubscriptionId: stripe.id }, at);
   // Once per month that failed, whichever of Stripe's events says so first: a retry of the same invoice changes nothing.
   if (next.status === 'past_due') await store.paymentFailed(candidateAccountId);
   await store.publishChanged(candidateAccountId, cause, at);
@@ -283,6 +291,27 @@ async function saveChange(
     before: { status: row.status },
     after: { status: next.status, subscriptionEndsOn: next.currentPeriodEnd.toISOString().slice(0, 10) },
   });
+}
+
+/** The business dashboard's row of who pays (AIV-P2-228), with the change it follows. */
+async function countMember(
+  store: PlusPaymentStore,
+  { plusMemberId: id, status: before, stripeSubscriptionId: held }: Subscription,
+  next: { status: SubscriptionStatus; currentPeriodEnd: Date; stripeSubscriptionId: string },
+  at: Date,
+): Promise<void> {
+  if (!id) return;
+  const paying = next.status === 'active' || next.status === 'cancel_at_period_end';
+  // The first payment alone needs the price: a cancellation or renewal must not wait on the VAT rule.
+  if (paying && held !== next.stripeSubscriptionId) {
+    const startedOn = gulfDay(at);
+    // shortcut: with no UAE VAT rule in force the first payment's event fails and grants nothing until Stripe's retry finds
+    // one, rather than count a wrong price or nobody; grant Plus and count later once an operator can retire the rule.
+    await store.addMember({ id, startedOn, netMinor: plusNetMinor(await store.vatRules(), startedOn) });
+  }
+  // A second unpaid month, or Stripe giving up, does not move the day they stopped paying.
+  if (paying || before !== 'past_due')
+    await store.setMemberEnd(id, next.status === 'active' ? null : gulfDay(next.currentPeriodEnd));
 }
 
 /**

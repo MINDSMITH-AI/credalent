@@ -28,7 +28,7 @@ The owner opens one place in the operator console and sees how the business is d
 ## Not available until other work lands
 
 - Late invoices and money to come in: #1373 to #1378. Card fees are typed as a cost until #167 and #168.
-- Paid Plus members in real use: Stripe (#167, #168) writes `billing.plus_member`; until then only example rows do.
+- Paid Plus members in real use: Stripe's webhook writes `billing.plus_member` (AIV-P2-228); until payments are turned on only example rows exist.
 - "Would you tell a friend?": there is no survey. AI cost for each candidate: only tokens are stored.
 - Sending the report by email: it carries sales figures outside the console, so it is its own decision. The page prints to PDF.
 
