@@ -223,8 +223,18 @@ export const invitation = workspaces
       words: text(),
       // The key of the "Add people" send that made it (AIV-P2-209): a second send with the key makes nothing.
       requestKey: uuid('request_key'),
+      // The group the invitee joins as they accept (AIV-P2-216).
+      groupId: uuid('group_id'),
     },
     (t) => [
+      // Deleting a group revokes its open invitations first (`endGroupInvitations`). The migration names the one column
+      // to empty, ON DELETE SET NULL (group_id), which Drizzle cannot write: `workspace_id` is never null.
+      foreignKey({
+        name: 'invitation_group_fk',
+        columns: [t.workspaceId, t.groupId],
+        foreignColumns: [workGroup.workspaceId, workGroup.id],
+      }).onDelete('set null'),
+      index('invitation_group_idx').on(t.workspaceId, t.groupId),
       // Must match INVITATION_WORDS_MAX.
       check('invitation_words_check', sql`char_length(${t.words}) <= 500`),
       uniqueIndex('invitation_request_key')

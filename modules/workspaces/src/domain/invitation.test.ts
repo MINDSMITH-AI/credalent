@@ -17,6 +17,7 @@ const invitation = (changes: Partial<Invitation> = {}): Invitation => ({
   title: null,
   jobIds: [],
   clientIds: ['client-dune'],
+  groupId: null,
   channel: 'email',
   words: null,
   invitedBy: 'u1',

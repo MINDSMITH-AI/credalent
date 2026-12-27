@@ -354,17 +354,17 @@ describe('Feature: Keep groups of people, clients and jobs (AIV-P2-214)', () => 
       ['a recruiter', LAYLA],
       ['an interviewer', LINA],
       ['a hiring owner', HUDA],
-    ])('%s cannot create, change, read or delete a group', async (_who, userId) => {
+    ])('%s cannot create, change or delete a group', async (_who, userId) => {
       const tries: ((ctx: WorkspaceContext) => Promise<unknown>)[] = [
         (ctx: WorkspaceContext) => workspaces.createGroup(ctx, { name: 'Mine', leaderUserId: userId }),
         (ctx: WorkspaceContext) => workspaces.renameGroup(ctx, desk, 'Taken over'),
         (ctx: WorkspaceContext) => workspaces.setGroupLeader(ctx, desk, OMAR),
-        (ctx: WorkspaceContext) => workspaces.addGroupMember(ctx, desk, userId),
+        // Huda: a group's leader, whom Layla is here, adds recruiters and interviewers only (AIV-P2-216).
+        (ctx: WorkspaceContext) => workspaces.addGroupMember(ctx, desk, HUDA),
         (ctx: WorkspaceContext) => workspaces.removeGroupMember(ctx, desk, OMAR),
         (ctx: WorkspaceContext) => workspaces.addGroupTarget(ctx, desk, { clientId: dune }),
         (ctx: WorkspaceContext) => workspaces.removeGroupTarget(ctx, desk, { clientId: falcon }),
         (ctx: WorkspaceContext) => workspaces.deleteGroup(ctx, desk),
-        (ctx: WorkspaceContext) => workspaces.listGroups(ctx),
         (ctx: WorkspaceContext) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: d1, choice: 'work' }),
         (ctx: WorkspaceContext) => workspaces.listJobChoices(ctx, LAYLA),
       ];
@@ -814,5 +814,206 @@ describe("Feature: A recruiter in a group reaches only that group's jobs (AIV-P2
     await as(OMAR, demo, (ctx) => workspaces.purgeSyntheticWorkspace(ctx));
     for (const table of ['work_group', 'work_group_member', 'work_group_job', 'recruiter_job', 'member'])
       expect(await count(table, demo), table).toBe(0);
+  });
+});
+
+const link = (made: { token: string | null }[]) => made[0]?.token ?? '';
+const full = () => Promise.reject(new WorkspaceError('forbidden'));
+
+describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () => {
+  /** An agency: Omar its admin, Layla leading "Banking" (Falcon Pay), Rana leading "Logistics" (Dune Logistics). */
+  let agency: string;
+  let bank: string;
+  let desert: string;
+  let bankJob: string;
+  let desertJob: string;
+  let banking: string;
+  let logistics: string;
+
+  type Send = Partial<Parameters<WorkspacesContract['inviteMembers']>[1]>;
+  const send = (userId: string, email: string, input: Send = {}, fresh?: () => Promise<void>) =>
+    as(userId, agency, (ctx) =>
+      workspaces.inviteMembers(
+        ctx,
+        {
+          emails: [email],
+          role: 'recruiter',
+          title: null,
+          jobIds: [],
+          clientIds: [],
+          groupId: banking,
+          requestKey: crypto.randomUUID(),
+          ...input,
+        },
+        undefined,
+        fresh,
+      ),
+    );
+  const group = async (id: string) =>
+    (await as(OMAR, agency, (ctx) => workspaces.listGroups(ctx))).find((g) => g.id === id);
+
+  beforeAll(async () => {
+    agency = await created('Leaders and groups');
+    for (const [userId, role] of [
+      [LAYLA, 'recruiter'],
+      [RANA, 'recruiter'],
+      [YARA, 'recruiter'],
+      [HUDA, 'hiring_owner'],
+      [LINA, 'interviewer'],
+    ] as const)
+      await addMember(agency, userId, role);
+    await as(OMAR, agency, (ctx) => workspaces.setWorkspaceType(ctx, 'agency'));
+    bank = (await as(OMAR, agency, (ctx) => workspaces.addClient(ctx, 'Falcon Pay'))).id;
+    desert = (await as(OMAR, agency, (ctx) => workspaces.addClient(ctx, 'Dune Logistics'))).id;
+    bankJob = await newJob(agency, OMAR, 'Bank engineer', bank);
+    desertJob = await newJob(agency, OMAR, 'Desert dispatcher', desert);
+    const make = (name: string, leaderUserId: string, clientId: string) =>
+      as(OMAR, agency, (ctx) => workspaces.createGroup(ctx, { name, leaderUserId, clientIds: [clientId] }));
+    banking = (await make('Banking', LAYLA, bank)).id;
+    logistics = (await make('Logistics', RANA, desert)).id;
+  });
+
+  it('Scenario: The leader adds to their group. Who accepts joins it and sees its work only', async () => {
+    const made = await send(LAYLA, 'ayesha@example.com');
+    expect(made[0]?.invitation).toMatchObject({ role: 'recruiter', groupId: banking, invitedBy: LAYLA });
+    let seen: string[] = [];
+    await workspaces.acceptInvitation(
+      { userId: AYESHA, email: 'ayesha@example.com' },
+      link(made),
+      async (ctx) => void (seen = (await jobs.listJobs(ctx)).map((j) => j.title)),
+    );
+    expect(seen).toEqual(['Bank engineer']);
+    expect(await titles(AYESHA, agency)).toEqual(['Bank engineer']);
+    expect((await group(banking))?.memberUserIds.toSorted()).toEqual(both([LAYLA, AYESHA]));
+    expect((await audited(agency, 'group.member_added')).at(-1)).toEqual({
+      action: 'group.member_added',
+      actor: LAYLA,
+      subject: banking,
+      after: { userId: AYESHA },
+    });
+  });
+
+  it('a leader reads the group they lead and no other; one who leads nothing is refused', async () => {
+    expect((await as(LAYLA, agency, (ctx) => workspaces.listGroups(ctx))).map((g) => g.name)).toEqual(['Banking']);
+    for (const userId of [YARA, AYESHA, HUDA, LINA]) {
+      expect(await refusal(as(userId, agency, (ctx) => workspaces.listGroups(ctx)))).toBe('403');
+      expect(await as(userId, agency, (ctx) => workspaces.ledGroups(ctx))).toEqual([]);
+    }
+  });
+
+  describe('Scenario Outline: The leader is refused on the server', () => {
+    const tries: [string, () => Promise<unknown>][] = [
+      // SAFETY: mutation check: dropped the LEADER_ADDS check from assertMayInvite -> the first two failed
+      ['invite an admin', () => send(LAYLA, 'x@example.com', { role: 'admin' })],
+      ['invite a hiring owner', () => send(LAYLA, 'x@example.com', { role: 'hiring_owner', clientIds: [bank] })],
+      ['invite an owner', () => send(LAYLA, 'x@example.com', { role: 'owner' })],
+      // SAFETY: mutation check: assertLeads without the leader comparison -> these two failed
+      ['invite into another group', () => send(LAYLA, 'x@example.com', { groupId: logistics })],
+      [
+        'add someone to another group',
+        () => as(LAYLA, agency, (ctx) => workspaces.addGroupMember(ctx, logistics, YARA)),
+      ],
+      ['invite into no group', () => send(LAYLA, 'x@example.com', { groupId: null })],
+      ['invite into a group that is not there', () => send(LAYLA, 'x@example.com', { groupId: crypto.randomUUID() })],
+      // SAFETY: mutation check: `inGroup` true for every job -> the next one failed
+      [
+        'give an interviewer a job outside the group',
+        () => send(LAYLA, 'x@example.com', { role: 'interviewer', jobIds: [bankJob, desertJob] }),
+      ],
+      [
+        "give an interviewer another group's client",
+        () => send(LAYLA, 'x@example.com', { role: 'interviewer', clientIds: [desert] }),
+      ],
+      // SAFETY: mutation check: dropped the LEADER_ADDS check from addGroupMember -> the next two failed
+      ['add a hiring owner', () => as(LAYLA, agency, (ctx) => workspaces.addGroupMember(ctx, banking, HUDA))],
+      ['add an admin', () => as(LAYLA, agency, (ctx) => workspaces.addGroupMember(ctx, banking, OMAR))],
+      ['remove a person', () => as(LAYLA, agency, (ctx) => workspaces.removeGroupMember(ctx, banking, AYESHA))],
+      ['remove them from the workspace', () => as(LAYLA, agency, (ctx) => workspaces.removeMember(ctx, AYESHA))],
+      [
+        'change the clients',
+        () => as(LAYLA, agency, (ctx) => workspaces.addGroupTarget(ctx, banking, { clientId: desert })),
+      ],
+      ['change the leader', () => as(LAYLA, agency, (ctx) => workspaces.setGroupLeader(ctx, banking, AYESHA))],
+      ['rename the group', () => as(LAYLA, agency, (ctx) => workspaces.renameGroup(ctx, banking, 'Mine'))],
+      ['delete the group', () => as(LAYLA, agency, (ctx) => workspaces.deleteGroup(ctx, banking))],
+      ['invite as someone who leads nothing', () => send(YARA, 'x@example.com')],
+    ];
+    it.each(tries)('%s', async (_what, attempt) => {
+      const before = [await group(banking), await group(logistics), await count('invitation', agency)];
+      expect(await refusal(attempt())).toBe('403');
+      expect([await group(banking), await group(logistics), await count('invitation', agency)]).toEqual(before);
+    });
+  });
+
+  it("an interviewer is invited to the group's own job, and a recruiter already here is added", async () => {
+    const [made] = await send(LAYLA, 'reem@example.com', { role: 'interviewer', jobIds: [bankJob] });
+    expect(made?.invitation).toMatchObject({ role: 'interviewer', jobIds: [bankJob], groupId: banking });
+    expect((await titles(YARA, agency)).length).toBe(2);
+    await as(LAYLA, agency, (ctx) => workspaces.addGroupMember(ctx, banking, YARA));
+    expect(await titles(YARA, agency)).toEqual(['Bank engineer']);
+    await as(OMAR, agency, (ctx) => workspaces.removeGroupMember(ctx, banking, YARA));
+  });
+
+  it('the places limit refuses the whole send, and nothing is stored', async () => {
+    const before = await count('invitation', agency);
+    expect(await refusal(send(LAYLA, 'late@example.com', {}, full))).toBe('forbidden');
+    expect(await count('invitation', agency)).toBe(before);
+  });
+
+  it('a second send with the key of a colleague answers nothing of theirs', async () => {
+    const requestKey = crypto.randomUUID();
+    await send(OMAR, 'nadia@example.com', { requestKey });
+    expect(await refusal(send(LAYLA, 'nadia@example.com', { requestKey }))).toBe('403');
+    // Their own is answered again, with no link.
+    const mine = crypto.randomUUID();
+    await send(LAYLA, 'nour@example.com', { requestKey: mine });
+    expect((await send(LAYLA, 'nour@example.com', { requestKey: mine }))[0]?.token).toBeNull();
+  });
+
+  // SAFETY: mutation check: removed the second assertMayInvite after lockMembers -> this test failed (invited)
+  it('a leader replaced while they send is refused: the right is asked again under the members lock', async () => {
+    await as(OMAR, agency, (ctx) => workspaces.addGroupMember(ctx, banking, YARA));
+    const before = await count('invitation', agency);
+    let sending: Promise<string> | undefined;
+    await as(OMAR, agency, async (ctx) => {
+      await workspaces.setGroupLeader(ctx, banking, YARA);
+      sending = refusal(send(LAYLA, 'stale@example.com'));
+      // Until Layla's send waits for the members this transaction holds.
+      await expect
+        .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length, {
+          timeout: 10_000,
+        })
+        .toBeGreaterThan(0);
+    });
+    expect(await sending).toBe('403');
+    expect(await count('invitation', agency)).toBe(before);
+    expect(await refusal(as(LAYLA, agency, (ctx) => workspaces.listGroups(ctx)))).toBe('403');
+    await as(OMAR, agency, (ctx) => workspaces.setGroupLeader(ctx, banking, LAYLA));
+  });
+
+  it('a hiring owner or interviewer never leads', async () => {
+    await as(OMAR, agency, (ctx) => workspaces.addGroupMember(ctx, banking, LINA));
+    expect(await refusal(as(OMAR, agency, (ctx) => workspaces.setGroupLeader(ctx, banking, LINA)))).toBe(
+      'group_leader',
+    );
+    expect(
+      await refusal(as(OMAR, agency, (ctx) => workspaces.createGroup(ctx, { name: 'Owners', leaderUserId: HUDA }))),
+    ).toBe('group_leader');
+  });
+
+  // SAFETY: mutation check: removed endGroupInvitations from deleteGroup -> this test failed (the link let them in)
+  it('deleting a group ends its open invitations, so nobody joins seeing every job', async () => {
+    const made = await send(OMAR, 'sami@example.com');
+    await as(OMAR, agency, (ctx) => workspaces.deleteGroup(ctx, banking));
+    const late = { userId: user(9), email: 'sami@example.com' };
+    expect(await refusal(workspaces.acceptInvitation(late, link(made)))).toBe('invitation_invalid');
+    expect((await audited(agency, 'invitation.revoked')).map((e) => e.subject)).toContain(made[0]?.invitation.id);
+    // The accepted one stays, naming no group: the log is what says where they joined.
+    expect(
+      (
+        await admin.execute(sql`select 1 from workspaces.invitation where workspace_id = ${agency}
+      and accepted_at is not null and group_id is null`)
+      ).length,
+    ).toBe(1);
   });
 });

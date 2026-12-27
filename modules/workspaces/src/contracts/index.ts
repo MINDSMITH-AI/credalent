@@ -94,6 +94,7 @@ export type {
 export type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 export type { HandOverView } from '../application/handOver.ts';
 export type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
+export { LEADER_ADDS } from '../domain/groups.ts';
 export type { Group, JobChoice, Reach, WorkKind } from '../domain/groups.ts';
 export { UNDO_DAYS, type HandOver } from '../domain/handOver.ts';
 export {
@@ -320,18 +321,21 @@ export interface WorkspacesContract {
   /** The old owner, within `UNDO_DAYS` of the hand-over: the two swap back. `ForbiddenError` otherwise. Audited last. */
   undoHandOver(ctx: WorkspaceContext): Promise<void>;
 
-  /** Groups of people, clients and jobs (AIV-P2-214): the owner and admins. */
+  /** Groups of people, clients and jobs (AIV-P2-214): all for the owner and admins, a leader's own (AIV-P2-216). */
   listGroups(ctx: WorkspaceContext): Promise<Group[]>;
+  /** The groups the caller leads as a recruiter; empty for anyone else, so a page can ask without a refusal. */
+  ledGroups(ctx: WorkspaceContext): Promise<Group[]>;
   /**
    * `WorkspaceError`: `group_name`, `group_exists`, `not_found` (a person who is not an active member), `not_agency`
    * (a client in an in-house team), `group_clients_only` (a job in an agency), `client_not_found`, `group_target_taken`.
    */
   createGroup(ctx: WorkspaceContext, input: CreateGroupInput): Promise<Group>;
   renameGroup(ctx: WorkspaceContext, groupId: string, name: string): Promise<void>;
-  /** Its people, clients and jobs stay in the workspace and belong to no group. */
+  /** Its people, clients and jobs stay in the workspace and belong to no group; its open invitations are revoked. */
   deleteGroup(ctx: WorkspaceContext, groupId: string): Promise<void>;
-  /** `group_leader` unless the person is in the group. */
+  /** `group_leader` unless the person is in the group and is the owner, an admin or a recruiter. */
   setGroupLeader(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
+  /** The owner and admins; the group's leader too, for a recruiter or an interviewer (AIV-P2-216). */
   addGroupMember(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
   /** `group_leader` for the leader: another is chosen first. */
   removeGroupMember(ctx: WorkspaceContext, groupId: string, userId: string): Promise<void>;
@@ -484,7 +488,8 @@ export interface WorkspacesContract {
    * `member.invited` entry each, in the caller's transaction. `fresh` runs before anything is stored, only for a send
    * that is new: the caller refuses there (throws) for someone already on the team or for too few places. A second
    * send with the same `requestKey` makes and sends nothing and answers the first one's invitations with a null token.
-   * Throws `invitations_invalid`, and what `inviteMember` throws.
+   * Throws `invitations_invalid`, and what `inviteMember` throws. With `groupId` each person joins that group as they
+   * accept (AIV-P2-216): its leader may send these too, for recruiters and interviewers and for the group's jobs only.
    */
   inviteMembers(
     ctx: WorkspaceContext,
@@ -492,6 +497,11 @@ export interface WorkspacesContract {
     alongside?: (invitation: Invitation, token: string) => Promise<void>,
     fresh?: () => Promise<void>,
   ): Promise<{ invitation: Invitation; token: string | null }[]>;
+  /** Throws what `inviteMembers` throws for whoever may not make this invitation; writes nothing. For its preview. */
+  assertMayInvite(
+    ctx: WorkspaceContext,
+    input: Omit<InviteMembersInput, 'emails' | 'requestKey' | 'title'>,
+  ): Promise<void>;
   /**
    * Admins and recruiters: `inviteMember` with role hiring owner (AIV-P1-280, Add a job and the job header) or
    * interviewer (a guest interviewer, AIV-P1-281) and a grant to `jobId` only; `member.invited` records the job id and

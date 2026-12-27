@@ -3,6 +3,7 @@
 import {
   checkRows,
   isSending,
+  listGroup,
   listPlaces,
   listRole,
   TEAM_IMPORT_MAX,
@@ -263,6 +264,8 @@ export function teamImportUseCases(ports: TeamImportPorts) {
           title: null,
           jobIds: [],
           clientIds: [],
+          // Still there: `checked` above refuses a row whose group is gone.
+          groupId: listGroup(row.groupName, await workspaces.listGroups(ctx))?.id ?? null,
           // The database holds one invitation per key and address too (`invitation_request_key`).
           requestKey: rowId,
         },

@@ -715,3 +715,20 @@ describe('Scenario: Kept for 30 days', () => {
     expect(await invited(id)).toEqual(emailsOf(6));
   });
 });
+
+describe('Feature: A list puts people in their group (AIV-P2-216)', () => {
+  it('a row that names a group is invited into it (AIV-P2-216)', async () => {
+    const id = await company('Import into a group');
+    const made = await as(AYESHA, id, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Dubai technology', leaderUserId: RANA }),
+    );
+    await bring(id, [person(1, { groupName: ' dubai  Technology ' }), person(2)]);
+    await confirm(id);
+    await work(id);
+    const sent = await as(AYESHA, id, (ctx) => workspaces.listInvitations(ctx));
+    expect(Object.fromEntries(sent.map((i) => [i.email, i.groupId]))).toEqual({
+      'person1@example.com': made.id,
+      'person2@example.com': null,
+    });
+  });
+});

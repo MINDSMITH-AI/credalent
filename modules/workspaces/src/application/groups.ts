@@ -1,6 +1,6 @@
-import { groupName, type Group, type JobChoice } from '../domain/groups.ts';
-import { ForbiddenError, isAdmin, type Action } from '../domain/permissions.ts';
-import { WorkspaceError } from '../domain/workspace.ts';
+import { groupName, LEADER_ADDS, type Group, type JobChoice } from '../domain/groups.ts';
+import { ForbiddenError, isAdmin, recruits, type Action } from '../domain/permissions.ts';
+import { WorkspaceError, type Member } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -14,6 +14,8 @@ export type GroupStore = {
   insertGroup(workspaceId: string, group: { id: string; name: string }): Promise<void>;
   /** Throws `WorkspaceError('group_exists')` when the name is taken. */
   renameGroup(workspaceId: string, groupId: string, name: string): Promise<void>;
+  /** Revokes the group's invitations still unanswered, and keeps new ones out until commit; their ids. */
+  endGroupInvitations(workspaceId: string, groupId: string, at: Date): Promise<string[]>;
   /** Deletes the group with its member, client and job rows; the people, clients and jobs themselves stay. */
   deleteGroup(workspaceId: string, groupId: string): Promise<void>;
   /** False when the person was already in the group. */
@@ -49,6 +51,7 @@ export type CreateGroupInput = {
 export type GroupsPorts<Tx> = {
   storeFor(tx: Tx): WorkspaceStore;
   newId(): string;
+  now(): Date;
   authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
 };
 
@@ -56,6 +59,10 @@ const named = (name: string) => {
   const valid = groupName(name);
   if (!valid) throw new WorkspaceError('group_name');
   return valid;
+};
+
+const assertMayLead = (member: Member | undefined) => {
+  if (!member || !recruits(member.role)) throw new WorkspaceError('group_leader');
 };
 
 /** The group, or `group_not_found`. */
@@ -66,13 +73,29 @@ const found = async (store: WorkspaceStore, workspaceId: string, groupId: string
 };
 
 /**
+ * SAFETY: the group, once this person leads it now: an active recruiter named its leader (AIV-P2-216). Anyone else is
+ * refused, for a group that does not exist too. Asked again under the members lock before anything is written: a leader
+ * replaced, removed or given another role meanwhile adds nobody.
+ */
+export async function assertLeads(
+  store: WorkspaceStore,
+  { workspaceId, userId }: { workspaceId: string; userId: string },
+  groupId: string,
+): Promise<Group> {
+  const me = await store.findMember(workspaceId, userId);
+  const group = (await store.listGroups(workspaceId)).find((g) => g.id === groupId);
+  if (me?.status !== 'active' || me.role !== 'recruiter' || group?.leaderUserId !== userId) throw new ForbiddenError();
+  return group;
+}
+
+/**
  * Groups of people, clients and jobs, and a recruiter's choice for one job (AIV-P2-214, AIV-P2-215, ADR-029 point
- * 11). The owner and admins only. Every change runs under the members lock, taken first as every member change takes
+ * 11). The owner and admins, except where a group's leader is named (AIV-P2-216). Every change runs under the members lock, taken first as every member change takes
  * it, and is audited last with ids only.
  * shortcut: a job id is not checked against the jobs module, which this module cannot read; the web action reads the
  * job through the jobs contract first, as it does for a job grant.
  */
-export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<Tx>) {
+export function groupsUseCases<Tx>({ storeFor, newId, now, authorize }: GroupsPorts<Tx>) {
   /** The store and the locked members, once the caller is still the owner or an admin under that lock. */
   const managing = async (ctx: WorkspaceContext<Tx>) => {
     await authorize(ctx, 'group.manage');
@@ -83,6 +106,14 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
     const me = active(ctx.userId);
     if (!me || !isAdmin(me.role)) throw new ForbiddenError();
     return { store, active };
+  };
+  /** The same for the leader of this one group. */
+  const leading = async (ctx: WorkspaceContext<Tx>, groupId: string) => {
+    await authorize(ctx, 'group.lead');
+    const store = storeFor(ctx.tx);
+    const members = await store.lockMembers(ctx.workspaceId);
+    await assertLeads(store, ctx, groupId);
+    return { store, active: (userId: string) => members.find((m) => m.userId === userId && m.status === 'active') };
   };
   const record = (store: WorkspaceStore, ctx: WorkspaceContext<Tx>, action: GroupAction, groupId: string, after = {}) =>
     store.audit(ctx.workspaceId, ctx.userId, { action, subject: { type: 'group', id: groupId }, after });
@@ -100,9 +131,22 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
   };
 
   return {
+    /** Every group for the owner and admins; a leader's own; anyone who leads none is refused. */
     async listGroups(ctx: WorkspaceContext<Tx>): Promise<Group[]> {
-      await authorize(ctx, 'group.view');
-      return storeFor(ctx.tx).listGroups(ctx.workspaceId);
+      const admin = isAdmin(ctx.role);
+      // A read, so a paused workspace's leader still sees their group; the role alone gives nothing.
+      await authorize(ctx, admin ? 'group.view' : 'team.roles');
+      const groups = await storeFor(ctx.tx).listGroups(ctx.workspaceId);
+      if (admin) return groups;
+      const led = groups.filter((g) => g.leaderUserId === ctx.userId);
+      if (led.length === 0) throw new ForbiddenError();
+      return led;
+    },
+
+    /** The groups this person leads as a recruiter, for the screens to offer them; empty for everyone else. */
+    async ledGroups(ctx: WorkspaceContext<Tx>): Promise<Group[]> {
+      if (ctx.role !== 'recruiter') return [];
+      return (await storeFor(ctx.tx).listGroups(ctx.workspaceId)).filter((g) => g.leaderUserId === ctx.userId);
     },
 
     /** Every write first, then the entries: a recruiter put in the group sees only its work from their next request. */
@@ -111,6 +155,7 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       const name = named(input.name);
       const people = [...new Set([input.leaderUserId, ...(input.memberUserIds ?? [])])];
       if (!people.every(active)) throw new WorkspaceError('not_found');
+      assertMayLead(active(input.leaderUserId));
       const id = newId();
       await store.insertGroup(ctx.workspaceId, { id, name });
       await store.addGroupMember(ctx.workspaceId, id, input.leaderUserId);
@@ -136,23 +181,31 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
 
     /**
      * Its people, clients and jobs stay in the workspace and belong to no group. A recruiter left in no group sees
-     * every job again, so the log names each person, client and job the group held.
+     * every job again, so the log names each person, client and job the group held. Its open invitations stop working:
+     * whoever was invited into it would otherwise join seeing every job.
      */
     async deleteGroup(ctx: WorkspaceContext<Tx>, groupId: string): Promise<void> {
       const { store } = await managing(ctx);
       const group = await found(store, ctx.workspaceId, groupId);
+      const ended = await store.endGroupInvitations(ctx.workspaceId, groupId, now());
       await store.deleteGroup(ctx.workspaceId, groupId);
+      for (const id of ended)
+        await store.audit(ctx.workspaceId, ctx.userId, {
+          action: 'invitation.revoked',
+          subject: { type: 'invitation', id },
+        });
       for (const userId of group.memberUserIds) await record(store, ctx, 'group.member_removed', groupId, { userId });
       for (const clientId of group.clientIds) await record(store, ctx, 'group.target_removed', groupId, { clientId });
       for (const jobId of group.jobIds) await record(store, ctx, 'group.target_removed', groupId, { jobId });
       await record(store, ctx, 'group.deleted', groupId);
     },
 
-    /** The leader must already be in the group (`group_leader`). */
+    /** The leader must already be in the group and work as a recruiter, admin or the owner (`group_leader`). */
     async setGroupLeader(ctx: WorkspaceContext<Tx>, groupId: string, userId: string): Promise<void> {
       const { store, active } = await managing(ctx);
       const group = await found(store, ctx.workspaceId, groupId);
       if (!active(userId) || !group.memberUserIds.includes(userId)) throw new WorkspaceError('group_leader');
+      assertMayLead(active(userId));
       if (group.leaderUserId === userId) return;
       await store.setGroupLeader(ctx.workspaceId, groupId, userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
@@ -163,11 +216,17 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
       });
     },
 
-    /** An active member of this workspace (`not_found` otherwise). Adding twice changes nothing. */
+    /**
+     * An active member of this workspace (`not_found` otherwise). Adding twice changes nothing. The group's leader adds
+     * recruiters and interviewers to it (AIV-P2-216); nobody else is theirs to add.
+     */
     async addGroupMember(ctx: WorkspaceContext<Tx>, groupId: string, userId: string): Promise<void> {
-      const { store, active } = await managing(ctx);
+      const { store, active } = isAdmin(ctx.role) ? await managing(ctx) : await leading(ctx, groupId);
       await found(store, ctx.workspaceId, groupId);
-      if (!active(userId)) throw new WorkspaceError('not_found');
+      const person = active(userId);
+      if (!person) throw new WorkspaceError('not_found');
+      // SAFETY: mutation-checked in groups.test.ts: a leader never adds an admin, the owner or a hiring owner.
+      if (!isAdmin(ctx.role) && !LEADER_ADDS.includes(person.role)) throw new ForbiddenError();
       if (await store.addGroupMember(ctx.workspaceId, groupId, userId))
         await record(store, ctx, 'group.member_added', groupId, { userId });
     },
