@@ -1,5 +1,5 @@
 import type { Action } from '../domain/permissions.ts';
-import { WorkspaceError, type Role, type Workspace } from '../domain/workspace.ts';
+import { WorkspaceError, type AssignableRole, type Workspace } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -25,7 +25,7 @@ export function syntheticUseCases<Tx>({ storeFor, authorize }: SyntheticPorts<Tx
     async addSyntheticMember(
       ctx: WorkspaceContext<Tx>,
       userId: string,
-      role: Role,
+      role: AssignableRole,
       title: string | null = null,
     ): Promise<void> {
       await authorize(ctx, 'member.invite');

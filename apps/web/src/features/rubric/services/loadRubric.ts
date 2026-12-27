@@ -5,6 +5,7 @@ import { getIdentity } from '@/server/auth';
 import { getJobs, getLibrary } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { rubricView, type RubricView, type SkillOption } from '../domain/rubric.ts';
+import { recruits } from '@credalent/workspaces';
 
 /**
  * The rubric page (AIV-P1-012): every version through `listRubricVersions`, which checks `job.view` and the member's
@@ -38,7 +39,7 @@ export async function loadRubric(jobId: string): Promise<{
     );
     // Skills (AIV-P1-560): every viewer reads what each version requires (the snapshot, once approved); only an editor
     // reads the library to pick from and the upgrade preview, which the jobs module authorises again.
-    const editor = ctx.role === 'admin' || ctx.role === 'recruiter';
+    const editor = recruits(ctx.role);
     const skills = await getJobs().listRubricSkills(ctx, jobId);
     const upgrade = editor && versions ? await getJobs().previewSkillUpgrade(ctx, jobId) : null;
     const options: SkillOption[] = editor
@@ -57,7 +58,7 @@ export async function loadRubric(jobId: string): Promise<{
       upgrade,
       options,
       // Who sees edit mode; saving checks rubric.edit again in the jobs module.
-      canEdit: ctx.role === 'admin' || ctx.role === 'recruiter',
+      canEdit: recruits(ctx.role),
       job: await getJobs().getJob(ctx, jobId),
       role: ctx.role,
       userId: ctx.userId,

@@ -13,6 +13,7 @@ import {
   SettingsError,
   WorkspaceError,
   WorkspacePausedError,
+  type AssignableRole,
   type Client,
   type MemberStatus,
   type Role,
@@ -92,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(28);
+    expect(await applied()).toBe(29);
     dbMigrate();
-    expect(await applied()).toBe(28);
+    expect(await applied()).toBe(29);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -111,6 +112,8 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'connector_confirmations', owner: 'aivera_migrator', rls: true, forced: true },
       // The operator console's list (AIV-P2-036, ADR-012): workspace id and created date only, no tenant data.
       { name: 'directory', owner: 'aivera_migrator', rls: false, forced: false },
+      // The workspace's one hand-over request (AIV-P2-206).
+      { name: 'hand_over', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'invitation', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'job_grant', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'member', owner: 'aivera_migrator', rls: true, forced: true },
@@ -303,7 +306,7 @@ describe('getMembership returns active memberships only', () => {
 
 describe('Scenario: The application role cannot switch RLS off', () => {
   // SAFETY: mutation check: ran ALTER TABLE workspaces.member OWNER TO aivera_app -> this test failed (the ALTER succeeded)
-  it.each(['member', 'workspace', 'client', 'job_grant', 'ai_token_usage', 'settings', 'branding'])(
+  it.each(['member', 'workspace', 'client', 'job_grant', 'ai_token_usage', 'settings', 'branding', 'hand_over'])(
     'aivera_app running DISABLE ROW LEVEL SECURITY on %s gets a permission error',
     async (table) => {
       await expect(
@@ -374,7 +377,7 @@ describe('The last-admin rule holds under concurrency', () => {
 
 describe('Scenario Outline: Only admins change roles', () => {
   let id: string;
-  const actors: Record<Role, string> = {
+  const actors: Record<AssignableRole, string> = {
     admin: ALEX,
     recruiter: user(41),
     hiring_owner: user(42),
@@ -388,7 +391,7 @@ describe('Scenario Outline: Only admins change roles', () => {
 
   // Each row gets its own target so the admin row's change cannot affect the others.
   // SAFETY: mutation check: removed the actor-is-admin check in assertCanChangeRole -> the three 403 rows failed (the change was applied)
-  it.each<[Role, 'changed' | '403', number]>([
+  it.each<[AssignableRole, 'changed' | '403', number]>([
     ['admin', 'changed', 51],
     ['recruiter', '403', 52],
     ['hiring_owner', '403', 53],

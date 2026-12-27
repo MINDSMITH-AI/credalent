@@ -2,6 +2,7 @@ import 'server-only';
 import type { DefinitionKind, DefinitionView, Library, RoleTemplate } from '@credalent/jobs';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { getLibrary } from '@/server/jobs';
+import { isAdmin } from '@credalent/workspaces';
 
 // The library pages' reads (AIV-P1-559). Each runs in the member's workspace transaction and the jobs module authorises
 // it: `library.read` for the overview (admins and recruiters), and `library.manage` before a form opens, since only an
@@ -11,7 +12,7 @@ import { getLibrary } from '@/server/jobs';
 export async function loadLibrary(): Promise<{ library: Library; canManage: boolean } | null> {
   const result = await inActiveWorkspace(async (ctx) => ({
     library: await getLibrary().getLibrary(ctx),
-    canManage: ctx.role === 'admin',
+    canManage: isAdmin(ctx.role),
   }));
   return result?.value ?? null;
 }

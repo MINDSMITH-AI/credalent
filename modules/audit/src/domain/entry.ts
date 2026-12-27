@@ -289,6 +289,11 @@ export const ACTIONS = [
   'support_access.expired',
   // AIV-P5-083: an operator opened a part of the setup under an approved grant; the section's name.
   'support_access.read',
+  // AIV-P2-206: handing the workspace over to an admin (ADR-029 point 10). User ids and roles only.
+  'owner.hand_over_asked',
+  'owner.hand_over_ended',
+  'owner.handed_over',
+  'owner.hand_over_undone',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 

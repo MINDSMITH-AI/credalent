@@ -4,6 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { Dialog } from '@credalent/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { initialInviteState } from '../domain/members.ts';
 import { InviteForm } from './InviteForm.tsx';
@@ -24,6 +25,7 @@ const renderForm = (
   link: Parameters<typeof InviteForm>[0]['link'] = null,
   action = vi.fn(),
   state: Parameters<typeof InviteForm>[0]['state'] = initialInviteState,
+  extra: Partial<Parameters<typeof InviteForm>[0]> = {},
 ) =>
   render(
     <IntlProvider {...intl}>
@@ -40,6 +42,7 @@ const renderForm = (
           clients={null}
           outbound={outbound}
           link={link}
+          {...extra}
         />
       </Dialog>
     </IntlProvider>,
@@ -120,5 +123,47 @@ describe('Scenario: The form works from the keyboard', () => {
     }
     await userEvent.keyboard('{Enter}');
     expect(action).toHaveBeenCalledOnce();
+  });
+});
+
+const paying = { role: 'recruiter' } as const;
+const at = (used: number) => ({ places: { used, limit: 10 } });
+
+// AIV-P2-207 (ADR-029 point 12): the places line under the role, for a free and a paying role.
+describe('Scenario: At the limit, free roles still join', () => {
+  it('a hiring owner or interviewer is free, at the limit too, and can be invited', () => {
+    renderForm(true, null, vi.fn(), initialInviteState, at(10));
+    expect(screen.getByText('Free, no place used.')).toBeTruthy();
+    expect(screen.getByText('Hiring owners and interviewers are always free.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toHaveProperty('disabled', false);
+  });
+
+  it('an admin or recruiter uses a place: the count after this invitation', () => {
+    renderForm(true, null, vi.fn(), initialInviteState, { ...paying, ...at(4) });
+    expect(screen.getByText('5 of 10 places after this.')).toBeTruthy();
+    expect(screen.getByText('Admins and recruiters use a place.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toHaveProperty('disabled', false);
+  });
+
+  it('with no place left a paying role cannot be sent, and the form says what to do', () => {
+    renderForm(true, null, vi.fn(), initialInviteState, { ...paying, ...at(10) });
+    expect(screen.getByText('Not enough places.')).toBeTruthy();
+    expect(screen.getByText('Remove someone, or ask us for more.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Send invitation' })).toHaveProperty('disabled', true);
+  });
+
+  it('where nothing is limited (the pilot) the form says nothing about places', () => {
+    renderForm(true, null, vi.fn(), initialInviteState, paying);
+    expect(screen.queryByText(/place/)).toBeNull();
+  });
+
+  it('nobody can be invited as the owner', async () => {
+    renderForm(true);
+    expect(await listedOptions(userEvent.setup(), screen.getByRole('combobox', { name: 'Role' }))).toEqual([
+      'Workspace admin',
+      'Recruiter',
+      'Hiring owner',
+      'Interviewer',
+    ]);
   });
 });

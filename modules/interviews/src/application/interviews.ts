@@ -1,5 +1,6 @@
 import type { Tx } from '@credalent/db';
 import {
+  isAdmin,
   ForbiddenError,
   JOB_SCOPED_ROLES,
   type Action,
@@ -317,7 +318,7 @@ const ownOnly = (ctx: WorkspaceContext) => ctx.role === 'interviewer';
 
 // SAFETY: a draft is its interviewer's unsubmitted word about a candidate: only they, or a workspace admin, hold it.
 export const holdsScorecard = (ctx: WorkspaceContext, interview: Interview) =>
-  ctx.role === 'admin' || interview.interviewerUserId === ctx.userId;
+  isAdmin(ctx.role) || interview.interviewerUserId === ctx.userId;
 
 /**
  * The stored interview for the person who holds its scorecard (`holdsScorecard`), on a job they can reach, authorised

@@ -1566,13 +1566,14 @@ const startedFor = (roles: string) =>
     returning id`);
 
 describe('operator messages', () => {
-  // Earlier tests add people to the first workspace, so how many there are is read, not assumed. Ayesha is the admin of
-  // both workspaces.
+  // Earlier tests add people to the first workspace, so how many there are is read, not assumed. Ayesha made both
+  // workspaces; a message for admins reaches a workspace's owner too (AIV-P2-206, ADR-029 point 9).
   let people = 0;
   beforeEach(async () => {
     const [n] = await admin.execute<{ people: number }>(sql`select count(distinct user_id)::int as people
       from workspaces.member
-      where status = 'active' and role in ('admin', 'recruiter', 'hiring_owner') and workspace_id in (${ws}, ${other})`);
+      where status = 'active' and role in ('owner', 'admin', 'recruiter', 'hiring_owner')
+        and workspace_id in (${ws}, ${other})`);
     people = n?.people ?? 0;
     await admin.execute(sql`delete from notifications.broadcast_recipient`);
     await admin.execute(sql`delete from notifications.broadcast`);

@@ -1,5 +1,5 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { ROLES, type InvitationChannel, type Role } from '@credalent/workspaces';
+import { ASSIGNABLE_ROLES, type InvitationChannel, type Role } from '@credalent/workspaces';
 import { z } from 'zod';
 
 // Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003).
@@ -48,7 +48,8 @@ const inviteForm = z.object({
   email: z.email().max(254),
   /** The invitee's display name (AIV-P1-381); empty when the inviter left it out. */
   name: z.string().trim().max(OWNER_NAME_MAX),
-  role: z.enum(ROLES),
+  // Never `owner` (ADR-029 point 10): the module and the database refuse it too.
+  role: z.enum(ASSIGNABLE_ROLES),
   title: z.string().trim().max(120),
   jobIds: ids,
   clientIds: ids,
@@ -148,7 +149,7 @@ export function parseInviteForm(form: FormData): { input: InviteForm } | { error
 }
 
 const manageForm = z.discriminatedUnion('intent', [
-  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ROLES) }),
+  z.object({ intent: z.literal('role'), userId: z.uuid(), role: z.enum(ASSIGNABLE_ROLES) }),
   z.object({ intent: z.literal('jobs'), userId: z.uuid(), jobIds: ids, clientIds: ids }),
   z.object({ intent: z.literal('remove'), userId: z.uuid() }),
   z.object({ intent: z.literal('revoke'), invitationId: z.uuid() }),
@@ -170,7 +171,7 @@ export const parseManageForm = (form: FormData): ManageForm | null =>
     clientIds: formIds(form, 'clientIds'),
   }).data ?? null;
 
-export type ManageError = 'lastAdmin' | 'failed';
+export type ManageError = 'lastAdmin' | 'undoOpen' | 'failed';
 /**
  * The last change's result; `done` counts changes, so a dialog can close after its own one succeeds. `link` is the new
  * link "Make a new link" made, shown once.
@@ -183,3 +184,37 @@ export const initialManageState: ManageState = { error: null, done: 0, link: nul
 
 /** The one dialog the members list has open: a member's role, their jobs, or confirming removing the member. */
 export type MemberDialog = { kind: 'role' | 'jobs' | 'remove'; id: string };
+
+/** Places used and the plan's number of them (ADR-029 point 12); null where nothing is limited (the pilot). */
+export type Places = { used: number; limit: number };
+
+/**
+ * What an invitation to `role` does to the places (AIV-P2-207): the owner, admins and recruiters use one, hiring owners
+ * and interviewers are free. `full` when a paying role would pass the limit; the server refuses it then.
+ */
+export const placeFor = (role: Role, places: Places) =>
+  JOB_SCOPED.includes(role)
+    ? ({ free: true } as const)
+    : ({ free: false, after: places.used + 1, limit: places.limit, full: places.used >= places.limit } as const);
+
+/**
+ * "Hand over the workspace" (AIV-P2-206, R-Roles artboard), as the signed-in owner or admin sees it. `choose`: the owner
+ * may ask an admin. `asked`: the owner waits for `person`. `ended`: `person` is no longer an admin, so the owner chooses
+ * again. `accept`: the owner `person` asked this admin. `undo`: this admin handed over to `person` and may take it back
+ * until `undoEnds`, or give that up. `wait`: this owner took over from `person`, who can undo until `undoEnds`; until
+ * then the owner asks nobody else. `none`: another admin, who only reads who the owner is.
+ */
+export type HandOverCard = {
+  owner: string;
+  step: 'choose' | 'asked' | 'ended' | 'accept' | 'undo' | 'wait' | 'none';
+  person: string | null;
+  /** The active admins the owner may ask. */
+  admins: Option[];
+  undoEnds: string | null;
+};
+
+export const handOverSchema = z.discriminatedUnion('intent', [
+  z.object({ intent: z.literal('ask'), userId: z.uuid() }),
+  z.object({ intent: z.enum(['end', 'accept', 'undo']) }),
+]);
+export type HandOverInput = z.infer<typeof handOverSchema>;

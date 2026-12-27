@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ForbiddenError } from '../domain/permissions.ts';
 import type { WorkspaceContext } from './context.ts';
 import { hashToken, invitationsUseCases } from './invitations.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -88,5 +89,77 @@ describe('reissueInvitationLink on a job', () => {
     await run();
     expect(replaceInvitationToken).toHaveBeenCalledOnce();
     expect(audit).toHaveBeenCalledOnce();
+  });
+});
+
+const useCasesOver = (store: Partial<WorkspaceStore>) =>
+  invitationsUseCases<null>({
+    storeFor: () => store as WorkspaceStore,
+    inWorkspace: (_id, work) => work(store as WorkspaceStore, null),
+    newId: () => 'x',
+    now: () => new Date('2026-12-26T09:00:00Z'),
+    authorize: async () => {},
+    grantJobAccess: async () => {},
+    revokeJobAccess: async () => {},
+  });
+
+const member = (role: string, status = 'active') => ({ role, status });
+const invitation = (role: string, state: 'open' | 'expired' | 'accepted' | 'revoked' = 'open') => ({
+  role,
+  expiresAt: new Date(state === 'expired' ? '2026-12-25T09:00:00Z' : '2026-12-30T09:00:00Z'),
+  acceptedAt: state === 'accepted' ? new Date('2026-12-20T09:00:00Z') : null,
+  revokedAt: state === 'revoked' ? new Date('2026-12-20T09:00:00Z') : null,
+});
+const count = (members: unknown[], invitations: unknown[]) =>
+  useCasesOver({
+    listMembers: async () => members as never,
+    listInvitations: async () => invitations as never,
+  }).seatsUsed({ tx: null, workspaceId: W1 });
+
+// AIV-P2-207 (ADR-029 point 12): only the owner, admins and recruiters use a place.
+describe('seatsUsed', () => {
+  // SAFETY: mutation check: removed `&& recruits(m.role)` from seatsUsed -> this test failed (9, not 5); removed
+  // `recruits(i.role) &&` -> it failed (6, not 5)
+  it("the ticket's team uses 5 places: the owner, 1 admin, 2 recruiters and the invited recruiter", async () => {
+    const members = [
+      member('owner'),
+      member('admin'),
+      member('recruiter'),
+      member('recruiter'),
+      member('hiring_owner'),
+      member('hiring_owner'),
+      member('interviewer'),
+      member('interviewer'),
+    ];
+    expect(await count(members, [invitation('recruiter'), invitation('interviewer')])).toBe(5);
+  });
+
+  it('a removed or invited member and an invitation that is not open use none', async () => {
+    const members = [member('owner'), member('admin', 'removed'), member('recruiter', 'invited')];
+    const invitations = [
+      invitation('admin', 'expired'),
+      invitation('recruiter', 'accepted'),
+      invitation('recruiter', 'revoked'),
+      invitation('hiring_owner'),
+    ];
+    expect(await count(members, invitations)).toBe(1);
+  });
+});
+
+// AIV-P2-206 (ADR-029 point 10): nobody is invited as the owner.
+describe('inviting an owner', () => {
+  // SAFETY: mutation check: removed the `input.role === 'owner'` refusal from invite -> this test failed (the invitation was stored)
+  it('is forbidden and stores nothing', async () => {
+    const insertInvitation = vi.fn();
+    const ctx: WorkspaceContext<null> = { userId: 'u1', workspaceId: W1, role: 'owner', status: 'active', tx: null };
+    const invite = useCasesOver({ insertInvitation }).inviteMember(ctx, {
+      email: 'yara@example.com',
+      role: 'owner',
+      title: null,
+      jobIds: [],
+      clientIds: [],
+    });
+    await expect(invite).rejects.toThrow(ForbiddenError);
+    expect(insertInvitation).not.toHaveBeenCalled();
   });
 });

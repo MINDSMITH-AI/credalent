@@ -1,7 +1,8 @@
 import type { NewEntry, PlatformAction } from '@credalent/audit';
 import type { Branding } from '../domain/branding.ts';
+import type { HandOver } from '../domain/handOver.ts';
 import type { Invitation } from '../domain/invitation.ts';
-import { JOB_SCOPED_ROLES } from '../domain/permissions.ts';
+import { JOB_SCOPED_ROLES, recruits } from '../domain/permissions.ts';
 import {
   assertCanChangeRole,
   type Client,
@@ -14,6 +15,8 @@ import {
   type WorkspaceStatus,
   type WorkspaceType,
 } from '../domain/workspace.ts';
+import type { WorkspaceContext } from './context.ts';
+import { assertUndoKept, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
@@ -143,6 +146,11 @@ export type WorkspaceStore = {
   /** Adds the user as an active member with `role`, or makes an invited or removed member active with it. */
   activateMember(member: Omit<Member, 'status'>): Promise<void>;
   updateMemberStatus(workspaceId: string, userId: string, status: MemberStatus): Promise<void>;
+  /** The workspace's one hand-over request (AIV-P2-206); null when there is none. */
+  readHandOver(workspaceId: string): Promise<HandOver | null>;
+  /** Stores the request, in place of the one the workspace had. */
+  writeHandOver(workspaceId: string, handOver: HandOver): Promise<void>;
+  deleteHandOver(workspaceId: string): Promise<void>;
   /** Sets app.job_scope, app.job_ids and app.client_ids for this transaction only (ADR-005 point 6). */
   setJobScope(scope: 'all' | 'granted', grants: JobGrant[]): Promise<void>;
   /** Appends an audit entry in this transaction, by a user of this workspace. */
@@ -151,10 +159,11 @@ export type WorkspaceStore = {
   operatorAudit(workspaceId: string, operatorId: string, entry: NewEntry & { action: PlatformAction }): Promise<void>;
 };
 
-export type Ports = {
+export type Ports<Tx = unknown> = {
   /** Runs `work` in one transaction scoped to `workspaceId` (row-level security, ADR-005). */
-  inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore) => Promise<T>): Promise<T>;
+  inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
   newId(): string;
+  now(): Date;
 };
 
 export type CreateWorkspaceInput = {
@@ -176,7 +185,7 @@ export type CreateWorkspaceInput = {
 
 export type ChangeRoleInput = { workspaceId: string; actorUserId: string; targetUserId: string; role: Role };
 
-export function workspacesUseCases({ inWorkspace, newId }: Ports) {
+export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
   return {
     createWorkspace(input: CreateWorkspaceInput): Promise<Workspace> {
       const id = newId();
@@ -206,11 +215,28 @@ export function workspacesUseCases({ inWorkspace, newId }: Ports) {
       return found?.status === 'active' ? found : null;
     },
 
-    changeRole({ workspaceId, actorUserId, targetUserId, role }: ChangeRoleInput): Promise<void> {
-      return inWorkspace(workspaceId, async (store) => {
+    /**
+     * `takesPlace` runs in the change's transaction, before the role is written, when a hiring owner or interviewer
+     * becomes an admin or recruiter, who use a place (ADR-029 point 12): the app claims the members limit there and
+     * throws to refuse the change.
+     */
+    changeRole(
+      { workspaceId, actorUserId, targetUserId, role }: ChangeRoleInput,
+      takesPlace?: (ctx: WorkspaceContext<Tx>) => Promise<void>,
+    ): Promise<void> {
+      return inWorkspace(workspaceId, async (store, tx) => {
         const members = await store.lockMembers(workspaceId);
         assertCanChangeRole(members, actorUserId, targetUserId, role);
+        if (role !== 'admin') await assertUndoKept(store, workspaceId, members, targetUserId, now());
+        const roleOf = (userId: string) => members.find((m) => m.userId === userId)?.role;
+        const [actor, before] = [roleOf(actorUserId), roleOf(targetUserId)];
+        if (takesPlace && actor && before && recruits(role) && !recruits(before)) {
+          const workspace = await store.shareWorkspace(workspaceId);
+          if (workspace)
+            await takesPlace({ userId: actorUserId, workspaceId, role: actor, status: workspace.status, tx });
+        }
         await store.updateRole(workspaceId, targetUserId, role);
+        if (role !== 'admin') await endRequestTo(store, workspaceId, actorUserId, targetUserId);
         // Admins and recruiters see every job, so their grants go; a job-scoped role starts with none.
         const revoked = JOB_SCOPED_ROLES.includes(role) ? [] : await store.deleteGrantsOf(workspaceId, targetUserId);
         for (const grant of revoked)
@@ -222,7 +248,7 @@ export function workspacesUseCases({ inWorkspace, newId }: Ports) {
         await store.audit(workspaceId, actorUserId, {
           action: 'member.role_changed',
           subject: { type: 'member', id: targetUserId },
-          before: { role: members.find((m) => m.userId === targetUserId)?.role ?? null },
+          before: { role: before ?? null },
           after: { role },
         });
       });

@@ -21,12 +21,17 @@ const member = (userId: string, role: Role, status: MemberStatus = 'active'): Me
 describe('assertCanChangeRole', () => {
   // SAFETY: mutation check: removed the actor-is-admin check -> the recruiter, hiring_owner and interviewer cases failed
   it.each<[Role, string]>([
+    ['owner', 'changed'],
     ['admin', 'changed'],
     ['recruiter', 'forbidden'],
     ['hiring_owner', 'forbidden'],
     ['interviewer', 'forbidden'],
   ])("a %s changing another member's role is %s", (role, result) => {
-    const members = [member('boss', 'admin'), member('actor', role), member('other', 'interviewer')];
+    const members = [
+      member('boss', role === 'owner' ? 'admin' : 'owner'),
+      member('actor', role),
+      member('other', 'interviewer'),
+    ];
     const attempt = () => assertCanChangeRole(members, 'actor', 'other', 'recruiter');
     if (result === 'changed') expect(attempt).not.toThrow();
     else expect(attempt).toThrow(expect.objectContaining({ code: 'forbidden' }));
@@ -35,22 +40,56 @@ describe('assertCanChangeRole', () => {
   it('an admin who is invited or removed is not an admin yet or any more', () => {
     for (const status of ['invited', 'removed'] as const) {
       const members = [member('boss', 'admin'), member('actor', 'admin', status), member('other', 'recruiter')];
-      expect(() => assertCanChangeRole(members, 'actor', 'other', 'interviewer')).toThrow('Only a workspace admin');
+      expect(() => assertCanChangeRole(members, 'actor', 'other', 'interviewer')).toThrow(
+        expect.objectContaining({ code: 'forbidden' }),
+      );
     }
   });
 
-  // SAFETY: mutation check: removed the last-admin check -> this test failed (the change was allowed)
-  it('the last admin cannot change their own role', () => {
-    const members = [member('alex', 'admin'), member('other', 'recruiter'), member('gone', 'admin', 'removed')];
-    expect(() => assertCanChangeRole(members, 'alex', 'alex', 'recruiter')).toThrow(
-      'A workspace needs at least one admin',
+  // AIV-P2-206 (ADR-029 point 10): this replaces the last-admin rule. Removing a member asks the same question.
+  // SAFETY: mutation check: removed `target.role === 'owner' ||` from assertCanChangeRole -> the three owner-target rows failed
+  it.each<[string, string, string, Role]>([
+    ['an admin demoting the owner', 'yara', 'ayesha', 'admin'],
+    ['an admin making the owner a recruiter (or removing them)', 'yara', 'ayesha', 'recruiter'],
+    ['the owner demoting themselves', 'ayesha', 'ayesha', 'admin'],
+    ['the owner making an admin a second owner', 'ayesha', 'yara', 'owner'],
+    ['an admin making themselves the owner', 'yara', 'yara', 'owner'],
+  ])('%s is forbidden', (_label, actor, target, role) => {
+    const members = [member('ayesha', 'owner'), member('yara', 'admin'), member('other', 'recruiter')];
+    expect(() => assertCanChangeRole(members, actor, target, role)).toThrow(
+      expect.objectContaining({ code: 'forbidden' }),
     );
   });
 
-  it('with two admins, one may step down; the last admin may keep the admin role', () => {
-    const members = [member('alex', 'admin'), member('sam', 'admin')];
-    expect(() => assertCanChangeRole(members, 'alex', 'alex', 'recruiter')).not.toThrow();
-    expect(() => assertCanChangeRole([member('alex', 'admin')], 'alex', 'alex', 'admin')).not.toThrow();
+  // A workspace made before the owner role has none (ADR-029 point 10, release 1): it keeps the rule it had.
+  // SAFETY: mutation check: removed the last-admin check from assertCanChangeRole -> the two refused rows failed
+  it.each<[string, Member[], string, Role, string | null]>([
+    [
+      'its only admin stepping down',
+      [member('alex', 'admin'), member('rana', 'recruiter')],
+      'alex',
+      'recruiter',
+      'last_admin',
+    ],
+    [
+      'its only active admin stepping down, a removed admin beside them',
+      [member('alex', 'admin'), member('gone', 'admin', 'removed')],
+      'alex',
+      'interviewer',
+      'last_admin',
+    ],
+    ['one of two admins stepping down', [member('alex', 'admin'), member('sam', 'admin')], 'alex', 'recruiter', null],
+    ['its only admin keeping the admin role', [member('alex', 'admin')], 'alex', 'admin', null],
+  ])('with no owner, %s: %s', (_label, members, target, role, code) => {
+    const attempt = () => assertCanChangeRole(members, 'alex', target, role);
+    if (code) expect(attempt).toThrow(expect.objectContaining({ code }));
+    else expect(attempt).not.toThrow();
+  });
+
+  it('an admin may step down, with or without another admin: the owner stays', () => {
+    const members = [member('ayesha', 'owner'), member('yara', 'admin')];
+    expect(() => assertCanChangeRole(members, 'yara', 'yara', 'recruiter')).not.toThrow();
+    expect(() => assertCanChangeRole(members, 'ayesha', 'yara', 'interviewer')).not.toThrow();
   });
 
   it('a removed or unknown member cannot be given a role', () => {

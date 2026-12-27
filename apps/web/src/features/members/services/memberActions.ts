@@ -7,12 +7,15 @@ import { log } from '@credalent/observability';
 import {
   JOB_SCOPED_ROLES,
   invitationState,
+  recruits,
   WorkspaceError,
   type Invitation,
+  type Role,
   type WorkspaceContext,
 } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
+import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
 import { getJobs } from '@/server/jobs';
 import { getNotifications, outboundOn, senderFor } from '@/server/notifications';
@@ -29,8 +32,10 @@ import {
   parseInviteForm,
   parseManageForm,
   copyAgainSchema,
+  handOverSchema,
   inviteOwnerSchema,
   type CopyAgainInput,
+  type HandOverInput,
   type InviteOwnerInput,
   type InviteOwnerResult,
   type InviteLink,
@@ -93,7 +98,7 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
   await getWorkspaces().authorize(ctx, 'member.invite');
   for (const job of await getJobs().listJobs(ctx))
     if (job.hiringOwnerUserId === userId) await getJobs().changeHiringOwner(ctx, job.id, null);
-  // Revoked before removeMember checks membership: its refusal (not a member, the last admin) rolls the revocation back
+  // Revoked before removeMember checks membership: its refusal (not a member, the owner) rolls the revocation back
   // with it, so no admin can cut a non-member's grants (tests/integration/src/oauth.test.ts).
   // A grant is the person's, not the workspace's, so it goes even when they belong to another workspace: they connect
   // again from there. Their other workspaces cannot be read inside this one's transaction (ADR-005 point 4).
@@ -111,14 +116,31 @@ async function removeMember(ctx: WorkspaceContext, userId: string): Promise<void
 }
 
 /**
- * A new link restarts an expired invitation's expiry, so that one takes a seat again (AIV-P5-070); an open one holds its
- * seat already. Each list authorises its caller before the limit is asked; an unknown invitation is the reissue's to refuse.
+ * SAFETY: the members limit, claimed only for a role that uses a place (the owner, admins and recruiters, ADR-029 point
+ * 12, AIV-P2-207): hiring owners and interviewers are free, so they are invited at the limit too.
+ */
+const placeLock = async (ctx: WorkspaceContext, role: Role) =>
+  recruits(role) ? featureLock(ctx, 'core.members') : null;
+
+/** Thrown inside `changeRole`'s transaction to refuse a role change that needs a place at the limit; nothing is written. */
+class PlacesFull extends Error {
+  readonly lock: FeatureLock;
+  constructor(lock: FeatureLock) {
+    super('members limit reached');
+    this.lock = lock;
+  }
+}
+
+/**
+ * A new link restarts an expired invitation's expiry, so that one takes a place again (AIV-P5-070) when its role uses
+ * one; an open one holds its place already. Each list authorises its caller before the limit is asked; an unknown
+ * invitation is the reissue's to refuse.
  */
 async function reissueLock(ctx: WorkspaceContext, invitationId: string, jobId?: string) {
   const workspaces = getWorkspaces();
   const listed = jobId ? await workspaces.listJobInvitations(ctx, jobId) : await workspaces.listInvitations(ctx);
   const invitation = listed.find((i) => i.id === invitationId);
-  return invitation && invitationState(invitation, clock()) !== 'open' ? featureLock(ctx, 'core.members') : null;
+  return invitation && invitationState(invitation, clock()) !== 'open' ? placeLock(ctx, invitation.role) : null;
 }
 
 const logFailure = (area: string, error: unknown) =>
@@ -145,9 +167,10 @@ export async function inviteMember(_previous: InviteState, form: FormData): Prom
     const emailed = outboundOn();
     result = await inActiveWorkspace(async (ctx) => {
       await assertOwnJobs(ctx, input.jobIds);
-      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody is invited and members keep access.
+      // AIV-P5-070: `member.invite` first, then the members limit; at it nobody who uses a place is invited and members
+      // keep access.
       await getWorkspaces().authorize(ctx, 'member.invite');
-      const lock = await featureLock(ctx, 'core.members');
+      const lock = await placeLock(ctx, input.role);
       if (lock) return lock;
       const { invitation, token } = await getWorkspaces().inviteMember(
         ctx,
@@ -178,8 +201,7 @@ const inviteOwner = workspaceAction(
     if (!job) return { ok: false };
     // Nobody is invited to a closed job (AIV-P1-478).
     assertJobOpen(job);
-    const lock = await featureLock(ctx, 'core.members');
-    if (lock) return { ok: false, ...lock };
+    // No members limit here (AIV-P2-207): the schema allows only hiring owners and interviewers, who use no place.
     const emailed = outboundOn();
     const { invitation, token } = await getWorkspaces().inviteToJob(
       ctx,
@@ -272,7 +294,12 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changing the role again ends it.
     if (result?.value && 'actorUserId' in result.value && input.intent === 'role') {
       const { userId, role } = input;
-      await workspaces.changeRole({ ...result.value, targetUserId: userId, role });
+      // AIV-P2-207: a hiring owner or interviewer who becomes an admin or recruiter takes a place, claimed in the
+      // change's own transaction; at the limit the role stays.
+      await workspaces.changeRole({ ...result.value, targetUserId: userId, role }, async (ctx) => {
+        const lock = await placeLock(ctx, role);
+        if (lock) throw new PlacesFull(lock);
+      });
       // Who no longer schedules interviews keeps no Microsoft Teams access here (AIV-P1-198), only once the change stands.
       if (JOB_SCOPED_ROLES.includes(role))
         await inActiveWorkspace((ctx) => getTeams().endTeamsConnection(ctx, userId, 'role_changed'));
@@ -280,8 +307,11 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
-    if (error instanceof WorkspaceError && error.code === 'last_admin')
-      return { error: 'lastAdmin', done: previous.done, link: null };
+    if (error instanceof PlacesFull) return { ...error.lock, done: previous.done, link: null };
+    if (error instanceof WorkspaceError && (error.code === 'last_admin' || error.code === 'undo_open'))
+      return { error: error.code === 'last_admin' ? 'lastAdmin' : 'undoOpen', done: previous.done, link: null };
+    // The owner's role and membership never change here (ADR-029 point 10): the 403 page, as for any refusal.
+    if (error instanceof WorkspaceError && error.code === 'forbidden') redirect(NO_ACCESS);
     logFailure('members-manage', error);
     return failed;
   }
@@ -289,4 +319,35 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   if (result.value && 'feature' in result.value) return { ...result.value, done: previous.done, link: null };
   revalidatePath(MEMBERS);
   return { error: null, done: previous.done + 1, link };
+}
+
+const handOver = workspaceAction(
+  'owner.hand_over_answer',
+  async (ctx, input: HandOverInput) => {
+    const workspaces = getWorkspaces();
+    // Each use case authorises again: asking is the owner's alone, and the others are for the person the request names.
+    if (input.intent === 'ask') await workspaces.askHandOver(ctx, input.userId);
+    else if (input.intent === 'end') await workspaces.endHandOver(ctx);
+    else if (input.intent === 'accept') await workspaces.acceptHandOver(ctx);
+    else await workspaces.undoHandOver(ctx);
+    return true;
+  },
+  { input: handOverSchema },
+);
+
+/**
+ * "Hand over the workspace" (AIV-P2-206): the owner asks an admin or takes the request back; the asked admin says yes or
+ * no; the old owner undoes it within 7 days, or gives the undo up. Anyone else gets the 403 page, and each step is audited in the module.
+ */
+export async function handOverWorkspace(input: HandOverInput): Promise<{ ok: boolean }> {
+  try {
+    await handOver(input);
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    logFailure('members-hand-over', error);
+    return { ok: false };
+  }
+  revalidatePath(MEMBERS);
+  return { ok: true };
 }

@@ -4,9 +4,9 @@
 export const NOTIFICATION_KINDS = ['good_to_know', 'needs_you', 'act_now'] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
-type MemberRole = 'admin' | 'recruiter' | 'hiring_owner' | 'interviewer';
-const RECRUITING = ['admin', 'recruiter'] as const;
-const EVERYONE = ['admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
+type MemberRole = 'owner' | 'admin' | 'recruiter' | 'hiring_owner' | 'interviewer';
+const RECRUITING = ['owner', 'admin', 'recruiter'] as const;
+const EVERYONE = ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
 
 /**
  * What a notification is about, its kind and the roles that may still read it (checked on every read, with the job
@@ -16,7 +16,7 @@ const EVERYONE = ['admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
  */
 export const SUBJECTS = {
   proof_answered: { kind: 'needs_you', roles: RECRUITING },
-  guide_to_approve: { kind: 'needs_you', roles: ['admin', 'hiring_owner'] },
+  guide_to_approve: { kind: 'needs_you', roles: ['owner', 'admin', 'hiring_owner'] },
   guide_approved: { kind: 'needs_you', roles: RECRUITING },
   cv_received: { kind: 'good_to_know', roles: RECRUITING },
   scorecard_due: { kind: 'needs_you', roles: EVERYONE },
@@ -28,7 +28,7 @@ export const SUBJECTS = {
   support_reply: { kind: 'needs_you', roles: EVERYONE },
   operator_message: { kind: 'good_to_know', roles: EVERYONE },
   /** A Credalent operator asks an admin for support access (AIV-P5-060); gone once answered or lapsed. */
-  support_access: { kind: 'needs_you', roles: ['admin'] },
+  support_access: { kind: 'needs_you', roles: ['owner', 'admin'] },
   /** A known problem the member follows was marked fixed (AIV-P2-189). */
   problem_fixed: { kind: 'good_to_know', roles: EVERYONE },
 } as const satisfies Record<string, { kind: NotificationKind; roles: readonly MemberRole[] }>;

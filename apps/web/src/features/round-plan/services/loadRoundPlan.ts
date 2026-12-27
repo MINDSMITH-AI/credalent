@@ -3,6 +3,7 @@ import { getInterviews } from '@/server/interviews';
 import { getApprovedRubricReads } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import type { RoundPlanData } from '../domain/roundPlan.ts';
+import { recruits } from '@credalent/workspaces';
 
 /**
  * A job's interview rounds (AIV-P2-096), or with `jobId` null the workspace default, read through the interviews
@@ -27,7 +28,7 @@ export async function loadRoundPlan(jobId: string | null): Promise<RoundPlanData
       competencies,
       // Admins and recruiters are never job-scoped, so on a job they can see they may change its rounds (the module
       // checks `interview.schedule` again on save); the default was authorised for admins by getRoundPlan itself.
-      canEdit: ctx.role === 'admin' || ctx.role === 'recruiter',
+      canEdit: recruits(ctx.role),
     };
   });
   return result && result.value;

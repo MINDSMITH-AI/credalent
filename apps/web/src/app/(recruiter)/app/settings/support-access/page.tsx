@@ -6,6 +6,7 @@ import { loadSupportAccess } from '@/features/settings/services/loadSupportAcces
 import { requireScreen } from '@/features/shell/services/request.ts';
 import { currentMembership } from '@/server/workspace';
 import { SupportAccessClient } from './SupportAccessClient.tsx';
+import { isAdmin } from '@credalent/workspaces';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
@@ -16,7 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
 // it holds R-Ticket's card. The settings layout locks it without a second factor (AIV-P1-396).
 export default async function SupportAccessPage() {
   await requireScreen('settings');
-  if ((await currentMembership())?.role !== 'admin') forbidden();
+  const role = (await currentMembership())?.role;
+  if (!role || !isAdmin(role)) forbidden();
   const [request, t] = await Promise.all([loadSupportAccess(), getTranslations(defaultLocale, defaultTimeZone)]);
   return (
     <PageLayout title={t('settings.supportAccess.title')} description={t('settings.supportAccess.description')}>

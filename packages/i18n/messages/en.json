@@ -1665,7 +1665,6 @@
     "reason": "Not in your plan. Ask your workspace admin, or contact Credalent.",
     "jobsCount": "{used} of {limit} live jobs",
     "jobsReason": "{used} of {limit} live jobs. Ask your workspace admin, or contact Credalent.",
-    "membersReason": "{used} of {limit} members. Ask your workspace admin, or contact Credalent.",
     "quotaLead": "Waiting",
     "quotaBanner": "Evidence checks for this month are used up. New work waits and shows “Not inspected yet”. Nothing already assessed changes.",
     "packsBack": "Your packs"
@@ -3004,7 +3003,7 @@
           "replaces": "This replaces the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
           "cancels": "This cancels the change to {plan}, {seats, plural, one {# seat} other {# seats}}, on {date, date, dayMonth}.",
           "refusals": {
-            "seats_in_use": "{count, plural, one {# seat is} other {# seats are}} used by members and open invitations. Choose at least {count}, or the workspace admin removes members or revokes invitations first.",
+            "seats_in_use": "{count, plural, one {# seat is} other {# seats are}} used by the owner, admins, recruiters and the open invitations for those roles. Hiring owners and interviewers use none. Choose at least {count}, or the workspace admin removes people or revokes invitations first.",
             "unchanged": "This is already the plan and seats.",
             "changed": "The subscription has changed. Preview again.",
             "members_invalid": "This plan cannot take that number of seats.",
@@ -4956,6 +4955,7 @@
         "details": "Details"
       },
       "values": {
+        "owner": "Owner",
         "admin": "Admin",
         "recruiter": "Recruiter",
         "hiring_owner": "Hiring owner",
@@ -7143,7 +7143,7 @@
       "youCan": "You can:",
       "youCannot": "You cannot:",
       "can": {
-        "admin": "manage members and billing, and see every job and every candidate in the workspace.",
+        "admin": "manage members and workspace settings, and see every job and every candidate in the workspace.",
         "recruiter": "create jobs, draft scoring guides, and assess candidates on every job in the workspace.",
         "hiring_owner": "approve the scoring guide for {scope}, review its shortlist, and record the hiring decision.",
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
@@ -7468,6 +7468,7 @@
   "members": {
     "unknownMember": "Unknown member",
     "roles": {
+      "owner": "Owner",
       "admin": "Workspace admin",
       "recruiter": "Recruiter",
       "hiring_owner": "Hiring owner",
@@ -7500,7 +7501,8 @@
     },
     "errors": {
       "lastAdmin": "A workspace needs at least one admin.",
-      "limit": "Your plan’s member limit is reached. No new link was made. Ask your workspace admin.",
+      "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days.",
+      "limit": "All your plan’s places are used. Nothing was changed. Remove someone, or ask Credalent for more.",
       "failed": "That change did not go through. Try again."
     },
     "jobsDialog": {
@@ -7592,9 +7594,44 @@
     "roleDialog": {
       "title": "Change the role of {person}"
     },
+    "places": {
+      "used": "{used} of {limit} places used",
+      "label": "Places",
+      "rule": "The owner, admins and recruiters use a place. Hiring owners and interviewers are always free.",
+      "after": "{after} of {limit} places after this.",
+      "paysWhy": "Admins and recruiters use a place.",
+      "free": "Free, no place used.",
+      "freeWhy": "Hiring owners and interviewers are always free.",
+      "fullLead": "Not enough places.",
+      "full": "Remove someone, or ask us for more."
+    },
+    "handOver": {
+      "title": "Hand over the workspace",
+      "lead": "{owner} is the owner. Only an admin can become the next one, and they must say yes.",
+      "someone": "an admin",
+      "choose": "Choose a new owner",
+      "newOwner": "New owner",
+      "option": "{name}, admin",
+      "consequence": "You become an admin. You can undo this for 7 days.",
+      "cancel": "Cancel",
+      "ask": "Ask {name}",
+      "noAdmins": "There is no admin to ask. Make someone an admin first.",
+      "asked": "You asked {name}. Nothing changes until they say yes.",
+      "takeBack": "Take the request back",
+      "ended": "{name} is no longer an admin here, so your request ended. Choose again.",
+      "askedYou": "{name} asked you to become the owner. They become an admin and can undo this for 7 days.",
+      "decline": "No, stay an admin",
+      "accept": "Become the owner",
+      "undoUntil": "You handed the workspace over to {name}. You can undo this until {date, date, fullDate}.",
+      "undo": "Undo the hand-over",
+      "giveUp": "I do not need to undo",
+      "waitUndo": "{name} handed the workspace over to you and can undo it until {date, date, fullDate}. You can choose a new owner after that.",
+      "failed": "That did not go through. Nothing was changed. Try again."
+    },
     "roleGuide": {
       "title": "What each role can do",
-      "admin": "Everything, including members and branding.",
+      "owner": "Everything an admin can do, and the plan, payments and handing over the workspace. One per workspace.",
+      "admin": "Every job, and members, branding and workspace settings.",
       "recruiter": "Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.",
       "hiring_owner": "Only the jobs they are given: approve the scoring guides sent to them, interview, and review decision packs.",
       "interviewer": "Only the candidates they interview: submit scorecards. No rankings or other scores."

@@ -31,6 +31,8 @@ describe('bulkActionsFor', () => {
     ]);
     expect(bulkActionsFor('interviewer', on)).toEqual([]);
     expect(bulkActionsFor('hiring_owner', on)).toEqual([]);
+    // AIV-P2-206: the owner holds what an admin holds.
+    expect(bulkActionsFor('owner', on)).toEqual(bulkActionsFor('admin', on));
   });
 
   it('offers Compare with no flag on, now the comparison page exists (AIV-P1-047)', () => {

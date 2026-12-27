@@ -1,8 +1,8 @@
 import { useTranslations } from '@credalent/i18n/react';
-import { ROLES, type Role } from '@credalent/workspaces';
-import { Button, DialogClose, DialogFooter, Input, Label, Select } from '@credalent/ui';
+import { ASSIGNABLE_ROLES, type Role } from '@credalent/workspaces';
+import { Button, DialogClose, DialogFooter, Input, Label, Note, Select } from '@credalent/ui';
 import { useState } from 'react';
-import { parseInviteForm, type InviteState, type Option } from '../domain/members.ts';
+import { parseInviteForm, placeFor, type InviteState, type Option, type Places } from '../domain/members.ts';
 import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
@@ -19,14 +19,21 @@ type InviteFormProps = {
   outbound: boolean;
   /** The link just made, shown once; null when none or when it was emailed. */
   link: InviteLinkPanelProps | null;
+  /** Places used and the plan's limit (AIV-P2-207); null where nothing is limited. */
+  places?: Places | null;
 };
 
 /**
  * "Invite member", inside its dialog (AIV-P1-108): email, role, the title shown in the app, and for hiring owners and
- * interviewers their jobs.
+ * interviewers their jobs. Under the role, what it does to the places (AIV-P2-207, R-TeamInvite artboard's summary): a
+ * paying role's count after this, or "Free, no place used"; with no place left the button is off, and the server
+ * refuses it whatever the page says. Deviation: one line under the role, not the artboard's side card, as this form is
+ * still the dialog (the Add people page is AIV-P2-209).
  */
 export function InviteForm(props: InviteFormProps) {
-  const { action, state, pending, role, onRoleChange, showPicker, jobs, clients, outbound, link } = props;
+  const { action, state, pending, role, onRoleChange, showPicker, jobs, clients, outbound, link, places } = props;
+  const place = places ? placeFor(role, places) : null;
+  const full = !!place && !place.free && place.full;
   const t = useTranslations('members');
   // noValidate: the schema refuses a bad address here, in our words; the server checks the whole form again.
   const [emailInvalid, setEmailInvalid] = useState(false);
@@ -93,12 +100,25 @@ export function InviteForm(props: InviteFormProps) {
           value={role}
           onChange={(event) => onRoleChange(event.target.value as Role)}
         >
-          {ROLES.map((r) => (
+          {ASSIGNABLE_ROLES.map((r) => (
             <option key={r} value={r}>
               {t(`roles.${r}`)}
             </option>
           ))}
         </Select>
+        {place && (
+          <p className="text-meta text-text-2">
+            <b className="text-text">
+              {place.free ? t('places.free') : t('places.after', { after: place.after, limit: place.limit })}
+            </b>{' '}
+            {t(place.free ? 'places.freeWhy' : 'places.paysWhy')}
+          </p>
+        )}
+        {full && (
+          <Note tone="warn" lead={t('places.fullLead')}>
+            {t('places.full')}
+          </Note>
+        )}
         <Label htmlFor="invite-title-field">
           {t('invite.jobTitle')} <span className="ms-1 font-normal text-text-2">{t('invite.optional')}</span>
         </Label>
@@ -130,7 +150,7 @@ export function InviteForm(props: InviteFormProps) {
           <DialogClose asChild>
             <Button>{t('actions.cancel')}</Button>
           </DialogClose>
-          <Button type="submit" variant="primary" disabled={pending}>
+          <Button type="submit" variant="primary" disabled={pending || full}>
             {t(outbound ? 'invite.submit' : 'invite.submitLink')}
           </Button>
         </DialogFooter>

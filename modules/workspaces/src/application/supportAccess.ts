@@ -11,7 +11,7 @@ import {
 } from '../domain/supportAccess.ts';
 import type { WorkspaceContext } from '../contracts/index.ts';
 import type { WorkspaceStatus } from '../domain/workspace.ts';
-import { ForbiddenError, type Action } from '../domain/permissions.ts';
+import { ForbiddenError, isAdmin, type Action } from '../domain/permissions.ts';
 
 export type SupportAccessStore = {
   insert(access: SupportAccess): Promise<void>;
@@ -224,7 +224,7 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
       async view(ctx: WorkspaceContext): Promise<SupportAccess | null> {
         // Admins only, without the second factor an answer needs: reading it must not send them to sign in again.
         await ports.authorize(ctx, 'member.self');
-        if (ctx.role !== 'admin') throw new ForbiddenError();
+        if (!isAdmin(ctx.role)) throw new ForbiddenError();
         const found = await ports.storeFor(ctx.tx).latest(ctx.workspaceId);
         return found && asOf(found, now());
       },

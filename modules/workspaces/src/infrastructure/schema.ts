@@ -19,8 +19,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { ACCENTS } from '../domain/branding.ts';
+import { HAND_OVER_STATUSES } from '../domain/handOver.ts';
 import { INVITATION_CHANNELS } from '../domain/invitation.ts';
 import {
+  ASSIGNABLE_ROLES,
   MEMBER_STATUSES,
   ROLES,
   WORKSPACE_STATUSES,
@@ -88,8 +90,12 @@ export const member = workspaces
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.userId] }),
       // Must list exactly ROLES and MEMBER_STATUSES (domain/workspace.ts); changing either needs a new migration.
-      check('member_role_check', sql`${t.role} in ('admin', 'recruiter', 'hiring_owner', 'interviewer')`),
+      check('member_role_check', sql`${t.role} in ('owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer')`),
       check('member_status_check', sql`${t.status} in ('invited', 'active', 'removed')`),
+      // SAFETY: one active owner per workspace (ADR-029 point 10), whatever the code does.
+      uniqueIndex('member_one_owner')
+        .on(t.workspaceId)
+        .where(sql`${t.role} = 'owner' and ${t.status} = 'active'`),
       tenantPolicy('member_tenant_isolation', t.workspaceId),
       // The named cross-workspace read (ADR-005 point 4, AIV-P2-060): read-only, the rows of the user the transaction
       // names in `app.user_id`, set only by listOwnMemberships in its own transaction (tenancy.test.ts).
@@ -190,7 +196,7 @@ export const invitation = workspaces
       email: text().notNull(),
       // The invitee's name as typed (AIV-P1-280); rows from before the column have none.
       name: text(),
-      role: text({ enum: ROLES }).notNull(),
+      role: text({ enum: ASSIGNABLE_ROLES }).notNull(),
       title: text(),
       jobIds: uuid('job_ids')
         .array()
@@ -212,6 +218,7 @@ export const invitation = workspaces
     (t) => [
       // Must list exactly INVITATION_CHANNELS.
       check('invitation_channel_check', sql`${t.channel} in ('email', 'link')`),
+      // Must list exactly ASSIGNABLE_ROLES: nobody is invited as the owner (ADR-029 point 10).
       check('invitation_role_check', sql`${t.role} in ('admin', 'recruiter', 'hiring_owner', 'interviewer')`),
       // Hiring owners and interviewers name at least one job or client; admins and recruiters none (assertAccessFitsRole).
       check(
@@ -353,6 +360,29 @@ export const supportAccess = workspaces
         .where(sql`${t.status} in ('requested', 'approved')`),
       index('support_access_workspace_idx').on(t.workspaceId, t.requestedAt),
       tenantPolicy('support_access_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The workspace's one hand-over request (AIV-P2-206, ADR-029 point 10): the owner who asked, the admin asked, and when
+// they said yes, which starts the old owner's 7 days to undo. Two opaque user ids; the history is the audit log.
+export const handOver = workspaces
+  .table(
+    'hand_over',
+    {
+      workspaceId: uuid('workspace_id')
+        .primaryKey()
+        .references(() => workspace.id),
+      fromUserId: uuid('from_user_id').notNull(),
+      toUserId: uuid('to_user_id').notNull(),
+      status: text({ enum: HAND_OVER_STATUSES }).notNull(),
+      acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    },
+    (t) => [
+      // Must list exactly HAND_OVER_STATUSES (domain/handOver.ts); changing them needs a new migration.
+      check('hand_over_status_check', sql`${t.status} in ('asked', 'accepted', 'ended')`),
+      check('hand_over_accepted_check', sql`(${t.status} = 'accepted') = (${t.acceptedAt} is not null)`),
+      tenantPolicy('hand_over_tenant_isolation', t.workspaceId),
     ],
   )
   .enableRLS();

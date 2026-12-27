@@ -31,6 +31,8 @@ const MEMBER_ROLE_KEYS = new Set([
   'emails.operatorRoleChanged.subject',
   'emails.operatorRoleChanged.heading',
   'emails.operatorRoleChanged.body',
+  // AIV-P2-207: who uses a seat, by their role in the workspace, never a job.
+  'ops.workspaces.account.plan.refusals.seats_in_use',
   'emails.memberInvitation.preheader',
   'members.table.role',
   // AIV-P5-083: a member’s role, in support’s read of the setup.

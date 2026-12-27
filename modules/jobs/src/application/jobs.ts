@@ -1,6 +1,7 @@
 import type { NewEntry } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import {
+  recruits,
   ForbiddenError,
   type Action,
   type Client,
@@ -336,7 +337,7 @@ const resourceOf = (job: Job): JobResource => ({ jobId: job.id, clientId: job.cl
 
 /** Pay and visa facts are for admins and recruiters only (AIV-P1-687): every job read for a person goes through this. */
 function shownTo<J extends Job>({ role }: Pick<WorkspaceContext, 'role'>, job: J): J {
-  if (role === 'admin' || role === 'recruiter' || !job.facts) return job;
+  if (recruits(role) || !job.facts) return job;
   const { salary: _salary, bonus: _bonus, visa: _visa, ...facts } = job.facts;
   return { ...job, facts };
 }
@@ -1447,7 +1448,7 @@ export function jobsUseCases({
 
     async listRubricsToApprove(ctx: WorkspaceContext): Promise<RubricToApprove[]> {
       // Only admins and recruiters approve a draft (ADR-014); anyone else has nothing waiting for them here.
-      if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return [];
+      if (!recruits(ctx.role)) return [];
       await authorize(ctx, 'rubric.edit');
       return storeFor(ctx.tx).openRubrics(ctx.workspaceId);
     },

@@ -8,6 +8,7 @@ import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
+import { handOverUseCases } from './application/handOver.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { statusUseCases } from './application/status.ts';
@@ -27,7 +28,7 @@ import {
   type WorkspaceDirectory,
   type WorkspacesContract,
 } from './contracts/index.ts';
-import { ForbiddenError, grantsCover, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
+import { ForbiddenError, grantsCover, isAdmin, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
 import { withDefaults } from './domain/settings.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
@@ -83,7 +84,8 @@ export function createWorkspaces(
   });
   const clients = clientsUseCases({ storeFor, newId, authorize: context.authorize });
   return {
-    ...workspacesUseCases({ inWorkspace, newId }),
+    ...workspacesUseCases({ inWorkspace, newId, now }),
+    ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
     ...context,
     ...clients,
     ...invitationsUseCases({
@@ -181,7 +183,8 @@ export async function accessRequestWaitsAsSystem(
 ): Promise<boolean> {
   const found = await supportAccessStore(tx).find(workspaceId, accessId);
   if (found?.status !== 'requested' || !isOpen(found, now)) return false;
-  return (await readAccess(tx, workspaceId, userId)).role === 'admin';
+  const { role } = await readAccess(tx, workspaceId, userId);
+  return role !== null && isAdmin(role);
 }
 
 /** The candidate site's context (AIV-P3-008): the workspace's scoped transaction, the workspace's status, no member. */
@@ -315,8 +318,13 @@ export const recruitersAsSystem = readRecruiters;
  * The workspace's active members with one of these roles, as the system: who an operator's message is for
  * (AIV-P2-190). None where the workspace takes no new work.
  */
-export const membersByRoleAsSystem = async <R extends Role>(tx: Tx, workspaceId: string, roles: readonly R[]) =>
-  (await workspaceActiveAsSystem(tx, workspaceId)) ? readMembersByRole(tx, workspaceId, roles) : [];
+export const membersByRoleAsSystem = async <R extends Role>(tx: Tx, workspaceId: string, roles: readonly R[]) => {
+  if (!(await workspaceActiveAsSystem(tx, workspaceId))) return [];
+  // The owner holds every admin right (ADR-029 point 9): asked for admins, the owner is one of them.
+  const asked: readonly Role[] = (roles as readonly Role[]).includes('admin') ? [...roles, 'owner'] : roles;
+  const found = await readMembersByRole(tx, workspaceId, asked);
+  return found.map((m) => ({ userId: m.userId, role: (m.role === 'owner' ? 'admin' : m.role) as R }));
+};
 
 /** The workspace's clients as the system reads them in its scoped transaction: the listing backfill's name guard (AIV-P1-668). */
 export const clientsAsSystem = readClients;

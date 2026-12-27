@@ -1,5 +1,5 @@
 import 'server-only';
-import { SUPPORT_ACCESS_HOURS } from '@credalent/workspaces';
+import { isAdmin, SUPPORT_ACCESS_HOURS } from '@credalent/workspaces';
 import { helperName } from '@/features/support/domain/help.ts';
 import { getIdentity } from '@/server/auth';
 import { getSupportAccess, isOperator } from '@/server/supportAccess';
@@ -12,7 +12,7 @@ import type { AccessRequestView } from '../domain/supportAccess.ts';
  */
 export async function loadSupportAccess(): Promise<(AccessRequestView & { supportRequestId: string | null }) | null> {
   const member = await currentMembership();
-  if (member?.role !== 'admin') return null;
+  if (!member || !isAdmin(member.role)) return null;
   const read = (
     await inActiveWorkspace(async (ctx) => {
       const found = await getSupportAccess().member.view(ctx);

@@ -47,6 +47,7 @@ import {
   type Unaged,
   type YouItem,
 } from '../domain/desk.ts';
+import { recruits } from '@credalent/workspaces';
 
 /** Every job the member may see, by id: its title, and for an open one `distinctTitles`' (one title, read apart). */
 type Titles = ReadonlyMap<string, string>;
@@ -318,7 +319,7 @@ async function timeOffers(
   const news = (await getInterviews().listTimeOffers(ctx)).filter((o) => o.state !== 'waiting');
   if (!news.length) return [];
   const others = (await getWorkspaces().listMembers(ctx)).filter(
-    (m) => m.userId !== ctx.userId && m.status === 'active' && (m.role === 'admin' || m.role === 'recruiter'),
+    (m) => m.userId !== ctx.userId && m.status === 'active' && recruits(m.role),
   );
   const offers = new Map(
     news.filter((o) => others.every((m) => m.userId !== o.offeredBy)).map((o) => [o.interviewId, o]),
@@ -372,7 +373,7 @@ async function ownerNames(ctx: WorkspaceContext, ids: string[]): Promise<Map<str
 async function hireCard(): Promise<HireCard | null> {
   try {
     const result = await inActiveWorkspace(async (ctx) =>
-      ctx.role === 'admin' || ctx.role === 'recruiter' ? await getInsights().getHires(ctx) : null,
+      recruits(ctx.role) ? await getInsights().getHires(ctx) : null,
     );
     if (!result?.value) return null;
     const { northStar, passLine } = result.value;
@@ -407,7 +408,7 @@ export async function loadDesk(): Promise<Desk | null> {
   const now = new Date();
   const result = await inActiveWorkspace(async (ctx): Promise<Omit<Desk, 'demo' | 'hires'>> => {
     const timeZone = await workspaceTimeZone(ctx);
-    const sends = ctx.role === 'admin' || ctx.role === 'recruiter';
+    const sends = recruits(ctx.role);
     const all = await getJobs().listJobs(ctx);
     const listed = all.filter((j) => j.stage !== 'closed');
     // AIV-P1-489: two open jobs with one title read apart on every card (the Jobs list names them the same way).

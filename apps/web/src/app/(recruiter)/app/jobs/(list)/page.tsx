@@ -10,6 +10,7 @@ import { getJobs } from '@/server/jobs';
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
 import { JobsListClient } from './JobsListClient.tsx';
+import { recruits } from '@credalent/workspaces';
 
 export const generateMetadata = screenMetadata('jobs');
 
@@ -23,8 +24,7 @@ export default async function JobsPage() {
     const agency = (await getWorkspaces().getWorkspace(ctx))?.type === 'agency';
     // Archived clients too: their existing jobs keep showing the client's name (AIV-P1-056).
     // Only admins and recruiters may list clients (`client.manage`); hiring owners and interviewers see no client names.
-    const clients =
-      agency && (ctx.role === 'admin' || ctx.role === 'recruiter') ? await getWorkspaces().listClients(ctx) : [];
+    const clients = agency && recruits(ctx.role) ? await getWorkspaces().listClients(ctx) : [];
     const jobs = await getJobs().listJobsForDesk(ctx);
     const ids = jobs.map((job) => job.id);
     // The job header's facts, in the same transaction, so a row's counts are the header's (AIV-P1-283).
@@ -37,10 +37,10 @@ export default async function JobsPage() {
       packs,
       clients,
       timeZone: await workspaceTimeZone(ctx),
-      canAdd: ctx.role === 'admin' || ctx.role === 'recruiter',
+      canAdd: recruits(ctx.role),
       active: ctx.status === 'active',
       // AIV-P5-070: only who may add a job is told about the limit.
-      full: ctx.role === 'admin' || ctx.role === 'recruiter' ? await featureState(ctx, 'core.jobs') : null,
+      full: recruits(ctx.role) ? await featureState(ctx, 'core.jobs') : null,
     };
   });
   if (!result) notFound();

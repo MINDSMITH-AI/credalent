@@ -1,7 +1,21 @@
 // A workspace is a tenant: one hiring team. Members belong to it with a role (ADR-005).
 
-export const ROLES = ['admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
+import { isAdmin } from './permissions.ts';
+
+export const ROLES = ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] as const;
 export type Role = (typeof ROLES)[number];
+
+/**
+ * The roles a person can be invited as or changed to. Never `owner` (ADR-029 point 10): a workspace has one, its
+ * creator, and it moves only by a hand-over. Mirrored by `invitation_role_check`.
+ */
+export const ASSIGNABLE_ROLES = [
+  'admin',
+  'recruiter',
+  'hiring_owner',
+  'interviewer',
+] as const satisfies readonly Role[];
+export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 export const MEMBER_STATUSES = ['invited', 'active', 'removed'] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
@@ -138,16 +152,17 @@ export type JobGrant = {
 };
 
 const MESSAGES = {
-  forbidden: 'Only a workspace admin can change roles',
+  forbidden: 'Only the owner or an admin can change roles, and never the owner’s',
   not_found: 'No such member in this workspace',
   last_admin: 'A workspace needs at least one admin',
+  undo_open: 'This person can still undo the hand-over. They give that up first, or it ends after 7 days.',
   not_agency: 'Only agency workspaces have clients.',
   has_clients: 'Archive every client before making this workspace an in-house team.',
   client_exists: 'A client with this name already exists.',
   client_name: "Enter the client's name.",
   client_not_found: 'No such client in this workspace',
   grant_role: 'Only hiring owners and interviewers get job access.',
-  owner_role: 'Only an active hiring owner or admin can be a job’s hiring owner.',
+  owner_role: 'Only an active hiring owner, admin or owner can be a job’s hiring owner.',
   not_synthetic: 'Only a synthetic demo workspace can be seeded or purged.',
   no_workspace: 'No such workspace',
   status_conflict: 'The workspace status has changed. Reload and try again.',
@@ -174,16 +189,22 @@ export class WorkspaceError extends Error {
 }
 
 /**
- * Throws unless `actorUserId` may give `targetUserId` the role `role`, given every member of the workspace:
- * only an active admin changes roles, and the last active admin cannot stop being one.
+ * Throws unless `actorUserId` may give `targetUserId` the role `role`, given every member of the workspace: only the
+ * active owner or an active admin changes roles. The owner's role is changed by nobody, and nobody is made owner this
+ * way (`forbidden`, ADR-029 point 10): it moves only by a hand-over. While a workspace has no owner, its last active
+ * admin cannot stop being one (`last_admin`). Removing a member asks the same.
  */
 export function assertCanChangeRole(members: Member[], actorUserId: string, targetUserId: string, role: Role): void {
   const active = members.filter((m) => m.status === 'active');
-  if (active.find((m) => m.userId === actorUserId)?.role !== 'admin') throw new WorkspaceError('forbidden');
+  const actor = active.find((m) => m.userId === actorUserId);
+  if (!actor || !isAdmin(actor.role)) throw new WorkspaceError('forbidden');
   const target = members.find((m) => m.userId === targetUserId && m.status !== 'removed');
   if (!target) throw new WorkspaceError('not_found');
+  if (target.role === 'owner' || role === 'owner') throw new WorkspaceError('forbidden');
+  // A workspace that has no owner (one made before the owner role, ADR-029 point 10) keeps the rule it had: its last
+  // active admin cannot stop being one.
   const admins = active.filter((m) => m.role === 'admin');
-  if (role !== 'admin' && admins.length === 1 && admins[0]?.userId === targetUserId)
+  if (!active.some((m) => m.role === 'owner') && role !== 'admin' && admins.length === 1 && admins[0] === target)
     throw new WorkspaceError('last_admin');
 }
 

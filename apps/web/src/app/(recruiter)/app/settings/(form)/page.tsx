@@ -30,6 +30,7 @@ import { defaultLocale, defaultTimeZone, formatDate, getTranslations } from '@cr
 import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
+import { loadHandOver } from '@/features/members/services/loadHandOver.ts';
 import { loadMembers } from '@/features/members/services/loadMembers.ts';
 import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
 import { Chip, Note, PageLayout } from '@credalent/ui';
@@ -111,6 +112,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       apiKeys: (await allows(ctx, 'api_key.view')) ? await loadApiKeys(ctx) : null,
       // AIV-P1-003: only an admin lists and manages members.
       members: (await allows(ctx, 'member.invite')) ? await loadMembers(ctx) : null,
+      // AIV-P2-206: the owner and admins see who the owner is, and the one hand-over step that is theirs.
+      handOver: (await allows(ctx, 'member.invite')) ? await loadHandOver(ctx) : null,
       clients: clients?.map((c) => ({
         id: c.id,
         name: c.name,
@@ -127,6 +130,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
     branding,
     canEdit,
     members,
+    handOver,
     clients,
     apiKeys,
     brandLock,
@@ -176,8 +180,11 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
             settings={settings}
             canEdit={canEdit}
             outbound={outboundOn()}
-            inviteLocked={
-              seats?.lock ? t('featureLock.membersReason', { used: seats.used ?? 0, limit: Number(seats.limit) }) : null
+            handOver={handOver}
+            places={
+              typeof seats?.used === 'number' && typeof seats.limit === 'number'
+                ? { used: seats.used, limit: seats.limit }
+                : null
             }
           />
           {clients && <ClientsClient rows={clients} />}

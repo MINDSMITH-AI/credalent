@@ -2,6 +2,8 @@ import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
 import { assertJobOpen, JobClosedError } from '@credalent/jobs';
 import {
+  isAdmin,
+  recruits,
   ForbiddenError,
   SecondFactorRequiredError,
   trialEnded,
@@ -78,7 +80,8 @@ async function refused(error: unknown): Promise<void> {
  * the settings pages say why (AIV-P1-480). Others pass: the page checks the rest.
  */
 export async function settingsLocked(): Promise<boolean> {
-  return (await currentMembership())?.role === 'admin' && !(await proofFresh());
+  const role = (await currentMembership())?.role;
+  return !!role && isAdmin(role) && !(await proofFresh());
 }
 
 /**
@@ -177,7 +180,7 @@ export function workspaceAction<Input, Result>(
  * and for hiring owners and interviewers, who may not list clients (`client.manage`).
  */
 export const clientName = async (ctx: WorkspaceContext, clientId: string | null): Promise<string | null> =>
-  clientId && (ctx.role === 'admin' || ctx.role === 'recruiter')
+  clientId && recruits(ctx.role)
     ? ((await getWorkspaces().listClients(ctx)).find((c) => c.id === clientId)?.name ?? null)
     : null;
 
@@ -203,7 +206,7 @@ export const currentMembership = cache(async () => {
     synthetic: workspace.synthetic,
     status: workspace.status,
     // AIV-P5-057: admins are told their trial ended, and nobody else; nothing is locked by it. Never in the pilot.
-    trialEnded: role === 'admin' && !pilotMode() && trialEnded(workspace.trialEndsOn, clock()),
+    trialEnded: isAdmin(role) && !pilotMode() && trialEnded(workspace.trialEndsOn, clock()),
   };
 });
 

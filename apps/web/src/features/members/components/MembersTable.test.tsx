@@ -78,7 +78,9 @@ function Table({
   dialog = null,
   onOpenDialog = vi.fn(),
   action = vi.fn(),
+  rows = ROWS,
 }: {
+  rows?: MemberRow[];
   dialog?: MemberDialog | null;
   onOpenDialog?: () => void;
   action?: (form: FormData) => void;
@@ -86,7 +88,7 @@ function Table({
   return (
     <IntlProvider {...intl}>
       <MembersTable
-        rows={ROWS}
+        rows={rows}
         jobs={[]}
         clients={null}
         action={action}
@@ -110,6 +112,33 @@ const names = (email: string) =>
   within(screen.getByText(email).closest('tr') as HTMLElement)
     .getAllByRole('button')
     .map((b) => b.getAttribute('aria-label'));
+
+// AIV-P2-206 (ADR-029 point 10): the owner changes only by a hand-over; the server refuses the rest whatever the page shows.
+describe('the owner’s row', () => {
+  it('reads "Owner" and offers no role change and no removal', () => {
+    const owner: MemberRow = {
+      ...base,
+      id: 'u0',
+      name: 'Ayesha Perera',
+      email: 'ayesha.perera@example.com',
+      label: 'Ayesha Perera',
+      role: 'owner',
+      title: null,
+      access: [],
+    };
+    render(<Table rows={[owner, ...ROWS]} />);
+    expect(cells('ayesha.perera@example.com')).toEqual([
+      'Ayesha Pereraayesha.perera@example.com',
+      'Owner',
+      'All jobs',
+      '',
+    ]);
+    const row = screen.getByText('ayesha.perera@example.com').closest('tr') as HTMLElement;
+    expect(within(row).queryAllByRole('button')).toEqual([]);
+    // An admin's row keeps its buttons.
+    expect(names('head.of.engineering@example.com')).toContain('Change the role of h***@example.com');
+  });
+});
 
 describe('Members and roles: the table', () => {
   // SAFETY: mutation check: restored the "Edit" column -> the columnheader and cells assertions failed

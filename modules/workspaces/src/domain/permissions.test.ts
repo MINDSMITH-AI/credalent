@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { adminOnly, grantsCover, ownerGrantChange } from './permissions.ts';
+import {
+  adminOnly,
+  grantsCover,
+  isAdmin,
+  ownerGrantChange,
+  PERMISSIONS,
+  recruits,
+  type Action,
+} from './permissions.ts';
+import { ROLES, type Role } from './workspace.ts';
 
 const DUNE = 'client-dune';
 const FALCON = 'client-falcon';
@@ -39,5 +48,39 @@ describe('adminOnly', () => {
     ['member.invite', true],
     ['job.create', false],
     ['candidate.view', false],
+    // SAFETY: mutation check: adminOnly back to `role === 'admin'` -> these three rows and the two above failed (no
+    // action is admin-only once the owner holds it, so none would ask for a second factor)
+    ['workspace.plan', true],
+    ['owner.hand_over', true],
+    ['owner.hand_over_answer', true],
   ] as const)('%s: %s', (action, expected) => expect(adminOnly(action)).toBe(expected));
+});
+
+const actions = Object.keys(PERMISSIONS) as Action[];
+const rolesOf = (action: Action) => PERMISSIONS[action].roles as readonly Role[];
+
+// AIV-P2-206 (ADR-029 point 9): the owner can do everything an admin can, and three things are the owner's alone.
+describe('the owner in the permission matrix', () => {
+  // SAFETY: mutation check: took 'owner' out of 'job.create' -> this test failed
+  it('holds every action an admin holds', () => {
+    expect(actions.filter((a) => rolesOf(a).includes('admin') && !rolesOf(a).includes('owner'))).toEqual([]);
+  });
+
+  it('alone opens the plan and asks for a hand-over; an admin may only answer one', () => {
+    expect(actions.filter((a) => rolesOf(a).includes('owner') && !rolesOf(a).includes('admin'))).toEqual([
+      'workspace.plan',
+      'owner.hand_over',
+    ]);
+    expect(rolesOf('owner.hand_over_answer')).toEqual(['owner', 'admin']);
+  });
+
+  it('ADR-029 point 9: recruiters still approve scoring guides and record decisions', () => {
+    expect(rolesOf('rubric.approve')).toContain('recruiter');
+    expect(rolesOf('decision.record')).toContain('recruiter');
+  });
+
+  it('isAdmin is the owner and admins; recruits (who uses a place) adds recruiters', () => {
+    expect(ROLES.filter(isAdmin)).toEqual(['owner', 'admin']);
+    expect(ROLES.filter(recruits)).toEqual(['owner', 'admin', 'recruiter']);
+  });
 });

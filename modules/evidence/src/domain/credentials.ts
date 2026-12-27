@@ -97,6 +97,7 @@ export const quotesAnswer = (answer: string, quote: string) =>
   words(quote) !== '' && words(answer).includes(words(quote));
 
 const REVIEWERS = {
+  owner: 'the workspace owner',
   admin: 'an admin',
   recruiter: 'a recruiter',
   hiring_owner: 'the hiring owner',

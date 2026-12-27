@@ -3,7 +3,7 @@ import { personLabel } from '@credalent/identity';
 import 'server-only';
 import { PackError, type PackView } from '@credalent/decisions';
 import { IntakeError } from '@credalent/intake';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { forbidden } from 'next/navigation';
 import { z } from 'zod';
 import { needRows, type NeedRow } from '@/features/evidence-profile/domain/needs.ts';
@@ -43,7 +43,7 @@ const isId = (id: string) => z.uuid().safeParse(id).success;
  */
 export const loadPack = (jobId: string, packId: string): Promise<PackPage | 'notFound' | null> =>
   // The overview's branding chip links to Settings for an admin only, who alone saves branding (AIV-P1-551).
-  withPack(jobId, packId, async (ctx, page) => ({ ...page, mayBrand: ctx.role === 'admin' }));
+  withPack(jobId, packId, async (ctx, page) => ({ ...page, mayBrand: isAdmin(ctx.role) }));
 
 /**
  * The pack as the hiring owner will see it (AIV-P1-116), with `loadPack`'s access, answers and card text. Never a

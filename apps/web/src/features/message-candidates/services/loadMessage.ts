@@ -1,7 +1,7 @@
 import { recording } from '@/features/decision-pack/domain/pack.ts';
 import 'server-only';
 import { randomUUID } from 'node:crypto';
-import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
+import { isAdmin, JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
 import { getDecisions } from '@/server/decisions';
@@ -92,7 +92,7 @@ export const loadMessage = (jobId: string, query: Query): Promise<MessagePage | 
       jobId: job.id,
       job: job.title,
       workspace: (await getWorkspaces().getWorkspace(ctx))?.name ?? '',
-      mayBrand: ctx.role === 'admin',
+      mayBrand: isAdmin(ctx.role),
       sender: (await senderFor(ctx)).name,
       outbound: outboundOn(),
       kind,

@@ -502,9 +502,9 @@ export const approvesAs = (
   userId: string,
   job: Pick<Job, 'hiringOwnerUserId'>,
 ): 'owner' | 'recruiter' | null =>
-  job.hiringOwnerUserId === userId && (role === 'admin' || role === 'hiring_owner')
+  job.hiringOwnerUserId === userId && (role === 'owner' || role === 'admin' || role === 'hiring_owner')
     ? 'owner'
-    : role === 'admin' || role === 'recruiter'
+    : role === 'owner' || role === 'admin' || role === 'recruiter'
       ? 'recruiter'
       : null;
 

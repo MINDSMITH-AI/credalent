@@ -22,6 +22,7 @@ import {
   type ShareState,
 } from '../domain/share.ts';
 import type { Ports as PackPorts } from './packs.ts';
+import { recruits } from '@credalent/workspaces';
 
 /** The share store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type ShareStore = {
@@ -260,7 +261,7 @@ export function shareUseCases(ports: SharePorts) {
      * get an empty list.
      */
     async listMyClientLinks(ctx: WorkspaceContext): Promise<MyClientLink[]> {
-      if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return [];
+      if (!recruits(ctx.role)) return [];
       const at = now();
       const links: MyClientLink[] = [];
       const shared = await shareStoreFor(ctx.tx).listSharedBy(ctx.workspaceId, ctx.userId);

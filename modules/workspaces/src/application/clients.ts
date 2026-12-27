@@ -1,4 +1,4 @@
-import { JOB_SCOPED_ROLES, ownerGrantChange, type Action, type JobResource } from '../domain/permissions.ts';
+import { isAdmin, JOB_SCOPED_ROLES, ownerGrantChange, type Action, type JobResource } from '../domain/permissions.ts';
 import { WorkspaceError, type Client, type JobGrant, type WorkspaceType } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -154,7 +154,8 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       const members = await store.lockMembers(ctx.workspaceId);
       const roleOf = (userId: string) => members.find((m) => m.userId === userId && m.status === 'active')?.role;
       const grantRole = grant && roleOf(grant);
-      if (grant && grantRole !== 'hiring_owner' && grantRole !== 'admin') throw new WorkspaceError('owner_role');
+      if (grant && !(grantRole && (grantRole === 'hiring_owner' || isAdmin(grantRole))))
+        throw new WorkspaceError('owner_role');
       const removed =
         revoke && members.some((m) => m.userId === revoke && m.role === 'hiring_owner')
           ? await store.deleteJobGrant(ctx.workspaceId, revoke, input.jobId)

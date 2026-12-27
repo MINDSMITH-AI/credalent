@@ -15,6 +15,7 @@ import {
   type Member,
   type SwitcherOption,
 } from '../domain/shell.ts';
+import { recruits } from '@credalent/workspaces';
 
 /**
  * The signed-in member in their active workspace. Null when they belong to no workspace yet; a removed member gets
@@ -49,7 +50,7 @@ export async function mayOpen(id: ScreenId): Promise<boolean> {
  */
 export async function sidebarClients(): Promise<{ id: string; name: string }[] | null> {
   const result = await inActiveWorkspace(async (ctx) => {
-    if (ctx.role !== 'admin' && ctx.role !== 'recruiter') return null;
+    if (!recruits(ctx.role)) return null;
     if ((await getWorkspaces().getWorkspace(ctx))?.type !== 'agency') return null;
     return (await getWorkspaces().listClients(ctx))
       .filter((client) => !client.archivedAt)

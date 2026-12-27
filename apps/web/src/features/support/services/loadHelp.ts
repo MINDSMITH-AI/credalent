@@ -1,7 +1,7 @@
 import 'server-only';
 import { SupportError, supportMinutesLeft, type SupportRequest } from '@credalent/support';
 import { settleRead } from '@credalent/notifications/composition';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { isAdmin, ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
@@ -21,7 +21,7 @@ type RequestList = { rows: RequestRow[]; total: number; page: number; pageSize: 
 /** The member's own requests, an admin's the whole workspace's, 10 a page. */
 export async function loadRequests(page: number): Promise<RequestList | null> {
   const found = await inActiveWorkspace(async (ctx) => {
-    const admin = ctx.role === 'admin';
+    const admin = isAdmin(ctx.role);
     const list = await getSupport().list(ctx, { scope: admin ? 'workspace' : 'mine', page });
     const rows: RequestRow[] = list.requests.map((r) => ({
       id: r.id,
