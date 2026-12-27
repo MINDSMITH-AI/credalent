@@ -20,6 +20,7 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { seedJobRow } from './jobRow.ts';
 
 // AIV-P1-024 acceptance scenarios against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005).
 // Synthetic cast only (docs/00-product/personas.md).
@@ -119,6 +120,7 @@ beforeAll(async () => {
   candidates = createCandidates(workspaces, () => NOW);
   evidence = createEvidence(workspaces, audit, () => NOW);
   w1 = await newWorkspace('Demo hiring team');
+  await seedJobRow(admin, w1, JOB);
   w2 = await newWorkspace('Gulf Talent Partners');
   sara = await person(w1, 'Sara Al Qahtani');
   await withWorkspace(app, w1, (tx) =>

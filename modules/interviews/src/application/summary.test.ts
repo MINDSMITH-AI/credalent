@@ -481,7 +481,8 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     await expect(s.useCases.getMeetingSummary(ctxAs('admin'), id(999))).resolves.toBeNull();
     await expect(
       s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), id(998), [RETRIEVAL]),
-    ).rejects.toMatchObject({ code: 'summary_not_found' });
+      // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
+    ).rejects.toThrow(ForbiddenError);
   });
 
   it('an interview still scheduled takes no summary, nor a cancelled one', async () => {
@@ -537,9 +538,8 @@ describe('previewScorecardRatings', () => {
   it('no assessment, a refusal by the assessment, another interview and malformed ratings are refused', async () => {
     const s = setup();
     const lina = ctxAs('interviewer', LINA);
-    await expect(s.useCases.previewScorecardRatings(lina, id(61), ratings)).rejects.toMatchObject({
-      code: 'interview_not_found',
-    });
+    // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
+    await expect(s.useCases.previewScorecardRatings(lina, id(61), ratings)).rejects.toThrow(ForbiddenError);
     s.decisions.latestAssessment.mockResolvedValueOnce(null);
     await expect(s.useCases.previewScorecardRatings(lina, INTERVIEW.id, ratings)).rejects.toMatchObject({
       code: 'not_assessed',

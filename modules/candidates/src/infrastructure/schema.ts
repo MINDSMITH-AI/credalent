@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -173,6 +173,7 @@ export const note = candidates
         sql`(${t.deletedAt} is null and char_length(btrim(${t.body})) between 1 and 2000) or (${t.deletedAt} is not null and ${t.body} is null)`,
       ),
       tenantPolicy('note_tenant_isolation', t.workspaceId),
+      jobScopePolicy('note_job_scope', t.jobId),
     ],
   )
   .enableRLS();

@@ -2,6 +2,7 @@
 import { auditReasonSchema, type AuditContract } from '@credalent/audit';
 // The subpath: the package's index also loads the migrator, which the web bundle cannot.
 import type { Db, Tx } from '@credalent/db';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -95,7 +96,7 @@ export function createCandidates(
       now,
       ...(merges && {
         autoMerge: (ctx, survivorId, mergedId, reason) =>
-          merges.merge(ctx, survivorId, mergedId, { reason, automatic: true }),
+          inWholeWorkspace(ctx.tx, () => merges.merge(ctx, survivorId, mergedId, { reason, automatic: true })),
       }),
       ...(merging && {
         auditRestoredOnArrival: (ctx, personId) =>
@@ -125,8 +126,16 @@ export function createCandidates(
       : { previewArchive: notWired, archivePeople: notWired, restorePeople: notWired }),
     detectDuplicates: merges?.detectDuplicates ?? notWired,
     previewMerge: merges?.previewMerge ?? notWired,
-    mergePeople: merges?.mergePeople ?? notWired,
-    unmergePeople: merges?.unmergePeople ?? notWired,
+    // A merge and its undo move a person's records on every job (AIV-P1-410): under a narrowed job scope they would
+    // silently leave the other jobs' rows behind.
+    // SAFETY: mutation check: mergePeople without inWholeWorkspace -> job-scope.test.ts "a merge and its undo" failed
+    mergePeople: merges
+      ? (ctx, survivorId, mergedId, reason) =>
+          inWholeWorkspace(ctx.tx, () => merges.mergePeople(ctx, survivorId, mergedId, reason))
+      : notWired,
+    unmergePeople: merges
+      ? (ctx, mergeId, reason) => inWholeWorkspace(ctx.tx, () => merges.unmergePeople(ctx, mergeId, reason))
+      : notWired,
     correctName: merging
       ? correctNameUseCase({
           storeFor: candidateStore,

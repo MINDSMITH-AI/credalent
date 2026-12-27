@@ -153,6 +153,7 @@ export {
   // The map itself, read on the server to draw "What each role can do" from what is checked (AIV-P2-208).
   PERMISSIONS,
   JOBS_IN_REACH,
+  missingJobRecord,
   recruits,
   SecondFactorRequiredError,
   WorkspacePausedError,

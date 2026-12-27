@@ -211,10 +211,9 @@ export function offerUseCases(ports: OfferPorts) {
       );
       // The slot rules over what every offer needs, read once: the members' jobs, the interviewers' bookings, the drafts.
       const mayInterview = await ports.interviewers(ctx);
-      const booked = Map.groupBy(
-        await storeFor(ctx.tx).list(ctx.workspaceId, ['scheduled', 'in_progress']),
-        (i) => i.interviewerUserId,
-      );
+      // A recruiter outside any group already sees every job (scoped roles returned above): no scope switch to pay for.
+      const taken = await storeFor(ctx.tx).bookings(ctx.workspaceId, undefined, !ctx.reach);
+      const booked = Map.groupBy(taken, (i) => i.interviewerUserId);
       const drafts = await storeFor(ctx.tx).listDrafts(
         ctx.workspaceId,
         waiting.map((i) => i.id),
@@ -223,7 +222,7 @@ export function offerUseCases(ports: OfferPorts) {
         now,
         canInterview: async (_ctx, userId, job) => mayInterview(userId, job),
         storeFor: () => ({
-          list: async (_workspaceId, _statuses, interviewerUserId) => booked.get(interviewerUserId ?? '') ?? [],
+          bookings: async (_workspaceId, interviewerUserId) => booked.get(interviewerUserId ?? '') ?? [],
           findDraft: async (_workspaceId, interviewId) => drafts.get(interviewId) ?? null,
         }),
       });

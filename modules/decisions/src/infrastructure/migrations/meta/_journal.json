@@ -183,6 +183,13 @@
       "when": 1798389218799,
       "tag": "0025_outbox_retention_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798393731739,
+      "tag": "0026_daily_giant_man",
+      "breakpoints": true
     }
   ]
 }

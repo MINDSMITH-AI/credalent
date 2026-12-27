@@ -3,7 +3,7 @@
 // interviewer's draft. Nothing here changes a score, evidence or stage: the scorecard submit is the one path that
 // scores an interview (AGENTS.md 1.5).
 import type { Tx } from '@credalent/db';
-import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, missingJobRecord, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { effectiveStatus, InterviewError, type Interview, type InterviewErrorCode } from '../domain/interview.ts';
 import {
@@ -194,7 +194,7 @@ export function summaryUseCases(ports: SummaryPorts & DecisionPorts) {
 
   async function proposed(ctx: WorkspaceContext, summaryId: string) {
     const summary = await summariesFor(ctx.tx).find(ctx.workspaceId, summaryId);
-    if (!summary) throw new InterviewError('summary_not_found');
+    if (!summary) throw missingJobRecord(ctx, new InterviewError('summary_not_found'));
     const interview = await summaryHolder(ctx, summary.interviewId);
     if (summary.status !== 'proposed') throw new InterviewError('summary_decided');
     return { interview, proposals: await summariesFor(ctx.tx).proposals(ctx.workspaceId, summaryId) };
