@@ -6,7 +6,7 @@ import { toggle } from '../domain/policy.ts';
 import type { Refusal } from '../domain/outcome.ts';
 import { savePolicy } from '../services/saveLibrary.ts';
 
-/** The evidence policy's dialog: its two lists as ticked, saved on "Save evidence policy", then the library refreshes. */
+/** The evidence policy's dialog: its two lists as ticked, saved on Save, then the library refreshes. */
 export function usePolicyController(saved: EvidencePolicy) {
   const router = useRouter();
   const [open, setOpen] = useState(false);

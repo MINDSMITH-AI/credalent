@@ -405,6 +405,11 @@ describe('Create a plan', () => {
     expect(onSave).toHaveBeenCalledOnce();
   });
 
+  it('a failed save is said in the bottom bar (AIV-P1-761)', () => {
+    show(<Form {...view({ step: 'preview', preview: graduates, failure: 'failed' })} />);
+    expect(screen.getByRole('alert').closest('[data-page-bar]')).toBeTruthy();
+  });
+
   it('says it is saved as a draft, and links to the plans', () => {
     show(<Form {...view({ step: 'saved' })} />);
     expect(screen.getByRole('status').textContent).toContain('Saved as a draft.');

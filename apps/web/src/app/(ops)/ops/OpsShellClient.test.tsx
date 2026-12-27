@@ -267,4 +267,77 @@ describe('the page frame', () => {
     expect(document.activeElement).toBe(inside);
     dialog.remove();
   });
+
+  it('a Back that stays on the page (a # link, another ?page) leaves nothing behind: the next page opens at its top', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 400;
+    area.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('Back, then Forward before the other page is drawn, leaves nothing behind: the next page opens at its top', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 400;
+    area.dispatchEvent(new Event('scroll'));
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    window.history.replaceState(null, '', '/ops/audit');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.replaceState(null, '', '/ops/workspaces');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    window.history.pushState(null, '', '/ops/approvals');
+    again(rerender, '/ops/approvals');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('Back restores the place after a filter or tick rewrote the query without a scroll (AIV-P1-496)', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 250;
+    area.dispatchEvent(new Event('scroll'));
+    window.history.replaceState(null, '', '/ops/audit?action=approved');
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    window.history.replaceState(null, '', '/ops/audit?action=approved');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    again(rerender, '/ops/audit');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 250);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('on the first page scrolls nothing, and takes the focus only when nobody has it', () => {
+    const scrollTo = vi.fn();
+    const own = Element.prototype.scrollTo;
+    Element.prototype.scrollTo = scrollTo;
+    show('/ops');
+    expect(scrollTo).not.toHaveBeenCalled();
+    // PageDown and Space scroll what holds the focus: the page, at once.
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    cleanup();
+    // Someone already typing in the top bar while the page hydrates keeps the focus.
+    const typing = document.createElement('input');
+    document.body.append(typing);
+    typing.focus();
+    show('/ops');
+    expect(document.activeElement).toBe(typing);
+    expect(scrollTo).not.toHaveBeenCalled();
+    typing.remove();
+    Element.prototype.scrollTo = own;
+  });
 });
