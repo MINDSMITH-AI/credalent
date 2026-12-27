@@ -68,7 +68,7 @@ describe('member-invitation template', () => {
   });
 
   it.each([
-    ['admin', 'as Workspace admin. Accept', 'You can: manage members and billing'],
+    ['admin', 'as Workspace admin. Accept', 'You can: manage members and workspace settings'],
     [
       'recruiter',
       'as Recruiter. Accept',
