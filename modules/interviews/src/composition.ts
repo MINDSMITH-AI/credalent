@@ -25,7 +25,7 @@ import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
+import type { JobResource, WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { effectiveStatus, submittedEarly, type Interview } from './domain/interview.ts';
@@ -195,10 +195,7 @@ const decides = (wiring: Partial<Wiring> | undefined): wiring is Wiring =>
  * composition's).
  */
 export function createInterviews(
-  workspaces: Pick<
-    WorkspacesContract,
-    'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants' | 'listJobInterviewers'
-  >,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'whoMayInterview' | 'listJobInterviewers'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
@@ -206,14 +203,8 @@ export function createInterviews(
   decisions?: Partial<Wiring>,
 ): InterviewsContract {
   const interviewers: OfferPorts['interviewers'] = async (ctx) => {
-    const members = new Map((await workspaces.listMembers(ctx)).map((m) => [m.userId, m]));
     // Read only by admins and recruiters (job_access.view), the roles createInterview has already authorised.
-    const grants = Map.groupBy(await workspaces.listJobGrants(ctx), (g) => g.userId);
-    return (userId, job) => {
-      const member = members.get(userId);
-      if (member?.status !== 'active') return false;
-      return !JOB_SCOPED_ROLES.includes(member.role) || grantsCover(grants.get(userId) ?? [], job);
-    };
+    return workspaces.whoMayInterview(ctx);
   };
   const ports: OfferPorts = {
     storeFor: interviewStore,

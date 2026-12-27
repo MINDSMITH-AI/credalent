@@ -283,6 +283,8 @@ export interface WorkspacesContract {
   /** A client or a job is in one group at most (`group_target_taken`). */
   addGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
   removeGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
+  /** Whether a member may interview on a job (ADR-029 point 11), for every job at once: admins and recruiters. */
+  whoMayInterview(ctx: WorkspaceContext): Promise<(userId: string, job: JobResource) => boolean>;
   /** Before a new job is stored: a recruiter in a group keeps a job none of their groups holds (AIV-P2-215). */
   keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
   /** A recruiter's per-job choices (AIV-P2-215): the owner and admins. */

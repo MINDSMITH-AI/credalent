@@ -38,8 +38,12 @@ let sessionWorkspaces: WorkspacesContract | undefined;
 // "Copy the link again" on a closed job's owner invitation is refused (AIV-P1-517); jobs is read when it is called, so
 // the two modules' app instances may be made in any order.
 export const getWorkspaces = (): WorkspacesContract =>
-  (workspaces ??= createWorkspaces(getDb(), createAudit(getDb()), clock, async (ctx, jobId) =>
-    assertJobOpen(await getJobs().getJob(ctx, jobId)),
+  (workspaces ??= createWorkspaces(
+    getDb(),
+    createAudit(getDb()),
+    clock,
+    async (ctx, jobId) => assertJobOpen(await getJobs().getJob(ctx, jobId)),
+    async (ctx, jobId) => (await getJobs().getJob(ctx, jobId)) !== null,
   ));
 
 // A second factor counts for admin actions for 12 hours after it was proven (AIV-P1-396), however long the session.

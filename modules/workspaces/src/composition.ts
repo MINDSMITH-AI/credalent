@@ -59,13 +59,15 @@ const newId = () => uuidv7();
 /** `audit` records role, client, grant and status changes in the same transaction (AIV-P0-013); `now` is the clock (AGENTS.md 3.9). */
 /**
  * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
- * hiring-owner invitation calls; the app passes it, as this module cannot read jobs.
+ * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `seesJob` (AIV-P2-215): whether
+ * the caller can see a job, asked for a recruiter in a group acting on a job's invitations.
  */
 export function createWorkspaces(
   db: Db,
   audit: AuditContract,
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
+  seesJob?: InvitationPorts<Tx>['seesJob'],
 ): WorkspacesContract {
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
     withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
@@ -101,6 +103,7 @@ export function createWorkspaces(
       grantJobAccess: clients.grantJobAccess,
       revokeJobAccess: clients.revokeJobAccess,
       ...(jobOpen && { jobOpen }),
+      ...(seesJob && { seesJob }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
     ...settingsUseCases({ storeFor, authorize: context.authorize, now }),

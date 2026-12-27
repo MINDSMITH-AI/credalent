@@ -10,13 +10,13 @@ import {
 } from '../domain/invitation.ts';
 import {
   ForbiddenError,
-  grantsCover,
   JOB_SCOPED_ROLES,
   recruits,
   WorkspacePausedError,
   type Action,
   type JobResource,
 } from '../domain/permissions.ts';
+import { grantReach, reachCovers, recruiterReach, type Reach } from '../domain/groups.ts';
 import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
@@ -49,7 +49,7 @@ export type InvitationPorts<Tx> = {
   inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
   newId(): string;
   now(): Date;
-  authorize(ctx: WorkspaceContext<Tx>, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext<Tx>, action: Action, resource?: JobResource): Promise<void>;
   grantJobAccess(ctx: WorkspaceContext<Tx>, input: GrantJobAccessInput): Promise<void>;
   revokeJobAccess(ctx: WorkspaceContext<Tx>, grantId: string): Promise<void>;
   /**
@@ -57,6 +57,11 @@ export type InvitationPorts<Tx> = {
    * this module cannot read jobs. Without it, "Copy the link again" on a job is refused rather than left unchecked.
    */
   jobOpen?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<void>;
+  /**
+   * Whether the caller can see the job (the jobs contract's `getJob`), asked for a recruiter in a group, whose jobs
+   * this module cannot tell from a job id alone (ADR-029 point 11). Without it they are refused.
+   */
+  seesJob?(ctx: WorkspaceContext<Tx>, jobId: string): Promise<boolean>;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,9 +82,44 @@ const workspaceOf = (token: string) => {
 
 const unique = (ids: string[]) => [...new Set(ids)];
 
+/**
+ * Who may interview on a job, for every job at once: an active owner, admin or recruiter, unless a group narrows the
+ * recruiter away from it or to looking only (ADR-029 point 11), and a hiring owner or interviewer granted the job or
+ * its client. The one copy of this rule.
+ */
+const mayInterview = async (store: WorkspaceStore, workspaceId: string) => {
+  const grants = Map.groupBy(await store.listGrants(workspaceId), (g) => g.userId);
+  const groups = await store.listGroups(workspaceId);
+  const reaches = new Map<string, Reach | null>();
+  for (const m of await store.listMembers(workspaceId)) {
+    if (m.status !== 'active') continue;
+    const mine = groups.filter((g) => g.memberUserIds.includes(m.userId));
+    reaches.set(
+      m.userId,
+      JOB_SCOPED_ROLES.includes(m.role)
+        ? grantReach(grants.get(m.userId) ?? [])
+        : m.role === 'recruiter' && mine.length > 0
+          ? recruiterReach(mine, await store.listJobChoices(workspaceId, m.userId))
+          : null,
+    );
+  }
+  return (userId: string, job: JobResource) => {
+    const reach = reaches.get(userId);
+    if (reach === undefined) return false;
+    return reach === null || (reachCovers(reach, job) && !reach.lookJobIds.includes(job.jobId));
+  };
+};
+
 /** Invitations, membership changes and job access (AIV-P1-003, ADR-009). Every write is audited last. */
 export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   const { storeFor, inWorkspace, newId, now, authorize } = ports;
+
+  /** SAFETY: a recruiter in a group acts on a job's invitations only for a job they see, and write on (AIV-P2-215). */
+  const reachesJob = async (ctx: WorkspaceContext<Tx>, jobId: string, writes: boolean) => {
+    if (!ctx.reach) return;
+    if (writes && ctx.reach.lookJobIds.includes(jobId)) throw new ForbiddenError();
+    if (!(await ports.seesJob?.(ctx, jobId))) throw new ForbiddenError();
+  };
 
   /** Stores an invitation the caller has authorised, runs `alongside` (its email), then audits it last. */
   async function invite(
@@ -153,6 +193,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       alongside?: (invitation: Invitation, token: string) => Promise<void>,
     ): Promise<{ invitation: Invitation; token: string }> {
       await authorize(ctx, 'job.invite');
+      await reachesJob(ctx, jobId, true);
       // An admin or recruiter role with a job is refused by assertAccessFitsRole (`jobs_not_allowed`) and the database.
       const input = { email, name, role, title: null, jobIds: [jobId], clientIds: [] };
       return invite(ctx, input, alongside, { jobId, note: reason });
@@ -164,7 +205,14 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      */
     async listJobInvitations(ctx: WorkspaceContext<Tx>, jobId: string): Promise<Invitation[]> {
       await authorize(ctx, 'job_access.view');
+      await reachesJob(ctx, jobId, false);
       return (await storeFor(ctx.tx).listInvitations(ctx.workspaceId)).filter((i) => invitesOwnerOf(i, jobId));
+    },
+
+    /** Admins and recruiters: whether a member may interview on a job, for the slot rules and the schedule lists. */
+    async whoMayInterview(ctx: WorkspaceContext<Tx>): Promise<(userId: string, job: JobResource) => boolean> {
+      await authorize(ctx, 'job_access.view');
+      return mayInterview(storeFor(ctx.tx), ctx.workspaceId);
     },
 
     /**
@@ -173,18 +221,11 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
      * interviewers invited to it who have not accepted yet and whose invitation is still open. Newest guest first.
      */
     async listJobInterviewers(ctx: WorkspaceContext<Tx>, job: JobResource) {
-      await authorize(ctx, 'job_access.view');
+      // The job is named: a recruiter in a group is refused one outside their reach.
+      await authorize(ctx, 'job_access.view', job);
       const store = storeFor(ctx.tx);
-      const grants = await store.listGrants(ctx.workspaceId);
-      const members = (await store.listMembers(ctx.workspaceId)).filter(
-        (m) =>
-          m.status === 'active' &&
-          (!JOB_SCOPED_ROLES.includes(m.role) ||
-            grantsCover(
-              grants.filter((g) => g.userId === m.userId),
-              job,
-            )),
-      );
+      const may = await mayInterview(store, ctx.workspaceId);
+      const members = (await store.listMembers(ctx.workspaceId)).filter((m) => may(m.userId, job));
       const at = now();
       const guests = (await store.listInvitations(ctx.workspaceId)).filter(
         (i) => invitesGuestOf(i, job.jobId) && invitationState(i, at) === 'open',
@@ -209,6 +250,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       if (jobId === undefined) await authorize(ctx, 'member.invite');
       else {
         await authorize(ctx, 'job.invite');
+        await reachesJob(ctx, jobId, true);
         const open = await store.listInvitations(ctx.workspaceId);
         if (!open.some((i) => i.id === invitationId && invitesOwnerOf(i, jobId)))
           throw new WorkspaceError('invitation_invalid');
