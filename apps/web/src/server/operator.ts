@@ -752,9 +752,9 @@ export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
 }
 
 /** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
-export async function markDeletionRequest(input: MarkDeletionRequest): Promise<void> {
+export async function markDeletionRequest(input: MarkDeletionRequest): Promise<'marked' | 'erasing'> {
   const { userId } = await platformOperator('privacy.handle');
-  await deletionQueue().markDeletionRequest({ operatorId: userId, ...input });
+  return deletionQueue().markDeletionRequest({ operatorId: userId, ...input });
 }
 
 /** Every workspace's parked events (AIV-P1-425), oldest first: ids, type and reason only. Checks the policy too. */

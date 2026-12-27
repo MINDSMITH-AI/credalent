@@ -3,8 +3,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { createAudit } from '@credalent/audit/composition';
-import { createDeletionQueue, recordDeletionRequest, type DeletionQueue } from '@credalent/candidates/composition';
+import { createAudit, personErasure as auditErasure } from '@credalent/audit/composition';
+import {
+  createDeletionQueue,
+  personErasure as candidatesErasure,
+  recordDeletionRequest,
+  type DeletionQueue,
+} from '@credalent/candidates/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -81,6 +86,12 @@ const only = async () => {
   return request;
 };
 
+/** The reason on the person's request and how many notes name them. */
+const storedWords = async () => [
+  ...(await admin.execute(sql`select r.reason, (select count(*)::int from audit.note where person_id = ${CARA}) notes
+      from candidates.deletion_request r where r.candidate_id = ${CARA}`)),
+];
+
 describe('Feature: Deletion request queue', () => {
   // SAFETY: mutation check: added displayName to the listDeletionRequests result -> this test failed
   it('Scenario: A request appears with opaque ids and times only (queue has no personal data)', async () => {
@@ -125,9 +136,44 @@ describe('Feature: Deletion request queue', () => {
     await queue.markDeletionRequest({ operatorId: PIA, workspaceId: northwind, requestId, status: 'done', reason });
     expect(await only()).toMatchObject({ status: 'done', handledBy: PIA, handledAt: NOW });
     expect(await entries(requestId)).toEqual({
-      platform: [{ actor_id: PIA, note: reason }],
+      // The operator's words stay out of the append-only platform log (ADR-025).
+      // SAFETY: mutation check: gave the platform entry the reason as note -> this test failed
+      platform: [{ actor_id: PIA, note: null }],
       workspace: [{ actor_type: 'operator', actor_id: PIA }],
     });
+  });
+
+  // SAFETY: mutation check: kept the request's reason in candidatesErasure -> this test failed
+  it('erasing the person removes the operator’s words from the request and the workspace’s log', async () => {
+    expect(await storedWords()).toEqual([{ reason: 'Workspace admin deleted the person', notes: 2 }]);
+    await withWorkspace(app, northwind, async (tx) => {
+      await candidatesErasure.erase(tx, northwind, CARA);
+      await auditErasure.erase(tx, northwind, CARA);
+    });
+    expect(await storedWords()).toEqual([{ reason: 'Removed on request', notes: 0 }]);
+  });
+
+  // SAFETY: mutation check: removed the approvedAt refusal in markDeletionRequest -> this test failed
+  it('an approved request is not marked done while its erasure runs', async () => {
+    const candidate = '0190d4a2-0000-7000-8000-0000000000c3';
+    const audit = createAudit(app, () => NOW);
+    await withWorkspace(app, northwind, (tx) => recordDeletionRequest(tx, northwind, candidate, audit, NOW));
+    await admin.execute(
+      sql`update candidates.deletion_request set approved_at = now() where candidate_id = ${candidate}`,
+    );
+    const request = (await queue.listDeletionRequests(northwind)).find((r) => r.personId === candidate);
+    const mark = (status: 'done' | 'in_progress') =>
+      queue.markDeletionRequest({
+        operatorId: PIA,
+        workspaceId: northwind,
+        requestId: request?.requestId ?? '',
+        status,
+        reason: 'Checked',
+      });
+    expect(await mark('done')).toBe('erasing');
+    expect((await queue.listDeletionRequests(northwind)).find((r) => r.personId === candidate)).toEqual(request);
+    expect((await entries(request?.requestId ?? '')).platform).toEqual([]);
+    expect(await mark('in_progress')).toBe('marked');
   });
 
   it('a request the erasure finished reads as done and can no longer be changed', async () => {

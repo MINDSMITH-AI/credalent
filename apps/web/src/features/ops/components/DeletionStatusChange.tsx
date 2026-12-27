@@ -43,6 +43,11 @@ export function DeletionStatusChange({ request, view }: { request: string; view:
           </Select>
         )}
       </Field>
+      {view.refused && (
+        <p role="alert" className="mt-2 text-err-text">
+          {t('erasing')}
+        </p>
+      )}
     </ReasonedChange>
   );
 }

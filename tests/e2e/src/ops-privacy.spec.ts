@@ -66,7 +66,7 @@ test('Feature: an operator works the deletion request queue and sends a parked e
 
   await page.goto('/ops/events');
   const parked = page.getByRole('row').filter({ hasText: type });
-  await expect(parked).toContainText('no queue for event type');
+  await expect(parked).toContainText('No queue takes this event type');
   await expectAccessible(page);
   await parked.getByRole('button', { name: `Send again: ${type}` }).click();
   await expect(parked).toHaveCount(0);

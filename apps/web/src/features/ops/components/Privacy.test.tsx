@@ -4,6 +4,8 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { DeletionStatusView } from '../domain/privacy.ts';
+import { DeletionStatusChange } from './DeletionStatusChange.tsx';
 import { ParkedEvents } from './ParkedEvents.tsx';
 import { PrivacyQueue, type PrivacyRow } from './PrivacyQueue.tsx';
 
@@ -61,6 +63,26 @@ describe('the deletion request queue', () => {
   });
 });
 
+it('a refused "Done" says the data is still being erased', () => {
+  const view = {
+    open: true,
+    onOpenChange: () => {},
+    refused: true,
+    status: 'done',
+    onStatusChange: () => {},
+    reason: 'Checked',
+    onReasonChange: () => {},
+    canConfirm: true,
+    onConfirm: async () => false as const,
+  } satisfies DeletionStatusView;
+  render(
+    <IntlProvider {...intl}>
+      <DeletionStatusChange request="Candidate · …204" view={view} />
+    </IntlProvider>,
+  );
+  expect(screen.getByRole('alert').textContent).toContain('still being erased');
+});
+
 describe('the parked events list', () => {
   it('"Send again" posts the event’s workspace, schema and id', async () => {
     const action = vi.fn(async (_form: FormData) => {});
@@ -78,7 +100,8 @@ describe('the parked events list', () => {
         <ParkedEvents rows={[event]} action={action} />
       </IntlProvider>,
     );
-    expect(screen.getByText('no queue for event type')).toBeTruthy();
+    // The stored code is shown in words.
+    expect(screen.getByText('No queue takes this event type')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Send again: PersonCreated.v1' }));
     const form = action.mock.calls[0]?.[0] as FormData;
     expect(Object.fromEntries(form)).toMatchObject({

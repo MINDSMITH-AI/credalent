@@ -16,6 +16,9 @@ export type ParkedRow = {
   occurredAt: Date;
 };
 
+// The relay stores English codes (packages/db/src/relay.ts); a code with no key shows as stored.
+const REASONS = { 'send refused': 'sendRefused', 'no queue for event type': 'noQueue' } as const;
+
 function SendAgain({ row, action }: { row: ParkedRow; action: (form: FormData) => Promise<void> }) {
   const t = useTranslations('ops.events');
   return (
@@ -36,6 +39,7 @@ const sendAgain = (action: (form: FormData) => Promise<void>) => (row: ParkedRow
 
 export function ParkedEvents({ rows, action }: { rows: ParkedRow[]; action: (form: FormData) => Promise<void> }) {
   const t = useTranslations('ops.events');
+  const reasons = useTranslations('ops.events.reasons');
   const zone = useTimeZone();
   if (rows.length === 0)
     return (
@@ -46,7 +50,14 @@ export function ParkedEvents({ rows, action }: { rows: ParkedRow[]; action: (for
   const columns: DataTableColumn<ParkedRow>[] = [
     { id: 'workspace', header: t('columns.workspace'), cell: (row) => row.workspaceName },
     { id: 'type', header: t('columns.type'), cell: (row) => row.type },
-    { id: 'reason', header: t('columns.reason'), cell: (row) => row.reason },
+    {
+      id: 'reason',
+      header: t('columns.reason'),
+      cell: (row) => {
+        const key = REASONS[row.reason as keyof typeof REASONS];
+        return key ? reasons(key) : row.reason;
+      },
+    },
     {
       id: 'time',
       header: t('columns.time'),

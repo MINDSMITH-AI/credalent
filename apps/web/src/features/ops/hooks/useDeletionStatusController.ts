@@ -9,16 +9,28 @@ export function useDeletionStatusController(row: Pick<DeletionRow, 'workspaceId'
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<DeletionStatus>('done');
   const [reason, setReason] = useState('');
+  const [refused, setRefused] = useState(false);
   return {
     open,
-    onOpenChange: setOpen,
+    onOpenChange: (next: boolean) => {
+      setOpen(next);
+      setRefused(false);
+    },
+    refused,
     status,
-    onStatusChange: setStatus,
+    onStatusChange: (next: DeletionStatus) => {
+      setStatus(next);
+      setRefused(false);
+    },
     reason,
     onReasonChange: setReason,
     canConfirm: reason.trim().length > 0,
     onConfirm: async () => {
-      await markDeletion({ workspaceId: row.workspaceId, requestId: row.requestId, status, reason });
+      const result = await markDeletion({ workspaceId: row.workspaceId, requestId: row.requestId, status, reason });
+      if (result === 'erasing') {
+        setRefused(true);
+        return false;
+      }
       setOpen(false);
       setReason('');
       router.refresh();

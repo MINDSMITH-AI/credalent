@@ -445,14 +445,18 @@ export function createDeletionQueue(
         return rows.map(({ erasedAt, ...row }) => (erasedAt ? { ...row, status: 'done' as const } : row));
       }),
 
-    /** Sets where a request stands, audited in both logs in the same transaction, the workspace's entry last. */
-    async markDeletionRequest(input: MarkDeletionInput): Promise<void> {
+    /**
+     * Sets where a request stands, audited in both logs in the same transaction, the workspace's entry last. `erasing`,
+     * with nothing written: an approved request is done only when the erasure says so.
+     */
+    async markDeletionRequest(input: MarkDeletionInput): Promise<'marked' | 'erasing'> {
       const { operatorId, workspaceId, requestId, status, reason } = markDeletionSchema.parse(input);
-      await withWorkspace(db, workspaceId, async (tx) => {
+      return withWorkspace(db, workspaceId, async (tx) => {
         const one = and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, requestId));
         const [request] = await tx.select().from(deletionRequest).where(one).for('update');
         // Gone, or already erased: there is nothing left to say about it.
         if (!request || request.erasedAt) throw new Error('deletion request not open to change');
+        if (status === 'done' && request.approvedAt) return 'erasing';
         await tx.update(deletionRequest).set({ status, handledBy: operatorId, handledAt: now(), reason }).where(one);
         const action = 'candidate.deletion_request_marked';
         const before = { status: request.status };
@@ -461,7 +465,7 @@ export function createDeletionQueue(
             actorId: operatorId,
             action,
             subject: { type: 'deletion_request', id: requestId },
-            note: reason,
+            // No note: this log is append-only, and the operator's words can name the person (ADR-025).
             before,
             after: { status, workspaceId },
           },
@@ -477,6 +481,7 @@ export function createDeletionQueue(
             after: { status, requestId },
           },
         );
+        return 'marked';
       });
     },
   };

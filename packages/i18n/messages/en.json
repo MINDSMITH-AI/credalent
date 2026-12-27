@@ -6025,6 +6025,7 @@
         "openLabel": "Change status of {request}",
         "title": "Change status of {request}",
         "body": "This records where the request stands. It does not delete anything.",
+        "erasing": "This request was approved and the data is still being erased. It reads Done by itself when the erasure finishes.",
         "status": "Status",
         "reason": "Reason (required)",
         "reasonHint": "Say what was done. No names, emails or phone numbers.",
@@ -6049,7 +6050,11 @@
         "action": "Send again"
       },
       "sendAgain": "Send again",
-      "sendAgainLabel": "Send again: {type}"
+      "sendAgainLabel": "Send again: {type}",
+      "reasons": {
+        "sendRefused": "The message service refused it",
+        "noQueue": "No queue takes this event type"
+      }
     }
   },
   "branding": {

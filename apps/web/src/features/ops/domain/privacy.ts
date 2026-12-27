@@ -53,5 +53,8 @@ export type DeletionStatusView = {
   reason: string;
   onReasonChange: (reason: string) => void;
   canConfirm: boolean;
-  onConfirm: () => Promise<void>;
+  /** "Done" was refused: the request is approved and its erasure has not finished. */
+  refused: boolean;
+  /** `false` keeps the card open on the refusal. */
+  onConfirm: () => Promise<void | false>;
 };

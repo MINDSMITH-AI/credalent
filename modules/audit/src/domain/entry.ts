@@ -315,8 +315,8 @@ export const ACTIONS = [
   'interview.handed_over',
   'evidence_request.handed_over',
   'support.request_handed_over',
-  // AIV-P1-404: an operator set where a candidate's deletion request stands (the reason as note), or sent a parked
-  // event again (the parked reason code as note).
+  // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
+  // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
 ] as const;
@@ -460,8 +460,8 @@ export const PLATFORM_ACTIONS = [
   'operator.invitation_accepted',
   // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
   'operator.signed_out',
-  // AIV-P1-404: an operator set where a candidate's deletion request stands (the reason as note), or sent a parked
-  // event again (the parked reason code as note).
+  // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
+  // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
 ] as const;
@@ -799,7 +799,9 @@ export function assertValidEntry(entry: NewEntry): void {
  */
 export function assertValidPlatformEntry(entry: NewPlatformEntry): void {
   if (!PLATFORM_ACTIONS.includes(entry.action)) throw new AuditError('unknown_action');
-  if ((NOTE_REQUIRED as readonly string[]).includes(entry.action) && !entry.note?.trim())
+  // The deletion request's reason is written only to the workspace's log, whose note is deletable (ADR-025).
+  const needsNote = entry.action !== 'candidate.deletion_request_marked';
+  if (needsNote && (NOTE_REQUIRED as readonly string[]).includes(entry.action) && !entry.note?.trim())
     throw new AuditError('note_required');
   for (const values of [entry.before, entry.after])
     if (

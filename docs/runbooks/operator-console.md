@@ -189,7 +189,7 @@ Every operator action is written to the platform audit log `audit.platform_entry
 **Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. Check the queue every working day.
 
 1. Open the request and set **In progress** with a reason. A reason is written to the platform audit log and the workspace's: say what is being done, with no name, email or phone.
-2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. There is nothing to do unless it stays open (check the dead-lettered `PersonErasureRequested.v1` messages).
+2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. **Done** is refused while the erasure runs. There is nothing to do unless it stays open (check the dead-lettered `PersonErasureRequested.v1` messages).
 3. Any other request waits for a person. **The product has no "Delete this person" screen yet**, so a workspace admin cannot run it: send the owner the workspace's name and the **Person** id from the row (never a name, in any ticket or chat). The owner deletes the person's rows and Blob files as below, and tells the workspace admin.
 4. Set **Done** with the reason, for example "Owner deleted the person's records by hand".
 
