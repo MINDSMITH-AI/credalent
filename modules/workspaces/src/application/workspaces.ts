@@ -120,8 +120,16 @@ export type WorkspaceStore = {
   deleteGrantsOf(workspaceId: string, userId: string): Promise<JobGrant[]>;
   insertInvitation(
     workspaceId: string,
-    invitation: Omit<Invitation, 'acceptedAt' | 'revokedAt' | 'createdAt'> & { tokenHash: string },
+    invitation: Omit<Invitation, 'acceptedAt' | 'revokedAt' | 'createdAt'> & {
+      tokenHash: string;
+      requestKey?: string;
+    },
   ): Promise<Invitation>;
+  /**
+   * The invitations an "Add people" send with this key made (AIV-P2-209), oldest first; none for a new key. Holds the key
+   * to commit, so a second send with it waits for the first and then finds its invitations.
+   */
+  claimInvitationRequest(workspaceId: string, requestKey: string): Promise<Invitation[]>;
   /** Invitations neither accepted nor revoked (open or expired), newest first. */
   listInvitations(workspaceId: string): Promise<Invitation[]>;
   /** The invitation with this token hash; null when none. `lock` holds it until commit, so two accepts cannot both join. */

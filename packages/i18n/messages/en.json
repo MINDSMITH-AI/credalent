@@ -7156,6 +7156,8 @@
       },
       "expires": "<hl>Accept the invitation before it expires on {expiresAt, date, fullDate}.</hl>",
       "button": "Accept invitation",
+      "wordsFrom": "From {inviter}",
+      "quoted": "“{words}”",
       "allOfClient": "all of {client} jobs"
     },
     "rubricApproval": {
@@ -7542,6 +7544,9 @@
     "accept": {
       "title": "Join a workspace",
       "body": "{workspace} invited you to Credalent as {role}.",
+      "bodyFrom": "{inviter} invited you to {workspace} as {role}.",
+      "wordsFrom": "From {inviter}",
+      "quoted": "“{words}”",
       "join": "Join {workspace}",
       "otherEmail": "This invitation was sent to another email address. Sign out, then open the link again and sign in with the address it was sent to.",
       "alreadyMember": "You are already a member of this workspace.",
@@ -7635,6 +7640,71 @@
       "recruiter": "Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.",
       "hiring_owner": "Only the jobs they are given: approve the scoring guides sent to them, interview, and review decision packs.",
       "interviewer": "Only the candidates they interview: submit scorecards. No rankings or other scores."
+    },
+    "add": {
+      "title": "Add people",
+      "team": "Team",
+      "lead": "They get an email from you, with your logo. The link works for {days, plural, one {# day} other {# days}}.",
+      "leadLink": "No email is sent here: you get a link for each person to send yourself. The link works for {days, plural, one {# day} other {# days}}.",
+      "email": "Work email",
+      "emailHelp": "Several people? Put a comma between them.",
+      "problems": {
+        "incomplete": "{address}: The email is not complete",
+        "onTeam": "{address}: Already in your team",
+        "twice": "{address}: Written twice",
+        "tooMany": "{address}: Add at most 20 at once"
+      },
+      "what": "What will they do?",
+      "does": {
+        "admin": "Runs the workspace with the owner.",
+        "recruiter": "Works on jobs from start to finish.",
+        "hiring_owner": "Approves the scoring guide for their jobs.",
+        "interviewer": "Meets the candidate."
+      },
+      "see": "What can they see?",
+      "words": "A few words, if you like",
+      "wordsPlaceholder": "For example: Welcome! Start with the QA job.",
+      "wordsCount": "{count} of {max} characters. Shown in the invitation.",
+      "can": "{role} can",
+      "cannotTitle": "Cannot",
+      "cannot": {
+        "plan": "Change the plan or payments",
+        "handOver": "Hand over the workspace",
+        "people": "Add people",
+        "settings": "Change branding and privacy",
+        "otherJobs": "See other jobs",
+        "addCvs": "Add CVs",
+        "decide": "Record the decision",
+        "otherCandidates": "See candidates they do not interview",
+        "pack": "See the decision pack"
+      },
+      "summary": "<n>{count}</n> {count, plural, one {person} other {people}} as <b>{role}</b>",
+      "cancel": "Cancel",
+      "send": "{count, plural, =0 {Send invitation} one {Send invitation} other {Send # invitations}}",
+      "makeLinks": "{count, plural, =0 {Create invitation link} one {Create invitation link} other {Create # invitation links}}",
+      "seeEmail": "See the email",
+      "preview": {
+        "title": "Preview: add {count, plural, one {# person} other {# people}} as {role}",
+        "list": "People to add",
+        "jobs": "Jobs: {jobs}",
+        "consequence": "{count, plural, one {They get one email with their own link.} other {Each person gets one email with their own link.}}",
+        "consequenceLink": "No email is sent here: you get {count, plural, one {a link} other {# links}} to send yourself, shown once.",
+        "sending": "Sending…"
+      },
+      "errors": {
+        "input": "Check the addresses. Nobody was invited.",
+        "onTeam": "Someone in the list is already in your team. Nobody was invited.",
+        "jobsRequired": "Choose the jobs these people work on. Nobody was invited.",
+        "places": "Not enough places. Nobody was invited. Remove someone, or ask us for more.",
+        "failed": "That did not go through. Nobody was invited. Try again."
+      },
+      "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",
+      "made": "{count, plural, one {# invitation link made.} other {# invitation links made.}}",
+      "again": "{count, plural, one {This invitation was} other {These invitations were}} already made. Nothing was sent again. For a link, use “Make a new link” in Team.",
+      "linkOnce": "Each link is shown only now. Send it yourself. It works until {expiresAt, date, fullDate}.",
+      "invited": "People invited",
+      "back": "Back to Team",
+      "more": "Add more people"
     }
   },
   "join": {

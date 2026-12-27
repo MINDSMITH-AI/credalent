@@ -1,5 +1,6 @@
 import type { AuditContract } from '@credalent/audit';
 import { DbQueryError, type Tx } from '@credalent/db/client';
+import { lockInTransaction } from '@credalent/db/with-workspace';
 import { and, asc, count, desc, eq, gt, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import type { SupportAccessStore } from '../application/supportAccess.ts';
 import { JOB_SCOPED_ROLES } from '../domain/permissions.ts';
@@ -60,6 +61,7 @@ const invitationColumns = {
   jobIds: invitation.jobIds,
   clientIds: invitation.clientIds,
   channel: invitation.channel,
+  words: invitation.words,
   invitedBy: invitation.invitedBy,
   expiresAt: invitation.expiresAt,
   acceptedAt: invitation.acceptedAt,
@@ -318,6 +320,14 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
         .returning(invitationColumns);
       if (!row) throw new Error('insert into workspaces.invitation returned no row');
       return row;
+    },
+    async claimInvitationRequest(workspaceId, requestKey) {
+      await lockInTransaction(tx, `workspaces.invitation_request:${workspaceId}:${requestKey}`);
+      return tx
+        .select(invitationColumns)
+        .from(invitation)
+        .where(and(eq(invitation.workspaceId, workspaceId), eq(invitation.requestKey, requestKey)))
+        .orderBy(asc(invitation.createdAt), asc(invitation.email));
     },
     listInvitations: (workspaceId) =>
       tx

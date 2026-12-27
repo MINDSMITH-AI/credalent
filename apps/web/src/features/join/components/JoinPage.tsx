@@ -1,7 +1,8 @@
 // AIV-P2-217: joining from an invitation (11.7, docs/01-design/artboards/R-Join.dc.html): the step on the left, "As a
 // <role> you can" on the ink panel. Deviations from the artboard:
-// - step one says "<workspace> invited you to Credalent as <role>", not "<inviter> invited you as a <Role>", and shows
-//   no words from the inviter: the invitation's view carries neither yet (AIV-P2-209, #1959);
+// - the lead reads "<inviter> invited you to <workspace> as <role>." (the workspace is named too), and the inviter's
+//   words are signed with their name only, not "<name>, <job title>"; an inviter whose account has no name is not named
+//   by their email on a public page: the lead then says "<workspace> invited you to Credalent as <role>" (AIV-P2-209);
 // - "Your name" is asked after sign-in, on this page beside "Join <workspace>", and only of an account with no name:
 //   joining is a POST by the signed-in person, and a typed name must not travel through the identity provider in a URL
 //   or cookie (AGENTS.md 1.2);

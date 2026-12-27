@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   assertAccessFitsRole,
+  INVITATION_WORDS_MAX,
+  INVITATIONS_MAX,
   invitationExpiry,
   invitationState,
   invitesGuestOf,
@@ -26,7 +28,19 @@ import type { WorkspaceStore } from './workspaces.ts';
 
 /** Job ids are opaque jobs-module ids; the caller checks them against the jobs the workspace has. */
 export type JobAccess = { jobIds: string[]; clientIds: string[] };
-export type InviteMemberInput = JobAccess & { email: string; role: Role; title: string | null; name?: string | null };
+export type InviteMemberInput = JobAccess & {
+  email: string;
+  role: Role;
+  title: string | null;
+  name?: string | null;
+  /** The inviter's own words to the invitee (AIV-P2-209). */
+  words?: string | null;
+};
+/**
+ * "Add people" (AIV-P2-209): one role and one set of jobs for up to `INVITATIONS_MAX` addresses, with the inviter's
+ * words. `requestKey` is made when the form opens: a second send with it makes nothing.
+ */
+export type InviteMembersInput = Omit<InviteMemberInput, 'email' | 'name'> & { emails: string[]; requestKey: string };
 /**
  * "Invite a hiring owner" for one job (AIV-P1-280), or a guest interviewer for it (AIV-P1-281); `reason` is the
  * inviter's, kept as the audit note.
@@ -75,17 +89,21 @@ const workspaceOf = (token: string) => {
 };
 
 const unique = (ids: string[]) => [...new Set(ids)];
+// The shape only; the caller's form says what is wrong with an address, this refuses the batch.
+const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 /** Invitations, membership changes and job access (AIV-P1-003, ADR-009). Every write is audited last. */
 export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   const { storeFor, inWorkspace, newId, now, authorize } = ports;
 
-  /** Stores an invitation the caller has authorised, runs `alongside` (its email), then audits it last. */
-  async function invite(
+  type Alongside = (invitation: Invitation, token: string) => Promise<void>;
+
+  /** Stores an invitation the caller has authorised and runs `alongside` (its email); `record` then audits it. */
+  async function place(
     ctx: WorkspaceContext<Tx>,
     input: InviteMemberInput,
-    alongside?: (invitation: Invitation, token: string) => Promise<void>,
-    owner?: { jobId: string; note: string },
+    alongside?: Alongside,
+    requestKey?: string,
   ): Promise<{ invitation: Invitation; token: string }> {
     // SAFETY: nobody is invited as the owner (ADR-029 point 10); `invitation_role_check` refuses it too.
     if (input.role === 'owner') throw new ForbiddenError();
@@ -105,25 +123,42 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       title: input.title?.trim() || null,
       ...access,
       channel: alongside ? 'email' : 'link',
+      words: input.words?.trim() || null,
+      ...(requestKey && { requestKey }),
       invitedBy: ctx.userId,
       expiresAt: invitationExpiry(now(), withDefaults(await store.readSettings(ctx.workspaceId)).invitationDays),
       tokenHash: hashToken(token),
     });
     // The invitation email, queued in this transaction: no invitation without its email, nor an email without it.
     await alongside?.(invitation, token);
-    await store.audit(ctx.workspaceId, ctx.userId, {
+    return { invitation, token };
+  }
+
+  /** The invitation's audit entry: its role and how many jobs, never the address or the inviter's words. */
+  const record = (ctx: WorkspaceContext<Tx>, invitation: Invitation, owner?: { jobId: string; note: string }) =>
+    storeFor(ctx.tx).audit(ctx.workspaceId, ctx.userId, {
       action: 'member.invited',
       subject: { type: 'invitation', id: invitation.id },
       ...(owner && { note: owner.note }),
       after: {
         role: invitation.role,
         channel: invitation.channel,
-        jobs: access.jobIds.length,
-        clients: access.clientIds.length,
+        jobs: invitation.jobIds.length,
+        clients: invitation.clientIds.length,
         ...(owner && { jobId: owner.jobId }),
       },
     });
-    return { invitation, token };
+
+  /** Stores an invitation the caller has authorised, runs `alongside` (its email), then audits it last. */
+  async function invite(
+    ctx: WorkspaceContext<Tx>,
+    input: InviteMemberInput,
+    alongside?: Alongside,
+    owner?: { jobId: string; note: string },
+  ): Promise<{ invitation: Invitation; token: string }> {
+    const made = await place(ctx, input, alongside);
+    await record(ctx, made.invitation, owner);
+    return made;
   }
 
   return {
@@ -139,6 +174,43 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     ): Promise<{ invitation: Invitation; token: string }> {
       await authorize(ctx, 'member.invite');
       return invite(ctx, input, alongside);
+    },
+
+    /**
+     * Admins, "Add people" (AIV-P2-209): one invitation per address, all in the caller's transaction, so a failure of
+     * any (its email included) stores none. `alongside` runs for each (the caller queues its email there); the audit
+     * entries, one per invitation, are written after every invitation and email. `fresh` runs once the send is known
+     * to be new, before anything is stored: the caller's own refusals (someone already on the team, the places).
+     * A second send with the same `requestKey` stores and sends nothing, runs neither callback, and answers the first
+     * send's invitations with no token: a link is shown once. Throws `invitations_invalid` for no address, more than
+     * `INVITATIONS_MAX`, one that is not whole or is written twice, or words over `INVITATION_WORDS_MAX`; and what
+     * `inviteMember` throws.
+     */
+    async inviteMembers(
+      ctx: WorkspaceContext<Tx>,
+      { emails: typed, requestKey, ...input }: InviteMembersInput,
+      alongside?: Alongside,
+      fresh?: () => Promise<void>,
+    ): Promise<{ invitation: Invitation; token: string | null }[]> {
+      // SAFETY: only an admin adds people, checked before the key is read: a recruiter learns nothing from a replay.
+      await authorize(ctx, 'member.invite');
+      const emails = typed.map((email) => email.trim().toLowerCase());
+      if (
+        emails.length === 0 ||
+        emails.length > INVITATIONS_MAX ||
+        new Set(emails).size !== emails.length ||
+        !emails.every((email) => EMAIL.test(email)) ||
+        (input.words?.trim().length ?? 0) > INVITATION_WORDS_MAX ||
+        !UUID.test(requestKey)
+      )
+        throw new WorkspaceError('invitations_invalid');
+      const sent = await storeFor(ctx.tx).claimInvitationRequest(ctx.workspaceId, requestKey);
+      if (sent.length > 0) return sent.map((invitation) => ({ invitation, token: null }));
+      await fresh?.();
+      const made = [];
+      for (const email of emails) made.push(await place(ctx, { ...input, email }, alongside, requestKey));
+      for (const { invitation } of made) await record(ctx, invitation);
+      return made;
     },
 
     /**

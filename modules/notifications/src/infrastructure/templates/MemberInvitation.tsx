@@ -6,6 +6,7 @@ import {
   CopyLink,
   EmailLayout,
   Heading,
+  QuotedNote,
   Required,
   requiredText,
   Text,
@@ -16,6 +17,8 @@ import type { TemplateContext } from './render.ts';
 // The "Email: workspace invitation" artboard (docs/01-design/artboards/EInvite.dc.html) and its four role variants
 // (ERoles.dc.html), HTML and plain text: only the role, its jobs and what it can and cannot see change.
 // Deviation from ERoles: the recruiter "cannot" line names the admin-only actions; the artboard predates ADR-014.
+// Deviation from EInvite (AIV-P2-209): the inviter's own words, when they wrote any, are quoted under the intro as the
+// join page shows them (R-Join); the artboard draws none. Plain text, never highlighted and never in the subject.
 
 export function memberInvitation(data: MemberInvitationData, { t, layout, sender }: TemplateContext) {
   const dir = layout.dir;
@@ -38,6 +41,8 @@ export function memberInvitation(data: MemberInvitationData, { t, layout, sender
   const youCan = t('emails.memberInvitation.youCan');
   const youCannot = t('emails.memberInvitation.youCannot');
   const button = t('emails.memberInvitation.button');
+  const wordsFrom = t('emails.memberInvitation.wordsFrom', { inviter: sender.name });
+  const words = data.words && t('emails.memberInvitation.quoted', { words: data.words });
 
   const element = (
     <EmailLayout copy={copy}>
@@ -45,6 +50,7 @@ export function memberInvitation(data: MemberInvitationData, { t, layout, sender
       <Text dir={dir}>
         {t.rich('emails.memberInvitation.intro', { ...intro, b: (chunks: ReactNode) => <strong>{chunks}</strong> })}
       </Text>
+      {words && <QuotedNote dir={dir} label={wordsFrom} note={words} />}
       <Text dir={dir}>
         <strong>{youCan}</strong> {can}
       </Text>
@@ -72,6 +78,7 @@ export function memberInvitation(data: MemberInvitationData, { t, layout, sender
     '',
     t.markup('emails.memberInvitation.intro', { ...intro, b: (chunks) => chunks }),
     '',
+    ...(words ? [wordsFrom, words, ''] : []),
     `${youCan} ${can}`,
     '',
     `${youCannot} ${cannot}`,

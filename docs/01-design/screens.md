@@ -246,7 +246,7 @@ The owner's design for the operator team and for the people of a recruiter compa
 | [`A-WorkspacePeople.dc.html`](artboards/A-WorkspacePeople.dc.html) | 2.3 People in a customer company            | /ops/workspaces/[id]/people                      |
 | [`A-Workspace.dc.html`](artboards/A-Workspace.dc.html)             | 2.2 Workspace detail, with "See everyone"   | `/ops/workspaces/[id]`                           |
 | [`R-Team.dc.html`](artboards/R-Team.dc.html)                       | 11.1 Your team                              | `/app/settings/members` (extends the built page) |
-| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | /app/settings/members/new                        |
+| [`R-TeamInvite.dc.html`](artboards/R-TeamInvite.dc.html)           | 11.2 Add people                             | `/app/settings/members/new` (AIV-P2-209)         |
 | [`R-TeamImport.dc.html`](artboards/R-TeamImport.dc.html)           | 11.3 Add many at once                       | /app/settings/members/import                     |
 | [`R-TeamPerson.dc.html`](artboards/R-TeamPerson.dc.html)           | 11.4 One person in your team                | /app/settings/members/[userId]                   |
 | [`R-Groups.dc.html`](artboards/R-Groups.dc.html)                   | 11.5 Groups                                 | /app/settings/groups                             |

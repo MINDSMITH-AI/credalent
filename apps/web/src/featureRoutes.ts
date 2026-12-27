@@ -21,7 +21,17 @@ const settings = app('settings/(form)/page.tsx');
 const intake = { waitsFor: 'AIV-P2-177 (#1834)' };
 
 export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
-  'core.members': [{ route: '/settings/people', at: [settings, web('features/members/services/memberActions.ts')] }],
+  'core.members': [
+    {
+      route: '/settings/people',
+      // Add people (AIV-P2-209) reads the places its form shows; the action claims them.
+      at: [
+        settings,
+        web('features/members/services/memberActions.ts'),
+        web('features/members/services/loadAddPeople.ts'),
+      ],
+    },
+  ],
   'core.jobs': [
     {
       route: '/jobs',

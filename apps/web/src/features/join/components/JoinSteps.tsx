@@ -1,5 +1,5 @@
 // The steps JoinPage frames (AIV-P2-217, R-Join); the page's deviations are listed in JoinPage.tsx.
-import { ArrowRightIcon, Button, buttonClassName, Card, Field, Input } from '@credalent/ui';
+import { ArrowRightIcon, Avatar, Button, buttonClassName, Card, Field, Input } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -31,6 +31,28 @@ export function SignInStep({ emailHref, google, labels }: SignInStepProps) {
       </div>
       <p className="text-meta text-text-3">{labels.notExpecting}</p>
     </>
+  );
+}
+
+type InviterWordsProps = {
+  /** The inviter's words, already in quotation marks. */
+  words: string;
+  /** The inviter's name, or blank when their account has none: the avatar then shows the neutral person. */
+  name: string;
+  /** Under the words: the inviter's name, or the workspace's when they have none. */
+  from: string;
+};
+
+/** "A few words" from the inviter (AIV-P2-209), on steps one and two: their own plain text, in which nothing becomes a link. */
+export function InviterWords({ words, name, from }: InviterWordsProps) {
+  return (
+    <Card tone="inset" contentClassName="flex items-start gap-3">
+      <Avatar name={name} />
+      <figure className="min-w-0">
+        <blockquote className="text-body wrap-anywhere whitespace-pre-line text-text">{words}</blockquote>
+        <figcaption className="text-meta text-text-3">{from}</figcaption>
+      </figure>
+    </Card>
   );
 }
 
