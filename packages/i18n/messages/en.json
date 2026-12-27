@@ -7625,7 +7625,7 @@
       "invitedByNobody": "Invited",
       "linkEnded": "Link ended",
       "sendAgain": "Send again",
-      "sendAgainTo": "Send the invitation to {person} again",
+      "sendAgainTo": "Send again to {person}",
       "takeBack": "Take back",
       "takeBackFrom": "Take back the invitation to {person}",
       "takeBackTitle": "Take back the invitation to {person}?",
