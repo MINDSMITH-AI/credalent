@@ -68,6 +68,9 @@ export function createSupport(
 /** The platform index, outside any workspace. */
 const indexOn = (db: Db) => supportIndex((work) => db.transaction(work));
 
+/** Every open request as the operator bell counts it (AIV-P2-230), from the index alone. */
+export const openSupportRequests = (db: Db) => indexOn(db).open();
+
 const scoped =
   (db: Db) =>
   <T>(owner: Owner, work: (store: ReturnType<typeof supportStore>, tx: Tx) => Promise<T>) => {

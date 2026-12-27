@@ -37,6 +37,8 @@ export type EvalRunRecord = {
   status: EvalRunStatus;
   requestedBy: string;
   requestedAt: Date;
+  /** Null while it runs. */
+  finishedAt: Date | null;
   tokens: number;
 };
 

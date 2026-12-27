@@ -62,6 +62,7 @@ import {
   readRecruiters,
   readMembersByRole,
   readSettings,
+  readBellFacts,
   readStatus,
   readSummary,
   supportAccessStore,
@@ -455,7 +456,7 @@ export function createWorkspaceDirectory(
   // Off unless the app says so: the pilot shows no trial as ended (ADR-023 point 1).
   const withTrial = <T extends { trialEndsOn: string | null }>(found: T | null) =>
     found && { ...found, trialEnded: showEndedTrials && trialEnded(found.trialEndsOn, now()) };
-  return directoryUseCases({
+  const directory = directoryUseCases({
     listIds: () => db.transaction(listDirectory),
     readSummary: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readSummary(tx, workspaceId)).then(withTrial),
     readCreator: (workspaceId) => withWorkspace(db, workspaceId, (tx) => readCreator(tx, workspaceId)),
@@ -465,6 +466,7 @@ export function createWorkspaceDirectory(
         return fact && { id: fact.id, status: fact.status, createdAt: fact.createdAt, trialEnded: fact.trialEnded };
       }),
   });
+  return { ...directory, listForBell: () => db.transaction(readBellFacts) };
 }
 
 /** Read only while a workspace's admin allows support in (AIV-P5-083): called only from server/operator.ts. */

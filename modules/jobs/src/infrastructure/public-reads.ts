@@ -163,6 +163,20 @@ export async function undecidedListings(tx: Tx, workspaceId: string, jobId?: str
   return rows.map(({ jobId: id, ownerUserId, ...row }) => ({ jobId: id, ownerUserId, job: toPublicJob(row) }));
 }
 
+/**
+ * Every workspace's published listings no person has decided yet, with the workspace's opaque id, for the operator bell's
+ * count (AIV-P2-230): one query instead of one per workspace. `tx` runs as aivera_public (composition.ts), so it reads
+ * public columns and nothing else.
+ */
+export async function undecidedEverywhere(tx: Tx) {
+  const rows = await tx
+    .select({ ...columns, workspaceId: publicJob.workspaceId })
+    .from(publicJob)
+    .where(and(eq(publicJob.open, true), eq(publicJob.paused, false), isNull(publicJob.moderation)))
+    .orderBy(publicJob.postedAt);
+  return rows.map(({ workspaceId, ...row }) => ({ workspaceId, job: toPublicJob(row) }));
+}
+
 /** Stores an operator's decision on the listing until its next write (#530), in the workspace's scoped transaction. */
 export async function setModeration(tx: Tx, workspaceId: string, jobId: string, decision: ModerationDecision) {
   await tx

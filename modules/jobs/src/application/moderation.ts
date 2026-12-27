@@ -21,6 +21,8 @@ export type ModerationPorts = Pick<Ports, 'storeFor' | 'publishListingChange' | 
     workspaceId: string,
     jobId?: string,
   ): Promise<{ jobId: string; ownerUserId: string; job: PublicJob }[]>;
+  /** The same of every workspace in one public read, without job or owner. */
+  undecidedEverywhere(): Promise<{ workspaceId: string; job: PublicJob }[]>;
   setModeration(tx: Tx, workspaceId: string, jobId: string, decision: ModerationDecision): Promise<void>;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
 };
@@ -38,6 +40,11 @@ export function listingModeration(p: ModerationPorts): ListingModeration {
 
   return {
     listFlagged: (workspaceId) => p.inWorkspace(workspaceId, async (tx) => flagged(await p.undecided(tx, workspaceId))),
+
+    flaggedEverywhere: async () =>
+      (await p.undecidedEverywhere()).flatMap(({ workspaceId, job }) =>
+        listingFlags(job).length ? [{ workspaceId, postedAt: job.postedAt }] : [],
+      ),
 
     async decideListing({ operatorId, workspaceId, jobId, shown, ...input }, alongside) {
       const decided = moderationDecisionSchema.parse(input);

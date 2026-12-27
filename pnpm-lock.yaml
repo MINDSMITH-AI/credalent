@@ -93,6 +93,9 @@ importers:
       '@credalent/observability':
         specifier: workspace:*
         version: link:../../../packages/observability
+      '@credalent/ops':
+        specifier: workspace:*
+        version: link:../../../modules/ops
       '@credalent/support':
         specifier: workspace:*
         version: link:../../../modules/support

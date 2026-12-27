@@ -2,12 +2,14 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Db } from '@credalent/db/client';
 import { approvalUseCases } from './application/approvals.ts';
+import { bellUseCases } from './application/bell.ts';
 import { businessUseCases } from './application/business.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { teamUseCases } from './application/team.ts';
 import type {
   ApprovalsContract,
+  BellSettingsContract,
   BusinessRecordsContract,
   OperatorTeamContract,
   OpsSettingsContract,
@@ -19,7 +21,7 @@ import {
   type ExampleOperator,
   type ExampleVisitDay,
 } from './infrastructure/exampleSeed.ts';
-import { approvalStore, businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
+import { approvalStore, bellStore, businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
 
 /** The business seed's example rows (AIV-P2-225): each call is one transaction. Used by `tools/seed` only. */
 export function exampleOpsRecords(db: Pick<Db, 'transaction'>, audit: Pick<AuditContract, 'recordPlatform'>) {
@@ -53,6 +55,10 @@ export function createOperatorTeam(
   return team;
 }
 
+/** Who is on the team now, for the worker's emails (AIV-P2-231): the one team read an app outside the console may make. */
+export const operatorsInForce = (...team: Parameters<typeof createOperatorTeam>) =>
+  createOperatorTeam(...team).inForce();
+
 /**
  * What the console does to the team (AIV-P2-202, AIV-P2-203): invitations, role changes, pauses, removals, sign-outs,
  * each checked against the team rules for the person who acts. `handOver` moves a removed person's open work.
@@ -67,6 +73,16 @@ export function createTeamConsole(
     inTransaction: (work) => db.transaction((tx) => work(operatorStore(tx, audit))),
   });
 }
+
+/** Each operator's own bell on the app's pool (AIV-P2-230): a platform table, so no workspace scope. */
+export const createBellSettings = (
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+): BellSettingsContract =>
+  bellUseCases({ inTransaction: (work) => db.transaction((tx) => work(bellStore(tx, audit))) });
+
+/** The bell's reading of its sources, and the worker's emails about them (AIV-P2-230, AIV-P2-231). */
+export { bellEmailSweep, readBell } from './application/bell.ts';
 
 /** The business dashboard's own records on the app's pool (AIV-P2-222): platform tables, so no workspace scope. */
 export function createBusinessRecords(

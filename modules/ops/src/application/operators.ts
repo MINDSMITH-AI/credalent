@@ -185,7 +185,29 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
     },
   };
 
+  /**
+   * Everyone on the team, oldest row first, then the configured Owners who have not signed in yet. A configured
+   * Owner's row shows only while the list names them (ADR-029 point 2); nobody is on the team without a list.
+   */
+  const list = async (): Promise<TeamMember[]> => {
+    const configured = configuredOwners();
+    if (configured.size === 0) return [];
+    const rows = await inTransaction((store) => store.all());
+    const listed = rows.filter((row) => configured.has(row.email) || !row.fromConfig);
+    const seen = new Set(listed.map((row) => row.email));
+    return [
+      ...listed.map((row) => member(row, configured.has(row.email))),
+      ...[...configured]
+        .filter((email) => !seen.has(email))
+        .map((email) =>
+          member({ id: email, email, userId: null, role: 'owner', paused: false, lastDay: null, mfaAt: null }, true),
+        ),
+    ];
+  };
+
   return {
+    list,
+
     async roleOf(email: string): Promise<OperatorRole | null> {
       // No list, an empty list or an invalid one: nobody is an operator, whatever the table holds (ADR-012 point 2).
       if (configuredOwners().size === 0) return null;
@@ -204,24 +226,9 @@ export function operatorUseCases({ inTransaction, configuredOwners, now }: Opera
       });
     },
 
-    /**
-     * Everyone on the team, oldest row first, then the configured Owners who have not signed in yet. A configured
-     * Owner's row shows only while the list names them (ADR-029 point 2); nobody is on the team without a list.
-     */
-    async list(): Promise<TeamMember[]> {
-      const configured = configuredOwners();
-      if (configured.size === 0) return [];
-      const rows = await inTransaction((store) => store.all());
-      const listed = rows.filter((row) => configured.has(row.email) || !row.fromConfig);
-      const seen = new Set(listed.map((row) => row.email));
-      return [
-        ...listed.map((row) => member(row, configured.has(row.email))),
-        ...[...configured]
-          .filter((email) => !seen.has(email))
-          .map((email) =>
-            member({ id: email, email, userId: null, role: 'owner', paused: false, lastDay: null, mfaAt: null }, true),
-          ),
-      ];
+    /** Everyone on the team whose role is in force now: `list` without who is paused or past their last day. */
+    async inForce(): Promise<TeamMember[]> {
+      return (await list()).filter((each) => activeRole(each, now()) !== null);
     },
 
     async signedIn({ email, userId, mfaAt }: { email: string; userId: string; mfaAt: Date | null }): Promise<boolean> {

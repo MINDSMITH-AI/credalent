@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "message_operator_bell_key" ON "notifications"."message" USING btree ("workspace_id","template","caused_by","recipient_hash") WHERE "notifications"."message"."template" in ('operator-waiting', 'operator-summary');
