@@ -23,6 +23,7 @@ import { CopyLinkRow } from './TeamParts.tsx';
 /*
  * The operator team, from docs/01-design/artboards/A-Team.dc.html (9.1, AIV-P2-201; "Add people", "Open" and the
  * invited rows with "Send again" and "Take back": AIV-P2-202, AIV-P2-203). Deviations:
+ * - "Add people" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
  * - An invited row says "Invited by Pia Platform" where a name would be, with the address in the Email column, not the
  *   address as the name with "Invited by Lina" under it: every row is one line (AGENTS.md 4). The inviter's whole
  *   name is shown, as the ticket's Gherkin words it.

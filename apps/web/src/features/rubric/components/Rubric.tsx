@@ -109,8 +109,9 @@ export function Rubric({
   const total = editing?.total ?? weightsTotal(shown);
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   // A save that did not happen is said in the bar (AIV-P1-765); one that did, under the list.
+  // Not while a retry is pending: the same failure again is then announced again.
   const failed =
-    !editor || editor.status === 'idle' || editor.status === 'saved' || editor.status === 'sent'
+    !editor || editor.pending || editor.status === 'idle' || editor.status === 'saved' || editor.status === 'sent'
       ? undefined
       : editor.status === 'saveFailed' || editor.status === 'saveForbidden'
         ? ta(editor.status)

@@ -121,15 +121,27 @@ export function useRubricEditController(
     },
     onCancel: () => setEditing(false),
     onChange: change,
-    onAdd: () => setCompetencies((list) => [...list, newCompetency()]),
-    onRemove: (index: number) => setCompetencies((list) => list.filter((_, i) => i !== index)),
+    onAdd: () => {
+      setCompetencies((list) => [...list, newCompetency()]);
+      setStatus('idle');
+    },
+    onRemove: (index: number) => {
+      setCompetencies((list) => list.filter((_, i) => i !== index));
+      setStatus('idle');
+    },
     onSkillChange: changeSkill,
     onSkillAdd: (option: SkillOption) => {
       setSkills((list) => [...list, newSkill(option, competencies[0]?.name ?? '')]);
       setStatus('idle');
     },
-    onSkillRemove: (index: number) => setSkills((list) => list.filter((_, i) => i !== index)),
-    onSuccessStatement: setSuccessStatement,
+    onSkillRemove: (index: number) => {
+      setSkills((list) => list.filter((_, i) => i !== index));
+      setStatus('idle');
+    },
+    onSuccessStatement: (value: string) => {
+      setSuccessStatement(value);
+      setStatus('idle');
+    },
     onSave: () => save(false),
     onSend: () => save(true),
   };

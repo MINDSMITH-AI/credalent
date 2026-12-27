@@ -161,7 +161,14 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
               </Button>
             )}
             {/* Stays mounted so the change of its text is announced. */}
-            <output className="text-meta text-text-2">{view.saving ? t('saving') : barError ? '' : said}</output>
+            <output className="text-meta text-text-2">
+              {/* "Rounds saved." goes if something was typed while saving: the bar says "Unsaved changes". */}
+              {view.saving
+                ? t('saving')
+                : barError || (outcome === 'saved' && view.jobId === null && view.dirty)
+                  ? ''
+                  : said}
+            </output>
           </div>
         )}
       </section>

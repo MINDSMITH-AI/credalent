@@ -12,6 +12,7 @@ vi.mock('@/server/operator', () => ({
   teamList: async () => ({ rows: [], now: new Date('2026-12-28T06:00:00Z'), emails: true }),
 }));
 vi.mock('./TeamHeader.tsx', () => ({ TeamHeader: () => null }));
+vi.mock('@/features/ops/components/OperatorTeam.tsx', () => ({ TeamTabs: () => null }));
 vi.mock('./OperatorTeamClient.tsx', () => ({ OperatorTeamClient: () => null }));
 afterEach(cleanup);
 
@@ -27,5 +28,12 @@ describe('Team, People tab', () => {
     expect(screen.getAllByRole('link', { name: 'Add people' })).toHaveLength(1);
     const link = within(bar() as HTMLElement).getByRole('link', { name: 'Add people' });
     expect(link.getAttribute('href')).toBe('/ops/team/new');
+  });
+
+  it('no longer has it in the header', async () => {
+    const { TeamHeader } = await vi.importActual<typeof import('./TeamHeader.tsx')>('./TeamHeader.tsx');
+    show(await TeamHeader({ current: 'people' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Team' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Add people' })).toBeNull();
   });
 });

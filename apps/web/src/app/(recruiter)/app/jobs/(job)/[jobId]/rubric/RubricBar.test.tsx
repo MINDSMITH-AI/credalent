@@ -111,4 +111,15 @@ describe('the scoring guide editor’s bar', () => {
     expect(screen.getByDisplayValue(`${edit.successStatement} Fast.`)).toBeTruthy();
     await vi.waitFor(() => expect(inBar().getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false));
   });
+
+  it('after a failed save, another change brings "Unsaved changes" back', async () => {
+    save.mockRejectedValue(new TypeError('Failed to fetch'));
+    await open();
+    await userEvent.type(screen.getByLabelText('What success means'), ' Fast.');
+    await userEvent.click(inBar().getByRole('button', { name: 'Save' }));
+    await inBar().findByRole('alert');
+    await userEvent.type(screen.getByLabelText('What success means'), ' Safe.');
+    expect(inBar().queryByRole('alert')).toBeNull();
+    expect(left()).toBe('Unsaved changes');
+  });
 });
