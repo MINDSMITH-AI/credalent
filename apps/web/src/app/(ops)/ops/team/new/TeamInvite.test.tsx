@@ -192,6 +192,12 @@ describe('Scenario: Bad input sends nothing', () => {
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
       'Someone here is already on the team. Nothing was sent.',
     );
+    // An open invitation on other terms is never replaced silently.
+    invite.mockResolvedValueOnce({ ok: false, error: 'invited' });
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send invitation' }));
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      'Someone here already has an open invitation on other terms. Take it back first. Nothing was sent.',
+    );
   });
 
   it('with nobody typed the button is off', () => {

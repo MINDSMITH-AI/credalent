@@ -121,6 +121,7 @@ const teamConsole = vi.hoisted(() => ({
   person: vi.fn(async (_operatorId: string): Promise<unknown> => null),
   changeRole: vi.fn(async (_input: unknown, _options?: unknown) => {}),
   setPaused: vi.fn(async (_input: unknown) => {}),
+  setLastDay: vi.fn(async (_input: unknown) => {}),
   remove: vi.fn(async (_input: unknown, _options?: unknown) => {}),
   signOut: vi.fn(async (_input: unknown, _revoke: (userId: string) => Promise<void>) => true),
 }));
@@ -604,6 +605,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['changeOperatorRole', 'team.manage', () => m.changeOperatorRole('o', 'sales')],
     ['pauseOperator', 'team.manage', () => m.pauseOperator('o', true)],
     ['signOutOperator', 'team.manage', () => m.signOutOperator('o')],
+    ['setOperatorLastDay', 'team.manage', () => m.setOperatorLastDay('o', null)],
     ['removeOperator', 'team.manage', () => m.removeOperator('o', null)],
     ['waitingRequests', 'console.open', () => m.waitingRequests()],
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
@@ -1359,6 +1361,8 @@ describe('the operator team: invitations, roles and removals', () => {
     expect(input).toEqual({ actorId: PIA, operatorId: ROW });
     await revoke(NADIA);
     expect(revokeSessions).toHaveBeenCalledWith(NADIA);
+    await operatorModule.setOperatorLastDay(ROW, '2027-01-31');
+    expect(teamConsole.setLastDay).toHaveBeenCalledWith({ actorId: PIA, operatorId: ROW, lastDay: '2027-01-31' });
   });
 
   it('the team list shows the invitations nobody accepted yet, after the team, with who sent each', async () => {
@@ -1386,9 +1390,25 @@ describe('the operator team: invitations, roles and removals', () => {
         lastActiveAt: null,
         you: false,
         openId: null,
-        invited: { by: 'Pia Platform', at: new Date('2026-12-25T10:00:00Z'), expired: true },
+        invited: {
+          by: 'Pia Platform',
+          at: new Date('2026-12-25T10:00:00Z'),
+          expired: true,
+          may: { sendAgain: true, takeBack: true },
+        },
       },
     ]);
+    // What a row offers follows the team rules: an Owner invitation that ran out is not sent again by anyone, and an
+    // Admin is offered nothing on an Owner invitation, open or not.
+    const ownerInvitation = (expiresAt: Date) => [
+      { id: 'inv-2', email: 'sami@example.com', role: 'owner', invitedBy: PIA, createdAt: new Date(0), expiresAt },
+    ];
+    teamConsole.invitations.mockResolvedValue(ownerInvitation(new Date('2000-01-01T00:00:00Z')));
+    expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: false, takeBack: true });
+    teamConsole.invitations.mockResolvedValue(ownerInvitation(new Date('2999-01-01T00:00:00Z')));
+    expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: true, takeBack: true });
+    session.mockResolvedValue(LINA);
+    expect((await teamList()).rows[0]?.invited?.may).toEqual({ sendAgain: false, takeBack: false });
     teamConsole.invitations.mockResolvedValue([]);
   });
 
@@ -1423,6 +1443,10 @@ describe('the operator team: invitations, roles and removals', () => {
     expect(page?.receivers.map((r) => r.name).toSorted()).toEqual(['Lina H', 'Pia Platform', 'Theo Platform']);
     expect(page?.may).toMatchObject({ pause: true, signOut: true, remove: 'yes' });
     expect(page?.may.roles.owner).toBe('second_person');
+    // Someone with a last day is not offered Owner until it is cleared.
+    teamConsole.person.mockResolvedValue(person({ lastDay: '2027-01-31' }));
+    expect((await operatorModule.teamPerson(ROW))?.may).toMatchObject({ lastDay: true, roles: { owner: 'no' } });
+    teamConsole.person.mockResolvedValue(person());
     // An Admin is offered no Owner; someone who never signed in has nothing held and no log to read.
     session.mockResolvedValue(LINA);
     expect((await operatorModule.teamPerson(ROW))?.may.roles.owner).toBe('no');

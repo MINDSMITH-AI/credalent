@@ -5,8 +5,8 @@ import { changeRoleSchema, personMay, removeSchema } from './teamPerson.ts';
 // AIV-P2-203: what a person's page offers, from the team rules the server applies again. Synthetic cast (personas.md).
 const PIA = { userId: 'pia', role: 'owner' as const };
 const LINA = { userId: 'lina', role: 'admin' as const };
-const rania = { userId: 'rania', role: 'support' as const, configured: false, paused: false };
-const sami = { userId: 'sami', role: 'owner' as const, configured: false, paused: false };
+const rania = { userId: 'rania', role: 'support' as const, configured: false, paused: false, lastDay: null };
+const sami = { userId: 'sami', role: 'owner' as const, configured: false, paused: false, lastDay: null };
 
 describe('Scenario Outline: Refused on the server (what the page offers)', () => {
   it('an Owner gives any other role alone, and makes an Owner only by asking a second person', () => {
@@ -20,7 +20,17 @@ describe('Scenario Outline: Refused on the server (what the page offers)', () =>
       quality: 'yes',
       view_only: 'yes',
     });
-    expect([may.pause, may.signOut, may.remove]).toEqual([true, true, 'yes']);
+    expect([may.pause, may.signOut, may.remove, may.lastDay]).toEqual([true, true, 'yes', true]);
+  });
+
+  // S4: an Owner has no last day, so the page does not offer Owner until the day is cleared.
+  it('someone with a last day is not offered Owner; their last day can be changed, an Owner’s never', () => {
+    const contractor = personMay(PIA, { ...rania, lastDay: '2027-01-31' });
+    expect(contractor.roles.owner).toBe('no');
+    expect(contractor.roles.quality).toBe('yes');
+    expect(contractor.lastDay).toBe(true);
+    expect(personMay(PIA, sami).lastDay).toBe(false);
+    expect(personMay(LINA, { ...rania, userId: 'lina', role: 'admin' }).lastDay).toBe(false);
   });
 
   it('removing or demoting an Owner is offered to an Owner as a request for a second person', () => {

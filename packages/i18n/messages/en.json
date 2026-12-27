@@ -2625,7 +2625,8 @@
         "newLink": "Here is a new link for {email}. It is shown once: copy it and send it yourself. The old link no longer works.",
         "linkFor": "Invitation link for {email}",
         "gone": "The invitation to {email} was already accepted or taken back. Nothing changed.",
-        "failed": "That did not go through. Nothing changed."
+        "failed": "That did not go through. Nothing changed.",
+        "ranOut": "The owner invitation to {email} ran out, so it cannot be sent again. Invite them again, and a second person agrees again. Nothing changed."
       },
       "can": {
         "yes": "{role} can",
@@ -2670,7 +2671,8 @@
           "input": "Check the addresses and the last day. Nothing was sent.",
           "on_team": "Someone here is already on the team. Nothing was sent.",
           "past": "Choose today or a later day as the last day. Nothing was sent.",
-          "failed": "That did not go through. Nothing was sent."
+          "failed": "That did not go through. Nothing was sent.",
+          "invited": "Someone here already has an open invitation on other terms. Take it back first. Nothing was sent."
         },
         "waiting": "A second owner was asked to agree. Nothing is sent until they do.",
         "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",
@@ -2741,6 +2743,10 @@
             "title": "Remove {name} from the team?",
             "button": "Remove from team",
             "consequence": "Their access ends at once."
+          },
+          "lastDay": {
+            "title": "Change how long {name} has access?",
+            "button": "Save the last day"
           }
         },
         "handOverAndRemove": "Hand over and remove",
@@ -2758,13 +2764,19 @@
           "gone": "This person is no longer on the team. Nothing changed.",
           "receiver_gone": "The person you chose can no longer take the work. Nothing changed. Choose again.",
           "hand_over_first": "They hold open requests now. Nothing changed. Choose who takes them.",
-          "failed": "That did not go through. Nothing changed."
+          "failed": "That did not go through. Nothing changed.",
+          "last_day": "An owner has no last day. Clear their last day first. Nothing changed.",
+          "past": "Choose today or a later day. Nothing changed."
         },
         "done": {
           "waiting": "A second owner was asked to agree. Nothing changes until they do.",
           "saved": "Saved.",
           "signed_out": "{name} is signed out everywhere."
-        }
+        },
+        "saveLastDay": "Save the last day",
+        "lastDayUntil": "Their access stops by itself after {day, date, fullDate}.",
+        "lastDayNone": "No end date: their access does not stop by itself.",
+        "ownerNoLastDay": "An owner has no last day. To make them an owner, choose “No end date” below first."
       }
     },
     "nav": {

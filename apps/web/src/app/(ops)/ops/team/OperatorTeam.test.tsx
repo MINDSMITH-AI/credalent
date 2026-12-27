@@ -151,7 +151,13 @@ describe('Scenario: Invite two people (the list shows each as invited)', () => {
       name: null,
       email,
       openId: null,
-      invited: { by: 'Pia Platform', at: new Date('2026-12-25T10:00:00Z'), expired: false, ...over },
+      invited: {
+        by: 'Pia Platform',
+        at: new Date('2026-12-25T10:00:00Z'),
+        expired: false,
+        may: { sendAgain: true, takeBack: true },
+        ...over,
+      },
     });
   const rows = [
     person('Rania K', 'support', { openId: ID }),
@@ -227,6 +233,26 @@ describe('Scenario: Invite two people (the list shows each as invited)', () => {
     expect(screen.getByRole('alert').textContent).toBe(
       'The invitation to adam@example.com was already accepted or taken back. Nothing changed.',
     );
+  });
+
+  it('a row offers only what the viewer may do: nothing on an Owner invitation for an Admin, no "Send again" once an Owner invitation ran out', () => {
+    show(
+      <Team
+        rows={[
+          invited('sami@example.com', { may: { sendAgain: false, takeBack: false } }),
+          invited('zain@example.com', { expired: true, may: { sendAgain: false, takeBack: true } }),
+        ]}
+      />,
+    );
+    expect(cellsOf('sami@example.com').at(-1)).toBe('');
+    expect(cellsOf('zain@example.com').at(-1)).toBe('Take back');
+  });
+
+  it('an Owner invitation that ran out says it must be asked for again', async () => {
+    actions.resend.mockResolvedValueOnce({ ok: false, error: 'expired' });
+    show(<Team rows={rows} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to adam@example.com again' }));
+    expect(screen.getByRole('alert').textContent).toContain('ran out, so it cannot be sent again');
   });
 
   it('has no axe violation with invited rows', async () => {

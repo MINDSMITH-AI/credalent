@@ -10,6 +10,7 @@ export const TEAM_ACTIONS = [
   'change_role',
   'pause',
   'resume',
+  'set_last_day',
   'remove',
   'sign_out',
 ] as const;
@@ -37,7 +38,7 @@ export const isConfiguredOwner = (
 ): boolean => configured.has(row.email) || row.fromConfig;
 
 // What takes access away or changes it: never done to a configured Owner, and never to oneself.
-const CHANGES_ACCESS: readonly TeamAction[] = ['change_role', 'pause', 'resume', 'remove'];
+const CHANGES_ACCESS: readonly TeamAction[] = ['change_role', 'pause', 'resume', 'set_last_day', 'remove'];
 
 /**
  * The one answer to "may this person do this to that person?". In order: only roles that manage the team act at all; a
@@ -67,6 +68,12 @@ export function teamRule(
   const permission = makesOrRemovesOwner ? 'team.owner' : 'team.manage';
   return { permission, secondPerson: needsSecondPerson(actor.role, permission) };
 }
+
+/**
+ * An Owner invitation is sent again only while its link is still open: once its 7 days have passed, the agreement
+ * behind it has run out with it, and it must be asked for again through a second person (ADR-029 point 8).
+ */
+export const resendNeedsAsking = (role: OperatorRole, open: boolean): boolean => role === 'owner' && !open;
 
 /** Whether open support requests can be handed to someone holding `role` now (null: not on the team). */
 export const mayReceiveWork = (role: OperatorRole | null): boolean =>

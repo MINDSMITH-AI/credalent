@@ -17,7 +17,8 @@ export type Operator = {
 /** Never fewer active Owners than this (ADR-029 point 4). */
 export const MIN_OWNERS = 2;
 
-const utcDay = (at: Date) => at.toISOString().slice(0, 10);
+/** The UTC calendar day of a time, as a last day is stored (`2027-01-31`). */
+export const utcDay = (at: Date) => at.toISOString().slice(0, 10);
 
 /** The role the operator holds at `now`, or null when paused or past their last day: access works through that day. */
 export const activeRole = (operator: Pick<Operator, 'role' | 'paused' | 'lastDay'>, now: Date): OperatorRole | null =>
@@ -57,6 +58,9 @@ const MESSAGES = {
   second_factor: 'Joining the team needs two-step sign-in.',
   hand_over_first: 'First hand over the work this person holds.',
   receiver_gone: 'The person chosen to take the work can no longer take it.',
+  invitation_expired: 'This owner invitation ran out. Ask a second person again.',
+  already_invited: 'This address holds an open invitation on other terms. Take it back first.',
+  last_day_past: 'A last day is today or later.',
 } as const;
 
 export type OperatorErrorCode = keyof typeof MESSAGES;

@@ -123,5 +123,10 @@ describe('Scenario: Only the invited person can accept, once', () => {
     };
     expect(await title(open)).toBe('Join the Credalent team');
     expect(await title(null)).toBe('Invitation not valid');
+    // The title follows the page: the invited address reads "Join", another account "not valid".
+    fake.user = { email: 'adam@example.com' };
+    expect(await title(open)).toBe('Join the Credalent team');
+    fake.user = { email: 'nadia@example.com' };
+    expect(await title(open)).toBe('Invitation not valid');
   });
 });

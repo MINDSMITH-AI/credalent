@@ -72,6 +72,8 @@ import {
   type OperatorAction as OperatorPermission,
   type OperatorInvitation,
   type OperatorRole,
+  resendNeedsAsking,
+  teamRule,
   type SaveMonthInput,
   type SetDecisionInput,
   type TeamConsoleContract,
@@ -995,7 +997,7 @@ export async function operatorName(userId: string): Promise<string | null> {
  * candidate's or a customer's: for the roles that manage the team only. Checks the policy itself too.
  */
 export async function teamList(): Promise<{ rows: TeamRow[]; now: Date; emails: boolean }> {
-  const { userId } = await platformOperator('team.manage');
+  const { userId, role: mine } = await platformOperator('team.manage');
   const [members, invitations] = await Promise.all([getOperatorTeam().list(), teamConsole().invitations()]);
   const ids = members.flatMap((member) => (member.userId ? [member.userId] : []));
   const [names, active, inviters] = await Promise.all([
@@ -1030,7 +1032,7 @@ export async function teamList(): Promise<{ rows: TeamRow[]; now: Date; emails: 
       lastActiveAt: null,
       you: false,
       openId: null,
-      invited: { by: invitedBy.get(by) ?? null, at: createdAt, expired: expiresAt.getTime() <= now.getTime() },
+      invited: { by: invitedBy.get(by) ?? null, at: createdAt, ...invitationMay(mine, role, expiresAt <= now) },
     });
   // The server's time, so "today" reads the same on the server and in the browser.
   return { rows, now, emails: getNotifications() !== null };
@@ -1048,6 +1050,19 @@ const teamConsole = (): TeamConsoleContract =>
     now: clock,
     handOver: (tx, input) => supportConsole().handOver(tx, input),
   }));
+
+/**
+ * What the caller may do to a pending invitation, by the team rules the module applies again: an Admin is offered
+ * nothing on an Owner invitation, and nobody "Send again" on an Owner invitation whose link has run out.
+ */
+function invitationMay(mine: OperatorRole, role: OperatorRole, expired: boolean) {
+  const may = (action: 'resend' | 'take_back') =>
+    !('refused' in teamRule({ userId: '', role: mine }, action, { userId: null, role, configured: false }));
+  return {
+    expired,
+    may: { sendAgain: may('resend') && !resendNeedsAsking(role, !expired), takeBack: may('take_back') },
+  };
+}
 
 /** The operator an email of the team is from: named in it, and its replies go to their work email. */
 const teamSender = (by: Asker) => ({
@@ -1177,7 +1192,7 @@ export async function teamPerson(operatorId: string): Promise<TeamPersonFacts | 
     you: userId === actor.userId,
     joinedAt,
     signedIn: userId !== null,
-    may: personMay({ userId: actor.userId, role: actor.role }, { userId, role, configured, paused }),
+    may: personMay({ userId: actor.userId, role: actor.role }, { userId, role, configured, paused, lastDay }),
     held: held.map((request) => request.number),
     receivers: team
       .filter((member) => member.id !== userId)
@@ -1212,6 +1227,12 @@ export async function changeOperatorRole(operatorId: string, role: OperatorRole)
 export async function pauseOperator(operatorId: string, paused: boolean): Promise<void> {
   const { userId } = await platformOperator('team.manage');
   await teamConsole().setPaused({ actorId: userId, operatorId, paused });
+}
+
+/** "Save the last day": sets or clears the UTC day a person's access ends by itself; an Owner has none. */
+export async function setOperatorLastDay(operatorId: string, lastDay: string | null): Promise<void> {
+  const { userId } = await platformOperator('team.manage');
+  await teamConsole().setLastDay({ actorId: userId, operatorId, lastDay });
 }
 
 /** "Sign out everywhere": every session of the person, in any browser, is refused from its next request (#1199). */

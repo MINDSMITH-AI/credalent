@@ -26,7 +26,13 @@ export type TeamRow = {
   /** What their page opens by: the team row's id. Null for an invitation, and for a configured Owner yet to sign in. */
   openId: string | null;
   /** An invitation not accepted yet (AIV-P2-202): who sent it, when, and whether its link has run out. */
-  invited?: { by: string | null; at: Date; expired: boolean };
+  invited?: {
+    by: string | null;
+    at: Date;
+    expired: boolean;
+    /** What the viewer may do to it by the team rules: an Admin is offered nothing on an Owner invitation, and nobody "Send again" on an expired one. */
+    may: { sendAgain: boolean; takeBack: boolean };
+  };
 };
 
 export const TEAM_FILTERS = ['all', 'owners', 'admins', 'sales_marketing', 'support_quality', 'invited'] as const;
@@ -103,7 +109,7 @@ export const roleCan = (role: OperatorRole): Record<RoleCell, OperatorAction[]> 
 };
 
 /** What "Send again" and "Take back" answer: the new link to copy where no email is sent, or why nothing changed. */
-export type InvitationResult = { ok: true; link: string | null } | { ok: false; error: 'gone' | 'failed' };
+export type InvitationResult = { ok: true; link: string | null } | { ok: false; error: 'gone' | 'expired' | 'failed' };
 
 /** The team list's view model: the filter with its counts and the page of rows. */
 export type TeamView = {
@@ -133,6 +139,6 @@ export type TeamView = {
   done:
     | { email: string; what: 'sent' | 'taken_back' }
     | { email: string; what: 'link'; link: string }
-    | { email: string; what: 'gone' | 'failed' }
+    | { email: string; what: 'gone' | 'expired' | 'failed' }
     | null;
 };

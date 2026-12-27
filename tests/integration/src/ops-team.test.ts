@@ -71,9 +71,12 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 const rows = async <T = Record<string, unknown>>(query: ReturnType<typeof sql>) =>
   [...(await admin.execute<Record<string, unknown>>(query))] as T[];
+// In the order written: by transaction, then by statement within it. Physical order (ctid) is not that once a vacuum
+// has freed the rows of the many rolled-back attempts here.
 const platformLog = () =>
   rows<{ action: string; actor_id: string; subject_id: string; before: unknown; after: unknown; row: string }>(
-    sql`select action, actor_id, subject_id, before, after, e::text as row from audit.platform_entry e order by e.ctid`,
+    sql`select action, actor_id, subject_id, before, after, e::text as row from audit.platform_entry e
+      order by e.xmin::text::bigint, e.cmin::text::int`,
   );
 let mark = 0;
 const newEntries = async () => (await platformLog()).slice(mark);
@@ -117,6 +120,10 @@ const insertInvitation = (email: string, role: string, lastDay: string | null) =
 const queuedOperatorEmails = () =>
   rows(sql`select template, workspace_id, status, caused_by from notifications.message
     where template like 'operator-%' order by created_at`);
+/** Past the 7 days of an invitation made at the tests' start. */
+const later = () => {
+  now = new Date('2027-01-05T09:00:00.000Z');
+};
 const mustNotRevoke = () => Promise.reject(new Error('must not be reached'));
 const removal = (operatorId: string) => ({ kind: 'teamRemove', input: { operatorId, toUserId: null } });
 const askSupport = () =>
@@ -863,6 +870,278 @@ describe('AIV-P2-203 Scenario: Hand over, then remove', () => {
     await team.signedIn({ email: EMAIL.nadia, userId: NADIA, mfaAt: now });
     await consoleTeam.remove({ actorId: LINA, operatorId: await idOf(EMAIL.nadia), toUserId: null });
     expect(await team.roleOf(EMAIL.nadia)).toBeNull();
+  });
+});
+
+// Review B1: an invitation outlives none of its inviter's access.
+describe('AIV-P2-202: an invitation is only as good as the person who sent it', () => {
+  let token: string;
+  let lina: string;
+  beforeEach(async () => {
+    token = (await invite(LINA, [EMAIL.adam], 'admin'))[0]?.token ?? '';
+    lina = await idOf(EMAIL.lina);
+    mark = (await platformLog()).length;
+  });
+  /** The link reads "no longer valid" on the page and joins nobody. */
+  const expectDead = async () => {
+    expect((await consoleTeam.findInvitation(token))?.open).toBe(false);
+    await expectNothingChanged(() => accept(ADAM, EMAIL.adam, token), 'invitation_invalid');
+  };
+
+  // SAFETY: mutation check: removed the `inviterStillMay` line from acceptInvitation -> the four tests below failed (Adam joined as Admin)
+  it('Lina H is removed: the invitation she sent joins nobody', async () => {
+    // The write with no acting person, so the link is still pending: the acceptance itself must refuse it.
+    await team.remove({ actorId: PIA, operatorId: lina });
+    mark = (await platformLog()).length;
+    await expectDead();
+  });
+
+  it('Lina H is paused: her invitation is dead while she is, and works again once she is resumed', async () => {
+    await team.change({ actorId: PIA, operatorId: lina, paused: true });
+    await expectDead();
+    await team.change({ actorId: PIA, operatorId: lina, paused: false });
+    await accept(ADAM, EMAIL.adam, token);
+    expect(await team.roleOf(EMAIL.adam)).toBe('admin');
+  });
+
+  it('Lina H is past her last day: her invitation is dead', async () => {
+    await team.change({ actorId: PIA, operatorId: lina, lastDay: '2026-12-27' });
+    now = new Date('2026-12-28T09:00:00.000Z');
+    await expectDead();
+  });
+
+  it('Lina H is moved to Sales, which invites nobody: her invitation is dead', async () => {
+    await team.change({ actorId: PIA, operatorId: lina, role: 'sales' });
+    await expectDead();
+  });
+
+  it('an agreed Owner invitation dies when the Owner who asked for it stops being one', async () => {
+    const input = { owner: 'by sami' };
+    const id = await askOwner(input, SAMI);
+    const [owner] = await consoleTeam.invite(
+      { actorId: SAMI, emails: ['new.owner@example.com'], role: 'owner', lastDay: null },
+      { agreed: agreed(id, input) },
+    );
+    await team.change({ actorId: PIA, operatorId: await idOf(EMAIL.sami), role: 'admin' });
+    expect((await consoleTeam.findInvitation(owner?.token ?? ''))?.open).toBe(false);
+    await expectNothingChanged(
+      () => accept(user(40), 'new.owner@example.com', owner?.token ?? ''),
+      'invitation_invalid',
+    );
+  });
+
+  // SAFETY: mutation check: removed the loop over the removed person's pending invitations in remove -> this test failed (the invitation stayed pending)
+  it('removing her from the console takes back what she sent, each audited, before the removal’s own entry', async () => {
+    const [{ id } = { id: '' }] = await invitations();
+    await consoleTeam.remove({ actorId: PIA, operatorId: lina, toUserId: null });
+    expect(await consoleTeam.invitations()).toEqual([]);
+    expect((await newEntries()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
+      ['operator.invitation_withdrawn', PIA, id],
+      ['operator.removed', PIA, lina],
+    ]);
+    await expectDead();
+  });
+});
+
+// Review S1 to S3: what an old or a second invitation to the same address may do.
+describe('AIV-P2-202: an invitation that ran out, and a second one to the same address', () => {
+  const ownerInput = { owner: 'sami.new' };
+  const inviteOwner = async () => {
+    const id = await askOwner(ownerInput);
+    const [owner] = await consoleTeam.invite(
+      { actorId: PIA, emails: ['sami.new@example.com'], role: 'owner', lastDay: null },
+      { agreed: agreed(id, ownerInput), withLink },
+    );
+    return owner?.invitation.id ?? '';
+  };
+
+  // SAFETY: mutation check: removed the `invitation_expired` throw from `pending` -> this test failed (one Owner alone revived the invitation)
+  it('one Owner alone cannot send an expired Owner invitation again: it is asked for again', async () => {
+    const invitationId = await inviteOwner();
+    // While its link is open, the agreed invitation is sent again alone.
+    await consoleTeam.resendInvitation({ actorId: PIA, invitationId }, withLink);
+    later();
+    now = new Date('2027-01-20T09:00:00.000Z');
+    await expectNothingChanged(
+      () => consoleTeam.resendInvitation({ actorId: PIA, invitationId }),
+      'invitation_expired',
+    );
+    // Asked and agreed again, a new invitation replaces it, and the old one is taken back in the log.
+    const again = { owner: 'sami.new, again' };
+    const id = await askOwner(again);
+    mark = (await platformLog()).length;
+    await consoleTeam.invite(
+      { actorId: PIA, emails: ['sami.new@example.com'], role: 'owner', lastDay: null },
+      { agreed: agreed(id, again) },
+    );
+    expect((await newEntries()).map((e) => [e.action, e.subject_id === invitationId])).toEqual([
+      ['approval.agreed', false],
+      ['operator.invitation_withdrawn', true],
+      ['operator.invited', false],
+    ]);
+  });
+
+  it('an expired invitation to any other role is sent again alone', async () => {
+    const [sales] = await invite(PIA, [EMAIL.adam], 'sales');
+    later();
+    const again = await consoleTeam.resendInvitation({ actorId: LINA, invitationId: sales?.invitation.id ?? '' });
+    await accept(ADAM, EMAIL.adam, again.token ?? '');
+    expect(await team.roleOf(EMAIL.adam)).toBe('sales');
+  });
+
+  // SAFETY: mutation check: removed the `already_invited` throw from invite -> this test failed (the agreement was spent and no Owner invitation existed)
+  it('an agreed Owner invitation is never spent on nothing: an open invitation on other terms refuses it, in the check too', async () => {
+    await invite(PIA, ['sami.new@example.com'], 'sales');
+    const owner = { actorId: PIA, emails: ['sami.new@example.com'], role: 'owner' as const, lastDay: null };
+    await expectNothingChanged(() => consoleTeam.invite(owner, { check: true }), 'already_invited');
+    const id = await askOwner(ownerInput);
+    const before = [await invitations(), await platformLog()];
+    await expect(consoleTeam.invite(owner, { agreed: agreed(id, ownerInput) })).rejects.toSatisfy(
+      refusal('already_invited'),
+    );
+    expect([await invitations(), await platformLog()]).toEqual(before);
+    // The agreement rolled back with it: the request still waits.
+    expect((await approvals.waiting()).map((r) => r.id)).toEqual([id]);
+    // Another last day is other terms too.
+    await expectNothingChanged(() => invite(PIA, ['sami.new@example.com'], 'sales', '2027-01-31'), 'already_invited');
+  });
+
+  // SAFETY: mutation check: removed the `take_back` rule from invite's check of an expired invitation -> this test failed (an Admin closed an Owner invitation)
+  it('an Admin cannot close an expired Owner invitation by inviting the address as Sales', async () => {
+    await inviteOwner();
+    later();
+    await expectNothingChanged(() => invite(LINA, ['sami.new@example.com'], 'sales'), 'owner_only');
+  });
+
+  it('replacing an expired invitation takes the old one back in the audit log, before the new one', async () => {
+    const [old] = await invite(LINA, [EMAIL.adam], 'sales');
+    later();
+    mark = (await platformLog()).length;
+    const [fresh] = await invite(PIA, [EMAIL.adam], 'support');
+    expect((await newEntries()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
+      ['operator.invitation_withdrawn', PIA, old?.invitation.id],
+      ['operator.invited', PIA, fresh?.invitation.id],
+    ]);
+  });
+});
+
+// Review S4: a last day is today or later, an Owner has none, and it can be changed from the person's page.
+describe('AIV-P2-203: a last day', () => {
+  it('sets and clears a person’s last day under the team rules, audited with the day before and after', async () => {
+    const operatorId = await idOf(EMAIL.rania);
+    await consoleTeam.setLastDay({ actorId: LINA, operatorId, lastDay: '2027-01-31' });
+    now = new Date('2027-02-01T00:00:00.000Z');
+    expect(await team.roleOf(EMAIL.rania)).toBeNull();
+    now = new Date('2026-12-26T09:00:00.000Z');
+    await consoleTeam.setLastDay({ actorId: LINA, operatorId, lastDay: null });
+    expect((await newEntries()).map((e) => [e.action, e.actor_id, e.before, e.after])).toEqual([
+      [
+        'operator.changed',
+        LINA,
+        { operatorRole: 'support', operatorPaused: false },
+        { operatorRole: 'support', operatorPaused: false, operatorLastDay: '2027-01-31' },
+      ],
+      [
+        'operator.changed',
+        LINA,
+        { operatorRole: 'support', operatorPaused: false, operatorLastDay: '2027-01-31' },
+        { operatorRole: 'support', operatorPaused: false },
+      ],
+    ]);
+  });
+
+  // SAFETY: mutation check: changeRole no longer passed the stored last day to teamRule -> this test failed (it read `second_person`, and an agreed change hit the database check)
+  it('someone with a last day is not made an Owner until it is cleared, and the refusal says why', async () => {
+    const operatorId = await idOf(EMAIL.rania);
+    await consoleTeam.setLastDay({ actorId: PIA, operatorId, lastDay: '2027-01-31' });
+    mark = (await platformLog()).length;
+    await expectNothingChanged(
+      () => consoleTeam.changeRole({ actorId: PIA, operatorId, role: 'owner' }),
+      'owner_no_last_day',
+    );
+    await consoleTeam.setLastDay({ actorId: PIA, operatorId, lastDay: null });
+    await expectNothingChanged(
+      () => consoleTeam.changeRole({ actorId: PIA, operatorId, role: 'owner' }),
+      'second_person',
+    );
+  });
+
+  // SAFETY: mutation check: emptied `notPast` in team.ts -> this test failed (a last day gone by was stored)
+  it('a day gone by, on the injected clock, is refused for an invitation and for a person; today is not', async () => {
+    const operatorId = await idOf(EMAIL.rania);
+    await expectNothingChanged(() => invite(PIA, [EMAIL.adam], 'sales', '2026-12-25'), 'last_day_past');
+    await expectNothingChanged(
+      () => consoleTeam.setLastDay({ actorId: PIA, operatorId, lastDay: '2026-12-25' }),
+      'last_day_past',
+    );
+    await consoleTeam.setLastDay({ actorId: PIA, operatorId, lastDay: '2026-12-26' });
+    expect(await team.roleOf(EMAIL.rania)).toBe('support');
+  });
+
+  it('an Owner gets none; an Admin sets none on an Owner; nobody sets their own; a configured Owner’s is not changed', async () => {
+    const sami = await idOf(EMAIL.sami);
+    const day = '2027-01-31';
+    await expectNothingChanged(
+      () => consoleTeam.setLastDay({ actorId: PIA, operatorId: sami, lastDay: day }),
+      'owner_no_last_day',
+    );
+    await expectNothingChanged(
+      () => consoleTeam.setLastDay({ actorId: LINA, operatorId: sami, lastDay: day }),
+      'owner_only',
+    );
+    await expectNothingChanged(
+      async () => consoleTeam.setLastDay({ actorId: LINA, operatorId: await idOf(EMAIL.lina), lastDay: day }),
+      'self',
+    );
+    await expectNothingChanged(
+      async () => consoleTeam.setLastDay({ actorId: THEO, operatorId: await idOf(EMAIL.pia), lastDay: day }),
+      'configured_owner',
+    );
+    await expectNothingChanged(
+      async () => consoleTeam.setLastDay({ actorId: RANIA, operatorId: await idOf(EMAIL.tom), lastDay: day }),
+      'role_refused',
+    );
+  });
+});
+
+// Review S6: signing a person out holds no team lock and no transaction while identity ends their sessions.
+describe('AIV-P2-203: "Sign out everywhere" holds nothing while the sessions end', () => {
+  // SAFETY: mutation check: called `revoke` inside the locked transaction again -> this test failed (the Owner rows were locked: `nowait` was refused)
+  it('the revoke runs with the team’s rows unlocked, and the audit entry is written after it', async () => {
+    const operatorId = await idOf(EMAIL.rania);
+    const seen: unknown[] = [];
+    const revoke = async () => {
+      // Another connection can lock every team row at once: the sign-out holds none of them now.
+      await app.transaction((tx) => tx.execute(sql`select id from ops.operator for update nowait`));
+      seen.push((await newEntries()).map((e) => e.action));
+    };
+    expect(await consoleTeam.signOut({ actorId: LINA, operatorId }, revoke)).toBe(true);
+    expect(seen).toEqual([[]]);
+    expect((await newEntries()).map((e) => e.action)).toEqual(['operator.signed_out']);
+  });
+});
+
+// Review: the two-owner rule through the console contract, with two removals at once.
+describe('AIV-P2-203: two Owners removed at once', () => {
+  it('each asked by Pia and agreed by the other Owner: one goes through, and two Owners are left', async () => {
+    configured = new Set([EMAIL.pia]);
+    const [sami, lina] = [await idOf(EMAIL.sami), await idOf(EMAIL.lina)];
+    await team.change({ actorId: PIA, operatorId: lina, role: 'owner' });
+    const [bySami, byLina] = [await askOwner(removal(lina)), await askOwner(removal(sami))];
+    const both = await Promise.allSettled([
+      consoleTeam.remove(
+        { actorId: PIA, operatorId: lina, toUserId: null },
+        { agreed: agreed(bySami, removal(lina), SAMI) },
+      ),
+      consoleTeam.remove(
+        { actorId: PIA, operatorId: sami, toUserId: null },
+        { agreed: agreed(byLina, removal(sami), LINA) },
+      ),
+    ]);
+    expect(both.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    const owners = (await operators()).filter((o) => o.role === 'owner' && !o.paused);
+    // Pia, named in configuration, and exactly one of the two.
+    expect(owners.map((o) => o.email).filter((email) => email !== EMAIL.theo)).toHaveLength(2);
   });
 });
 

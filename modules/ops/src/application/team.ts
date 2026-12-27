@@ -10,11 +10,12 @@ import {
   newToken,
   type OperatorInvitation,
 } from '../domain/invitations.ts';
-import { OperatorError, teamRole, type Operator } from '../domain/operators.ts';
+import { OperatorError, teamRole, utcDay, type Operator } from '../domain/operators.ts';
 import type { OperatorRole } from '../domain/permissions.ts';
 import {
   isConfiguredOwner,
   mayReceiveWork,
+  resendNeedsAsking,
   teamRule,
   type TeamActor,
   type TeamRuling,
@@ -51,6 +52,8 @@ const invitationValues = ({ role, lastDay }: Pick<OperatorInvitation, 'role' | '
   operatorRole: role,
   ...(lastDay !== null && { operatorLastDay: lastDay }),
 });
+/** The person an invitation is for, as the rules see them: nobody on the team yet, with the invited role. */
+const invitee = (role: OperatorRole): TeamTarget => ({ userId: null, role, configured: false });
 const subject = (invitation: Pick<OperatorInvitation, 'id'>) =>
   ({ type: 'operator_invitation', id: invitation.id }) as const;
 
@@ -63,6 +66,35 @@ export function teamUseCases(ports: OperatorPorts) {
     role: isConfiguredOwner(row, configuredOwners()) ? 'owner' : row.role,
     configured: isConfiguredOwner(row, configuredOwners()),
   });
+
+  /** A last day is today (UTC, on the injected clock) or later: access works through it. */
+  const notPast = (lastDay: string | null) => {
+    if (lastDay !== null && lastDay < utcDay(now())) throw new OperatorError('last_day_past');
+  };
+
+  /**
+   * Whether the person who sent an invitation could still send it now: on the team, not paused, inside their last
+   * day, with a role the rules let invite that role (an Owner invitation: still an Owner, as a second person's
+   * agreement needs of its asker). Their row is read under a lock. An invitation outlives none of its inviter's access.
+   */
+  const inviterStillMay = async (store: OperatorStore, invitation: OperatorInvitation): Promise<boolean> => {
+    const row = await store.byUserId(invitation.invitedBy);
+    const role = row ? teamRole(row, configuredOwners(), now()) : null;
+    if (!role) return false;
+    const { invitedBy: userId, lastDay } = invitation;
+    return !('refused' in teamRule({ userId, role }, 'invite', invitee(invitation.role), { lastDay }));
+  };
+
+  /** Ends a pending invitation, audited `operator.invitation_withdrawn` in the name of who ended it. */
+  const withdraw = async (store: OperatorStore, actorId: string, invitation: OperatorInvitation) => {
+    await store.closeInvitation(invitation.id, 'revokedAt', now());
+    await store.recordPlatform({
+      actorId,
+      action: 'operator.invitation_withdrawn',
+      subject: subject(invitation),
+      before: invitationValues(invitation),
+    });
+  };
 
   /**
    * Who acts, from their own row: the Owner rows are locked first (as every team change does, so two changes take
@@ -100,15 +132,19 @@ export function teamUseCases(ports: OperatorPorts) {
     const me = await actor(store, actorId);
     const invitation = await store.invitation({ id: invitationId });
     if (!invitation || !invitationPending(invitation)) throw new OperatorError('invitation_invalid');
-    await allow(store, teamRule(me, action, { userId: null, role: invitation.role, configured: false }), {});
+    await allow(store, teamRule(me, action, invitee(invitation.role)), {});
+    // One Owner alone never brings an Owner invitation back: its agreement ran out with its link.
+    if (action === 'resend' && resendNeedsAsking(invitation.role, invitationOpen(invitation, now())))
+      throw new OperatorError('invitation_expired');
     return invitation;
   };
 
   return {
     /**
      * One invitation per address, all or none, each with a new single-use link valid 7 days; `withLink` queues its
-     * email. An address that already holds an open invitation gets no second one (`token: null`); an expired one is
-     * closed and replaced. Throws `already_on_team`, the rules' refusal, or `second_person`.
+     * email. An address that already holds the same open invitation gets no second one (`token: null`); one on other
+     * terms is refused (`already_invited`); an expired one is taken back under the rules, audited, and replaced. Throws
+     * `already_on_team`, `already_invited`, `last_day_past`, the rules' refusal, or `second_person`.
      */
     async invite(
       { actorId, emails, role, lastDay }: InviteInput,
@@ -117,30 +153,49 @@ export function teamUseCases(ports: OperatorPorts) {
       const addresses = [...new Set(emails.map((email) => email.trim().toLowerCase()))].toSorted();
       const invited = await run(options, async (store) => {
         const me = await actor(store, actorId);
-        await allow(store, teamRule(me, 'invite', { userId: null, role, configured: false }, { lastDay }), options);
+        notPast(lastDay);
+        await allow(store, teamRule(me, 'invite', invitee(role), { lastDay }), options);
         const at = now();
-        const done: Invited[] = [];
         // Every address is checked before the first invitation is written, so one refusal sends nothing.
+        const waiting = new Map<string, OperatorInvitation>();
         for (const email of addresses) {
           const onTeam = await store.byEmail(email);
           // The left-over row of an Owner taken off the configured list is nobody on the team (operators.ts `add`).
           if (configuredOwners().has(email) || (onTeam && !onTeam.fromConfig))
             throw new OperatorError('already_on_team');
-        }
-        for (const email of addresses) {
-          const token = newToken();
-          const fresh = { email, role, lastDay, invitedBy: actorId, createdAt: at, expiresAt: invitationExpiry(at) };
-          let invitation = await store.insertInvitation({ ...fresh, tokenHash: hashToken(token) });
-          if (!invitation) {
-            const waiting = await store.invitation({ pendingEmail: email });
-            if (waiting && invitationOpen(waiting, at)) {
-              done.push({ invitation: waiting, token: null });
-              continue;
-            }
-            if (waiting) await store.closeInvitation(waiting.id, 'revokedAt', at);
-            invitation = await store.insertInvitation({ ...fresh, tokenHash: hashToken(token) });
-            if (!invitation) throw new Error('ops.operator_invitation: no row after closing the expired one');
+          const held = await store.invitation({ pendingEmail: email });
+          if (!held) continue;
+          waiting.set(email, held);
+          if (invitationOpen(held, at)) {
+            // The same invitation again sends nothing; other terms never replace an open one silently, so an agreed
+            // Owner invitation cannot be spent on nothing.
+            if (held.role !== role || held.lastDay !== lastDay) throw new OperatorError('already_invited');
+          } else {
+            // An expired one is taken back to make room: only by someone the rules let take it back.
+            const ruling = teamRule(me, 'take_back', invitee(held.role));
+            if ('refused' in ruling) throw new OperatorError(ruling.refused);
           }
+        }
+        const done: Invited[] = [];
+        for (const email of addresses) {
+          const held = waiting.get(email);
+          if (held && invitationOpen(held, at)) {
+            done.push({ invitation: held, token: null });
+            continue;
+          }
+          if (held) await withdraw(store, actorId, held);
+          const token = newToken();
+          const invitation = await store.insertInvitation({
+            email,
+            role,
+            lastDay,
+            invitedBy: actorId,
+            createdAt: at,
+            expiresAt: invitationExpiry(at),
+            tokenHash: hashToken(token),
+          });
+          // Every team change holds the Owner rows' lock, so nobody else invited this address since it was read.
+          if (!invitation) throw new OperatorError('already_invited');
           await options.withLink?.(store.tx, invitation, token);
           await store.recordPlatform({
             actorId,
@@ -178,14 +233,7 @@ export function teamUseCases(ports: OperatorPorts) {
     /** "Take back": the link stops working at once. Throws `invitation_invalid` or the rules' refusal. */
     async takeBackInvitation(input: { actorId: string; invitationId: string }): Promise<void> {
       await inTransaction(async (store) => {
-        const invitation = await pending(store, input.actorId, input.invitationId, 'take_back');
-        await store.closeInvitation(invitation.id, 'revokedAt', now());
-        await store.recordPlatform({
-          actorId: input.actorId,
-          action: 'operator.invitation_withdrawn',
-          subject: subject(invitation),
-          before: invitationValues(invitation),
-        });
+        await withdraw(store, input.actorId, await pending(store, input.actorId, input.invitationId, 'take_back'));
       });
     },
 
@@ -196,7 +244,12 @@ export function teamUseCases(ports: OperatorPorts) {
     findInvitation(token: string): Promise<{ invitation: OperatorInvitation; open: boolean } | null> {
       return inTransaction(async (store) => {
         const invitation = await store.invitation({ tokenHash: hashToken(token) });
-        return invitation && { invitation, open: invitationOpen(invitation, now()) };
+        return (
+          invitation && {
+            invitation,
+            open: invitationOpen(invitation, now()) && (await inviterStillMay(store, invitation)),
+          }
+        );
       });
     },
 
@@ -211,6 +264,8 @@ export function teamUseCases(ports: OperatorPorts) {
       return inTransaction(async (store) => {
         const invitation = await store.invitation({ tokenHash: hashToken(token) });
         if (!invitation || !invitationOpen(invitation, now())) throw new OperatorError('invitation_invalid');
+        // The inviter was removed, paused, ended or moved to a role that may not invite this one: the link is dead.
+        if (!(await inviterStillMay(store, invitation))) throw new OperatorError('invitation_invalid');
         if (invitation.email !== user.email.trim().toLowerCase()) throw new OperatorError('invitation_email');
         if (user.mfaAt === null) throw new OperatorError('second_factor');
         const { email, role, lastDay, invitedBy } = invitation;
@@ -245,7 +300,11 @@ export function teamUseCases(ports: OperatorPorts) {
       await run(options, (store) =>
         within.change(store, input, async (target) => {
           const me = await actor(store, input.actorId);
-          await allow(store, teamRule(me, 'change_role', asTarget(target), { role: input.role }), options);
+          await allow(
+            store,
+            teamRule(me, 'change_role', asTarget(target), { role: input.role, lastDay: target.lastDay }),
+            options,
+          );
           await options.told?.(store.tx, target);
         }),
       );
@@ -257,6 +316,20 @@ export function teamUseCases(ports: OperatorPorts) {
         within.change(store, input, async (target) => {
           const me = await actor(store, input.actorId);
           await allow(store, teamRule(me, input.paused ? 'pause' : 'resume', asTarget(target)), {});
+        }),
+      );
+    },
+
+    /**
+     * Sets or clears a person's last day (a UTC day, today or later; an Owner has none), audited `operator.changed`
+     * last. Throws the rules' refusal, `last_day_past`, `not_found` or `unchanged`.
+     */
+    async setLastDay(input: { actorId: string; operatorId: string; lastDay: string | null }): Promise<void> {
+      await inTransaction((store) =>
+        within.change(store, input, async (target) => {
+          const me = await actor(store, input.actorId);
+          notPast(input.lastDay);
+          await allow(store, teamRule(me, 'set_last_day', asTarget(target), { lastDay: input.lastDay }), {});
         }),
       );
     },
@@ -281,7 +354,11 @@ export function teamUseCases(ports: OperatorPorts) {
             const role = receiver && receiver.id !== target.id ? teamRole(receiver, configuredOwners(), now()) : null;
             if (!mayReceiveWork(role)) throw new OperatorError('receiver_gone');
           }
-          if (!handOver || !target.userId) return;
+          if (!target.userId) return;
+          // The invitations they sent and nobody accepted end with their access, each audited.
+          for (const invitation of await store.pendingInvitations())
+            if (invitation.invitedBy === target.userId) await withdraw(store, actorId, invitation);
+          if (!handOver) return;
           const held = await handOver(store.tx, { actorId, fromUserId: target.userId, toUserId });
           if (held > 0 && toUserId === null) throw new OperatorError('hand_over_first');
         }),
@@ -289,30 +366,33 @@ export function teamUseCases(ports: OperatorPorts) {
     },
 
     /**
-     * "Sign out everywhere": `revoke` ends every session of the person (identity's `revokeSessions`), then
-     * `operator.signed_out` is audited. False, doing nothing, for a person who has never signed in. Throws the rules'
-     * refusal or `not_found`.
-     * shortcut: `revoke` commits on its own connection before the audit entry does, so a failed audit write leaves the
-     * sessions ended and tells the caller it failed; give identity a transaction to join when one is needed elsewhere.
+     * "Sign out everywhere": the rules are asked under the team's locks, then, with that transaction committed and no
+     * lock or connection held, `revoke` ends every session of the person (identity's `revokeSessions`, on its own
+     * connection), and `operator.signed_out` is audited after it. False, doing nothing, for a person who has never
+     * signed in. Throws the rules' refusal or `not_found`. The revoke commits before its audit entry (named in AGENTS.md
+     * 3.6): a failed audit write leaves the sessions ended and tells the caller it failed, never the other way round.
      */
-    signOut(
+    async signOut(
       input: { actorId: string; operatorId: string },
       revoke: (userId: string) => Promise<void>,
     ): Promise<boolean> {
-      return inTransaction(async (store) => {
+      const target = await inTransaction(async (store) => {
         const me = await actor(store, input.actorId);
-        const target = await store.byId(input.operatorId);
-        if (!target) throw new OperatorError('not_found');
-        await allow(store, teamRule(me, 'sign_out', asTarget(target)), {});
-        if (!target.userId) return false;
-        await revoke(target.userId);
-        await store.recordPlatform({
+        const row = await store.byId(input.operatorId);
+        if (!row) throw new OperatorError('not_found');
+        await allow(store, teamRule(me, 'sign_out', asTarget(row)), {});
+        return row;
+      });
+      if (!target.userId) return false;
+      await revoke(target.userId);
+      await inTransaction((store) =>
+        store.recordPlatform({
           actorId: input.actorId,
           action: 'operator.signed_out',
           subject: { type: 'operator', id: target.id },
-        });
-        return true;
-      });
+        }),
+      );
+      return true;
     },
   };
 }

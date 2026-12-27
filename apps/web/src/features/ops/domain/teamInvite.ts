@@ -67,7 +67,7 @@ export type InvitedPerson = { email: string; link: string | null; sent: boolean 
 export type InviteResult =
   | { ok: true; waiting: false; people: InvitedPerson[] }
   | { ok: true; waiting: true }
-  | { ok: false; error: 'input' | 'on_team' | 'past' | 'failed' };
+  | { ok: false; error: 'input' | 'on_team' | 'invited' | 'past' | 'failed' };
 
 /** The form's view model: the typed values, what is wrong with them, the preview and what sending answered. */
 export type TeamInviteView = {

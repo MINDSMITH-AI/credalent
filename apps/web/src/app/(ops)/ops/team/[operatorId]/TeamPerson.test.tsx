@@ -15,6 +15,7 @@ const actions = vi.hoisted(() => ({
   role: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, waiting: false })),
   pause: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, waiting: false })),
   signOut: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, waiting: false })),
+  lastDay: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, waiting: false })),
   remove: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true, waiting: false })),
 }));
 const push = vi.hoisted(() => vi.fn());
@@ -22,6 +23,7 @@ vi.mock('@/features/ops/services/team.ts', () => ({
   changeRoleAction: actions.role,
   pauseAction: actions.pause,
   signOutAction: actions.signOut,
+  lastDayAction: actions.lastDay,
   removeAction: actions.remove,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
@@ -158,6 +160,53 @@ describe('Scenario: Pause and sign out', () => {
     expect(screen.getByText('Access ended')).toBeTruthy();
     expect(screen.getByText(/last day 20 December 2026/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'See all in the audit log' })).toBeNull();
+  });
+});
+
+// S4: a last day is one field of the same audited change; an Owner has none.
+describe('"For how long?" on a person', () => {
+  it('sets a last day through the preview, and refuses a day gone by in the form', async () => {
+    show();
+    const save = screen.getByRole('button', { name: 'Save the last day' }) as HTMLButtonElement;
+    // Nothing chosen differs from what is stored.
+    expect(save.disabled).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'Until a day' }));
+    await userEvent.type(screen.getByLabelText('Last day'), '2026-12-01');
+    expect(save.disabled).toBe(true);
+    await userEvent.clear(screen.getByLabelText('Last day'));
+    await userEvent.type(screen.getByLabelText('Last day'), '2027-01-31');
+    await userEvent.click(save);
+    const preview = dialog('Change how long Rania K has access?');
+    expect(preview.textContent).toContain('Their access stops by itself after 31 January 2027.');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Save the last day' }));
+    expect(actions.lastDay).toHaveBeenCalledWith({ operatorId: ID, lastDay: '2027-01-31' });
+  });
+
+  it('someone with a last day is not offered Owner and is told to clear it first; "No end date" clears it', async () => {
+    show(rania({ lastDay: '2027-01-31' }));
+    expect((screen.getByRole('radio', { name: /^Owner/ }) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText(/An owner has no last day\. To make them an owner/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('radio', { name: 'No end date' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the last day' }));
+    const preview = dialog('Change how long Rania K has access?');
+    expect(preview.textContent).toContain('No end date: their access does not stop by itself.');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Save the last day' }));
+    expect(actions.lastDay).toHaveBeenCalledWith({ operatorId: ID, lastDay: null });
+  });
+
+  it('the server’s refusal for an Owner with a last day is said in words; an Owner is offered no last day', async () => {
+    actions.role.mockResolvedValueOnce({ ok: false, error: 'last_day' });
+    show();
+    await userEvent.click(screen.getByRole('radio', { name: /^Quality/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the change' }));
+    const preview = dialog('Change what Rania K can do?');
+    await userEvent.click(within(preview).getByRole('button', { name: 'Save the change' }));
+    expect(within(preview).getByRole('alert').textContent).toBe(
+      'An owner has no last day. Clear their last day first. Nothing changed.',
+    );
+    cleanup();
+    show(rania({ role: 'owner', name: 'Sami D' }));
+    expect(screen.queryByRole('button', { name: 'Save the last day' })).toBeNull();
   });
 });
 

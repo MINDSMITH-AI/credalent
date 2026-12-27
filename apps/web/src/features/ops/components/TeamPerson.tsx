@@ -2,7 +2,18 @@
 
 import { OPERATOR_ROLES } from '@credalent/ops';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Card, Chip, Field, Note, PreviewConfirmCard, Select, SuccessBanner } from '@credalent/ui';
+import {
+  Button,
+  Card,
+  Chip,
+  Field,
+  Input,
+  Note,
+  PreviewConfirmCard,
+  SegmentedControl,
+  Select,
+  SuccessBanner,
+} from '@credalent/ui';
 import { Check, CirclePause, CircleSlash } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -27,7 +38,9 @@ import { RoleCan, RolePicker } from './TeamParts.tsx';
  * - A change that makes or removes an Owner reads "Ask a second person to agree" and says that nothing changes until
  *   then (ADR-029 point 8). A control the viewer's role or the team rules refuse is not offered, with a line saying
  *   why (their own page, an Owner for an Admin, an Owner named in configuration).
- * - The state chip also reads "Paused" and "Access ended"; a last day is shown beside the join date.
+ * - The state chip also reads "Paused" and "Access ended"; a last day is shown beside the join date, and a card "For how
+ *   long?" (the add-people form's, not drawn here) sets or clears it: someone with a last day cannot be made an Owner,
+ *   and the page says to clear it first.
  * - "Lately" shows each entry's audit action name and its date and time with the zone, not a sentence about what the
  *   action touched ("Answered CR-2041"): the log's values are not for this page. At most 5.
  */
@@ -64,6 +77,7 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
               disabled={OPERATOR_ROLES.filter((role) => role !== person.role && may.roles[role] === 'no')}
               note={{ [person.role]: tp('roleNow') }}
             />
+            {person.lastDay !== null && may.lastDay && <p className="text-meta text-text-2">{tp('ownerNoLastDay')}</p>}
             {changed && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-body text-text">
@@ -78,6 +92,38 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
               </div>
             )}
           </Card>
+          {may.lastDay && (
+            <Card contentClassName="flex flex-col gap-4">
+              <SegmentedControl
+                legend={t('invite.howLong')}
+                value={view.until ? 'until' : 'none'}
+                onValueChange={(value) => view.onUntil(value === 'until')}
+                options={[
+                  { value: 'none', label: t('invite.noEnd') },
+                  { value: 'until', label: t('invite.until') },
+                ]}
+              />
+              {view.until && (
+                <Field label={t('invite.lastDay')} help={t('invite.lastDayHelp')}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="date"
+                      value={view.lastDay}
+                      onChange={(event) => view.onLastDay(event.target.value)}
+                    />
+                  )}
+                </Field>
+              )}
+              <Button
+                className="self-start"
+                disabled={!view.lastDayReady}
+                onClick={() => view.onOpen({ kind: 'lastDay' })}
+              >
+                {tp('saveLastDay')}
+              </Button>
+            </Card>
+          )}
           <Card contentClassName="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-card font-bold text-text">{tp('leaves', { name })}</h2>
@@ -123,7 +169,11 @@ export function TeamPerson({ view, emails }: { view: TeamPersonView; emails: boo
             ? tp('needsSecond')
             : action === 'role'
               ? tp(emails ? 'told' : 'notTold')
-              : tp(`confirm.${action}.consequence`))
+              : action === 'lastDay'
+                ? view.until
+                  ? tp('lastDayUntil', { day: new Date(`${view.lastDay}T12:00:00Z`) })
+                  : tp('lastDayNone')
+                : tp(`confirm.${action}.consequence`))
         }
         confirmDisabled={mustChoose}
         onConfirm={view.onConfirm}

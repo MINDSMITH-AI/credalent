@@ -38,7 +38,7 @@ export type {
 export type { InviteInput, Invited, TeamOptions, TeamPerson } from '../application/team.ts';
 export { INVITATION_DAYS } from '../domain/invitations.ts';
 export type { OperatorInvitation } from '../domain/invitations.ts';
-export { TEAM_ACTIONS, TEAM_REFUSALS, teamRule } from '../domain/teamRules.ts';
+export { resendNeedsAsking, TEAM_ACTIONS, TEAM_REFUSALS, teamRule } from '../domain/teamRules.ts';
 export type { TeamAction, TeamActor, TeamRefusal, TeamRuling, TeamTarget } from '../domain/teamRules.ts';
 
 /**

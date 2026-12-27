@@ -25,7 +25,11 @@ export async function generateMetadata({ searchParams }: PageProps<'/invite/team
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const { found, limited } = await lookup((await searchParams).token);
   if (limited) return { title: t('join.limitedTitle') };
-  return { title: found?.open ? t('join.team.title') : t('members.accept.invalidTitle') };
+  // The title follows the page: a session with another address reads "not valid" there, so it does here.
+  const userId = found?.open ? await getSessionUserId() : null;
+  const user = userId ? await getIdentity().getUser(userId) : null;
+  const valid = found?.open && (!user || user.email === found.invitation.email);
+  return { title: valid ? t('join.team.title') : t('members.accept.invalidTitle') };
 }
 
 // Public: an invitation to Credalent's own operator team (AIV-P2-202). No artboard draws it, so it is the shared status

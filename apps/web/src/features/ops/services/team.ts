@@ -10,15 +10,17 @@ import {
   pauseOperator,
   platformOperator,
   removeOperator,
+  setOperatorLastDay,
   resendOperatorInvitation,
   signOutOperator,
   takeBackOperatorInvitation,
 } from '@/server/operator';
 import type { InvitationResult } from '../domain/team.ts';
-import { inviteSchema, lastDayProblem, type InviteResult } from '../domain/teamInvite.ts';
+import { inviteSchema, type InviteResult } from '../domain/teamInvite.ts';
 import {
   changeRoleSchema,
   invitationIdSchema,
+  lastDaySchema,
   operatorIdSchema,
   pauseSchema,
   removeSchema,
@@ -45,6 +47,19 @@ const PERSON_ERRORS: Partial<Record<OperatorErrorCode, PersonError>> = {
   not_found: 'gone',
   receiver_gone: 'receiver_gone',
   hand_over_first: 'hand_over_first',
+  // Someone with a last day is not made an Owner, and an Owner is given none: clear the day first.
+  owner_no_last_day: 'last_day',
+  last_day_past: 'past',
+};
+const INVITE_ERRORS: Partial<Record<OperatorErrorCode, Extract<InviteResult, { ok: false }>['error']>> = {
+  already_on_team: 'on_team',
+  already_invited: 'invited',
+  // The module reads the day on the injected clock.
+  last_day_past: 'past',
+};
+const INVITATION_ERRORS: Partial<Record<OperatorErrorCode, 'gone' | 'expired'>> = {
+  invitation_invalid: 'gone',
+  invitation_expired: 'expired',
 };
 
 /** The team module's refusal as the page's word for it; 403 for a refusal by the team rules; null for anything else. */
@@ -75,13 +90,13 @@ export async function inviteOperatorsAction(input: unknown): Promise<InviteResul
   await platformOperator('team.manage');
   const parsed = inviteSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: 'input' };
-  if (parsed.data.lastDay && lastDayProblem(parsed.data.lastDay, new Date())) return { ok: false, error: 'past' };
   try {
     const invited = await inviteOperators(parsed.data);
     revalidatePath('/ops', 'layout');
     return invited === 'waiting' ? { ok: true, waiting: true } : { ok: true, waiting: false, people: invited };
   } catch (error) {
-    return { ok: false, error: refusal(error) === 'already_on_team' ? 'on_team' : 'failed' };
+    const code = refusal(error);
+    return { ok: false, error: (code && INVITE_ERRORS[code]) ?? 'failed' };
   }
 }
 
@@ -92,10 +107,8 @@ async function invitation(input: unknown, change: (invitationId: string) => Prom
     revalidatePath('/ops/team');
     return result;
   } catch (error) {
-    return {
-      ok: false as const,
-      error: refusal(error) === 'invitation_invalid' ? ('gone' as const) : ('failed' as const),
-    };
+    const code = refusal(error);
+    return { ok: false as const, error: (code && INVITATION_ERRORS[code]) ?? ('failed' as const) };
   }
 }
 
@@ -123,6 +136,13 @@ export async function pauseAction(input: unknown): Promise<PersonResult> {
   await platformOperator('team.manage');
   const { operatorId, paused } = pauseSchema.parse(input);
   return person(() => pauseOperator(operatorId, paused));
+}
+
+/** "Save the last day": a day, or null for no end date. */
+export async function lastDayAction(input: unknown): Promise<PersonResult> {
+  await platformOperator('team.manage');
+  const { operatorId, lastDay } = lastDaySchema.parse(input);
+  return person(() => setOperatorLastDay(operatorId, lastDay));
 }
 
 /** "Sign out everywhere". */

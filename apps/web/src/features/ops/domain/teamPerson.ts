@@ -13,22 +13,29 @@ export type PersonMay = {
   pause: boolean;
   signOut: boolean;
   remove: Allowed;
+  /** Setting or clearing their last day; never for an Owner, who has none. */
+  lastDay: boolean;
 };
 
 const allowed = (ruling: ReturnType<typeof teamRule>): Allowed =>
   'refused' in ruling ? 'no' : ruling.secondPerson ? 'second_person' : 'yes';
 
 /** The controls the page offers: the same rules the module checks (`teamRule`), so a hidden control is also a refused one. */
-export const personMay = (actor: TeamActor, target: TeamTarget & { paused: boolean }): PersonMay => ({
+export const personMay = (
+  actor: TeamActor,
+  target: TeamTarget & { paused: boolean; lastDay: string | null },
+): PersonMay => ({
   roles: Object.fromEntries(
     OPERATOR_ROLES.map((role) => [
       role,
-      role === target.role ? 'no' : allowed(teamRule(actor, 'change_role', target, { role })),
+      // Their stored last day goes with them, so someone with one is not offered Owner until it is cleared.
+      role === target.role ? 'no' : allowed(teamRule(actor, 'change_role', target, { role, lastDay: target.lastDay })),
     ]),
   ) as Record<OperatorRole, Allowed>,
   pause: allowed(teamRule(actor, target.paused ? 'resume' : 'pause', target)) === 'yes',
   signOut: allowed(teamRule(actor, 'sign_out', target)) === 'yes',
   remove: allowed(teamRule(actor, 'remove', target)),
+  lastDay: target.role !== 'owner' && allowed(teamRule(actor, 'set_last_day', target)) === 'yes',
 });
 
 /** One person as their page shows them. Employees' names and emails: for the roles that manage the team only. */
@@ -65,6 +72,7 @@ export type TeamPersonFacts = {
 export const operatorIdSchema = z.object({ operatorId: z.uuid() }).strict();
 export const changeRoleSchema = z.object({ operatorId: z.uuid(), role: z.enum(OPERATOR_ROLES) }).strict();
 export const pauseSchema = z.object({ operatorId: z.uuid(), paused: z.boolean() }).strict();
+export const lastDaySchema = z.object({ operatorId: z.uuid(), lastDay: z.iso.date().nullable() }).strict();
 export const removeSchema = z.object({ operatorId: z.uuid(), toUserId: z.uuid().nullable() }).strict();
 export const invitationIdSchema = z.object({ invitationId: z.uuid() }).strict();
 
@@ -73,13 +81,17 @@ export type PersonResult =
   | { ok: true; waiting: boolean }
   | {
       ok: false;
-      error: 'two_owners' | 'unchanged' | 'gone' | 'receiver_gone' | 'hand_over_first' | 'failed';
+      error: 'two_owners' | 'unchanged' | 'gone' | 'receiver_gone' | 'hand_over_first' | 'last_day' | 'past' | 'failed';
     };
 export type PersonError = Extract<PersonResult, { ok: false }>['error'];
 
 /** What the person page can have open: one thing at a time. */
 export type PersonDialog =
-  { kind: 'role'; role: OperatorRole } | { kind: 'pause' } | { kind: 'signOut' } | { kind: 'remove' };
+  | { kind: 'role'; role: OperatorRole }
+  | { kind: 'pause' }
+  | { kind: 'signOut' }
+  | { kind: 'lastDay' }
+  | { kind: 'remove' };
 
 /** The page's view model: the person, the chosen role, the open preview and what the last change answered. */
 export type TeamPersonView = {
@@ -90,6 +102,13 @@ export type TeamPersonView = {
   dialog: PersonDialog | null;
   onOpen: (dialog: PersonDialog) => void;
   onClose: () => void;
+  /** The last day being set: "Until a day" with the day typed, or no end date. */
+  until: boolean;
+  onUntil: (until: boolean) => void;
+  lastDay: string;
+  onLastDay: (day: string) => void;
+  /** Whether what is chosen differs from the stored last day and is a day that can be saved. */
+  lastDayReady: boolean;
   /** Who takes the open requests; '' until someone is chosen. */
   receiver: string;
   onReceiver: (userId: string) => void;

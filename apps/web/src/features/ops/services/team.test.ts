@@ -1,8 +1,9 @@
 import { OperatorError, type OperatorErrorCode } from '@credalent/ops';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   changeRoleAction,
   inviteOperatorsAction,
+  lastDayAction,
   pauseAction,
   removeAction,
   resendInvitationAction,
@@ -22,6 +23,7 @@ const server = {
   changeOperatorRole: vi.fn(async (_id: string, _role: string): Promise<unknown> => undefined),
   pauseOperator: vi.fn(async (_id: string, _paused: boolean) => {}),
   signOutOperator: vi.fn(async (_id: string) => true),
+  setOperatorLastDay: vi.fn(async (_id: string, _day: string | null) => {}),
   removeOperator: vi.fn(async (_id: string, _to: string | null): Promise<unknown> => undefined),
 };
 const revalidatePath = vi.fn();
@@ -45,6 +47,7 @@ vi.mock('@/server/operator', () => ({
   changeOperatorRole: (id: string, role: string) => server.changeOperatorRole(id, role),
   pauseOperator: (id: string, paused: boolean) => server.pauseOperator(id, paused),
   signOutOperator: (id: string) => server.signOutOperator(id),
+  setOperatorLastDay: (id: string, day: string | null) => server.setOperatorLastDay(id, day),
   removeOperator: (id: string, to: string | null) => server.removeOperator(id, to),
 }));
 
@@ -56,6 +59,7 @@ const ALL: [string, () => Promise<unknown>][] = [
   ['change a role', () => changeRoleAction({ operatorId: ID, role: 'quality' })],
   ['pause', () => pauseAction({ operatorId: ID, paused: true })],
   ['sign out', () => signOutAction({ operatorId: ID })],
+  ['set a last day', () => lastDayAction({ operatorId: ID, lastDay: '2027-01-31' })],
   ['remove', () => removeAction({ operatorId: ID, toUserId: null })],
 ];
 const failing = (error: unknown) => {
@@ -67,9 +71,7 @@ beforeEach(() => {
   operator.mockResolvedValue({ userId: 'pia' });
   server.inviteOperators.mockResolvedValue([]);
   server.resendOperatorInvitation.mockResolvedValue({ ok: true, link: null });
-  vi.useFakeTimers({ now: new Date('2026-12-26T09:00:00.000Z') });
 });
-afterEach(() => vi.useRealTimers());
 
 describe('Scenario: Who may invite whom / Refused on the server', () => {
   it.each(ALL)('%s asks for the right to manage the team before anything else', async (_name, call) => {
@@ -123,13 +125,17 @@ describe('inviteOperatorsAction', () => {
       null,
     ])
       expect(await inviteOperatorsAction(bad)).toEqual({ ok: false, error: 'input' });
-    expect(await inviteOperatorsAction({ ...invitation, lastDay: '2026-12-25' })).toEqual({ ok: false, error: 'past' });
     expect(server.inviteOperators).not.toHaveBeenCalled();
   });
 
-  it('someone already on the team is named as that, and nothing was sent', async () => {
-    server.inviteOperators.mockRejectedValue(new OperatorError('already_on_team'));
-    expect(await inviteOperatorsAction(invitation)).toEqual({ ok: false, error: 'on_team' });
+  it.each([
+    ['already_on_team', 'on_team'],
+    ['already_invited', 'invited'],
+    // The module reads "today" on its injected clock, not this action.
+    ['last_day_past', 'past'],
+  ] as const)('a refusal by the state of the team (%s) is named "%s", and nothing was sent', async (code, error) => {
+    server.inviteOperators.mockRejectedValue(new OperatorError(code));
+    expect(await inviteOperatorsAction(invitation)).toEqual({ ok: false, error });
   });
 
   it('any other failure answers "failed" and logs the error’s name only, never an address', async () => {
@@ -157,6 +163,9 @@ describe('an invitation in the list', () => {
     failing(new OperatorError('invitation_invalid'));
     expect(await resendInvitationAction({ invitationId: ID })).toEqual({ ok: false, error: 'gone' });
     expect(await takeBackInvitationAction({ invitationId: ID })).toEqual({ ok: false, error: 'gone' });
+    // An Owner invitation that ran out is asked for again, not sent again.
+    failing(new OperatorError('invitation_expired'));
+    expect(await resendInvitationAction({ invitationId: ID })).toEqual({ ok: false, error: 'expired' });
   });
 });
 
@@ -171,6 +180,9 @@ describe('a person', () => {
     expect(server.pauseOperator).toHaveBeenCalledWith(ID, true);
     await signOutAction({ operatorId: ID });
     expect(server.signOutOperator).toHaveBeenCalledWith(ID);
+    await lastDayAction({ operatorId: ID, lastDay: null });
+    expect(server.setOperatorLastDay).toHaveBeenCalledWith(ID, null);
+    await expect(lastDayAction({ operatorId: ID, lastDay: '31 January' })).rejects.toThrow();
   });
 
   it('an email in place of an id is refused before anything is sent', async () => {
@@ -186,6 +198,8 @@ describe('a person', () => {
     ['not_found', 'gone'],
     ['receiver_gone', 'receiver_gone'],
     ['hand_over_first', 'hand_over_first'],
+    ['owner_no_last_day', 'last_day'],
+    ['last_day_past', 'past'],
     ['already_on_team', 'failed'],
   ])('a refusal by the state of the team (%s) answers "%s": nothing changed', async (code, error) => {
     failing(new OperatorError(code));

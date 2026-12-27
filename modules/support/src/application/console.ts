@@ -218,11 +218,13 @@ export function consoleUseCases(p: ConsolePorts) {
 
     /** The open requests an operator holds, oldest first, by number ("CR-2041"): what is handed over when they leave. */
     async heldBy(userId: string): Promise<{ requestId: string; number: string }[]> {
-      const rows = await p.index.heldBy(parse(id, userId));
-      const held = await Promise.all(
-        rows.map(({ requestId, owner }) => p.inOwner(owner, async (store) => (await store.find(requestId))?.number)),
-      );
-      return rows.flatMap(({ requestId }, i) => (held[i] ? [{ requestId, number: held[i] }] : []));
+      const held: { requestId: string; number: string }[] = [];
+      // One after another, as `rowsOf` reads: each is its own scoped transaction, and a person may hold many.
+      for (const { requestId, owner } of await p.index.heldBy(parse(id, userId))) {
+        const number = await p.inOwner(owner, async (store) => (await store.find(requestId))?.number);
+        if (number) held.push({ requestId, number });
+      }
+      return held;
     },
 
     /**
@@ -230,6 +232,9 @@ export function consoleUseCases(p: ConsolePorts) {
      * caller has checked may answer support, on the caller's transaction `tx`, so it commits or rolls back with their
      * removal. Each move is audited `support.request_assigned` in both logs, as `assignRequest` is. Answers how many
      * open requests they held; with no `toUserId` nothing moves, and the caller refuses the removal when that is not 0.
+     * shortcut: a request the person takes, or is passed, after this reads the index and before the removal commits
+     * stays with them (this module cannot see the team, so `takeRequest` and `assignRequest` cannot wait for it); it
+     * stays in the queue's "All" for anyone to take over. Lock the assignee in those two when removals become routine.
      */
     async handOver(tx: Tx, input: { actorId: string; fromUserId: string; toUserId: string | null }): Promise<number> {
       const { actorId, fromUserId, toUserId } = input;

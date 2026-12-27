@@ -1,5 +1,6 @@
 import 'server-only';
 import { createAudit } from '@credalent/audit/composition';
+import type { Tx } from '@credalent/db/client';
 import type { ApprovalsContract, OperatorTeamContract, TeamConsoleContract } from '@credalent/ops';
 import { createApprovals, createOperatorTeam, createTeamConsole } from '@credalent/ops/composition';
 import { clock } from './clock';
@@ -19,6 +20,16 @@ export const getOperatorTeam = (): TeamReads =>
     configuredOwners: () => env().platformOperators,
     now: clock,
   }));
+
+/**
+ * The team's role read on a transaction the caller holds (support access, AIV-P2-061: a second pooled connection there
+ * can deadlock a busy pool). Reads only: the app builds the team's contracts in this file and server/operator.ts alone
+ * (architecture rule `operator-team-built-in-server`).
+ */
+export const operatorRoleOn = (tx: Tx, email: string) =>
+  createOperatorTeam(tx, createAudit(getDb()), { configuredOwners: () => env().platformOperators, now: clock }).roleOf(
+    email,
+  );
 
 let invitations: Pick<TeamConsoleContract, 'findInvitation' | 'acceptInvitation'> | undefined;
 /**
