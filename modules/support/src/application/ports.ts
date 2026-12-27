@@ -113,6 +113,20 @@ export type AnswerStore = {
 
 export type IndexRow = { requestId: string; owner: Owner };
 
+/** An open request in the index: whose turn, who has it and its times; nothing anyone typed. */
+export type OpenRequest = {
+  requestId: string;
+  /** Null for a candidate's question. */
+  workspaceId: string | null;
+  /** Nobody has started on it (`received`). */
+  fresh: boolean;
+  assigneeUserId: string | null;
+  createdAt: Date;
+  dueAt: Date;
+  firstAnsweredAt: Date | null;
+  nearDueAt: Date;
+};
+
 /** The platform index: opaque ids, enums and times only, outside any workspace. */
 export type Index = {
   ownerOf(requestId: string): Promise<Owner | null>;
@@ -122,6 +136,8 @@ export type Index = {
     page: number,
   ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
+  /** Every open request as the operator bell counts it (AIV-P2-230), oldest first. */
+  open(): Promise<OpenRequest[]>;
   /** The open requests one operator holds, oldest first. */
   heldBy(userId: string): Promise<IndexRow[]>;
   /** The requests of one problem, oldest first. */

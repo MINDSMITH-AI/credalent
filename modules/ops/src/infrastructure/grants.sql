@@ -9,3 +9,5 @@ REVOKE UPDATE, DELETE, TRUNCATE ON ops.approval_request FROM aivera_app;
 GRANT UPDATE (decided_by, decision, decided_at, used_at) ON ops.approval_request TO aivera_app;
 -- An invitation is kept as it ended (AIV-P2-202): accepted, taken back or left to expire; the app never removes one.
 REVOKE DELETE, TRUNCATE ON ops.operator_invitation FROM aivera_app;
+-- An operator's own bell row (AIV-P2-230) is made and updated, never removed by the app.
+REVOKE DELETE, TRUNCATE ON ops.operator_bell FROM aivera_app;

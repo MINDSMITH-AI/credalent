@@ -4,6 +4,7 @@ import {
   ArrowDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  BellButton,
   Button,
   CheckIcon,
   CloseIcon,
@@ -42,6 +43,7 @@ export function IconsSection() {
           <SparkleIcon />
           {sample.icons.ai}
         </Button>
+        <BellButton label={sample.icons.bell} count={3} />
       </div>
       <IconRadioGroup
         legend={sample.icons.group}
