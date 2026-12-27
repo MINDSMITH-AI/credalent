@@ -91,7 +91,10 @@ const publishListingChange: Ports['publishListingChange'] = (ctx, { listed, jobI
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one.
  */
 export function createJobs(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'listClients' | 'clientName' | 'getWorkspace' | 'setJobOwner'>,
+  workspaces: Pick<
+    WorkspacesContract,
+    'authorize' | 'listClients' | 'clientName' | 'getWorkspace' | 'setJobOwner' | 'keepNewJob'
+  >,
   audit: Pick<AuditContract, 'record'>,
   now: () => Date = () => new Date(),
   // On where the app may send (OUTBOUND): approving a rubric then lists the job on the candidate site (autoList).
@@ -105,6 +108,7 @@ export function createJobs(
     listClients: (ctx) => workspaces.listClients(ctx),
     clientName: (ctx, job) => workspaces.clientName(ctx, job),
     setJobOwner: (ctx, input) => workspaces.setJobOwner(ctx, input),
+    keepNewJob: (ctx, job) => workspaces.keepNewJob(ctx, job),
     publishedCatalogue: (ctx, version) => readPublishedCatalogue(ctx.tx, version),
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     publishRubricApproved: (ctx, { occurredAt, ...payload }) =>

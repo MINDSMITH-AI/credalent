@@ -3,6 +3,7 @@ import type { Tx } from '@credalent/db';
 import {
   recruits,
   ForbiddenError,
+  JOBS_IN_REACH,
   type Action,
   type Client,
   type JobResource,
@@ -209,6 +210,8 @@ export type Ports = {
    * it. Refuses an owner who is not an active hiring owner.
    */
   setJobOwner(ctx: WorkspaceContext, input: SetJobOwnerInput): Promise<void>;
+  /** The workspaces contract's `keepNewJob` (AIV-P2-215): a recruiter in a group keeps the job they add. */
+  keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
   /** The latest published catalogue (ADR-013 point 15), or published version `version`, read in `ctx.tx`. */
   publishedCatalogue(ctx: WorkspaceContext, version?: number): Promise<CatalogueVersion>;
   /**
@@ -471,6 +474,7 @@ export function jobsUseCases({
   listClients,
   clientName,
   setJobOwner,
+  keepNewJob,
   publishedCatalogue,
   isSyntheticWorkspace,
   publishRubricApproved,
@@ -646,6 +650,8 @@ export function jobsUseCases({
       notes: input.notes?.trim() || null,
       facts: validFacts(input.facts),
     };
+    // Before the insert: the job-scope policy checks the new row against the caller's scope.
+    await keepNewJob(ctx, { jobId: job.id, clientId });
     await storeFor(ctx.tx).insertJob(job, requestId);
     return job;
   }
@@ -931,7 +937,7 @@ export function jobsUseCases({
     async updateJobDetails(ctx: WorkspaceContext, jobId: string, input: JobDetails): Promise<void> {
       // The role first (AIV-P1-556): a hiring owner or interviewer is refused (403) for any job, also one outside their
       // grants, which the job-scoped read below would otherwise report as not found.
-      await authorize(ctx, 'job.edit_details');
+      await authorize(ctx, 'job.edit_details', JOBS_IN_REACH);
       const job = await visibleJob(ctx, jobId, 'job.edit_details', true);
       assertJobOpen(job);
       const title = input.title.trim();
@@ -1449,8 +1455,10 @@ export function jobsUseCases({
     async listRubricsToApprove(ctx: WorkspaceContext): Promise<RubricToApprove[]> {
       // Only admins and recruiters approve a draft (ADR-014); anyone else has nothing waiting for them here.
       if (!recruits(ctx.role)) return [];
-      await authorize(ctx, 'rubric.edit');
-      return storeFor(ctx.tx).openRubrics(ctx.workspaceId);
+      // The read is narrowed to a recruiter's jobs; those they only look at have nothing for them to approve.
+      await authorize(ctx, 'rubric.edit', JOBS_IN_REACH);
+      const open = await storeFor(ctx.tx).openRubrics(ctx.workspaceId);
+      return open.filter((r) => !ctx.reach?.lookJobIds.includes(r.jobId));
     },
 
     /**
@@ -1471,12 +1479,12 @@ export function jobsUseCases({
       // A closed job is not listed again until it is reopened (AIV-P1-478).
       assertJobOpen(job);
       const publicDescriptor = validPublicDescriptor(input.publicDescriptor);
-      // The descriptor is shown to anyone, so it must not name the client (AGENTS.md 1.9); listClients needs
-      // client.manage, which the same roles hold as job.publish.
+      // The descriptor is shown to anyone, so it must not name the client (AGENTS.md 1.9). Read by the job, not from
+      // the caller's client list: a recruiter in a group lists only their groups' clients (AIV-P2-215).
       // shortcut: catches the literal name only, ignoring case (not "FalconPay" or an Arabic form); upgrade when clients
       // get aliases or Arabic names.
-      const client = job.clientId && (await listClients(ctx)).find((c) => c.id === job.clientId);
-      if (client && publicDescriptor.toLowerCase().includes(client.name.trim().toLowerCase()))
+      const client = job.clientId && (await clientName(ctx, resourceOf(job)));
+      if (client && publicDescriptor.toLowerCase().includes(client.trim().toLowerCase()))
         throw new JobError('public_descriptor');
       const store = storeFor(ctx.tx);
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);

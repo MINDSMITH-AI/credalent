@@ -31,10 +31,12 @@ const labels = {
   paste: { workModes: {} },
   submit: 'Draft competencies',
   cancel: 'Cancel',
+  save: 'Save',
   close: 'Close',
   restored: 'We restored what you typed.',
   startAgain: 'Start again',
   saveDraft: 'Save draft',
+  unsaved: 'Unsaved changes',
   draftSaved: 'Draft kept in this browser tab.',
   leaveTitle: 'Leave without saving?',
   leaveBody: 'What you typed is not saved.',
@@ -293,5 +295,28 @@ describe('Feature: Add a job asks before it throws work away', () => {
       labels: { ...labels, errors: { ...labels.errors, title: 'Add a job title.' } },
     });
     expect(screen.getByRole('alert', { hidden: true }).textContent).toBe('Add a job title.');
+  });
+});
+
+// AIV-P1-761: Add a job's buttons are in the page's bottom bar. "Save draft" stays: it keeps an unfinished job.
+describe('the bottom bar', () => {
+  it('once competencies are drafted, holds Cancel, Save draft and Save in that order, and says "Unsaved changes"', () => {
+    show({ drafted: true, dirty: true });
+    const bar = document.querySelector('[data-page-bar]') as HTMLElement;
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((b) => b.textContent),
+    ).toEqual(['Cancel', 'Save draft', 'Save']);
+    expect(within(bar).getByRole('status').textContent).toBe('Unsaved changes');
+    // The submit is outside the form's markup but names it, so it still submits it.
+    const save = within(bar).getByRole('button', { name: 'Save' });
+    expect(save.getAttribute('type')).toBe('submit');
+    expect(document.getElementById(save.getAttribute('form') ?? '')?.tagName).toBe('FORM');
+  });
+
+  it('has no bar until something is typed or drafted', () => {
+    show({ drafted: false, dirty: false });
+    expect(document.querySelector('[data-page-bar]')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import { JOB_SCOPED_ROLES, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
+import { JOB_SCOPED_ROLES, JOBS_IN_REACH, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { InterviewError, type Interview } from '../domain/interview.ts';
 import {
@@ -190,14 +190,16 @@ export function offerUseCases(ports: OfferPorts) {
     async listTimeOffers(ctx: WorkspaceContext): Promise<TimeOfferView[]> {
       if (!ports.applicationStages) throw new Error('Listing time offers is not wired in this app');
       if (JOB_SCOPED_ROLES.includes(ctx.role)) return [];
-      await authorize(ctx, 'interview.view');
+      await authorize(ctx, 'interview.view', JOBS_IN_REACH);
       const offers = await offersFor(ctx.tx).list(ctx.workspaceId);
       if (offers.length === 0) return [];
       const open = new Map(
         (await storeFor(ctx.tx).list(ctx.workspaceId, ['to_schedule', 'scheduled'])).map((i) => [i.id, i]),
       );
       const waiting = offers.flatMap((o) => open.get(o.interviewId) ?? []).filter((i) => !i.scheduledAt);
-      const jobs = await ports.jobsFor(ctx, 'job.view', [...new Set(waiting.map((i) => i.jobId))]);
+      // Every offer's job, not only the waiting ones': a picked time on a job the caller cannot see is not shown either.
+      const offered = offers.flatMap((o) => open.get(o.interviewId) ?? []);
+      const jobs = await ports.jobsFor(ctx, 'job.view', [...new Set(offered.map((i) => i.jobId))]);
       const applications = await ports.applicationStages(
         ctx.tx,
         ctx.workspaceId,
@@ -236,7 +238,7 @@ export function offerUseCases(ports: OfferPorts) {
         const interview = open.get(interviewId);
         const offer = { interviewId, offeredBy, channel, offeredAt: createdAt, expiresAt };
         if (interview?.scheduledAt) {
-          if (pickedAt && interview.timesMoved === 0 && interview.scheduledAt > now())
+          if (jobs.has(interview.jobId) && pickedAt && interview.timesMoved === 0 && interview.scheduledAt > now())
             views.push({ ...offer, state: 'picked', at: interview.scheduledAt });
           continue;
         }

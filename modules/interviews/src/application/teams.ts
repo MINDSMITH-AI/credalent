@@ -1,7 +1,7 @@
 // "Connect Microsoft Teams" and the meeting it creates when a video round is scheduled (AIV-P1-198, ADR-020). Microsoft is
 // asked between short transactions, never inside one. No token, code, state, join link or Microsoft answer is logged.
 import type { Tx } from '@credalent/db';
-import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
+import { JOBS_IN_REACH, type InWorkspace, type WorkspaceContext } from '@credalent/workspaces';
 import { allKept } from '../domain/interview.ts';
 import { meetingToolOf, meetingUrlSchema } from '../domain/meetingLink.ts';
 import { CONNECT_MINUTES, needsAdmin, teamsEvent, type TeamsConnection, type TeamsEvent } from '../domain/teams.ts';
@@ -84,7 +84,7 @@ export type TeamsPorts = Pick<Ports, 'authorize' | 'now'> &
 export function teamsUseCases(ports: TeamsPorts) {
   const { teamsFor, microsoft, now, audit } = ports;
   // SAFETY: admins and recruiters only; an interviewer or hiring owner holds no `interview.schedule` without a job.
-  const allowed = (ctx: WorkspaceContext) => ports.authorize(ctx, 'interview.schedule');
+  const allowed = (ctx: WorkspaceContext) => ports.authorize(ctx, 'interview.schedule', JOBS_IN_REACH);
 
   /** A signed state for `purpose`, and the verifier that stays in the browser that started it. */
   function begin(ctx: WorkspaceContext, purpose: ConnectState['purpose'], vault: TeamsVault) {

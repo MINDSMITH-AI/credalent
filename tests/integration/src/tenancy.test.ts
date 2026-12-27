@@ -589,6 +589,19 @@ async function seed(
     // The owner's request to hand the workspace over (workspaces.hand_over, AIV-P2-206), as stored.
     await ctx.tx.execute(sql`insert into workspaces.hand_over (workspace_id, from_user_id, to_user_id, status)
       values (${workspaceId}, ${ctx.userId}, ${ctx.userId}, 'asked')`);
+    // A group with its leader, a member and a client (workspaces.work_group, .work_group_member and
+    // .work_group_client, AIV-P2-214); an agency's group takes no job, so a job row and a recruiter's choice for one job
+    // (.work_group_job and .recruiter_job, AIV-P2-215) as stored.
+    const group = await workspaces.createGroup(ctx, {
+      name: `${name} desk`,
+      leaderUserId: ctx.userId,
+      memberUserIds: [LINA],
+      clientIds: [client.id],
+    });
+    await ctx.tx.execute(sql`insert into workspaces.work_group_job (workspace_id, group_id, job_id)
+      values (${workspaceId}, ${group.id}, ${job.id})`);
+    await ctx.tx.execute(sql`insert into workspaces.recruiter_job (workspace_id, user_id, job_id, choice, set_by)
+      values (${workspaceId}, ${LINA}, ${job.id}, 'look', ${ctx.userId})`);
     // A CV intake channel and an arrival by it (intake.channel_switches and .channel_arrivals, AIV-P2-167), as stored.
     await ctx.tx.execute(sql`insert into intake.channel_switches (workspace_id, job_id, channel, enabled,
         confirmed_by, confirmed_at, wording_key, wording_version)

@@ -25,7 +25,7 @@ import { withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type ApprovedRubricReads, type JobsContract } from '@credalent/jobs';
 import { log } from '@credalent/observability';
-import { grantsCover, JOB_SCOPED_ROLES, type JobResource, type WorkspacesContract } from '@credalent/workspaces';
+import type { JobResource, WorkspacesContract } from '@credalent/workspaces';
 import { eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { effectiveStatus, submittedEarly, type Interview } from './domain/interview.ts';
@@ -195,10 +195,7 @@ const decides = (wiring: Partial<Wiring> | undefined): wiring is Wiring =>
  * composition's).
  */
 export function createInterviews(
-  workspaces: Pick<
-    WorkspacesContract,
-    'authorize' | 'getWorkspace' | 'listMembers' | 'listJobGrants' | 'listJobInterviewers'
-  >,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'whoMayInterview' | 'listJobInterviewers'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
@@ -206,14 +203,8 @@ export function createInterviews(
   decisions?: Partial<Wiring>,
 ): InterviewsContract {
   const interviewers: OfferPorts['interviewers'] = async (ctx) => {
-    const members = new Map((await workspaces.listMembers(ctx)).map((m) => [m.userId, m]));
     // Read only by admins and recruiters (job_access.view), the roles createInterview has already authorised.
-    const grants = Map.groupBy(await workspaces.listJobGrants(ctx), (g) => g.userId);
-    return (userId, job) => {
-      const member = members.get(userId);
-      if (member?.status !== 'active') return false;
-      return !JOB_SCOPED_ROLES.includes(member.role) || grantsCover(grants.get(userId) ?? [], job);
-    };
+    return workspaces.whoMayInterview(ctx);
   };
   const ports: OfferPorts = {
     storeFor: interviewStore,
@@ -406,7 +397,7 @@ export function createTeamsTranscriptHandler(config: {
  * switched to aivera_public (SET LOCAL ROLE, undone at its end), which may read only the two columns grants.sql names;
  * the offer is then read, and the time booked, in that workspace's scoped transaction as aivera_app. The reads of the
  * job and the interviewer come from the app's composition root, as the system: `canInterview` is the workspaces
- * composition's `canSeeJobAsSystem`, `findApplication` the intake composition's.
+ * composition's `canInterviewAsSystem`, `findApplication` the intake composition's.
  */
 export function createTimePicks(config: {
   db: Db;
@@ -798,7 +789,7 @@ export function slotId({ id, timesMoved }: { id: string; timesMoved: number }, s
  * `scorecardReminderMax`, with the reminder sealed on the interviewer's booking email (`interview-scheduled`, queued by
  * the web app with the slot's cause), through `reminders` (the notifications composition's `createReminderQueue`).
  * `readJob` is the jobs composition's `readJobAsSystem`, `canInterview` the workspaces composition's
- * `canSeeJobAsSystem`, `maxReminders` reads its `settingsAsSystem`. Idempotent. Counts only.
+ * `canInterviewAsSystem`, `maxReminders` reads its `settingsAsSystem`. Idempotent. Counts only.
  */
 export function createScorecardReminderSweep(config: {
   db: Db;
