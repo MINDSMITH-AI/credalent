@@ -3,7 +3,8 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import type { Handler } from '@credalent/db/consumer';
+import { MODEL_RETRY_MS, type Handler, type Scheduler } from '@credalent/db/consumer';
+import { newEnvelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import {
   ContradictionResolvedV1,
@@ -19,7 +20,7 @@ import { calibrationChangeUseCases, type CalibrationChangePorts } from './applic
 import { explainUseCases, type ExplainPorts } from './application/explain.ts';
 import { feedbackUseCases, type FeedbackPorts } from './application/feedback.ts';
 import { draftGuide, type GuidePorts } from './application/guide.ts';
-import { firstPassUseCases, type FirstPassPorts } from './application/firstPass.ts';
+import { firstPassUseCases, runFirstPass, type FirstPassPorts } from './application/firstPass.ts';
 import { matchingUseCases, type MatchingPorts } from './application/matching.ts';
 import { matchRunUseCases, settleMatch, type RunPorts } from './application/matchRun.ts';
 import { STALLED_AFTER_MS } from './domain/matchRun.ts';
@@ -28,6 +29,7 @@ import { questionUseCases, type QuestionPorts } from './application/questions.ts
 import { scoreChangeUseCases, type ScoreChangePorts } from './application/scoreChange.ts';
 import { tradeoffUseCases, type TradeoffPorts } from './application/tradeoffs.ts';
 import { assessForJob, type WorkerPorts } from './application/worker.ts';
+import { FirstPassLineRequestedV1 } from './contracts/index.ts';
 import type { AssessmentContract, MatchingContract, MatchRunContract, QualitySignals } from './contracts/index.ts';
 import { feedbackStore } from './infrastructure/feedback.ts';
 import { qualityCounts } from './infrastructure/quality.ts';
@@ -289,6 +291,8 @@ type WorkerConfig = {
   now?: () => Date;
   /** A match run's way on (AIV-P2-021): each mapping answer settles one person, and the last queues the next batch. */
   match?: Pick<RunPorts, 'evidence' | 'candidatesForJobs'>;
+  /** Asks again later for a first pass line a model outage lost (AIV-P1-424). */
+  scheduler?: Scheduler;
   /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
   released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
 };
@@ -301,6 +305,16 @@ const workerPorts = (config: WorkerConfig): WorkerPorts => ({
   firstPassFor: firstPassStore,
   ai: config.ai,
   identifiersOf: config.identifiersOf,
+  ...(config.scheduler && {
+    onOutage: async (_error: unknown, { workspaceId, candidateId, jobId }) => {
+      const now = config.now?.() ?? new Date();
+      await config.scheduler?.schedule(
+        ASSESSMENT_QUEUE,
+        newEnvelope(FirstPassLineRequestedV1, { workspaceId, payload: { candidateId, jobId }, occurredAt: now }),
+        new Date(now.getTime() + MODEL_RETRY_MS),
+      );
+    },
+  }),
   submittedToClient: config.applications.submittedToClient,
   matched: async (tx, workspaceId, jobId, candidateId) => {
     if ((await matchStore(tx).check(workspaceId, jobId, candidateId)) === null) return null;
@@ -401,6 +415,32 @@ export function createAssessmentHandlers(
     );
   };
   return [
+    {
+      event: FirstPassLineRequestedV1,
+      inbox,
+      consumer: 'assessment.first-pass-line',
+      holdsWhileCalling: true,
+      handle: async (tx, { candidateId, jobId }, envelope, delivery) => {
+        const { workspaceId } = envelope;
+        const rubric = await config.approvedRubric(tx, workspaceId, jobId);
+        if (!rubric) return;
+        await ports.storeFor(tx).lock(workspaceId, candidateId, jobId);
+        const result = await ports.storeFor(tx).latest(workspaceId, candidateId, jobId);
+        if (result?.rubricVersionId !== rubric.id) return;
+        await runFirstPass(
+          {
+            ...ports,
+            // Thrown, so the consumer tries this message again; past its window the pass keeps no line.
+            onOutage: async (error) => {
+              if (delivery?.last === false) throw error;
+            },
+          },
+          tx,
+          workspaceId,
+          { result, rubric, evidence: await config.evidenceForJob(tx, workspaceId, candidateId, jobId), replace: true },
+        );
+      },
+    } satisfies Handler<{ candidateId: string; jobId: string }>,
     {
       event: EvidenceMappedV1,
       inbox,

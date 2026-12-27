@@ -1763,7 +1763,6 @@ const indexJob = () =>
     queue: 'evidence',
     handlers: [createEvidenceSearchHandler({ db: app, ai, readPerson: readPersonAsSystem, now: () => NOW })],
     now: () => NOW,
-    signal: AbortSignal.abort(),
   });
 /** Delivers the indexing job as Service Bus would, and says how the consumer settled it. */
 async function deliver(envelope: Envelope) {

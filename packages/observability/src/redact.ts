@@ -211,7 +211,15 @@ export const LISTED = {
   ],
   // The queue a worker message came from (AIV-P1-125): the namespace's queue names (infra/modules/messaging.bicep,
   // storage.bicep), never a payload value.
-  'credalent.worker.queue': ['assessment', 'candidates', 'evidence', 'jobs', 'notifications', 'malware-scan-results'],
+  'credalent.worker.queue': [
+    'assessment',
+    'candidates',
+    'decisions',
+    'evidence',
+    'jobs',
+    'notifications',
+    'malware-scan-results',
+  ],
   // Which of the operator bell's reads failed (AIV-P2-230): the ops module's kinds, never an item.
   'credalent.ops.bell_source': [
     'approval',

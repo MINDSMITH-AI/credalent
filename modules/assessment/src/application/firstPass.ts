@@ -1,3 +1,4 @@
+import { isModelOutage } from '@credalent/db/consumer';
 import { CANDIDATE_PLACEHOLDER, firstPassRequest, type AiClient, type Identifiers, type Source } from '@credalent/ai';
 import type { Tx } from '@credalent/db';
 import type { EvidenceItemView } from '@credalent/evidence';
@@ -37,6 +38,7 @@ export type JobFirstPasses =
 export type FirstPassStore = {
   has(workspaceId: string, resultId: string): Promise<boolean>;
   put(row: FirstPass & { workspaceId: string; createdAt: Date }): Promise<void>;
+  remove(workspaceId: string, resultId: string): Promise<void>;
   /** The newest first pass of the candidate for the job on that rubric version, or null. */
   latest(workspaceId: string, candidateId: string, jobId: string, rubricVersionId: string): Promise<FirstPass | null>;
   /** `latest` for every candidate of those jobs with one on the rubric version named. */
@@ -62,6 +64,11 @@ export type FirstPassPorts = {
   /** Whether the candidate's application to the job was already submitted to a client (intake). */
   submittedToClient(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<boolean>;
   now(): Date;
+  /**
+   * The model was out when the line was asked for (AIV-P1-424): asks for it again later, or throws so this message is.
+   * The pass is stored without its line meanwhile, so no score waits for a sentence.
+   */
+  onOutage?(error: unknown, ids: { workspaceId: string; candidateId: string; jobId: string }): Promise<void>;
 };
 
 const CV_ONLY = { source: 'cv_only' } as const;
@@ -79,11 +86,18 @@ export async function runFirstPass(
   ports: FirstPassPorts,
   tx: Tx,
   workspaceId: string,
-  input: { result: StoredAssessment; rubric: FirstPassRubric; evidence: readonly EvidenceItemView[] },
+  input: {
+    result: StoredAssessment;
+    rubric: FirstPassRubric;
+    evidence: readonly EvidenceItemView[];
+    /** A later try for the line: replaces the pass stored without it. */
+    replace?: boolean;
+  },
 ): Promise<void> {
   const { result, rubric } = input;
   const store = ports.firstPassFor(tx);
-  if (await store.has(workspaceId, result.id)) return;
+  if (input.replace) await store.remove(workspaceId, result.id);
+  else if (await store.has(workspaceId, result.id)) return;
   const links = toLinks(result.candidateId, result.jobId, input.evidence);
   const must = mustHaves(rubric.competencies, links);
   const items = new Map(input.evidence.map((item) => [item.id, item]));
@@ -110,7 +124,7 @@ export async function runFirstPass(
     backed: backedCount(must),
     mustHaves: must,
     nextStep: step,
-    restsOn: cvOnly ? CV_ONLY : await restsOn(ports, tx, workspaceId, result.candidateId, rubric, must, items),
+    restsOn: cvOnly ? CV_ONLY : await restsOn(ports, tx, workspaceId, result, rubric, must, items),
     createdAt: ports.now(),
   });
 }
@@ -120,7 +134,7 @@ async function restsOn(
   ports: FirstPassPorts,
   tx: Tx,
   workspaceId: string,
-  candidateId: string,
+  { candidateId, jobId }: { candidateId: string; jobId: string },
   rubric: FirstPassRubric,
   must: readonly MustHave[],
   items: ReadonlyMap<string, EvidenceItemView>,
@@ -155,6 +169,7 @@ async function restsOn(
     };
   } catch (error) {
     if (!unusable(error)) throw error;
+    if (isModelOutage(error)) await ports.onOutage?.(error, { workspaceId, candidateId, jobId });
     // The error name only: no output, quote or candidate value reaches the log (AGENTS.md 1.2).
     log.warn(
       { 'credalent.ai.task': 'evidence.firstPass', 'error.type': (error as Error).name },

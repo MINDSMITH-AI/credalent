@@ -1,3 +1,5 @@
+import type { EventDefinition } from '@credalent/db/outbox';
+import { z } from 'zod';
 // The only public surface of @credalent/assessment (ADR-002). It imports nothing from billing or portfolio (AGENTS.md 1.8,
 // rule `paying-never-changes-ranking`) nor from candidate-accounts (rule `recruiter-side-no-candidate-accounts`).
 import type { RubricVersion } from '@credalent/jobs';
@@ -381,4 +383,13 @@ export type MatchRunContract = {
   startMatchRun(ctx: WorkspaceContext, jobId: string): Promise<{ runId: string; started: boolean }>;
   /** Progress and results, worked out from who is eligible now. Results are never the job's ranking. */
   getMatch(ctx: WorkspaceContext, jobId: string): Promise<MatchView>;
+};
+
+/**
+ * A first pass was stored without its "What it rests on" line because the model was out (AIV-P1-424). The worker
+ * schedules it on its own queue; no outbox holds it.
+ */
+export const FirstPassLineRequestedV1: EventDefinition<{ candidateId: string; jobId: string }> = {
+  type: 'FirstPassLineRequested.v1',
+  payload: z.strictObject({ candidateId: z.uuid(), jobId: z.uuid() }),
 };
