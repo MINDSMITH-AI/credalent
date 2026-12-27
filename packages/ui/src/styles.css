@@ -279,12 +279,11 @@ body:has([data-assistant-launcher]) {
     body:not(:has([data-assistant-drawer][data-state='open'])) [data-page-shell]:has([data-fill]) {
       flex: 1 0 0;
       min-height: 0;
-      padding-block-end: 0;
     }
     body:not(:has([data-assistant-drawer][data-state='open'])) [data-page-shell]:has([data-fill])::after {
       content: '';
       flex: none;
-      height: calc(1.5rem + var(--page-foot, 0rem));
+      height: var(--page-foot, 0rem);
     }
     body:not(:has([data-assistant-drawer][data-state='open'])) [data-page-shell] :has([data-fill]):not([hidden]) {
       display: flex;
@@ -296,6 +295,24 @@ body:has([data-assistant-launcher]) {
       > :not([data-fill], :has([data-fill])) {
       flex-shrink: 0;
     }
+  }
+}
+/* A list page is compact, so the rows get the height (owner, 27 Dec 2026: 6 rows or more in a 1288 x 716 window): 20 px
+   above the header, 16 px between its blocks and under the table. Outside the layer: these replace the page's own
+   padding and gap utilities. Under a workspace notice the header keeps the rule above. */
+@media screen and (width >= 64rem) {
+  body:not(:has([data-assistant-drawer][data-state='open'])) [data-page-shell]:has([data-fill]) {
+    gap: 1rem;
+    padding-block: 1.25rem 0;
+  }
+  body:not(:has([data-assistant-drawer][data-state='open'])) [data-page-shell] :has([data-fill]) {
+    gap: 1rem;
+  }
+  body:not(:has([data-assistant-drawer][data-state='open']))
+    [data-page-shell]:has([data-fill]):not(:has(> [data-page-notices]:not(:empty)))
+    [data-page-header]:not([data-page-header-group] *) {
+    margin-block-start: -1.25rem;
+    padding-block: 1.25rem 0;
   }
 }
 /* The bottom bar of a signed-in page, from 1024 px: fixed to the foot of the window, from the sidebar's edge to the
@@ -345,7 +362,7 @@ html:has([data-page-bar]) {
    controls, not the bar, keep clear of the assistant's corner icon and, from lg up, of its open window, which covers the
    end of the foot: a narrower bar left the rows' ends showing beside it. The rule for the open window comes last. */
 html:has([data-bulk-bar]),
-[data-page-scroll]:has([data-bulk-bar]),
+body [data-page-scroll]:has([data-bulk-bar]),
 [data-page-scroll]:has([data-bulk-bar]) [data-table-scroll] {
   scroll-padding-block-end: 9rem;
 }
@@ -493,6 +510,15 @@ body:has([data-assistant-launcher]) :is([data-bulk-bar], [data-page-shell] [data
   /* :where() keeps specificity at one class: Tailwind merges this rule with .hidden, and a :has() here would outrank lg:flex. */
   &:where(:not(:has(button, a, input, select))) {
     display: none;
+  }
+}
+
+/* AIV-P1-763 (owner, 27 Dec 2026): in the operator console (`PageContainer compact`) a page header's buttons are 36 px
+   with a mouse, as in a dense table, and 44 px on touch. Unlayered, so it outranks the button's own h-11 utility. */
+@media (pointer: fine) {
+  [data-compact] [data-page-actions] :is(a, button):not(.size-11) {
+    height: 2.25rem;
+    padding-inline: 0.75rem;
   }
 }
 

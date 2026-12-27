@@ -5,7 +5,6 @@ import {
   Avatar,
   Button,
   buttonClassName,
-  Card,
   Chip,
   DataTable,
   FilterTabs,
@@ -33,6 +32,8 @@ import { CopyLinkRow } from './TeamParts.tsx';
  *   passed) says "Not joined, link ended" in place of "Not joined yet".
  * - A row offers only what the viewer may do by the team rules: an Admin gets no "Send again" or "Take back" on an
  *   Owner invitation, and nobody "Send again" on an Owner invitation that ran out (it is asked for again).
+ * - No rule cards under the list ("Always two owners", "Two steps to sign in", "No candidates"): they only explained
+ *   the page (owner, 27 Dec 2026, AIV-P1-764). The rules themselves are enforced and said where they refuse a change.
  * - A configured Owner who has not signed in yet has no "Open": they have no team row, and an address never carries an
  *   email.
  * - No "Find a person" search: the list is 10 rows a page with its filters, and the team is small.
@@ -215,20 +216,6 @@ function RowActions({ row, view }: { row: TeamRow; view: TeamView }) {
         {t('open')}
       </Link>
     )
-  );
-}
-
-/** The three rules of the team, beside the list. */
-export function TeamNotes() {
-  const t = useTranslations('ops.team');
-  return (
-    <aside aria-label={t('notesLabel')} className="grid gap-4 md:grid-cols-3">
-      {(['owners', 'twoStep', 'candidates'] as const).map((note) => (
-        <Card key={note} title={t(`notes.${note}.title`)} level={2}>
-          <p className="text-body text-text-2">{t(`notes.${note}.body`)}</p>
-        </Card>
-      ))}
-    </aside>
   );
 }
 

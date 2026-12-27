@@ -257,6 +257,9 @@ describe('Recruiter app shell', () => {
     const banner = 'This workspace is paused by Credalent. You can read everything. New work is paused.';
     renderShell({ status: 'suspended' });
     expect(within(screen.getByRole('main')).getByText(banner)).toBeTruthy();
+    // AIV-P1-763: only the operator console is compact.
+    expect(screen.getByRole('main').hasAttribute('data-compact')).toBe(false);
+    expect(screen.getByRole('main').className).toContain('max-w-page');
     expect(screen.getByText('Page body')).toBeTruthy();
     cleanup();
     renderShell();

@@ -895,7 +895,7 @@ describe('List pages (AIV-P1-760)', () => {
     expect(box?.querySelector('thead')?.className.split(' ')).toEqual(expect.arrayContaining(['sticky', 'top-0']));
     // A focused control scrolls clear of the header and its ring; the card has a floor, under which the page scrolls.
     expect(box?.className.split(' ')).toEqual(expect.arrayContaining(['min-h-0', 'scroll-pt-13']));
-    expect(container.firstElementChild?.className.split(' ')).toContain('lg:min-h-80');
+    expect(container.firstElementChild?.className.split(' ')).toContain('lg:min-h-70');
     expect(box?.contains(screen.getByRole('navigation', { name: 'Pages' }))).toBe(false);
     // Printed, the whole table is.
     expect(box?.className).toContain('print:overflow-visible');
@@ -904,7 +904,7 @@ describe('List pages (AIV-P1-760)', () => {
   it('a table that is not the page’s list does not hold the page in place', () => {
     const { container } = listTable({});
     expect(container.querySelector('[data-fill]')).toBeNull();
-    expect(container.firstElementChild?.className).not.toContain('lg:min-h-80');
+    expect(container.firstElementChild?.className).not.toContain('lg:min-h-70');
   });
 
   it('a short last page keeps the height of 10 rows while the list has pages, with no extra row read out', () => {

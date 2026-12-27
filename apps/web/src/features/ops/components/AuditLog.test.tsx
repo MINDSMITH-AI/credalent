@@ -76,6 +76,10 @@ describe('Scenario: The log lists entries newest first', () => {
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(['Time (UTC)', 'Operator', 'Action', 'Target', 'Changes', 'Details']);
+    // AIV-P1-764: the day and the time share one line; nothing in the cell is stacked.
+    const time = screen.getAllByRole('row')[1]?.querySelector('td, th');
+    expect(time?.querySelector('.block')).toBeNull();
+    expect(time?.className).toContain('whitespace-nowrap');
     expect(cellsOf(1).slice(0, 5)).toEqual([
       '19 November 2026 08:05 UTC',
       'Name not set',

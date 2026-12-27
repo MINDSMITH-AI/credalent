@@ -25,12 +25,7 @@ export default async function SkillReviewPage() {
   const skills = { href: masterDataHref('skills'), label: t('ops.catalogue.lists.names.skills') };
   return (
     <>
-      <MasterDataHeader
-        page="review"
-        title={t('ops.catalogue.review.title')}
-        subtitle={t('ops.catalogue.list.subtitles.review')}
-        trail={[skills]}
-      />
+      <MasterDataHeader page="review" title={t('ops.catalogue.review.title')} trail={[skills]} />
       <SkillReviewClient
         draft={draft}
         rows={proposalRows(proposals)}
