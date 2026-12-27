@@ -478,6 +478,7 @@ const costOf = async (jobId: string) => ({
 });
 
 describe('Feature: The worker leaves a closed job’s scores alone until the job is reopened (AIV-P1-747)', () => {
+  // SAFETY: mutation check: removed `jobOpen` from evidence.mapping.recorded -> all five rows failed (a mapping was requested for the closed job)
   it.each<{
     change: string;
     beforeClose?: (w: string, sara: string) => Promise<unknown>;
@@ -553,6 +554,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     expect(after.results).toBeGreaterThan(open.results);
   });
 
+  // SAFETY: mutation check: removed publishReopened from reopenJob -> this test failed (nothing was requested)
   it('Scenario: Evidence added while the job was closed is mapped after reopening, once, and moves and contacts nobody', async () => {
     const { w, senior, staff, sara } = await scene();
     const arjun = await apply(w, 'Arjun Menon', senior);
@@ -614,6 +616,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     expect(await work()).toEqual([]);
   });
 
+  // SAFETY: mutation check: removed `jobOpen` from evidence.mapping.job-reopened -> this test failed (the closed job was mapped)
   it('Scenario: Reopening is still in the queue when the job is closed again: nothing is mapped until the next one', async () => {
     const { w, senior, sara } = await scene();
     await close(w, senior);
@@ -701,6 +704,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     ]);
   });
 
+  // SAFETY: mutation check: removed `jobOpen` from assessment.evidence-recorded -> this test failed (the closed job was scored again)
   it('Scenario: With evidence mapping off, new evidence scores the open job only, and reopening scores what was missed', async () => {
     const { w, senior, staff, sara } = await scene();
     await close(w, senior);
