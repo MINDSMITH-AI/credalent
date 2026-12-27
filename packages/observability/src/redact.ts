@@ -39,6 +39,8 @@ const ALLOWED = [
   'msg',
   'area',
   'code',
+  // An Event Grid delivery's own opaque event id (AIV-P1-416).
+  'event.id',
   'outbox.failures',
   // How long a relay failure streak lasted, logged once when it ends (AIV-P1-261): a duration, never a value.
   'outbox.failing_ms',

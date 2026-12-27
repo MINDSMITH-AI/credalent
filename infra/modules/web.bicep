@@ -51,6 +51,8 @@ param maintenance bool
 @description('STATUS_URL: the https status page the branded 503 links to; empty shows no link.')
 param statusUrl string
 @description('The Front Door host name and profile id (AIV-P1-402, frontdoor.bicep); both empty without it.')
+param acsWebhookAudience string = ''
+param acsWebhookCallerId string = ''
 param publicHost string = ''
 param frontDoorId string = ''
 
@@ -91,6 +93,14 @@ var edgeEnv = empty(frontDoorId)
   : [
       { name: 'TRUSTED_PROXY_HOPS', value: '1' }
       { name: 'FRONT_DOOR_ID', value: frontDoorId }
+    ]
+// AIV-P1-416: accept Event Grid's Microsoft Entra token too, once its app registration exists.
+var webhookEnv = empty(acsWebhookAudience)
+  ? []
+  : [
+      { name: 'ACS_WEBHOOK_TENANT_ID', value: tenant().tenantId }
+      { name: 'ACS_WEBHOOK_AUDIENCE', value: acsWebhookAudience }
+      { name: 'ACS_WEBHOOK_CALLER_ID', value: acsWebhookCallerId }
     ]
 var statusEnv = empty(statusUrl) ? [] : [{ name: 'STATUS_URL', value: statusUrl }]
 // Google sign-in (AIV-P0-928): added only once the client exists, for the same reason.
@@ -244,7 +254,7 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             // AIV-P2-182: the worker sends the 09:00 summary, so this app leaves those emails to it.
             { name: 'NEEDS_YOU_SUMMARY', value: outbound ? 'on' : 'off' }
             { name: 'MAINTENANCE', value: maintenance ? 'on' : 'off' }
-          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, statusEnv)
+          ], candidateEnv, googleEnv, proofEnv, stripeEnv, teamsEnv, mfaAcrEnv, aiServiceEnv, edgeEnv, webhookEnv, statusEnv)
           resources: { cpu: json('0.5'), memory: '1Gi' }
           probes: [
             { type: 'Liveness', httpGet: union(probe, { path: '/api/health' }), periodSeconds: 30 }

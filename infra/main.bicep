@@ -51,6 +51,9 @@ param maintenance bool = false
 param statusUrl string = ''
 @description('Email, invitations and public job listings leave the app (AIV-P1-165). On in dev and test, off in the pilot until the owner decides (owner, 1 Dec 2026; AIV-P1-212).')
 param outbound bool = false
+@description('Microsoft Entra delivery of email reports (AIV-P1-416, docs/runbooks/delivery-reports.md): the webhook app registration\'s ID URI and Event Grid\'s application id. Both empty: the header secret only.')
+param acsWebhookAudience string = ''
+param acsWebhookCallerId string = ''
 @description('Front Door with edge rate limits in front of the web app (AIV-P1-402, docs/runbooks/front-door.md). Off until the owner turns it on: it costs money and moves the public host name.')
 param frontDoor bool = false
 @allowed(['Standard_AzureFrontDoor', 'Premium_AzureFrontDoor'])
@@ -261,6 +264,8 @@ module web 'modules/web.bicep' = {
     samplingRatio: samplingRatio
     maintenance: maintenance
     statusUrl: statusUrl
+    acsWebhookAudience: acsWebhookAudience
+    acsWebhookCallerId: acsWebhookCallerId
     publicHost: frontDoor ? edge!.outputs.hostName : ''
     frontDoorId: frontDoor ? edge!.outputs.frontDoorId : ''
   }
@@ -293,6 +298,7 @@ module communication 'modules/communication.bicep' = {
     appIdentityPrincipalId: foundation.outputs.appIdentityPrincipalId
     webFqdn: publicHost
     webhookKey: vault.getSecret('acs-webhook-key')
+    webhookAudience: acsWebhookAudience
   }
 }
 

@@ -62,6 +62,7 @@ Credalent ranks job candidates on evidence of their work and holds their CVs, do
 9. Time is UTC `Date`/ISO strings from the injected clock (`Clock` port). Display in the viewer's workspace time zone, always explicit.
 10. Raw SQL only through Drizzle's `sql` template (parameterised), never string-built.
 11. **Webhooks** (Stripe and others) are explicitly public routes that verify the signature over the raw body before parsing, are idempotent on the provider's event id, never trust an amount or account from the payload, and never log the payload.
+    Exception (AIV-P1-416): Event Grid signs nothing, so the email delivery-report webhook checks a secret header or an Event Grid Microsoft Entra token before reading the body; neither covers the body itself, and no credential is ever in a URL.
 12. **AI calls** go through the AI platform package `@credalent/ai` only ([ADR-006](docs/adr/ADR-006-ai-on-azure-foundry.md)): structured output with a zod schema, every claim in the output must cite an evidence id that exists, prompts versioned in code, and every prompt change runs the eval set. A task served by the Python AI service is still called through `@credalent/ai`, which redacts, charges the token budget and checks the output and its citations around the call ([ADR-015](docs/adr/ADR-015-python-ai-service.md)).
 13. Logging is structured (`pino`) with message templates and ids only; never candidate values. TypeScript `strict`, no `any`, no non-null assertions without a reason comment.
 
