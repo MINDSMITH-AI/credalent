@@ -1,8 +1,11 @@
 import 'server-only';
 import { worthYourTime } from '@credalent/assessment';
+import type { NewApplication } from '@credalent/intake';
 import { log } from '@credalent/observability';
+import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
+import { archiveNoteSince } from '@/features/people/domain/allPeople.ts';
 import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
 import { getEvidence } from '@/server/evidence';
@@ -10,6 +13,28 @@ import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { toInbox, type InboxData, type InboxJob, type RowCv } from '../domain/inbox.ts';
+
+/**
+ * Removes "Was archived on …" where the archive began before the first application the recruiter in a group sees of the
+ * person (her jobs' applications only): otherwise the row would say the person was known to another group.
+ */
+async function dropEarlierArchives(ctx: WorkspaceContext, applied: Map<string, NewApplication[]>) {
+  const noted = [...applied.values()].flat().filter((a) => a.wasArchivedAt);
+  if (noted.length === 0) return;
+  const firstSeen = new Map<string, Date>();
+  for (const a of await getIntake().listApplicationsOfPeople(ctx, [...new Set(noted.map((n) => n.personId))])) {
+    const first = firstSeen.get(a.personId);
+    if (!first || a.receivedAt < first) firstSeen.set(a.personId, a.receivedAt);
+  }
+  for (const [jobId, applications] of applied)
+    applied.set(
+      jobId,
+      applications.map(({ wasArchivedAt, ...a }) => {
+        const kept = archiveNoteSince(wasArchivedAt, firstSeen.get(a.personId));
+        return kept ? { ...a, wasArchivedAt: kept } : a;
+      }),
+    );
+}
 
 /**
  * The Inbox (AIV-P1-021): each open job's applications at intake stage new or first pass done, with their first passes, folded into one row
@@ -28,6 +53,8 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
     // the recruiter app since the sidebar counts it, and twice on the Inbox page; add a cursor-paged read to intake and
     // assessment (and a count-only read for the sidebar) when a workspace holds thousands of new applications.
     const applied = await getIntake().listNewApplicationsForJobs(ctx, jobIds);
+    // AIV-P2-219: a recruiter in a group is not told of an archive from before the first application she sees.
+    if (ctx.reach) await dropEarlierArchives(ctx, applied);
     // AIV-P1-267: whose CV a person must read, for "CV needs a look", linked from Add CVs.
     const statuses = needsLook
       ? await getEvidence().listCvStatusesForJobs(

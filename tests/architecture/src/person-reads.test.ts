@@ -2,91 +2,337 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-// AIV-P2-219 (ADR-029 point 11): every contract method that reads or changes a person says here which integration test
-// proves its scope for a recruiter in a group, or why it needs none. A new method with no entry fails this test.
+// AIV-P2-219 (ADR-029 point 11): every contract method that reads or changes a person, or a record of theirs, says here
+// which integration test proves its scope for a recruiter in a group, or why it needs none. A new method with no entry
+// fails this test.
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
 const integration = join(repoRoot, 'tests', 'integration', 'src');
 
-/** The test file (in tests/integration/src) that calls the method as a recruiter in a group, or why none is needed. */
-type Scope = { test: string } | { exempt: string } | { pending: string };
+/**
+ * The test (its file in tests/integration/src and its exact title) that asks the method as a recruiter in a group, or
+ * why none is needed, or why one is still owed.
+ */
+type Scope = { test: string; title: string } | { exempt: string } | { pending: string };
 
-const candidates = { test: 'group-candidates.test.ts' };
-const people = { test: 'group-people.test.ts' };
-const groups = { test: 'groups.test.ts' };
-const evidence = { test: 'group-evidence.test.ts' };
 const adminOnly = { exempt: 'admins only: a recruiter is refused by role, in a group or not' };
-const systemOnly = { exempt: 'no member context: the worker reads it in its own workspace transaction' };
-// shortcut: these evidence reads take the candidate with a job and authorise the candidate's stored application on it
-// (`candidateJob`), as `listEvidenceForCandidate` does, whose case is in group-evidence.test.ts; none has a case of its
-// own yet. Give each one when it is next touched: `PENDING` below only shrinks.
-const evidencePart = { pending: "authorises the candidate's application on the named job; no case of its own yet" };
+// shortcut: these authorise the stored record's job (the candidate's application to the job named, or the application
+// or upload itself), as the proven reads beside them do; none has a case of its own yet. `listWorkLinks` and
+// `countPendingReads` get theirs in group-evidence.test.ts with their fix. Give each one when it is next touched:
+// `PENDING_AT_MOST` below only goes down.
+const storedJob = { pending: "authorises the stored record's job; no case of its own yet" };
+const PENDING_AT_MOST = 32;
 
 /** The one place a person read's scope case, or its exemption, is written. Keyed `<module>.<method>`. */
 export const PERSON_READS: Record<string, Scope> = {
-  'candidates.findOrCreatePerson': people,
-  'candidates.findPerson': candidates,
-  'candidates.getPerson': candidates,
-  'candidates.contactEmails': candidates,
-  'candidates.getPeople': candidates,
-  'candidates.contactEmailsOf': people,
-  'candidates.listConsiderable': people,
-  'candidates.listPeople': candidates,
-  'candidates.searchPeople': candidates,
+  'candidates.findOrCreatePerson': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.findPerson': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: On no visible job. She does not find them by list, search or exact email',
+  },
+  'candidates.getPerson': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: One candidate, one record. The other job is not named, counted or listed on it',
+  },
+  'candidates.contactEmails': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.getPeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.contactEmailsOf': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.listConsiderable': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.listPeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: The list holds visible people only, and a recruiter in no group sees everyone',
+  },
+  'candidates.searchPeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: The list holds visible people only, and a recruiter in no group sees everyone',
+  },
   'candidates.purgeSyntheticPeople': adminOnly,
-  'candidates.detectDuplicates': candidates,
-  'candidates.previewMerge': candidates,
-  'candidates.mergePeople': candidates,
+  'candidates.detectDuplicates': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.previewMerge': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: A merge that reaches a hidden job is refused with "Ask an admin", and names no job',
+  },
+  'candidates.mergePeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: A merge that reaches a hidden job is refused with "Ask an admin", and names no job',
+  },
   'candidates.unmergePeople': adminOnly,
-  'candidates.correctName': candidates,
-  'candidates.correctEmail': candidates,
-  'candidates.listNotes': people,
-  'candidates.addNote': people,
-  'candidates.deleteNote': people,
-  'candidates.previewArchive': candidates,
-  'candidates.archivePeople': candidates,
-  'candidates.restorePeople': candidates,
+  'candidates.correctName': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.correctEmail': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.listNotes': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.addNote': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.deleteNote': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'candidates.previewArchive': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.archivePeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
+  'candidates.restorePeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job',
+  },
   'candidates.approveErasure': adminOnly,
   'candidates.erasureProgress': adminOnly,
-  'intake.listApplicationsOfPeople': candidates,
-  'intake.release': people,
-  'intake.assessFully': people,
-  'intake.jobsForCandidate': systemOnly,
-  'intake.submittedToClient': systemOnly,
-  'evidence.listCvStatuses': groups,
-  'evidence.getOpenRequest': groups,
-  'evidence.getGitHubProofs': evidencePart,
-  'evidence.listReferences': evidencePart,
-  'evidence.listComparisons': evidence,
-  'evidence.listEvidenceForCandidate': evidence,
-  'evidence.listCvMentionsForJobs': evidence,
-  'evidence.citedExcerpts': evidencePart,
-  'evidence.listOriginGroups': evidence,
-  'evidence.listDuplicateFlags': evidence,
-  'evidence.listCodeReadings': evidencePart,
-  'evidence.listCreditedCode': evidencePart,
-  'evidence.listAuthorshipChecks': evidencePart,
-  'evidence.rereadCv': evidencePart,
-  'evidence.retryMapping': evidencePart,
-  'evidence.reassess': evidencePart,
-  'evidence.runFirstPass': evidencePart,
-  'evidence.listCandidateCvs': evidence,
-  'evidence.countPendingReads': evidencePart,
-  'evidence.createDraftRequests': evidence,
-  'evidence.listSkillAsks': evidencePart,
-  'evidence.createDraftRequest': evidence,
-  'evidence.getRequestState': evidencePart,
-  'evidence.draftInvitation': evidence,
-  'evidence.requestRepositoryRefresh': evidence,
-  'evidence.listRepositorySkillGrades': evidence,
-  'evidence.getEvidenceMapping': evidencePart,
-  'evidence.listListedProfiles': evidencePart,
-  'evidence.listUnavailableRepositoryReads': evidencePart,
-  'evidence.listWorkLinks': evidencePart,
-  'evidence.getRequestAnswers': evidence,
-  'evidence.getQuestionAnswers': evidence,
-  'evidence.reviewWorkSample': evidencePart,
-  'evidence.recordCredential': evidencePart,
+  'intake.attachedFiles': {
+    test: 'group-people.test.ts',
+    title: 'Scenario: files on an application are read for a job she works on',
+  },
+  'intake.addLink': storedJob,
+  'intake.listAddedLinks': storedJob,
+  'intake.listApplicationsOfPeople': {
+    test: 'group-candidates.test.ts',
+    title: 'Scenario: One candidate, one record. The other job is not named, counted or listed on it',
+  },
+  'intake.release': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'intake.assessFully': {
+    test: 'group-people.test.ts',
+    title:
+      "Scenario Outline: Refused by id. Finding, contact, the pool, notes and release name nobody who is only on another group's job",
+  },
+  'intake.startSheetImport': {
+    test: 'group-people.test.ts',
+    title: 'Scenario: sheet import. Started on her job only, and one on a job since lost is not found',
+  },
+  'intake.setPracticalFacts': storedJob,
+  'intake.getPracticalFacts': storedJob,
+  'evidence.getGitHubProofs': storedJob,
+  'evidence.listReferences': storedJob,
+  'evidence.listComparisons': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.linkToCompetency': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listEvidenceForCandidate': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listCvMentionsForJobs': {
+    test: 'group-evidence.test.ts',
+    title: 'no list names a person outside her reach: "also submitted by another applicant" stays with an admin',
+  },
+  'evidence.citedExcerpts': storedJob,
+  'evidence.getEvidenceItem': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listOriginGroups': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listDuplicateFlags': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.describeSources': {
+    test: 'group-evidence.test.ts',
+    title: 'no list names a person outside her reach: "also submitted by another applicant" stays with an admin',
+  },
+  'evidence.resolveDuplicateFlag': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getRepositoryRead': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listCodeReadings': storedJob,
+  'evidence.listCreditedCode': storedJob,
+  'evidence.listAuthorshipChecks': storedJob,
+  'evidence.getCvParse': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.retryCvParse': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.rereadCv': storedJob,
+  'evidence.retryMapping': storedJob,
+  'evidence.reassess': storedJob,
+  'evidence.runFirstPass': storedJob,
+  'evidence.listCvStatuses': {
+    test: 'groups.test.ts',
+    title: 'evidence requests and CV statuses follow the jobs she sees, so she can close her own job',
+  },
+  'evidence.listCandidateCvs': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.countPendingReads': storedJob,
+  'evidence.getDocumentRead': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getLinkRead': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.createDraftRequests': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listSkillAsks': storedJob,
+  'evidence.createDraftRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.sendRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.prepareLink': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.reissuePortalLink': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.resendRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.closeRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getOpenRequest': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getRequestState': storedJob,
+  'evidence.saveRequestMessage': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.requestRepositoryRefresh': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listRepositorySkillGrades': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getEvidenceMapping': storedJob,
+  'evidence.listListedProfiles': storedJob,
+  'evidence.listUnavailableRepositoryReads': storedJob,
+  'evidence.listWorkLinks': storedJob,
+  'evidence.getRequestAnswers': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.listRequestQuestions': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.saveRequestQuestions': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.saveRequestFacts': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.saveRequestItemWording': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.getQuestionAnswers': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.reviewWorkSample': storedJob,
+  'evidence.saveRequestItemAsk': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. An evidence request on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.recordCredential': storedJob,
+  'assessment.getLatestAssessment': storedJob,
+  'assessment.scoreHistory': storedJob,
+  'assessment.interviewGaps': storedJob,
+  'assessment.getFirstPass': storedJob,
+  'assessment.getSuggestedQuestions': storedJob,
+  'assessment.compareTradeoffs': storedJob,
+  'interviews.guideProbes': storedJob,
+  'decisions.setMemberFacts': storedJob,
+  'files.discardUploads': {
+    test: 'group-evidence.test.ts',
+    title: 'her own uploads name the job they are for: refused with none, and for a job outside her reach',
+  },
+  'files.fileNames': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario: a CV or evidence file link. A Dune-only file reads as a missing one, a Falcon one is issued',
+  },
+  'files.getStatus': {
+    test: 'group-evidence.test.ts',
+    title: 'her own uploads name the job they are for: refused with none, and for a job outside her reach',
+  },
+  'files.findCleanUpload': {
+    test: 'group-evidence.test.ts',
+    title: 'her own uploads name the job they are for: refused with none, and for a job outside her reach',
+  },
+  'files.markCleanWithoutScan': storedJob,
+  'files.issueReadLink': {
+    test: 'group-evidence.test.ts',
+    title: '"Can look": she reads the job\'s evidence, requests and files, and changes nothing',
+  },
+  'files.downloadStates': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario: a CV or evidence file link. A Dune-only file reads as a missing one, a Falcon one is issued',
+  },
 };
 
 /** Each method of a contract source with its parameters, as written: a two-space-indented `name(…)` of an interface. */
@@ -96,22 +342,35 @@ export const contractMethods = (source: string): { name: string; parameters: str
     parameters,
   }));
 
-/** A parameter that names a person: `personId`, `candidateId`, their plurals, in the list or in an inline type. */
-const NAMES_A_PERSON = /\b(?:person|candidate)Ids?\b/;
+/** A parameter that names a person or a record of theirs, in the list or in an inline type. */
+const NAMES_A_RECORD = /\b(?:person|candidate|application|item|source|flag|request|file|survivor|merged)Ids?\b/;
 
 /**
  * The person reads of a module's contract, as `<module>.<method>`: every method of the candidates contract, and of any
- * other the methods that take a person or candidate id.
+ * other the methods a member calls (`ctx: WorkspaceContext`) with the id of a person, application, evidence item,
+ * source, flag, request or file. A read the system makes in its own transaction (`tx: Tx`) has no member to narrow.
  */
-// shortcut: a method that takes the id inside a named input type (`input: InvitationTarget`) or returns people for a
-// job (`listApplicationsForJob`) is not seen here; those are job-scoped and proven with their job. Resolve named types
-// if a person read is ever missed that way.
+// shortcut: a method that takes the id inside a named input type (`input: InvitationTarget`) or by another name
+// (`comparisonId`, `noteId`) is not seen here. Resolve named types if a person read is ever missed that way.
 export const personReads = (module: string, source: string): string[] =>
   contractMethods(source)
-    .filter((m) => module === 'candidates' || NAMES_A_PERSON.test(m.parameters))
+    .filter(
+      (m) =>
+        module === 'candidates' ||
+        (NAMES_A_RECORD.test(m.parameters) && m.parameters.includes('ctx: WorkspaceContext')),
+    )
     .map((m) => `${module}.${m.name}`);
 
-/** The listed reads with no entry, and the entries whose test file does not call the method. */
+/** The titles of a test file's cases, as written. */
+export const testTitles = (source: string): string[] =>
+  Array.from(source.matchAll(/\b(?:it|test)(?:\.each\([^)]*\))?\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g), (m) =>
+    (m[2] ?? '').replace(/\\(['"`])/g, '$1'),
+  );
+
+/**
+ * The listed reads with no entry, and the entries whose proof does not hold: the named file has no test of that exact
+ * title, or never calls the method (a test may walk a table of calls, so the call is looked for in the whole file).
+ */
 export const unproven = (
   reads: readonly string[],
   table: Record<string, Scope>,
@@ -122,10 +381,11 @@ export const unproven = (
     if (!scope) return true;
     if ('exempt' in scope) return !scope.exempt.trim();
     if ('pending' in scope) return !scope.pending.trim();
-    return !testSource(scope.test)?.includes(`.${read.split('.')[1]}(`);
+    const source = testSource(scope.test);
+    return !source || !testTitles(source).includes(scope.title) || !source.includes(`.${read.split('.')[1]}(`);
   });
 
-const MODULES = ['candidates', 'intake', 'evidence'];
+const MODULES = ['candidates', 'intake', 'evidence', 'assessment', 'interviews', 'decisions', 'files'];
 const contractOf = (module: string) =>
   readFileSync(join(repoRoot, 'modules', module, 'src', 'contracts', 'index.ts'), 'utf8');
 const testSource = (file: string) => {
@@ -136,18 +396,29 @@ const testSource = (file: string) => {
   }
 };
 
+/** A test file of one case, for the checks of the check itself. */
+const file = (title: string, call: string) => () => `it('${title}', async () => { await ${call}; });`;
+
 describe('person reads and a recruiter in a group (AIV-P2-219)', () => {
   const reads = MODULES.flatMap((module) => personReads(module, contractOf(module)));
 
   // SAFETY: mutation check: removed the 'candidates.getPerson' entry -> this test failed naming candidates.getPerson
-  it('every person read has an integration test for a recruiter in a group, or a written exemption', () => {
-    expect(reads).toContain('candidates.getPerson');
-    expect(reads).toContain('intake.listApplicationsOfPeople');
-    expect(reads).toContain('evidence.listEvidenceForCandidate');
+  // SAFETY: mutation check: changed one word of the title of 'files.issueReadLink' -> this test failed naming it
+  it('every person read names an integration test for a recruiter in a group, or a written exemption', () => {
+    for (const read of [
+      'candidates.getPerson',
+      'intake.listApplicationsOfPeople',
+      'evidence.getEvidenceItem',
+      'evidence.describeSources',
+      'assessment.getLatestAssessment',
+      'decisions.setMemberFacts',
+      'files.issueReadLink',
+    ])
+      expect(reads, read).toContain(read);
     expect(unproven(reads, PERSON_READS, testSource)).toEqual([]);
   });
 
-  it('fails naming a new person read with no entry, and an entry whose test never calls the method', () => {
+  it('fails naming a new person read with no entry, and an entry whose title or call is not in its test file', () => {
     const contract = `export interface CandidatesContract {
   getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null>;
   exportPeople(
@@ -159,33 +430,35 @@ describe('person reads and a recruiter in a group (AIV-P2-219)', () => {
     expect(unproven(personReads('candidates', contract), PERSON_READS, testSource)).toEqual([
       'candidates.exportPeople',
     ]);
-    const table = { 'candidates.getPerson': { test: 'group-candidates.test.ts' } };
-    expect(unproven(['candidates.getPerson'], table, () => 'candidates.getPeople(ctx, [id])')).toEqual([
-      'candidates.getPerson',
-    ]);
-    expect(unproven(['candidates.getPerson'], table, () => null)).toEqual(['candidates.getPerson']);
-    expect(unproven(['candidates.getPerson'], { 'candidates.getPerson': { exempt: ' ' } }, testSource)).toEqual([
-      'candidates.getPerson',
-    ]);
-    // Another module's method counts only when it takes a person.
+    const table = { 'candidates.getPerson': { test: 'group-candidates.test.ts', title: 'Refused by id' } };
+    const one = ['candidates.getPerson'];
+    expect(unproven(one, table, file('Refused by id', 'candidates.getPerson(ctx, id)'))).toEqual([]);
+    // The call alone is no proof: the named test must be there.
+    expect(unproven(one, table, file('An admin reads everyone', 'candidates.getPerson(ctx, id)'))).toEqual(one);
+    expect(unproven(one, table, file('Refused by id', 'candidates.getPeople(ctx, [id])'))).toEqual(one);
+    expect(unproven(one, table, () => null)).toEqual(one);
+    expect(unproven(one, { 'candidates.getPerson': { exempt: ' ' } }, testSource)).toEqual(one);
+    expect(
+      testTitles(`it("a job's people", f); it.each(rows)('row %s', g); test(\n  'on its own line',\n  h);`),
+    ).toEqual(["a job's people", 'row %s', 'on its own line']);
+    // Another module's method counts only when a member calls it with a person or a record of theirs.
     expect(
       personReads(
         'intake',
         `  countApplications(ctx: WorkspaceContext, jobId: string): Promise<number>;
+  jobsForCandidate(tx: Tx, workspaceId: string, personId: string): Promise<string[]>;
+  getEvidenceItem(ctx: WorkspaceContext, itemId: string): Promise<Item | null>;
   release(ctx: WorkspaceContext, targets: readonly { candidateId: string; jobId: string }[]): Promise<void>;`,
       ),
-    ).toEqual(['intake.release']);
+    ).toEqual(['intake.getEvidenceItem', 'intake.release']);
   });
 
   it('an entry is for a method the contracts still have', () => {
     for (const read of Object.keys(PERSON_READS)) expect(reads, read).toContain(read);
   });
 
-  // Only the evidence module's reads wait for their test, and the list only shrinks: a new one gets a test or an
-  // exemption.
-  it('nothing new is left pending', () => {
-    const pending = Object.entries(PERSON_READS).flatMap(([read, scope]) => ('pending' in scope ? [read] : []));
-    expect(pending.every((read) => read.startsWith('evidence.'))).toBe(true);
-    expect(pending.length).toBeLessThanOrEqual(19);
+  it('the reads still owed a case only go down', () => {
+    const pending = Object.values(PERSON_READS).filter((scope) => 'pending' in scope);
+    expect(pending.length).toBeLessThanOrEqual(PENDING_AT_MOST);
   });
 });

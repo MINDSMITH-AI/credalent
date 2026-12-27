@@ -72,8 +72,8 @@ async function duplicatesOf(
   // An applicant of this job is named from its list; anyone else from the candidates module.
   const names = new Map(applied);
   const others = [...new Set(described.map((s) => s.candidateId))].filter((id) => !names.has(id));
-  const people = await Promise.all(others.map((id) => getCandidates().getPerson(ctx, id)));
-  others.forEach((id, i) => names.set(id, people[i]?.displayName ?? null));
+  // One at a time: a person read lifts the group's scope for its own read and must not interleave with another.
+  for (const id of others) names.set(id, (await getCandidates().getPerson(ctx, id))?.displayName ?? null);
   // SAFETY: a recruiter in a group is told of no applicant they do not reach, nor of that applicant's source
   // (ADR-029 point 11): the candidates module reads such a person as nobody, and the flag is left out.
   const shown = ctx.reach ? described.filter((s) => applied.has(s.candidateId) || names.get(s.candidateId)) : described;

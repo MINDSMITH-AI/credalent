@@ -15,7 +15,7 @@ import {
 } from '@credalent/evidence';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { log } from '@credalent/observability';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import { revalidatePath } from 'next/cache';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getEvidence } from '@/server/evidence';
@@ -23,6 +23,7 @@ import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { requestEmail } from '@/server/evidenceRequestEmail';
 import { getNotifications, senderFor } from '@/server/notifications';
 import { getCandidates } from '@/server/people';
+import { jobWorkedOn } from '@/server/reachJob';
 import { inActiveWorkspace, workspaceAction, workspaceSteps } from '@/server/workspace';
 import {
   openInput,
@@ -260,6 +261,18 @@ export async function saveEvidenceRequestFacts(input: unknown): Promise<SaveFact
   }
 }
 
+/**
+ * The job of a stored request, which an action keyed by the request's id names to the policy for a recruiter in a
+ * group (ADR-029 point 11): the evidence module reads it only for a request on a job they reach (403 otherwise), and
+ * an unknown id is 403 for them too. Anyone else names no job, as before.
+ */
+async function jobOfRequest(ctx: WorkspaceContext, { requestId }: { requestId: string }) {
+  if (!ctx.reach) return undefined;
+  const request = await getEvidence().getRequest(ctx, requestId);
+  if (!request) throw new ForbiddenError();
+  return jobWorkedOn(ctx, request);
+}
+
 /** Thrown inside the send's transaction, so a refusal of any one request rolls back every request sent before it. */
 class Refused extends Error {
   // The message is the status alone; a `noEmail` refusal carries its opaque request id, never a name (AGENTS.md 1.2).
@@ -323,7 +336,11 @@ const send = workspaceAction(
     await getEvidence().sendRequests(ctx, sends);
     return { status: 'sent', count: requests.length };
   },
-  { input: sendInput },
+  {
+    input: sendInput,
+    // A recruiter in a group names the first request's stored job (ADR-029 point 11); the evidence module checks each.
+    resource: async (ctx, { requests: [first] }) => (first ? jobOfRequest(ctx, first) : undefined),
+  },
 );
 
 /**
@@ -361,7 +378,7 @@ const prepare = workspaceAction(
     // The token leaves the server once, in this answer to the person who asked; never logged (AGENTS.md 1.2).
     return { status: 'prepared', path: portalPath(portalToken), token: portalToken };
   },
-  { input: prepareInput },
+  { input: prepareInput, resource: jobOfRequest },
 );
 
 /**
@@ -407,7 +424,7 @@ const reissue = workspaceAction(
     const { portalToken } = await getEvidence().reissuePortalLink(ctx, requestId, sealReminders);
     return { status: 'linked', path: portalPath(portalToken) };
   },
-  { input: reissueInput },
+  { input: reissueInput, resource: jobOfRequest },
 );
 
 /**
@@ -459,7 +476,7 @@ const resend = workspaceAction(
     );
     return { status: 'sent' };
   },
-  { input: resendInput },
+  { input: resendInput, resource: jobOfRequest },
 );
 
 /**
