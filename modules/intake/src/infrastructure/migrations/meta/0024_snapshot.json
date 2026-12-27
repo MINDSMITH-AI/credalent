@@ -1,5 +1,5 @@
 {
-  "id": "048778eb-01cc-4352-8aec-475a17fca02a",
+  "id": "42b0cc9c-01c5-46a3-a841-61657df7e77e",
   "prevId": "b9dc4e40-657f-4a91-b0e2-28f4b1648bb0",
   "version": "7",
   "dialect": "postgresql",
@@ -148,6 +148,16 @@
           ],
           "using": "\"intake\".\"application\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"application\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "application_job_scope": {
+          "name": "application_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))",
+          "withCheck": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))"
         }
       },
       "checkConstraints": {
@@ -965,12 +975,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "parked_reason": {
-          "name": "parked_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1022,25 +1026,6 @@
           ],
           "using": "true",
           "withCheck": "true"
-        },
-        "outbox_app_requeue": {
-          "name": "outbox_app_requeue",
-          "as": "RESTRICTIVE",
-          "for": "UPDATE",
-          "to": [
-            "aivera_app"
-          ],
-          "using": "\"intake\".\"outbox\".\"parked_reason\" is not null",
-          "withCheck": "true"
-        },
-        "outbox_app_retention": {
-          "name": "outbox_app_retention",
-          "as": "RESTRICTIVE",
-          "for": "DELETE",
-          "to": [
-            "aivera_app"
-          ],
-          "using": "\"intake\".\"outbox\".\"sent_at\" < now() - interval '14 days' and \"intake\".\"outbox\".\"dedupe_key\" not like 'mapping:method:%' and \"intake\".\"outbox\".\"dedupe_key\" not like 'repository-reread:%'"
         },
         "outbox_tenant_isolation": {
           "name": "outbox_tenant_isolation",

@@ -1,6 +1,6 @@
 import { anyOf } from '@credalent/db/any-of';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, count, desc, eq, getTableColumns, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, inArray, lt, notInArray, or, sql } from 'drizzle-orm';
 import type { CvParseStore } from '../application/cvParse.ts';
 import { cvParse, documentRead, item, linkRead, repositoryRead, source, sourceNote } from './schema.ts';
 
@@ -175,7 +175,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.candidateId, candidateId)))
         .orderBy(desc(cvParse.sourceId));
     },
-    async pendingReads(workspaceId, candidateIds) {
+    async pendingReads(workspaceId, candidateIds, exceptSourceIds = []) {
       if (!candidateIds.length) return 0;
       const pending = (table: typeof repositoryRead | typeof documentRead | typeof linkRead) =>
         tx
@@ -186,6 +186,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
               eq(table.workspaceId, workspaceId),
               inArray(table.candidateId, candidateIds),
               eq(table.status, 'pending'),
+              exceptSourceIds.length ? notInArray(table.sourceId, [...exceptSourceIds]) : undefined,
             ),
           );
       const counts = await Promise.all([pending(repositoryRead), pending(documentRead), pending(linkRead)]);

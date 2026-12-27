@@ -1,6 +1,6 @@
 {
-  "id": "1693730e-2ec7-40cd-bfb4-0d3841295040",
-  "prevId": "627c18a0-b348-4976-8950-4b749bd671a9",
+  "id": "7bd0014e-f74e-42da-9b7a-8cd3b39138b4",
+  "prevId": "dff5fcf2-f06c-4cd9-8bbd-d88de0d18fbc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -112,9 +112,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -122,20 +122,20 @@
       "uniqueConstraints": {
         "application_workspace_id_key": {
           "name": "application_workspace_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         },
         "application_person_job_key": {
           "name": "application_person_job_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "person_id",
             "job_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -151,6 +151,16 @@
         },
         "application_job_scope": {
           "name": "application_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))",
+          "withCheck": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))"
+        },
+        "application_granted_jobs": {
+          "name": "application_granted_jobs",
           "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
@@ -274,54 +284,54 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {
         "application_source_batch_fk": {
           "name": "application_source_batch_fk",
           "tableFrom": "application_source",
-          "tableTo": "import_batches",
-          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "batch_id"
           ],
+          "tableTo": "import_batches",
+          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         },
         "application_source_application_fk": {
           "name": "application_source_application_fk",
           "tableFrom": "application_source",
-          "tableTo": "application",
-          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "application_id"
           ],
+          "tableTo": "application",
+          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "application_source_apply_key_key": {
           "name": "application_source_apply_key_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "apply_key"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -463,9 +473,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "channel_arrivals_accepted_idx": {
           "name": "channel_arrivals_accepted_idx",
@@ -490,9 +500,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         },
         "channel_arrivals_file_idx": {
           "name": "channel_arrivals_file_idx",
@@ -511,9 +521,9 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -521,12 +531,12 @@
       "uniqueConstraints": {
         "channel_arrivals_external_key": {
           "name": "channel_arrivals_external_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "channel",
             "external_id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -722,11 +732,11 @@
       "uniqueConstraints": {
         "import_batches_workspace_id_key": {
           "name": "import_batches_workspace_id_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -904,10 +914,10 @@
             }
           ],
           "isUnique": true,
-          "where": "\"intake\".\"job_invitations\".\"answer\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"intake\".\"job_invitations\".\"answer\" is null",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -915,10 +925,10 @@
       "uniqueConstraints": {
         "job_invitations_token_hash_unique": {
           "name": "job_invitations_token_hash_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -1035,10 +1045,10 @@
             }
           ],
           "isUnique": false,
-          "where": "\"intake\".\"outbox\".\"sent_at\" is null",
-          "concurrently": false,
+          "with": {},
           "method": "btree",
-          "with": {}
+          "where": "\"intake\".\"outbox\".\"sent_at\" is null",
+          "concurrently": false
         }
       },
       "foreignKeys": {},
@@ -1046,11 +1056,11 @@
       "uniqueConstraints": {
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
-          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "dedupe_key"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -1190,18 +1200,18 @@
         "practical_facts_application_fk": {
           "name": "practical_facts_application_fk",
           "tableFrom": "practical_facts",
-          "tableTo": "application",
-          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "application_id"
           ],
+          "tableTo": "application",
+          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
+          "onUpdate": "no action",
+          "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
@@ -1412,10 +1422,10 @@
       "uniqueConstraints": {
         "upload_links_token_hash_unique": {
           "name": "upload_links_token_hash_unique",
-          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ]
+          ],
+          "nullsNotDistinct": false
         }
       },
       "policies": {
@@ -1453,10 +1463,10 @@
   "schemas": {
     "intake": "intake"
   },
+  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
-  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

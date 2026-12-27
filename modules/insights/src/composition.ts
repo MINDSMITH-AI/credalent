@@ -6,7 +6,7 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { dashboardUseCases } from './application/dashboard.ts';
-import { metricUseCases } from './application/metrics.ts';
+import { metricUseCases, type Ports } from './application/metrics.ts';
 import type { InsightsContract } from './contracts/index.ts';
 import type { RoleEvidence } from './domain/evidence.ts';
 import { insightsStore, readModelWriter } from './infrastructure/repository.ts';
@@ -26,16 +26,16 @@ export const INSIGHTS_QUEUE = 'assessment';
  * evidence read as nothing ranked. `now` is the injected clock (AGENTS.md 3.9).
  */
 export function createInsights(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'getSettings'>,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getSettings' | 'jobsInReach'>,
   audit: Pick<AuditContract, 'record'>,
   rolesEvidence: (ctx: WorkspaceContext) => Promise<RoleEvidence[]> = async () => [],
   now: () => Date = () => new Date(),
 ): InsightsContract {
-  const ports = {
+  const ports: Ports = {
     storeFor: insightsStore,
-    authorize: (ctx: WorkspaceContext, action: Parameters<WorkspacesContract['authorize']>[1]) =>
-      workspaces.authorize(ctx, action),
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
     rolesEvidence,
+    jobsInReach: (ctx) => workspaces.jobsInReach(ctx),
   };
   const metrics = metricUseCases(ports);
   const { getDashboard, getHires, setBaseline } = dashboardUseCases({

@@ -22,10 +22,7 @@ export type AssistantDeps = {
   jobs: Pick<JobsContract, 'getJob' | 'getApprovedRubric' | 'listJobs' | 'listJobsForDesk'>;
   approvedRubric: ApprovedRubricReads;
   assessment: Pick<AssessmentContract, 'listRanking' | 'listRankings' | 'getLatestAssessment' | 'interviewGaps'>;
-  evidence: Pick<
-    EvidenceContract,
-    'listEvidenceForCandidate' | 'getEvidenceItem' | 'getOpenRequest' | 'createDraftRequest'
-  >;
+  evidence: Pick<EvidenceContract, 'listEvidenceForCandidate' | 'getOpenRequest' | 'createDraftRequest'>;
   candidates: Pick<CandidatesContract, 'getPerson' | 'listPeople'>;
   intake: Pick<IntakeContract, 'listNewApplications' | 'listApplicationsForJob' | 'listApplicationsForJobs'>;
   interviews: Pick<
@@ -35,6 +32,11 @@ export type AssistantDeps = {
   decisions: Pick<DecisionsContract, 'getPack'>;
   audit: Pick<AuditContract, 'record'>;
   ai: Pick<AiClient, 'generateStructured'>;
+  /**
+   * Every person's name in the workspace, read as the workspace (`asWholeWorkspace`), for a recruiter in a group: only
+   * to redact what is sent to the model (ADR-006 point 7).
+   */
+  redactionNames: (ctx: WorkspaceContext) => Promise<string[]>;
   /** The member's display name for the confirmation's audit note (the identity module). */
   memberName: (userId: string) => Promise<string | null>;
   /** The injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -71,6 +73,14 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
     const r = await assessment.listRanking(ctx, jobId);
     return r.status === 'ranked' ? r.rows.map((row) => ({ ...row, leadItemId: row.cited?.itemId ?? null })) : [];
   };
+  // Authorised on the candidate's application for the job (evidence's `candidate.view`).
+  // SAFETY: a recruiter in a group reads only what speaks to this job (AIV-P2-220): one person is one record, and an
+  // item linked to none of this job's competencies may be about a job outside their reach.
+  // shortcut: that also drops their own job's unlinked items; ask evidence for an item's job when it can say.
+  const itemsOf = async (ctx: WorkspaceContext, candidateId: string, jobId: string) =>
+    (await evidence.listEvidenceForCandidate(ctx, candidateId, jobId))
+      .filter((i) => !ctx.reach || i.competencies.length > 0)
+      .map(item);
   return assistantUseCases({
     storeFor: assistantStore,
     authorize: (ctx, action) => deps.workspaces.authorize(ctx, action),
@@ -94,6 +104,8 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           .map((a) => ({ applicationId: a.applicationId, personId: a.personId, name: a.displayName })),
       scorecards: async (ctx, jobId) => {
         // Only submitted ones (`pack.prepare`: admins and recruiters on the job, as `assistant.ask`), on completed interviews.
+        // A recruiter who only looks at the job prepares no pack (ADR-029 point 11): none for them, not a refusal.
+        if (ctx.reach?.lookJobIds.includes(jobId)) return [];
         const recommendations = await interviews.submittedRecommendations(ctx, jobId);
         return (await interviews.listInterviews(ctx, 'completed')).flatMap((i) => {
           const recommendation = recommendations[i.id];
@@ -107,12 +119,9 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
           // "Up to" counts a CV line once (AIV-P1-285): the level it counts here, not the one claimed.
           claimedLevel: c.countedLevel ?? c.claimedLevel,
         })) ?? null,
-      evidence: async (ctx, candidateId, jobId) =>
-        (await evidence.listEvidenceForCandidate(ctx, candidateId, jobId)).map(item),
-      evidenceItem: async (ctx, itemId) => {
-        const found = await evidence.getEvidenceItem(ctx, itemId);
-        return found && item(found);
-      },
+      evidence: itemsOf,
+      evidenceItem: async (ctx, itemId, candidateId, jobId) =>
+        (await itemsOf(ctx, candidateId, jobId)).find((i) => i.id === itemId) ?? null,
       // shortcut: reads every person to find who the question names; add a by-name read to candidates when a
       // workspace holds thousands.
       people: async (ctx) => (await candidates.listPeople(ctx)).map(person),
@@ -120,6 +129,7 @@ export function createAssistant(deps: AssistantDeps): AssistantContract {
         const found = await candidates.getPerson(ctx, id);
         return found && person(found);
       },
+      redactionNames: deps.redactionNames,
       interviews: async (ctx, of) => {
         const all = of
           ? [

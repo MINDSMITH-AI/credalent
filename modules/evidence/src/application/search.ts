@@ -4,6 +4,7 @@ import type { Steps } from '@credalent/db/consumer';
 import { ForbiddenError, type WorkspaceContext } from '@credalent/workspaces';
 import type { Provenance } from '../domain/evidence.ts';
 import type { EvidenceItemView, Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 
 // AIV-P1-162: evidence found by meaning from the top-bar search. Each recorded item's source label and excerpt is
 // indexed after its source commits (`indexEvidence`, the `evidence.search.index` job); @credalent/ai redacts the
@@ -58,7 +59,9 @@ export type EvidenceSearch = {
   names(tx: Tx, workspaceId: string): Promise<string[]>;
 };
 
-export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob'> & { search?: EvidenceSearch };
+export type SearchPorts = Pick<Ports, 'storeFor' | 'authorize' | 'candidateJob' | 'peopleInReach'> & {
+  search?: EvidenceSearch;
+};
 
 /**
  * The item the profile's cards show for `item`: itself when linked to the job, else one cited from its source, first
@@ -108,7 +111,8 @@ export function matchesAllTerms(query: string, text: string, names: readonly str
   );
 }
 
-export function searchUseCases({ storeFor, authorize, candidateJob, search }: SearchPorts) {
+export function searchUseCases({ storeFor, authorize, candidateJob, peopleInReach, search }: SearchPorts) {
+  const access = candidateAccess({ authorize, peopleInReach, storeFor });
   const mayView = async (ctx: WorkspaceContext, candidateId: string, jobId: string) => {
     try {
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, candidateId, jobId)) ?? undefined);
@@ -144,13 +148,24 @@ export function searchUseCases({ storeFor, authorize, candidateJob, search }: Se
       if (ids.length === 0) return { status: 'found', hits: [] };
       const store = storeFor(ctx.tx);
       const items = new Map((await store.list(ctx.workspaceId, { itemIds: ids }, null)).map((item) => [item.id, item]));
+      // SAFETY: a recruiter in a group finds nothing that entered through a job they do not see (ADR-029 point 11).
+      const hidden = await access.otherJobSources(
+        ctx,
+        [...items.values()].map((item) => item.candidateId),
+      );
       const seen = new Map<string, boolean>();
       const profiles = new Map<string, EvidenceItemView[]>();
       const hits: EvidenceSearchHit[] = [];
       for (const id of ids) {
         const item = items.get(id);
         const jobId = item && jobOf.get(item.candidateId);
-        if (!item || !jobId || !matchesAllTerms(input.query, `${item.source.label} ${item.excerpt}`, names)) continue;
+        if (
+          !item ||
+          !jobId ||
+          hidden.has(item.sourceId) ||
+          !matchesAllTerms(input.query, `${item.source.label} ${item.excerpt}`, names)
+        )
+          continue;
         let visible = seen.get(item.candidateId);
         if (visible === undefined) seen.set(item.candidateId, (visible = await mayView(ctx, item.candidateId, jobId)));
         if (!visible) continue;

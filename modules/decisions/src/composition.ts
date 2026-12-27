@@ -487,4 +487,4 @@ export function createPackSummaryHandlers(config: SummaryConfig): Handler<unknow
 
 /** Whether the person has a recorded hire, as the system reads it before inviting them to a job (AIV-P2-023). */
 export const hiredAsSystem = async (tx: Tx, workspaceId: string, personId: string) =>
-  (await packStore(tx).listHiredCandidateIds(workspaceId)).includes(personId);
+  (await packStore(tx).listHired(workspaceId)).some((h) => h.candidateId === personId);

@@ -110,7 +110,8 @@ export const PERMISSIONS = {
   // summaries and sources (AGENTS.md 1.9, AIV-P1-091).
   'file.download': { reads: true, scope: 'job', roles: ['owner', 'admin', 'recruiter'] },
   // Asking the assistant and confirming its proposals (AIV-P2-028, AIV-P2-030): the recruiter's drawer. Each read and
-  // each confirmed command is also checked by its own module, with the member's job scope.
+  // each confirmed command is also checked by its own module, with the member's job scope. So it is not one of
+  // `CANDIDATE_DATA_ACTIONS` (AIV-P2-220): a recruiter in a group asks on their role, and reads their jobs only.
   'assistant.ask': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Reading one's own name, role and workspace from a connected assistant (AIV-P1-226, the MCP tool `whoami`), and
   // listing and disconnecting one's own connected apps (AIV-P1-228). Disconnect writes (a revocation and its audit
@@ -176,19 +177,18 @@ export const CANDIDATE_DATA_ACTIONS: readonly Action[] = [
   'file.upload',
   'insights.view',
   'insights.baseline',
-  'assistant.ask',
 ];
 
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */
 export const JOB_SCOPED_ROLES: readonly Role[] = ['hiring_owner', 'interviewer'];
 
 /**
- * What to throw when a job's record is not found: row-level security hides another job's records from a hiring owner,
- * an interviewer and a recruiter in a group (AIV-P1-410), so for them it stays the refusal (403) it was before, which
- * says nothing about whether the record exists. Anyone else gets `notFound`.
+ * What to throw when a job's record is not found: row-level security hides another job's records from a hiring owner
+ * and an interviewer (AIV-P1-410), so for them it stays the refusal (403) it was before, which says nothing about
+ * whether the record exists. Anyone else gets `notFound`, a recruiter in a group too (AIV-P2-219).
  */
-export const missingJobRecord = (ctx: { role: Role; reach?: unknown }, notFound: Error): Error =>
-  ctx.reach || JOB_SCOPED_ROLES.includes(ctx.role) ? new ForbiddenError() : notFound;
+export const missingJobRecord = (ctx: { role: Role }, notFound: Error): Error =>
+  JOB_SCOPED_ROLES.includes(ctx.role) ? new ForbiddenError() : notFound;
 
 /** The owner holds every admin right (ADR-029 point 9): ask this wherever an admin may do something. */
 export const isAdmin = (role: Role): boolean => role === 'owner' || role === 'admin';

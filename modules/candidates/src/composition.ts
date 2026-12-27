@@ -3,7 +3,8 @@ import { auditReasonSchema, type AuditContract } from '@credalent/audit';
 // The subpath: the package's index also loads the migrator, which the web bundle cannot.
 import type { Db, Tx } from '@credalent/db';
 import { inWholeWorkspace } from '@credalent/db/tenant-policy';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
+import type { PeopleInReach } from './application/reach.ts';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
@@ -41,6 +42,8 @@ type MergeWiring = {
   applications: MergePorts['applications'];
   evidence: MergePorts['evidence'];
   candidateJob?: NotePorts['candidateJob'];
+  /** The people a recruiter in a group reaches (ADR-029 point 11); without it they reach nobody. */
+  peopleInReach?: PeopleInReach;
   /** What archiving reads to refuse a person in a live process (AIV-P2-140); without it the archive calls throw. */
   liveProcess?: LiveProcessReads;
 };
@@ -59,12 +62,14 @@ export function createCandidates(
   now: () => Date = () => new Date(),
   merging?: MergeWiring,
 ): CandidatesContract {
-  const authorize: MergePorts['authorize'] = (ctx, action) => workspaces.authorize(ctx, action);
+  const authorize: MergePorts['authorize'] = (ctx, action, resource) => workspaces.authorize(ctx, action, resource);
+  const reach = merging?.peopleInReach ? { peopleInReach: merging.peopleInReach } : {};
   const merges =
     merging &&
     mergeUseCases({
       storeFor: candidateStore,
       authorize,
+      ...reach,
       applications: merging.applications,
       evidence: merging.evidence,
       undoDays: async (ctx) => (await workspaces.getSettings(ctx)).mergeUndoDays,
@@ -91,12 +96,16 @@ export function createCandidates(
           occurredAt: person.createdAt,
         }),
       authorize,
+      ...reach,
+      // Only where a scope is set: anyone else's transaction has none to lift, and a 200-CV save would pay two
+      // statements a person for nothing.
+      asWorkspace: (ctx, work) => (ctx.reach ? asWholeWorkspace(ctx.tx, work) : work()),
       isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
       newId: () => uuidv7(),
       now,
       ...(merges && {
         autoMerge: (ctx, survivorId, mergedId, reason) =>
-          inWholeWorkspace(ctx.tx, () => merges.merge(ctx, survivorId, mergedId, { reason, automatic: true })),
+          asWholeWorkspace(ctx.tx, () => merges.merge(ctx, survivorId, mergedId, { reason, automatic: true })),
       }),
       ...(merging && {
         auditRestoredOnArrival: (ctx, personId) =>
@@ -114,6 +123,7 @@ export function createCandidates(
       ? archiveUseCases({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           reads: merging.liveProcess,
           // The reason is the note; never a name (AGENTS.md 1.2).
           audit: (ctx, action, personId, reason) =>
@@ -127,19 +137,26 @@ export function createCandidates(
     detectDuplicates: merges?.detectDuplicates ?? notWired,
     previewMerge: merges?.previewMerge ?? notWired,
     // A merge and its undo move a person's records on every job (AIV-P1-410): under a narrowed job scope they would
-    // silently leave the other jobs' rows behind.
+    // silently leave the other jobs' rows behind. A recruiter in a group is left narrowed: a merge that reaches a job
+    // they cannot see is refused (AIV-P2-219), which needs that job to stay unseen.
     // SAFETY: mutation check: mergePeople without inWholeWorkspace -> job-scope.test.ts "a merge and its undo" failed
     mergePeople: merges
-      ? (ctx, survivorId, mergedId, reason) =>
-          inWholeWorkspace(ctx.tx, () => merges.mergePeople(ctx, survivorId, mergedId, reason))
+      ? (ctx, survivorId, mergedId, reason) => {
+          const merge = () => merges.mergePeople(ctx, survivorId, mergedId, reason);
+          return ctx.reach ? merge() : inWholeWorkspace(ctx.tx, merge);
+        }
       : notWired,
     unmergePeople: merges
-      ? (ctx, mergeId, reason) => inWholeWorkspace(ctx.tx, () => merges.unmergePeople(ctx, mergeId, reason))
+      ? (ctx, mergeId, reason) => {
+          const unmerge = () => merges.unmergePeople(ctx, mergeId, reason);
+          return ctx.reach ? unmerge() : inWholeWorkspace(ctx.tx, unmerge);
+        }
       : notWired,
     correctName: merging
       ? correctNameUseCase({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           audit: (ctx, personId, reason) =>
             merging.audit.record(
               { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -151,6 +168,7 @@ export function createCandidates(
       ? correctEmailUseCase({
           storeFor: candidateStore,
           authorize,
+          ...reach,
           audit: (ctx, personId) =>
             merging.audit.record(
               { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },

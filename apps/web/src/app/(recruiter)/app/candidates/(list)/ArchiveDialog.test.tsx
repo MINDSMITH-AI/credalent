@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ArchiveTarget } from '@/features/people/domain/archive.ts';
@@ -29,15 +29,10 @@ const services = () => ({
   restorePeople: vi.fn(async (input: { personIds: string[] }) => ({ restored: input.personIds })),
 });
 
-function Harness({
-  s,
-  people,
-  onDone,
-}: {
-  s: ReturnType<typeof services>;
-  people: ArchiveTarget[];
-  onDone: () => void;
-}) {
+/** The server actions as the controller takes them: an action may also answer "Ask an admin to do this." */
+type Services = NonNullable<Parameters<typeof useArchiveController>[1]>;
+
+function Harness({ s, people, onDone }: { s: Services; people: ArchiveTarget[]; onDone: () => void }) {
   const view = useArchiveController(onDone, s);
   return (
     <>
@@ -49,7 +44,7 @@ function Harness({
   );
 }
 
-const open = async (s: ReturnType<typeof services>, onDone = vi.fn()) => {
+const open = async (s: Services, onDone = vi.fn()) => {
   render(
     <IntlProvider {...intl}>
       <Harness s={s} people={[FATIMA, HALA, SARA]} onDone={onDone} />
@@ -68,6 +63,28 @@ describe('ArchiveDialog', () => {
       'Sara Al Qahtani is in a live process on Senior AI Engineer. Record the decision first.',
     );
     expect(dialog.textContent).toContain('They leave your lists. You can restore them at any time.');
+  });
+
+  // AIV-P2-219: a recruiter in a group, and someone also on a job she does not see.
+  it('says "Ask an admin to do this." when the check or the confirm is an admin\'s, names no job and changes nothing', async () => {
+    const refusedCheck = { ...services(), previewArchive: vi.fn(async () => ({ askAdmin: true as const })) };
+    render(
+      <IntlProvider {...intl}>
+        <Harness s={refusedCheck} people={[FATIMA]} onDone={vi.fn()} />
+      </IntlProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'open' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Ask an admin to do this.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    cleanup();
+
+    const onDone = vi.fn();
+    const refusedConfirm = { ...services(), archivePeople: vi.fn(async () => ({ askAdmin: true as const })) };
+    const dialog = await open(refusedConfirm, onDone);
+    await userEvent.type(within(dialog).getByRole('textbox'), 'Moved abroad');
+    await userEvent.click(screen.getByRole('button', { name: 'Archive' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Ask an admin to do this.');
+    expect(onDone).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: removed the empty-reason guard in useArchiveController.onConfirm -> this test failed

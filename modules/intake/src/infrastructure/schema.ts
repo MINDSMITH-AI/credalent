@@ -1,6 +1,6 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import {
   boolean,
   check,
@@ -8,6 +8,7 @@ import {
   index,
   integer,
   jsonb,
+  pgPolicy,
   pgSchema,
   primaryKey,
   text,
@@ -15,6 +16,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { REMOVAL_REASONS, SOURCES, STAGES } from '../domain/application.ts';
 import { ARRIVAL_STATUSES, CHANNELS, REVIEW_REASONS } from '../domain/channel.ts';
@@ -25,6 +27,10 @@ import { SHEET_STATUSES, type SheetMapping, type SheetRow, type SheetUnreadable 
 export const intake = pgSchema('intake');
 
 // person_id and job_id are opaque ids of other modules' records: no foreign keys across modules (AGENTS.md 3.3).
+/** The job named by its schema: the jobs module's table is never imported here (ADR-002), and it carries its own policies. */
+const applicationInScope = (workspaceId: AnyPgColumn, jobId: AnyPgColumn): SQL =>
+  sql`(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = ${workspaceId} and j.id = ${jobId}))`;
+
 export const application = intake
   .table(
     'application',
@@ -65,7 +71,17 @@ export const application = intake
           and (${t.removalNote} is null or ${t.stage} = 'removed')`,
       ),
       tenantPolicy('application_tenant_isolation', t.workspaceId),
-      jobScopePolicy('application_job_scope', t.jobId),
+      // A recruiter in a group (`app.person_scope = 'jobs'`, ADR-029 point 11) reaches an application only when they
+      // see its job: the job is read under its own job-scope policy. Unset, as for everyone else, a worker and the
+      // previous image, it narrows nothing (ADR-005 point 6). The repository filters by the same jobs.
+      pgPolicy('application_job_scope', {
+        as: 'restrictive',
+        for: 'all',
+        using: applicationInScope(t.workspaceId, t.jobId),
+        withCheck: applicationInScope(t.workspaceId, t.jobId),
+      }),
+      // A second, wider rule for job-scoped members (AIV-P1-410): hiring owners too, and only through the app role.
+      jobScopePolicy('application_granted_jobs', t.jobId),
     ],
   )
   .enableRLS();

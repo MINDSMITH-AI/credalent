@@ -5,10 +5,11 @@ import { log } from '@credalent/observability';
 import { forbidden, unstable_rethrow } from 'next/navigation';
 import { getFiles } from '@/server/files';
 import { inActiveWorkspace } from '@/server/workspace';
-import { fileIdSchema, uploadRequestSchema, type RequestUploadResult } from '../domain/files.ts';
+import { fileIdSchema, jobIdSchema, memberUploadSchema, type RequestUploadResult } from '../domain/files.ts';
 
 // The upload actions (AIV-P0-016). The files module authorises `file.upload` (admins and recruiters; anyone else gets
-// the 403 page). Nothing about the file but ids reaches a log (AGENTS.md 1.2).
+// the 403 page), and for a recruiter in a group on the job the upload names (ADR-029 point 11). Nothing about the file
+// but ids reaches a log (AGENTS.md 1.2).
 
 async function inWorkspace<T>(work: Parameters<typeof inActiveWorkspace<T>>[0]): Promise<T> {
   const result = await inActiveWorkspace(work);
@@ -18,11 +19,12 @@ async function inWorkspace<T>(work: Parameters<typeof inActiveWorkspace<T>>[0]):
 
 /** Checks the limits, records the file and returns the SAS URL the browser PUTs it to. */
 export async function requestUpload(input: unknown): Promise<RequestUploadResult> {
-  const parsed = uploadRequestSchema.safeParse(input);
+  const parsed = memberUploadSchema.safeParse(input);
   const files = getFiles()?.files;
   if (!parsed.success || !files) return { ok: false, error: 'failed' };
   try {
-    const { fileId, uploadUrl } = await inWorkspace((ctx) => files.requestUpload(ctx, parsed.data));
+    const { jobId, ...request } = parsed.data;
+    const { fileId, uploadUrl } = await inWorkspace((ctx) => files.requestUpload(ctx, request, jobId));
     return { ok: true, fileId, uploadUrl };
   } catch (error) {
     unstable_rethrow(error);
@@ -40,20 +42,22 @@ export async function requestUpload(input: unknown): Promise<RequestUploadResult
  * The browser finished its PUT. With malware scanning on, Defender's result settles the file, so this only reads its
  * status. Off (dev only), the server re-checks the blob and settles it here.
  */
-export async function completeUpload(fileId: string): Promise<FileStatus | null> {
+export async function completeUpload(fileId: string, jobId?: string): Promise<FileStatus | null> {
   const id = fileIdSchema.safeParse(fileId);
+  const job = jobIdSchema.safeParse(jobId);
   const configured = getFiles();
-  if (!id.success || !configured) return null;
+  if (!id.success || !job.success || !configured) return null;
   const { files, malwareScanning } = configured;
   return inWorkspace((ctx) =>
-    malwareScanning ? files.getStatus(ctx, id.data) : files.markCleanWithoutScan(ctx, id.data),
+    malwareScanning ? files.getStatus(ctx, id.data, job.data) : files.markCleanWithoutScan(ctx, id.data, job.data),
   );
 }
 
 /** The caller's own upload's status, while the scan runs. */
-export async function uploadStatus(fileId: string): Promise<FileStatus | null> {
+export async function uploadStatus(fileId: string, jobId?: string): Promise<FileStatus | null> {
   const id = fileIdSchema.safeParse(fileId);
+  const job = jobIdSchema.safeParse(jobId);
   const files = getFiles()?.files;
-  if (!id.success || !files) return null;
-  return inWorkspace((ctx) => files.getStatus(ctx, id.data));
+  if (!id.success || !job.success || !files) return null;
+  return inWorkspace((ctx) => files.getStatus(ctx, id.data, job.data));
 }

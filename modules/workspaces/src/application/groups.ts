@@ -216,7 +216,7 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
         setBy: ctx.userId,
       });
       ctx.reach.jobIds.push(job.jobId);
-      await store.setJobScope(ctx.reach);
+      await store.setJobScope(ctx.reach, true);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'job_access.choice_set',
         subject: { type: 'member', id: ctx.userId },

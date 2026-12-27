@@ -84,6 +84,33 @@ const names = (data: Awaited<ReturnType<typeof loadInbox>>) =>
 const person = (personId: string) => ({ ...fatima, applicationId: `a-${personId}`, personId });
 
 describe('loadInbox', () => {
+  // AIV-P2-219, "Same email, new CV": archived by another group on 1 Nov, added by her on 14 Nov.
+  // SAFETY: mutation check: skipped dropEarlierArchives -> this test failed (the row said "Was archived on 1 Nov")
+  it('a recruiter in a group is not told of an archive from before the first application she sees', async () => {
+    const grouped = ctx as { reach?: object };
+    grouped.reach = { jobIds: ['j-qa'], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    const archivedOn = new Date('2026-11-01T08:00:00.000Z');
+    fake.list.mockResolvedValue([{ ...fatima, wasArchivedAt: archivedOn }]);
+    fake.firstPasses.mockResolvedValue(passed);
+    const everyone = ofPeople.getMockImplementation();
+    const seenSince = (day: string) =>
+      ofPeople.mockResolvedValue([{ personId: 'p-fatima', stage: 'new', receivedAt: new Date(day) } as never]);
+    seenSince('2026-11-14T08:00:00.000Z');
+    try {
+      expect((await loadInbox())?.rows[0]?.wasArchivedAt).toBeUndefined();
+      // Archived while she had her: the note is hers to read.
+      seenSince('2026-10-20T08:00:00.000Z');
+      expect((await loadInbox())?.rows[0]?.wasArchivedAt).toEqual(archivedOn);
+    } finally {
+      delete grouped.reach;
+      if (everyone) ofPeople.mockImplementation(everyone);
+    }
+    // Anyone not in a group reads it as before.
+    expect((await loadInbox())?.rows[0]?.wasArchivedAt).toEqual(archivedOn);
+  });
+
   it('reads every open job of the active workspace, never a closed one', async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
     fake.jobs.mockResolvedValue([

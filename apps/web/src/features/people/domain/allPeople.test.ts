@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES } from '@credalent/intake';
-import { pageCount, toAllPeopleRows } from './allPeople.ts';
+import { archiveNoteSince, pageCount, toAllPeopleRows } from './allPeople.ts';
 
 // AIV-P2-139: where a person is, in words, for every stage, a closed job and no job. Synthetic cast.
 const at = (day: number) => new Date(`2026-11-${String(day).padStart(2, '0')}T08:00:00.000Z`);
@@ -17,6 +17,31 @@ const app = (jobId: string, stage: (typeof STAGES)[number], day = 10) => ({
 });
 
 describe('toAllPeopleRows', () => {
+  // AIV-P2-219, "Same email, new CV": Tarek Mansour was first known to another group on 3 Oct and archived on 1 Nov;
+  // she added him on 27 Dec, which restored him.
+  // SAFETY: mutation check: read `createdAt` and `wasArchivedAt` as they are for her too -> this test failed (3 Oct,
+  // and the archive note)
+  it('a recruiter in a group reads the first arrival of the applications she sees, and no archive from before it', () => {
+    const [known, archivedOn, added] = [
+      new Date('2026-10-03T08:00:00.000Z'),
+      new Date('2026-11-01T08:00:00.000Z'),
+      new Date('2026-12-27T08:00:00.000Z'),
+    ];
+    const tarek = { id: 'p-1', name: 'Tarek Mansour', createdAt: known, wasArchivedAt: archivedOn };
+    const hers = [
+      { personId: 'p-1', jobId: 'j-ai', stage: 'new' as const, receivedAt: new Date('2026-12-28T08:00:00.000Z') },
+      { personId: 'p-1', jobId: 'j-old', stage: 'new' as const, receivedAt: added },
+    ];
+    const [row] = toAllPeopleRows([tarek], hers, jobs, true);
+    expect(row).toMatchObject({ firstArrived: added, wasArchivedAt: null });
+    // An archive that began while she had him stays hers to read.
+    const later = new Date('2026-12-29T08:00:00.000Z');
+    expect(toAllPeopleRows([{ ...tarek, wasArchivedAt: later }], hers, jobs, true)[0]?.wasArchivedAt).toEqual(later);
+    expect(archiveNoteSince(archivedOn, undefined)).toBeNull();
+    // Anyone not in a group reads the record as it is.
+    expect(toAllPeopleRows([tarek], hers, jobs)[0]).toMatchObject({ firstArrived: known, wasArchivedAt: archivedOn });
+  });
+
   it.each(STAGES)('a live job in stage %s reads as that stage; the pool is the pool', (stage) => {
     const [row] = toAllPeopleRows([one], [app('j-ai', stage)], jobs);
     expect(row?.places).toEqual([

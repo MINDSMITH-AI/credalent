@@ -264,14 +264,14 @@ describe('Scenario: the policy covers every job-bearing table', () => {
     const policies = await admin.execute<{ name: string; shape: string }>(sql`
       select schemaname || '.' || tablename as name,
         permissive || ' ' || cmd || ' ' || array_to_string(roles, ',') || ' ' || (qual = with_check)::text as shape
-      from pg_policies where policyname = tablename || '_job_scope' and qual like '%app.job_scope%'
+      from pg_policies where policyname in (tablename || '_job_scope', tablename || '_granted_jobs') and qual like '%app.job_scope%'
         and qual like '%''all''%'`);
     const covered = new Map([...policies].map((p) => [p.name, p.shape]));
     for (const name of [...TABLES, ...Object.keys(CHILDREN)])
       expect.soft(covered.get(name), name).toBe('RESTRICTIVE ALL aivera_app true');
   });
 
-  // SAFETY: mutation check: DROP POLICY application_job_scope ON intake.application and pack_member_job_scope ON
+  // SAFETY: mutation check: DROP POLICY application_granted_jobs ON intake.application and pack_member_job_scope ON
   // decisions.pack_member -> this test failed for both, and "Huda, through her own request context" failed
   it.each([...TABLES, ...Object.keys(CHILDREN)])(
     '%s: scoped reads only the granted job, all and unset read both, another job is refused',

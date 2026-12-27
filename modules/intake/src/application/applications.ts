@@ -2,6 +2,7 @@ import type { Tx } from '@credalent/db';
 import { UNNAMED_APPLICANT, type FindOrCreatePersonInput, type Identifier } from '@credalent/candidates';
 import {
   ForbiddenError,
+  JOBS_IN_REACH,
   missingJobRecord,
   type Action,
   type JobResource,
@@ -126,9 +127,14 @@ export type IntakeStore = {
     jobIds: readonly string[],
   ): Promise<(Omit<NewApplication, 'displayName' | 'held'> & { jobId: string; held: boolean })[]>;
   /** The people with an application saved for later (`saved`), or who applied themselves (`applied`). */
-  listPersonIds(workspaceId: string, which: PeopleFilter): Promise<string[]>;
+  /** `jobIds` narrows to applications on these jobs: a recruiter in a group's (ADR-029 point 11). */
+  listPersonIds(workspaceId: string, which: PeopleFilter, jobIds?: readonly string[]): Promise<string[]>;
   /** Every application of the listed people, in any job and stage, newest first. */
-  listAnyJobForPeople(workspaceId: string, personIds: string[]): Promise<PersonApplication[]>;
+  listAnyJobForPeople(
+    workspaceId: string,
+    personIds: string[],
+    jobIds?: readonly string[],
+  ): Promise<PersonApplication[]>;
   /** How many applications each job has, from every source; a job with none is absent. */
   countForJobs(workspaceId: string, jobIds: readonly string[]): Promise<Map<string, number>>;
   /** How many of the job's applications arrived by each source (an application with two sources counts under both). */
@@ -261,8 +267,14 @@ export type Ports = {
   ): Promise<void>;
   interviews?: InterviewPorts;
   removal?: RemovalPorts;
-  /** The candidates contract's `findOrCreatePerson`. */
-  findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<{ personId: string }>;
+  /** The candidates contract's `findOrCreatePerson`, for an arrival on `job`. */
+  findOrCreatePerson(
+    ctx: WorkspaceContext,
+    input: FindOrCreatePersonInput,
+    job: JobResource,
+  ): Promise<{ personId: string }>;
+  /** The workspaces contract's `jobsInReach`: the jobs a recruiter in a group sees; null for anyone else. */
+  jobsInReach?(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /**
    * The candidates composition's `displayNamesInWorkspace`: unauthorised, so only `listApplicationsForJob`, `listNewApplications` and the
    * sheet import's duplicate check (its emails, AIV-P1-172) call it, after they authorised the job or the member's own
@@ -276,7 +288,11 @@ export type Ports = {
     { id: string; displayName: string; emails: string[]; archivedAt?: Date | null; wasArchivedAt?: Date | null }[]
   >;
   /** The candidates contract's `findPerson`: who an identifier already belongs to, writing nothing. */
-  findPerson(ctx: WorkspaceContext, identifier: Identifier): Promise<{ id: string; displayName: string } | null>;
+  findPerson(
+    ctx: WorkspaceContext,
+    identifier: Identifier,
+    job: JobResource,
+  ): Promise<{ id: string; displayName: string } | null>;
   /** The job's title and client, or null when the context cannot see it (the jobs contract's `getJob`). */
   jobSummary(ctx: WorkspaceContext, jobId: string): Promise<{ title: string; clientId: string | null } | null>;
   /** The workspace's client names by id, archived ones included (the workspaces contract's `listClients`). */
@@ -445,6 +461,20 @@ export type NewApplication = {
   arrivals: { source: Source; receivedAt: Date; cvHash: string | null }[];
 };
 
+/**
+ * `candidate.create` on the job an arrival is for: the role first, then the job, which a recruiter in a group must
+ * work on (ADR-029 point 11). `job_not_found` for a job the caller cannot see.
+ */
+export const addingTo =
+  ({ authorize, jobResource }: Pick<Ports, 'authorize' | 'jobResource'>) =>
+  async (ctx: WorkspaceContext, jobId: string): Promise<JobResource> => {
+    if (!ctx.reach) await authorize(ctx, 'candidate.create');
+    const job = await jobResource(ctx, jobId);
+    if (!job) throw new IntakeError('job_not_found');
+    if (ctx.reach) await authorize(ctx, 'candidate.create', job);
+    return job;
+  };
+
 /** Whether choosing for interview would act on the application: still on the job, and not chosen or decided already. */
 const choosable = (a: Application) => a.stage !== 'removed' && a.stage !== 'withdrawn' && !chosenOrDecided(a.stage);
 
@@ -462,6 +492,7 @@ export function applicationUseCases({
   existing,
   findOrCreatePerson,
   findPerson,
+  jobsInReach,
   jobSummary,
   clientNames,
   displayNames,
@@ -604,17 +635,22 @@ export function applicationUseCases({
     );
   }
 
+  const adding = addingTo({ authorize, jobResource });
+
+  /** The repository's own filter for a recruiter in a group, next to row-level security; undefined for anyone else. */
+  const reachJobIds = async (ctx: WorkspaceContext) =>
+    ctx.reach ? ((await jobsInReach?.(ctx)) ?? []).map((job) => job.jobId) : undefined;
+
   async function receive(
     ctx: WorkspaceContext,
     input: ReceiveApplicationInput,
     batchId: string | null,
   ): Promise<ReceiveApplicationResult> {
     // shortcut: every arrival of a batch re-runs this authorize and a getJob read (200 CVs = 200 job reads in one transaction); hoist both into receiveBatch when a batch gets slow.
-    await authorize(ctx, 'candidate.create');
     // Checked before the person is found or created, so a refused application writes nothing.
-    if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+    const job = await adding(ctx, input.jobId);
     await jobOpen(ctx, input.jobId);
-    const { personId } = await findOrCreatePerson(ctx, input.person);
+    const { personId } = await findOrCreatePerson(ctx, input.person, job);
     // Normalised as candidates normalises it, so two arrivals of one CV compare equal.
     const cvHash =
       input.person.identifiers
@@ -687,8 +723,7 @@ export function applicationUseCases({
   async function sortExisting(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
     if (!existing) throw new Error('Adding existing people is not wired in this app');
     // SAFETY: mutation check: removed this authorize -> applications.test.ts "refuses a job-scoped role" failed
-    await authorize(ctx, 'candidate.create');
-    if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
+    await adding(ctx, jobId);
     await jobOpen(ctx, jobId);
     const eligible = new Map((await existing.eligiblePeople(ctx, jobId)).map((p) => [p.candidateId, p]));
     const addable: { candidateId: string; displayName: string }[] = [];
@@ -879,20 +914,23 @@ export function applicationUseCases({
     ): Promise<ReceiveApplicationResult> {
       // Checked first, at runtime too: the type is no control for a caller from the browser (AGENTS.md 3.7).
       if ((input.applicantConsented as unknown) !== true) throw new IntakeError('consent_required');
-      await authorize(ctx, 'candidate.create');
-      if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      const job = await adding(ctx, input.jobId);
       await jobOpen(ctx, input.jobId);
       // The same form sent twice: the only thing "already applied" is ever raised on besides a verified person's own earlier
       // application, so it cannot be used to ask whether an email or CV is known (AIV-P3-008).
       if (await storeFor(ctx.tx).findSourceByApplyKey(ctx.workspaceId, input.applyKey))
         throw new IntakeError('already_applied');
       const { applicant } = input;
-      const { personId } = await findOrCreatePerson(ctx, {
-        displayName: applicant.displayName,
-        identifiers: [{ type: 'email', value: applicant.email }],
-        location: applicant.location ?? null,
-        synthetic: applicant.synthetic,
-      });
+      const { personId } = await findOrCreatePerson(
+        ctx,
+        {
+          displayName: applicant.displayName,
+          identifiers: [{ type: 'email', value: applicant.email }],
+          location: applicant.location ?? null,
+          synthetic: applicant.synthetic,
+        },
+        job,
+      );
       return file(
         ctx,
         {
@@ -918,8 +956,7 @@ export function applicationUseCases({
       const version = wordingVersion(input.wordingKey);
       if (!version) throw new IntakeError('invalid_wording');
       if (input.arrivals.length > MAX_BATCH_ARRIVALS) throw new IntakeError('batch_too_large');
-      await authorize(ctx, 'candidate.create');
-      if (!(await jobResource(ctx, input.jobId))) throw new IntakeError('job_not_found');
+      await adding(ctx, input.jobId);
       await jobOpen(ctx, input.jobId);
       const batch: ImportBatch = {
         id: input.batchId ?? newId(),
@@ -941,21 +978,23 @@ export function applicationUseCases({
       return { batchId: batch.id, applications };
     },
 
-    async attachedFiles(ctx: WorkspaceContext, fileIds: string[]): Promise<Set<string>> {
-      await authorize(ctx, 'candidate.create');
+    async attachedFiles(ctx: WorkspaceContext, fileIds: string[], jobId?: string): Promise<Set<string>> {
+      // A recruiter in a group names the job the files were uploaded for (ADR-029 point 11); sources carry no person
+      // scope, so a file on another group's application still counts as attached.
+      if (ctx.reach && jobId) await adding(ctx, jobId);
+      else await authorize(ctx, 'candidate.create');
       return new Set(await storeFor(ctx.tx).filesOnSources(ctx.workspaceId, fileIds));
     },
 
     async checkBatch(ctx: WorkspaceContext, input: CheckBatchInput): Promise<CvCheck[]> {
       const { jobId, cvHashes } = checkBatchInputSchema.parse(input);
-      await authorize(ctx, 'candidate.create');
-      const job = await jobResource(ctx, jobId);
-      if (!job) throw new IntakeError('job_not_found');
+      const job = await adding(ctx, jobId);
       // shortcut: one findPerson (an authorize and a query) per distinct CV and one getJob per related job: a 200-CV
       // check is about 200 small queries; batch the lookup through candidates' findPeople if a check of a full save is
       // slow on Azure dev.
       const people = new Map<string, { id: string; displayName: string } | null>();
-      for (const hash of new Set(cvHashes)) people.set(hash, await findPerson(ctx, { type: 'cv_hash', value: hash }));
+      for (const hash of new Set(cvHashes))
+        people.set(hash, await findPerson(ctx, { type: 'cv_hash', value: hash }, job));
       const checks = await placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
       // Every hash is a key of `people`, so of `checks`.
       return cvHashes.map((hash) => checks.get(hash) as CvCheck);
@@ -966,12 +1005,11 @@ export function applicationUseCases({
      * the add would reach. Not in the contract: sheet imports call it through their port.
      */
     async checkEmails(ctx: WorkspaceContext, jobId: string, emails: string[]): Promise<Map<string, CvCheck>> {
-      await authorize(ctx, 'candidate.create');
-      const job = await jobResource(ctx, jobId);
-      if (!job) throw new IntakeError('job_not_found');
+      const job = await adding(ctx, jobId);
       // shortcut: one findPerson per distinct email, as checkBatch does per CV (see its shortcut).
       const people = new Map<string, { id: string; displayName: string } | null>();
-      for (const email of new Set(emails)) people.set(email, await findPerson(ctx, { type: 'email', value: email }));
+      for (const email of new Set(emails))
+        people.set(email, await findPerson(ctx, { type: 'email', value: email }, job));
       return placesFor(ctx, { jobId, clientId: job.clientId ?? null }, people);
     },
 
@@ -990,15 +1028,19 @@ export function applicationUseCases({
     ): Promise<Map<string, ApplicationListItem[]>> => applicationsOf(ctx, await visibleJobs(ctx, jobIds)),
 
     async listPersonIds(ctx: WorkspaceContext, which: PeopleFilter): Promise<string[]> {
-      // As listApplicationsOfPeople: no job named, so job-scoped roles are refused.
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).listPersonIds(ctx.workspaceId, which);
+      // As listApplicationsOfPeople: no job named, so hiring owners and interviewers are refused; a recruiter in a
+      // group reads the people on their jobs (ADR-029 point 11).
+      await authorize(ctx, 'candidate.view', JOBS_IN_REACH);
+      return storeFor(ctx.tx).listPersonIds(ctx.workspaceId, which, await reachJobIds(ctx));
     },
 
     async listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]> {
-      // No job named: hiring owners and interviewers, who are job-scoped, are refused (AGENTS.md 1.3).
-      await authorize(ctx, 'candidate.view');
-      return personIds.length ? storeFor(ctx.tx).listAnyJobForPeople(ctx.workspaceId, personIds) : [];
+      // No job named: hiring owners and interviewers, who are job-scoped, are refused (AGENTS.md 1.3). A recruiter in a
+      // group reads the applications on their jobs only: the person's other jobs are not listed, counted or named.
+      await authorize(ctx, 'candidate.view', JOBS_IN_REACH);
+      return personIds.length
+        ? storeFor(ctx.tx).listAnyJobForPeople(ctx.workspaceId, personIds, await reachJobIds(ctx))
+        : [];
     },
 
     async listNewApplications(ctx: WorkspaceContext, jobId: string): Promise<NewApplication[]> {

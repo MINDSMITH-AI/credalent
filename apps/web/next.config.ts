@@ -50,17 +50,7 @@ const config: NextConfig = {
 type Header = { key: string; value: string };
 
 // Every powerful browser feature the app does not use.
-const DENIED = [
-  'camera',
-  'microphone',
-  'geolocation',
-  'payment',
-  'usb',
-  'serial',
-  'bluetooth',
-  'display-capture',
-  'clipboard-read',
-];
+const DENIED = ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'bluetooth', 'display-capture'];
 
 /**
  * The security headers that are the same on every request (AIV-P1-092, AIV-P1-400); the Content Security Policy has a

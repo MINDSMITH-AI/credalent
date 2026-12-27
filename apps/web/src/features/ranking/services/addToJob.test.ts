@@ -6,6 +6,7 @@ import { addToJob } from './addToJob.ts';
 // AIV-P2-156: what the "Add to job" action answers; the rules are proven in tests/integration/src/add-to-job.test.ts.
 const addExistingToJob = vi.fn();
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ addExistingToJob }) }));
+vi.mock('@/server/jobs', () => ({ getJobs: () => ({}) }));
 vi.mock('@/server/workspace', () => ({
   workspaceAction: (_action: string, handler: (ctx: object, input: unknown) => Promise<unknown>) => (input: unknown) =>
     handler({}, input),

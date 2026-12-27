@@ -163,12 +163,17 @@ export async function recipientsOf(reads: RecipientReads, tx: Tx, workspaceId: s
   const job = await reads.job(tx, workspaceId, notice.jobId);
   if (!job) return [];
   const { to } = notice;
+  const resource = { jobId: notice.jobId, clientId: job.clientId };
   if (to.type === 'recruiters' || to.type === 'recruiter') {
-    const all = await reads.recruiters(tx, workspaceId);
-    return to.type === 'recruiter' && all.includes(to.userId) ? [to.userId] : all;
+    // Only who sees the job: a recruiter in a group is told nothing of a job outside it (ADR-029 point 11).
+    // shortcut: one access read per admin and recruiter per event; read every reach at once when a workspace has
+    // dozens of recruiters.
+    const seeing: string[] = [];
+    for (const userId of await reads.recruiters(tx, workspaceId))
+      if (await reads.canSee(tx, workspaceId, userId, resource)) seeing.push(userId);
+    return to.type === 'recruiter' && seeing.includes(to.userId) ? [to.userId] : seeing;
   }
   const userId = to.type === 'member' ? to.userId : job.hiringOwnerUserId;
-  const resource = { jobId: notice.jobId, clientId: job.clientId };
   return userId && (await reads.canSee(tx, workspaceId, userId, resource)) ? [userId] : [];
 }
 

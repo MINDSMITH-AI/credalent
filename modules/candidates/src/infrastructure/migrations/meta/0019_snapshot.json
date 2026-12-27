@@ -662,8 +662,8 @@
           "using": "\"candidates\".\"note\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"candidates\".\"note\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
         },
-        "note_job_scope": {
-          "name": "note_job_scope",
+        "note_granted_jobs": {
+          "name": "note_granted_jobs",
           "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [

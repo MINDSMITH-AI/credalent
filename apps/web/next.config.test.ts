@@ -59,7 +59,7 @@ describe('Scenario: Every page is served with security headers (AIV-P1-092, AIV-
 
   it('denies every powerful feature the app does not use', () => {
     const policy = value(PHASE_PRODUCTION_BUILD, 'Permissions-Policy');
-    for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'clipboard-read'])
+    for (const feature of ['camera', 'microphone', 'geolocation', 'payment', 'usb'])
       expect(policy).toContain(`${feature}=()`);
   });
 

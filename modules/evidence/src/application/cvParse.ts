@@ -37,6 +37,7 @@ import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain
 import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
 import type { MappingFailureReason } from '../domain/mapping.ts';
 import type { Ports } from './evidence.ts';
+import { candidateAccess } from './reach.ts';
 import type { MappingStore } from './mapping.ts';
 import type { queueProfileExpansion } from './profileExpansion.ts';
 import type { RequestLinkReadInput } from './linkRead.ts';
@@ -119,7 +120,8 @@ export type CvParseStore = {
   /** Every CV source of the candidate, newest first, with its file id and parse status (AIV-P1-707). */
   listForCandidate(workspaceId: string, candidateId: string): Promise<(CandidateCv & { requestedAt: Date })[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
-  pendingReads(workspaceId: string, candidateIds: string[]): Promise<number>;
+  /** `exceptSourceIds`: reads left out of the count. */
+  pendingReads(workspaceId: string, candidateIds: string[], exceptSourceIds?: readonly string[]): Promise<number>;
   /** A finished read of the same file in this workspace, by `readKey`, or null. */
   keptRead(workspaceId: string, readKey: string): Promise<KeptRead | null>;
   /** Keeps the read on the parse's own row, so it is erased with the candidate. */
@@ -212,9 +214,12 @@ const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.ca
 
 export function cvParseUseCases(
   ports: CvPorts &
-    Pick<Ports, 'audit' | 'candidateJob' | 'publishMappingRequested'> & { mappingStoreFor(tx: Tx): MappingStore },
+    Pick<Ports, 'audit' | 'candidateJob' | 'peopleInReach' | 'publishMappingRequested' | 'storeFor'> & {
+      mappingStoreFor(tx: Tx): MappingStore;
+    },
 ) {
   const { cvStoreFor, authorize, audit, candidateJob, mappingStoreFor, publishMappingRequested, newId, now } = ports;
+  const access = candidateAccess(ports);
   /**
    * Every role with a grant on the job; a job-scoped member, and a recruiter in a group (ADR-029 point 11), is checked
    * on each candidate's own job.
@@ -325,7 +330,7 @@ export function cvParseUseCases(
     // arrival handler scopes its files itself (AIV-P1-079), and a screen that calls this must pass only the candidate's
     // own CV file ids.
     async requestCvParse(ctx: WorkspaceContext, input: RequestCvParseInput): Promise<{ sourceId: string }> {
-      await authorize(ctx, 'candidate.create');
+      await access.onCandidate(ctx, 'candidate.create', input.candidateId);
       const { sourceId } = await queueCvParse(ports, ctx.tx, ctx.workspaceId, input);
       return { sourceId };
     },
@@ -337,9 +342,15 @@ export function cvParseUseCases(
      * Audited as the last statement.
      */
     async retryCvParse(ctx: WorkspaceContext, sourceId: string, jobId: string): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      await access.open(ctx, 'candidate.create');
       const store = cvStoreFor(ctx.tx);
       const found = await store.find(ctx.workspaceId, sourceId);
+      if (ctx.reach) {
+        // SAFETY: a recruiter in a group retries only for a candidate on the job, which they work on (ADR-029 point
+        // 11); a CV of anyone else, or no such CV, is refused alike.
+        const mine = found && (await candidateJob(ctx, found.parse.candidateId, jobId));
+        await authorize(ctx, 'candidate.create', mine ?? undefined);
+      }
       if (!found) throw new EvidenceError('cv_not_found');
       const job = await candidateJob(ctx, found.parse.candidateId, jobId);
       if (!job) throw new EvidenceError('not_found');
@@ -433,14 +444,23 @@ export function cvParseUseCases(
       candidatesOf: ReadonlyMap<string, readonly string[]>,
     ): Promise<Map<string, CvStatusView[]>> {
       // SAFETY: no job named on purpose: a job-scoped role is refused, so no job's scope needs checking (AGENTS.md 1.3).
-      await authorize(ctx, 'candidate.view');
-      return statusesOf(ctx, candidatesOf);
+      // A recruiter in a group reads only the candidates they see on each job (ADR-029 point 11).
+      const seen = await access.narrowed(ctx, 'candidate.view');
+      if (!seen) return statusesOf(ctx, candidatesOf);
+      return statusesOf(
+        ctx,
+        new Map([...candidatesOf].map(([jobId, ids]) => [jobId, ids.filter((id) => seen(id, jobId))])),
+      );
     },
 
     /** How many of the job's candidates' evidence reads are still pending (AIV-P1-246), with `listCvStatuses`' access. */
     async countPendingReads(ctx: WorkspaceContext, jobId: string, candidateIds: string[]): Promise<number> {
       await authorizeCandidates(ctx, jobId, candidateIds);
-      return cvStoreFor(ctx.tx).pendingReads(ctx.workspaceId, candidateIds);
+      // A recruiter in a group does not count the reads another job's evidence request started (ADR-029 point 11).
+      // A read with no request (a CV's link, a repository, a document) carries no job: it is the person's, and counts
+      // for each of their jobs, for everyone.
+      const hidden = ctx.reach ? [...(await access.otherJobSources(ctx, candidateIds))] : [];
+      return cvStoreFor(ctx.tx).pendingReads(ctx.workspaceId, candidateIds, hidden);
     },
 
     /**
@@ -448,7 +468,7 @@ export function cvParseUseCases(
      * the members who may open the file; a pending parse past the give-up limit reads as failed, as on the ranking.
      */
     async listCandidateCvs(ctx: WorkspaceContext, candidateId: string): Promise<CandidateCv[]> {
-      await authorize(ctx, 'file.download');
+      await access.onCandidate(ctx, 'file.download', candidateId);
       const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
       return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map(({ requestedAt, ...cv }) =>
         cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
@@ -456,10 +476,10 @@ export function cvParseUseCases(
     },
 
     async getCvParse(ctx: WorkspaceContext, sourceId: string): Promise<CvParseView | null> {
-      await authorize(ctx, 'candidate.view');
+      await access.open(ctx, 'candidate.view');
       const store = cvStoreFor(ctx.tx);
       const found = await store.find(ctx.workspaceId, sourceId);
-      if (!found) return null;
+      if (!found || !(await access.sees(ctx, 'candidate.view', found.parse.candidateId))) return null;
       const notes = await store.notes(ctx.workspaceId, sourceId);
       return {
         status: found.parse.status,

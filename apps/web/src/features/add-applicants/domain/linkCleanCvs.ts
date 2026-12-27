@@ -18,12 +18,13 @@ export type LinkPorts = {
 };
 
 /** Each file's hash, re-read from the files module, or null when any one is not a clean CV. */
-async function readCleanCvs(files: LinkPorts['files'], ctx: WorkspaceContext, fileIds: string[]) {
+async function readCleanCvs(files: LinkPorts['files'], ctx: WorkspaceContext, fileIds: string[], jobId: string) {
   const hashes = new Map<string, string>();
   // Each read locks its row: in sorted order, as `discardUploads` locks them, so the two cannot deadlock.
   for (const fileId of fileIds.toSorted()) {
     // SAFETY: the browser's word that a file is clean is never trusted; the files module's own record decides.
-    const clean = await files.findCleanUpload(ctx, fileId);
+    // The job, which a recruiter in a group's own upload is read with (ADR-029 point 11).
+    const clean = await files.findCleanUpload(ctx, fileId, jobId);
     if (clean?.purpose !== 'cv') return null;
     hashes.set(fileId, clean.sha256);
   }
@@ -40,7 +41,7 @@ export async function checkCleanCvs(
   ctx: WorkspaceContext,
   input: CheckCvsInput,
 ): Promise<CheckCvsResult> {
-  const cvs = await readCleanCvs(files, ctx, input.fileIds);
+  const cvs = await readCleanCvs(files, ctx, input.fileIds, input.jobId);
   if (!cvs) return { ok: false, error: 'notAccepted' };
   const checks = await intake.checkBatch(ctx, { jobId: input.jobId, cvHashes: cvs.map((cv) => cv.sha256) });
   return {
@@ -66,7 +67,7 @@ export async function linkCleanCvs(
   input: Omit<AddApplicantsInput, 'source'> & { source: Source },
   person: { displayName: string; synthetic: boolean },
 ): Promise<AddApplicantsResult> {
-  const cvs = await readCleanCvs(files, ctx, input.fileIds);
+  const cvs = await readCleanCvs(files, ctx, input.fileIds, input.jobId);
   if (!cvs) return { ok: false, error: 'notAccepted' };
   // One save is one batch, whatever its size (AIV-P1-104).
   const { applications } = await intake.receiveBatch(ctx, {

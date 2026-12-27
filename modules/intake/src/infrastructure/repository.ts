@@ -1,4 +1,5 @@
 import { anyOf } from '@credalent/db/any-of';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import {
@@ -297,7 +298,7 @@ export function intakeStore(tx: Tx): IntakeStore {
         .returning({ id: application.id });
       return moved.length === 1;
     },
-    async listPersonIds(workspaceId, which) {
+    async listPersonIds(workspaceId, which, jobIds) {
       const rows = await tx
         .selectDistinct({ personId: application.personId })
         .from(application)
@@ -313,11 +314,12 @@ export function intakeStore(tx: Tx): IntakeStore {
           and(
             eq(application.workspaceId, workspaceId),
             which === 'saved' ? eq(application.stage, 'in_pool') : eq(applicationSource.applicantConsented, true),
+            jobIds && anyOf(application.jobId, jobIds),
           ),
         );
       return rows.map((r) => r.personId);
     },
-    listAnyJobForPeople(workspaceId, personIds) {
+    listAnyJobForPeople(workspaceId, personIds, jobIds) {
       return tx
         .select({
           personId: application.personId,
@@ -326,7 +328,13 @@ export function intakeStore(tx: Tx): IntakeStore {
           receivedAt: application.receivedAt,
         })
         .from(application)
-        .where(and(eq(application.workspaceId, workspaceId), anyOf(application.personId, personIds)))
+        .where(
+          and(
+            eq(application.workspaceId, workspaceId),
+            anyOf(application.personId, personIds),
+            jobIds && anyOf(application.jobId, jobIds),
+          ),
+        )
         .orderBy(desc(application.receivedAt), desc(application.id));
     },
     listForJobs(workspaceId, jobIds) {
@@ -572,6 +580,44 @@ export const applicationPeople = (tx: Tx, workspaceId: string, jobId: string) =>
     .select({ applicationId: application.id, personId: application.personId })
     .from(application)
     .where(and(eq(application.workspaceId, workspaceId), eq(application.jobId, jobId)));
+
+/** The ids of the files on the arrivals of the applications to these jobs (ADR-029 point 11); not authorised itself. */
+export const filesOnJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]): Promise<string[]> => {
+  if (jobIds.length === 0) return [];
+  const rows = await tx
+    .select({ fileIds: applicationSource.fileIds })
+    .from(applicationSource)
+    .innerJoin(
+      application,
+      and(
+        eq(application.workspaceId, applicationSource.workspaceId),
+        eq(application.id, applicationSource.applicationId),
+      ),
+    )
+    .where(and(eq(applicationSource.workspaceId, workspaceId), anyOf(application.jobId, jobIds)));
+  return [...new Set(rows.flatMap((r) => r.fileIds))];
+};
+
+/**
+ * Every application of each person who is on one of `jobIds`, as (person, job) pairs: the caller's own jobs and any
+ * other. For `createPeopleInReach`, which runs it as the workspace.
+ */
+export const applicationsOfPeopleOn = (tx: Tx, workspaceId: string, jobIds: readonly string[]) =>
+  tx
+    .select({ personId: application.personId, jobId: application.jobId, receivedAt: application.receivedAt })
+    .from(application)
+    .where(
+      and(
+        eq(application.workspaceId, workspaceId),
+        inArray(
+          application.personId,
+          tx
+            .select({ personId: application.personId })
+            .from(application)
+            .where(and(eq(application.workspaceId, workspaceId), anyOf(application.jobId, jobIds))),
+        ),
+      ),
+    );
 
 /** `candidatesForJob` for several jobs in one read, by job id; a job with none is absent (AIV-P1-574). */
 export const candidatesForJobs = async (tx: Tx, workspaceId: string, jobIds: readonly string[]) => {
@@ -821,16 +867,22 @@ export function uploadLinkStore(tx: Tx): UploadLinkStore {
       await tx.insert(uploadLink).values(link);
     },
     async findOpen(workspaceId, match) {
-      const [row] = await tx.select({ jobId: uploadLink.jobId }).from(uploadLink).where(openLink(workspaceId, match));
+      // Over every job (AIV-P1-410): the use case checks the member still works on the link's job, and refuses.
+      const [row] = await inWholeWorkspace(tx, () =>
+        tx.select({ jobId: uploadLink.jobId }).from(uploadLink).where(openLink(workspaceId, match)),
+      );
       return row?.jobId ?? null;
     },
     async use(workspaceId, match) {
       // One statement: of two concurrent confirms, the second waits on the row lock, then finds it used.
-      const [row] = await tx
-        .update(uploadLink)
-        .set({ usedAt: match.at })
-        .where(openLink(workspaceId, match))
-        .returning({ jobId: uploadLink.jobId });
+      // SAFETY: mutation check: used without inWholeWorkspace -> group-people.test.ts "upload link" failed
+      const [row] = await inWholeWorkspace(tx, () =>
+        tx
+          .update(uploadLink)
+          .set({ usedAt: match.at })
+          .where(openLink(workspaceId, match))
+          .returning({ jobId: uploadLink.jobId }),
+      );
       return row?.jobId ?? null;
     },
   };

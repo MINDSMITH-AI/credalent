@@ -60,7 +60,7 @@ export function DuplicateActions({
   const card = {
     cancelLabel: t('cancel'),
     closeLabel: t('close'),
-    errorMessage: t('failed'),
+    errorMessage: t(view.askAdmin ? 'askAdmin' : 'failed'),
     onCancel: () => {},
   };
 
@@ -93,6 +93,12 @@ export function DuplicateActions({
       )}
       {possible.map((p) => {
         const basis = t('flagBasis', { basis: flagBasisKey(p.reasons) });
+        if ('askAdmin' in p)
+          return (
+            <span key={p.personId} className="text-meta text-text-2">
+              {t('possible', { name: p.name, basis })} {t('askAdmin')}
+            </span>
+          );
         const different = differences(p);
         return (
           <span key={p.personId} className="flex flex-wrap items-center gap-2 text-meta text-text-2">

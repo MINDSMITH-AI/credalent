@@ -1,10 +1,10 @@
 // Builds the intake module for an app (ADR-002: only apps import this).
 import type { AuditContract } from '@credalent/audit';
-import type { CandidatesContract } from '@credalent/candidates';
+import type { CandidatesContract, PeopleInReach, ReachedPerson } from '@credalent/candidates';
 import type { Handler } from '@credalent/db/consumer';
 import { enqueue, type EventDefinition } from '@credalent/db/outbox';
 import type { Db, Tx } from '@credalent/db';
-import { withWorkspace } from '@credalent/db/with-workspace';
+import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import type { Action, JobResource, WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
@@ -49,6 +49,8 @@ import {
   jobsForCandidate,
   practicalFactsStore,
   applicationsInPlay,
+  applicationsOfPeopleOn,
+  filesOnJobs,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
   sheetStore,
@@ -91,8 +93,8 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
  * calls (AIV-P1-114): the interviews contract's `createInterview` and `holdForBooking`, as functions so the modules need no package edge; without them `chooseForInterview` throws.
  */
 export function createIntake(
-  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
+  workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings' | 'jobsInReach'>,
+  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'getPerson'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -180,8 +182,9 @@ export function createIntake(
     ...(interviews && { interviews }),
     ...(removal && { removal }),
     ...(existing && { existing }),
-    findOrCreatePerson: (ctx, input) => candidates.findOrCreatePerson(ctx, input),
-    findPerson: (ctx, identifier) => candidates.findPerson(ctx, identifier),
+    findOrCreatePerson: (ctx, input, job) => candidates.findOrCreatePerson(ctx, input, job),
+    findPerson: (ctx, identifier, job) => candidates.findPerson(ctx, identifier, job),
+    jobsInReach: (ctx) => workspaces.jobsInReach(ctx),
     jobSummary: async (ctx, jobId) => {
       const job = await jobs.getJob(ctx, jobId);
       return job && { title: job.title, clientId: job.clientId };
@@ -235,7 +238,9 @@ export function createIntake(
       return invitee(scope, personId);
     },
     authorize,
+    jobResource,
     job: async (ctx, jobId) => await jobs.getJob(ctx, jobId),
+    reachedPerson: (ctx, personId) => candidates.getPerson(ctx, personId),
     audit: (ctx, action, invitation) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -612,3 +617,39 @@ export const createSheetImportHandler = (config: {
     handle: (tx, payload, envelope) => advanceSheetImport(ports, tx, envelope.workspaceId, payload.sheetImportId),
   };
 };
+
+/**
+ * The ids of the files that arrived with an application to any of `jobIds` (a CV before evidence holds it, an attachment
+ * that is not a CV), as the system reads them: the files module's reach for a recruiter in a group (ADR-029 point 11),
+ * wired by the app with the jobs that recruiter sees (`workspaces.jobsInReach`). Not authorised itself.
+ */
+export { filesOnJobs as readFilesOnJobsAsSystem };
+
+/**
+ * The people a recruiter in a group reaches, for the candidates module (ADR-029 point 11): everyone with an
+ * application on a job they see, each with those jobs and whether they are also on a job the recruiter does not see.
+ * That last fact is read as the workspace and never names the other job. Null for anyone a group does not narrow.
+ * shortcut: read on every call, and whole; cache it for the request or page it past a few thousand people on a
+ * recruiter's jobs.
+ */
+export const createPeopleInReach =
+  (workspaces: Pick<WorkspacesContract, 'jobsInReach'>): PeopleInReach =>
+  async (ctx) => {
+    const jobs = await workspaces.jobsInReach(ctx);
+    if (!jobs) return null;
+    const mine = new Map(jobs.map((job) => [job.jobId, job]));
+    const rows = await asWholeWorkspace(ctx.tx, () =>
+      applicationsOfPeopleOn(ctx.tx, ctx.workspaceId, [...mine.keys()]),
+    );
+    const found = new Map<string, ReachedPerson>();
+    for (const { personId, jobId, receivedAt } of rows) {
+      const person = found.get(personId) ?? { jobs: [], elsewhere: false, since: new Date(8.64e15) };
+      const job = mine.get(jobId);
+      if (job) {
+        person.jobs.push(job);
+        if (receivedAt < person.since) person.since = receivedAt;
+      } else person.elsewhere = true;
+      found.set(personId, person);
+    }
+    return found;
+  };

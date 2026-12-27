@@ -54,11 +54,14 @@ export const getIntake = (): IntakeContract =>
     // CV intake channels (AIV-P2-167): arrivals are stored and discarded through the files module.
     {
       fileState: readFileStateAsSystem,
-      storeFile: (ctx, file) => storage().storeUpload(ctx, { ...file, purpose: 'cv' }),
+      storeFile: (ctx, file, jobId) => storage().storeUpload(ctx, { ...file, purpose: 'cv' }, jobId),
       // As the actor who stored it: the files module deletes only the uploader's own unattached files.
-      discardFile: async (ctx, fileId) => {
-        await storage().discardUploads({ ...ctx, userId: CHANNEL_ACTOR }, [fileId], async (ids) =>
-          getIntake().attachedFiles(ctx, ids),
+      discardFile: async (ctx, fileId, jobId) => {
+        await storage().discardUploads(
+          { ...ctx, userId: CHANNEL_ACTOR },
+          [fileId],
+          async (ids) => getIntake().attachedFiles(ctx, ids, jobId),
+          jobId,
         );
       },
     },

@@ -4,6 +4,7 @@ import { readJobEvidenceAsSystem } from '@credalent/evidence/composition';
 import { log } from '@credalent/observability';
 import { z } from 'zod';
 import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
+import { getEvidence } from '@/server/evidence';
 import { getFiles } from '@/server/files';
 import { getJobs } from '@/server/jobs';
 import { getMatchRuns } from '@/server/matching';
@@ -28,16 +29,21 @@ export async function loadMatches(jobId: string): Promise<MatchData | 'noGuide' 
     const job = jobs.get(jobId.toLowerCase());
     const people = new Map(view.people.map((p) => [p.candidateId, p]));
     // Authorised by `getMatch` above; only the people it listed are read.
-    const items = new Map(
-      (
-        await readJobEvidenceAsSystem(
-          ctx.tx,
-          ctx.workspaceId,
-          view.results.map((r) => r.candidateId),
-          jobId,
-        )
-      ).map((i) => [i.id, i]),
+    const read = await readJobEvidenceAsSystem(
+      ctx.tx,
+      ctx.workspaceId,
+      view.results.map((r) => r.candidateId),
+      jobId,
     );
+    // A recruiter in a group is shown no source that entered through a job they do not see (ADR-029 point 11).
+    const shown =
+      ctx.reach &&
+      new Set(
+        (await getEvidence().describeSources(ctx, [...new Set(read.map((i) => i.sourceId))])).map(
+          (source) => source.id,
+        ),
+      );
+    const items = new Map(read.filter((i) => !shown || shown.has(i.sourceId)).map((i) => [i.id, i]));
     const files = getFiles() !== null;
     const now = new Date();
     return {

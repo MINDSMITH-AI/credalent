@@ -2072,6 +2072,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "failed": "That did not go through.",
+      "askAdmin": "Ask an admin to do this.",
       "checkFailed": "We could not check who can be archived. Try again.",
       "done": {
         "archive": "{count, plural, =0 {Nobody was archived.} one {# person archived.} other {# people archived.}}",
@@ -8598,6 +8599,7 @@
       "keyClaim": "Rests on a claim",
       "keyUnknown": "Unknown",
       "hires": "Interviews per hire",
+      "hiresGroup": "Interviews per hire, your group’s jobs",
       "hiresNone": "No hire has completed yet.",
       "hiresError": "We could not load interviews per hire. Try again.",
       "hiresErrorLead": "Not loaded.",
@@ -9445,6 +9447,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "failed": "That did not go through.",
+      "askAdmin": "Ask an admin to do this.",
       "done": {
         "merged": "Merged. Both records are now one candidate.",
         "undone": "Merge undone. Both people are separate again."
@@ -12205,6 +12208,7 @@
   },
   "value": {
     "loading": "Loading the value dashboard…",
+    "groupJobs": "Your group’s jobs",
     "headline": "{open, plural, one {# open job} other {# open jobs}}, {drafts, plural, one {# draft} other {# drafts}}, {hires, plural, =0 {no completed hires yet} one {# completed hire} other {# completed hires}}. As of {date, date, fullDate}.",
     "seeJobs": "See all jobs",
     "addJob": "Add a job",

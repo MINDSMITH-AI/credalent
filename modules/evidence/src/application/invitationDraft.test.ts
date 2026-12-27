@@ -35,6 +35,7 @@ const run = async (
   invitationDraftUseCases({
     storeFor: () => ({ list: async () => items }) as never,
     authorize: async () => undefined,
+    jobsInReach: async () => null,
     ...(ask && { draftWorks: async () => ask }),
   }).draftInvitation(step, target);
 

@@ -1,5 +1,5 @@
 import type { Tx } from '@credalent/db';
-import type { Action, WorkspaceContext } from '@credalent/workspaces';
+import { JOBS_IN_REACH, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { AUTO_MERGE_NOTES, exactReason } from '../domain/duplicates.ts';
 import {
   CandidateError,
@@ -12,6 +12,7 @@ import {
   type Person,
 } from '../domain/person.ts';
 import type { MergeStore } from './merge.ts';
+import { personAccess, type PeopleInReach } from './reach.ts';
 
 /** A person who may be considered for a job, with the ids of every record merged into them (AIV-P2-155). */
 export type ConsiderablePerson = { id: string; displayName: string; archived: boolean; mergedIds: string[] };
@@ -79,7 +80,14 @@ export type Ports = {
   /** Writes `PersonCreated.v1` to the outbox in `tx`, so it commits only with the person (AIV-P0-014). */
   publishPersonCreated(tx: Tx, person: Person): Promise<void>;
   /** The workspaces contract's `authorize`: role, and for job-scoped roles a job grant (ADR-005 point 6). */
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The people a recruiter in a group reaches (ADR-029 point 11); see `personAccess`. */
+  peopleInReach?: PeopleInReach;
+  /**
+   * Runs `work` as the workspace itself, with a group's person scope lifted (`asWholeWorkspace`): matching an arrival
+   * to its person must see everyone. Left out where no member's scope is ever set (unit tests): `work` just runs.
+   */
+  asWorkspace?<T>(ctx: WorkspaceContext, work: () => Promise<T>): Promise<T>;
   /** Whether the context's workspace is flagged synthetic (the workspaces contract's `getWorkspace`). */
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   newId(): string;
@@ -116,6 +124,8 @@ export type PeoplePage = {
   limit: number;
   archived?: boolean;
   ids?: readonly string[];
+  /** Set by the use case: the page follows the order of `ids`, not the people's own (a recruiter in a group). */
+  inOrder?: boolean;
 };
 /**
  * A person as the all-people list shows them: no contact details. Archived: when, by which member and why (the reason is
@@ -143,7 +153,17 @@ export function peopleUseCases({
   now,
   autoMerge,
   auditRestoredOnArrival,
+  peopleInReach,
+  asWorkspace = (_ctx, work) => work(),
 }: Ports) {
+  const { reached, onPeople } = personAccess({ authorize, ...(peopleInReach && { peopleInReach }) });
+  /** The ids asked that the caller reaches, authorised to view; every id for anyone a group does not narrow. */
+  async function viewable(ctx: WorkspaceContext, personIds: readonly string[]): Promise<readonly string[]> {
+    const mine = await reached(ctx);
+    const ids = mine ? personIds.filter((id) => mine.has(id.toLowerCase())) : personIds;
+    await onPeople(ctx, 'candidate.view', ids);
+    return ids;
+  }
   /**
    * The earliest person the arrival exactly duplicates (domain/duplicates.ts), or the earliest match when it exactly
    * duplicates none, gets the identifiers no one holds (one another person holds is never attached); every later exact
@@ -179,8 +199,8 @@ export function peopleUseCases({
     return { personId: target.person.id, created: false };
   }
 
-  async function contactEmailsOf(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, string[]>> {
-    await authorize(ctx, 'candidate.view');
+  async function contactEmailsOf(ctx: WorkspaceContext, asked: readonly string[]): Promise<Map<string, string[]>> {
+    const personIds = await viewable(ctx, asked);
     const store = storeFor(ctx.tx);
     // Lower case, as the rows carry them; each answer is keyed by the id as asked.
     const ids = new Set(personIds.map((id) => id.toLowerCase()));
@@ -208,61 +228,73 @@ export function peopleUseCases({
     return emails;
   }
 
+  /** `findOrCreatePerson` once authorised, with the name trimmed and the identifiers normalised. */
+  async function findOrCreate(
+    ctx: WorkspaceContext,
+    input: FindOrCreatePersonInput,
+    identifiers: Identifier[],
+  ): Promise<FindOrCreatePersonResult> {
+    const { displayName } = input;
+    const store = storeFor(ctx.tx);
+
+    const found = await useMatches(ctx, displayName, identifiers, await store.findPeople(ctx.workspaceId, identifiers));
+    if (found) return found;
+
+    const person: Person = {
+      id: newId(),
+      workspaceId: ctx.workspaceId,
+      displayName,
+      emails: identifiers.filter((i) => i.type === 'email').map((i) => i.value),
+      phones: identifiers.filter((i) => i.type === 'phone').map((i) => i.value),
+      location: input.location?.trim() || null,
+      synthetic: input.synthetic,
+      mergedIntoId: null,
+      createdAt: now(),
+    };
+    if (await store.insertPerson(person, identifiers)) {
+      await publishPersonCreated(ctx.tx, person);
+      return { personId: person.id, created: true };
+    }
+
+    // Another request created this person between the lookup and the insert; theirs is committed, so visible now.
+    const raced = await useMatches(ctx, displayName, identifiers, await store.findPeople(ctx.workspaceId, identifiers));
+    if (!raced) throw new Error('person identifier taken but no person holds it');
+    return raced;
+  }
+
   return {
-    async findOrCreatePerson(ctx: WorkspaceContext, input: FindOrCreatePersonInput): Promise<FindOrCreatePersonResult> {
-      await authorize(ctx, 'candidate.create');
+    /**
+     * `job` is the job the arrival is for: a recruiter in a group adds people only to a job they work on (ADR-029 point
+     * 11). The match runs as the workspace, so a person known only to another group is found and used, never doubled.
+     */
+    async findOrCreatePerson(
+      ctx: WorkspaceContext,
+      input: FindOrCreatePersonInput,
+      job?: JobResource,
+    ): Promise<FindOrCreatePersonResult> {
+      await authorize(ctx, 'candidate.create', job);
       const identifiers = normaliseIdentifiers(input.identifiers);
       const displayName = input.displayName.trim();
       if (!displayName) throw new CandidateError('display_name');
-      const store = storeFor(ctx.tx);
-
-      const found = await useMatches(
-        ctx,
-        displayName,
-        identifiers,
-        await store.findPeople(ctx.workspaceId, identifiers),
-      );
-      if (found) return found;
-
-      const person: Person = {
-        id: newId(),
-        workspaceId: ctx.workspaceId,
-        displayName,
-        emails: identifiers.filter((i) => i.type === 'email').map((i) => i.value),
-        phones: identifiers.filter((i) => i.type === 'phone').map((i) => i.value),
-        location: input.location?.trim() || null,
-        synthetic: input.synthetic,
-        mergedIntoId: null,
-        createdAt: now(),
-      };
-      if (await store.insertPerson(person, identifiers)) {
-        await publishPersonCreated(ctx.tx, person);
-        return { personId: person.id, created: true };
-      }
-
-      // Another request created this person between the lookup and the insert; theirs is committed, so visible now.
-      const raced = await useMatches(
-        ctx,
-        displayName,
-        identifiers,
-        await store.findPeople(ctx.workspaceId, identifiers),
-      );
-      if (!raced) throw new Error('person identifier taken but no person holds it');
-      return raced;
+      return asWorkspace(ctx, () => findOrCreate(ctx, { ...input, displayName }, identifiers));
     },
 
-    /** The person holding the identifier, followed through merges, or null; writes nothing (AIV-P1-102's check). */
-    async findPerson(ctx: WorkspaceContext, identifier: Identifier): Promise<Person | null> {
-      await authorize(ctx, 'candidate.create');
+    /**
+     * The person holding the identifier, followed through merges, or null; writes nothing (AIV-P1-102's check). For a
+     * recruiter in a group only a person they reach: one known only to another group reads as nobody.
+     */
+    async findPerson(ctx: WorkspaceContext, identifier: Identifier, job?: JobResource): Promise<Person | null> {
+      await authorize(ctx, 'candidate.create', job);
       const [match] = await storeFor(ctx.tx).findPeople(ctx.workspaceId, normaliseIdentifiers([identifier]));
-      return match?.person ?? null;
+      const mine = await reached(ctx);
+      return match && (!mine || mine.has(match.person.id)) ? match.person : null;
     },
 
     // shortcut: a hiring owner or interviewer is refused (no job named); they reach a person through their
     // application's job once applications land (AIV-P1-017).
     async getPerson(ctx: WorkspaceContext, personId: string): Promise<Person | null> {
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).getPerson(ctx.workspaceId, personId);
+      const [id] = await viewable(ctx, [personId]);
+      return id ? storeFor(ctx.tx).getPerson(ctx.workspaceId, id) : null;
     },
 
     /**
@@ -272,8 +304,8 @@ export function peopleUseCases({
     contactEmails: async (ctx: WorkspaceContext, personId: string): Promise<string[]> =>
       (await contactEmailsOf(ctx, [personId])).get(personId) ?? [],
 
-    async getPeople(ctx: WorkspaceContext, personIds: readonly string[]): Promise<Map<string, Person>> {
-      await authorize(ctx, 'candidate.view');
+    async getPeople(ctx: WorkspaceContext, asked: readonly string[]): Promise<Map<string, Person>> {
+      const personIds = await viewable(ctx, asked);
       return new Map((await storeFor(ctx.tx).getPeople(ctx.workspaceId, personIds)).map((p) => [p.id, p]));
     },
 
@@ -288,26 +320,43 @@ export function peopleUseCases({
 
     /** AIV-P2-139: one page of the workspace's people, whatever their stage, for the all-people list. */
     async searchPeople(ctx: WorkspaceContext, page: PeoplePage) {
-      await authorize(ctx, 'candidate.view');
+      // A recruiter in a group pages through the people on their jobs only (ADR-029 point 11): the ids narrow the read,
+      // and row-level security narrows it again.
+      // shortcut: every such person's id goes into the query; page them in SQL past a few thousand.
+      const mine = await reached(ctx);
+      await authorize(ctx, 'candidate.view', mine ? JOBS_IN_REACH : undefined);
+      // Newest first by the first application they see, as the row's date says, never by when the workspace first held
+      // the person: the order would tell them the person was known.
+      const since = (id: string) => mine?.get(id.toLowerCase())?.since.getTime() ?? 0;
+      const ids = mine
+        ? (page.ids?.filter((id) => mine.has(id.toLowerCase())) ?? [...mine.keys()]).toSorted(
+            (a, b) => since(b) - since(a) || b.localeCompare(a),
+          )
+        : page.ids;
       const limit = Math.min(Math.max(Math.trunc(page.limit), 1), PEOPLE_PAGE_MAX);
       return storeFor(ctx.tx).searchPeople(ctx.workspaceId, {
         query: page.query.trim(),
         offset: Math.max(Math.trunc(page.offset), 0),
         limit,
         archived: page.archived === true,
-        ...(page.ids && { ids: page.ids }),
+        ...(ids && { ids }),
+        ...(mine && { inOrder: true }),
       });
     },
 
     async listConsiderable(ctx: WorkspaceContext): Promise<ConsiderablePerson[]> {
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).listConsiderable(ctx.workspaceId);
+      const mine = await reached(ctx);
+      await authorize(ctx, 'candidate.view', mine ? JOBS_IN_REACH : undefined);
+      const people = await storeFor(ctx.tx).listConsiderable(ctx.workspaceId);
+      return mine ? people.filter((p) => mine.has(p.id)) : people;
     },
 
     // shortcut: no paging; the Candidates page pages through searchPeople. Add it here when something else lists all.
     async listPeople(ctx: WorkspaceContext): Promise<Person[]> {
-      await authorize(ctx, 'candidate.view');
-      return storeFor(ctx.tx).listPeople(ctx.workspaceId);
+      const mine = await reached(ctx);
+      await authorize(ctx, 'candidate.view', mine ? JOBS_IN_REACH : undefined);
+      const people = await storeFor(ctx.tx).listPeople(ctx.workspaceId);
+      return mine ? people.filter((p) => mine.has(p.id)) : people;
     },
   };
 }
@@ -321,11 +370,12 @@ export type CorrectNameInput = { name: string; reason: string };
 export function correctNameUseCase(ports: {
   storeFor: Ports['storeFor'];
   authorize: Ports['authorize'];
+  peopleInReach?: PeopleInReach;
   /** Appends `candidate.renamed` to the audit log in `ctx.tx`, as the member. */
   audit(ctx: WorkspaceContext, personId: string, reason: string): Promise<void>;
 }) {
   return async (ctx: WorkspaceContext, personId: string, input: CorrectNameInput): Promise<void> => {
-    await ports.authorize(ctx, 'candidate.rename');
+    await personAccess(ports).onPeople(ctx, 'candidate.rename', [personId]);
     const name = input.name.trim().replace(/\s+/g, ' ');
     const reason = input.reason.trim();
     if (!name) throw new CandidateError('display_name');
@@ -345,11 +395,14 @@ export function correctNameUseCase(ports: {
 export function correctEmailUseCase(ports: {
   storeFor: Ports['storeFor'];
   authorize: Ports['authorize'];
+  peopleInReach?: PeopleInReach;
   /** Appends `candidate.email_corrected` to the audit log in `ctx.tx`, as the member. */
   audit(ctx: WorkspaceContext, personId: string): Promise<void>;
 }) {
   return async (ctx: WorkspaceContext, personId: string, email: string): Promise<void> => {
-    await ports.authorize(ctx, 'candidate.rename');
+    await personAccess(ports).onPeople(ctx, 'candidate.rename', [personId]);
+    // shortcut: `email_taken` tells a recruiter in a group that someone in the workspace holds the address, also a
+    // person they cannot see; nothing more of that person. Refuse without saying why if that ever matters.
     const { value } = normaliseIdentifier({ type: 'email', value: email });
     const done = await ports.storeFor(ctx.tx).replaceEmail(ctx.workspaceId, personId, value);
     if (done === 'taken') throw new CandidateError('email_taken');

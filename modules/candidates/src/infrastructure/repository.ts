@@ -291,7 +291,7 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         .where(and(eq(person.workspaceId, workspaceId), isNull(person.mergedIntoId)))
         .orderBy(asc(person.createdAt), asc(person.id));
     },
-    async searchPeople(workspaceId, { query, offset, limit, archived, ids }) {
+    async searchPeople(workspaceId, { query, offset, limit, archived, ids, inOrder }) {
       // shortcut: unindexed ilike and a count per search; add a pg_trgm index when a workspace passes ~10,000 people.
       // A fragment of a name or of any email, wildcards in the text taken literally; blank matches everyone.
       const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
@@ -336,7 +336,11 @@ export function candidateStore(tx: Tx): CandidateStore & MergeStore {
         })
         .from(person)
         .where(matches)
-        .orderBy(desc(person.createdAt), desc(person.id))
+        .orderBy(
+          ...(ids && inOrder ? [sql`array_position(${uuidArray(ids)}, ${person.id}) nulls last`] : []),
+          desc(person.createdAt),
+          desc(person.id),
+        )
         .limit(limit)
         .offset(offset);
       return { total: counted?.total ?? 0, people };

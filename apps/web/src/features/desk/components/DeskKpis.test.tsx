@@ -30,6 +30,17 @@ describe('Scenario: Interviews per hire shows its basis, or not yet available', 
     expect(screen.queryByText('Before 18')).toBeNull();
   });
 
+  it("AIV-P2-220: a recruiter in a group reads the card as her group's jobs, with or without a figure", () => {
+    const before = { basis: 'baseline', value: 18 } as const;
+    show({ status: 'ready', before, now: none, target: none, groupJobsOnly: true });
+    expect(screen.getByText('Interviews per hire, your group’s jobs')).toBeTruthy();
+    expect(screen.getAllByText('Not yet available').length).toBeGreaterThan(0);
+    cleanup();
+    show({ status: 'ready', before, now: { basis: 'observed', value: 4 }, target: before, groupJobsOnly: true });
+    expect(screen.getByText('Interviews per hire, your group’s jobs')).toBeTruthy();
+    expect(screen.queryByText('Interviews per hire')).toBeNull();
+  });
+
   it('draws Before, Now and Target, each with its own basis, "about" for an illustrative baseline', () => {
     show({
       status: 'ready',

@@ -68,6 +68,9 @@ describe('sendClientDecisions', () => {
         template: 'client-responded',
         to: 'layla.haddad@example.com',
         causedBy: share.id,
+        // AIV-P2-220: named, so the worker checks again that the recruiter is still a member who sees the job.
+        memberId: 'u1',
+        jobId: share.jobId,
         sender: {
           name: 'CPO, Payments',
           shortName: 'CPO, Payments',

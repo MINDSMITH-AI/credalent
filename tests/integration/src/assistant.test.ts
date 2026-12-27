@@ -118,7 +118,6 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
     },
     evidence: {
       listEvidenceForCandidate: async () => [],
-      getEvidenceItem: async () => null,
       getOpenRequest: async () => null,
       createDraftRequest: async () => {
         throw new Error('not in this suite');
@@ -131,6 +130,8 @@ const assistantWith = (people?: AssistantDeps['candidates']['listPeople']): Assi
     audit: createAudit(app, () => clock),
     ai: createAiClient({ provider: fakeProvider(), budget: memoryTokenBudget(), service, sleep: async () => {} }),
     memberName: async (userId) => (userId === ZAID ? 'Zaid Recruiter' : null),
+    // Nobody here is in a group, so it is never read.
+    redactionNames: unused,
     now: () => clock,
   });
 let assistant: AssistantContract;

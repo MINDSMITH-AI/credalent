@@ -66,6 +66,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
+        storeFor: () => ({ jobBound: async () => [] }) as never,
         readStoreFor: () => ({ listReaderAppUnavailable: async () => [] }) as never,
         linkStoreFor: () => ({}) as never,
         profileStoreFor: () =>
@@ -91,6 +92,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
+        storeFor: () => ({ jobBound: async () => [] }) as never,
         readStoreFor: () => ({ listReaderAppUnavailable: async () => (calls.push('read'), []) }) as never,
         linkStoreFor: () => ({}) as never,
         profileStoreFor: () => ({}) as never,
@@ -113,6 +115,7 @@ describe('Feature: A GitHub profile listed on a CV stays visible when it cannot 
           if (refuse) throw new ForbiddenError();
         },
         candidateJob: async () => resource,
+        storeFor: () => ({ jobBound: async () => [] }) as never,
         readStoreFor: () =>
           ({
             listForCandidate: async () => (

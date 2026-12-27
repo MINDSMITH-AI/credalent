@@ -1,6 +1,6 @@
 {
-  "id": "627c18a0-b348-4976-8950-4b749bd671a9",
-  "prevId": "048778eb-01cc-4352-8aec-475a17fca02a",
+  "id": "dff5fcf2-f06c-4cd9-8bbd-d88de0d18fbc",
+  "prevId": "42b0cc9c-01c5-46a3-a841-61657df7e77e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -112,9 +112,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -122,20 +122,20 @@
       "uniqueConstraints": {
         "application_workspace_id_key": {
           "name": "application_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         },
         "application_person_job_key": {
           "name": "application_person_job_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "person_id",
             "job_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -148,6 +148,26 @@
           ],
           "using": "\"intake\".\"application\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"application\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "application_job_scope": {
+          "name": "application_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))",
+          "withCheck": "(nullif(current_setting('app.person_scope', true), '') is null or exists (select 1 from jobs.job j where j.workspace_id = \"intake\".\"application\".\"workspace_id\" and j.id = \"intake\".\"application\".\"job_id\"))"
+        },
+        "application_granted_jobs": {
+          "name": "application_granted_jobs",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"application\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"application\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -264,54 +284,54 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "application_source_batch_fk": {
           "name": "application_source_batch_fk",
           "tableFrom": "application_source",
+          "tableTo": "import_batches",
+          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "batch_id"
           ],
-          "tableTo": "import_batches",
-          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "application_source_application_fk": {
           "name": "application_source_application_fk",
           "tableFrom": "application_source",
+          "tableTo": "application",
+          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "application_id"
           ],
-          "tableTo": "application",
-          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "application_source_apply_key_key": {
           "name": "application_source_apply_key_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "apply_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -453,9 +473,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "channel_arrivals_accepted_idx": {
           "name": "channel_arrivals_accepted_idx",
@@ -480,9 +500,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "channel_arrivals_file_idx": {
           "name": "channel_arrivals_file_idx",
@@ -501,9 +521,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -511,12 +531,12 @@
       "uniqueConstraints": {
         "channel_arrivals_external_key": {
           "name": "channel_arrivals_external_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "channel",
             "external_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -529,6 +549,16 @@
           ],
           "using": "\"intake\".\"channel_arrivals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"channel_arrivals\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "channel_arrivals_job_scope": {
+          "name": "channel_arrivals_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"channel_arrivals\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"channel_arrivals\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -623,6 +653,16 @@
           ],
           "using": "\"intake\".\"channel_switches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"channel_switches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "channel_switches_job_scope": {
+          "name": "channel_switches_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"channel_switches\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"channel_switches\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -692,11 +732,11 @@
       "uniqueConstraints": {
         "import_batches_workspace_id_key": {
           "name": "import_batches_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -709,6 +749,16 @@
           ],
           "using": "\"intake\".\"import_batches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"import_batches\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "import_batches_job_scope": {
+          "name": "import_batches_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"import_batches\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"import_batches\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -864,10 +914,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"intake\".\"job_invitations\".\"answer\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -875,10 +925,10 @@
       "uniqueConstraints": {
         "job_invitations_token_hash_unique": {
           "name": "job_invitations_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -891,6 +941,16 @@
           ],
           "using": "\"intake\".\"job_invitations\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"job_invitations\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "job_invitations_job_scope": {
+          "name": "job_invitations_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"job_invitations\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"job_invitations\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -985,10 +1045,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"intake\".\"outbox\".\"sent_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -996,11 +1056,11 @@
       "uniqueConstraints": {
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "dedupe_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1140,18 +1200,18 @@
         "practical_facts_application_fk": {
           "name": "practical_facts_application_fk",
           "tableFrom": "practical_facts",
+          "tableTo": "application",
+          "schemaTo": "intake",
           "columnsFrom": [
             "workspace_id",
             "application_id"
           ],
-          "tableTo": "application",
-          "schemaTo": "intake",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1289,6 +1349,16 @@
           ],
           "using": "\"intake\".\"sheet_imports\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"sheet_imports\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "sheet_imports_job_scope": {
+          "name": "sheet_imports_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"sheet_imports\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"sheet_imports\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -1352,10 +1422,10 @@
       "uniqueConstraints": {
         "upload_links_token_hash_unique": {
           "name": "upload_links_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1368,6 +1438,16 @@
           ],
           "using": "\"intake\".\"upload_links\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
           "withCheck": "\"intake\".\"upload_links\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        },
+        "upload_links_job_scope": {
+          "name": "upload_links_job_scope",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"upload_links\".\"job_id\")",
+          "withCheck": "coalesce(nullif(current_setting('app.job_scope', true), ''), 'all') = 'all' or exists (select 1 from jobs.job j where j.id = \"intake\".\"upload_links\".\"job_id\")"
         }
       },
       "checkConstraints": {
@@ -1383,10 +1463,10 @@
   "schemas": {
     "intake": "intake"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

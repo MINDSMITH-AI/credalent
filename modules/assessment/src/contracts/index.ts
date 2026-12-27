@@ -369,12 +369,16 @@ export interface MatchingContract {
   /**
    * Everyone who can be added to the job from the workspace's candidates, with no cap, and everyone left out under the
    * one reason why (AIV-P2-155). No model call, nothing stored; low or thin evidence leaves nobody out. Admins and
-   * recruiters only: `ForbiddenError` for a job-scoped role and for a job the context cannot see.
+   * recruiters only: `ForbiddenError` for a job-scoped role and for a job the context cannot see. A recruiter in a
+   * group is offered the people they reach only, and nothing of a job they do not see (its stage, outcome or hire).
    */
   listEligible(ctx: WorkspaceContext, jobId: string): Promise<Eligibility>;
 }
 
-/** "Check every eligible candidate against a job" (AIV-P2-021), admins and recruiters. */
+/**
+ * "Check every eligible candidate against a job" (AIV-P2-021), admins and recruiters; a recruiter in a group on a job
+ * they work on (`ForbiddenError` for one they only look at or do not see).
+ */
 export type MatchRunContract = {
   /**
    * Queues everyone eligible and not already checked on the approved guide, at most 50 at a time, and audits the start.

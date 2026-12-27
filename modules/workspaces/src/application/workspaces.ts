@@ -169,9 +169,10 @@ export type WorkspaceStore = {
   deleteHandOver(workspaceId: string): Promise<void>;
   /**
    * Sets app.job_scope, app.job_ids, app.client_ids and app.job_hidden_ids for this transaction only (ADR-005 point
-   * 6): `granted` with the reach's jobs and clients, or `all` for null.
+   * 6): `granted` with the reach's jobs and clients, or `all` for null. `people` also sets `app.person_scope` to
+   * `jobs`, for a recruiter in a group: applications and people follow the jobs they see (ADR-029 point 11).
    */
-  setJobScope(reach: Pick<Reach, 'jobIds' | 'clientIds' | 'hiddenJobIds'> | null): Promise<void>;
+  setJobScope(reach: Pick<Reach, 'jobIds' | 'clientIds' | 'hiddenJobIds'> | null, people?: boolean): Promise<void>;
   /** Appends an audit entry in this transaction, by a user of this workspace. */
   audit(workspaceId: string, actorUserId: string, entry: NewEntry): Promise<void>;
   /** Appends an operator's action in this transaction: to the workspace's log as `operator`, and to the platform log. */
