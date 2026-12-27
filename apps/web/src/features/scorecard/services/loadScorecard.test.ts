@@ -367,12 +367,18 @@ describe('saveScorecardDraft', () => {
 
   it('saves the checked draft in the member’s workspace', async () => {
     inWorkspace();
-    expect(await saveScorecardDraft({ interviewId: ID, draft })).toBe(true);
-    expect(fake.save).toHaveBeenCalledWith(ctx, ID, draft);
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe(true);
+    expect(fake.save).toHaveBeenCalledWith(ctx, ID, draft, ID);
   });
 
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {
-    for (const input of [{ interviewId: ID, draft: { ...draft, overallScore: 4 } }, { interviewId: 'x', draft }, null])
+    for (const input of [
+      { interviewId: ID, draft: { ...draft, overallScore: 4 }, interviewerUserId: ID },
+      { interviewId: 'x', draft, interviewerUserId: ID },
+      // Whose scorecard the page showed is never left out (AIV-P2-213).
+      { interviewId: ID, draft },
+      null,
+    ])
       await expect(saveScorecardDraft(input)).rejects.toThrow('NOT_FOUND');
     expect(fake.workspace).not.toHaveBeenCalled();
   });
@@ -388,11 +394,11 @@ describe('saveScorecardDraft', () => {
       }
     });
     fake.save.mockRejectedValue(new ForbiddenError());
-    await expect(saveScorecardDraft({ interviewId: ID, draft })).rejects.toThrow('FORBIDDEN');
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
     fake.save.mockRejectedValue(new Error('connection lost'));
-    expect(await saveScorecardDraft({ interviewId: ID, draft })).toBe(false);
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe(false);
     fake.workspace.mockResolvedValue(null);
-    await expect(saveScorecardDraft({ interviewId: ID, draft })).rejects.toThrow('FORBIDDEN');
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
   });
 });
 

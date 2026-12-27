@@ -59,6 +59,7 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   jobId: '33333333-3333-4333-8333-333333333333',
   candidateId: '44444444-4444-4444-8444-444444444444',
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
+  interviewerUserId: '0190d4a2-0000-7000-9000-0000000000a1',
   candidate: 'Daniel Novak',
   job: 'Senior AI Engineer',
   round: 1,

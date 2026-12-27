@@ -151,10 +151,10 @@ export async function fillScorecard(
 ): Promise<{ panel: SummaryPanel; draft: ScorecardDraft | null } | { error: SummaryErrorKey }> {
   const parsed = fillInput.safeParse(input);
   if (!parsed.success) notFound();
-  const { interviewId, summaryId, competencyIds } = parsed.data;
+  const { interviewId, summaryId, competencyIds, interviewerUserId } = parsed.data;
   return run('fill scorecard from meeting summary', async (ctx) => {
     const draft = await getInterviews()
-      .fillScorecardFromSummary(ctx, summaryId, competencyIds)
+      .fillScorecardFromSummary(ctx, summaryId, competencyIds, interviewerUserId)
       .catch((error: unknown) => {
         // Already decided (a fill in another tab, or a decline): show the panel as stored and leave the form alone.
         // Thrown before anything is written, so the transaction is still good to read in.

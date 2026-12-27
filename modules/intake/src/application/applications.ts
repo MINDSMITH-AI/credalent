@@ -1128,7 +1128,8 @@ export function applicationUseCases({
       const changes: StageChange[] = [];
       const chosen: ChooseForInterviewResult['chosen'] = [];
       const skipped: string[] = [];
-      for (const application of applications) {
+      // In id order, so two choices of the same people hold their rows in one order and never wait on each other.
+      for (const application of applications.toSorted((a, b) => a.id.localeCompare(b.id))) {
         // A removed application is restored to the job first (AIV-P1-465); a withdrawn one is the candidate's to end
         // (AIV-P3-014).
         if (application.stage === 'removed' || application.stage === 'withdrawn') {
@@ -1166,6 +1167,13 @@ export function applicationUseCases({
           ...(connector && { connector }),
         });
       }
+      // Answered and audited in the order they were asked for.
+      const asked = [...new Set(input.applicationIds)];
+      const inOrder = (a: { applicationId: string }, b: { applicationId: string }) =>
+        asked.indexOf(a.applicationId) - asked.indexOf(b.applicationId);
+      chosen.sort(inOrder);
+      changes.sort(inOrder);
+      skipped.sort((a, b) => asked.indexOf(a) - asked.indexOf(b));
       await alongside?.(chosen);
       // The last statements before commit (AGENTS.md 3.6). Nothing here contacts the candidate (AGENTS.md 1.5).
       for (const change of changes) await auditStageChanged(ctx, change);

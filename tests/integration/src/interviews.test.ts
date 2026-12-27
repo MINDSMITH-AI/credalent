@@ -701,8 +701,8 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
   });
 
   it('Scenario: Rate and note: the interviewer saves a draft, saves it again and reads it back; the interview is unchanged', async () => {
-    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('First words')));
-    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft()));
+    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('First words'), LINA));
+    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft(), LINA));
     expect(await drafts()).toEqual([{ interview_id: round1, updated_by: LINA, note: NOTE }]);
     const read = await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, round1));
     expect(read).toMatchObject({ canEdit: true, draft: draft(), interview: { id: round1, status: 'in_progress' } });
@@ -722,15 +722,15 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
   });
 
   it('a workspace admin who is not the interviewer saves too', async () => {
-    await as(AYESHA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('Admin correction')));
+    await as(AYESHA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('Admin correction'), LINA));
     expect(await drafts()).toEqual([{ interview_id: round1, updated_by: AYESHA, note: 'Admin correction' }]);
   });
 
   it('Scenario Outline: a recruiter who is not the interviewer and not an admin is refused, and nothing is stored', async () => {
     const before = await drafts();
-    await expect(as(ZAID, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('Zaid')))).rejects.toThrow(
-      'Forbidden',
-    );
+    await expect(
+      as(ZAID, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft('Zaid'), LINA)),
+    ).rejects.toThrow('Forbidden');
     expect(await drafts()).toEqual(before);
     // They see the interview, read-only, and never the interviewer's draft.
     expect(await as(ZAID, w1, (ctx) => interviews.getScorecard(ctx, round1))).toMatchObject({
@@ -757,12 +757,17 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
     const before = await count('interviews.scorecard_drafts');
     await expect(
       as(HUDA, w1, (ctx) =>
-        interviews.saveScorecardDraft(ctx, interviewId, {
-          competencies: [
-            { competencyId: idOf('Retrieval and evaluation'), rating: 'not_shown', note: 'Huda', questions: [] },
-          ],
-          recommendation: null,
-        }),
+        interviews.saveScorecardDraft(
+          ctx,
+          interviewId,
+          {
+            competencies: [
+              { competencyId: idOf('Retrieval and evaluation'), rating: 'not_shown', note: 'Huda', questions: [] },
+            ],
+            recommendation: null,
+          },
+          HUDA,
+        ),
       ),
     ).rejects.toThrow('Forbidden');
     expect(await count('interviews.scorecard_drafts')).toBe(before);
@@ -782,7 +787,7 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
     // A field the schema does not name never reaches the table, and the database knows the three recommendations.
     await expect(
       as(LINA, w1, (ctx) =>
-        interviews.saveScorecardDraft(ctx, round1, { ...draft(), overallScore: 4 } as ScorecardDraft),
+        interviews.saveScorecardDraft(ctx, round1, { ...draft(), overallScore: 4 } as ScorecardDraft, LINA),
       ),
     ).rejects.toThrow();
     await expect(
@@ -813,10 +818,10 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
       })),
       recommendation: null,
     };
-    await as(AYESHA, w2, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, theirs));
+    await as(AYESHA, w2, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, theirs, AYESHA));
     expect(await as(AYESHA, w1, (ctx) => interviews.getScorecard(ctx, interviewId))).toBeNull();
     await expect(
-      as(AYESHA, w1, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, theirs)),
+      as(AYESHA, w1, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, theirs, LINA)),
     ).rejects.toMatchObject({ code: 'interview_not_found' });
     // SAFETY: mutation check: ALTER TABLE interviews.scorecard_drafts DISABLE ROW LEVEL SECURITY before this read -> this test failed (the W2 draft was read from W1)
     // The repository filter removed: a query with no WHERE clause, as the app role.
@@ -832,7 +837,9 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
     await withWorkspace(app, w1, (tx) =>
       tx.execute(sql`update interviews.interview set status = 'completed' where id = ${round1}`),
     );
-    await expect(as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft()))).rejects.toMatchObject({
+    await expect(
+      as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, round1, draft(), LINA)),
+    ).rejects.toMatchObject({
       code: 'scorecard_submitted',
     });
     expect(await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, round1))).toMatchObject({ canEdit: false });

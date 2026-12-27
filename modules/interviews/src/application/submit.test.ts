@@ -93,7 +93,9 @@ function setup(over: Partial<SubmitPorts> = {}, row = interview(), draft: Scorec
 describe('Scenario: Submitting applies the change', () => {
   it('completes the interview, stores the scorecard, records the note as evidence, then applies and audits last', async () => {
     const { submit, store, ports, calls } = setup();
-    expect(await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).toEqual({ updated: true });
+    expect(await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA })).toEqual({
+      updated: true,
+    });
     expect(calls).toEqual(['complete', 'store scorecard', 'InterviewCompleted.v1', 'evidence', 'apply and audit']);
     expect(store.moveStatus).toHaveBeenCalledWith('w1', id(60), 'in_progress', 'completed');
     expect(ports.authorize).toHaveBeenCalledWith(ctxAs('interviewer'), 'scorecard.submit', JOB);
@@ -161,7 +163,7 @@ describe('Scenario: Submitting applies the change', () => {
       recordSummaryEvidence: record,
       tasksFor: () => ({ forInterview: async () => [attempt], trails: async () => [turn] }),
     });
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     const excerpt = record.mock.calls[0]?.[1].items[0]?.excerpt;
     expect(excerpt).toBe(
       [
@@ -184,10 +186,12 @@ describe('Scenario: Submitting applies the change', () => {
   // SAFETY: mutation check: removed closeLinks from submitScorecard -> this test failed (the candidate's link stayed open)
   it("closes the candidate's interview page link once the scorecard is submitted (AIV-P1-199), and not on a refusal", async () => {
     const { submit, store } = setup();
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60)], NOW);
     const refused = setup({}, interview(), null);
-    await expect(refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toThrow();
+    await expect(
+      refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toThrow();
     expect(refused.store.closeLinks).not.toHaveBeenCalled();
   });
 
@@ -197,12 +201,14 @@ describe('Scenario: Submitting applies the change', () => {
     const cancelReminder = vi.fn(async () => void order.push('reminder'));
     const applyScoreChange = vi.fn(async () => (order.push('audit'), { id: id(71) }));
     const { submit } = setup({ cancelReminder, applyScoreChange });
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(cancelReminder).toHaveBeenCalledExactlyOnceWith(ctxAs('interviewer'), id(60));
     expect(order).toEqual(['reminder', 'audit']);
     cancelReminder.mockClear();
     const refused = setup({ cancelReminder }, interview(), null);
-    await expect(refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toThrow();
+    await expect(
+      refused.submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toThrow();
     expect(cancelReminder).not.toHaveBeenCalled();
   });
 
@@ -216,7 +222,7 @@ describe('Scenario: Submitting applies the change', () => {
       ],
     };
     const { submit, ports } = setup({ suggestedQuestions: async () => new Map() }, interview(), draft);
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(vi.mocked(ports.recordSummaryEvidence).mock.calls[0]?.[1].items).toEqual([
       { competencyId: RETRIEVAL, excerpt: 'Could not say how 71% was measured', strength: 'claim', level: 0 },
     ]);
@@ -233,7 +239,7 @@ describe('Scenario: Submitting applies the change', () => {
       ],
     };
     const { submit, ports, calls } = setup({ suggestedQuestions: async () => new Map() }, interview(), draft);
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(ports.recordSummaryEvidence).not.toHaveBeenCalled();
     expect(calls.at(-1)).toBe('apply and audit');
     expect(vi.mocked(ports.applyScoreChange).mock.calls[0]?.[1].writeUpItemIds).toEqual([]);
@@ -245,7 +251,7 @@ describe('Scenario: A competency not assessed in this round stays a gap', () => 
   // failed (Cost and reliability, rated Partly shown before its question was marked Not asked, reached the apply).
   it('has no evidence, no change and no reason: only the rated competency is applied', async () => {
     const { submit, ports } = setup();
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(vi.mocked(ports.applyScoreChange).mock.calls[0]?.[1].changes.map((c) => c.competencyId)).toEqual([
       RETRIEVAL,
     ]);
@@ -260,7 +266,9 @@ describe('Scenario: A competency not assessed in this round stays a gap', () => 
       competencies: [{ ...(DRAFT.competencies[1] as ScorecardDraft['competencies'][number]) }],
     };
     const { submit, ports, calls } = setup({}, interview({ competencyIds: [COST] }), draft);
-    expect(await submit(ctxAs('interviewer'), id(60), { previewId: null })).toEqual({ updated: false });
+    expect(await submit(ctxAs('interviewer'), id(60), { previewId: null, interviewerUserId: LINA })).toEqual({
+      updated: false,
+    });
     expect(calls).toEqual(['complete', 'store scorecard', 'InterviewCompleted.v1']);
     expect(ports.applyScoreChange).not.toHaveBeenCalled();
   });
@@ -281,7 +289,7 @@ describe('Scenario: A competency not assessed in this round stays a gap', () => 
       ],
     };
     const { submit, ports } = setup({}, interview(), draft);
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(vi.mocked(ports.applyScoreChange).mock.calls[0]?.[1].changes.map((c) => c.competencyId)).toEqual([
       RETRIEVAL,
       COST,
@@ -299,7 +307,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
       ],
     };
     const { submit, ports } = setup({ suggestedQuestions: async () => new Map() }, interview(), draft);
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(vi.mocked(ports.applyScoreChange).mock.calls[0]?.[1].changes).toEqual([
       { competencyId: RETRIEVAL, rating: 'clearly_shown' },
     ]);
@@ -316,7 +324,7 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
       ],
     };
     const { submit, ports } = setup({ suggestedQuestions: async () => new Map() }, interview(), draft);
-    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1' });
+    await submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA });
     expect(vi.mocked(ports.applyScoreChange).mock.calls[0]?.[1]).toMatchObject({
       changes: [{ competencyId: RETRIEVAL, rating: 'not_shown' }],
       reason: note,
@@ -348,7 +356,9 @@ describe('refusals write nothing', () => {
   ])('%s is "scorecard_incomplete"', async (_case, competencies) => {
     const draft = { ...DRAFT, competencies } as ScorecardDraft;
     const { submit, calls } = setup({ suggestedQuestions: async () => new Map() }, interview(), draft);
-    await expect(submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toMatchObject({
+    await expect(
+      submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toMatchObject({
       code: 'scorecard_incomplete',
     });
     expect(calls).toEqual([]);
@@ -364,20 +374,26 @@ describe('refusals write nothing', () => {
     ],
   ])('%s: "%s"', async (_case, row, code) => {
     const { submit, calls } = setup({}, row);
-    await expect(submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toMatchObject({ code });
+    await expect(
+      submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toMatchObject({ code });
     expect(calls).toEqual([]);
   });
 
   it('a double submit losing the race to complete the interview is "Already submitted"', async () => {
     const { submit, store, ports } = setup();
     vi.mocked(store.moveStatus).mockResolvedValue(false);
-    await expect(submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toThrow('Already submitted');
+    await expect(submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA })).rejects.toThrow(
+      'Already submitted',
+    );
     expect(ports.applyScoreChange).not.toHaveBeenCalled();
   });
 
   it('ratings with no preview are refused: the person applies only what they saw', async () => {
     const { submit, calls } = setup();
-    await expect(submit(ctxAs('interviewer'), id(60), { previewId: null })).rejects.toMatchObject({
+    await expect(
+      submit(ctxAs('interviewer'), id(60), { previewId: null, interviewerUserId: LINA }),
+    ).rejects.toMatchObject({
       code: 'preview_changed',
     });
     expect(calls).toEqual([]);
@@ -386,7 +402,9 @@ describe('refusals write nothing', () => {
   it('the assessment\'s refusal is "preview again"', async () => {
     const refused = Object.assign(new Error('stale'), { name: 'ScoreChangeError' });
     const { submit } = setup({ applyScoreChange: vi.fn(async () => Promise.reject(refused)) });
-    await expect(submit(ctxAs('interviewer'), id(60), { previewId: 'p1' })).rejects.toMatchObject({
+    await expect(
+      submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toMatchObject({
       code: 'preview_changed',
     });
   });
@@ -398,7 +416,9 @@ describe('refusals write nothing', () => {
     ['a recruiter who is not its interviewer', 'recruiter'],
   ] as const)('%s is refused', async (_who, role) => {
     const { submit, calls } = setup();
-    await expect(submit(ctxAs(role, NOOR), id(60), { previewId: 'p1' })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(
+      submit(ctxAs(role, NOOR), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect(calls).toEqual([]);
   });
 });

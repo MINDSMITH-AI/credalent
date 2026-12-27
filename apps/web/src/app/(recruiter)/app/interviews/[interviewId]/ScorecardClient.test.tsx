@@ -116,6 +116,7 @@ const data = (over: Partial<ScorecardData> = {}): ScorecardData => ({
   jobId: '33333333-3333-4333-8333-333333333333',
   candidateId: '44444444-4444-4444-8444-444444444444',
   interviewId: '0190d4a2-0000-7000-9000-000000000060',
+  interviewerUserId: '0190d4a2-0000-7000-9000-0000000000a1',
   candidate: 'Daniel Novak',
   job: 'Senior AI Engineer',
   round: 1,
@@ -511,7 +512,11 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(screen.queryByText(BLOCKED)).toBeNull();
-    expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
+    expect(fake.submit).toHaveBeenCalledWith({
+      interviewId: data().interviewId,
+      previewId: 'p-medium',
+      interviewerUserId: data().interviewerUserId,
+    });
     // Cost and reliability was never rated: it is saved with no rating, so nothing scores it down.
     const saved = fake.save.mock.calls.at(-1)?.[0] as { draft: ScorecardData['draft'] };
     expect(saved.draft.competencies.map((c) => c.rating)).toEqual(['clearly_shown', null]);
@@ -539,7 +544,11 @@ describe('Scenario: Rate only what was tested (AIV-P1-165 §12)', () => {
     await user.click(screen.getByRole('button', { name: 'Submit now' }));
     await user.click(await screen.findByRole('button', { name: 'Submit anyway' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
-    expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
+    expect(fake.submit).toHaveBeenCalledWith({
+      interviewId: data().interviewId,
+      previewId: 'p-medium',
+      interviewerUserId: data().interviewerUserId,
+    });
   });
 
   // AIV-P1-274 reverses §12's "Not shown needs no note": it lowers the evidence, so the note says what was missing.
@@ -694,7 +703,7 @@ describe('Scenario: Recommendation is not a decision', () => {
     await user.click(within(group).getByRole('radio', { name: 'Recommend for the Round 2 shortlist' }));
     await user.click(screen.getByRole('button', { name: 'Save and close' }));
     // The draft is all that is sent: no stage, no decision.
-    expect(Object.keys(fake.save.mock.calls.at(-1)?.[0])).toEqual(['interviewId', 'draft']);
+    expect(Object.keys(fake.save.mock.calls.at(-1)?.[0])).toEqual(['interviewId', 'draft', 'interviewerUserId']);
     expect(fake.save.mock.calls.at(-1)?.[0].draft.recommendation).toBe('shortlist');
   });
 });
@@ -846,6 +855,7 @@ describe('beside the meeting summary (AIV-P1-115, AIV-P2-097)', () => {
       interviewId: '0190d4a2-0000-7000-9000-000000000060',
       summaryId: 's-1',
       competencyIds: [RETRIEVAL],
+      interviewerUserId: data().interviewerUserId,
     });
     await waitFor(() =>
       expect(
@@ -1042,7 +1052,11 @@ describe('Scenario: Submitting applies the change', () => {
     expect(await screen.findByText(UPDATED)).toBeTruthy();
     expect(fake.save).toHaveBeenCalled();
     // Only the interview and the preview the person saw: the ratings are the saved draft’s, and no stage is sent.
-    expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: 'p-medium' });
+    expect(fake.submit).toHaveBeenCalledWith({
+      interviewId: data().interviewId,
+      previewId: 'p-medium',
+      interviewerUserId: data().interviewerUserId,
+    });
     expect(screen.getByRole('link', { name: 'See the ranking' }).getAttribute('href')).toBe(
       '/app/jobs/j-ai/candidates',
     );
@@ -1069,7 +1083,11 @@ describe('Scenario: Submitting applies the change', () => {
     await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
     await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
     expect(await screen.findByText('Scorecard submitted. Daniel Novak’s assessment is unchanged.')).toBeTruthy();
-    expect(fake.submit).toHaveBeenCalledWith({ interviewId: data().interviewId, previewId: null });
+    expect(fake.submit).toHaveBeenCalledWith({
+      interviewId: data().interviewId,
+      previewId: null,
+      interviewerUserId: data().interviewerUserId,
+    });
   });
 });
 
@@ -1099,6 +1117,21 @@ describe('Scenario: Double submit, and a submit that fails', () => {
     expect(await screen.findByText(text)).toBeTruthy();
     expect(fake.submit).not.toHaveBeenCalled();
     expect(fake.refresh).toHaveBeenCalled();
+  });
+
+  // AIV-P2-213: handed over while the page was open. Said where the person is typing, not only on submit.
+  it('a draft save refused because the interview has a new interviewer says to reload', async () => {
+    fake.save.mockResolvedValue('newInterviewer');
+    const user = userEvent.setup();
+    show();
+    await user.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Clearly shown' }));
+    expect(
+      await screen.findByText(
+        'Not saved. This interview has a new interviewer. Reload the page to see their scorecard.',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeTruthy();
   });
 
   it.each([

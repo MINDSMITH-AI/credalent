@@ -34,6 +34,12 @@ import {
 } from '../domain/scorecard.ts';
 import { slotRules } from './slot.ts';
 
+/** The order several rounds are held in, wherever one transaction holds more than one (README, "One lock order"). */
+export const byRound = (
+  a: { applicationId: string; round: number },
+  b: { applicationId: string; round: number },
+): number => a.applicationId.localeCompare(b.applicationId) || a.round - b.round;
+
 /** The store over one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type InterviewStore = {
   insert(interview: Interview): Promise<void>;
@@ -55,9 +61,7 @@ export type InterviewStore = {
   ): Promise<boolean>;
   /**
    * Holds each interviewer's bookings until commit: whoever books them next waits, then sees this one (AIV-P1-312), so a
-   * clash check and the write after it are one step. One order everywhere, so no deadlock: every round (`lockRound`)
-   * first, then every interviewer in one call. A transaction that books in more than one step (choosing for interview
-   * with a time) holds them all first with `holdForBooking`; what each step then locks it holds already.
+   * clash check and the write after it are one step. After every round, in one call: the module README, "One lock order".
    */
   lockInterviewers(workspaceId: string, userIds: readonly string[]): Promise<void>;
   /** Moves a `scheduled` interview's time while it is still `from`, so a start, a cancel or another move meanwhile wins. */
@@ -354,20 +358,22 @@ export async function scorecardHolder(
 }
 
 /**
- * What `read` finds, once more under the round's lock, for a write to a scorecard: a hand-over (AIV-P2-213) holds the
- * round, so a save, a fill or a submit that was on its way waits for it and is then refused.
- * SAFETY: refused too when the interviewer changed in between: nobody's draft lands on someone else's interview, whoever
- * saves it (AGENTS.md 1.6).
+ * What `read` finds, once more under the round's lock, for a write to a scorecard. A hand-over (AIV-P2-213) holds the
+ * round, so a save, a fill or a submit on its way at that moment waits for it.
+ * SAFETY: `interviewerUserId` is whose scorecard the page showed. A page opened before the hand-over, an admin's too, still
+ * holds the words of the person who left however long it stays open: refused (`interviewer_changed`), so they are never
+ * stored or submitted as someone else's (AGENTS.md 1.6).
  */
 export async function heldForWriting<T extends { interview: Interview }>(
   ports: Pick<Ports, 'storeFor'>,
   ctx: WorkspaceContext,
+  interviewerUserId: string,
   read: () => Promise<T>,
 ): Promise<T> {
   const { interview: seen } = await read();
   await ports.storeFor(ctx.tx).lockRound(ctx.workspaceId, seen.applicationId, seen.round);
   const found = await read();
-  if (found.interview.interviewerUserId !== seen.interviewerUserId) throw new ForbiddenError();
+  if (found.interview.interviewerUserId !== interviewerUserId) throw new InterviewError('interviewer_changed');
   return found;
 }
 
@@ -666,9 +672,14 @@ export function interviewUseCases(ports: Ports) {
       };
     },
 
-    async saveScorecardDraft(ctx: WorkspaceContext, interviewId: string, raw: ScorecardDraft): Promise<void> {
+    async saveScorecardDraft(
+      ctx: WorkspaceContext,
+      interviewId: string,
+      raw: ScorecardDraft,
+      interviewerUserId: string,
+    ): Promise<void> {
       const draft = scorecardDraftSchema.parse(raw);
-      const { interview } = await heldForWriting(ports, ctx, async () => ({
+      const { interview } = await heldForWriting(ports, ctx, interviewerUserId, async () => ({
         interview: await scorecardHolder(ports, ctx, interviewId),
       }));
       draftOpen(interview);
@@ -700,7 +711,8 @@ export function interviewUseCases(ports: Ports) {
       if (!job) throw new InterviewError('job_not_found');
       await authorize(ctx, 'interview.schedule', job);
       const store = storeFor(ctx.tx);
-      for (const id of [...new Set(applicationIds)].toSorted()) await store.lockRound(ctx.workspaceId, id, round);
+      for (const held of applicationIds.map((applicationId) => ({ applicationId, round })).toSorted(byRound))
+        await store.lockRound(ctx.workspaceId, held.applicationId, held.round);
       await store.lockInterviewers(ctx.workspaceId, interviewerUserIds);
     },
 
@@ -996,7 +1008,9 @@ export function interviewUseCases(ports: Ports) {
       const store = storeFor(ctx.tx);
       const joined: Interview[] = [];
       const addedBy = new Map<string, string>();
-      for (const row of await store.pendingOf(ctx.workspaceId, { invitationId: z.uuid().parse(invitationId) })) {
+      const waiting = await store.pendingOf(ctx.workspaceId, { invitationId: z.uuid().parse(invitationId) });
+      // In the one order rounds are held in (README, "One lock order"), as a removal at the same moment holds them.
+      for (const row of waiting.toSorted(byRound)) {
         await store.lockRound(ctx.workspaceId, row.applicationId, row.round);
         const anchor = (await roundOf(ctx, row)).find(
           (other) => other.status === 'scheduled' && other.scheduledAt && other.scheduledAt > now(),

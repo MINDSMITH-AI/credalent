@@ -44,7 +44,11 @@ export type SubmitPorts = Pick<
     tasksFor(tx: Tx): Pick<LiveTaskStore, 'forInterview' | 'trails'>;
   };
 
-const submitInput = z.strictObject({ previewId: z.string().min(1).max(128).nullable() });
+const submitInput = z.strictObject({
+  previewId: z.string().min(1).max(128).nullable(),
+  /** Whose scorecard the page showed (`heldForWriting`). */
+  interviewerUserId: z.uuid(),
+});
 export type SubmitScorecardInput = z.input<typeof submitInput>;
 
 /** `updated`: the assessment has a new snapshot; false when nothing was rated or no rating moved anything. */
@@ -60,8 +64,8 @@ export function submitUseCases(ports: SubmitPorts) {
       interviewId: string,
       raw: SubmitScorecardInput,
     ): Promise<SubmittedScorecard> {
-      const { previewId } = submitInput.parse(raw);
-      const { interview } = await heldForWriting(ports, ctx, async () => ({
+      const { previewId, interviewerUserId } = submitInput.parse(raw);
+      const { interview } = await heldForWriting(ports, ctx, interviewerUserId, async () => ({
         interview: await scorecardHolder(ports, ctx, interviewId),
       }));
       if (interview.status === 'completed') throw new InterviewError('scorecard_submitted');

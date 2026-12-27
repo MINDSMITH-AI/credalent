@@ -52,6 +52,7 @@ export const SUMMARY_ERROR_KEYS = [
   'interview_not_held',
   'scorecard_submitted',
   'scorecard_closed',
+  'interviewer_changed',
   'competency_rated',
   'no_transcription_consent',
   'transcript_empty',
@@ -117,6 +118,8 @@ export const fillInput = z.strictObject({
   interviewId: z.uuid(),
   summaryId: z.uuid(),
   competencyIds: z.array(z.uuid()).min(1).max(50),
+  /** Whose scorecard this page showed (AIV-P2-213). */
+  interviewerUserId: z.uuid(),
 });
 export const speakerInput = z.strictObject({ interviewId: z.uuid(), speaker: z.int().min(1) });
 export const declineInput = z.strictObject({ interviewId: z.uuid(), summaryId: z.uuid() });

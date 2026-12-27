@@ -284,9 +284,12 @@ export function summaryUseCases(ports: SummaryPorts & DecisionPorts) {
       ctx: WorkspaceContext,
       summaryId: string,
       competencyIds: readonly string[],
+      interviewerUserId: string,
     ): Promise<ScorecardDraft | null> {
       const asked = fillInput.parse(competencyIds);
-      const { interview, proposals } = await heldForWriting(ports, ctx, () => proposed(ctx, summaryId));
+      const { interview, proposals } = await heldForWriting(ports, ctx, interviewerUserId, () =>
+        proposed(ctx, summaryId),
+      );
       draftOpen(interview);
       const drafts = storeFor(ctx.tx);
       const stored = await drafts.findDraft(ctx.workspaceId, interview.id);

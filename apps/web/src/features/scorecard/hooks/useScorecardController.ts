@@ -29,7 +29,9 @@ const AUTOSAVE_MS = 1500;
 export function useScorecardController(data: ScorecardData, back = '/app/interviews') {
   const router = useRouter();
   const [draft, setDraft] = useState(data.draft);
-  const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // SAFETY: kept with the draft it came with: a refresh reads the interview again, while the form keeps these words.
+  const [interviewerUserId] = useState(data.interviewerUserId);
+  const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'newInterviewer'>('idle');
   // "Submit scorecard" was chosen: from then on the form says what still blocks it.
   const [checked, setChecked] = useState(false);
   const [outcome, setOutcome] = useState<SubmitOutcome | 'submitting' | null>(null);
@@ -51,8 +53,14 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     timer.current = undefined;
     setSaving('saving');
     // A throw would reach the error boundary and take the typed notes with it.
-    const saved = await saveScorecardDraft({ interviewId: data.interviewId, draft: latest.current }).catch(() => false);
-    setSaving(saved === true ? 'saved' : saved === false ? 'failed' : 'idle');
+    const saved = await saveScorecardDraft({
+      interviewId: data.interviewId,
+      draft: latest.current,
+      interviewerUserId,
+    }).catch(() => false);
+    setSaving(
+      saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
+    );
     // Submitted from another tab, or by a request that answered after it had committed, or cancelled: the form says
     // which, and the page reads the closed interview.
     if (saved === 'submitted' || saved === 'closed') {
@@ -67,9 +75,13 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     () => () => {
       if (timer.current === undefined) return;
       clearTimeout(timer.current);
-      void saveScorecardDraft({ interviewId: data.interviewId, draft: latest.current }).catch(() => false);
+      void saveScorecardDraft({
+        interviewId: data.interviewId,
+        draft: latest.current,
+        interviewerUserId,
+      }).catch(() => false);
     },
-    [data.interviewId],
+    [data.interviewId, interviewerUserId],
   );
 
   const change = (next: ScorecardDraft) => {
@@ -90,6 +102,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
   const noNote = checked ? unexplained(draft) : [];
   return {
     draft,
+    interviewerUserId,
     saving,
     /** Nothing is rated or marked as not tested, once "Submit scorecard" was chosen. */
     blocked,
@@ -179,7 +192,9 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     setOutcome('submitting');
     // Saved first, in its own transaction: a submit that fails leaves the ratings saved ("try again").
     if (!(await save())) return setOutcome((now) => (now === 'already' || now === 'closed' ? now : null));
-    const ended = await submitScorecard({ interviewId: data.interviewId, previewId }).catch(() => 'failed' as const);
+    const ended = await submitScorecard({ interviewId: data.interviewId, previewId, interviewerUserId }).catch(
+      () => 'failed' as const,
+    );
     setOutcome(ended);
     // Submitted (or already): the page reads the completed interview; changed: it re-reads the new snapshot to preview.
     if (['updated', 'unchanged', 'already', 'changed'].includes(ended)) router.refresh();
