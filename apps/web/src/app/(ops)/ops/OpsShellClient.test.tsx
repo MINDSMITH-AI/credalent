@@ -163,6 +163,23 @@ describe('The console shell', () => {
   });
 });
 
+const again = (rerender: ReturnType<typeof show>['rerender'], path: string) => {
+  pathname = path;
+  rerender(
+    <IntlProvider {...intl}>
+      <OpsShellClient
+        operator={{ name: 'Pia Platform', email: 'pia.platform@example.com' }}
+        billing={false}
+        sections={ALL}
+        theme="light"
+        supportOpen={null}
+      >
+        <p>Page</p>
+      </OpsShellClient>
+    </IntlProvider>,
+  );
+};
+
 // AIV-P1-760: from 1024 px the window never scrolls; the page scrolls in its own area (styles.css `data-page-scroll`).
 describe('the page frame', () => {
   it('puts the page in the one scrolling area, beside the top bar and the menu, never inside them', () => {
@@ -216,5 +233,38 @@ describe('the page frame', () => {
     );
     expect(scrollTo).toHaveBeenCalledOnce();
     window.location.hash = '';
+  });
+
+  // AIV-P1-496: Back from a profile keeps your place. The browser restores only a window, and the window no longer scrolls.
+  it('Back puts the area back where that page was scrolled; a page opened new starts at its top', () => {
+    window.history.replaceState(null, '', '/ops/audit');
+    const { rerender } = show('/ops/audit');
+    const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
+    area.scrollTop = 400;
+    area.dispatchEvent(new Event('scroll'));
+    window.history.pushState(null, '', '/ops/workspaces');
+    again(rerender, '/ops/workspaces');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
+    // Back: the address is the first page's again before it is drawn.
+    window.history.replaceState(null, '', '/ops/audit');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    again(rerender, '/ops/audit');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 400);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('does not take the focus from a dialog that holds it outside the page', () => {
+    const { rerender } = show('/ops');
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inside = document.createElement('button');
+    dialog.append(inside);
+    document.body.append(dialog);
+    inside.focus();
+    again(rerender, '/ops/workspaces');
+    expect(document.activeElement).toBe(inside);
+    dialog.remove();
   });
 });

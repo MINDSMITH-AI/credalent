@@ -5,7 +5,10 @@ import type { ThemeChoice } from '../domain/shell.ts';
 import { switchWorkspace } from '../services/switchWorkspace.ts';
 import { useThemeChoice } from './useThemeChoice.ts';
 
-/** How far each page of this visit was scrolled, by path and query: opaque ids only, kept in memory, never stored. */
+/**
+ * How far each page of this visit was scrolled, by path and query: opaque ids only, kept in memory, never stored.
+ * Two history entries of one address share a place: the last one scrolled wins, which is close enough for Back.
+ */
 const scrolled = new Map<string, number>();
 const here = () => window.location.pathname + window.location.search;
 
@@ -18,6 +21,11 @@ export function useShellController(initialTheme: ThemeChoice) {
   // your place in the ranking), and a new page starts at its top. A link to a place in the page (#clients) keeps the
   // browser's own scroll to it.
   const popped = useRef<number | null>(null);
+  // Read by the effect below without making it run when the menu opens or closes.
+  const menuOpen = useRef(navOpen);
+  useEffect(() => {
+    menuOpen.current = navOpen;
+  }, [navOpen]);
   useEffect(() => {
     const area = document.querySelector('[data-page-scroll]');
     if (!area) return;
@@ -37,12 +45,14 @@ export function useShellController(initialTheme: ThemeChoice) {
     const back = popped.current;
     popped.current = null;
     if (pathname && !window.location.hash) document.querySelector('[data-page-scroll]')?.scrollTo?.(0, back ?? 0);
-    // The keyboard scrolls what holds the focus: on a new page, and on the first, the page takes it unless something
-    // in it, a dialog or the assistant already has it. Without this PageDown and Space do nothing until a click.
+    // The keyboard scrolls what holds the focus: on a new page, and on the first, the page takes it. Not from anything
+    // that took the focus on purpose outside the page: a dialog, a menu or list that is open, the assistant, or the
+    // shell's own opened menu. Without this PageDown and Space do nothing until a click. The page draws no ring
+    // (globals.css `main#content:focus-visible`).
     const page = document.getElementById('content');
     const active = document.activeElement;
-    if (page && !page.contains(active) && !active?.closest('[role="dialog"], [data-assistant-drawer]'))
-      page.focus({ preventScroll: true });
+    const held = active?.closest('[role="dialog"], [role="menu"], [role="listbox"], [data-assistant-drawer]');
+    if (page && !page.contains(active) && !held && !menuOpen.current) page.focus({ preventScroll: true });
   }, [pathname]);
   return {
     activeId: activeScreen(pathname),

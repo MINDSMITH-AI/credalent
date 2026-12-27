@@ -475,7 +475,7 @@ async function knowSara(page: Page) {
   await dialog.getByRole('textbox', { name: 'Location' }).fill('Dubai');
   await dialog.getByRole('textbox', { name: 'Languages' }).fill('English, Arabic');
   await dialog.getByRole('textbox', { name: 'Free for interview' }).fill('Weekdays after 4 pm');
-  await dialog.getByRole('button', { name: 'Save' }).click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 }
 test('AIV-P1-176 Scenarios: rows with cited evidence and the recruiter box', async ({ page }) => {
