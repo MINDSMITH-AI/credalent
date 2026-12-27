@@ -749,6 +749,7 @@ if (mapping)
           );
           return spent >= limit * 0.75;
         },
+        matchWaiting: createMatchReads(now).waitingForModel,
         scheduler,
         now,
         // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).

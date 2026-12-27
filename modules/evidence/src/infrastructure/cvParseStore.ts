@@ -112,6 +112,14 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .returning({ sourceId: cvParse.sourceId });
       return rows.length > 0;
     },
+    async waitingForModel(workspaceId, sourceId, at) {
+      await tx
+        .update(cvParse)
+        .set({ requestedAt: at })
+        .where(
+          and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId), eq(cvParse.status, 'pending')),
+        );
+    },
     async setLinksNotRead(workspaceId, sourceId, linksNotRead) {
       await tx
         .update(cvParse)
@@ -160,6 +168,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
           fileId: source.blobFileId,
           status: cvParse.status,
           addedAt: source.createdAt,
+          requestedAt: cvParse.requestedAt,
         })
         .from(cvParse)
         .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))

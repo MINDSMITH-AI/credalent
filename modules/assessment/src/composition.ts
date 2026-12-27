@@ -243,6 +243,15 @@ export const createMatchRuns = (
 export const createMatchReads = (now: () => Date = () => new Date()) => ({
   jobsBeingMatched: (tx: Tx, workspaceId: string, candidateId: string) =>
     matchStore(tx).jobsCheckedSince(workspaceId, candidateId, new Date(now().getTime() - STALLED_AFTER_MS)),
+  /** A queued mapping is waiting out a model outage (AIV-P1-424): the run and the check are still going on. */
+  async waitingForModel(tx: Tx, workspaceId: string, jobId: string, candidateId: string): Promise<void> {
+    const store = matchStore(tx);
+    const check = await store.check(workspaceId, jobId, candidateId);
+    if (check?.state !== 'queued') return;
+    await store.lockRun(workspaceId, check.runId);
+    await store.setCheck(workspaceId, jobId, candidateId, { updatedAt: now() });
+    await store.touchRun(workspaceId, check.runId, now());
+  },
 });
 
 /**
@@ -427,6 +436,9 @@ export function createAssessmentHandlers(
         await ports.storeFor(tx).lock(workspaceId, candidateId, jobId);
         const result = await ports.storeFor(tx).latest(workspaceId, candidateId, jobId);
         if (result?.rubricVersionId !== rubric.id) return;
+        // Two re-assessments in one outage ask twice: the first answer is enough.
+        const pass = await ports.firstPassFor(tx).latest(workspaceId, candidateId, jobId, rubric.id);
+        if (pass?.resultId === result.id && pass.restsOn) return;
         await runFirstPass(
           {
             ...ports,

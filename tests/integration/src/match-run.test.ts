@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { BudgetExceeded, SchemaMismatch } from '@credalent/ai';
+import { AiUnavailable, BudgetExceeded, SchemaMismatch } from '@credalent/ai';
 import type { AssessmentContract, MatchingContract, MatchRunContract } from '@credalent/assessment';
 import {
   createAssessment,
@@ -81,6 +81,7 @@ const paid = new Set<string>();
 /** First passes asked of the model ("What it rests on"). */
 let firstPassCalls = 0;
 /** Whether runs have used their share of today's budget. */
+let modelOut = false;
 let shareSpent = false;
 /** A candidate whose mapping the model can never answer. */
 const unreadable = new Set<string>();
@@ -257,6 +258,7 @@ beforeAll(async () => {
           competencies?: unknown;
           identifiers?: { names: string[] };
         }) => {
+          if (modelOut) throw new AiUnavailable('evidence.mapToCompetency', 'http 503', true);
           if (request.identifiers?.names.some((n) => unreadable.has(n)))
             throw new SchemaMismatch('synthetic', ['no answer']);
           // The budget is counted in people checked: a person's sources are one call each (AIV-P1-549).
@@ -299,6 +301,7 @@ beforeAll(async () => {
         cancel: async () => undefined,
       },
       matchBudgetSpent: async () => shareSpent,
+      matchWaiting: createMatchReads(() => NOW).waitingForModel,
       now: () => NOW,
     }),
     ...createAssessmentHandlers({
@@ -662,6 +665,35 @@ describe('Scenario: The job closes while a run waits (AIV-P1-747)', { timeout: 3
     const after = await view(qa);
     expect(after.run).toMatchObject({ active: false, stopped: 'changed' });
     expect(after.notChecked).toEqual(before);
+  });
+});
+
+describe('Scenario: A model outage during a run (AIV-P1-424)', { timeout: 300_000 }, () => {
+  // SAFETY: mutation check: removed the matchWaiting call from the mapping handler -> this test failed
+  it('keeps the waiting run current, so it is not read as stalled or replaced', async () => {
+    budgetLeft = Infinity;
+    await cv(await person('Lina Haddad'), 'Wrote load tests for a payments service.');
+    await drain();
+    expect((await start(qa)).started).toBe(true);
+    const sent = await relay();
+    await admin.execute(
+      sql`update assessment.match_run set updated_at = ${new Date(NOW.getTime() - 70 * 60_000).toISOString()} where finished_at is null`,
+    );
+    modelOut = true;
+    const consumer = createConsumer({ slots: limiter(3), db: app, queue: EVIDENCE_QUEUE, handlers, now: () => NOW });
+    for (const body of sent)
+      await consumer.handle({
+        body,
+        deliveryCount: 1,
+        complete: async () => undefined,
+        abandon: async () => undefined,
+        deadLetter: async () => undefined,
+      } satisfies Delivery);
+    modelOut = false;
+    const [run] = await admin.execute(sql`select updated_at from assessment.match_run where finished_at is null`);
+    expect(new Date(run?.updated_at as string)).toEqual(NOW);
+    await consume(sent);
+    await drain();
   });
 });
 

@@ -5,21 +5,23 @@
 //   the level the job needs, so no ranking mixes the two formulas;
 // - `pnpm --filter worker rescore-cv-lines` (AIV-P1-285): every candidate, so one CV line widens "up to" once everywhere;
 //   only results that change are stored.
-// Connects as DATABASE_URL (the app role, under row-level security). No model is called, so a new result is stored
-// without its "What it rests on" line.
+// Connects as DATABASE_URL (the app role, under row-level security). The model writes each new result's "What it rests
+// on" line, within the workspace's daily AI budget, so it needs AZURE_OPENAI_RESOURCE_NAME, as the worker does.
 import {
   createCappedRescoreJob,
   createCvLineRescoreJob,
   createVerifiedBackfillJob,
 } from '@credalent/assessment/composition';
+import { createAiClient, providerFromEnv } from '@credalent/ai';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db';
 import { readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { createApplicationReads } from '@credalent/intake/composition';
 import { createApprovedRubricReads } from '@credalent/jobs/composition';
 import { log } from '@credalent/observability';
-import { createWorkspaceDirectory } from '@credalent/workspaces/composition';
+import { createAiTokenBudget, createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
+import { credentialFor } from './credentials.ts';
 import { identifiersOf } from './identifiers.ts';
 import { systemConsumer } from './serviceBus.ts';
 
@@ -37,7 +39,9 @@ const env = z
     AZURE_CLIENT_ID: z.string().optional(),
   })
   .parse(process.env);
-const db = createDb(env.DATABASE_URL, { max: 1 });
+// Two connections: each job's transaction holds one while the model's budget is charged on the other (AIV-P1-423); a
+// wait for one fails rather than hangs.
+const db = createDb(env.DATABASE_URL, { max: 2, acquireTimeoutMs: 30_000 });
 const now = () => new Date();
 
 const reassess = systemConsumer(
@@ -51,9 +55,10 @@ const reassess = systemConsumer(
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,
     applications: createApplicationReads(),
-    // No model: it is called inside the job's transaction, and charging its budget would wait for a second connection
-    // this pool of one never has (AIV-P1-423). Its results keep no new "What it rests on" line.
-    ai: undefined,
+    ai: createAiClient({
+      provider: providerFromEnv(process.env, credentialFor(env.AZURE_CLIENT_ID)),
+      budget: createAiTokenBudget(db),
+    }),
     identifiersOf,
     now,
   }),
