@@ -122,6 +122,7 @@ beforeAll(async () => {
   });
   intake = createIntake(workspaces, candidates, jobs, displayNamesInWorkspace, audit, () => NOW);
 
+  if (process.env['MUTATE']) await admin.$client.unsafe(process.env['MUTATE']); // MUTATION-HOOK
   gulf = (
     await workspaces.createWorkspace({
       name: 'Gulf Talent Partners',
