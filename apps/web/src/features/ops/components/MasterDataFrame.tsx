@@ -75,8 +75,8 @@ const TINTS: Record<HubCard, string> = {
 };
 
 /**
- * The one breadcrumb of every master data page, lists and editors alike: Operations / Master data / `trail` / the page.
- * The page itself is text, not a link to itself.
+ * The one breadcrumb of every master data page below the hub, lists and editors alike: `trail` (Master data / …) / the
+ * page. It starts at the menu's section, as every console breadcrumb (AIV-P1-764). The page itself is text, not a link.
  */
 export function MasterDataBreadcrumb({
   trail = [],
@@ -85,13 +85,12 @@ export function MasterDataBreadcrumb({
   trail?: { href: string; label: string }[];
   current: string;
 }) {
-  const t = useTranslations('ops');
   const tb = useTranslations('breadcrumb');
   return (
     <Breadcrumb
       label={tb('label')}
       items={[
-        ...[{ href: '/ops', label: t('nav.label') }, ...trail].map((c) => (
+        ...trail.map((c) => (
           <Link key={c.href} href={c.href as Route}>
             {c.label}
           </Link>
@@ -307,7 +306,6 @@ export function MasterDataHub({
   return (
     <>
       <PageHeader
-        breadcrumb={<MasterDataBreadcrumb current={t('catalogue.title')} />}
         title={t('catalogue.title')}
         actions={
           <span className="flex flex-wrap gap-3">
@@ -349,7 +347,6 @@ export function MasterDataHub({
                     </Link>
                   </h2>
                   <p className="text-card text-text">{count(card)}</p>
-                  <p className="text-meta text-text-2">{t(`catalogue.hub.cards.${card}`)}</p>
                   {card === 'skills' && pendingSkills > 0 && (
                     <Chip tone="info" icon={<ListChecks aria-hidden="true" />} className="self-start">
                       {t('catalogue.hub.toReview', { count: pendingSkills })}

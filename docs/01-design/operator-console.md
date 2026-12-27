@@ -26,7 +26,8 @@ Every colour, size and radius below is a Case file token (`--text`, `text-meta`,
 
 ## Page header (`features/shell/components/PageHeader.tsx`)
 
-- Breadcrumb on detail pages (`text-meta`, underlined link back to the list).
+- Breadcrumb on pages below one the side menu opens, starting at that menu section as a link ("Master data / Skills / Add a skill", "Plans / Create a plan", "Notifications / Write a message"); a page the menu opens has none (owner, 27 Dec 2026, AIV-P1-764: the artboards' "Operations", "Billing" and "Billing and plans" roots are gone). The title is the menu's word ("Plans", "Version history").
+- No filler text (AIV-P1-764): no line that only restates a title, on a header, an editor card or a hub card; no explainer card on Feature master and no rule cards under the Team list, which the artboards draw. Hints that state a rule, what is logged or what a save does stay.
 - Title `h1` in `font-display text-section` (owner, 27 Dec 2026, AIV-P1-763: the console's `PageContainer` is `compact`; the artboards draw `text-title`).
 - **Description:** a record's own facts under its title (detail: status, type, Synthetic; a kit's status), and what a form or a Business page is about. A list page has no line under its title.
 - **Width:** the page takes the whole width beside the side menu, with the shared gutter; no 1600 px cap, so a table reaches the window's edge.

@@ -106,7 +106,12 @@ export function SubscriptionForm(view: SubscriptionFormView) {
       breadcrumb={
         <Breadcrumb
           label={t('breadcrumb.label')}
-          items={[<span key="1">{t('breadcrumb.billing')}</span>, <span key="2">{t('title')}</span>]}
+          items={[
+            <Link key="1" href="/ops/billing/plans">
+              {t('breadcrumb.plans')}
+            </Link>,
+            t('title'),
+          ]}
         />
       }
       title={t('title')}

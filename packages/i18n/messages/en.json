@@ -2459,21 +2459,6 @@
       "loading": "Loading the team…",
       "error": "We could not load the team. Try again.",
       "retry": "Try again",
-      "notesLabel": "Rules of this team",
-      "notes": {
-        "owners": {
-          "title": "Always two owners",
-          "body": "So nobody is locked out. A change that would leave fewer than two is refused."
-        },
-        "twoStep": {
-          "title": "Two steps to sign in",
-          "body": "Everyone on this team needs it. No exceptions."
-        },
-        "candidates": {
-          "title": "No candidates",
-          "body": "Nobody on this team can see a CV or a score."
-        }
-      },
       "rolesPage": {
         "title": "Roles",
         "cardsLabel": "Who holds what",
@@ -3104,7 +3089,7 @@
         }
       },
       "history": {
-        "title": "Master data versions",
+        "title": "Version history",
         "caption": "Published master data versions",
         "columns": {
           "version": "Version",
@@ -3369,46 +3354,37 @@
         },
         "cards": {
           "roleDetails": {
-            "title": "Job type details",
-            "lead": "Core details that identify this job type."
+            "title": "Job type details"
           },
           "defaults": {
-            "title": "Default competencies",
-            "lead": "Choose reusable competencies from the catalogue."
+            "title": "Default competencies"
           },
           "definition": {
-            "title": "Competency definition",
-            "lead": "What the competency is, what it covers, and how it is evidenced."
+            "title": "Competency definition"
           },
           "rubric": {
-            "title": "Scoring guide",
-            "lead": "The proficiency levels and the observable behaviour at each level."
+            "title": "Scoring guide"
           },
           "linkedSkills": {
-            "title": "Linked skills",
-            "lead": "Skills from the catalogue that support and evidence this competency."
+            "title": "Linked skills"
           },
           "usedBy": {
             "title": "Used by {count, plural, one {# job type} other {# job types}}",
             "none": "No job type uses this competency yet."
           },
           "skillDetails": {
-            "title": "Skill details",
-            "lead": "Core information about this skill."
+            "title": "Skill details"
           },
           "proficiency": {
-            "title": "Proficiency levels",
-            "lead": "The 5-level proficiency scale and what each level demonstrates."
+            "title": "Proficiency levels"
           },
           "linkedCompetencies": {
             "title": "Linked competencies",
-            "lead": "Competencies this skill supports.",
             "manage": "Manage links in Competencies",
             "none": "No competency links this skill yet."
           },
           "kit": {
-            "title": "Industry kit",
-            "lead": "The name and key jobs know this kit by."
+            "title": "Industry kit"
           }
         },
         "table": {
@@ -3598,15 +3574,7 @@
         "manage": "Manage",
         "entries": "{count, plural, one {# entry} other {# entries}}",
         "kits": "{kits, plural, one {# kit} other {# kits}} · {competencies, plural, one {# competency} other {# competencies}}",
-        "toReview": "{count, number} to review",
-        "cards": {
-          "job-types": "The job types recruiters choose when they add a job.",
-          "competencies": "The competencies each job type is scored on.",
-          "skills": "Skills, their aliases and the competencies they support.",
-          "industry-packs": "Industry competencies recruiters can add to a job.",
-          "regions": "Geographic regions used across the platform.",
-          "evaluations": "Eval runs that check the live version."
-        }
+        "toReview": "{count, number} to review"
       },
       "list": {
         "search": {
@@ -4095,35 +4063,12 @@
       "error": "We could not load the feature master. Try again.",
       "retry": "Try again",
       "empty": "No features are stored yet.",
-      "flow": {
-        "title": "How a feature reaches the app",
-        "master": {
-          "name": "Feature master",
-          "detail": "{count, plural, one {# feature} other {# features}}, each with a key, a type and the routes it guards"
-        },
-        "plans": {
-          "name": "Plans",
-          "detail": "Each plan picks features and sets limits"
-        },
-        "subscriptions": {
-          "name": "Subscriptions",
-          "detail": "A workspace gets its plan, plus add-ons and agreed overrides"
-        },
-        "entitlements": {
-          "name": "Entitlements",
-          "detail": "Worked out per workspace, cached, checked on every request"
-        },
-        "app": {
-          "name": "Main app",
-          "detail": "Routes, buttons, emails and the API show, lock or limit"
-        }
-      },
       "tiles": {
-        "features": "features",
+        "features": "Features",
         "groups": "{count, plural, one {In # group} other {In # groups}}",
-        "plans": "{count, plural, one {plan uses them} other {plans use them}}",
-        "addOns": "add-ons",
-        "routes": "routes guarded",
+        "plans": "{count, plural, one {Plan uses them} other {Plans use them}}",
+        "addOns": "Add-ons",
+        "routes": "Routes guarded",
         "routesDetail": "Pages, buttons, emails and API",
         "noPlans": "No workspace plans saved yet"
       },
@@ -4195,10 +4140,6 @@
         "empty": "Not entered yet"
       },
       "basis": "Observed",
-      "breadcrumb": {
-        "label": "Breadcrumb",
-        "billing": "Billing and plans"
-      },
       "moreRoutes": "+{count}",
       "number": "{value, number}",
       "legend": {
@@ -4212,7 +4153,7 @@
       }
     },
     "plans": {
-      "title": "Plans and pricing",
+      "title": "Plans",
       "create": "Create plan",
       "loading": "Loading plans…",
       "error": "We could not load the plans. Try again.",
@@ -4220,8 +4161,7 @@
       "empty": "No plans saved yet.",
       "notAvailable": "Not yet available",
       "breadcrumb": {
-        "label": "Breadcrumb",
-        "billing": "Billing"
+        "label": "Breadcrumb"
       },
       "tabs": {
         "label": "Plans",
@@ -4322,7 +4262,6 @@
       "new": {
         "title": "Create a plan",
         "loading": "Loading the plan form…",
-        "description": "A new plan for workspaces or candidates. It starts as a draft and nobody can buy it until you put it on sale.",
         "details": "Plan details",
         "preview": "Preview pricing card",
         "cancel": "Cancel",
@@ -4330,7 +4269,7 @@
         "draftNote": "Saved plans start as drafts. Nobody can buy a draft until you put it on sale.",
         "saving": "Saving…",
         "back": "Back to edit",
-        "saved": "Saved as a draft. <link>See it in Plans and pricing</link>. Put it on sale when finance has approved the price.",
+        "saved": "Saved as a draft. <link>See it in Plans</link>. Put it on sale when finance has approved the price.",
         "ranking": {
           "title": "Ranking and decisions",
           "body": "No plan can change how candidates are scored or ranked, and recruiters never see who pays for Plus.",
@@ -4465,7 +4404,7 @@
         "description": "This plan is a draft. Nobody can buy it until you put it on sale.",
         "reason": "Reason",
         "nothingChanged": "Nothing has changed.",
-        "saved": "Changes saved. <link>See it in Plans and pricing</link>."
+        "saved": "Changes saved. <link>See it in Plans</link>."
       }
     },
     "subscriptions": {
@@ -4474,7 +4413,7 @@
       "description": "Start a paid, trial or complimentary plan for a workspace or a candidate. Nothing is charged until you confirm.",
       "breadcrumb": {
         "label": "Breadcrumb",
-        "billing": "Billing"
+        "plans": "Plans"
       },
       "details": "Customer and plan",
       "for": "For",
@@ -5139,7 +5078,6 @@
       "compose": {
         "title": "Write a message",
         "editTitle": "Change a planned message",
-        "description": "Short, clear, and only to people who need it",
         "who": "Who should know?",
         "workspaces": "Workspaces",
         "roleCount": "{role}: {count, plural, one {# person} other {# people}}",
@@ -5352,16 +5290,8 @@
         "pilot": "Pilot, today"
       },
       "about": {
-        "home": "How the business is doing, in one look.",
-        "sales": "What customers pay each month, before VAT.",
-        "profit": "What is left after we pay for everything. Only owners see this page.",
-        "customers": "Who comes, who stays, who leaves, and why.",
-        "people": "Like a shop: from the first visit to the first payment.",
-        "support": "Are we helping well, and what does it cost?",
-        "whatIf": "Move a line. See the next 12 months. Nothing here changes a real price.",
-        "report": "One page for the month. Read it, then print it or save it as a PDF.",
-        "pilot": "No sales yet. So we watch if people use it, if it helps, and if they would pay.",
-        "pilotOver": "How much each company uses Credalent, and the day you decide."
+        "sales": "Amounts are before VAT.",
+        "whatIf": "Nothing here changes a real price."
       },
       "examples": {
         "on": "Example numbers. Some rows here are invented, so you can see how the pages work.",

@@ -146,7 +146,6 @@ export function PlanForm(view: PlanFormView) {
         <Breadcrumb
           label={t('breadcrumb.label')}
           items={[
-            <span key="1">{t('breadcrumb.billing')}</span>,
             <Link key="2" href="/ops/billing/plans">
               {t('title')}
             </Link>,
@@ -155,7 +154,7 @@ export function PlanForm(view: PlanFormView) {
         />
       }
       title={title}
-      description={t(editing ? 'edit.description' : 'new.description')}
+      description={editing ? t('edit.description') : undefined}
     />
   );
 

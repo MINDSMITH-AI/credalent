@@ -110,8 +110,11 @@ describe('a role that may only read', () => {
 describe('the hub', () => {
   it('shows one card per list, each a link named by its title, with its count', () => {
     show(<MasterDataHub counts={hubCounts(model, 1)} pendingSkills={3} />);
-    const cards = within(screen.getAllByRole('list')[1] as HTMLElement).getAllByRole('listitem');
+    // AIV-P1-764: the hub opens from the menu, so it has no breadcrumb; a card is its title and count, no line under.
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    const cards = within(screen.getAllByRole('list')[0] as HTMLElement).getAllByRole('listitem');
     expect(cards).toHaveLength(6);
+    expect(screen.queryByText('The job types recruiters choose when they add a job.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Job types' }).getAttribute('href')).toBe('/ops/master-data/job-types');
     expect(screen.getByRole('link', { name: 'Competencies' }).getAttribute('href')).toBe(
       '/ops/master-data/competencies',
@@ -134,6 +137,10 @@ describe("a list's header", () => {
     );
     const title = screen.getByRole('heading', { level: 1, name: 'Skills' });
     expect(title.nextElementSibling).toBeNull();
+    // AIV-P1-764: the breadcrumb starts at the menu's section, not at "Operations".
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(crumbs.textContent).not.toContain('Operations');
+    expect(within(crumbs).getByRole('link', { name: 'Master data' }).getAttribute('href')).toBe('/ops/master-data');
     expect(screen.queryByText('Manage the platform skill catalogue.')).toBeNull();
     expect(screen.getByRole('link', { name: 'Review proposed (33)' }).getAttribute('href')).toBe(
       '/ops/master-data/skills/review',
