@@ -12,6 +12,7 @@ import {
   readCleanBlob,
   readCleanFile,
   type BlobStore,
+  type Ports,
   type Uploader,
 } from './application/files.ts';
 import { FileError, type UploadRequest } from './domain/files.ts';
@@ -37,7 +38,9 @@ export const SCAN_RESULTS_QUEUE = 'malware-scan-results';
  */
 export function createFiles(config: {
   db: Db;
-  workspaces: Pick<WorkspacesContract, 'authorize'>;
+  workspaces: Pick<WorkspacesContract, 'authorize'> & Partial<Pick<WorkspacesContract, 'jobsInReach'>>;
+  /** The files and uploaders a recruiter in a group reaches (ADR-029 point 11); without it, none. */
+  inReach?: Ports['inReach'];
   /** Every read link issued is audited (AIV-P1-045); required, so no app can build the module without it. */
   audit: Pick<AuditContract, 'record'>;
   blobs: BlobStore;
@@ -71,7 +74,9 @@ function buildUseCases(config: Parameters<typeof createFiles>[0]) {
         ? enqueue(tx, outbox, FileCleanV1, { ...input, payload: { fileId: file.id } })
         : enqueue(tx, outbox, FileRejectedV1, { ...input, payload: { fileId: file.id, reason: status } });
     },
-    authorize: (ctx, action) => workspaces.authorize(ctx, action),
+    authorize: (ctx, action, resource) => workspaces.authorize(ctx, action, resource),
+    jobsInReach: async (ctx) => (await workspaces.jobsInReach?.(ctx)) ?? null,
+    ...(config.inReach && { inReach: config.inReach }),
     audit: (ctx, entry) =>
       audit.record({ tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } }, entry),
     malwareScanning,
