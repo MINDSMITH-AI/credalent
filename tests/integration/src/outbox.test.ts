@@ -433,6 +433,36 @@ describe('Scenario: A stuck event is seen, parked and never lost silently', () =
     expect(outboxReadings.oldest.get('candidates')).toBe(0);
   });
 
+  // SAFETY: mutation check: parked whatever the error said about retrying -> this test failed
+  it('parks only on a refusal that says no retry changes it, not on an identity or abort error', async () => {
+    await enqueueMany(1);
+    const identity = Object.assign(new Error('no token'), { name: 'CredentialUnavailableError' });
+    await passes(MAX_SEND_ATTEMPTS + 2, { send: async () => Promise.reject(identity) });
+    expect([...(await parkedState())][0]?.parked_reason).toBeNull();
+    const refused = Object.assign(new Error('too large'), { retryable: false });
+    await passes(1, { send: async () => Promise.reject(refused) });
+    expect([...(await parkedState())][0]?.parked_reason).toBe('send refused');
+  });
+
+  // SAFETY: mutation check: dropped the requeuable check in the relay -> this test failed
+  it('never parks an account outbox, which nothing can requeue from', async () => {
+    const billing = outboxTable(pgSchema('billing'));
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select set_config('app.candidate_account_id', ${uuidv7()}, true)`);
+      await enqueue(tx, billing, PersonCreatedV1, {
+        workspaceId: w1,
+        payload: { personId: uuidv7() },
+        dedupeKey: 'account-event',
+        occurredAt: NOW,
+      });
+    });
+    await passes(MAX_SEND_ATTEMPTS + 2, { schemas: ['billing'], queueFor: () => undefined });
+    const [row] = await admin.execute(sql`select attempts, parked_reason from billing.outbox`);
+    expect(row).toEqual({ attempts: MAX_SEND_ATTEMPTS + 2, parked_reason: null });
+    expect(outboxReadings.oldest.get('billing')).toBeGreaterThan(0);
+    await admin.execute(sql`delete from billing.outbox`);
+  });
+
   it('reports the age of the oldest due event, and nothing for a send delayed on purpose', async () => {
     await enqueueMany(1);
     await passes(1, { queueFor: () => undefined });

@@ -5,6 +5,7 @@ import { pgSchema } from 'drizzle-orm/pg-core';
 import type { Db, Tx } from './client.ts';
 import { errorCode } from './errorCode.ts';
 import { outboxTable, type Envelope } from './outbox.ts';
+import { WORKSPACE_OUTBOXES } from './retention.ts';
 
 export type RelayPorts = {
   /** Signed in as aivera_relay (RELAY_ROLE): it reads every workspace's outbox rows and nothing else. */
@@ -55,11 +56,12 @@ const lag = meter.createHistogram('credalent.outbox.lag', {
  * same row, sends each, and marks it sent or schedules a retry with back-off, in the claiming transaction. A crash
  * after a send and before the commit sends again with the same message id (Service Bus duplicate detection or the
  * consumer's inbox, AIV-P0-015, drops it). After `MAX_SEND_ATTEMPTS`, a row that no queue takes, or that Service Bus
- * refuses in a way it says no retry changes, is parked with its reason; an outage (a retryable error) never parks.
+ * refuses in a way it says no retry changes (`retryable: false`), is parked with its reason; any other error never parks.
  */
 export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, signal, waits }: RelayPorts) {
   const outboxes = schemas.map((schema) => ({ schema, table: outboxTable(pgSchema(schema)) }));
   const tracer = trace.getTracer('credalent');
+  const requeuable = new Set<string>(WORKSPACE_OUTBOXES);
 
   async function measure(tx: Tx, schema: string, table: (typeof outboxes)[number]['table']) {
     const at = now();
@@ -99,7 +101,7 @@ export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, 
             correlationId: row.correlationId,
           };
           const queue = queueFor(row.type);
-          let retryable = false;
+          let permanent = false;
           const parent = propagation.extract(ROOT_CONTEXT, { traceparent: row.correlationId ?? undefined });
           const ok = await context.with(parent, () =>
             tracer.startActiveSpan(`outbox.relay ${row.type}`, async (span) => {
@@ -111,7 +113,8 @@ export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, 
                 return true;
               } catch (error) {
                 span.setStatus({ code: SpanStatusCode.ERROR });
-                retryable = typeof error === 'object' && !!error && 'retryable' in error && error.retryable === true;
+                // Only an error that says so: an identity or abort error carries no `retryable` and passes.
+                permanent = typeof error === 'object' && !!error && 'retryable' in error && error.retryable === false;
                 // A refused send is logged once per change by the worker's bus (apps/backend/worker/src/outboxBus.ts); an unmapped
                 // type never reaches a send, so it is logged here. Code only: the message can carry values (AGENTS.md 1.2).
                 if (!queue)
@@ -132,7 +135,9 @@ export function createRelay({ db, schemas, queueFor, send, now, batchSize = 50, 
           failed++;
           const attempts = row.attempts + 1;
           const retryAt = new Date(at.getTime() + backoffMs(attempts));
-          const park = attempts >= MAX_SEND_ATTEMPTS && !retryable && !waits?.has(row.type);
+          // Only an outbox the operator can requeue from parks; the age gauge still covers the account outboxes.
+          const park =
+            attempts >= MAX_SEND_ATTEMPTS && (!queue || permanent) && !waits?.has(row.type) && requeuable.has(schema);
           const parkedReason = !park ? null : queue ? 'send refused' : 'no queue for event type';
           await tx.update(table).set({ attempts, nextAttemptAt: retryAt, parkedReason }).where(eq(table.id, row.id));
           if (park) log.error({ code: 'outbox_parked', 'outbox.event_id': row.id }, 'outbox event parked');
