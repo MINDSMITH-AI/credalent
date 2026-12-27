@@ -293,6 +293,7 @@ describe('Scenario: Every decision is traceable (pilot gate AIV-P2-034)', () => 
       db: app,
       queue: 'assessment',
       handlers: createAssessmentHandlers({
+        jobOpen: async () => true,
         audit,
         ...createApprovedRubricReads(),
         evidenceForJob: readEvidenceForJobAsSystem,

@@ -236,6 +236,8 @@ export type Ports = {
   ): Promise<void>;
   /** Writes `JobCodeReadingOn.v1` to the jobs outbox in `ctx.tx` (AIV-P1-194). */
   publishCodeReadingOn(ctx: WorkspaceContext, event: { jobId: string; occurredAt: Date }): Promise<void>;
+  /** Writes `JobReopened.v1` to the jobs outbox in `ctx.tx` (AIV-P1-747). */
+  publishReopened(ctx: WorkspaceContext, event: { jobId: string; occurredAt: Date }): Promise<void>;
   /** Writes `JobPublished.v1` or `JobUnpublished.v1` to the jobs outbox in `ctx.tx` (AIV-P1-015). */
   publishListingChange(
     ctx: Pick<WorkspaceContext, 'tx' | 'workspaceId'>,
@@ -481,6 +483,7 @@ export function jobsUseCases({
   publishRubricSubmitted,
   publishListingChange,
   publishCodeReadingOn,
+  publishReopened,
   skillLibrary,
   audit,
   newId,
@@ -896,7 +899,8 @@ export function jobsUseCases({
 
     /**
      * Returns a closed job to the stage it was closed from (AIV-P1-206), with the day applications close (AIV-P1-725):
-     * null is no limit, left out keeps the job's, and a past day is refused. Reopening an open job writes nothing.
+     * null is no limit, left out keeps the job's, and a past day is refused. Its applicants are then mapped with the
+     * evidence recorded while it was closed (AIV-P1-747). Reopening an open job writes nothing.
      */
     async reopenJob(
       ctx: WorkspaceContext,
@@ -920,6 +924,7 @@ export function jobsUseCases({
       // Listed again if it has an approved guide and is not hidden (AIV-P1-668).
       const approved = await store.approvedVersion(ctx.workspaceId, job.id);
       if (approved) await relist(ctx, { ...job, stage, ...days }, approved.id, at);
+      await publishReopened(ctx, { jobId: job.id, occurredAt: at });
       await audit(ctx, {
         action: 'job.reopened',
         subject: { type: 'job', id: job.id },

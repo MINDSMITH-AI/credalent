@@ -27,6 +27,7 @@ import {
   JobPublishedV1,
   JobUnpublishedV1,
   JobCodeReadingOnV1,
+  JobReopenedV1,
   RubricApprovedV1,
   RubricSubmittedV1,
   type ApplyReads,
@@ -132,6 +133,13 @@ export function createJobs(
         workspaceId: ctx.workspaceId,
         payload: { jobId },
         dedupeKey: `code-reading-on:${jobId}:${occurredAt.toISOString()}`,
+        occurredAt,
+      }),
+    publishReopened: (ctx, { jobId, occurredAt }) =>
+      enqueue(ctx.tx, outbox, JobReopenedV1, {
+        workspaceId: ctx.workspaceId,
+        payload: { jobId },
+        dedupeKey: `job-reopened:${jobId}:${occurredAt.toISOString()}`,
         occurredAt,
       }),
     skillLibrary: async (ctx, catalogue) => {

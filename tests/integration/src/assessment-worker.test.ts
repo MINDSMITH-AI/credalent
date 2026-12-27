@@ -241,6 +241,7 @@ beforeAll(async () => {
   evidence = createEvidence(workspaces, audit, () => NOW);
   assessment = createAssessment(workspaces, audit, jobs, () => NOW);
   handlers = createAssessmentHandlers({
+    jobOpen: async () => true,
     audit,
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,
@@ -708,6 +709,7 @@ describe('Concurrent runs for one candidate and job', () => {
       db: app,
       queue: 'assessment',
       handlers: createAssessmentHandlers({
+        jobOpen: async () => true,
         audit,
         ...createApprovedRubricReads(),
         evidenceForJob: async (...args) => {

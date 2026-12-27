@@ -349,6 +349,15 @@ export const JobCodeReadingOnV1 = {
   payload: z.strictObject({ jobId: z.uuid() }),
 } satisfies EventDefinition<{ jobId: string }>;
 
+/**
+ * Written to `jobs.outbox` in the transaction that reopens a closed job (AIV-P1-747), so its applicants are mapped (or,
+ * with evidence mapping off, scored) with the evidence recorded while it was closed. Opaque ids only.
+ */
+export const JobReopenedV1 = {
+  type: 'JobReopened.v1',
+  payload: z.strictObject({ jobId: z.uuid() }),
+} satisfies EventDefinition<{ jobId: string }>;
+
 /** Written to `jobs.outbox` in the transaction that lists a job on the candidate site (AIV-P1-015). Opaque ids only. */
 export const JobPublishedV1 = {
   type: 'JobPublished.v1',
@@ -443,6 +452,7 @@ export interface JobsContract {
    * Returns a closed job to the stage it closed from, with a reason (AIV-P1-206) and the day applications close
    * (AIV-P1-725): `YYYY-MM-DD`, null for no limit, left out keeps the job's. `JobError('application_close_past')` for a
    * past day, `application_days_order` for one before the open day. Audited as `job.reopened` with the day.
+   * Writes `JobReopened.v1`, so what the job missed while closed is mapped (AIV-P1-747).
    */
   reopenJob(ctx: WorkspaceContext, jobId: string, reason: string, applicationsCloseOn?: string | null): Promise<void>;
   /**

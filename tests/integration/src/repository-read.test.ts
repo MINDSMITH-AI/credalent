@@ -2031,7 +2031,12 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
   let qa: { id: string; design: string };
   let asked = 0;
 
-  const run = async (candidateId: string, output: () => unknown, budget: TokenBudgetStore = memoryTokenBudget()) => {
+  const run = async (
+    candidateId: string,
+    output: () => unknown,
+    budget: TokenBudgetStore = memoryTokenBudget(),
+    open = true,
+  ) => {
     const ai = createAiClient({
       provider: fakeProvider(),
       budget,
@@ -2041,6 +2046,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
       },
     });
     const handlers = createCodeReadingHandlers({
+      jobOpen: async () => open,
       ai,
       github: githubConfig(),
       readingOn: readCodeReadingOnAsSystem,
@@ -2065,6 +2071,7 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
   const map = async (candidateId: string) => {
     const sent: string[] = [];
     const mappers = createEvidenceMappingHandlers({
+      jobOpen: async () => true,
       ai: {
         generateStructured: async (input: { sources: readonly { text: string }[] }) => {
           sent.push(...input.sources.map((source) => source.text));
@@ -2190,6 +2197,18 @@ describe('Feature: AI reading of the candidate code against the anchored levels 
     expect(asked - before).toBe(2);
     expect((await readings(hessa.id))[0]).toMatchObject({ status: 'failed', level: null, findings: [] });
     expect(await links(hessa.id)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed `jobOpen` from the code reading's `asks` -> this test failed (it was read and linked)
+  it('Scenario: a reading that waited until the job was closed reads and links nothing (AIV-P1-747)', async () => {
+    const hessa = await candidate('Rana Khoury', 'reading-closed');
+    const before = asked;
+    expect(await run(hessa.id, () => reading(3), undefined, false)).toEqual(['complete']);
+    expect(asked).toBe(before);
+    expect(await readings(hessa.id)).toEqual([]);
+    expect(await links(hessa.id)).toEqual([]);
+    await run(hessa.id, () => reading(3));
+    expect((await readings(hessa.id))[0]?.status).toBe('read');
   });
 
   it('Scenario: a spent budget reads nothing, says so and asks again after the reset', async () => {
