@@ -50,6 +50,8 @@ import {
   fixSupportProblem,
   groupSupportRequest,
   openSupportProblem,
+  openOperatorBell,
+  operatorBellCount,
   supportOpenCount,
   supportProblem,
   supportQueue,
@@ -104,6 +106,7 @@ const supportConsole = vi.hoisted(() => ({
   createForCustomer: vi.fn(),
   getRequestAsTeam: vi.fn(),
   getProblem: vi.fn(),
+  labelOf: vi.fn(async (_id: string): Promise<unknown> => null),
   listProblems: vi.fn(),
   openProblem: vi.fn(),
   groupRequest: vi.fn(),
@@ -128,7 +131,19 @@ const teamConsole = vi.hoisted(() => ({
 const teamPorts = vi.hoisted(() => ({
   handOver: undefined as ((tx: unknown, input: unknown) => Promise<number>) | undefined,
 }));
-vi.mock('@credalent/ops/composition', () => ({
+// AIV-P2-230: the bell's own rules run as they are; only what they read and the person's own row are stand-ins.
+const bellRead = vi.hoisted(() => ({
+  workspaces: vi.fn(async (): Promise<unknown[]> => []),
+  support: vi.fn(async (): Promise<unknown[]> => []),
+  listings: vi.fn(async (): Promise<unknown[]> => []),
+  skills: vi.fn(async (): Promise<unknown[]> => []),
+  entries: vi.fn(async (_actions: string[], _since: Date): Promise<unknown[]> => []),
+  open: vi.fn(async (_userId: string, _readAt: Date | null) => ({ seenAt: null, email: true })),
+  setEmail: vi.fn(async (_userId: string, _on: boolean) => {}),
+}));
+vi.mock('@credalent/ops/composition', async (actual) => ({
+  readBell: (await actual<typeof import('@credalent/ops/composition')>()).readBell,
+  createBellSettings: () => bellRead,
   createTeamConsole: (_db: unknown, _audit: unknown, ports: { handOver: (typeof teamPorts)['handOver'] }) => {
     teamPorts.handOver = ports.handOver;
     return teamConsole;
@@ -175,6 +190,7 @@ vi.mock('@credalent/notifications/composition', async (actual) => ({
 }));
 vi.mock('@credalent/support/composition', () => ({
   createSupportConsole: () => supportConsole,
+  openSupportRequests: () => bellRead.support(),
   problemWorkspaces: async () => [],
   supportErrorContextAsSystem: reads.supportErrorContextAsSystem,
 }));
@@ -243,6 +259,7 @@ vi.mock('@credalent/workspaces/composition', () => ({
     listSummaries: (search: unknown) => listSummaries(search),
     listStatuses: () => listStatuses(),
     listPending: () => listPending(),
+    listForBell: () => bellRead.workspaces(),
   }),
   createAiBudgetConsole: () => ai,
   activeMemberAsSystem: async () => true,
@@ -255,6 +272,8 @@ vi.mock('@credalent/workspaces/composition', () => ({
 vi.mock('@credalent/jobs/composition', () => ({
   createJobCounts: () => ({ countJobs: async () => 2 }),
   createCatalogueEditor: () => catalogue,
+  createListingModeration: () => ({ flaggedEverywhere: () => bellRead.listings() }),
+  createSkillReview: () => ({ listPending: () => bellRead.skills() }),
   supportGuidesAsSystem: reads.supportGuidesAsSystem,
   supportJobsAsSystem: reads.supportJobsAsSystem,
 }));
@@ -379,7 +398,13 @@ vi.mock('./subscriptions', () => ({
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
-vi.mock('@credalent/audit/composition', () => ({ createAudit: () => ({ listOperatorEntries, listPlatformEntries }) }));
+vi.mock('@credalent/audit/composition', () => ({
+  createAudit: () => ({
+    listOperatorEntries,
+    listPlatformEntries,
+    listPlatformNews: (actions: string[], since: Date) => bellRead.entries(actions, since),
+  }),
+}));
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
 vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
@@ -550,6 +575,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['previewCatalogueImport', 'master_data.edit', () => m.previewCatalogueImport(any)],
     ['importCatalogue', 'master_data.publish', () => m.importCatalogue(any)],
     ['supportOpenCount', 'console.open', () => m.supportOpenCount()],
+    ['operatorBellCount', 'console.open', () => m.operatorBellCount()],
+    ['openOperatorBell', 'console.open', () => m.openOperatorBell()],
+    ['setOperatorBellEmail', 'console.open', () => m.setOperatorBellEmail(true)],
     ['supportQueue', 'support.answer', () => m.supportQueue({ filter: 'all', page: 1 })],
     ['supportRequest', 'support.answer', () => m.supportRequest(DEMO)],
     ['takeSupportRequest', 'support.answer', () => m.takeSupportRequest(DEMO)],
@@ -2146,4 +2174,124 @@ describe('supportSetup (AIV-P5-083)', () => {
       for (const [, read] of called) expect(read.mock.calls[0]?.slice(0, 2)).toEqual(['grant tx', DEMO]);
     },
   );
+});
+
+// AIV-P2-230: what the server answers, through the bell's real rules. Synthetic companies.
+const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000);
+const bellWorkspace = (id: string, name: string, status: string, trialEndsOn: string | null = null) => ({
+  id,
+  name,
+  status,
+  createdAt: ago(90),
+  trialEndsOn,
+});
+const bellSupport = (requestId: string, workspaceId: string | null) => ({
+  requestId,
+  workspaceId,
+  fresh: true,
+  assigneeUserId: null,
+  createdAt: ago(600),
+  dueAt: ago(60),
+  firstAnsweredAt: null,
+  nearDueAt: ago(120),
+});
+const logged = (action: string, type: string, id: string) => ({
+  action,
+  occurredAt: ago(1440),
+  actorId: THEO,
+  subject: { type, id },
+  before: null,
+  after: null,
+});
+
+describe('The operator bell', () => {
+  const OASIS = '0190d4a2-0000-7000-8000-00000000b001';
+  const GULF_TALENT = '0190d4a2-0000-7000-8000-00000000b002';
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+
+  beforeEach(() => {
+    bellRead.workspaces.mockResolvedValue([
+      bellWorkspace(OASIS, 'Oasis Talent', 'pending_approval'),
+      bellWorkspace(GULF_TALENT, 'Gulf Talent Partners', 'active', soon),
+    ]);
+    approvals.waiting.mockResolvedValue([
+      { id: 'q1', action: 'workspaces.suspend', askedBy: THEO, askedAt: ago(30), reason: 'words nobody may see' },
+    ]);
+    bellRead.support.mockResolvedValue([bellSupport('r1', GULF_TALENT), bellSupport('r2', null)]);
+    supportConsole.labelOf.mockImplementation(async (id) =>
+      id === 'r1' ? { number: 'CR-1048', candidateEnding: null } : { number: 'CR-1049', candidateEnding: '551' },
+    );
+    catalogue.listEvalRuns.mockResolvedValue([]);
+    const log = [
+      logged('catalogue.published', 'catalogue_version', 'v9'),
+      logged('subscription.ended', 'workspace', GULF_TALENT),
+    ];
+    bellRead.entries.mockImplementation(async (actions) => log.filter((e) => actions.includes(e.action)));
+  });
+
+  it('counts what needs an Owner, and only lists what is good to know', async () => {
+    session.mockResolvedValue(PIA);
+    const bell = await openOperatorBell();
+    expect(
+      bell.needs.map(({ kind, company, number, candidateEnding }) => [kind, company, number, candidateEnding]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['approval', 'Oasis Talent', undefined, undefined],
+        ['support', 'Gulf Talent Partners', 'CR-1048', null],
+        ['support', null, 'CR-1049', '551'],
+      ]),
+    );
+    expect([bell.waiting, bell.needs.length]).toEqual([4, 4]);
+    expect(bell.news.map((n) => n.what).toSorted()).toEqual(['published', 'subscription_ended', 'trial_ending']);
+    expect(await operatorBellCount()).toEqual({ waiting: 4, partial: false });
+    expect(JSON.stringify(bell)).not.toMatch(/nobody may see|@example\.com|Theo/);
+  });
+
+  // SAFETY: mutation check: gave openOperatorBell the role 'owner' whatever the session's -> this test failed
+  it('answers a Support operator with support alone: no other kind is in the response, and none is read', async () => {
+    config.list = 'theo.platform@example.com';
+    roles.set('pia.platform@example.com', 'support');
+    session.mockResolvedValue(PIA);
+    const bell = await openOperatorBell();
+    expect(bell.needs.map((n) => n.kind)).toEqual(['support', 'support']);
+    expect(bell.news).toEqual([]);
+    expect(JSON.stringify(bell)).not.toMatch(/Oasis|published|subscription|trial/);
+    expect(approvals.waiting).not.toHaveBeenCalled();
+    expect(bellRead.listings).not.toHaveBeenCalled();
+    expect(await operatorBellCount()).toEqual({ waiting: 2, partial: false });
+  });
+
+  it('names a source it could not read, logs which and never why, and does not count this as a visit', async () => {
+    session.mockResolvedValue(PIA);
+    bellRead.support.mockRejectedValue(new Error('select for nadia@example.com'));
+    const bell = await openOperatorBell();
+    expect(bell.failed).toEqual(['support']);
+    expect(bell.needs.map((n) => n.kind)).toEqual(expect.arrayContaining(['approval', 'second_ok']));
+    expect(bellRead.open).toHaveBeenCalledWith(PIA, null);
+    expect(await operatorBellCount()).toEqual({ waiting: 2, partial: true });
+    expect(warn.mock.calls[0]).toEqual([
+      { 'credalent.ops.bell_source': 'support', 'error.type': 'Error' },
+      'operator bell read failed',
+    ]);
+  });
+
+  it('notes the visit as of when the reading began, so what arrives during it is still new', async () => {
+    session.mockResolvedValue(PIA);
+    let readAt = new Date(0);
+    bellRead.support.mockImplementation(async () => {
+      readAt = new Date();
+      await new Promise((done) => setTimeout(done, 5));
+      return [];
+    });
+    await openOperatorBell();
+    const noted = bellRead.open.mock.calls[0]?.[1];
+    expect(noted).toBeInstanceOf(Date);
+    expect(noted?.getTime()).toBeLessThanOrEqual(readAt.getTime());
+  });
+
+  it('says nothing of subscriptions or trials in the pilot', async () => {
+    pilot.on = true;
+    session.mockResolvedValue(PIA);
+    expect((await openOperatorBell()).news.map((n) => n.what)).toEqual(['published']);
+  });
 });

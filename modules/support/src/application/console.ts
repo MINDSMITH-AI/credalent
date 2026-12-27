@@ -216,6 +216,16 @@ export function consoleUseCases(p: ConsolePorts) {
     /** Open requests each operator holds, by user id; an operator with none has no key. */
     openCounts: () => p.index.openByAssignee(),
 
+    /**
+     * How the bell names a request (AIV-P2-230): its number and, for a candidate's question, how their account id ends;
+     * never its title. Null when it is gone.
+     */
+    async labelOf(requestId: string): Promise<{ number: string; candidateEnding: string | null } | null> {
+      const owner = await p.index.ownerOf(parse(id, requestId));
+      const request = owner && (await p.inOwner(owner, (store) => store.find(requestId)));
+      return request ? { number: request.number, candidateEnding: request.candidate?.ending ?? null } : null;
+    },
+
     /** The open requests an operator holds, oldest first, by number ("CR-2041"): what is handed over when they leave. */
     async heldBy(userId: string): Promise<{ requestId: string; number: string }[]> {
       const held: { requestId: string; number: string }[] = [];

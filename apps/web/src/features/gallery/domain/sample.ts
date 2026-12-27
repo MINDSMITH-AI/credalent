@@ -188,6 +188,7 @@ export const sample = {
     leaveOut: 'Leave out this draft',
     ai: 'Calibrate with AI',
     propose: 'Propose as scoring guide version 3',
+    bell: 'Notifications, 3 things need you',
   },
   structure: {
     tileLabel: 'i',

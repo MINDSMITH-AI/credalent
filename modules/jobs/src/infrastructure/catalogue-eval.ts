@@ -50,6 +50,7 @@ export function evalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>):
           status: catalogueEvalRun.status,
           requestedBy: catalogueEvalRun.requestedBy,
           requestedAt: catalogueEvalRun.requestedAt,
+          finishedAt: catalogueEvalRun.finishedAt,
           tokens: catalogueEvalRun.tokens,
         })
         .from(catalogueEvalRun)

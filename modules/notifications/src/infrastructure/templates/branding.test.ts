@@ -147,8 +147,12 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
     reason: 'A photo is not evidence of ability to do the job.',
   },
   'needs-you': { what: ['proof_answered', 'scorecard_due'], link },
+  'operator-waiting': { counts: [{ what: 'approval', count: 1 }], failed: [], link },
+  'operator-summary': { counts: [{ what: 'listing', count: 2 }], failed: ['skills'], link },
 };
 const CREDALENT_OWN: TemplateName[] = [
+  'operator-waiting',
+  'operator-summary',
   'needs-you',
   'application-received',
   'workspace-approved',

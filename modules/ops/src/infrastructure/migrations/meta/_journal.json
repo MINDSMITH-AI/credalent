@@ -43,6 +43,13 @@
       "when": 1798349166127,
       "tag": "0005_operator_invitation",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798388527536,
+      "tag": "0006_charming_agent_brand",
+      "breakpoints": true
     }
   ]
 }
