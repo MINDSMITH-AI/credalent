@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { WorkspaceError } from '@credalent/workspaces';
 import type { ZodType } from 'zod';
 import { initialInviteState, initialManageState } from '../domain/members.ts';
 import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, inviteMember, manageMember } from './memberActions.ts';
@@ -392,6 +393,17 @@ describe('Scenario: At the limit, free roles still join', () => {
   it('nobody is invited as the owner: the form is refused before anything is asked', async () => {
     expect(await inviteAs('owner')).toMatchObject({ error: 'failed', invited: null });
     expect(calls).toEqual([]);
+  });
+});
+
+describe('a role change the module refuses with a reason', () => {
+  // SAFETY: mutation check: removed the last_admin and undo_open mapping from manageMember -> both rows failed ("failed")
+  it.each([
+    ['last_admin', 'lastAdmin'],
+    ['undo_open', 'undoOpen'],
+  ] as const)('%s is shown as %s, and nothing else changes', async (code, error) => {
+    workspaces.changeRole.mockRejectedValueOnce(new WorkspaceError(code));
+    expect(await role()).toEqual({ error, done: 0, link: null });
   });
 });
 

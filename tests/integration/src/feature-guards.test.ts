@@ -165,7 +165,7 @@ beforeAll(async () => {
   ws.sample = await workspace('Sample Logistics LLC', ids.sana);
   // One member on a plan of two: exactly one seat left.
   ws.race = await workspace('Falcon Pay', ids.omar);
-  // Gulf's three places are taken (AIV-P2-207): Alex the owner, Zaid, and an admin. Lina the interviewer uses none.
+  // Gulf's three places are taken (AIV-P2-207): Alex who made it, Zaid, and an admin. Lina the interviewer uses none.
   await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status) values
     (${ws.gulf}, ${ids.zaid}, 'recruiter', 'active'), (${ws.gulf}, ${ids.lina}, 'interviewer', 'active'),
     (${ws.gulf}, ${YARA}, 'admin', 'active')`);

@@ -34,6 +34,7 @@ import { scorecardOverdue, scorecardReminder } from './ScorecardReminder.tsx';
 import { listingModerated } from './ListingModerated.tsx';
 import { renderNeedsYou } from './needsYou.ts';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
+import { operatorInvitation, operatorRoleChanged } from './OperatorTeam.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
 // Loaded only where an email is queued (the web app); the worker sends what was rendered and never imports JSX.
@@ -112,6 +113,8 @@ const TEMPLATES: {
   'question-answered': questionAnswered,
   'plus-payment-failed': plusPaymentFailed,
   'support-access-request': supportAccessRequest,
+  'operator-invitation': operatorInvitation,
+  'operator-role-changed': operatorRoleChanged,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
@@ -148,6 +151,8 @@ const REASONS = {
   'question-answered': 'emails.layout.reasonQuestion',
   'plus-payment-failed': 'emails.layout.reasonPlus',
   'support-access-request': 'emails.layout.reasonMember',
+  'operator-invitation': 'emails.layout.reasonOperatorInvited',
+  'operator-role-changed': 'emails.layout.reasonOperator',
 } as const satisfies Record<Exclude<TemplateName, 'needs-you'>, string>;
 
 export async function renderEmail<T extends TemplateName>(

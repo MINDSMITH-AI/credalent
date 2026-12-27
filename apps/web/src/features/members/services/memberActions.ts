@@ -201,8 +201,7 @@ const inviteOwner = workspaceAction(
     if (!job) return { ok: false };
     // Nobody is invited to a closed job (AIV-P1-478).
     assertJobOpen(job);
-    const lock = await placeLock(ctx, input.role);
-    if (lock) return { ok: false, ...lock };
+    // No members limit here (AIV-P2-207): the schema allows only hiring owners and interviewers, who use no place.
     const emailed = outboundOn();
     const { invitation, token } = await getWorkspaces().inviteToJob(
       ctx,
@@ -309,6 +308,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof PlacesFull) return { ...error.lock, done: previous.done, link: null };
+    if (error instanceof WorkspaceError && (error.code === 'last_admin' || error.code === 'undo_open'))
+      return { error: error.code === 'last_admin' ? 'lastAdmin' : 'undoOpen', done: previous.done, link: null };
     // The owner's role and membership never change here (ADR-029 point 10): the 403 page, as for any refusal.
     if (error instanceof WorkspaceError && error.code === 'forbidden') redirect(NO_ACCESS);
     logFailure('members-manage', error);
@@ -336,7 +337,7 @@ const handOver = workspaceAction(
 
 /**
  * "Hand over the workspace" (AIV-P2-206): the owner asks an admin or takes the request back; the asked admin says yes or
- * no; the old owner undoes it within 7 days. Anyone else gets the 403 page, and each step is audited in the module.
+ * no; the old owner undoes it within 7 days, or gives the undo up. Anyone else gets the 403 page, and each step is audited in the module.
  */
 export async function handOverWorkspace(input: HandOverInput): Promise<{ ok: boolean }> {
   try {

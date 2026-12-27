@@ -84,7 +84,7 @@ export function createWorkspaces(
   });
   const clients = clientsUseCases({ storeFor, newId, authorize: context.authorize });
   return {
-    ...workspacesUseCases({ inWorkspace, newId }),
+    ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
     ...context,
     ...clients,

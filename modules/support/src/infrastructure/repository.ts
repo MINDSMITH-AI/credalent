@@ -382,6 +382,16 @@ export function supportIndex(run: Unscoped): Index {
           .groupBy(requestIndex.assigneeUserId);
         return Object.fromEntries(rows.map((r) => [r.assignee as string, r.total]));
       }),
+    heldBy: (userId) =>
+      run(async (tx) =>
+        rowsWithOwner(
+          await tx
+            .select(ids)
+            .from(requestIndex)
+            .where(and(open, eq(requestIndex.assigneeUserId, userId)))
+            .orderBy(asc(requestIndex.createdAt), asc(requestIndex.requestId)),
+        ),
+      ),
     ofProblem: (problemId) =>
       run(async (tx) =>
         rowsWithOwner(

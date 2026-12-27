@@ -1,4 +1,5 @@
-import { canAccept, canUndo, undoEnds, type HandOver } from '../domain/handOver.ts';
+import { canAccept, canUndo, undoEnds, undoOpen, type HandOver } from '../domain/handOver.ts';
+import { WorkspaceError, type Member } from '../domain/workspace.ts';
 import { ForbiddenError, type Action } from '../domain/permissions.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -16,7 +17,24 @@ export type HandOverView = {
   canUndo: boolean;
   /** When the old owner's undo ends; null unless a hand-over was accepted. */
   undoEnds: Date | null;
+  /** The old owner can still undo: until then the new owner asks nobody else. */
+  undoOpen: boolean;
 };
+
+/**
+ * SAFETY: refuses (`undo_open`) to demote or remove the old owner while they can still undo the hand-over (AIV-P2-206):
+ * the 7 days end only by the clock or by the old owner giving the undo up. Called under the members lock, before any write.
+ */
+export async function assertUndoKept(
+  store: WorkspaceStore,
+  workspaceId: string,
+  members: Member[],
+  userId: string,
+  now: Date,
+) {
+  const handOver = await store.readHandOver(workspaceId);
+  if (undoOpen(handOver, members, now) && handOver.fromUserId === userId) throw new WorkspaceError('undo_open');
+}
 
 /**
  * Ends an open request to `userId`, who is being removed or stops being an admin (AIV-P2-206): the owner is told to
@@ -56,20 +74,24 @@ export function handOverUseCases<Tx>({ storeFor, now, authorize }: HandOverPorts
         canAccept: canAccept(handOver, members, ctx.userId),
         canUndo: canUndo(handOver, members, ctx.userId, now()),
         undoEnds: handOver?.acceptedAt ? undoEnds(handOver.acceptedAt) : null,
+        undoOpen: undoOpen(handOver, members, now()),
       };
     },
 
     /**
      * The owner only: asks one active admin to become the owner. Nothing else changes until they say yes. Asking again
-     * replaces the request, and ends the undo of an earlier hand-over. `ForbiddenError` for anyone who is not an
-     * active admin of this workspace.
+     * replaces the request. `ForbiddenError` for anyone who is not an active admin of this workspace, and for a caller
+     * who stopped being the owner while this call waited for the members lock. `undo_open` while the old owner can
+     * still undo the last hand-over.
      */
     async askHandOver(ctx: WorkspaceContext<Tx>, toUserId: string): Promise<void> {
       await authorize(ctx, 'owner.hand_over');
       const store = storeFor(ctx.tx);
       const members = await store.lockMembers(ctx.workspaceId);
-      if (members.find((m) => m.userId === toUserId && m.status === 'active')?.role !== 'admin')
-        throw new ForbiddenError();
+      const roleOf = (userId: string) => members.find((m) => m.userId === userId && m.status === 'active')?.role;
+      // SAFETY: `ctx.role` was read before the lock: a hand-over accepted meanwhile made the caller an admin.
+      if (roleOf(ctx.userId) !== 'owner' || roleOf(toUserId) !== 'admin') throw new ForbiddenError();
+      if (undoOpen(await store.readHandOver(ctx.workspaceId), members, now())) throw new WorkspaceError('undo_open');
       await store.writeHandOver(ctx.workspaceId, {
         fromUserId: ctx.userId,
         toUserId,
@@ -83,22 +105,30 @@ export function handOverUseCases<Tx>({ storeFor, now, authorize }: HandOverPorts
     },
 
     /**
-     * The owner takes an open or ended request back, or the asked admin says no: the request goes and nothing else
-     * changes. `ForbiddenError` for anyone else, and when there is no such request.
+     * The owner takes an open or ended request back, the asked admin says no, or the old owner gives up the undo of an
+     * accepted hand-over while it is still open ("I do not need to undo"): the request goes and nothing else changes.
+     * `ForbiddenError` for anyone else, when there is no such request, and for an undo that already ran out.
      */
     async endHandOver(ctx: WorkspaceContext<Tx>): Promise<void> {
       await authorize(ctx, 'owner.hand_over_answer');
       const store = storeFor(ctx.tx);
-      await store.lockMembers(ctx.workspaceId);
+      const members = await store.lockMembers(ctx.workspaceId);
       const handOver = await store.readHandOver(ctx.workspaceId);
-      const asker = ctx.role === 'owner' && handOver?.fromUserId === ctx.userId;
-      if (!handOver || handOver.status === 'accepted' || !(asker || handOver.toUserId === ctx.userId))
-        throw new ForbiddenError();
+      const mine = handOver?.fromUserId === ctx.userId;
+      const isOwner = members.some((m) => m.userId === ctx.userId && m.status === 'active' && m.role === 'owner');
+      const reason = !handOver
+        ? null
+        : handOver.status === 'accepted'
+          ? canUndo(handOver, members, ctx.userId, now()) && 'undo_given_up'
+          : mine && isOwner
+            ? 'cancelled'
+            : handOver.toUserId === ctx.userId && 'declined';
+      if (!handOver || !reason) throw new ForbiddenError();
       await store.deleteHandOver(ctx.workspaceId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'owner.hand_over_ended',
         subject: { type: 'member', id: handOver.toUserId },
-        after: { reason: asker ? 'cancelled' : 'declined' },
+        after: { reason },
       });
     },
 

@@ -36,6 +36,13 @@
       "when": 1798322985744,
       "tag": "0004_dizzy_virginia_dare",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798349166127,
+      "tag": "0005_operator_invitation",
+      "breakpoints": true
     }
   ]
 }

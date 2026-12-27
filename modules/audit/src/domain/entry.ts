@@ -428,6 +428,13 @@ export const PLATFORM_ACTIONS = [
   // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
   'business.month_saved',
   'business.decision_day_set',
+  // AIV-P2-202: an invitation to the operator team, by its id: made, sent again, taken back, accepted (by the invited).
+  'operator.invited',
+  'operator.invitation_resent',
+  'operator.invitation_withdrawn',
+  'operator.invitation_accepted',
+  // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
+  'operator.signed_out',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

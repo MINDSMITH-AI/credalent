@@ -18,11 +18,13 @@
 // Deviation (owner, 19 Dec 2026): Interviews follows Jobs, where the artboards put Candidates first.
 // AIV-P2-180: the bell (R-Bell) sits beside the avatar, so it stays in the bar on a phone. Under 640 px the bar shows
 // the logo mark only (the word stays for screen readers): with it, the bell pushes the avatar to a second row.
+// Deviation (owner, 27 Dec 2026): the operator's name, email and "Sign out" open under the avatar in the top bar, not
+// at the foot of the sidebar as the operator artboards draw them; the sidebar's logo stays put while its links scroll.
 // Section counts only where a contract supplies a real one (AGENTS.md 1.7, AIV-P1-094): Inbox (AIV-P1-021), Interviews
 // (AIV-P2-002).
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Clock } from 'lucide-react';
-import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer } from '@credalent/ui';
+import { Avatar, Button, Chip, IconButton, Logo, Note, PageContainer, Popover } from '@credalent/ui';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -242,7 +244,8 @@ export function AppShell({
         }
         return;
       }
-      if (e.key !== 'Escape') return;
+      // An open panel in the bar (the operator's account) took this Escape: it closes alone, the menu stays.
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       onCloseNav();
       menuRef.current?.focus();
     };
@@ -255,6 +258,17 @@ export function AppShell({
   );
   const foot = sidebar.filter((screen) => 'foot' in screen);
   const sections = sidebar.filter((screen) => !('foot' in screen));
+  // In the sidebar for a member, under the avatar for the operator.
+  const signOutForm = (
+    <form action={signOutAction}>
+      <button type="submit" className={`${navLink} w-full cursor-pointer`}>
+        <svg {...navIcon}>
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
+        {t('signOut')}
+      </button>
+    </form>
+  );
   return (
     // Under 1024px: header, then the opened menu, then the page stack in one column.
     // From 1024 px the top bar sticks and the sidebar is fixed, so only the page moves (owner, 19 Dec 2026); the window
@@ -344,7 +358,7 @@ export function AppShell({
           </div>
           {bell}
           {/* AIV-P1-228: the avatar opens the member's account page and shows initials only. The operator has no
-              account page: the avatar only says who is acting. */}
+              account page: the avatar opens who is acting (AIV-P2-052) and "Sign out". */}
           {member ? (
             <Link
               href="/app/account"
@@ -356,10 +370,26 @@ export function AppShell({
             </Link>
           ) : (
             operator && (
-              <span className="max-md:ms-auto">
-                <Avatar name={operator.who.name} />
-                <span className="sr-only">{t('account', { name: operator.who.name })}</span>
-              </span>
+              <Popover
+                label={t('account', { name: operator.who.name })}
+                trigger={
+                  <button
+                    type="button"
+                    className="grid size-11 cursor-pointer place-items-center rounded-full max-md:ms-auto"
+                  >
+                    <Avatar name={operator.who.name} />
+                    <span className="sr-only">{t('account', { name: operator.who.name })}</span>
+                  </button>
+                }
+              >
+                <p className="flex min-w-0 flex-col">
+                  <span className="truncate font-bold">{operator.who.name}</span>
+                  <span className="truncate text-meta text-text-2" title={operator.who.email}>
+                    {operator.who.email}
+                  </span>
+                </p>
+                {signOutForm}
+              </Popover>
             )
           )}
         </div>
@@ -370,12 +400,14 @@ export function AppShell({
         ref={navRef}
         id={navId}
         aria-label={operator?.navLabel ?? t('nav.label')}
-        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-3 lg:fixed lg:inset-y-0 lg:start-0 lg:z-30 lg:flex lg:w-60 lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
+        className={`${navOpen ? 'flex' : 'hidden'} flex-col gap-5 border-b border-border bg-surface px-3 py-4 lg:pt-0 lg:scroll-pt-20 lg:fixed lg:inset-y-0 lg:start-0 lg:z-30 lg:flex lg:w-60 lg:overflow-y-auto lg:border-e lg:border-b-0 print:hidden`}
       >
+        {/* The lockup stays put while the links scroll under it on a short window (owner, 27 Dec 2026): it holds the
+            rail's top padding, so nothing shows above it, and the rail's scroll padding keeps a focused link out from under it. */}
         <Link
           href={operator?.home ?? '/app'}
           onClick={onCloseNav}
-          className={`flex items-center gap-3 px-3 font-display text-section text-text ${operator ? 'min-h-11' : 'h-11'}`}
+          className={`flex items-center gap-3 bg-surface px-3 font-display text-section text-text lg:sticky lg:top-0 lg:z-10 lg:box-content lg:pt-3 ${operator ? 'min-h-11' : 'h-11'}`}
         >
           {operator ? (
             <Logo wordmark={t('wordmark')} suffix={operator.title} stacked />
@@ -474,48 +506,35 @@ export function AppShell({
             </ul>
           </div>
         )}
-        <div className="mt-auto border-t border-border pt-3">
-          {operator && (
-            <p className="mb-3 flex min-w-0 flex-col rounded-control bg-surface-subtle p-3">
-              <span className="truncate text-body font-bold text-text">{operator.who.name}</span>
-              <span className="truncate text-meta text-text-2" title={operator.who.email}>
-                {operator.who.email}
-              </span>
-            </p>
-          )}
-          {foot.map((screen) => {
-            const { id, path } = screen;
-            const locked = secondFactorMissing && 'lock' in screen;
-            return (
-              <Link
-                key={id}
-                href={path}
-                onClick={onCloseNav}
-                aria-current={id === activeId ? 'page' : undefined}
-                // Status travels with an icon and a word: the lock, and the name that says why (AIV-P1-480).
-                {...(locked && { 'aria-label': t('nav.settingsLocked'), title: t('nav.settingsLocked') })}
-                className={navLink}
-              >
-                <svg {...navIcon}>{sectionIcons[id]}</svg>
-                {t(`nav.${id}`)}
-                {locked && (
-                  <svg {...navIcon} className="ms-auto size-4 shrink-0">
-                    <rect x="5" y="11" width="14" height="9" rx="2" />
-                    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-                  </svg>
-                )}
-              </Link>
-            );
-          })}
-          <form action={signOutAction}>
-            <button type="submit" className={`${navLink} w-full cursor-pointer`}>
-              <svg {...navIcon}>
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-              {t('signOut')}
-            </button>
-          </form>
-        </div>
+        {!operator && (
+          <div className="mt-auto border-t border-border pt-3">
+            {foot.map((screen) => {
+              const { id, path } = screen;
+              const locked = secondFactorMissing && 'lock' in screen;
+              return (
+                <Link
+                  key={id}
+                  href={path}
+                  onClick={onCloseNav}
+                  aria-current={id === activeId ? 'page' : undefined}
+                  // Status travels with an icon and a word: the lock, and the name that says why (AIV-P1-480).
+                  {...(locked && { 'aria-label': t('nav.settingsLocked'), title: t('nav.settingsLocked') })}
+                  className={navLink}
+                >
+                  <svg {...navIcon}>{sectionIcons[id]}</svg>
+                  {t(`nav.${id}`)}
+                  {locked && (
+                    <svg {...navIcon} className="ms-auto size-4 shrink-0">
+                      <rect x="5" y="11" width="14" height="9" rx="2" />
+                      <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+                    </svg>
+                  )}
+                </Link>
+              );
+            })}
+            {signOutForm}
+          </div>
+        )}
       </nav>
       <div className="lg:ms-60 print:ms-0">
         <PageContainer as="main" id="content" data-page-shell tabIndex={-1}>

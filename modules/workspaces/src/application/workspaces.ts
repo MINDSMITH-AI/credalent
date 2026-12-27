@@ -16,7 +16,7 @@ import {
   type WorkspaceType,
 } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
-import { endRequestTo } from './handOver.ts';
+import { assertUndoKept, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
@@ -163,6 +163,7 @@ export type Ports<Tx = unknown> = {
   /** Runs `work` in one transaction scoped to `workspaceId` (row-level security, ADR-005). */
   inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
   newId(): string;
+  now(): Date;
 };
 
 export type CreateWorkspaceInput = {
@@ -178,20 +179,20 @@ export type CreateWorkspaceInput = {
    * work until an operator approves it. The seed and tests leave it out: active at once.
    */
   needsApproval?: boolean;
-  /** The signed-in user, from the request context; becomes the workspace's owner (ADR-029 point 10). */
+  /** The signed-in user, from the request context; becomes the workspace's first admin. */
   creatorUserId: string;
 };
 
 export type ChangeRoleInput = { workspaceId: string; actorUserId: string; targetUserId: string; role: Role };
 
-export function workspacesUseCases<Tx>({ inWorkspace, newId }: Ports<Tx>) {
+export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
   return {
     createWorkspace(input: CreateWorkspaceInput): Promise<Workspace> {
       const id = newId();
       return inWorkspace(id, async (store) => {
         const { creatorUserId, synthetic = false, needsApproval = false, ...fields } = input;
         const status = needsApproval ? 'pending_approval' : 'active';
-        // Every workspace starts as an in-house team; its owner or an admin makes it an agency with setWorkspaceType.
+        // Every workspace starts as an in-house team; an admin makes it an agency with setWorkspaceType.
         const workspace = await store.insertWorkspace({
           id,
           type: 'in_house',
@@ -200,7 +201,7 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId }: Ports<Tx>) {
           synthetic,
           status,
         });
-        await store.insertMember({ workspaceId: id, userId: creatorUserId, role: 'owner', status: 'active' });
+        await store.insertMember({ workspaceId: id, userId: creatorUserId, role: 'admin', status: 'active' });
         // The creator lands in the new workspace (AIV-P0-010).
         await store.setActiveWorkspace(creatorUserId, id);
         await store.audit(id, creatorUserId, { action: 'workspace.created', subject: { type: 'workspace', id } });
@@ -226,6 +227,7 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId }: Ports<Tx>) {
       return inWorkspace(workspaceId, async (store, tx) => {
         const members = await store.lockMembers(workspaceId);
         assertCanChangeRole(members, actorUserId, targetUserId, role);
+        if (role !== 'admin') await assertUndoKept(store, workspaceId, members, targetUserId, now());
         const roleOf = (userId: string) => members.find((m) => m.userId === userId)?.role;
         const [actor, before] = [roleOf(actorUserId), roleOf(targetUserId)];
         if (takesPlace && actor && before && recruits(role) && !recruits(before)) {

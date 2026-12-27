@@ -1566,8 +1566,8 @@ const startedFor = (roles: string) =>
     returning id`);
 
 describe('operator messages', () => {
-  // Earlier tests add people to the first workspace, so how many there are is read, not assumed. Ayesha is the owner of
-  // both workspaces, and a message for admins reaches the owner too (AIV-P2-206, ADR-029 point 9).
+  // Earlier tests add people to the first workspace, so how many there are is read, not assumed. Ayesha made both
+  // workspaces; a message for admins reaches a workspace's owner too (AIV-P2-206, ADR-029 point 9).
   let people = 0;
   beforeEach(async () => {
     const [n] = await admin.execute<{ people: number }>(sql`select count(distinct user_id)::int as people

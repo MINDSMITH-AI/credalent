@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // role: one owner per company, the hand-over and its 7 days to undo, and who uses a place. Synthetic cast only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const user = (n: number) => `0190d4a2-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const [AYESHA, YARA, OMAR, RANA, HUDA, LINA] = [user(1), user(2), user(3), user(4), user(5), user(6)];
+const [AYESHA, YARA, OMAR, RANA, HUDA] = [user(1), user(2), user(3), user(4), user(5)];
 const DAY = 86_400_000;
 
 let container: StartedPostgreSqlContainer;
@@ -59,15 +59,26 @@ const addMember = (workspaceId: string, userId: string, role: AssignableRole) =>
       sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${workspaceId}, ${userId}, ${role}, 'active')`,
     ),
   );
+/** A workspace as `createWorkspace` makes it, by Ayesha. */
+const created = async (name: string) =>
+  (
+    await workspaces.createWorkspace({
+      name,
+      company: name,
+      hiringFocus: 'several',
+      synthetic: true,
+      creatorUserId: AYESHA,
+    })
+  ).id;
+/** Makes `userId` the workspace's owner, as the release that gives each workspace its owner will (ADR-029 point 10). */
+const makeOwner = (workspaceId: string, userId = AYESHA) =>
+  admin.execute(
+    sql`update workspaces.member set role = 'owner' where workspace_id = ${workspaceId} and user_id = ${userId}`,
+  );
 /** "Gulf Talent Partners": Ayesha the owner, Yara and Omar admins, Rana a recruiter. */
 const company = async (name: string) => {
-  const { id } = await workspaces.createWorkspace({
-    name,
-    company: name,
-    hiringFocus: 'several',
-    synthetic: true,
-    creatorUserId: AYESHA,
-  });
+  const id = await created(name);
+  await makeOwner(id);
   await addMember(id, YARA, 'admin');
   await addMember(id, OMAR, 'admin');
   await addMember(id, RANA, 'recruiter');
@@ -102,7 +113,7 @@ const undo = (workspaceId: string, userId = AYESHA) => as(userId, workspaceId, (
 const view = (workspaceId: string, userId: string) => as(userId, workspaceId, (ctx) => workspaces.getHandOver(ctx));
 
 describe('Scenario: The owner keeps admin rights and second factor', () => {
-  it('a new workspace has its creator as owner, who can do what an admin does', async () => {
+  it('the owner can do what an admin does', async () => {
     const id = await company('Owner rights');
     await as(AYESHA, id, async (ctx) => {
       expect(ctx.role).toBe('owner');
@@ -393,39 +404,165 @@ describe('Scenario: The admin asked is gone', () => {
   });
 });
 
-describe('A workspace with no owner gives it to the first admin who joins', () => {
-  it('the first invited admin to accept becomes the owner; the next one an admin', async () => {
-    const id = await company('No owner yet');
-    const invite = (email: string) =>
-      as(AYESHA, id, (ctx) =>
-        workspaces.inviteMember(ctx, { email, role: 'admin', title: null, jobIds: [], clientIds: [] }),
-      );
-    const [first, second] = [await invite('lina@example.com'), await invite('huda@example.com')];
-    // As a workspace the migration found with no active admin: nobody is the owner or an admin.
-    await admin.execute(sql`update workspaces.member set role = 'recruiter' where workspace_id = ${id}`);
-    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, first.token);
-    await workspaces.acceptInvitation({ userId: HUDA, email: 'huda@example.com' }, second.token);
-    expect(await roles(id)).toMatchObject({ [LINA]: 'owner', [HUDA]: 'admin' });
-    const [accepted] = await admin.execute<{ after: unknown }>(
-      sql`select after from audit.entry where workspace_id = ${id} and action = 'invitation.accepted' order by seq limit 1`,
-    );
-    expect(accepted?.after).toMatchObject({ userId: LINA, role: 'owner' });
+// Release 1 (ADR-029 point 10): no workspace has an owner until the release that gives each its own, so a workspace
+// without one must behave exactly as before the owner role.
+describe('A workspace with no owner behaves as before', () => {
+  it('its creator is an admin, and nothing asks for an owner', async () => {
+    const id = await created('No owner');
+    expect(await roles(id)).toEqual({ [AYESHA]: 'admin' });
+    await as(AYESHA, id, async (ctx) => {
+      for (const action of ['member.invite', 'workspace.settings', 'job.create'] as const)
+        await workspaces.authorize(ctx, action);
+    });
+    expect(await view(id, AYESHA)).toEqual({
+      handOver: null,
+      canAccept: false,
+      canUndo: false,
+      undoEnds: null,
+      undoOpen: false,
+    });
+    // Nobody is the owner, so nobody hands over or opens the plan.
+    await addMember(id, YARA, 'admin');
+    await expect(as(AYESHA, id, (ctx) => workspaces.askHandOver(ctx, YARA))).rejects.toThrow(ForbiddenError);
+    await expect(as(AYESHA, id, (ctx) => workspaces.authorize(ctx, 'workspace.plan'))).rejects.toThrow(ForbiddenError);
   });
 
-  it('an invited recruiter does not become the owner', async () => {
-    const id = await company('No owner, recruiter joins');
-    const { token } = await as(AYESHA, id, (ctx) =>
-      workspaces.inviteMember(ctx, {
-        email: 'lina@example.com',
-        role: 'recruiter',
-        title: null,
-        jobIds: [],
-        clientIds: [],
-      }),
+  // SAFETY: mutation check: removed the last-admin check from assertCanChangeRole -> this test failed (the last admin
+  // became a recruiter, then was removed)
+  it('its last admin cannot stop being one or be removed; with a second admin, one may', async () => {
+    const id = await created('No owner, one admin');
+    await addMember(id, RANA, 'recruiter');
+    await expect(
+      workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: AYESHA, role: 'recruiter' }),
+    ).rejects.toThrow(new WorkspaceError('last_admin'));
+    await expect(as(AYESHA, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(
+      new WorkspaceError('last_admin'),
     );
-    await admin.execute(sql`update workspaces.member set role = 'recruiter' where workspace_id = ${id}`);
-    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
-    expect((await roles(id))[LINA]).toBe('recruiter');
+    expect(await roles(id)).toEqual({ [AYESHA]: 'admin', [RANA]: 'recruiter' });
+    await addMember(id, YARA, 'admin');
+    await workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: AYESHA, role: 'recruiter' });
+    await expect(as(YARA, id, (ctx) => workspaces.removeMember(ctx, YARA))).rejects.toThrow(
+      new WorkspaceError('last_admin'),
+    );
+    expect(await roles(id)).toEqual({ [AYESHA]: 'recruiter', [RANA]: 'recruiter', [YARA]: 'admin' });
+  });
+});
+
+// S2 of the review: the caller's role is read before the members lock, so it is asked again under it.
+describe('A request from someone who stopped being the owner while it waited', () => {
+  // SAFETY: mutation check: removed the `roleOf(ctx.userId) !== 'owner'` test from askHandOver -> this test failed (the
+  // accepted hand-over was overwritten by a request from an admin, and its undo was gone)
+  it('is refused: the accepted hand-over and its undo stay', async () => {
+    const id = await company('Ask and accept');
+    await ask(id);
+    const other = createDb(urlFor('aivera_app'), { max: 1 });
+    let asked: Promise<void> | undefined;
+    try {
+      await withWorkspace(other, id, async (tx) => {
+        // What Yara's accept does, not yet committed: lock every member row, swap the two roles, mark it accepted.
+        await tx.execute(
+          sql`select user_id from workspaces.member where workspace_id = ${id} order by user_id for update`,
+        );
+        await tx.execute(
+          sql`update workspaces.member set role = 'admin' where workspace_id = ${id} and user_id = ${AYESHA}`,
+        );
+        await tx.execute(
+          sql`update workspaces.member set role = 'owner' where workspace_id = ${id} and user_id = ${YARA}`,
+        );
+        await tx.execute(sql`update workspaces.hand_over set status = 'accepted', accepted_at = ${now.toISOString()}
+          where workspace_id = ${id}`);
+        // Ayesha, still the owner when her request was authorised, asks Omar.
+        asked = ask(id, OMAR);
+        asked.catch(() => {}); // awaited below; avoids an unhandled rejection while this transaction is open
+        for (let i = 0; (await waits()) === 0; i++) {
+          if (i > 200) throw new Error('askHandOver never waited on the lock');
+          await sleep(25);
+        }
+      });
+    } finally {
+      await other.$client.end();
+    }
+    await expect(asked).rejects.toThrow(ForbiddenError);
+    expect(await request(id)).toEqual({ from_user_id: AYESHA, to_user_id: YARA, status: 'accepted' });
+    expect(await view(id, AYESHA)).toMatchObject({ canUndo: true });
+    expect((await entries(id)).map((e) => e.action)).toEqual(['owner.hand_over_asked']);
+  });
+});
+
+/** A hand-over just accepted: Yara the owner, Ayesha an admin who can undo. */
+const handed = async (name: string) => {
+  const id = await company(name);
+  await ask(id);
+  await accept(id);
+  return id;
+};
+
+// S3 of the review: "You can undo this for 7 days" must stay true whatever the new owner or another admin does.
+describe('The old owner keeps the undo for 7 days', () => {
+  const undoOpenError = new WorkspaceError('undo_open');
+
+  // SAFETY: mutation check: removed the undoOpen refusal from askHandOver -> this test failed (the new owner's request
+  // replaced the accepted hand-over and the undo was gone)
+  it('the new owner cannot ask anyone else while it is open, and is told until when', async () => {
+    const id = await handed('Undo kept from a new request');
+    await expect(as(YARA, id, (ctx) => workspaces.askHandOver(ctx, OMAR))).rejects.toThrow(undoOpenError);
+    expect(await view(id, YARA)).toMatchObject({ undoOpen: true, undoEnds: new Date(now.getTime() + 7 * DAY) });
+    expect(await request(id)).toMatchObject({ status: 'accepted', to_user_id: YARA });
+    await undo(id);
+    expect(await roles(id)).toEqual(START);
+  });
+
+  // SAFETY: mutation check: removed assertUndoKept from changeRole -> the demote half failed; from removeMember -> the
+  // remove half failed (the old owner lost the role, and with it the undo)
+  it('nobody demotes or removes the old owner while it is open, not even themselves', async () => {
+    const id = await handed('Undo kept from a demotion');
+    for (const actor of [YARA, OMAR, AYESHA]) {
+      await expect(
+        workspaces.changeRole({ workspaceId: id, actorUserId: actor, targetUserId: AYESHA, role: 'recruiter' }),
+      ).rejects.toThrow(undoOpenError);
+      await expect(as(actor, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
+    }
+    expect(await roles(id)).toEqual(HANDED);
+    // Another admin is changed as on any day.
+    await workspaces.changeRole({ workspaceId: id, actorUserId: YARA, targetUserId: OMAR, role: 'recruiter' });
+    await undo(id);
+    expect(await roles(id)).toEqual({ ...START, [OMAR]: 'recruiter' });
+  });
+
+  it('once the old owner gives it up, audited, the new owner asks again and the old owner can be changed', async () => {
+    const id = await handed('Undo given up');
+    // Only the old owner gives it up.
+    for (const other of [YARA, OMAR])
+      await expect(as(other, id, (ctx) => workspaces.endHandOver(ctx))).rejects.toThrow(ForbiddenError);
+    await as(AYESHA, id, (ctx) => workspaces.endHandOver(ctx));
+    expect(await request(id)).toBeNull();
+    expect((await entries(id)).at(-1)).toMatchObject({
+      action: 'owner.hand_over_ended',
+      actor: AYESHA,
+      after: { reason: 'undo_given_up' },
+    });
+    await expect(undo(id)).rejects.toThrow(ForbiddenError);
+    await as(YARA, id, (ctx) => workspaces.askHandOver(ctx, OMAR));
+    await workspaces.changeRole({ workspaceId: id, actorUserId: YARA, targetUserId: AYESHA, role: 'recruiter' });
+    expect(await roles(id)).toEqual({ ...HANDED, [AYESHA]: 'recruiter' });
+  });
+
+  it('after the 7 days the new owner asks again and the old owner can be removed', async () => {
+    const start = now;
+    try {
+      const id = await handed('Undo ran out');
+      now = new Date(start.getTime() + 7 * DAY);
+      expect(await view(id, YARA)).toMatchObject({ undoOpen: false });
+      // SAFETY: mutation check: let the old owner give up an undo whatever the day (`mine && 'undo_given_up'`) -> this
+      // failed (an `undo_given_up` entry was audited for an undo that had already run out)
+      await expect(as(AYESHA, id, (ctx) => workspaces.endHandOver(ctx))).rejects.toThrow(ForbiddenError);
+      expect((await entries(id)).map((e) => e.action)).toEqual(['owner.hand_over_asked', 'owner.handed_over']);
+      await as(YARA, id, (ctx) => workspaces.askHandOver(ctx, OMAR));
+      await as(YARA, id, (ctx) => workspaces.removeMember(ctx, AYESHA));
+      expect(await roles(id)).toEqual({ [YARA]: 'owner', [OMAR]: 'admin', [RANA]: 'recruiter' });
+    } finally {
+      now = start;
+    }
   });
 });
 
@@ -436,13 +573,8 @@ const used = (workspaceId: string) =>
 describe('Scenario: What counts, and only the workspace’s own people count', () => {
   // SAFETY: mutation check: removed `&& recruits(m.role)` from seatsUsed -> this test failed (9 places, not 5)
   it('the owner, 1 admin, 2 recruiters, 2 hiring owners, 2 interviewers, an invited recruiter and an invited interviewer use 5 places', async () => {
-    const { id } = await workspaces.createWorkspace({
-      name: 'Places',
-      company: 'Places',
-      hiringFocus: 'several',
-      synthetic: true,
-      creatorUserId: AYESHA,
-    });
+    const id = await created('Places');
+    await makeOwner(id);
     const team: AssignableRole[] = [
       'admin',
       'recruiter',

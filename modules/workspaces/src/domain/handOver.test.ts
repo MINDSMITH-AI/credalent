@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canAccept, canUndo, undoEnds, type HandOver } from './handOver.ts';
+import { canAccept, canUndo, undoEnds, undoOpen, type HandOver } from './handOver.ts';
 import type { Member, Role } from './workspace.ts';
 
 const member = (userId: string, role: Role, status: Member['status'] = 'active'): Member => ({
@@ -56,6 +56,17 @@ describe('canUndo', () => {
     expect(canUndo(accepted, [member('ayesha', 'recruiter'), member('yara', 'owner')], 'ayesha', now)).toBe(false);
     expect(canUndo(accepted, [member('ayesha', 'admin'), member('yara', 'admin')], 'ayesha', now)).toBe(false);
     expect(canUndo(asked, before, 'ayesha', now)).toBe(false);
+  });
+
+  // The undo is open for anyone asking, not only the old owner: it is what stops a new request and a demotion.
+  it('undoOpen: for the 7 days, while the two hold their roles; never for a request not yet accepted', () => {
+    expect(undoOpen(accepted, after, new Date('2026-12-08T09:59:59Z'))).toBe(true);
+    expect(undoOpen(accepted, after, new Date('2026-12-08T10:00:00Z'))).toBe(false);
+    expect(
+      undoOpen(accepted, [member('ayesha', 'recruiter'), member('yara', 'owner')], new Date('2026-12-02T10:00:00Z')),
+    ).toBe(false);
+    expect(undoOpen(asked, before, new Date('2026-12-02T10:00:00Z'))).toBe(false);
+    expect(undoOpen(null, before, new Date('2026-12-02T10:00:00Z'))).toBe(false);
   });
 
   it('ends exactly 7 days after the hand-over', () => {

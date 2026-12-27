@@ -231,22 +231,29 @@ export interface AiBudgetConsole {
 
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
-  /** Creates the workspace, makes the creator its owner (ADR-029 point 10) and their active workspace, in one transaction. */
+  /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;
   /** The user's active membership of the workspace; null when they are not a member, or are invited or removed. */
   getMembership(userId: string, workspaceId: string): Promise<Member | null>;
   /**
    * The owner and admins only. The owner's role never changes here and nobody is made owner (`forbidden`, ADR-029
-   * point 10). Throws `WorkspaceError` (`forbidden`, `not_found`). `takesPlace` runs in the change's transaction, before
+   * point 10), a workspace without an owner keeps its last admin (`last_admin`), and the old owner keeps their role
+   * while they can undo a hand-over (`undo_open`). Throws `WorkspaceError` (`forbidden`, `not_found`). `takesPlace` runs in the change's transaction, before
    * the write, when the new role uses a place and the old one did not (ADR-029 point 12); it throws to refuse.
    */
   changeRole(input: ChangeRoleInput, takesPlace?: (ctx: WorkspaceContext) => Promise<void>): Promise<void>;
 
   /** The owner and admins: the workspace's hand-over request and what the caller may do with it (AIV-P2-206). */
   getHandOver(ctx: WorkspaceContext): Promise<HandOverView>;
-  /** The owner only: asks one active admin to become the owner; `ForbiddenError` for anyone else. Audited last. */
+  /**
+   * The owner only: asks one active admin to become the owner; `ForbiddenError` for anyone else, `undo_open` while the
+   * old owner can still undo the last hand-over. Audited last.
+   */
   askHandOver(ctx: WorkspaceContext, toUserId: string): Promise<void>;
-  /** The owner takes the request back, or the asked admin says no. `ForbiddenError` for anyone else. Audited last. */
+  /**
+   * The owner takes the request back, the asked admin says no, or the old owner gives up the undo of an accepted
+   * hand-over. `ForbiddenError` for anyone else. Audited last.
+   */
   endHandOver(ctx: WorkspaceContext): Promise<void>;
   /** The asked admin says yes: they become the owner, the old owner an admin, in one transaction. Audited last. */
   acceptHandOver(ctx: WorkspaceContext): Promise<void>;
@@ -429,7 +436,8 @@ export interface WorkspacesContract {
   changeJobAccess(ctx: WorkspaceContext, userId: string, access: JobAccess): Promise<void>;
   /**
    * Admins. Removes the member, their grants and their active-workspace pointer here; refuses the owner
-   * (`forbidden`). Callers first clear the jobs the member owns (jobs `changeHiringOwner(ctx, job, null)`, as the
+   * (`forbidden`), the last admin of a workspace without an owner (`last_admin`) and an old owner who can still undo
+   * a hand-over (`undo_open`). Callers first clear the jobs the member owns (jobs `changeHiringOwner(ctx, job, null)`, as the
    * members page does), since this module does not know jobs.
    */
   removeMember(ctx: WorkspaceContext, userId: string): Promise<void>;

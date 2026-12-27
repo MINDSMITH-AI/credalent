@@ -171,7 +171,7 @@ export const parseManageForm = (form: FormData): ManageForm | null =>
     clientIds: formIds(form, 'clientIds'),
   }).data ?? null;
 
-export type ManageError = 'failed';
+export type ManageError = 'lastAdmin' | 'undoOpen' | 'failed';
 /**
  * The last change's result; `done` counts changes, so a dialog can close after its own one succeeds. `link` is the new
  * link "Make a new link" made, shown once.
@@ -201,12 +201,12 @@ export const placeFor = (role: Role, places: Places) =>
  * "Hand over the workspace" (AIV-P2-206, R-Roles artboard), as the signed-in owner or admin sees it. `choose`: the owner
  * may ask an admin. `asked`: the owner waits for `person`. `ended`: `person` is no longer an admin, so the owner chooses
  * again. `accept`: the owner `person` asked this admin. `undo`: this admin handed over to `person` and may take it back
- * until `undoEnds`. `none`: another admin, who only reads who the owner is.
+ * until `undoEnds`, or give that up. `wait`: this owner took over from `person`, who can undo until `undoEnds`; until
+ * then the owner asks nobody else. `none`: another admin, who only reads who the owner is.
  */
 export type HandOverCard = {
-  /** The owner's name; null for a workspace that has no owner yet. */
-  owner: string | null;
-  step: 'choose' | 'asked' | 'ended' | 'accept' | 'undo' | 'none';
+  owner: string;
+  step: 'choose' | 'asked' | 'ended' | 'accept' | 'undo' | 'wait' | 'none';
   person: string | null;
   /** The active admins the owner may ask. */
   admins: Option[];

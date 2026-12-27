@@ -1,6 +1,6 @@
 import { MAX_COMPARE, MIN_COMPARE } from '@/features/compare/domain/compare.ts';
 import type { CandidateRow } from './ranking.ts';
-import { recruits, type Role } from '@credalent/workspaces';
+import type { Role } from '@credalent/workspaces';
 
 // AIV-P1-036: selecting candidates on the ranking and the bulk actions on them.
 
@@ -30,7 +30,10 @@ export const MAX_REQUEST = 10;
  * 1.3). The server decides this; with none, the page offers no selection.
  */
 export const bulkActionsFor = (role: Role, flags: ReadonlySet<string>): BulkActionId[] =>
-  recruits(role) ? BULK_ACTIONS.filter(({ flag }) => flag === null || flags.has(flag)).map(({ id }) => id) : [];
+  // Not the module's `recruits`: client components import this file, and a value import would ship the module to them.
+  role !== 'hiring_owner' && role !== 'interviewer'
+    ? BULK_ACTIONS.filter(({ flag }) => flag === null || flags.has(flag)).map(({ id }) => id)
+    : [];
 
 /**
  * The `selected` value, in the URL and in the ranking's state: comma-separated application ids. Only ids of this job's

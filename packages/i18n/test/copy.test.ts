@@ -25,6 +25,12 @@ const MEMBER_ROLE_KEYS = new Set([
   'ops.team.columns.role',
   'ops.team.rolesPage.title',
   'ops.team.rolesPage.noCandidates',
+  // A person's page: the heading of their role choices (AIV-P2-203, A-TeamPerson.dc.html).
+  'ops.team.person.role',
+  // "Your role changed" to someone on the operator team (AIV-P2-203).
+  'emails.operatorRoleChanged.subject',
+  'emails.operatorRoleChanged.heading',
+  'emails.operatorRoleChanged.body',
   // AIV-P2-207: who uses a seat, by their role in the workspace, never a job.
   'ops.workspaces.account.plan.refusals.seats_in_use',
   'emails.memberInvitation.preheader',

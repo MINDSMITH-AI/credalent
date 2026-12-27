@@ -9,14 +9,16 @@ import { handOverWorkspace } from '../services/memberActions.ts';
  */
 export function useHandOverController(card: HandOverCard, send = handOverWorkspace) {
   const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState(card.admins[0]?.value ?? '');
+  const [selected, setSelected] = useState('');
+  // Derived on every render: the page reads the admins again without remounting this, so a stored choice goes stale.
+  const chosen = card.admins.find((admin) => admin.value === selected) ?? card.admins[0];
   const [failed, setFailed] = useState(false);
   const [pending, run] = usePending();
   return {
     card,
     choosing,
     onChoosing: setChoosing,
-    selected,
+    selected: chosen?.value ?? '',
     onSelect: setSelected,
     pending,
     failed,

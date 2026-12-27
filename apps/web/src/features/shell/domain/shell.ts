@@ -1,7 +1,6 @@
 import { initials as personInitials } from '@credalent/ui/initials';
 import type { Role, WorkspaceStatus } from '@credalent/workspaces';
 import type { Capability } from './navigation.ts';
-import { recruits } from '@credalent/workspaces';
 
 export type Member = {
   name: string;
@@ -43,7 +42,11 @@ export function shellMember({
   status: WorkspaceStatus;
   trialEnded?: boolean;
 }): Member {
-  const capabilities: Capability[] = recruits(role) ? ['member', 'recruiter'] : ['member'];
+  // The owner, admins and recruiters: everyone but the two job-scoped roles. Written here and not with the module's
+  // `recruits`: this file is in the browser bundle of every page (the theme switch), and a value imported from
+  // `@credalent/workspaces` brings the whole module with it (about 32 kB on the candidate site).
+  const recruiting = role !== 'hiring_owner' && role !== 'interviewer';
+  const capabilities: Capability[] = recruiting ? ['member', 'recruiter'] : ['member'];
   return {
     name,
     initials: personInitials(name),

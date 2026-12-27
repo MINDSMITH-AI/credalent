@@ -22,6 +22,7 @@ const run = async (from: Role, to: Role, takesPlace: () => Promise<void>) => {
   const { changeRole } = workspacesUseCases({
     inWorkspace: (_id, work) => work(store as unknown as WorkspaceStore, null),
     newId: () => 'id',
+    now: () => new Date('2026-12-26T09:00:00Z'),
   });
   const change = changeRole({ workspaceId: W, actorUserId: 'alex', targetUserId: 'lina', role: to }, takesPlace);
   return { store, change };
@@ -69,6 +70,7 @@ describe('changeRole and job grants', () => {
     const { changeRole } = workspacesUseCases({
       inWorkspace: (_id, work) => work(store as unknown as WorkspaceStore, null),
       newId: () => 'id',
+      now: () => new Date('2026-12-26T09:00:00Z'),
     });
     await changeRole({ workspaceId: W, actorUserId: 'alex', targetUserId: 'lina', role });
     if (deleted) expect(store.deleteGrantsOf).toHaveBeenCalledWith(W, 'lina');

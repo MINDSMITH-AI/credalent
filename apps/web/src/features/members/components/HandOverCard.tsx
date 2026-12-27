@@ -1,5 +1,6 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Button, Card, Select } from '@credalent/ui';
+import { useEffect, useRef } from 'react';
 import type { HandOverCard as HandOverData, HandOverInput } from '../domain/members.ts';
 
 export type HandOverCardProps = {
@@ -7,7 +8,7 @@ export type HandOverCardProps = {
   /** The owner opened "Choose a new owner". */
   choosing: boolean;
   onChoosing: (open: boolean) => void;
-  /** The admin picked in the list: the first one until the owner picks another. */
+  /** The admin picked in the list: the first one until the owner picks another, or once the one picked is gone. */
   selected: string;
   onSelect: (userId: string) => void;
   pending: boolean;
@@ -19,8 +20,8 @@ export type HandOverCardProps = {
 /**
  * "Hand over the workspace" (AIV-P2-206, R-Roles artboard): the owner chooses an admin and asks them; nothing changes
  * until that admin says yes, and the old owner can undo it for 7 days. Deviations from the artboard, which draws only
- * the owner choosing: the waiting, ended, asked-admin and undo states (the ticket's Gherkin), "no admin to ask", and the
- * failure line. It sits under "What each role can do" in Settings: the Roles page itself is AIV-P2-208.
+ * the owner choosing: the waiting, ended, asked-admin and undo states (the ticket's Gherkin), the new owner waiting out
+ * the old owner's undo, "no admin to ask", and the failure line. It sits under "What each role can do" in Settings: the Roles page itself is AIV-P2-208.
  */
 export function HandOverCard({
   card,
@@ -37,12 +38,17 @@ export function HandOverCard({
   const name = { name: person ?? t('someone') };
   const chosen = card.admins.find((a) => a.value === selected);
   const mayChoose = step === 'choose' || step === 'ended';
+  // "Choose a new owner" leaves the page when pressed: the keyboard goes on to the list it opened.
+  const chooser = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (choosing) chooser.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
+  }, [choosing]);
   return (
     <Card className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="font-display text-section text-text">{t('title')}</h2>
-          <p className="text-text-2">{card.owner ? t('lead', { owner: card.owner }) : t('noOwner')}</p>
+          <p className="text-text-2">{t('lead', { owner: card.owner })}</p>
         </div>
         {mayChoose && !choosing && (
           <Button onClick={() => onChoosing(true)} disabled={pending}>
@@ -53,7 +59,7 @@ export function HandOverCard({
       {step === 'ended' && <p className="text-text">{t('ended', name)}</p>}
       {mayChoose && choosing && card.admins.length === 0 && <p className="text-text-2">{t('noAdmins')}</p>}
       {mayChoose && choosing && chosen && (
-        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
+        <div ref={chooser} className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
           <Select
             aria-label={t('newOwner')}
             value={selected}
@@ -97,10 +103,18 @@ export function HandOverCard({
       {step === 'undo' && card.undoEnds && (
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3.5">
           <p className="min-w-45 flex-1 text-text">{t('undoUntil', { ...name, date: new Date(card.undoEnds) })}</p>
+          <Button variant="ghost" disabled={pending} onClick={() => onSend({ intent: 'end' })}>
+            {t('giveUp')}
+          </Button>
           <Button disabled={pending} onClick={() => onSend({ intent: 'undo' })}>
             {t('undo')}
           </Button>
         </div>
+      )}
+      {step === 'wait' && card.undoEnds && (
+        <p className="border-t border-border pt-3.5 text-text">
+          {t('waitUndo', { ...name, date: new Date(card.undoEnds) })}
+        </p>
       )}
       {failed && (
         <p role="alert" className="text-body text-err-text">

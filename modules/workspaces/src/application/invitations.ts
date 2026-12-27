@@ -21,7 +21,7 @@ import { withDefaults } from '../domain/settings.ts';
 import { assertCanChangeRole, WorkspaceError, type JobGrant, type Role } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
 import type { WorkspaceContext } from './context.ts';
-import { endRequestTo } from './handOver.ts';
+import { assertUndoKept, endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 /** Job ids are opaque jobs-module ids; the caller checks them against the jobs the workspace has. */
@@ -300,14 +300,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         if (invitation.email !== user.email.trim().toLowerCase()) throw new WorkspaceError('invitation_email');
         if ((await store.findMember(workspaceId, user.userId))?.status === 'active')
           throw new WorkspaceError('already_member');
-        // A workspace with no owner gives it to the first admin who joins (ADR-029 point 10). The workspace row is
-        // locked first, so two admins joining at once cannot both find no owner.
-        let role: Role = invitation.role;
-        if (role === 'admin') {
-          await store.lockWorkspace(workspaceId);
-          const members = await store.listMembers(workspaceId);
-          if (!members.some((m) => m.role === 'owner' && m.status === 'active')) role = 'owner';
-        }
+        const role: Role = invitation.role;
         await store.activateMember({ workspaceId, userId: user.userId, role, title: invitation.title });
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
@@ -369,7 +362,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
 
     /**
      * Admins. The member loses access on their next request, their job grants go and their active workspace stops
-     * pointing here; the owner is never removed (ADR-029 point 10).
+     * pointing here; the owner is never removed (ADR-029 point 10), nor the last admin of a workspace without one.
      */
     async removeMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
       await authorize(ctx, 'member.invite');
@@ -377,6 +370,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       const members = await store.lockMembers(ctx.workspaceId);
       // Removing someone is them stopping being an admin, among other things: the same rule, so never the owner.
       assertCanChangeRole(members, ctx.userId, userId, 'recruiter');
+      await assertUndoKept(store, ctx.workspaceId, members, userId, now());
       for (const grant of await store.deleteGrantsOf(ctx.workspaceId, userId))
         await store.audit(ctx.workspaceId, ctx.userId, {
           action: 'job_access.revoked',

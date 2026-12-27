@@ -1267,6 +1267,19 @@ export async function queueAccountEmail(
   );
 }
 
+/**
+ * A Credalent email to someone on, or invited to, its own operator team (AIV-P2-202, AIV-P2-203): an invitation or "your
+ * role changed", from the operator who caused it. In the caller's transaction, so none is sent unless the change
+ * commits, and in the reserved Credalent tenant, which no workspace can read. Never to a candidate or a customer.
+ */
+export async function queueOperatorEmail<T extends 'operator-invitation' | 'operator-role-changed'>(
+  notifications: Pick<NotificationsContract, 'queueEmail'>,
+  tx: Tx,
+  input: Pick<QueueEmailInput<T>, 'template' | 'to' | 'causedBy' | 'sender' | 'data'>,
+): Promise<void> {
+  await inCredalentTenant(tx, () => notifications.queueEmail({ tx, workspaceId: CREDALENT_TENANT }, input));
+}
+
 /** Deletes the emails `queueAccountEmail` queued for an account. */
 export async function eraseAccountEmails(tx: Tx, accountId: string): Promise<void> {
   await inCredalentTenant(tx, () =>

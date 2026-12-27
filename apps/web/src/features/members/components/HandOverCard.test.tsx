@@ -42,7 +42,8 @@ function Held({
   failed: boolean;
 }) {
   const [choosing, setChoosing] = useState(false);
-  const [selected, setSelected] = useState(data.admins[0]?.value ?? '');
+  const [picked, setSelected] = useState('');
+  const selected = (data.admins.find((a) => a.value === picked) ?? data.admins[0])?.value ?? '';
   return (
     <HandOverCard
       card={data}
@@ -75,6 +76,8 @@ describe('Scenario: Hand over', () => {
       screen.getByText('Ayesha Perera is the owner. Only an admin can become the next one, and they must say yes.'),
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Choose a new owner' }));
+    // The button pressed is gone: the keyboard is on the list it opened.
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'New owner' }));
     expect(screen.getByText('You become an admin. You can undo this for 7 days.')).toBeTruthy();
     await chooseOption(user, screen.getByRole('combobox', { name: 'New owner' }), 'Yara R, admin');
     expect(send).not.toHaveBeenCalled();
@@ -89,7 +92,6 @@ describe('Scenario: Hand over', () => {
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Choose a new owner' }));
     await user.keyboard('{Enter}');
-    await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('combobox', { name: 'New owner' }));
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
@@ -143,6 +145,42 @@ describe('Scenario: Hand over', () => {
     ).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Undo the hand-over' }));
     expect(send).toHaveBeenCalledExactlyOnceWith({ intent: 'undo' });
+    // Giving the undo up is the old owner's own step: it lets the new owner ask someone else before the 7 days end.
+    await user.click(screen.getByRole('button', { name: 'I do not need to undo' }));
+    expect(send).toHaveBeenLastCalledWith({ intent: 'end' });
+  });
+
+  it('the new owner reads that the old one can still undo, and cannot choose again until then', () => {
+    const data = card({
+      owner: 'Yara R',
+      step: 'wait',
+      person: 'Ayesha Perera',
+      admins: [],
+      undoEnds: '2026-12-08T10:00:00Z',
+    });
+    show(data);
+    expect(
+      screen.getByText(
+        'Ayesha Perera handed the workspace over to you and can undo it until 8 December 2026. You can choose a new owner after that.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  // S1 of the review: the admins change under an open card, and it must never be left with nothing to press.
+  it('an admin made while "Choose a new owner" is open appears, with Ask and Cancel', async () => {
+    const user = userEvent.setup();
+    const none = card({ admins: [] });
+    const { rerender } = show(none);
+    await user.click(screen.getByRole('button', { name: 'Choose a new owner' }));
+    expect(screen.getByText('There is no admin to ask. Make someone an admin first.')).toBeTruthy();
+    rerender(
+      <IntlProvider {...intl}>
+        <Held data={card()} onSend={vi.fn()} failed={false} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Ask Omar Agency' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
   it('another admin only reads who the owner is', () => {

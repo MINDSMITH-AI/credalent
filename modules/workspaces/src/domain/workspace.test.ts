@@ -61,6 +61,31 @@ describe('assertCanChangeRole', () => {
     );
   });
 
+  // A workspace made before the owner role has none (ADR-029 point 10, release 1): it keeps the rule it had.
+  // SAFETY: mutation check: removed the last-admin check from assertCanChangeRole -> the two refused rows failed
+  it.each<[string, Member[], string, Role, string | null]>([
+    [
+      'its only admin stepping down',
+      [member('alex', 'admin'), member('rana', 'recruiter')],
+      'alex',
+      'recruiter',
+      'last_admin',
+    ],
+    [
+      'its only active admin stepping down, a removed admin beside them',
+      [member('alex', 'admin'), member('gone', 'admin', 'removed')],
+      'alex',
+      'interviewer',
+      'last_admin',
+    ],
+    ['one of two admins stepping down', [member('alex', 'admin'), member('sam', 'admin')], 'alex', 'recruiter', null],
+    ['its only admin keeping the admin role', [member('alex', 'admin')], 'alex', 'admin', null],
+  ])('with no owner, %s: %s', (_label, members, target, role, code) => {
+    const attempt = () => assertCanChangeRole(members, 'alex', target, role);
+    if (code) expect(attempt).toThrow(expect.objectContaining({ code }));
+    else expect(attempt).not.toThrow();
+  });
+
   it('an admin may step down, with or without another admin: the owner stays', () => {
     const members = [member('ayesha', 'owner'), member('yara', 'admin')];
     expect(() => assertCanChangeRole(members, 'yara', 'yara', 'recruiter')).not.toThrow();

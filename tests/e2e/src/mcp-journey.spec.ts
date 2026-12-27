@@ -793,8 +793,7 @@ test.describe('Journey', () => {
     try {
       expect((await call(client, 'whoami')).structuredContent).toEqual({
         name: 'Ayesha Perera',
-        // The workspace's creator is its owner (AIV-P2-206).
-        role: 'Owner',
+        role: 'Workspace admin',
         workspace,
       });
       expect((await call(client, 'list_jobs')).structuredContent).toMatchObject({ jobs: [] });

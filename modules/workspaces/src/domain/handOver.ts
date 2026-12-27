@@ -26,6 +26,14 @@ export const canAccept = (handOver: HandOver | null, members: Member[], userId: 
   roleOf(members, handOver.fromUserId) === 'owner' &&
   roleOf(members, userId) === 'admin';
 
+/**
+ * A hand-over the old owner can still undo: accepted less than 7 days ago, the old owner still an admin and the new one
+ * still the owner. While it is, the new owner asks nobody else, and nobody demotes or removes the old owner, so
+ * "You can undo this for 7 days" stays true (the old owner may give the undo up).
+ */
+export const undoOpen = (handOver: HandOver | null, members: Member[], now: Date): handOver is HandOver =>
+  !!handOver && canUndo(handOver, members, handOver.fromUserId, now);
+
 /** The old owner may take it back for 7 days, while they are still an admin and the new owner still the owner. */
 export const canUndo = (
   handOver: HandOver | null,
