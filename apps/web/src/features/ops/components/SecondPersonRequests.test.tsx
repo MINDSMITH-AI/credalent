@@ -77,6 +77,66 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
     expect(row?.textContent).toContain('Waiting for a second person');
     expect(screen.queryByRole('button', { name: /Agree|Refuse/ })).toBeNull();
   });
+});
+
+// AIV-P2-227: the person who asked, and nobody else, takes their own request back.
+describe('Take back my own request', () => {
+  const NAME = 'Take back: Suspend the workspace Gulf Talent Partners';
+
+  it('Scenario: Only the person who asked sees it: another person has "Agree" and "Refuse" and no "Take back"', () => {
+    render(<List requests={[request()]} />);
+    expect(screen.getAllByRole('button', { name: /^(Agree|Refuse)/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Take back/ })).toBeNull();
+  });
+
+  it('Scenario: Take it back: the preview names the change, nothing is sent until Confirm, by keyboard, no axe violation', async () => {
+    const onConfirm = vi.fn(async () => true);
+    const { baseElement } = render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} />);
+    screen.getByRole('button', { name: NAME }).focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: `${NAME}?` });
+    expect(dialog.textContent).toContain('Nothing changes, and nobody can agree to it after this. You can ask again.');
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Take back' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('Scenario: Cancel keeps it waiting: nothing is sent and the row is as it was', async () => {
+    const onConfirm = vi.fn(async () => true);
+    render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('table').textContent).toContain('Waiting for a second person');
+  });
+
+  const FAILURES: [string, () => Promise<boolean>, 'failed' | null][] = [
+    ['the server answers that it failed', async () => false, 'failed'],
+    ['the request never reaches the server', () => Promise.reject(new Error('network')), null],
+  ];
+  it.each(FAILURES)(
+    'Scenario: Taking back fails (%s): the card stays open and says that nothing changed',
+    async (_, onConfirm, error) => {
+      render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} error={error} />);
+      await userEvent.click(screen.getByRole('button', { name: NAME }));
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take back' }));
+      expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+        'That did not go through. Nothing changed, and the request still waits. Try again.',
+      );
+    },
+  );
+
+  it('Scenario Outline: a request that is already closed reads that it can no longer be used', async () => {
+    render(<List requests={[request({ mine: true })]} onConfirm={async () => false} error="not_usable" />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take back' }));
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
+      'This request can no longer be used',
+    );
+  });
 
   it('a second person reads the preview first: nothing is sent until they confirm, by keyboard, with no axe violation', async () => {
     const onConfirm = vi.fn(async () => true);

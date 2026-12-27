@@ -33,6 +33,8 @@ export type ApprovalStore = {
   }): Promise<boolean>;
   /** Marks an undecided, unexpired request refused. False when it matched no row. */
   refuse(guard: { id: string; decidedBy: string; now: Date }): Promise<boolean>;
+  /** Marks an undecided, unexpired request taken back by the person who asked it. False when it matched no row. */
+  withdraw(guard: { id: string; askedBy: string; now: Date }): Promise<boolean>;
   /** The platform audit log, in this transaction. */
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
 };
@@ -52,7 +54,7 @@ export type RefuseInput = { actorId: string; requestId: string };
 // Audit values: the action's name only. The input stays in the request (AGENTS.md 1.2: no email, no free text here).
 const entry = (
   actorId: string,
-  action: `approval.${'asked' | 'agreed' | 'refused'}`,
+  action: `approval.${'asked' | 'agreed' | 'refused' | 'withdrawn'}`,
   request: { id: string; action: OperatorAction },
 ) =>
   ({
@@ -133,6 +135,18 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
         if (!(await store.refuse({ id: request.id, decidedBy: actorId, now: now() })))
           throw new ApprovalError('not_usable');
         await store.recordPlatform(entry(actorId, 'approval.refused', request));
+      });
+    },
+
+    /** "Take back" (AIV-P2-227): the asker alone closes their own waiting request; nobody can agree to it after. */
+    async withdraw({ actorId, requestId }: RefuseInput): Promise<void> {
+      await inTransaction(async (store) => {
+        const request = await store.byId(requestId);
+        if (!request) throw new ApprovalError('not_usable');
+        if (request.askedBy !== actorId) throw new ApprovalError('not_asker');
+        if (!(await store.withdraw({ id: request.id, askedBy: actorId, now: now() })))
+          throw new ApprovalError('not_usable');
+        await store.recordPlatform(entry(actorId, 'approval.withdrawn', request));
       });
     },
   };

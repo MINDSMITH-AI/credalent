@@ -43,7 +43,7 @@ export type WaitingRequest = {
   askedByName: string | null;
   askedAt: Date;
   expiresAt: Date;
-  /** The caller asked for it: they wait, and cannot agree or refuse (ADR-029 point 8). */
+  /** The caller asked for it: they wait, cannot agree or refuse, and alone may take it back (ADR-029 point 8). */
   mine: boolean;
 };
 
@@ -112,11 +112,14 @@ export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: Request
   !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) ||
   (typeof preview === 'object' && !preview.refused && preview.changes !== null);
 
-/** What "Agree" and "Refuse" send: the request's opaque id. */
+/** What "Agree", "Refuse" and "Take back" send: the request's opaque id. */
 export const decideRequestSchema = z.object({ requestId: z.uuid() });
 
 /** What a decision answers: done, or why nothing changed. */
 export type DecideResult = { ok: true } | { ok: false; error: 'not_usable' | 'asker_gone' | 'failed' };
+
+/** What a preview on the list confirms: a second person's agree or refuse, or the asker's own take back. */
+export type RequestDecision = 'agree' | 'refuse' | 'withdraw';
 
 /** The list's view model: the rows, the open preview and its decision. */
 export type SecondPersonView = {
@@ -124,10 +127,10 @@ export type SecondPersonView = {
   requests: WaitingRequest[] | null;
   onRetry: () => void;
   /** The request whose preview is open, with what would be sent. */
-  open: { request: WaitingRequest; decision: 'agree' | 'refuse' } | null;
+  open: { request: WaitingRequest; decision: RequestDecision } | null;
   /** What the open request would change: being read, read, or not readable. */
   preview: RequestPreview | 'loading' | 'failed';
-  onOpen: (request: WaitingRequest, decision: 'agree' | 'refuse') => void;
+  onOpen: (request: WaitingRequest, decision: RequestDecision) => void;
   onClose: () => void;
   /** Resolves to `false` when the server refused: the card then says why and stays open. */
   onConfirm: () => Promise<boolean>;

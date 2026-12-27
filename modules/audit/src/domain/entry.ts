@@ -453,6 +453,8 @@ export const PLATFORM_ACTIONS = [
   'approval.asked',
   'approval.agreed',
   'approval.refused',
+  // AIV-P2-227: the person who asked took their own waiting request back.
+  'approval.withdrawn',
   // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
   'business.month_saved',
   'business.decision_day_set',

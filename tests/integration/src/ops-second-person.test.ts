@@ -299,6 +299,138 @@ describe('Scenario: Two clicks apply once', () => {
   });
 });
 
+// AIV-P2-227: the person who asked, and nobody else, takes their own waiting request back.
+describe('Take back my own request (AIV-P2-227)', () => {
+  it('Scenario: Take it back: the request leaves the list, the workspace stays active, one entry by Pia with the id and the action only', async () => {
+    const id = await askToSuspend();
+    now = new Date('2026-12-26T09:20:00.000Z');
+    await approvals.withdraw({ actorId: PIA, requestId: id });
+    expect(await approvals.waiting()).toEqual([]);
+    expect(await status()).toBe('active');
+    expect(await requests()).toEqual([{ decision: 'withdrawn', decided_by: PIA, used: false }]);
+    const log = await platformLog();
+    expect(log.map((e) => [e.action, e.actor_id, e.subject_id, e.note])).toEqual([
+      ['approval.asked', PIA, id, null],
+      ['approval.withdrawn', PIA, id, null],
+    ]);
+    const [entry] = await admin.execute<{ before: unknown; after: unknown }>(
+      sql`select before, after from audit.platform_entry where action = 'approval.withdrawn' and subject_id = ${id}`,
+    );
+    expect(entry).toEqual({ before: null, after: { operatorAction: 'workspaces.suspend' } });
+    expect(log.at(-1)?.row).not.toContain(REASON);
+    expect(log.at(-1)?.row).not.toContain('@example.com');
+  });
+
+  // SAFETY: mutation check: removed `if (request.askedBy !== actorId) throw new ApprovalError('not_asker')` from withdraw -> all three cases failed (the constraint refused instead, with a database error)
+  it.each([
+    ['Theo, an Owner', THEO],
+    ['Tom B', TOM],
+    ['Rania K, Support', RANIA],
+  ])(
+    'Scenario: Only the person who asked may use it: %s is refused and the request still waits',
+    async (_who, actor) => {
+      const id = await askToSuspend();
+      await expectNothingChanged(approvals.withdraw({ actorId: actor, requestId: id }), 'not_asker');
+      expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
+      // Theo can still agree to it.
+      await agreeToSuspend(id);
+      expect(await status()).toBe('suspended');
+    },
+  );
+
+  // SAFETY: mutation check: removed `isNull(approvalRequest.decision)` from the guarded update's `open` -> the first, second and fourth cases failed (the first with the used_when_agreed constraint's database error)
+  // SAFETY: mutation check: removed `gt(approvalRequest.expiresAt, now)` from the guarded update's `open` -> the third case failed
+  it.each([
+    ['agreed and applied', async (id: string) => void (await agreeToSuspend(id))],
+    ['refused', (id: string) => approvals.refuse({ actorId: THEO, requestId: id })],
+    ['older than 24 hours', async () => void (now = new Date('2026-12-27T09:00:00.000Z'))],
+    ['already taken back', (id: string) => approvals.withdraw({ actorId: PIA, requestId: id })],
+  ])('Scenario Outline: a request that is %s cannot be taken back, and nothing is written', async (_state, close) => {
+    const id = await askToSuspend();
+    await close(id);
+    const before = { log: await platformLog(), rows: await requests(), status: await status() };
+    await expect(approvals.withdraw({ actorId: PIA, requestId: id })).rejects.toSatisfy(refusal('not_usable'));
+    expect({ log: await platformLog(), rows: await requests(), status: await status() }).toEqual(before);
+  });
+
+  it('a request that does not exist cannot be taken back', async () => {
+    await expectNothingChanged(approvals.withdraw({ actorId: PIA, requestId: user(404) }), 'not_usable');
+  });
+
+  // SAFETY: mutation check: removed `isNull(approvalRequest.decision)` from the guarded update's `open` -> this test failed (the workspace was suspended)
+  it('Scenario: A request taken back can never be used: Theo agreeing from an old page changes nothing', async () => {
+    const id = await askToSuspend();
+    await approvals.withdraw({ actorId: PIA, requestId: id });
+    await expectNothingChanged(agreeToSuspend(id), 'not_usable');
+    await expectNothingChanged(approvals.refuse({ actorId: THEO, requestId: id }), 'not_usable');
+    expect(await requests()).toEqual([{ decision: 'withdrawn', decided_by: PIA, used: false }]);
+  });
+
+  // SAFETY: mutation check: removed `isNull(approvalRequest.decision)` from the guarded update's `open` -> this test failed (both succeeded, or the constraint's database error)
+  it('Scenario: Taken back and agreed at the same moment: exactly one succeeds, with one closing entry', async () => {
+    for (let round = 0; round < 6; round++) {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
+      now = new Date(now.getTime() + 1000);
+      await markLog();
+      const id = (await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() })).id;
+      const pair = [approvals.withdraw({ actorId: PIA, requestId: id }), agreeToSuspend(id)];
+      const [tookBack, agreed] = (await Promise.allSettled(round % 2 ? pair.toReversed() : pair)).map(
+        (r) => r.status === 'fulfilled',
+      );
+      const [pia, theo] = round % 2 ? [agreed, tookBack] : [tookBack, agreed];
+      expect([pia, theo].filter(Boolean)).toHaveLength(1);
+      expect(await status()).toBe(theo ? 'suspended' : 'active');
+      const closing = (await platformLog()).filter((e) => /^approval\.(agreed|withdrawn|refused)$/.test(e.action));
+      expect(closing.map((e) => e.action)).toEqual([theo ? 'approval.agreed' : 'approval.withdrawn']);
+    }
+  });
+
+  // SAFETY: mutation check: changed approval_request_open_idx in the test to cover every row (not only undecided ones) -> this test failed (alreadyWaiting, no new request)
+  it('Scenario: Ask for the same change again at once: a new request waits, open for 24 hours', async () => {
+    const first = await askToSuspend();
+    await approvals.withdraw({ actorId: PIA, requestId: first });
+    now = new Date('2026-12-26T09:05:00.000Z');
+    const again = await approvals.ask({ actorId: PIA, action: 'workspaces.suspend', input: suspension() });
+    expect(again).toEqual({ id: expect.not.stringMatching(first), alreadyWaiting: false });
+    expect((await approvals.waiting()).map((r) => [r.id, r.expiresAt.toISOString()])).toEqual([
+      [again.id, '2026-12-27T09:05:00.000Z'],
+    ]);
+  });
+
+  // SAFETY: mutation check: restored the old constraint (`decided_by is null or decided_by <> asked_by`) in the test -> "withdrawn by Pia" and "withdrawn by Theo" failed
+  // SAFETY: mutation check: dropped approval_request_two_people in the test -> the three "refuses" rows failed
+  it.each([
+    ['withdrawn', 'Pia', PIA, true],
+    ['withdrawn', 'Theo', THEO, false],
+    ['agreed', 'Pia', PIA, false],
+    ['refused', 'Pia', PIA, false],
+  ] as const)(
+    'Scenario Outline: the database keeps the two-person rule: "%s" by %s, written straight as the app role',
+    async (decision, _who, by, accepted) => {
+      const id = await askToSuspend();
+      const write = app.execute(
+        sql`update ops.approval_request set decided_by = ${by}, decision = ${decision}, decided_at = now(),
+              used_at = ${decision === 'agreed' ? sql`now()` : sql`null`} where id = ${id}`,
+      );
+      if (accepted) await write;
+      else await expect(write).rejects.toThrow(/approval_request_two_people/);
+      expect(await requests()).toEqual([
+        accepted
+          ? { decision: 'withdrawn', decided_by: PIA, used: false }
+          : { decision: null, decided_by: null, used: false },
+      ]);
+    },
+  );
+
+  it('a request taken back can never be marked used, whatever the code does', async () => {
+    const id = await askToSuspend();
+    await approvals.withdraw({ actorId: PIA, requestId: id });
+    await expect(app.execute(sql`update ops.approval_request set used_at = now() where id = ${id}`)).rejects.toThrow(
+      /approval_request_used_when_agreed/,
+    );
+  });
+});
+
 const region = (version: number) => ({ version, revision: 0, previousKey: null, key: 'oman', label: 'Oman' });
 const version = async () => (await editor.getEditor()).published.version;
 

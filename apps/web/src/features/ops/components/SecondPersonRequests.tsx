@@ -23,7 +23,8 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'what' | 'askedBy' | 
  * The requests waiting for a second person, on the console home (AIV-P2-200, ADR-029 point 8). No artboard draws this
  * list (A-Roles names the rule, A-TeamInvite the button "Ask Sami to agree"), so it follows the shared rules: a table of
  * one-line rows, 10 a page, and the shared preview-confirm card for "Agree" and "Refuse", each showing what will happen.
- * The person who asked sees "Waiting for a second person" in place of the buttons. Platform data only.
+ * The person who asked sees "Waiting for a second person" in place of the buttons, with "Take back" (AIV-P2-227) behind
+ * the same card. Platform data only.
  */
 export function SecondPersonRequests(view: SecondPersonView) {
   const t = useTranslations('ops.secondPerson');
@@ -48,9 +49,19 @@ export function SecondPersonRequests(view: SecondPersonView) {
     askedBy: request.askedByName ?? t('unknownPerson'),
     until: at(request.expiresAt),
     decide: request.mine ? (
-      <Chip tone="neutral" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
-        {t('waiting')}
-      </Chip>
+      <div className="flex items-center justify-end gap-2">
+        <Chip tone="neutral" icon={<Hourglass aria-hidden="true" className="size-3.5" />}>
+          {t('waiting')}
+        </Chip>
+        <Button
+          size="compact"
+          variant="ghost"
+          aria-label={t('takeBackLabel', { what: what(request) })}
+          onClick={() => view.onOpen(request, 'withdraw')}
+        >
+          {t('takeBack')}
+        </Button>
+      </div>
     ) : (
       <div className="flex justify-end gap-2">
         <Button
@@ -73,6 +84,8 @@ export function SecondPersonRequests(view: SecondPersonView) {
   }));
   const columns = cells.map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   const { open } = view;
+  // The asker's own words for a failed take back: there is nothing for them to refuse.
+  const failed = open?.decision === 'withdraw' ? 'errors.takeBackFailed' : 'errors.failed';
   return (
     <section aria-labelledby="ops-second-person" className="flex flex-col gap-3">
       <h2 id="ops-second-person" className="font-display text-section text-text">
@@ -109,10 +122,10 @@ export function SecondPersonRequests(view: SecondPersonView) {
         open={open !== null}
         onOpenChange={(next) => !next && view.onClose()}
         closeLabel={t('close')}
-        confirmLabel={open?.decision === 'refuse' ? t('refuse') : t('agree')}
+        confirmLabel={t(open?.decision === 'withdraw' ? 'takeBack' : (open?.decision ?? 'agree'))}
         pendingLabel={t('pending')}
         cancelLabel={t('cancel')}
-        errorMessage={t('errors.failed')}
+        errorMessage={t(failed)}
         consequence={open && t(`${open.decision}Consequence`)}
         confirmDisabled={open?.decision === 'agree' && !mayAgree(open.request, view.preview)}
         onConfirm={view.onConfirm}
@@ -148,7 +161,7 @@ export function SecondPersonRequests(view: SecondPersonView) {
         )}
         {view.error && (
           <p role="alert" className="mt-3 text-err-text">
-            {t(`errors.${view.error}`)}
+            {t(view.error === 'failed' ? failed : `errors.${view.error}`)}
           </p>
         )}
       </PreviewConfirmCard>

@@ -572,6 +572,15 @@ export async function refuseRequest(requestId: string): Promise<void> {
 }
 
 /**
+ * "Take back" on the caller's own waiting request (AIV-P2-227): nothing changes and nobody can agree to it after. The
+ * approvals contract refuses anyone but the person who asked (`ApprovalError('not_asker')`, a 403 in the action).
+ */
+export async function withdrawRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('console.open');
+  await getApprovals().withdraw({ actorId: userId, requestId });
+}
+
+/**
  * The requests waiting for a second person that the caller's role may act on, oldest first, each with what agreeing
  * would do; null when they could not be read. Platform data only: a workspace's name, the asker's reason, a master data
  * entry's name, never a candidate or a member.

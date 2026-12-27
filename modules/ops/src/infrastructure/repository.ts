@@ -292,6 +292,14 @@ export function approvalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
         .returning({ id: approvalRequest.id });
       return refused.length === 1;
     },
+    async withdraw({ id, askedBy, now }) {
+      const withdrawn = await tx
+        .update(approvalRequest)
+        .set({ decidedBy: askedBy, decision: 'withdrawn', decidedAt: now })
+        .where(open(id, now))
+        .returning({ id: approvalRequest.id });
+      return withdrawn.length === 1;
+    },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };
 }

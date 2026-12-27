@@ -166,4 +166,10 @@ export interface ApprovalsContract {
    * `asker_gone`: a request whose asker has left can still be refused.
    */
   refuse(input: RefuseInput): Promise<void>;
+  /**
+   * "Take back" (AIV-P2-227): the person who asked closes their own waiting request as `withdrawn`, audited
+   * `approval.withdrawn` last; it can never be agreed after, and the same change can be asked again at once. Throws
+   * `ApprovalError`: `not_asker` (anyone else), `not_usable` (unknown, decided, expired or already taken back).
+   */
+  withdraw(input: RefuseInput): Promise<void>;
 }

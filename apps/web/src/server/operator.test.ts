@@ -15,6 +15,7 @@ import {
   agreeRequest,
   previewRequest,
   refuseRequest,
+  withdrawRequest,
   saveCataloguePack,
   teamList,
   waitingRequests,
@@ -300,6 +301,7 @@ const approvals = vi.hoisted(() => ({
   waiting: vi.fn(async (): Promise<unknown[]> => []),
   agree: vi.fn(async (_tx: unknown, _input: unknown) => {}),
   refuse: vi.fn(async (_input: unknown) => {}),
+  withdraw: vi.fn(async (_input: unknown) => {}),
 }));
 vi.mock('./operatorTeam', async () => {
   const { parseOperatorEmails } = await vi.importActual<typeof import('./env')>('./env');
@@ -666,6 +668,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
     ['previewRequest', 'console.open', () => m.previewRequest('r')],
     ['refuseRequest', 'console.open', () => m.refuseRequest('r')],
+    ['withdrawRequest', 'console.open', () => m.withdrawRequest('r')],
   ];
 
   beforeEach(() => {
@@ -1026,6 +1029,14 @@ describe('agreeRequest', () => {
     await expect(agreeRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(changeStatus).not.toHaveBeenCalled();
     expect(approvals.agree).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-227: who may is the contract's to say (the asker alone, on real PostgreSQL in ops-second-person.test.ts).
+  it('"Take back" sends the signed-in person and the request to the contract, and applies nothing', async () => {
+    session.mockResolvedValue(PIA);
+    await withdrawRequest(suspension.id);
+    expect(approvals.withdraw).toHaveBeenCalledWith({ actorId: PIA, requestId: suspension.id });
+    expect(changeStatus).not.toHaveBeenCalled();
   });
 
   it('a request that is not waiting (unknown, decided or expired) is refused before anything is applied', async () => {
