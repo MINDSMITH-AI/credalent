@@ -46,30 +46,30 @@ Plans ([ADR-021](../adr/ADR-021-recruiter-chosen-chatgpt-and-claude.md) point 8,
 
 ### Tool annotations
 
-From `apps/web/src/features/mcp/services` (titles: `mcp.titles` in `packages/i18n/messages/en.json`). The test "annotates every tool by whether it writes" in [`apps/web/src/server/mcp.test.ts`](../../apps/web/src/server/mcp.test.ts) lists all 18 with `readOnlyHint` and, for writes, `destructiveHint`, so a new or changed tool fails until it is placed there. It does not check `openWorldHint` or this table.
+From `apps/web/src/features/mcp/services` (titles: `mcp.titles` in `packages/i18n/messages/en.json`). The test "annotates every tool by whether it writes" in [`apps/web/src/server/mcp.test.ts`](../../apps/web/src/server/mcp.test.ts) lists all 18 with `readOnlyHint`, `destructiveHint` and `openWorldHint`, so a new or changed tool fails until it is placed there. It does not check this table.
 
-"-" under `destructiveHint` means the read tool does not set it. "Click" is the person's Confirm on a Credalent page. "Second call" is the assistant calling again with the preview's `confirmationId`, behind whatever permission prompt the host shows.
+"Click" is the person's Confirm on a Credalent page. "Second call" is the assistant calling again with the preview's `confirmationId`, behind whatever permission prompt the host shows.
 
 | Tool                          | Title                                     | Kind  | `readOnlyHint` | `destructiveHint` | `openWorldHint` | Who confirms                       |
 | ----------------------------- | ----------------------------------------- | ----- | -------------- | ----------------- | --------------- | ---------------------------------- |
-| `whoami`                      | Who you are in Credalent                  | read  | true           | -                 | false           | -                                  |
-| `list_workspaces`             | List your workspaces                      | read  | true           | -                 | false           | -                                  |
+| `whoami`                      | Who you are in Credalent                  | read  | true           | false             | false           | -                                  |
+| `list_workspaces`             | List your workspaces                      | read  | true           | false             | false           | -                                  |
 | `switch_workspace`            | Switch workspace                          | write | false          | false             | false           | no preview: the host's prompt only |
-| `list_jobs`                   | List your jobs                            | read  | true           | -                 | false           | -                                  |
-| `get_job`                     | Show a job                                | read  | true           | -                 | false           | -                                  |
-| `list_job_types`              | List job types                            | read  | true           | -                 | false           | -                                  |
+| `list_jobs`                   | List your jobs                            | read  | true           | false             | false           | -                                  |
+| `get_job`                     | Show a job                                | read  | true           | false             | false           | -                                  |
+| `list_job_types`              | List job types                            | read  | true           | false             | false           | -                                  |
 | `create_job_draft`            | Create a job                              | write | false          | false             | false           | second call                        |
 | `get_cv_upload_link`          | Get a link to add CVs                     | write | false          | false             | false           | no preview: the host's prompt only |
 | `add_cvs_from_chat`           | Add CVs from this chat                    | write | false          | false             | true            | second call                        |
-| `get_job_progress`            | Show how far a job's CVs are              | read  | true           | -                 | false           | -                                  |
-| `get_ranking`                 | Show a job's ranking                      | read  | true           | -                 | false           | -                                  |
-| `get_candidate_evidence`      | Show a candidate's evidence               | read  | true           | -                 | false           | -                                  |
+| `get_job_progress`            | Show how far a job's CVs are              | read  | true           | false             | false           | -                                  |
+| `get_ranking`                 | Show a job's ranking                      | read  | true           | false             | false           | -                                  |
+| `get_candidate_evidence`      | Show a candidate's evidence               | read  | true           | false             | false           | -                                  |
 | `request_evidence`            | Request evidence from a candidate         | write | false          | true              | true            | click                              |
 | `choose_for_interview`        | Choose a candidate for interview          | write | false          | true              | false           | click                              |
-| `list_interviews_to_schedule` | List interviews waiting for a time        | read  | true           | -                 | false           | -                                  |
+| `list_interviews_to_schedule` | List interviews waiting for a time        | read  | true           | false             | false           | -                                  |
 | `schedule_interview`          | Schedule an interview                     | write | false          | false             | false           | second call                        |
 | `send_interview_invitation`   | Send an interview invitation              | write | false          | true              | true            | click                              |
-| `get_interview_links`         | Show a job's interviews and decision pack | read  | true           | -                 | false           | -                                  |
+| `get_interview_links`         | Show a job's interviews and decision pack | read  | true           | false             | false           | -                                  |
 
 ### Reviewer notes
 
@@ -124,8 +124,8 @@ Test 5 works once per candidate and seed, so each directory has its own candidat
 
 - `/privacy` (`legal.privacy.connector.shared`) and ADR-021 point 1 do not name the recruiter's own name or the colleagues offered as interviewers, which the tools return. The listing text does; the owner decides the wording of the other two.
 - UNCONFIRMED (research on #904): which consumer ChatGPT plans can use directory apps; whether a project with UAE data residency can submit MCP plugins; where Claude processes connector data.
-- OpenAI's pages disagree on whether annotation justifications are required. The same research says ChatGPT wants `destructiveHint` and `openWorldHint` on **every** tool; the read tools do not set `destructiveHint`. Fix in code under a ticket before submitting.
-- The research says Claude allows no instructions to the model in tool descriptions; several of ours say how to preview and confirm (`mcp.tools` in `en.json`). A reviewer may ask for a change.
+- Checked 27 Dec 2026 (AIV-P1-750): OpenAI's submission guidelines ask for all three hints as explicit booleans and no longer ask for justifications; Claude's pre-submission checklist rejects descriptions that tell Claude how to behave. Tool descriptions say what a tool does; a unit test refuses the old instruction phrases.
+- Not checked in a real host: whether a model still follows the preview-then-confirm protocol from these descriptions (#902).
 - Not checked in a real host: whether a read-only host hides `switch_workspace` (#902).
 
 **Record the outcome** of each directory in the log below, in a PR, and open a ticket for every change asked for.
