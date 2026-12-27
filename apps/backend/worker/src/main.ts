@@ -253,7 +253,7 @@ const {
 const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
-const { pruneMessages } = await import('@credalent/db/retention');
+const { pruneMessages, WORKSPACE_OUTBOXES } = await import('@credalent/db/retention');
 const { dbFields, log } = await import('@credalent/observability');
 const { PlanChangedV1 } = await import('@credalent/billing');
 const {
@@ -290,7 +290,7 @@ const fileReading = Boolean(env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZUR
 // Where the daily pruning looks (AIV-P1-425): every workspace-scoped outbox and inbox. The candidate-account outboxes
 // are not pruned (packages/db accountOutboxTable).
 const MESSAGE_SCHEMAS = {
-  outboxes: ['candidates', 'jobs', 'intake', 'evidence', 'notifications', 'interviews', 'decisions', 'files'],
+  outboxes: WORKSPACE_OUTBOXES,
   inboxes: [
     'assessment',
     'billing',

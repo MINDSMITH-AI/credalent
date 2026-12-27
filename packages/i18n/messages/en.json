@@ -2343,6 +2343,12 @@
         "live": "Version {version, number} live",
         "view": "Open master data",
         "error": "We could not load master data. Try again."
+      },
+      "privacy": {
+        "label": "Deletion requests open",
+        "overdue": "{count, plural, =0 {none overdue} other {# overdue}}",
+        "view": "View privacy requests",
+        "error": "We could not load deletion requests. Try again."
       }
     },
     "secondPerson": {
@@ -2572,6 +2578,12 @@
         "company": {
           "people": "See a company’s people, help them sign in",
           "owner": "Change a company’s owner"
+        },
+        "privacy": {
+          "handle": "Handle deletion requests"
+        },
+        "events": {
+          "requeue": "Send parked events again"
         }
       },
       "breadcrumb": "Breadcrumb",
@@ -2784,7 +2796,9 @@
       "features": "Feature master",
       "support": "Support",
       "notifications": "Notifications",
-      "business": "Business"
+      "business": "Business",
+      "privacy": "Privacy requests",
+      "events": "Parked events"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3987,6 +4001,12 @@
         "business": {
           "month_saved": "Business month saved",
           "decision_day_set": "Decision day set"
+        },
+        "candidate": {
+          "deletion_request_marked": "Deletion request status set"
+        },
+        "outbox": {
+          "event_requeued": "Parked event sent again"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -5972,6 +5992,64 @@
         "access_refused": "Support access was refused",
         "access_ended": "Support access was ended"
       }
+    },
+    "privacy": {
+      "title": "Privacy requests",
+      "loading": "Loading the requests…",
+      "retry": "Try again",
+      "error": "We could not load the requests. Try again.",
+      "empty": "No deletion requests. Requests appear here when a candidate asks.",
+      "columns": {
+        "request": "Request",
+        "from": "From",
+        "heldBy": "Data held by",
+        "status": "Status",
+        "due": "Due",
+        "action": "Change status"
+      },
+      "deleteData": "Delete my data",
+      "requestId": "Request {id}",
+      "personId": "Person {id}",
+      "asked": "Asked {date}",
+      "from": "Candidate · …{ending}",
+      "status": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "setBy": "Set by {name}",
+      "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
+      "overdue": "Overdue",
+      "change": {
+        "open": "Change status",
+        "openLabel": "Change status of {request}",
+        "title": "Change status of {request}",
+        "body": "This records where the request stands. It does not delete anything.",
+        "status": "Status",
+        "reason": "Reason (required)",
+        "reasonHint": "Say what was done. No names, emails or phone numbers.",
+        "confirm": "Confirm",
+        "pending": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "That did not go through."
+      }
+    },
+    "events": {
+      "title": "Parked events",
+      "loading": "Loading parked events…",
+      "retry": "Try again",
+      "error": "We could not load parked events. Try again.",
+      "empty": "No parked events. An event appears here when sending it has failed too many times.",
+      "columns": {
+        "workspace": "Workspace",
+        "type": "Event type",
+        "reason": "Reason",
+        "time": "Happened",
+        "action": "Send again"
+      },
+      "sendAgain": "Send again",
+      "sendAgainLabel": "Send again: {type}"
     }
   },
   "branding": {

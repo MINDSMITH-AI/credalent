@@ -197,8 +197,21 @@ export const deletionRequest = candidates
       // went still erases them all.
       personIds: uuid('person_ids').array(),
       erasedAt: timestamp('erased_at', { withTimezone: true }),
+      // AIV-P1-404: where the operator says the request stands, who said so last and why. Once `erased_at` is set the
+      // request reads as done whatever this says.
+      status: text({ enum: ['open', 'in_progress', 'done'] })
+        .notNull()
+        .default('open'),
+      handledBy: uuid('handled_by'),
+      handledAt: timestamp('handled_at', { withTimezone: true }),
+      reason: text(),
     },
     (t) => [
+      check('deletion_request_status_check', sql`${t.status} in ('open', 'in_progress', 'done')`),
+      check(
+        'deletion_request_handled_check',
+        sql`(${t.handledBy} is null and ${t.handledAt} is null and ${t.reason} is null and ${t.status} = 'open') or (${t.handledBy} is not null and ${t.handledAt} is not null and char_length(btrim(${t.reason})) between 1 and 1000)`,
+      ),
       uniqueIndex('deletion_request_candidate_key').on(t.workspaceId, t.candidateId),
       check('deletion_request_erased_check', sql`${t.erasedAt} is null or ${t.approvedAt} is not null`),
       tenantPolicy('deletion_request_tenant_isolation', t.workspaceId),

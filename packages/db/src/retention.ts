@@ -6,6 +6,18 @@ import { INBOX_KEEP_DAYS, inboxTable, OUTBOX_KEEP_DAYS, outboxTable } from './ou
 // Retention and the parked list (AIV-P1-425), as the app role inside one workspace's transaction: its row-level
 // security keeps each to that workspace, and the outbox's own policies to the rows each may touch.
 
+/** Every workspace-scoped outbox: what the daily pruning and the operator's parked list look at. */
+export const WORKSPACE_OUTBOXES = [
+  'candidates',
+  'jobs',
+  'intake',
+  'evidence',
+  'notifications',
+  'interviews',
+  'decisions',
+  'files',
+] as const;
+
 const before = (at: Date, days: number) => new Date(at.getTime() - days * 24 * 60 * 60_000);
 
 /** Deletes the workspace's long-sent outbox rows and old inbox rows; unsent and parked rows always stay. */

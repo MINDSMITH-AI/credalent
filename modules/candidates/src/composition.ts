@@ -1,10 +1,13 @@
 // Builds the candidates module for an app (ADR-002: only apps import this).
-import type { AuditContract } from '@credalent/audit';
-import type { Tx } from '@credalent/db';
+import { auditReasonSchema, type AuditContract } from '@credalent/audit';
+// The subpath: the package's index also loads the migrator, which the web bundle cannot.
+import type { Db, Tx } from '@credalent/db';
+import { withWorkspace } from '@credalent/db/with-workspace';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
@@ -384,3 +387,89 @@ export async function confirmDeletion(
   await store.remove();
   return recordDeletionRequest(tx, workspaceId, candidateId, audit, now);
 }
+
+/** One deletion request for the operator queue (AIV-P1-404): opaque ids and times only, never a name or contact. */
+export type QueuedDeletion = {
+  requestId: string;
+  /** The person's opaque id, by which the workspace's records are found (runbook). */
+  personId: string;
+  requestedAt: Date;
+  status: (typeof deletionRequest.status.enumValues)[number];
+  handledBy: string | null;
+  handledAt: Date | null;
+};
+
+const markDeletionSchema = z.strictObject({
+  operatorId: z.uuid(),
+  workspaceId: z.uuid(),
+  requestId: z.uuid(),
+  status: z.enum(deletionRequest.status.enumValues),
+  reason: auditReasonSchema,
+});
+export type MarkDeletionInput = z.input<typeof markDeletionSchema>;
+
+/**
+ * The operator console's deletion request queue (AIV-P1-404), each workspace read and written in its own
+ * `withWorkspace(<it>)` as the app role (ADR-012 point 6). No member context and no role check: only
+ * server/operator.ts, behind platformOperator(), may call it.
+ */
+export function createDeletionQueue(
+  db: Db,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+) {
+  return {
+    listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        const rows = await tx
+          .select({
+            requestId: deletionRequest.id,
+            personId: deletionRequest.candidateId,
+            requestedAt: deletionRequest.requestedAt,
+            status: deletionRequest.status,
+            handledBy: deletionRequest.handledBy,
+            handledAt: deletionRequest.handledAt,
+            erasedAt: deletionRequest.erasedAt,
+          })
+          .from(deletionRequest)
+          .where(eq(deletionRequest.workspaceId, workspaceId));
+        return rows.map(({ erasedAt, ...row }) => (erasedAt ? { ...row, status: 'done' as const } : row));
+      }),
+
+    /** Sets where a request stands, audited in both logs in the same transaction, the workspace's entry last. */
+    async markDeletionRequest(input: MarkDeletionInput): Promise<void> {
+      const { operatorId, workspaceId, requestId, status, reason } = markDeletionSchema.parse(input);
+      await withWorkspace(db, workspaceId, async (tx) => {
+        const one = and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, requestId));
+        const [request] = await tx.select().from(deletionRequest).where(one).for('update');
+        // Gone, or already erased: there is nothing left to say about it.
+        if (!request || request.erasedAt) throw new Error('deletion request not open to change');
+        await tx.update(deletionRequest).set({ status, handledBy: operatorId, handledAt: now(), reason }).where(one);
+        const action = 'candidate.deletion_request_marked';
+        const before = { status: request.status };
+        await audit.recordPlatform(
+          {
+            actorId: operatorId,
+            action,
+            subject: { type: 'deletion_request', id: requestId },
+            note: reason,
+            before,
+            after: { status, workspaceId },
+          },
+          tx,
+        );
+        await audit.record(
+          { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+          {
+            action,
+            subject: { type: 'candidate', id: request.candidateId },
+            note: reason,
+            before,
+            after: { status, requestId },
+          },
+        );
+      });
+    },
+  };
+}
+export type DeletionQueue = ReturnType<typeof createDeletionQueue>;
