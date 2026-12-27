@@ -304,7 +304,11 @@ export function authConfig(
         checks: ['pkce', 'state', 'nonce'],
         // Auth.js fetches metadata from `${issuer}/.well-known/...`; External ID serves it on the subdomain host.
         [customFetch]: (input: string | URL | Request, init?: RequestInit) =>
-          fetch(isDiscovery(input) ? auth.discovery : input, { signal: AbortSignal.timeout(10_000), ...init }),
+          // oauth4webapi passes `signal: undefined`, so the default cannot sit before the spread.
+          fetch(isDiscovery(input) ? auth.discovery : input, {
+            ...init,
+            signal: init?.signal ?? AbortSignal.timeout(10_000),
+          }),
       },
       ...(auth.google
         ? [
