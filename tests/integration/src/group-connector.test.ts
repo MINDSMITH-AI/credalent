@@ -337,8 +337,8 @@ describe("Feature: The ChatGPT and Claude tools follow a recruiter's group (AIV-
     expect(textOf(preview)).toContain('Add 1 CV (1 PDF) to Falcon engineer?');
   });
 
-  // Not yet hers: intake's `issueUploadLink` (modules/intake uploadLinks.ts) authorises `candidate.create` before it
-  // reads the job, with no job named, which refuses a recruiter in a group. The tool already authorises `file.upload` on
-  // the stored job; this passes once intake authorises on the job it resolves.
-  it.todo('get_cv_upload_link gives her a link for her own job');
+  it('get_cv_upload_link gives her a link for her own job', async () => {
+    const link = await call(g.layla, 'get_cv_upload_link', INPUTS['get_cv_upload_link']?.(falcon) ?? {});
+    expect(link.isError, textOf(link)).toBeFalsy();
+  });
 });

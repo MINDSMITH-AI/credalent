@@ -551,23 +551,35 @@ export { readInspectedItemIdsAsSystem } from './infrastructure/repository.ts';
  * on a job they see is held with (a source's file for any of the person's jobs, an evidence request's answer for its
  * own job only), and the evidence requests (a portal upload's uploader) on the jobs they see. Asked only for such a
  * recruiter; the files module authorises.
- * shortcut: a file an application arrived with that evidence never held (a CV before its parse is queued, an attachment
- * that is not a CV) is linked only in intake.application_source, which has no read by job: such a recruiter cannot
- * open or name it. Add intake's read here when it has one.
+ * A file an application arrived with that evidence never held (a CV before its parse is queued, an attachment that is
+ * not a CV) is linked only in intake: `filesOnJobs` is intake's read of the files on applications of the jobs she sees,
+ * which the app supplies; without it such a file is not hers to open.
  */
 export const createFilesInReach = (
   workspaces: Pick<WorkspacesContract, 'jobsInReach'>,
   peopleInReach: NonNullable<Ports['peopleInReach']>,
+  filesOnJobs?: (tx: Tx, workspaceId: string, jobIds: readonly string[]) => Promise<readonly string[]>,
 ) => ({
   async files(ctx: WorkspaceContext, fileIds: readonly string[]): Promise<Set<string>> {
     const people = await peopleInReach(ctx);
     if (!people) return new Set(fileIds);
     const owners = await readFileOwnersAsSystem(ctx.tx, ctx.workspaceId, fileIds);
-    return new Set(
-      owners
+    const jobs = (await workspaces.jobsInReach(ctx)) ?? [];
+    const arrived = new Set(
+      filesOnJobs && jobs.length
+        ? await filesOnJobs(
+            ctx.tx,
+            ctx.workspaceId,
+            jobs.map((j) => j.jobId),
+          )
+        : [],
+    );
+    return new Set([
+      ...owners
         .filter((o) => people.get(o.candidateId)?.jobs.some((j) => !o.jobId || j.jobId === o.jobId))
         .map((o) => o.fileId),
-    );
+      ...fileIds.filter((id) => arrived.has(id)),
+    ]);
   },
   async uploaders(ctx: WorkspaceContext, requestIds: readonly string[]): Promise<Set<string>> {
     const jobs = await workspaces.jobsInReach(ctx);

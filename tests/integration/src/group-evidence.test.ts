@@ -9,7 +9,12 @@ import { createEvidence, createFilesInReach } from '@credalent/evidence/composit
 import { FileError, type FilesContract } from '@credalent/files';
 import { createFiles, type BlobStore } from '@credalent/files/composition';
 import type { IntakeContract } from '@credalent/intake';
-import { createCandidateJobResolver, createIntake, createPeopleInReach } from '@credalent/intake/composition';
+import {
+  createCandidateJobResolver,
+  createIntake,
+  createPeopleInReach,
+  readFilesOnJobsAsSystem,
+} from '@credalent/intake/composition';
 import { assertJobOpen, type JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
@@ -324,6 +329,21 @@ const byRequest = (requestId: string): Record<string, Try> => ({
 });
 
 /** Whether the member is issued a link to the file; null when it reads as missing. */
+/** A clean file that arrived with the person's application to the job, as intake links it. */
+const arrived = async (personId: string, jobId: string) => {
+  const fileId = crypto.randomUUID();
+  await admin.execute(
+    sql`insert into files.file (id, workspace_id, purpose, content_type, size_bytes, status, blob_path, uploaded_by, created_at)
+        values (${fileId}, ${gulf}, 'cv', ${PDF}, 10, 'clean', ${`uploads/${fileId}`}, ${OMAR}, ${NOW.toISOString()})`,
+  );
+  const updated = await admin.execute(
+    sql`update intake.application_source s set file_ids = array[${fileId}]::uuid[] from intake.application a
+        where a.id = s.application_id and a.person_id = ${personId} and a.job_id = ${jobId} returning s.application_id`,
+  );
+  expect(updated.length).toBeGreaterThan(0);
+  return fileId;
+};
+
 const linkFor = (userId: string, fileId: string) =>
   as(userId, async (ctx) => ((await files.issueReadLink(ctx, fileId)) ? 'issued' : null));
 
@@ -387,7 +407,7 @@ beforeAll(async () => {
     audit,
     blobs: memoryBlobs(),
     malwareScanning: false,
-    inReach: createFilesInReach(workspaces, peopleInReach),
+    inReach: createFilesInReach(workspaces, peopleInReach, readFilesOnJobsAsSystem),
   });
 
   gulf = (
@@ -645,6 +665,17 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       }));
     expect(await seen(LAYLA)).toEqual({ states: theirs.toSorted(), names: theirs.toSorted() });
     expect(await seen(RANA)).toEqual({ states: everyFile.toSorted(), names: everyFile.toSorted() });
+  });
+
+  // A file an application arrived with that evidence never held (a CV before its parse is queued): intake links it.
+  // SAFETY: mutation check: the files that arrived on her jobs left out of createFilesInReach.files -> this test
+  // failed (her own job's arrived CV read as a missing file)
+  // SAFETY: mutation check: every file id asked counted as arrived -> this test failed (the Dune arrival was issued)
+  it('a file that arrived with an application is hers on a job she sees, and a missing one on a job she does not', async () => {
+    const [hers, theirs] = [await arrived(sami, f1), await arrived(mariam, d1)];
+    expect(await linkFor(LAYLA, hers)).toBe('issued');
+    expect(await linkFor(LAYLA, theirs)).toBeNull();
+    expect(await linkFor(RANA, theirs)).toBe('issued');
   });
 
   // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests -> this test failed (her answered
