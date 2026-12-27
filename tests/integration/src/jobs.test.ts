@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
-import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { JobError, type Competency, type CreateJobInput, type JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
@@ -18,6 +18,7 @@ import {
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { whileHeld } from './lockWait.ts';
 
 // AIV-P1-005 acceptance scenarios against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005).
 // Synthetic cast only (docs/00-product/personas.md). The five demo jobs live here until the demo seed (AIV-P0-031).
@@ -1013,6 +1014,12 @@ describe('Feature: Save the job with rubric version 1 as a draft (AIV-P1-010)', 
   });
 });
 
+const jobIsFree = async (tx: Tx, id: string) => {
+  await tx.execute(sql`select set_config('app.job_scope', 'all', true)`);
+  // One row, so the job was seen and not only hidden by its policy.
+  expect([...(await tx.execute(sql`select id from jobs.job where id = ${id} for update nowait`))]).toHaveLength(1);
+};
+
 describe('Feature: Pick the client and the hiring owner on Add a job (AIV-P1-056)', () => {
   const OWNER_A = '0190d4a2-0000-7000-8000-0000000056a1'; // Faisal Client, hiring owner with no grants
   const OWNER_B = '0190d4a2-0000-7000-8000-0000000056a2'; // Huda Client, hiring owner of Falcon Pay
@@ -1085,6 +1092,21 @@ describe('Feature: Pick the client and the hiring owner on Add a job (AIV-P1-056
     await as(ALEX, w, (ctx) => jobs.changeHiringOwner(ctx, backend, null));
     expect(await grantsOf(OWNER_A)).toEqual([`client:${dune}`]);
     expect(await canOpen(OWNER_A, backend, dune)).toBe('allowed');
+  });
+
+  // AIV-P2-213: a removal holds the members and then changes the person's jobs. The other order here could deadlock the two.
+  // SAFETY: mutation check: removed holdMembers from changeHiringOwner -> this test failed (it held the job while it
+  // waited for the members: 55P03)
+  it('an owner change waits for the members before it holds the job', async () => {
+    const late = await whileHeld(
+      { admin, db: app, workspaceId: w },
+      (tx) => tx.execute(sql`select user_id from workspaces.member where workspace_id = ${w} for update`),
+      () => as(ALEX, w, (ctx) => jobs.changeHiringOwner(ctx, backend, OWNER_B)),
+      (tx) => jobIsFree(tx, backend),
+    );
+    expect(late).toBeUndefined();
+    expect((await as(ALEX, w, (ctx) => jobs.getJob(ctx, backend)))?.hiringOwnerUserId).toBe(OWNER_B);
+    await as(ALEX, w, (ctx) => jobs.changeHiringOwner(ctx, backend, null));
   });
 
   // SAFETY: mutation check: dropped the hiring_owner role check on the revoke -> this test failed (Panel's grant was deleted)

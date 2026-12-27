@@ -704,6 +704,26 @@ describe('meeting link (AIV-P1-197)', () => {
   });
 });
 
+describe('A guest’s accepted invitation', () => {
+  it('holds its rounds in the order a removal does, whatever order they are read in (AIV-P2-213)', async () => {
+    const { useCases, store } = setup({}, []);
+    const row = (applicationId: string, round: number) => ({
+      id: id(80 + round),
+      applicationId,
+      round,
+      invitationId: id(90),
+      addedBy: AYESHA,
+    });
+    store.pendingOf.mockResolvedValue([row(id(2), 1), row(id(1), 2), row(id(1), 1)] as never);
+    await useCases.activatePendingInterviewers(ctxAs('interviewer', LINA), id(90));
+    expect(store.lockRound.mock.calls.map(([, application, round]) => [application, round])).toEqual([
+      [id(1), 1],
+      [id(1), 2],
+      [id(2), 1],
+    ]);
+  });
+});
+
 describe('scorecard draft (AIV-P2-004)', () => {
   const HUDA = id(3);
   const started = stored({ status: 'in_progress' });
@@ -711,7 +731,7 @@ describe('scorecard draft (AIV-P2-004)', () => {
 
   it('the interviewer saves their draft, stamped with who and when', async () => {
     const { useCases, store, ports } = setup({}, [started]);
-    await useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, DRAFT);
+    await useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, DRAFT, LINA);
     expect(ports.authorize).toHaveBeenCalledWith(expect.anything(), 'scorecard.submit', JOB);
     expect(store.saveDraft).toHaveBeenCalledWith({
       ...DRAFT,
@@ -724,18 +744,18 @@ describe('scorecard draft (AIV-P2-004)', () => {
 
   it('an admin who is not the interviewer saves; a recruiter or another member is refused and nothing is stored', async () => {
     const { useCases, store } = setup({}, [started]);
-    await useCases.saveScorecardDraft(ctxAs('admin'), started.id, DRAFT);
+    await useCases.saveScorecardDraft(ctxAs('admin'), started.id, DRAFT, LINA);
     expect(store.saveDraft).toHaveBeenCalledTimes(1);
     for (const ctx of [ctxAs('recruiter'), ctxAs('interviewer', HUDA), ctxAs('hiring_owner', HUDA)])
-      await expect(useCases.saveScorecardDraft(ctx, started.id, DRAFT)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(useCases.saveScorecardDraft(ctx, started.id, DRAFT, LINA)).rejects.toBeInstanceOf(ForbiddenError);
     expect(store.saveDraft).toHaveBeenCalledTimes(1);
   });
 
   it('the interviewer with no grant on the job (the job hidden from them) is refused and nothing is stored', async () => {
     const { useCases, store } = setup({ jobResource: async () => null }, [started]);
-    await expect(useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, DRAFT)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(
+      useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, DRAFT, LINA),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect(store.saveDraft).not.toHaveBeenCalled();
   });
 
@@ -743,10 +763,15 @@ describe('scorecard draft (AIV-P2-004)', () => {
   // SAFETY: mutation check: saveScorecardDraft checked `interview.competencyIds` alone again -> this test failed (Cost refused)
   it('saves a rating of a rubric competency the round was not planned on', async () => {
     const { useCases, store } = setup({}, [started]);
-    await useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, {
-      ...DRAFT,
-      competencies: [...DRAFT.competencies, { ...RATED, competencyId: COST }],
-    });
+    await useCases.saveScorecardDraft(
+      ctxAs('interviewer', LINA),
+      started.id,
+      {
+        ...DRAFT,
+        competencies: [...DRAFT.competencies, { ...RATED, competencyId: COST }],
+      },
+      LINA,
+    );
     expect(store.saveDraft).toHaveBeenCalledOnce();
   });
 
@@ -755,20 +780,24 @@ describe('scorecard draft (AIV-P2-004)', () => {
     const { useCases, store } = setup({}, [started, closed, cancelled]);
     const me = ctxAs('interviewer', LINA);
     // SAFETY: mutation check: dropped the `completed` line -> this test failed (scorecard_closed, read as "cancelled").
-    await expect(useCases.saveScorecardDraft(me, closed.id, DRAFT)).rejects.toMatchObject({
+    await expect(useCases.saveScorecardDraft(me, closed.id, DRAFT, LINA)).rejects.toMatchObject({
       code: 'scorecard_submitted',
     });
-    await expect(useCases.saveScorecardDraft(me, cancelled.id, DRAFT)).rejects.toMatchObject({
+    await expect(useCases.saveScorecardDraft(me, cancelled.id, DRAFT, LINA)).rejects.toMatchObject({
       code: 'scorecard_closed',
     });
     for (const competencies of [[{ ...RATED, competencyId: id(99) }], [RATED, RATED]])
-      await expect(useCases.saveScorecardDraft(me, started.id, { ...DRAFT, competencies })).rejects.toMatchObject({
-        code: 'competency_not_in_interview',
-      });
+      await expect(useCases.saveScorecardDraft(me, started.id, { ...DRAFT, competencies }, LINA)).rejects.toMatchObject(
+        {
+          code: 'competency_not_in_interview',
+        },
+      );
     await expect(
-      useCases.saveScorecardDraft(me, started.id, { ...DRAFT, overallScore: 4 } as ScorecardDraft),
+      useCases.saveScorecardDraft(me, started.id, { ...DRAFT, overallScore: 4 } as ScorecardDraft, LINA),
     ).rejects.toThrow();
-    await expect(useCases.saveScorecardDraft(me, id(99), DRAFT)).rejects.toMatchObject({ code: 'interview_not_found' });
+    await expect(useCases.saveScorecardDraft(me, id(99), DRAFT, LINA)).rejects.toMatchObject({
+      code: 'interview_not_found',
+    });
     expect(store.saveDraft).not.toHaveBeenCalled();
   });
 

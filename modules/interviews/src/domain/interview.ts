@@ -169,6 +169,8 @@ const MESSAGES = {
   interviewer_has_draft:
     'The current interviewer has a scorecard draft. Keep them as interviewer, or ask them to clear it.',
   scorecard_closed: 'This interview is cancelled, so its scorecard cannot change.',
+  // The page was opened before the interview went to someone else (AIV-P2-213).
+  interviewer_changed: 'This interview has a new interviewer.',
   // Panels (AIV-P1-281).
   already_on_panel: 'This person is already an interviewer in this round.',
   panel_last: 'This is the only interviewer left in the round.',

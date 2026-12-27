@@ -10770,6 +10770,7 @@
     },
     "addNote": "Write what you saw or heard before submitting: it is kept with your rating, and logged with any change it makes. For Not shown, write what you asked and what was missing.",
     "addNoteNotShown": "Write what you asked and what was missing.",
+    "newInterviewer": "Not saved. This interview has a new interviewer. Reload the page. What you typed here is not kept.",
     "outcome": {
       "submitting": "Submitting your scorecard…",
       "updated": "Scorecard submitted and logged. {name}’s assessment has been updated.",
@@ -10781,7 +10782,8 @@
       "notAssessed": "Not submitted. {name} has no assessment to change yet.",
       "rubricChanged": "Not submitted. The job’s scoring guide changed after this interview was planned.",
       "notHeld": "Not submitted. This interview has not been held yet.",
-      "closed": "Not submitted. This interview was cancelled."
+      "closed": "Not submitted. This interview was cancelled.",
+      "newInterviewer": "Not submitted. This interview has a new interviewer. Reload the page to see their scorecard. What you typed here is not kept."
     },
     "seeRanking": "See the ranking",
     "submittedReadOnly": "This scorecard is submitted. It can no longer change.",
@@ -10991,7 +10993,8 @@
       "transcript_too_long": "Shorten the transcript to 60,000 characters or fewer.",
       "transcript_purged": "Transcript deleted after 30 days",
       "failed": "That did not go through.",
-      "file_unreadable": "Could not read the file"
+      "file_unreadable": "Could not read the file",
+      "interviewer_changed": "This interview has a new interviewer. Reload the page, then fill the scorecard."
     }
   },
   "jobEvidence": {

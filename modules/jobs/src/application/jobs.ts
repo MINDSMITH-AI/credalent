@@ -210,6 +210,8 @@ export type Ports = {
    * it. Refuses an owner who is not an active hiring owner.
    */
   setJobOwner(ctx: WorkspaceContext, input: SetJobOwnerInput): Promise<void>;
+  /** The workspaces contract's `holdMembers`: the members until commit, before a job row, as a removal takes them. */
+  holdMembers(ctx: WorkspaceContext): Promise<void>;
   /** The workspaces contract's `keepNewJob` (AIV-P2-215): a recruiter in a group keeps the job they add. */
   keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
   /** The latest published catalogue (ADR-013 point 15), or published version `version`, read in `ctx.tx`. */
@@ -476,6 +478,7 @@ export function jobsUseCases({
   listClients,
   clientName,
   setJobOwner,
+  holdMembers,
   keepNewJob,
   publishedCatalogue,
   isSyntheticWorkspace,
@@ -794,6 +797,10 @@ export function jobsUseCases({
       ownerId: string | null,
       options: { reason?: string; alongside?: (changed: Job) => Promise<void> } = {},
     ): Promise<void> {
+      await visibleJob(ctx, jobId, 'job.change_owner');
+      // The members, then the job: a removal holds the members and then changes jobs (AIV-P2-213), so the other order
+      // could leave the two waiting on each other. The job is read again, held.
+      await holdMembers(ctx);
       const job = await visibleJob(ctx, jobId, 'job.change_owner', true);
       // A closed job keeps its owner (AIV-P1-725); clearing it stays open, so a member who owned one can still be removed.
       if (ownerId !== null) assertJobOpen(job);

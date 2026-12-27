@@ -327,7 +327,8 @@ export interface IntakeContract {
    * otherwise). Throws, writing nothing: `IntakeError` `reason_required` (empty or over `CHOICE_REASON_MAX` once
    * trimmed), `job_not_found` (another workspace's or an ungranted job), `not_on_job` (any application not of this
    * job); the interviews contract's refusals; a zod error for a malformed input. From the assistant (AIV-P1-247),
-   * `options.connector` is recorded on each entry as `via: connector`, and `options.alongside` runs before the entries.
+   * `options.connector` is recorded on each entry as `via: connector`, and `options.alongside` runs before the entries;
+   * `options.interviewerUserIds` names whom it books.
    */
   chooseForInterview(
     ctx: WorkspaceContext,

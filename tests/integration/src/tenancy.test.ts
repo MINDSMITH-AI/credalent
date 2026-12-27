@@ -676,7 +676,7 @@ async function seed(
       minutes, competency_name, source_job_id, created_by, created_at) values (gen_random_uuid(), ${workspaceId},
       'Synthetic task', 'Synthetic.', 'not_allowed', 10, 'Debugging', ${job.id}, ${ctx.userId}, now())`);
     // Its interviewer's scorecard draft (interviews.scorecard_drafts, AIV-P2-004).
-    await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null });
+    await interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, creator);
     // A pasted meeting summary with one proposal, and its handled analysis message (interviews.meeting_summaries,
     // .summary_proposals and .inbox, AIV-P1-115), written as the module and the worker's consumer store them.
     const summaryId = crypto.randomUUID();

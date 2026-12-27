@@ -493,11 +493,11 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
       questions: [{ text: 'What did one request cost?', mark: 'not_answered' as const }],
     };
     await as(LINA, w1, (ctx) =>
-      interviews.saveScorecardDraft(ctx, d.interviewId, { competencies: [own], recommendation: 'more_evidence' }),
+      interviews.saveScorecardDraft(ctx, d.interviewId, { competencies: [own], recommendation: 'more_evidence' }, LINA),
     );
     const before = await written(d.candidateId);
 
-    const filled = await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL]));
+    const filled = await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA));
     const expected = {
       competencies: [{ competencyId: RETRIEVAL, rating: 'clearly_shown', note: `“${QUOTE}”`, questions: [] }, own],
       recommendation: 'more_evidence',
@@ -517,7 +517,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     expect(await written(d.candidateId)).toEqual(before);
 
     await expect(
-      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
+      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
     ).rejects.toMatchObject({ code: 'summary_decided' });
   });
 
@@ -530,11 +530,11 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     const scoreChanges = async () =>
       (await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).filter((e) => e.action === 'score.changed');
     const before = (await scoreChanges()).length;
-    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL]));
+    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA));
     const { previewId } = await as(LINA, w1, (ctx) =>
       interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
     );
-    await as(LINA, w1, (ctx) => interviews.submitScorecard(ctx, d.interviewId, { previewId }));
+    await as(LINA, w1, (ctx) => interviews.submitScorecard(ctx, d.interviewId, { previewId, interviewerUserId: LINA }));
     const added = (await scoreChanges()).slice(before);
     // Exactly one, so the checks below read a real entry.
     expect(added).toHaveLength(1);
@@ -546,7 +546,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     const d = await daniel();
     const summaryId = await analysed(d.interviewId);
     await expect(
-      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL, COST])),
+      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL, COST], LINA)),
     ).rejects.toMatchObject({ code: 'proposal_not_found' });
     expect(await draftOf(d.interviewId)).toBeNull();
     expect((await read(d.interviewId)).status).toBe('proposed');
@@ -567,7 +567,7 @@ describe('Scenario: Declining applies nothing', () => {
     );
     expect(row).toEqual({ status: 'declined', text: CLEAR });
     await expect(
-      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
+      as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
     ).rejects.toMatchObject({ code: 'summary_decided' });
   });
 });
@@ -673,7 +673,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     const summaryId = await analysed(d.interviewId);
     const before = await written(d.candidateId);
     await expect(
-      as(userId, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
+      as(userId, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
     ).rejects.toBeInstanceOf(ForbiddenError);
     await expect(as(userId, w1, (ctx) => interviews.declineSummaryProposals(ctx, summaryId))).rejects.toBeInstanceOf(
       ForbiddenError,
@@ -692,9 +692,26 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
       code: 'summary_not_found',
     });
     await expect(
-      as(AYESHA, w2, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
+      as(AYESHA, w2, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
     ).rejects.toMatchObject({ code: 'summary_not_found' });
     expect(await as(AYESHA, w2, (ctx) => interviews.getMeetingSummary(ctx, d.interviewId))).toBeNull();
+  });
+
+  // SAFETY: mutation check: compared the two reads with each other, not with the page's interviewer, in `heldForWriting` -> this
+  // test failed (Zaid's fill of Lina's page landed on Noor's interview)
+  it('a fill from a page opened before the interview was handed over is refused (AIV-P2-213)', async () => {
+    const d = await daniel();
+    const summaryId = await analysed(d.interviewId);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update interviews.interview set interviewer_user_id = ${NOOR} where id = ${d.interviewId}`),
+    );
+    await expect(
+      as(ZAID, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
+    ).rejects.toMatchObject({ code: 'interviewer_changed' });
+    const drafts = await admin.execute(
+      sql`select 1 from interviews.scorecard_drafts where interview_id = ${d.interviewId}`,
+    );
+    expect([...drafts]).toEqual([]);
   });
 
   // Owner decision, 30 Nov 2026 (AIV-P2-106).
@@ -705,12 +722,12 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     expect((await read(d.interviewId, ZAID)).status).toBe('proposed');
     // The draft is the interviewer's unsubmitted word: a recruiter's fill answers none of it.
     await expect(
-      as(ZAID, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])),
+      as(ZAID, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)),
     ).resolves.toBeNull();
     expect((await draftOf(d.interviewId))?.competencies[0]).toMatchObject({ rating: 'clearly_shown' });
     await expect(
       as(ZAID, w1, (ctx) =>
-        interviews.saveScorecardDraft(ctx, d.interviewId, { competencies: [], recommendation: null }),
+        interviews.saveScorecardDraft(ctx, d.interviewId, { competencies: [], recommendation: null }, LINA),
       ),
     ).rejects.toBeInstanceOf(ForbiddenError);
     expect((await latest(d.candidateId))?.backedScore).toBe(55);
@@ -721,7 +738,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     const summaryId = await submit(d.interviewId, CLEAR, LINA);
     await deliver(await eventOf(summaryId));
     expect((await read(d.interviewId, LINA)).status).toBe('proposed');
-    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL]));
+    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA));
     expect((await draftOf(d.interviewId))?.competencies[0]).toMatchObject({ rating: 'clearly_shown' });
     expect((await latest(d.candidateId))?.backedScore).toBe(55);
   });
@@ -843,10 +860,15 @@ describe('Scenario: Raw transcript lines are purged after the retention period',
     await store(d.interviewId);
     const note = '“I built a 200-question set and graded it with two reviewers.”';
     await as(LINA, w1, (ctx) =>
-      interviews.saveScorecardDraft(ctx, d.interviewId, {
-        competencies: [{ competencyId: RETRIEVAL, rating: 'clearly_shown', note, questions: [] }],
-        recommendation: null,
-      }),
+      interviews.saveScorecardDraft(
+        ctx,
+        d.interviewId,
+        {
+          competencies: [{ competencyId: RETRIEVAL, rating: 'clearly_shown', note, questions: [] }],
+          recommendation: null,
+        },
+        LINA,
+      ),
     );
     const purge = (days: number) =>
       createTranscriptPurgeJob({
@@ -958,7 +980,7 @@ describe('Scenario: A candidate answer fills the draft with a timed excerpt (AIV
       finding: 'not_mentioned',
       note: 'led_by_interviewer',
     });
-    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL]));
+    await as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA));
     expect((await draftOf(d.interviewId))?.competencies[0]?.note).toBe(
       '01:06 · “I built a 200-question set and graded it with two reviewers”',
     );

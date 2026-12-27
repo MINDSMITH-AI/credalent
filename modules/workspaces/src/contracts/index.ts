@@ -385,6 +385,8 @@ export interface WorkspacesContract {
    * unless the new owner is an active hiring owner or admin (AIV-P1-165). Audited as `job_access.granted` / `job_access.revoked`.
    */
   setJobOwner(ctx: WorkspaceContext, input: SetJobOwnerInput): Promise<void>;
+  /** Admins and recruiters: holds the members until commit; first, before a job's row, by a change of its owner. */
+  holdMembers(ctx: WorkspaceContext): Promise<void>;
   /** Admins. Takes effect on the member's next request. Idempotent. */
   revokeJobAccess(ctx: WorkspaceContext, grantId: string): Promise<void>;
   /** Admins and recruiters: every job grant in the workspace. */
