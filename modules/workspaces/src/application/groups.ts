@@ -149,6 +149,20 @@ export function groupsUseCases<Tx>({ storeFor, newId, now, authorize }: GroupsPo
       return (await storeFor(ctx.tx).listGroups(ctx.workspaceId)).filter((g) => g.leaderUserId === ctx.userId);
     },
 
+    /**
+     * How many groups each person is in, for the preview of who will see more or less: the owner, admins and leaders.
+     * A leader learns the number only, never which other group it is.
+     */
+    async groupCounts(ctx: WorkspaceContext<Tx>): Promise<Map<string, number>> {
+      const groups = await storeFor(ctx.tx).listGroups(ctx.workspaceId);
+      if (isAdmin(ctx.role)) await authorize(ctx, 'group.view');
+      else if (!groups.some((g) => g.leaderUserId === ctx.userId) || ctx.role !== 'recruiter')
+        throw new ForbiddenError();
+      const counts = new Map<string, number>();
+      for (const id of groups.flatMap((g) => g.memberUserIds)) counts.set(id, (counts.get(id) ?? 0) + 1);
+      return counts;
+    },
+
     /** Every write first, then the entries: a recruiter put in the group sees only its work from their next request. */
     async createGroup(ctx: WorkspaceContext<Tx>, input: CreateGroupInput): Promise<Group> {
       const { store, active } = await managing(ctx);

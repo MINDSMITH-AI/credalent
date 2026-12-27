@@ -11,6 +11,7 @@ import { addPeople, previewInvitationEmail } from './memberActions.ts';
 const KEY = '0190d4a2-0000-7000-8000-00000000aaaa';
 const QA_JOB = '0190d4a2-0000-7000-8000-000000000900';
 const OTHER_WORKSPACE_JOB = '0190d4a2-0000-7000-8000-000000000999';
+const GROUP = '0190d4a2-0000-7000-8000-000000000700';
 const EXPIRES = new Date('2026-12-08T10:00:00Z');
 const WORDS = 'Welcome! Start with the QA job.';
 const ctx = { userId: 'u-ayesha', workspaceId: 'w1', role: 'admin', status: 'active', tx: {} };
@@ -31,6 +32,10 @@ const workspaces = {
   authorize: vi.fn(async (_ctx: unknown, _action: string) => {
     if (state.forbidden) throw new ForbiddenError();
   }),
+  assertMayInvite: vi.fn(async (_ctx: unknown, _input: unknown) => {
+    if (state.forbidden) throw new ForbiddenError();
+  }),
+  listGroups: async () => [{ id: GROUP, name: 'Dubai technology', memberUserIds: [], clientIds: [], jobIds: [QA_JOB] }],
   // As the module: a send already made answers without tokens; a new one asks `fresh`, then stores each invitation and
   // runs `alongside` for it. A throw anywhere rolls the transaction back, so nothing stays stored.
   inviteMembers: vi.fn(
@@ -142,6 +147,7 @@ const two = (changes: Partial<AddPeopleInput> = {}): AddPeopleInput => ({
   role: 'recruiter',
   jobIds: [],
   clientIds: [],
+  groupId: null,
   words: WORDS,
   requestKey: KEY,
   ...changes,
@@ -174,8 +180,8 @@ describe('Scenario: Two recruiters', () => {
       ['hana@example.com', 'https://credalent.example/invite?token=w1.token-hana%40example.com', WORDS],
       ['bilal@example.com', 'https://credalent.example/invite?token=w1.token-bilal%40example.com', WORDS],
     ]);
-    // The place is claimed once for the batch, after `member.invite`.
-    expect(workspaces.authorize).toHaveBeenCalledWith(ctx, 'member.invite');
+    // The place is claimed once for the batch, after the module says who may invite.
+    expect(workspaces.assertMayInvite).toHaveBeenCalledWith(ctx, expect.objectContaining({ groupId: null }));
     expect(state.claims).toEqual([['core.members', { claim: true }]]);
     expect(workspaces.inviteMembers.mock.calls[0]?.[1]).toMatchObject({ title: null, words: WORDS, requestKey: KEY });
   });
@@ -185,6 +191,15 @@ describe('Scenario: Two recruiters', () => {
     expect(state.queued.every((message) => !('words' in message.data))).toBe(true);
     expect(workspaces.inviteMembers.mock.calls[0]?.[1]).toMatchObject({ words: null });
     expect(await addPeople({ ...two(), invitedBy: 'u-other' } as never)).toEqual({ ok: false, error: 'input' });
+  });
+});
+
+describe('into a group (AIV-P2-216)', () => {
+  it('the email to a recruiter names the group they join, in the send and in its preview', async () => {
+    await addPeople(two({ groupId: GROUP }));
+    expect(state.queued.map((message) => message.data.scope)).toEqual(Array(2).fill('the group Dubai technology'));
+    await previewInvitationEmail(two({ groupId: GROUP }));
+    expect(previewEmail.mock.calls.at(-1)?.[2]).toMatchObject({ scope: 'the group Dubai technology' });
   });
 });
 
@@ -361,9 +376,26 @@ describe("the page's data", () => {
       clients: null,
       days: 7,
       places: { used: 4, limit: 10 },
+      leads: false,
+      groups: [
+        {
+          value: GROUP,
+          label: 'Dubai technology',
+          openJobs: 1,
+          jobs: [{ value: QA_JOB, label: 'QA Automation Engineer' }],
+          clients: null,
+        },
+      ],
       onTeam: ['ayesha@example.com'],
     });
     state.seats = { lock: null };
     expect((await loadAddPeople(ctx as never)).places).toBeNull();
+  });
+
+  // SAFETY: mutation check: `onTeam: await teamEmails(ctx)` for everyone -> this test failed
+  it("a group's leader is given no colleague's address (AIV-P2-216)", async () => {
+    const data = await loadAddPeople({ ...ctx, role: 'recruiter' } as never);
+    expect(data).toMatchObject({ leads: true, onTeam: [] });
+    expect(workspaces.authorize).not.toHaveBeenCalled();
   });
 });

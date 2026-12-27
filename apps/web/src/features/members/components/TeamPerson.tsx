@@ -9,6 +9,7 @@ import { JOB_SCOPED, possessive } from '../domain/members.ts';
 import { rolePreview, type PersonFacts, type PersonView, type WorkGroup } from '../domain/person.ts';
 import { RoleCards, RoleLists } from './AddPeopleParts.tsx';
 import { JobPicker } from './JobPicker.tsx';
+import { ChoiceLines, RecruiterJobs } from './RecruiterJobs.tsx';
 
 /*
  * One person in your team, from docs/01-design/artboards/R-TeamPerson.dc.html (11.4, AIV-P2-212, AIV-P2-213). Deviations:
@@ -16,9 +17,9 @@ import { JobPicker } from './JobPicker.tsx';
  *   point 1). Someone paused reads "Paused".
  * - "Signed in on" lists no device and no city: the app stores neither (ADR-029 Consequences). The card keeps "Sign out
  *   everywhere" and says that it ends their sessions in every workspace.
- * - "Her jobs" is for a hiring owner or interviewer, who work on named jobs: the shared job picker with its own Save. A
- *   recruiter has no such card: the choice "Not on it, Can look, Works on it" and the group's name belong to the groups
- *   screens (AIV-P2-216).
+ * - "Her jobs" is, for a hiring owner or interviewer, the shared job picker with its own Save; for a recruiter in a
+ *   group, the drawn table with "Not on it, Can look, Works on it" and one Save for all of it (AIV-P2-216), 10 jobs a
+ *   page. A recruiter in no group sees every job, so has no such card: the choice would do nothing (ADR-029 point 11).
  * - "Save the change", "Save jobs", "Sign out everywhere" and "Remove from team" each open the shared preview card first;
  *   the artboard saves from the note and opens the hand-over in place.
  * - The hand-over has one choice for each kind of work, as drawn, or one for each item where nobody may hold them all. It
@@ -96,6 +97,7 @@ export function TeamPerson({ view }: { view: PersonView }) {
               </form>
             </Card>
           )}
+          {!locked && person.inGroups && <RecruiterJobs view={view} inGroups={person.inGroups} />}
           {!locked && (
             <Card contentClassName="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -174,6 +176,7 @@ function PersonPreview({ view }: { view: PersonView }) {
           {dialog.names.length > 0 ? tp('onlyJobs', { jobs: dialog.names.join(', ') }) : tp('noJobs')}
         </p>
       )}
+      {kind === 'choices' && <ChoiceLines view={view} />}
       {kind === 'remove' && (
         <div className="flex flex-col gap-4">
           {work.map((group) => (

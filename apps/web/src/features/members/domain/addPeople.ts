@@ -6,7 +6,16 @@ import { z } from 'zod';
 import type { EmailPreviewState } from '@/features/decision-pack/domain/emailPreview.ts';
 import { ROLE_CAN } from '@/features/join/domain/join.ts';
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { ADD_ROLES, EMAIL_MAX, JOB_SCOPED, placeFor, type AddRole, type InviteLink, type Places } from './members.ts';
+import {
+  ADD_ROLES,
+  EMAIL_MAX,
+  JOB_SCOPED,
+  placeFor,
+  type AddRole,
+  type InviteLink,
+  type Option,
+  type Places,
+} from './members.ts';
 
 export { ADD_ROLES, type AddRole };
 
@@ -62,6 +71,9 @@ export const addPeopleSchema = z
     role: z.enum(ADD_ROLES),
     jobIds: ids,
     clientIds: ids,
+    /** The group they join as they accept (AIV-P2-216); null for none. The server checks who may name it.
+     * A form opened before this field existed leaves it out. */
+    groupId: z.uuid().nullable().default(null),
     words: z.string().trim().max(WORDS_MAX),
     /** Made when the form opens: a second send with it makes nothing. */
     requestKey: z.uuid(),
@@ -72,6 +84,12 @@ export const addPeopleSchema = z
     path: ['jobIds'],
   });
 export type AddPeopleInput = z.infer<typeof addPeopleSchema>;
+
+/** The roles a group's leader may add (AIV-P2-216): the workspaces module's `LEADER_ADDS`; addPeople.test.ts holds them equal. */
+export const LEADER_ROLES = ['recruiter', 'interviewer'] as const satisfies readonly AddRole[];
+
+/** A group the form offers: its open jobs, and what an interviewer in it may be given. */
+export type GroupChoice = Option & { openJobs: number; jobs: Option[]; clients: Option[] | null };
 
 /** What `count` invitations to `role` do to the places: free, or the count after this and whether it passes the limit. */
 export const placesAfter = (role: AddRole, count: number, places: Places) =>
@@ -135,6 +153,18 @@ export type AddPeopleView = {
   problems: { address: string; problem: AddressProblem }[];
   role: AddRole;
   onRole: (role: AddRole) => void;
+  /** The roles offered: a group's leader adds recruiters and interviewers only. */
+  roles: readonly AddRole[];
+  /** A group's leader, not an admin: everyone they add joins the group they lead. */
+  leads: boolean;
+  /** The groups to choose from; empty when there is none. */
+  groups: GroupChoice[];
+  /** The group they will join, or null for every job. */
+  group: GroupChoice | null;
+  onGroup: (groupId: string | null) => void;
+  /** What the job picker offers: all of the company's, or a leader's group's. */
+  jobs: Option[];
+  clients: Option[] | null;
   /** Hiring owners and interviewers: the job picker shows, and a job or client is required. */
   scoped: boolean;
   /** The jobs and clients ticked. */

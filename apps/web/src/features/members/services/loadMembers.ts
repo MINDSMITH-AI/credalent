@@ -1,6 +1,6 @@
 import 'server-only';
 import { maskEmail, personLabel } from '@credalent/identity';
-import { invitationState, onTeam, type WorkspaceContext } from '@credalent/workspaces';
+import { invitationState, onTeam, type Group, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { dayWord } from '@/features/ops/domain/team.ts';
 import { getIdentity } from '@/server/auth';
 import { clock } from '@/server/clock';
@@ -36,6 +36,10 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
   const access = (jobIds: string[], clientIds: string[]) =>
     [...jobIds, ...clientIds].map((id) => names.get(id)).filter((n) => n !== undefined);
   const grants = await workspaces.listJobGrants(ctx);
+  const groups = await workspaces.listGroups(ctx);
+  /** The groups that narrow a recruiter, by name; the owner and admins see everything whatever group they are in. */
+  const groupNames = (role: Role, mine: (group: Group) => boolean) =>
+    role === 'recruiter' ? groups.filter(mine).map((group) => group.name) : [];
   const members = (await workspaces.listMembers(ctx)).filter(onTeam);
   const invitations = await workspaces.listInvitations(ctx);
   // Every read in the context's transaction: a second pooled connection while it is held can exhaust the pool.
@@ -59,7 +63,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
       role: m.role,
       jobIds,
       clientIds,
-      access: access(jobIds, clientIds),
+      access: [...access(jobIds, clientIds), ...groupNames(m.role, (g) => g.memberUserIds.includes(m.userId))],
       status: m.status === 'paused' ? 'paused' : 'active',
       self: m.userId === ctx.userId,
       lastActive: null,
@@ -77,7 +81,7 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
       role: i.role,
       jobIds: i.jobIds,
       clientIds: i.clientIds,
-      access: access(i.jobIds, i.clientIds),
+      access: [...access(i.jobIds, i.clientIds), ...groupNames(i.role, (g) => g.id === i.groupId)],
       status: invitationState(i, now) === 'expired' ? 'expired' : 'invited',
       self: false,
       lastActive: null,

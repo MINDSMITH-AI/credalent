@@ -325,6 +325,8 @@ export interface WorkspacesContract {
   listGroups(ctx: WorkspaceContext): Promise<Group[]>;
   /** The groups the caller leads as a recruiter; empty for anyone else, so a page can ask without a refusal. */
   ledGroups(ctx: WorkspaceContext): Promise<Group[]>;
+  /** How many groups each person is in, by user id: whoever may `listGroups`. */
+  groupCounts(ctx: WorkspaceContext): Promise<Map<string, number>>;
   /**
    * `WorkspaceError`: `group_name`, `group_exists`, `not_found` (a person who is not an active member), `not_agency`
    * (a client in an in-house team), `group_clients_only` (a job in an agency), `client_not_found`, `group_target_taken`.

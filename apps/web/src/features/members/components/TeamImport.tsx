@@ -36,7 +36,7 @@ import { FixDialog, ListLinks, ListPlacesCard } from './TeamImportParts.tsx';
  *   the same file brought again would invite them twice and count their place twice.
  * - "Leave the group out", "Choose a role", "Twice in the list", "No such role", "No such group" and "Needs a job" are
  *   the ticket's; the artboard draws three problems.
- * - A group that exists is kept on the row and shown, and not applied when the person is invited (AIV-P2-216, #1968).
+ * - A row's group is where the person lands as they join (AIV-P2-216); their email does not name it.
  * - "Asked." says "We keep this list for you." without "You hear within 4 hours", and "3 places short." without "We can
  *   add them today": neither is a promise the product makes.
  * - With enough places the primary button, "Send 9 invitations", is in the page's bottom bar (DESIGN.md); short of
