@@ -17,6 +17,8 @@ const fake = vi.hoisted(() => ({
 }));
 const ctx = () =>
   ({ userId: fake.userId, workspaceId: W1, role: fake.role, status: 'active', tx: {} }) as WorkspaceContext;
+// The files wiring loads the evidence and intake modules, which this test has no use for.
+vi.mock('@/server/files', () => ({ getFiles: vi.fn() }));
 vi.mock('@credalent/observability', () => ({
   annotateSpan: vi.fn(),
   withSpan: (_: string, fn: () => unknown) => fn(),
