@@ -6,7 +6,7 @@ import { queueDocumentRead, type DocumentPorts } from './documentRead.ts';
 import type { Ports } from './evidence.ts';
 import { queueLinkRead, type LinkPorts } from './linkRead.ts';
 import type { AnswerStore } from './portal.ts';
-import type { RequestStore } from './requests.ts';
+import type { RequestPorts, RequestStore } from './requests.ts';
 
 /** How a citation names what the candidate sent: never their words or the file's name, which could name them. */
 export const PORTAL_SOURCE_LABEL = 'Sent for the evidence request';
@@ -218,7 +218,8 @@ export async function ingestAnswered(
 }
 
 export function portalSubmissionUseCases(
-  p: Pick<Ports, 'authorize' | 'candidateJob'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
+  p: Pick<Ports, 'authorize' | 'candidateJob'> &
+    Pick<RequestPorts, 'jobsInReach'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
 ) {
   return {
     /**
@@ -226,12 +227,14 @@ export function portalSubmissionUseCases(
      * only admins and recruiters get the file id and link, the way to the raw file (AGENTS.md 1.9).
      */
     async getRequestAnswers(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<RequestAnswers | null> {
-      await p.authorize(ctx, 'candidate.view', (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined);
+      const job = (await p.candidateJob(ctx, candidateId, jobId)) ?? undefined;
+      await p.authorize(ctx, 'candidate.view', job);
       const found = await p.submissionStoreFor(ctx.tx).answersOf(ctx.workspaceId, candidateId, jobId);
       if (!found) return null;
       // SAFETY: only a member the file route would serve gets the way to the raw file or link (AGENTS.md 1.9): one rule,
       // `file.download`, decides both.
-      const opens = await p.authorize(ctx, 'file.download').then(
+      // A recruiter in a group opens files on the job they see her on (ADR-029 point 11); with no job they are refused.
+      const opens = await p.authorize(ctx, 'file.download', ctx.reach ? job : undefined).then(
         () => true,
         (error: unknown) => {
           if (error instanceof ForbiddenError) return false;
@@ -245,8 +248,14 @@ export function portalSubmissionUseCases(
      * have been read. Admins and recruiters, as every request is.
      */
     async listAnsweredRequests(ctx: WorkspaceContext): Promise<AnsweredRequest[]> {
-      await p.authorize(ctx, 'candidate.create');
-      return p.submissionStoreFor(ctx.tx).answered(ctx.workspaceId, ctx.userId);
+      // A recruiter in a group reads those on the jobs they see (ADR-029 point 11), not a refusal: My desk asks this
+      // for everyone, as `listUndeliveredRequests` is asked.
+      const mine = await p.jobsInReach(ctx);
+      if (!mine) await p.authorize(ctx, 'candidate.create');
+      // A read, so also on a job they only look at.
+      for (const job of mine ?? []) await p.authorize(ctx, 'evidence_request.view', job);
+      const rows = await p.submissionStoreFor(ctx.tx).answered(ctx.workspaceId, ctx.userId);
+      return mine ? rows.filter((r) => mine.some((j) => j.jobId === r.jobId)) : rows;
     },
   };
 }

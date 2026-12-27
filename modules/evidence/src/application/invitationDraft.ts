@@ -6,7 +6,7 @@ import { CODE_READING_SPAN } from '../domain/codeReading.ts';
 import { WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { isCandidatesWord, type SourceKind } from '../domain/evidence.ts';
 import { legacyScanCredit } from '../domain/mapping.ts';
-import type { EvidenceItemView, EvidenceStore } from './evidence.ts';
+import type { CandidateJob, EvidenceItemView, EvidenceStore } from './evidence.ts';
 import { PULL_REQUEST_CHECK_METHOD } from './repositoryRead.ts';
 
 /** One piece of work as `evidence.draftInvitation` reads it. */
@@ -23,6 +23,8 @@ export type InvitationDraft = { works: { phrase: string; items: EvidenceItemView
 export type InvitationDraftPorts = {
   storeFor(tx: Tx): Pick<EvidenceStore, 'list'>;
   authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  /** The candidate's application for the job, for a recruiter in a group (ADR-029 point 11). */
+  candidateJob: CandidateJob;
   /** Reads the identifiers to redact in `ctx.tx`, then returns the model call, which uses no transaction (AIV-P1-169). */
   draftWorks?: (
     ctx: WorkspaceContext,
@@ -73,7 +75,7 @@ const sourceOf = (item: EvidenceItemView): InvitationSource => ({
   text: item.source.kind === 'repository' ? `repository ${item.source.label}\n${item.excerpt}` : item.excerpt,
 });
 
-export function invitationDraftUseCases({ storeFor, authorize, draftWorks }: InvitationDraftPorts) {
+export function invitationDraftUseCases({ storeFor, authorize, candidateJob, draftWorks }: InvitationDraftPorts) {
   return {
     async draftInvitation(
       inWorkspace: InWorkspace,
@@ -81,7 +83,10 @@ export function invitationDraftUseCases({ storeFor, authorize, draftWorks }: Inv
     ): Promise<InvitationDraft> {
       const { workspaceId, items, ask } = await inWorkspace(async (ctx) => {
         // No job is named to the policy: hiring owners and interviewers are refused, as for the invitation itself.
-        await authorize(ctx, 'candidate.create');
+        // SAFETY: a recruiter in a group drafts only for a candidate on a job they work on (ADR-029 point 11): the work
+        // of anyone else reaches neither them nor the model.
+        const job = ctx.reach ? await candidateJob(ctx, candidateId, jobId) : null;
+        await authorize(ctx, 'candidate.create', job ?? undefined);
         const found = workToName(await storeFor(ctx.tx).list(ctx.workspaceId, { candidateId }, jobId));
         return {
           workspaceId: ctx.workspaceId,

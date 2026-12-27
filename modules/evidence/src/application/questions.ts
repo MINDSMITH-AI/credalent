@@ -19,7 +19,7 @@ import {
 } from '../domain/questions.ts';
 import { claimGroups } from '../domain/request.ts';
 import type { Ports } from './evidence.ts';
-import type { RequestPorts } from './requests.ts';
+import { requestAccess, type RequestPorts } from './requests.ts';
 
 /**
  * A request's questions and their answers (AIV-P2-163), over one workspace-scoped transaction; every method filters by
@@ -71,7 +71,10 @@ export type QuestionAnswers = {
   canReview: boolean;
 };
 
-export type QuestionPorts = Pick<RequestPorts, 'requestStoreFor' | 'authorize' | 'audit' | 'approvedRubric'> &
+export type QuestionPorts = Pick<
+  RequestPorts,
+  'requestStoreFor' | 'authorize' | 'audit' | 'approvedRubric' | 'jobsInReach'
+> &
   Pick<Ports, 'candidateJob'> & {
     requestQuestionStoreFor(tx: Tx): RequestQuestionStore;
     submissionStoreFor(tx: Tx): Pick<PortalSubmissionStore, 'insert'>;
@@ -88,6 +91,8 @@ export function questionUseCases(p: QuestionPorts) {
     return found;
   };
 
+  const onRequest = requestAccess(p);
+
   const may = (ctx: WorkspaceContext, action: Action, resource?: JobResource) =>
     p.authorize(ctx, action, resource).then(
       () => true,
@@ -100,7 +105,8 @@ export function questionUseCases(p: QuestionPorts) {
   return {
     /** A request's questions, in order (the preview's editor). Admins and recruiters. */
     async listRequestQuestions(ctx: WorkspaceContext, requestId: string): Promise<RequestQuestion[]> {
-      await p.authorize(ctx, 'candidate.create');
+      // A read, so a recruiter in a group also has it on a job they only look at (ADR-029 point 11).
+      await onRequest(ctx, ctx.reach ? 'evidence_request.view' : 'candidate.create', requestId);
       return p.requestQuestionStoreFor(ctx.tx).list(ctx.workspaceId, requestId);
     },
 
@@ -111,7 +117,7 @@ export function questionUseCases(p: QuestionPorts) {
      */
     async saveRequestQuestions(ctx: WorkspaceContext, requestId: string, input: unknown): Promise<void> {
       // SAFETY: mutation check: removed this authorize -> request-questions.test.ts "Scenario Outline: Only the job's admins and recruiters" failed
-      await p.authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const parsed = questionsSchema.safeParse(input);
       if (!parsed.success) throw new EvidenceError('questions');
       const questions = parsed.data;
@@ -144,7 +150,7 @@ export function questionUseCases(p: QuestionPorts) {
      */
     async saveRequestFacts(ctx: WorkspaceContext, requestId: string, input: unknown): Promise<void> {
       // SAFETY: mutation check: removed this authorize -> evidence-request-facts.test.ts "only the job's admins and recruiters" failed
-      await p.authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const parsed = factAsksSchema.safeParse(input);
       if (!parsed.success) throw new EvidenceError('fact_asks');
       const found = await lockDraft(ctx, requestId);
@@ -171,7 +177,7 @@ export function questionUseCases(p: QuestionPorts) {
       competencyId: string,
       wording: string,
     ): Promise<void> {
-      await p.authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const parsed = wordingSchema.safeParse(wording);
       if (!parsed.success) throw new EvidenceError('item_wording');
       const found = await lockDraft(ctx, requestId);
@@ -209,7 +215,8 @@ export function questionUseCases(p: QuestionPorts) {
       const reviews = sent.answered ? await store.reviews(ctx.workspaceId, sent.requestId) : [];
       // SAFETY: one rule, `file.download`, decides who gets the way to a raw file or link, as for the items' answers.
       // SAFETY: mutation check: returned `answers` unstripped -> request-questions.test.ts "\"You told us\": … never the file" failed
-      const opens = await may(ctx, 'file.download');
+      // A recruiter in a group opens files on the job they see her on (ADR-029 point 11); with no job they are refused.
+      const opens = await may(ctx, 'file.download', ctx.reach ? job : undefined);
       return {
         ...sent,
         canReview: await may(ctx, 'scorecard.submit', job),
@@ -300,7 +307,7 @@ export function questionUseCases(p: QuestionPorts) {
       competencyId: string,
       asksFor: unknown,
     ): Promise<void> {
-      await p.authorize(ctx, 'candidate.create');
+      await onRequest(ctx, 'candidate.create', requestId);
       const parsed = asksForSchema.nullable().safeParse(asksFor);
       if (!parsed.success) throw new EvidenceError('request_item');
       const found = await lockDraft(ctx, requestId);
