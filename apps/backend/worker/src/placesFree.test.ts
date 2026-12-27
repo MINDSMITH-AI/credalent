@@ -14,7 +14,10 @@ const ports = (trial: number | null, pilot = false) => ({
 
 describe('the places free for a confirmed list', () => {
   it('a running trial has its own places, else the plan counts', async () => {
-    expect(await placesFree(ports(3) as never)(ctx)).toBe(1);
+    const trial = ports(3);
+    expect(await placesFree(trial as never)(ctx)).toBe(1);
+    // Under the web app's lock, so two confirmations cannot both count below the limit.
+    expect(trial.claim).toHaveBeenCalledWith(ctx);
     expect(await placesFree(ports(null) as never)(ctx)).toBe(23);
     // The pilot never reads the trial.
     expect(await placesFree(ports(3, true) as never)(ctx)).toBe(23);

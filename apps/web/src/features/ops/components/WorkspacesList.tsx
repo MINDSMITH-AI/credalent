@@ -36,7 +36,9 @@ const cells: (Omit<DataTableColumn<Shown>, 'header' | 'basis'> & { id: ColumnId;
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
- * screens are not built); a name two shown rows share adds the short id.
+ * screens are not built); the header's count is of running trials only; a trial is a badge by the name, with its places
+ * as "N of M" in the members column (the artboard's plan column is not built); a name two shown rows share adds the
+ * short id.
  */
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');

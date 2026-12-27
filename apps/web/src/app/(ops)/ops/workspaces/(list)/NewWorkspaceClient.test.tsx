@@ -88,10 +88,10 @@ describe('Feature: Create a workspace from the console', () => {
     const user = await open();
     await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Nothing was created.');
+    expect((await screen.findByRole('alert')).textContent).toContain('the workspace is created once');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     await user.click(await screen.findByRole('button', { name: 'Create workspace' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('Nothing was created.');
+    expect((await screen.findByRole('alert')).textContent).toContain('the workspace is created once');
     expect(screen.getByRole('button', { name: 'Create workspace' })).toBeTruthy();
   });
 

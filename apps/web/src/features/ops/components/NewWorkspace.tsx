@@ -49,6 +49,7 @@ export function NewWorkspace(view: NewWorkspaceView) {
                   id={`${prefix}-name`}
                   maxLength={200}
                   value={view.name}
+                  readOnly={view.checking}
                   onChange={(e) => view.onNameChange(e.target.value)}
                   aria-invalid={errors.name ? true : undefined}
                   aria-describedby={describedBy}

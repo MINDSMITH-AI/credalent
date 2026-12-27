@@ -35,6 +35,8 @@ export type NewWorkspaceView = {
   onAdminEmailChange: (email: string) => void;
   errors: NewWorkspaceErrors;
   previewing: boolean;
+  /** The name is being checked: it cannot be edited under the check. */
+  checking: boolean;
   onBack: () => void;
   /** Resolves to `false` while there is more to do (the card stays open). */
   onConfirm: () => Promise<boolean | void>;

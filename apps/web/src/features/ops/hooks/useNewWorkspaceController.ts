@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePending } from '@/features/pending';
 import { newWorkspaceErrors, type NewWorkspaceErrors, type NewWorkspaceView } from '../domain/newWorkspace.ts';
 import { createNewWorkspace, previewNewWorkspace } from '../services/createWorkspace.ts';
 
@@ -11,6 +12,7 @@ export function useNewWorkspaceController(): NewWorkspaceView {
   const [errors, setErrors] = useState<NewWorkspaceErrors>({});
   // Set once previewed: the request's key, kept until the fields are edited again.
   const [requestKey, setRequestKey] = useState<string | null>(null);
+  const [checking, check] = usePending();
   const [done, setDone] = useState<NewWorkspaceView['done']>(null);
   const edit = (change: Partial<typeof empty>) => {
     setFields((current) => ({ ...current, ...change }));
@@ -41,12 +43,13 @@ export function useNewWorkspaceController(): NewWorkspaceView {
     onTypeChange: (type) => edit({ type }),
     onAdminEmailChange: (adminEmail) => edit({ adminEmail }),
     errors,
+    checking,
     previewing: requestKey !== null,
     onBack: () => setRequestKey(null),
     onConfirm: async () => {
       if (!requestKey) {
         // The card sends one call at a time, so this needs no pending flag of its own.
-        await preview();
+        await check(preview);
         return false;
       }
       const result = await createNewWorkspace({ ...fields, requestKey });

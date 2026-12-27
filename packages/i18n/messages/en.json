@@ -3034,7 +3034,7 @@
         "back": "Back to edit",
         "cancel": "Cancel",
         "summary": "Create {name}, a {days, number}-day trial with {seats, number} seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.",
-        "failed": "That did not go through. Nothing was created.",
+        "failed": "That did not go through. Try again: the workspace is created once.",
         "done": "{name} is created. The invitation is on its way to the admin’s email.",
         "doneLink": "{name} is created. Email is off here: copy this invitation link and send it to the admin.",
         "errors": {
