@@ -1,6 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { OPENED_COOKIE, signIn } from './auth.ts';
-import { expectAccessible } from './gallery.ts';
+import { expectAccessible, hydrated } from './gallery.ts';
 
 // AIV-P2-035 (ADR-012): the operator console at /ops. playwright.config.ts sets PLATFORM_OPERATOR_EMAILS to
 // "pia.platform@example.com,Theo.Platform@example.com" (the Background). Who is refused (and the empty list) is
@@ -13,7 +13,7 @@ const TENANT_ORIGIN = 'http://localhost:3299';
 const cookie = async (context: BrowserContext, name: string) => (await context.cookies()).find((c) => c.name === name);
 
 async function expectConsole(page: Page) {
-  // AIV-P1-390 (D-24): the heading is the page's own name, not the sidebar's; the operator is named once, in the sidebar.
+  // AIV-P1-390 (D-24): the heading is the page's own name, not the sidebar's; the operator is named once, under the avatar.
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
   await expect(page.getByText('Signed in as a Credalent operator.')).toHaveCount(0);
   await expect(page).toHaveTitle('Credalent operations');
@@ -31,13 +31,15 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   // AIV-P2-052: who is acting: her name (the mock tenant names her "pia.platform") and her email, above Sign out,
   // under the avatar; never a list of operators (Theo is not shown), and never in the title or the URL.
   const nav = page.getByRole('navigation', { name: 'Operations' });
-  await page.getByRole('button', { name: /^Your account, signed in as/ }).click();
+  const avatar = page.getByRole('button', { name: /^Your account, signed in as/ });
+  await hydrated(avatar);
+  await avatar.click();
   const account = page.getByRole('dialog', { name: /^Your account, signed in as/ });
   await expect(account).toContainText('pia.platform');
   await expect(account).toContainText(PIA);
-  await expect(account.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await expect(account).not.toContainText(/theo\.platform/i);
   await page.keyboard.press('Escape');
-  await expect(page.locator('body')).not.toContainText(/theo\.platform/i);
+  await expect(account).toBeHidden();
   await expect(page).not.toHaveTitle(/example\.com/);
   // The server action recorded "ops.console_opened" and marked this session with her opaque user id (no email).
   await expect.poll(async () => (await cookie(context, OPENED_COOKIE))?.value).toMatch(/^[0-9a-f-]{36}$/);
@@ -52,4 +54,11 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
       .filter((url) => new URL(url).origin !== TENANT_ORIGIN)
       .filter((url) => /pia\.platform|example\.com/i.test(decodeURIComponent(url))),
   ).toEqual([]);
+  // AIV-P1-759: "Sign out" is under the avatar, and ends the session.
+  await hydrated(avatar);
+  await avatar.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await page.goto('/ops');
+  await expect(page).toHaveURL(/\/sign-in\?/);
 });

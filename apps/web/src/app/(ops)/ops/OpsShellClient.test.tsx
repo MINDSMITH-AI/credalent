@@ -145,6 +145,17 @@ describe('The console shell', () => {
     expect(menu.getAttribute('aria-controls')).toBe(nav().id);
   });
 
+  // SAFETY: mutation check: removed `|| e.defaultPrevented` from AppShell's Escape handler -> this test failed
+  it('Escape closes the account panel alone, focus back on the avatar, and the opened menu stays', async () => {
+    show();
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    await account();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Your account/ }));
+    expect(screen.getByRole('button', { name: 'Close menu' }).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('Sign out calls the sign-out action', async () => {
     show();
     await userEvent.click(within(await account()).getByRole('button', { name: 'Sign out' }));

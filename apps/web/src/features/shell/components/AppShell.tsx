@@ -244,7 +244,8 @@ export function AppShell({
         }
         return;
       }
-      if (e.key !== 'Escape') return;
+      // An open panel in the bar (the operator's account) took this Escape: it closes alone, the menu stays.
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       onCloseNav();
       menuRef.current?.focus();
     };
@@ -372,8 +373,11 @@ export function AppShell({
               <Popover
                 label={t('account', { name: operator.who.name })}
                 trigger={
-                  <button type="button" className="cursor-pointer rounded-full max-md:ms-auto">
-                    <Avatar name={operator.who.name} className="pointer-coarse:size-11" />
+                  <button
+                    type="button"
+                    className="grid size-11 cursor-pointer place-items-center rounded-full max-md:ms-auto"
+                  >
+                    <Avatar name={operator.who.name} />
                     <span className="sr-only">{t('account', { name: operator.who.name })}</span>
                   </button>
                 }
