@@ -98,6 +98,20 @@ vi.mock('@/server/notifications', () => ({
   outboundOn: () => outbound,
   senderFor: async () => null,
 }));
+vi.mock('@/server/oauth', () => ({
+  getOAuth: () => ({
+    revokeGrantsOf: async (userId: string) => {
+      calls.push(`revoke ${userId}`);
+      return ['grant-claude'];
+    },
+  }),
+}));
+vi.mock('@/server/operator', () => ({
+  getAudit: () => ({
+    record: async (_as: unknown, entry: { action: string; note: string; after: { grantId: string } }) =>
+      void calls.push(`${entry.action} ${entry.note} ${entry.after.grantId}`),
+  }),
+}));
 vi.mock('@/server/teams', () => ({
   getTeams: () => ({
     endTeamsConnection: async (_ctx: unknown, userId: string, reason: string) =>
@@ -312,9 +326,24 @@ describe('Scenario: Changing a role', () => {
     );
   });
 
-  it('a member who no longer schedules interviews loses their Microsoft Teams connection, after the change (AIV-P1-198)', async () => {
-    await role('interviewer');
-    expect(calls.slice(-2)).toEqual([`role ${HEAD} interviewer`, `teams ${HEAD} role_changed`]);
+  // SAFETY: mutation check: called only endTeamsConnection after the change, as before -> both rows failed (their
+  // ChatGPT and Claude grants still worked)
+  it.each(['hiring_owner', 'interviewer'])(
+    'a new %s loses their ChatGPT, Claude (ADR-029 point 9) and Microsoft Teams (AIV-P1-198) connections, after the change',
+    async (to) => {
+      await role(to);
+      expect(calls.slice(1)).toEqual([
+        `role ${HEAD} ${to}`,
+        `revoke ${HEAD}`,
+        `teams ${HEAD} role_changed`,
+        'connector.grant_revoked role_changed grant-claude',
+      ]);
+    },
+  );
+
+  it('a new admin or recruiter keeps them', async () => {
+    await role('admin');
+    expect(calls.at(-1)).toBe(`role ${HEAD} admin`);
   });
 
   // SAFETY: mutation check: removed refusedToNoAccess from manageMember -> this test failed (the 403 digest was rethrown)
@@ -340,13 +369,10 @@ describe('Scenario: At the limit, free roles still join', () => {
 });
 
 describe('a role change the module refuses with a reason', () => {
-  // SAFETY: mutation check: removed the last_admin and undo_open mapping from manageMember -> both rows failed ("failed")
-  it.each([
-    ['last_admin', 'lastAdmin'],
-    ['undo_open', 'undoOpen'],
-  ] as const)('%s is shown as %s, and nothing else changes', async (code, error) => {
-    workspaces.changeRole.mockRejectedValueOnce(new WorkspaceError(code));
-    expect(await role()).toEqual({ error, done: 0, link: null });
+  // SAFETY: mutation check: removed the undo_open mapping from manageMember -> this test failed ("failed")
+  it('undo_open is shown as undoOpen, and nothing else changes', async () => {
+    workspaces.changeRole.mockRejectedValueOnce(new WorkspaceError('undo_open'));
+    expect(await role()).toEqual({ error: 'undoOpen', done: 0, link: null });
   });
 });
 

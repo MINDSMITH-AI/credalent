@@ -12,13 +12,17 @@ export type PersonWork = OpenWork & { job: JobResource | null };
 
 /**
  * What a person would leave behind (AIV-P2-213), each kind from its own module, one after another in the context's
- * transaction: the open jobs they are hiring owner of, the interviews they still hold (with their offered times and
- * unsubmitted scorecards), the evidence requests they made that wait for an answer, and their open support requests.
- * Each module authorises `member.invite`; the caller has too.
+ * transaction: the open jobs they are hiring owner of, the interviews they still hold (with their offered times), the evidence requests they made that wait for an answer, and their open support requests.
+ * Each module authorises `member.invite`; the caller has too. With `receivers`, for a removal: nobody can book an
+ * interview for this person from then on (`listOpenInterviewsOf`).
  */
-export async function openWorkOf(ctx: WorkspaceContext, userId: string): Promise<PersonWork[]> {
+export async function openWorkOf(
+  ctx: WorkspaceContext,
+  userId: string,
+  receivers?: readonly string[],
+): Promise<PersonWork[]> {
   const jobs = new Map((await getJobs().listJobs(ctx)).map((job) => [job.id, job]));
-  const interviews = await getInterviews().listOpenInterviewsOf(ctx, userId);
+  const interviews = await getInterviews().listOpenInterviewsOf(ctx, userId, receivers);
   const requests = await getEvidence().listOpenRequestsOf(ctx, userId);
   const support = await getSupport().listOpenOf(ctx, userId);
   const people = await getCandidates().getPeople(ctx, [
@@ -38,6 +42,7 @@ export async function openWorkOf(ctx: WorkspaceContext, userId: string): Promise
       label: about(i),
       // Someone on the round already has an interview of their own there.
       not: i.onRound,
+      held: i.held,
       job: onJob(i.jobId),
     })),
     ...requests.map((r) => ({

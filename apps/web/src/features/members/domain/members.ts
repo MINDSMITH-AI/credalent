@@ -137,7 +137,7 @@ export const parseManageForm = (form: FormData): ManageForm | null =>
     clientIds: formIds(form, 'clientIds'),
   }).data ?? null;
 
-export type ManageError = 'lastAdmin' | 'undoOpen' | 'failed';
+export type ManageError = 'undoOpen' | 'failed';
 /**
  * The last change's result; `done` counts changes, so a dialog can close after its own one succeeds. `link` is the new
  * link "Make a new link" made, shown once.

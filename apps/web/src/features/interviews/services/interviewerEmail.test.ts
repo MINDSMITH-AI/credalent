@@ -9,6 +9,7 @@ const fake = vi.hoisted(() => ({
   queueMemberEmail: vi.fn(async (..._call: any[]) => true),
   outbound: true,
   timesMoved: 0,
+  scheduledAt: new Date('2099-12-03T07:00:00Z'),
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
@@ -19,7 +20,7 @@ vi.mock('@/server/interviews', () => ({
       round: 2,
       roundName: 'Round 2, evidence defence',
       interviewerUserId: 'u-hassan',
-      scheduledAt: new Date('2026-12-03T07:00:00Z'),
+      scheduledAt: fake.scheduledAt,
       timesMoved: fake.timesMoved,
     }),
   }),
@@ -50,9 +51,20 @@ beforeEach(() => {
   vi.clearAllMocks();
   fake.outbound = true;
   fake.timesMoved = 0;
+  fake.scheduledAt = new Date('2099-12-03T07:00:00Z');
 });
 
 describe('queueInterviewerEmail', () => {
+  // AIV-P2-213: an interview already held is handed over for its scorecard: no "you have an interview", no calendar file.
+  // SAFETY: mutation check: queued it with no `hold` -> this test failed (an email about a past interview was sent)
+  it('one that is still to come is sent; one already held is only kept for its overdue reminder', async () => {
+    await queueInterviewerEmail(ctx, INTERVIEW);
+    expect(fake.queueMemberEmail.mock.calls[0]?.[2].hold).toBe(false);
+    fake.scheduledAt = new Date('2026-12-03T07:00:00Z');
+    await queueInterviewerEmail(ctx, INTERVIEW);
+    expect(fake.queueMemberEmail.mock.calls[1]?.[2]).toMatchObject({ hold: true, to: 'hassan.barakat@example.com' });
+  });
+
   it('Scenario: Confirming a time emails the interviewer: the job, round, time and scorecard link, never the candidate', async () => {
     await queueInterviewerEmail(ctx, INTERVIEW);
     expect(fake.queueMemberEmail).toHaveBeenCalledOnce();
@@ -66,7 +78,7 @@ describe('queueInterviewerEmail', () => {
       jobTitle: 'Senior AI Engineer',
       round: 2,
       roundName: 'Round 2, evidence defence',
-      scheduledAt: new Date('2026-12-03T07:00:00Z'),
+      scheduledAt: new Date('2099-12-03T07:00:00Z'),
       bookedAt: expect.any(Date),
       link: `https://credalent.example/app/interviews/${INTERVIEW}`,
       sequence: 0,

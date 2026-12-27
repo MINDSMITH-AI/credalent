@@ -166,7 +166,7 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
     'Dune Logistics',
     // His last-active time is written without being waited for, so it may not be there yet.
     /^(Today |Not yet$)/,
-    '',
+    'Open',
   ]);
   await admin.close();
 });

@@ -13,11 +13,14 @@ export const WORK_KINDS = [
   'support_request',
 ] as const satisfies readonly WorkKind[];
 
+/** `held`: an interview that took place and only waits for its scorecard. */
+export type WorkItem = { id: string; label: string; held?: boolean };
+
 /** Work that takes one "Give to" choice: every item of a kind, or one item where nobody can take them all. */
-export type WorkGroup = { key: string; kind: WorkKind; items: { id: string; label: string }[]; choices: Option[] };
+export type WorkGroup = { key: string; kind: WorkKind; items: WorkItem[]; choices: Option[] };
 
 /** One piece of open work, and who cannot take it although their role and jobs would let them. */
-export type OpenWork = { kind: WorkKind; id: string; label: string; not: readonly string[] };
+export type OpenWork = WorkItem & { kind: WorkKind; not: readonly string[] };
 
 export const workKey = ({ kind, id }: { kind: WorkKind; id: string }) => `${kind}:${id}`;
 
@@ -30,7 +33,7 @@ export function workGroups<W extends OpenWork>(
   const group = (items: W[]): WorkGroup => ({
     key: workKey(items[0] as W),
     kind: (items[0] as W).kind,
-    items: items.map(({ id, label }) => ({ id, label })),
+    items: items.map(({ id, label, held }) => ({ id, label, ...(held && { held }) })),
     choices: people.filter(({ value }) => items.every((item) => !item.not.includes(value) && may(value, item))),
   });
   return WORK_KINDS.flatMap((kind) => {

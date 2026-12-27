@@ -78,7 +78,7 @@ export type WorkspaceSummary = {
   createdAt: Date;
   synthetic: boolean;
   status: WorkspaceStatus;
-  /** Members whose status is active; invited and removed members are not counted. */
+  /** Members on the team, paused ones too (they keep their place); invited and removed members are not counted. */
   activeMembers: number;
   trialEndsOn: string | null;
   /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */

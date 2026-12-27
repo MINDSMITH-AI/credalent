@@ -505,12 +505,13 @@ export interface InterviewsContract {
   withdrawInterviewer(ctx: WorkspaceContext, interviewId: string, reason: string): Promise<void>;
   /**
    * The owner and admins (AIV-P2-213): the interviews a person still has to hold or score, those whose offered times
-   * name them included, each with who else is on its round.
+   * name them included, each with who else is on its round and whether only its scorecard is missing. With `receivers`
+   * (a removal), this person's bookings and theirs are held until commit first.
    */
-  listOpenInterviewsOf(ctx: WorkspaceContext, userId: string): Promise<OpenInterview[]>;
+  listOpenInterviewsOf(ctx: WorkspaceContext, userId: string, receivers?: readonly string[]): Promise<OpenInterview[]>;
   /**
-   * The owner and admins (AIV-P2-213): `to` takes the interview from `from`, with its offered times and unsubmitted
-   * scorecard. `alongside` queues their email when it has a time. Audited last. Throws `status_move` (it ended, or is
+   * The owner and admins (AIV-P2-213): `to` takes the interview from `from`, with its offered times. An unsubmitted
+   * scorecard is deleted, never passed on (AGENTS.md 1.6). `alongside` queues their email when it has a time. Audited last. Throws `status_move` (it ended, or is
    * no longer `from`'s), `interviewer_not_on_job` (grant the job first) or `already_on_panel`.
    */
   handOverInterview(

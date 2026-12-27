@@ -5,12 +5,11 @@ import { queueApprovalRequest } from '@/features/rubric/server.ts';
 import { getEvidence } from '@/server/evidence';
 import { getInterviews } from '@/server/interviews';
 import { getJobs } from '@/server/jobs';
-import { getOAuth } from '@/server/oauth';
-import { getAudit } from '@/server/operator';
+import { getNotifications, senderFor } from '@/server/notifications';
 import { getSupport } from '@/server/support';
-import { getTeams } from '@/server/teams';
 import { getWorkspaces } from '@/server/workspace';
 import { workKey, type RemovePersonInput, type RemoveResult } from '../domain/person.ts';
+import { endConnections } from './endConnections.ts';
 import { openWorkOf, type PersonWork } from './openWork.ts';
 
 /** Thrown inside the removal's transaction to refuse it; the action answers `answer`, and nothing is stored. */
@@ -43,7 +42,14 @@ async function handOver(
     if (item.job && !mayInterview(to, item.job))
       await getWorkspaces().grantJobAccess(ctx, { userId: to, jobId: item.job.jobId });
     await getInterviews().handOverInterview(ctx, item.id, { from, to }, () => queueInterviewerEmail(ctx, item.id));
-  } else if (item.kind === 'evidence_request') await getEvidence().handOverRequest(ctx, item.id, { from, to });
+  } else if (item.kind === 'evidence_request')
+    // The candidate's replies to a later reminder must not reach the person who left.
+    await getEvidence().handOverRequest(ctx, item.id, { from, to }, async () =>
+      getNotifications()?.notifications.handOverRequestEmail(
+        { tx: ctx.tx, workspaceId: ctx.workspaceId },
+        { causedBy: item.id, sender: await senderFor(ctx, to) },
+      ),
+    );
   else await getSupport().passOn(ctx, item.id, { from, to });
 }
 
@@ -54,14 +60,19 @@ async function handOver(
  * the preview refuses the removal. Then the steps every removal takes: closed jobs lose their hiring owner, their
  * ChatGPT and Claude connections are revoked (AIV-P1-225) and Microsoft Teams disconnected (AIV-P1-198), each audited;
  * the removal's audit entry is the last write.
- * shortcut: work another request stores between that read and this commit is not seen (it has not committed); it keeps
- * the removed person's name until an admin gives it on. Hold the member row where work is made if that is ever met.
+ * Nobody can book an interview for them meanwhile: scheduling holds the interviewer first too, then finds them gone.
+ * shortcut: an evidence request or a support question the person sends themselves at that very moment is not seen (it
+ * has not committed) and keeps their name; hold their member row where those two are made if that is ever met.
  */
 export async function removeMember(ctx: WorkspaceContext, { userId, give }: RemovePersonInput): Promise<void> {
   const workspaces = getWorkspaces();
   // SAFETY: the owner and admins only, never the owner or oneself, before anything about the person is read.
   await workspaces.holdPerson(ctx, userId);
-  const work = await openWorkOf(ctx, userId);
+  const work = await openWorkOf(
+    ctx,
+    userId,
+    give.filter((item) => item.kind === 'interview').map((item) => item.to),
+  );
   const receiver = new Map(give.map((item) => [workKey(item), item.to]));
   // SAFETY: work nobody was chosen for refuses the removal, however the call was made.
   const left = work.filter((item) => !receiver.has(workKey(item)));
@@ -79,16 +90,6 @@ export async function removeMember(ctx: WorkspaceContext, { userId, give }: Remo
   // What is left in their name is closed: no scoring guide email goes to them, and an admin names the next owner.
   for (const job of await getJobs().listJobs(ctx))
     if (job.hiringOwnerUserId === userId) await getJobs().changeHiringOwner(ctx, job.id, null);
-  // A grant is the person's, not the workspace's, so it goes even when they belong to another workspace: they connect
-  // again from there. Their other workspaces cannot be read inside this one's transaction (ADR-005 point 4).
-  const as = { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } } as const;
-  for (const grantId of await getOAuth().revokeGrantsOf(userId, ctx))
-    await getAudit().record(as, {
-      action: 'connector.grant_revoked',
-      subject: { type: 'member', id: userId },
-      note: 'membership_ended',
-      after: { grantId },
-    });
-  await getTeams().endTeamsConnection(ctx, userId, 'membership_ended');
+  await endConnections(ctx, userId, 'membership_ended');
   await workspaces.removeMember(ctx, userId);
 }

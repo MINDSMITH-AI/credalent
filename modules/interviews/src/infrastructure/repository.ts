@@ -211,6 +211,13 @@ export function interviewStore(tx: Tx): InterviewStore {
           : [],
       );
     },
+    async deleteDraft(workspaceId, interviewId) {
+      const gone = await tx
+        .delete(scorecardDrafts)
+        .where(and(eq(scorecardDrafts.workspaceId, workspaceId), eq(scorecardDrafts.interviewId, interviewId)))
+        .returning({ interviewId: scorecardDrafts.interviewId });
+      return gone.length === 1;
+    },
     async saveDraft(row) {
       const { interviewId: _id, workspaceId: _workspace, ...values } = row;
       await tx

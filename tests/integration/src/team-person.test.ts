@@ -9,11 +9,13 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import type { IdentityContract } from '@credalent/identity';
 import { createIdentity } from '@credalent/identity/composition';
 import { createJobs } from '@credalent/jobs/composition';
+import { createNotifications, createReminderQueue } from '@credalent/notifications/composition';
 import { ForbiddenError, WorkspaceError, type Role, type WorkspacesContract } from '@credalent/workspaces';
 import {
   activeMemberAsSystem,
   canInterviewAsSystem,
   channelContextAsSystem,
+  createWorkspaceDirectory,
   createWorkspaces,
   membersByRoleAsSystem,
   recruitersAsSystem,
@@ -21,6 +23,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { deferred, untilLockWait } from './lockWait.ts';
 
 // AIV-P2-212 and AIV-P2-213 on PostgreSQL, as the non-owner aivera_app role: one person's page and its changes, and
 // handing over their work before removing them, through the web app's own actions and loader over the real modules. Only
@@ -51,6 +54,7 @@ vi.mock('../../../apps/web/node_modules/next/navigation.js', () => ({
 
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const ISSUER = 'https://tenant.credalent.example';
+const encryptionKey = randomBytes(32).toString('base64');
 
 let container: StartedPostgreSqlContainer;
 let admin: Db;
@@ -198,7 +202,7 @@ beforeAll(async () => {
   vi.stubEnv('DATABASE_URL', urlFor('aivera_app'));
   // Email leaves here, so the new interviewer's is queued; nothing sends it.
   vi.stubEnv('AUTH_URL', 'http://localhost:3000');
-  vi.stubEnv('NOTIFICATIONS_ENCRYPTION_KEY', randomBytes(32).toString('base64'));
+  vi.stubEnv('NOTIFICATIONS_ENCRYPTION_KEY', encryptionKey);
   vi.stubEnv('OUTBOUND', 'on');
   app = createDb(urlFor('aivera_app'), { max: 4 });
   workspaces = createWorkspaces(app, createAudit(app));
@@ -300,6 +304,9 @@ describe('Scenario: Pause (AIV-P2-212): someone paused, which no screen does yet
   // SAFETY: mutation check: made seatsUsed count active members only -> this test failed (3 places, not 4)
   it('still uses her place, and an API key’s context, which is the workspace’s, still opens', async () => {
     expect(await system((tx) => workspaces.seatsUsed({ tx, workspaceId: ws }))).toBe(4);
+    // The operator console counts her as a member too.
+    // SAFETY: mutation check: made readSummary count active members only -> this test failed (6 members, not 7)
+    expect(await createWorkspaceDirectory(app).getSummary(ws)).toMatchObject({ activeMembers: 7 });
     expect(await system((tx) => channelContextAsSystem(tx, ws, createAudit(app)))).toMatchObject({ status: 'active' });
   });
 
@@ -529,11 +536,19 @@ describe('Scenario: Hand over and remove', () => {
     );
     for (const held of [work.booked, work.unbooked])
       expect(now.interviews.find((i) => i['id'] === held)).toMatchObject({ interviewer_user_id: id.yara });
-    // The offered times and the unfinished scorecard go with their interview.
+    // The offered times go with their interview; the unfinished scorecard is hers alone, so it is gone (AGENTS.md 1.6).
+    // SAFETY: mutation check: kept the draft (no deleteDraft in handOverInterview) -> this test failed (Yara could have
+    // submitted Olivia's words as her own)
     expect(now.offers.map((o) => o['interviewer_user_id'])).toEqual([id.yara]);
     expect(
       await rows(sql`select 1 as kept from interviews.scorecard_drafts where interview_id = ${work.booked}`),
-    ).toHaveLength(1);
+    ).toEqual([]);
+    // The log says one was dropped, never what it held.
+    const handed = (await audited()).filter((e) => e.action === 'interview.handed_over');
+    expect(handed.map((e) => [e.subject === work.booked, e.after])).toEqual([
+      [true, { interviewerUserId: id.yara, jobId: qa, candidateId: work.sara, draftDropped: true }],
+      [false, { interviewerUserId: id.yara, jobId: vp, candidateId: work.omar }],
+    ]);
     // Answers reach Yara: the "a candidate answered" email and My desk read who asked.
     expect(now.requests.find((r) => r['id'] === work.asked)).toMatchObject({ requested_by: id.yara });
     expect(now.support).toEqual([{ id: work.help, asker_user_id: id.yara }]);
@@ -582,6 +597,64 @@ describe('Scenario: Hand over and remove', () => {
     );
     expect(await grantsOf(id.jonas)).toEqual([qa]);
     expect(await grantsOf(id.dana)).toEqual([qa]);
+  });
+
+  it('an interview already held says so on the page, and its new interviewer is sent nothing about a past time', async () => {
+    const held = await interview(qa, id.olivia, {
+      candidate: await person('Sara Al Qahtani'),
+      at: new Date(Date.now() - 86_400_000),
+    });
+    expect((await page(id.ayesha, id.olivia))?.work[0]?.items).toEqual([
+      { id: held, label: 'Sara Al Qahtani, QA Automation Engineer', held: true },
+    ]);
+    expect(await remove(id.ayesha, id.olivia, [{ kind: 'interview', id: held, to: id.yara }])).toEqual({ ok: true });
+    // Kept for the overdue-scorecard reminder only, which then goes to Yara; no event sends it.
+    expect(await rows(sql`select status, member_id from notifications.message where workspace_id = ${ws}`)).toEqual([
+      { status: 'held', member_id: id.yara },
+    ]);
+    const events = await rows(
+      sql`select 1 as n from notifications.outbox where type = 'EmailQueued.v1' and workspace_id = ${ws}`,
+    );
+    expect(events).toEqual([]);
+  });
+
+  // Whose words and address the reminders carry is modules/notifications emails.test.ts; here, that the hand-over
+  // rewrites the stored email and that the worker's reminder queue still opens it.
+  it('the reminders of a request she sent are sealed again for Yara', async () => {
+    const candidate = await person('Sara Al Qahtani');
+    const asked = await request(qa, id.olivia, candidate);
+    const email = createNotifications({ encryptionKey, origin: 'http://localhost:3000', synthetic: true });
+    await system((tx) =>
+      email.queueEmail(
+        { tx, workspaceId: ws },
+        {
+          template: 'evidence-request',
+          to: 'sara.al.qahtani@example.com',
+          causedBy: asked,
+          sender: { name: 'Olivia', shortName: 'Olivia', email: 'olivia@example.com', workspace: 'Meridian Talent' },
+          data: {
+            jobTitle: 'QA Automation Engineer',
+            message: 'Could you share the repository?',
+            link: 'http://localhost:3000/u/token',
+            deleteUrl: email.deleteUrl(ws, candidate),
+          },
+        },
+      ),
+    );
+    const sealed = async () =>
+      (await rows<{ sealed: string }>(sql`select sealed from notifications.message where caused_by = ${asked}`)).map(
+        (m) => m.sealed,
+      );
+    const [before] = await sealed();
+    expect(await remove(id.ayesha, id.olivia, [{ kind: 'evidence_request', id: asked, to: id.yara }])).toEqual({
+      ok: true,
+    });
+    const [after] = await sealed();
+    expect(after).not.toBe(before);
+    const reminder = await system((tx) =>
+      createReminderQueue({ encryptionKey }).queueReminder({ tx, workspaceId: ws }, { causedBy: asked, last: false }),
+    );
+    expect(reminder).not.toBeNull();
   });
 
   it('Scenario: Nothing open: someone with no open work is removed with nobody named', async () => {
@@ -633,6 +706,39 @@ describe('Scenario Outline: The whole change fails together', () => {
     const give = giveAll(work, id.yara);
     await request(vp, id.olivia, work.omar);
     await refused(give, { error: 'left', left: [{ kind: 'evidence_request', label: 'Omar Haddad, VP of Product' }] });
+  });
+
+  // A booking that is committing while she is removed: scheduling holds the interviewer (`lockInterviewers`) before it
+  // checks them and until it commits, so the removal waits for it and then sees the interview.
+  // SAFETY: mutation check: read the open work with no `receivers` (nobody held) -> this test failed (the removal did not
+  // wait, and Olivia was gone with an interview in her name)
+  it('an interview is being booked for Olivia at that very moment', async () => {
+    const give = giveAll(work, id.yara);
+    const [holding, commit] = [deferred(), deferred()];
+    const booked = uuidv7();
+    // As scheduleInterview does, in the same order: the interviewer, then the row.
+    const booking = system(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`interviews.interviewer:${ws}:${id.olivia}`}, 0))`,
+      );
+      await tx.execute(sql`insert into interviews.interview (id, workspace_id, application_id, job_id, candidate_id, round,
+          interviewer_user_id, scheduled_at, status, rubric_version_id, competency_ids, created_by, created_at)
+        values (${booked}, ${ws}, ${uuidv7()}, ${vp}, ${work.sara}, 1, ${id.olivia}, now() + interval '2 days',
+          'scheduled', ${uuidv7()}, '{}', ${id.ayesha}, now())`);
+      holding.resolve();
+      await commit.promise;
+    });
+    await holding.promise;
+    const removal = remove(id.ayesha, id.olivia, give);
+    await untilLockWait(admin);
+    commit.resolve();
+    await booking;
+    expect(await removal).toEqual({
+      ok: false,
+      error: 'left',
+      left: [{ kind: 'interview', label: 'Sara Al Qahtani, VP of Product' }],
+    });
+    expect((await memberOf(id.olivia))?.status).toBe('active');
   });
 
   // SAFETY: mutation check: removed the `mayHold` refusal from removeMember -> five of these rows failed (Maya held an

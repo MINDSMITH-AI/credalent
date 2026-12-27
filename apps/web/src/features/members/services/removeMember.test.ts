@@ -47,7 +47,23 @@ vi.mock('@/server/interviews', () => ({
     },
   }),
 }));
-vi.mock('@/server/evidence', () => ({ getEvidence: () => ({}) }));
+vi.mock('@/server/evidence', () => ({
+  getEvidence: () => ({
+    handOverRequest: async (_ctx: unknown, id: string, _who: unknown, alongside: () => Promise<void>) => {
+      calls.push(`request ${id}`);
+      await alongside();
+    },
+  }),
+}));
+vi.mock('@/server/notifications', () => ({
+  getNotifications: () => ({
+    notifications: {
+      handOverRequestEmail: async (_scope: unknown, input: { causedBy: string; sender: string }) =>
+        void calls.push(`reminders of ${input.causedBy} from ${input.sender}`),
+    },
+  }),
+  senderFor: async (_ctx: unknown, userId: string) => userId,
+}));
 vi.mock('@/server/support', () => ({ getSupport: () => ({}) }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({}) }));
 const revokeGrantsOf = vi.hoisted(() => vi.fn());
@@ -99,9 +115,9 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
       'hold',
       'owner sae null',
       'revoke grants',
-      'audit',
-      'audit',
       `teams ${HEAD} membership_ended`,
+      'audit',
+      'audit',
       `remove ${HEAD}`,
     ]);
   });
@@ -110,10 +126,10 @@ describe('Scenario: A removed hiring owner is not emailed', () => {
 describe('Scenario: Removing a member cuts their connections', () => {
   it('ends their Microsoft Teams connection in the removal transaction, before the removal (AIV-P1-198)', async () => {
     await run();
-    expect(calls.slice(-2)).toEqual([`teams ${HEAD} membership_ended`, `remove ${HEAD}`]);
+    expect(calls.slice(-4)).toEqual([`teams ${HEAD} membership_ended`, 'audit', 'audit', `remove ${HEAD}`]);
   });
 
-  // SAFETY: mutation check: dropped the revokeGrantsOf loop from removeMember -> this test failed
+  // SAFETY: mutation check: dropped the audit loop from endConnections -> this test failed
   it('revokes every grant of theirs in the removal transaction, each audited with the reason membership_ended', async () => {
     await run();
     expect(revokeGrantsOf).toHaveBeenCalledWith(HEAD, ctx);
@@ -154,6 +170,12 @@ describe('Scenario: Hand over and remove', () => {
     await run([{ kind: 'interview', id: ITEM, to: YARA }]);
     expect(calls[1]).toBe(`interview ${ITEM} ${YARA}`);
   });
+});
+
+it('an evidence request’s reminders come from its new holder', async () => {
+  h.work = [work('evidence_request')];
+  await run([{ kind: 'evidence_request', id: ITEM, to: YARA }]);
+  expect(calls.slice(1, 3)).toEqual([`request ${ITEM}`, `reminders of ${ITEM} from ${YARA}`]);
 });
 
 describe('the action’s answers', () => {

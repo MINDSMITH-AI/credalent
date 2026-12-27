@@ -992,12 +992,12 @@ export function interviewAuditPorts(
         after: { scheduledAt: scheduledAt.toISOString(), interviewerUserId, jobId, candidateId },
       }),
     // An open interview given to someone else because its interviewer leaves (AIV-P2-213): both user ids, opaque.
-    auditHandedOver: (ctx, { interviewId, jobId, candidateId, from, to }) =>
+    auditHandedOver: (ctx, { interviewId, jobId, candidateId, from, to, draftDropped }) =>
       audit.record(byUser(ctx), {
         action: 'interview.handed_over',
         subject: { type: 'interview', id: interviewId },
         before: { interviewerUserId: from },
-        after: { interviewerUserId: to, jobId, candidateId },
+        after: { interviewerUserId: to, jobId, candidateId, ...(draftDropped && { draftDropped }) },
       }),
     // The times offered to a candidate (AIV-P1-312): the times and the link's end, never the link.
     auditTimesOffered: (ctx, { interviewId, times, channel, expiresAt }) =>

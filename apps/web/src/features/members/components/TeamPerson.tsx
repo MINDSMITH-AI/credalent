@@ -130,7 +130,14 @@ const noop = () => {};
 /** "They will only see their interviews. Their place becomes free." */
 function RoleChange({ change }: { change: ReturnType<typeof rolePreview> }) {
   const tp = useTranslations('members.person');
-  return [tp(`will.${change.will}`), change.place && tp(`place.${change.place}`)].filter(Boolean).join(' ');
+  return [
+    tp(`will.${change.will}`),
+    change.place && tp(`place.${change.place}`),
+    // The same roles use no place and connect no assistant (ADR-029 points 9 and 12).
+    change.place === 'free' && tp('assistantEnds'),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** The one preview of the page: what changes, and for a removal who takes each piece of open work. */
@@ -198,6 +205,7 @@ const SHOWN = 3;
 function GiveTo({ group: { key, kind, items, choices }, view }: { group: WorkGroup; view: PersonView }) {
   const tp = useTranslations('members.person');
   const count = items.length;
+  const held = items.filter((item) => item.held).length;
   const names = items
     .slice(0, SHOWN)
     .map(({ label }) => label)
@@ -211,25 +219,30 @@ function GiveTo({ group: { key, kind, items, choices }, view }: { group: WorkGro
       </p>
     );
   return (
-    <Field
-      label={tp('giveTo', { what: tp(`work.${kind}`, { count }) })}
-      help={[listed, kind !== 'job' && tp(`moves.${kind}`)].filter(Boolean).join(' · ')}
-    >
-      {(control) => (
-        <Select
-          {...control}
-          value={view.receivers[key] ?? ''}
-          onChange={(event) => view.onReceiver(key, event.target.value)}
-        >
-          <option value="">{tp('choose')}</option>
-          {choices.map(({ value, label }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
+    <div className="flex flex-col gap-1">
+      <Field
+        label={tp('giveTo', { what: tp(`work.${kind}`, { count }) })}
+        help={[listed, kind !== 'job' && tp(`moves.${kind}`)].filter(Boolean).join(' · ')}
+      >
+        {(control) => (
+          <Select
+            {...control}
+            value={view.receivers[key] ?? ''}
+            onChange={(event) => view.onReceiver(key, event.target.value)}
+          >
+            <option value="">{tp('choose')}</option>
+            {choices.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {held > 0 && (
+        <p className="text-meta text-text-2">{tp('alreadyHeld', { count: held, person: view.person.label })}</p>
       )}
-    </Field>
+    </div>
   );
 }
 

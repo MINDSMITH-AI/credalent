@@ -21,7 +21,6 @@ import { getJobs } from '@/server/jobs';
 import { getEmailPreview, getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { refusedToNoAccess } from '@/server/noAccess';
 import { clock } from '@/server/clock';
-import { getTeams } from '@/server/teams';
 import { getWorkspaces, inActiveWorkspace, workspaceAction } from '@/server/workspace';
 import type { RenderedEmail } from '@/features/decision-pack/domain/emailPreview.ts';
 import { inviteQuery } from '../domain/accept.ts';
@@ -39,6 +38,7 @@ import {
   type InviteLink,
   type ManageState,
 } from '../domain/members.ts';
+import { endConnections } from './endConnections.ts';
 import { teamEmails } from './loadAddPeople.ts';
 
 // Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
@@ -237,8 +237,8 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
     // changeRole opens its own transaction (it locks the members and re-checks the admin), so it runs after the
     // authorised context has closed, never holding a second connection inside it.
     // shortcut: a suspension landing between the two is not re-checked; give changeRole a ctx form when it next changes.
-    // shortcut: nor is the Teams connection's end in changeRole's transaction: should it fail, the admin sees "failed", and
-    // changing the role again ends it.
+    // shortcut: nor is their connections' end in changeRole's transaction: should it fail, the admin sees "failed", and
+    // changing the role again ends them.
     if (result?.value && 'actorUserId' in result.value && input.intent === 'role') {
       const { userId, role } = input;
       // AIV-P2-207: a hiring owner or interviewer who becomes an admin or recruiter takes a place, claimed in the
@@ -247,16 +247,17 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
         const lock = await placeLock(ctx, role);
         if (lock) throw new PlacesFull(lock);
       });
-      // Who no longer schedules interviews keeps no Microsoft Teams access here (AIV-P1-198), only once the change stands.
+      // A hiring owner or interviewer connects no assistant (ADR-029 point 9) and schedules nothing in Microsoft Teams
+      // (AIV-P1-198): both end, only once the change stands.
       if (JOB_SCOPED_ROLES.includes(role))
-        await inActiveWorkspace((ctx) => getTeams().endTeamsConnection(ctx, userId, 'role_changed'));
+        await inActiveWorkspace((ctx) => endConnections(ctx, userId, 'role_changed'));
     }
   } catch (error) {
     refusedToNoAccess(error);
     unstable_rethrow(error);
     if (error instanceof PlacesFull) return { ...error.lock, done: previous.done, link: null };
-    if (error instanceof WorkspaceError && (error.code === 'last_admin' || error.code === 'undo_open'))
-      return { error: error.code === 'last_admin' ? 'lastAdmin' : 'undoOpen', done: previous.done, link: null };
+    if (error instanceof WorkspaceError && error.code === 'undo_open')
+      return { error: 'undoOpen', done: previous.done, link: null };
     // The owner's role never changes here (ADR-029 point 10), nor one's own, nor that of someone who is not in this
     // workspace: the 403 page, as for any refusal.
     if (error instanceof WorkspaceError && (error.code === 'forbidden' || error.code === 'not_found'))

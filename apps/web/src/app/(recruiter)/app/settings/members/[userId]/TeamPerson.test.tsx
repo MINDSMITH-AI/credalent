@@ -69,7 +69,7 @@ const WORK: WorkGroup[] = [
     kind: 'interview',
     items: [
       { id: 'i1', label: 'Sara Al Qahtani, QA Automation Engineer' },
-      { id: 'i2', label: 'Omar Haddad, VP of Product' },
+      { id: 'i2', label: 'Omar Haddad, VP of Product', held: true },
     ],
     choices: [YARA, KARIM],
   },
@@ -129,7 +129,11 @@ describe('the page', () => {
 
   it.each([
     ['the owner', olivia({ role: 'owner' }), 'The owner is changed only by handing the workspace over.'],
-    ['one’s own page', olivia({ role: 'admin', self: true }), 'This is you. Nobody changes or removes themselves.'],
+    [
+      'one’s own page',
+      olivia({ role: 'admin', self: true }),
+      'This is you. Nobody changes or removes themselves. Ask another admin.',
+    ],
   ])('%s offers no change, and says why', (_who, person, why) => {
     show(person);
     expect(screen.getByText(why)).toBeTruthy();
@@ -159,7 +163,9 @@ describe('Scenario: Change a role after a preview', () => {
     screen.getByRole('button', { name: 'Save the change' }).focus();
     await userEvent.keyboard('{Enter}');
     const preview = dialog('Change what Olivia Thompson can do?');
-    expect(preview.textContent).toContain('They will only see their interviews. Their place becomes free.');
+    expect(preview.textContent).toContain(
+      'They will only see their interviews. Their place becomes free. Their ChatGPT or Claude connection ends.',
+    );
     expect(document.activeElement?.textContent).toBe('Cancel');
     expect(actions.manage).not.toHaveBeenCalled();
     await press('Save the change', preview);
@@ -229,6 +235,10 @@ describe('Scenario: Hand over and remove', () => {
     await press('Remove from team');
     const preview = dialog('Remove Olivia Thompson from the team?');
     expect(preview.textContent).toContain('Sara Al Qahtani, QA Automation Engineer; Omar Haddad, VP of Product');
+    expect(preview.textContent).toContain('Offered times go with it, and the scorecard starts empty');
+    expect(preview.textContent).toContain(
+      '1 of these was already held and still needs its scorecard. Olivia Thompson can submit it first.',
+    );
     expect(preview.textContent).toContain('Answers go to the new person');
     expect(preview.textContent).toContain('Candidate r1; Candidate r2; Candidate r3 and 1 more');
     expect(preview.textContent).toContain('What they did stays in the history with their name.');

@@ -908,13 +908,19 @@ export function requestUseCases(ports: RequestPorts) {
 
     /**
      * Admins (AIV-P2-213): `to` becomes who asked, so the answer reaches them. The candidate is told nothing and their
-     * link stays. Throws `request_status` when it was answered or closed meanwhile, or is not `from`'s.
+     * link stays; `alongside` changes who their reminders come from, before the audit entry. Throws `request_status` when it was answered or closed meanwhile, or is not `from`'s.
      * The caller checks that `to` may hold it (the workspaces contract's `whoMayHold`): this module knows no members.
      */
-    async handOverRequest(ctx: WorkspaceContext, requestId: string, who: { from: string; to: string }): Promise<void> {
+    async handOverRequest(
+      ctx: WorkspaceContext,
+      requestId: string,
+      who: { from: string; to: string },
+      alongside?: () => Promise<void>,
+    ): Promise<void> {
       await authorize(ctx, 'member.invite');
       const moved = await requestStoreFor(ctx.tx).setRequestedBy(ctx.workspaceId, requestId, who.from, who.to);
       if (!moved) throw new EvidenceError('request_status');
+      await alongside?.();
       await audit(ctx, {
         action: 'evidence_request.handed_over',
         subject: { type: 'evidence_request', id: requestId },

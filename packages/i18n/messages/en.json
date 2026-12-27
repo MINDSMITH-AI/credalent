@@ -7471,7 +7471,6 @@
       "close": "Close"
     },
     "errors": {
-      "lastAdmin": "A workspace needs at least one admin.",
       "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days.",
       "limit": "All your plan’s places are used. Nothing was changed. Remove someone, or ask Credalent for more.",
       "failed": "That change did not go through. Try again."
@@ -7745,7 +7744,7 @@
         "paused": "Paused"
       },
       "locked": {
-        "you": "This is you. Nobody changes or removes themselves.",
+        "you": "This is you. Nobody changes or removes themselves. Ask another admin.",
         "owner": "The owner is changed only by handing the workspace over."
       },
       "fromTo": "From {from} to {to}.",
@@ -7759,6 +7758,7 @@
         "free": "Their place becomes free.",
         "used": "They will use a place."
       },
+      "assistantEnds": "Their ChatGPT or Claude connection ends.",
       "save": "Save the change",
       "saving": "Saving…",
       "jobs": "Their jobs",
@@ -7786,10 +7786,11 @@
         "support_request": "Support request"
       },
       "moves": {
-        "interview": "Offered times and an unfinished scorecard go with it",
+        "interview": "Offered times go with it, and the scorecard starts empty",
         "evidence_request": "Answers go to the new person",
         "support_request": "Answers go to the new person"
       },
+      "alreadyHeld": "{count, plural, one {# of these was already held and still needs its scorecard. {person} can submit it first.} other {# of these were already held and still need their scorecards. {person} can submit them first.}}",
       "giveTo": "Give {what} to",
       "choose": "Choose a person",
       "andMore": "{names} and {more} more",
@@ -7828,7 +7829,6 @@
         }
       },
       "errors": {
-        "lastAdmin": "A workspace needs at least one admin. Nothing was changed.",
         "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days. Nothing was changed.",
         "failed": "That did not go through. Nothing was changed. Try again.",
         "receiver": "Someone you chose can no longer take the work. Nothing was changed. Choose again.",

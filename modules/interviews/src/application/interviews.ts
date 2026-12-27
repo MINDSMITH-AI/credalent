@@ -86,6 +86,8 @@ export type InterviewStore = {
     /** Only this candidate's interviews (AIV-P1-499: the pack summary reads one member's). */
     candidateId?: string,
   ): Promise<{ interviewId: string; round: number; recommendation: Recommendation; scheduledAt: Date | null }[]>;
+  /** Deletes the interview's draft; false when there was none. */
+  deleteDraft(workspaceId: string, interviewId: string): Promise<boolean>;
   /** Stores the interview's one draft, replacing an earlier one. */
   saveDraft(
     row: ScorecardDraft & { workspaceId: string; interviewId: string; updatedBy: string; updatedAt: Date },
@@ -469,8 +471,11 @@ export function interviewUseCases(ports: Ports) {
     granted = false,
   ) {
     if (!ports.auditPanel) throw new Error('The panel audit is not wired in this app');
-    if (!granted && !(await ports.canInterview(ctx, interviewerUserId, job)))
-      throw new InterviewError('interviewer_not_on_job');
+    if (!granted) {
+      // SAFETY: held before the check, so someone being removed is not put on a round (AIV-P2-213). The round is held already.
+      await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [interviewerUserId]);
+      if (!(await ports.canInterview(ctx, interviewerUserId, job))) throw new InterviewError('interviewer_not_on_job');
+    }
     if ((await roundOf(ctx, interview)).some((other) => other.interviewerUserId === interviewerUserId))
       throw new InterviewError('already_on_panel');
     const added: Interview = {
@@ -683,6 +688,8 @@ export function interviewUseCases(ports: Ports) {
         }));
       const competencyIds = [...new Set(chosen)];
       if (!competencyIds.every((id) => inRubric.has(id))) throw new InterviewError('competency_not_in_rubric');
+      // SAFETY: held before the check, so no interview is planned with someone who is being removed (AIV-P2-213).
+      await storeFor(ctx.tx).lockInterviewers(ctx.workspaceId, [input.interviewerUserId]);
       if (!(await ports.canInterview(ctx, input.interviewerUserId, job)))
         throw new InterviewError('interviewer_not_on_job');
       const scheduledAt = input.scheduledAt ?? null;

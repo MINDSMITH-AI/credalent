@@ -540,7 +540,7 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
   const [members] = await tx
     .select({ n: count() })
     .from(member)
-    .where(and(inWorkspace(workspaceId), eq(member.status, 'active')));
+    .where(and(inWorkspace(workspaceId), inArray(member.status, ['active', 'paused'])));
   return { ...found, activeMembers: members?.n ?? 0 };
 }
 

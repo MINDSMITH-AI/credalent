@@ -785,11 +785,17 @@ export interface EvidenceContract {
   /** The owner and admins (AIV-P2-213): the requests this member made that wait for an answer, drafts included. */
   listOpenRequestsOf(ctx: WorkspaceContext, userId: string): Promise<OpenRequestOf[]>;
   /**
-   * The owner and admins (AIV-P2-213): `to` becomes who asked, so the answer reaches them. Audited last. Throws
+   * The owner and admins (AIV-P2-213): `to` becomes who asked, so the answer reaches them. `alongside` (who the
+   * reminders come from: notifications' `handOverRequestEmail`) runs before the audit entry, which is last. Throws
    * `EvidenceError('request_status')` when it was answered or closed, or is not `from`'s. The caller checks that `to`
    * may hold it (the workspaces contract's `whoMayHold`).
    */
-  handOverRequest(ctx: WorkspaceContext, requestId: string, who: { from: string; to: string }): Promise<void>;
+  handOverRequest(
+    ctx: WorkspaceContext,
+    requestId: string,
+    who: { from: string; to: string },
+    alongside?: () => Promise<void>,
+  ): Promise<void>;
   /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when already closed. */
   closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void>;
   /** The request with its items, or null when the workspace has none. Admins and recruiters. */

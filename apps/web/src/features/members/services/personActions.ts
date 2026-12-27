@@ -46,7 +46,6 @@ export async function removeFromTeam(raw: RemovePersonInput): Promise<RemoveResu
     if (error instanceof RemovalRefused) return error.answer;
     if (refused(error)) redirect(NO_ACCESS);
     if (error instanceof WorkspaceError && error.code === 'undo_open') return { ok: false, error: 'undoOpen' };
-    if (error instanceof WorkspaceError && error.code === 'last_admin') return { ok: false, error: 'lastAdmin' };
     logFailure('members-remove', error);
     return { ok: false, error: 'failed' };
   }
