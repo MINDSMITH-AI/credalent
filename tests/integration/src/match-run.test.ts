@@ -645,6 +645,26 @@ describe('Scenario: Adding someone with a match result (AIV-P2-156)', { timeout:
   });
 });
 
+// SAFETY: mutation check: `noMapping` left out for a closed job (evidence.mapping) -> this failed (the run stayed active)
+// SAFETY: mutation check: the closed check moved after the signature is read -> this failed ("could not read")
+describe('Scenario: The job closes while a run waits (AIV-P1-747)', { timeout: 300_000 }, () => {
+  it('maps nobody, ends the run, and leaves the person to check once the job is reopened', async () => {
+    budgetLeft = Infinity;
+    await cv(await person('Zara Malik'), 'Wrote API tests for a booking service.');
+    await drain();
+    const before = (await view(qa)).notChecked;
+    expect((await start(qa)).started).toBe(true);
+    await asAyesha((ctx) => jobs.closeJob(ctx, qa, 'Position filled.'));
+    const calls = modelCalls;
+    await drain();
+    expect(modelCalls).toBe(calls);
+    await asAyesha((ctx) => jobs.reopenJob(ctx, qa, 'One more place.'));
+    const after = await view(qa);
+    expect(after.run).toMatchObject({ active: false, stopped: 'changed' });
+    expect(after.notChecked).toEqual(before);
+  });
+});
+
 describe('Scenario: other workspaces', () => {
   // SAFETY: mutation check: disabled row level security on assessment.match_run -> this failed
   it('reads no run of another workspace with the repository filter removed', async () => {

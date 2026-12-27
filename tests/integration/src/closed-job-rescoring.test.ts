@@ -151,20 +151,22 @@ async function relay(): Promise<[queue: 'evidence' | 'assessment', envelope: Env
   );
 }
 
+const deliver = (queue: 'evidence' | 'assessment', body: Envelope, deliveryCount = 1) =>
+  consumers[queue].handle({
+    body,
+    deliveryCount,
+    complete: async () => {},
+    abandon: async () => {},
+    deadLetter: async () => {},
+  });
+
 /** The worker, until nothing is left to send; every message `times` over. */
 async function work({ times = 1, deliveryCount = 1 } = {}): Promise<Envelope[]> {
   const all: Envelope[] = [];
   for (let batch = await relay(); batch.length; batch = await relay())
     for (const [queue, body] of batch) {
       all.push(body);
-      for (let i = 0; i < times; i++)
-        await consumers[queue].handle({
-          body,
-          deliveryCount,
-          complete: async () => {},
-          abandon: async () => {},
-          deadLetter: async () => {},
-        });
+      for (let i = 0; i < times; i++) await deliver(queue, body, deliveryCount);
     }
   return all;
 }
@@ -632,6 +634,29 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     expect(mappedFor(await work(), senior)).toEqual([sara]);
   });
 
+  // SAFETY: mutation check: removed `jobOpen` from evidence.mapping -> this test failed (the closed job was scored again)
+  it('Scenario: A mapping still waiting when the job closes changes nothing there, and is asked again on reopening', async () => {
+    const { w, senior, sara } = await scene();
+    minutes += 10;
+    await as(w, (ctx) => evidence.reassess(ctx, sara, senior));
+    const waiting = (await relay()).map(([, envelope]) => envelope);
+    expect(mappedFor(waiting, senior)).toEqual([sara]);
+    await close(w, senior);
+    await record(w, sara, 'repository', COST_WORK);
+    await work();
+    const closed = await scoresOf(w, senior);
+
+    // A day later, as after a spent budget.
+    minutes += 24 * 60;
+    for (const envelope of waiting) await deliver('evidence', envelope);
+    await work();
+    expect(await scoresOf(w, senior)).toEqual(closed);
+
+    await reopen(w, senior);
+    await work();
+    expect(await latest(w, sara, senior)).toMatchObject({ backedScore: 100 });
+  });
+
   it('Scenario: Reopening a job that missed nothing changes no score', async () => {
     const { w, senior } = await scene();
     await close(w, senior);
@@ -682,6 +707,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
   });
 
   // A finished reading asks for a mapping, so it would re-score a closed job too.
+  // SAFETY: mutation check: removed `jobOpen` from evidence.code-reading.job-reopened -> this test failed (asked for the closed job)
   // SAFETY: mutation check: removed `jobOpen` from evidence.code-reading.recorded -> this test failed (asked for the closed job)
   it('Scenario: The code reading is asked for the open job only, and for the closed one once it is reopened', async () => {
     const { w, senior, staff, sara } = await scene();
@@ -696,6 +722,12 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     await work();
     expect(await asked()).toEqual([[staff, sara]]);
     minutes += 10;
+    // Closed again before the reopening is delivered.
+    await reopen(w, senior);
+    await close(w, senior);
+    await work();
+    expect(await asked()).toEqual([[staff, sara]]);
+    minutes += 10;
     await reopen(w, senior);
     await work();
     expect(await asked()).toEqual([
@@ -704,6 +736,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     ]);
   });
 
+  // SAFETY: mutation check: removed `jobOpen` from assessment.job-reopened -> this test failed (the closed job was scored again)
   // SAFETY: mutation check: removed `jobOpen` from assessment.evidence-recorded -> this test failed (the closed job was scored again)
   it('Scenario: With evidence mapping off, new evidence scores the open job only, and reopening scores what was missed', async () => {
     const { w, senior, staff, sara } = await scene();
@@ -716,6 +749,12 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     const { links: _after, ...now } = await scoresOf(w, senior);
     expect(now).toEqual(asClosed);
     expect(await latest(w, sara, staff)).toMatchObject({ backedScore: 100 });
+    minutes += 10;
+    // Closed again before the reopening is delivered.
+    await reopen(w, senior);
+    await close(w, senior);
+    await work();
+    expect((await scoresOf(w, senior)).results).toEqual(before.results);
     minutes += 10;
     await reopen(w, senior);
     await work();

@@ -282,7 +282,8 @@ export const EvidenceCodeReadingRequestedV1 = {
 /**
  * Written to `evidence.outbox` and sent to the `evidence` queue, whose worker job `evidence.mapping` maps the
  * candidate's evidence to the job's approved rubric version (AIV-P1-027). One per candidate and job, fanned out from
- * `EvidenceRecorded.v1` (each job the candidate applied to) and `RubricApproved.v1` (each applicant). Opaque ids only;
+ * `EvidenceRecorded.v1` (each open job the candidate applied to), `RubricApproved.v1` and `JobReopened.v1` (each
+ * applicant), or asked for one person (a release, a re-assess, a match run). Opaque ids only;
  * `classifierVersion` as on the `EvidenceRecorded.v1` it came from.
  */
 export const EvidenceMappingRequestedV1 = {
