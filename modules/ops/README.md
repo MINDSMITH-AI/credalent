@@ -45,3 +45,11 @@ Apps build it with `createApprovals(db, audit, { configuredOwners, now })`. It i
 - **`bellEmailSweep(…)`** is the worker's pass, every minute: the at-once emails and the 09:00 summary. It does nothing unless the worker has `OUTBOUND=on` and `APP_ORIGIN`. Who it writes to is `operatorsInForce(…)`, read each time: the one team read an app outside the console may make.
 - **Table `ops.operator_bell`** (platform data, no workspace): `user_id`, `seen_at`, `email`. `createBellSettings(db, audit)`: `open` answers the old values and notes when the reading began (nothing when a source could not be read), not audited; `setEmail` audits `operator.changed` with `operatorEmails`, by the team row's id.
 - **Tests:** `src/domain/bell.test.ts`, `src/application/bell.test.ts`, `tests/integration/src/ops-bell.test.ts` (with the mutation checks), `OperatorBell.test.tsx` (web) and one step in `ops-approvals.spec.ts`.
+
+## Website role requests (AIV-P5-016)
+
+Apps build it with `createRoleRequests(db, audit, now)`.
+
+- **Table `ops.role_request`** (platform data, no tenant policy, `GLOBAL_TABLES`): a website visitor's name, lower-case work email, job and note, `received_at`, `status` (`open`, `handled`, `declined`), `decided_by`, `decided_at`. One open request per email, job and note (`role_request_open_idx`), so a retried send stores nothing more. The app role can write only the decision columns.
+- **Contract `RoleRequestsContract`:** `store` (the public form only, after the email it queues has passed the hourly limit), `list(status, page, pageSize)`, `markHandled` and `decline` (a note of 10 characters or more, kept in the platform audit entry only), each audited last; `purge` deletes requests received more than 180 days ago (the retention is the owner's to confirm), each audited `role_request.expired` by its id with the nil UUID as actor. The worker runs it on its daily pass.
+- **Tests:** `tests/integration/src/ops-role-requests.test.ts`, `RoleRequests.test.tsx` and `roleRequests.test.ts` (web), `tests/e2e/src/ops-role-requests.spec.ts`.

@@ -5,12 +5,14 @@ import { unstable_rethrow } from 'next/navigation';
 import { getDb } from '@/server/db';
 import { getTeamInbox } from '@/server/notifications';
 import { publicEntry } from '@/server/publicEntry';
+import { getRoleRequests } from '@/server/roleRequests';
 import { parseRoleRequest, type RoleRequestResult } from '../domain/roleRequest.ts';
 
 /**
  * The website's "Tell us the role you need" (AIV-P5-014): one email to Credalent's own team inbox, at most five an hour
- * per address (the notifications module counts them in PostgreSQL, ADR-022). The visitor's name, address and words
- * never reach a log or an error: only the message id and the address's HMAC.
+ * per address (the notifications module counts them in PostgreSQL, ADR-022), and the request stored for the console's
+ * list (AIV-P5-016). The visitor's name, address and words never reach a log or an error: only the message id and the
+ * address's HMAC.
  * shortcut: limited per address only, so a bot that changes its address each time is not slowed; add a per-network limit
  * with Front Door's WAF rate limit when the edge is set up (AIV-P5-E03, #34).
  */
@@ -36,6 +38,8 @@ export const requestRoleFamily = publicEntry(
         log.info({ area: 'website', 'notifications.sender_hash': queued.fromHash }, 'role request refused: limit');
         return { status: 'limited' };
       }
+      // After the email, so the hourly limit bounds what is stored too. A retry stores nothing more.
+      await getRoleRequests().store({ name, email, role, note });
       log.info(
         { area: 'website', 'notification.id': queued.messageId, 'notifications.sender_hash': queued.fromHash },
         'role request queued',

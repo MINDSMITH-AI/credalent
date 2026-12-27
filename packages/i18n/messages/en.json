@@ -2573,6 +2573,9 @@
         "company": {
           "people": "See a company’s people, help them sign in",
           "owner": "Change a company’s owner"
+        },
+        "role_requests": {
+          "answer": "Answer job requests from the website"
         }
       },
       "breadcrumb": "Breadcrumb",
@@ -2785,7 +2788,8 @@
       "features": "Feature master",
       "support": "Support",
       "notifications": "Notifications",
-      "business": "Business"
+      "business": "Business",
+      "requests": "Job requests"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3988,6 +3992,11 @@
         "business": {
           "month_saved": "Business month saved",
           "decision_day_set": "Decision day set"
+        },
+        "role_request": {
+          "handled": "Job request marked handled",
+          "declined": "Job request declined",
+          "expired": "Old job request deleted"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -5973,6 +5982,55 @@
         "access_refused": "Support access was refused",
         "access_ended": "Support access was ended"
       }
+    },
+    "requests": {
+      "title": "Job requests",
+      "caption": "Job requests from the website",
+      "filterLabel": "Filter job requests",
+      "filters": {
+        "open": "Open",
+        "handled": "Handled",
+        "declined": "Declined"
+      },
+      "columns": {
+        "role": "Job",
+        "from": "From",
+        "received": "Received",
+        "details": "Details",
+        "actions": "Actions"
+      },
+      "received": "{at, date, day} {at, time, clock} {zone}",
+      "empty": {
+        "open": "No open requests.",
+        "handled": "No handled requests.",
+        "declined": "No declined requests."
+      },
+      "note": "Their note",
+      "noNote": "No note.",
+      "show": "Show details",
+      "hide": "Hide details",
+      "showFor": "Show details of the request for {role} from {email}",
+      "hideFor": "Hide details of the request for {role} from {email}",
+      "handle": "Mark handled",
+      "handleName": "Mark handled: {role} from {email}",
+      "handled": "Marked as handled.",
+      "declinedDone": "Declined.",
+      "failed": "That did not work. Reload the page and try again.",
+      "decline": {
+        "open": "Decline",
+        "openName": "Decline: {role} from {email}",
+        "title": "Decline the request for {role}?",
+        "body": "It moves to Declined. Nothing is sent to the visitor.",
+        "reason": "Note",
+        "hint": "At least {min, number} characters. Kept in the audit log: no names or contact details.",
+        "confirm": "Confirm",
+        "pending": "Declining…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "Nothing changed. Reload the page and try again."
+      },
+      "loading": "Loading job requests…",
+      "error": "We could not load requests. Try again."
     }
   },
   "branding": {

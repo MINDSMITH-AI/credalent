@@ -25,6 +25,10 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" />
     </>
   ),
+  // Role requests (AIV-P5-016): lucide "inbox".
+  requests: (
+    <path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  ),
   notifications: <path d="M3 10v4h4l9 5V5L7 10zM19.5 9a4 4 0 0 1 0 6" />,
   approvals: (
     <>

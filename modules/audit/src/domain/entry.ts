@@ -463,6 +463,10 @@ export const PLATFORM_ACTIONS = [
   'operator.invitation_accepted',
   // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
   'operator.signed_out',
+  // AIV-P5-016: a website role request, by its id: handled, declined (with the operator's note) or deleted by the clock.
+  'role_request.handled',
+  'role_request.declined',
+  'role_request.expired',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

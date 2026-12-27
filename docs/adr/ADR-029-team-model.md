@@ -17,40 +17,43 @@ Every operator can do everything and is added by editing a secret. A company has
 5. **Every operator needs two-step sign-in**, as `platformOperator()` enforces today (ADR-012 point 10). No grace period.
 6. **The operator role table.** "Yes" is allowed alone; "2" is allowed only when a second person agrees (point 8); "–" is refused on the server. One permission map in `modules/ops/src/domain` is the only copy in code; the roles page is generated from it.
 
-   | Action                                    | Owner | Admin | Sales | Marketing | Support | Quality | View only |
-   | ----------------------------------------- | ----- | ----- | ----- | --------- | ------- | ------- | --------- |
-   | Open the console home                     | Yes   | Yes   | Yes   | Yes       | Yes     | Yes     | Yes       |
-   | See workspaces and usage                  | Yes   | Yes   | Yes   | –         | Yes     | Yes     | Yes       |
-   | Set up a new workspace, start a trial     | Yes   | Yes   | Yes   | –         | –       | –       | –         |
-   | Approve a new workspace                   | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Change an AI limit                        | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Suspend a workspace                       | 2     | 2     | –     | –         | –       | –       | –         |
-   | Reactivate a workspace                    | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Switch approval mode                      | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Moderate job listings                     | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Write news for users                      | Yes   | Yes   | –     | Yes       | –       | –       | –         |
-   | Send news to more than 500 people         | 2     | 2     | –     | 2         | –       | –       | –         |
-   | Send "act now" messages                   | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Answer support requests                   | Yes   | Yes   | –     | –         | Yes     | –       | –         |
-   | Ask to look inside a workspace            | Yes   | –     | –     | –         | Yes     | –       | –         |
-   | Read master data                          | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Edit skills and competencies              | Yes   | –     | –     | –         | –       | Yes     | –         |
-   | Publish master data                       | 2     | –     | –     | –         | –       | 2       | –         |
-   | Read scoring quality and evaluations      | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Run the quality check                     | Yes   | Yes   | –     | –         | –       | Yes     | –         |
-   | See the team and add or remove people     | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Make or remove an owner                   | 2     | –     | –     | –         | –       | –       | –         |
-   | Read the audit log                        | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Plans and prices                          | Yes   | –     | –     | –         | –       | –       | –         |
-   | Change a subscription                     | Yes   | –     | –     | –         | –       | –       | –         |
-   | Give a company more places                | Yes   | 2     | –     | –         | –       | –       | –         |
-   | Extend a trial                            | Yes   | –     | –     | –         | –       | –       | –         |
-   | See a company's people, help them sign in | Yes   | Yes   | –     | –         | Yes     | –       | –         |
-   | Change a company's owner                  | 2     | –     | –     | –         | –       | –       | –         |
-   | See sales, customers and visits           | Yes   | Yes   | Yes   | Yes       | –       | –       | Yes       |
-   | See and enter profit, cash and costs      | Yes   | –     | –     | –         | –       | –       | –         |
+   | Action                                | Owner | Admin | Sales | Marketing | Support | Quality | View only |
+   | ------------------------------------- | ----- | ----- | ----- | --------- | ------- | ------- | --------- |
+   | Open the console home                 | Yes   | Yes   | Yes   | Yes       | Yes     | Yes     | Yes       |
+   | See workspaces and usage              | Yes   | Yes   | Yes   | –         | Yes     | Yes     | Yes       |
+   | Set up a new workspace, start a trial | Yes   | Yes   | Yes   | –         | –       | –       | –         |
+   | Approve a new workspace               | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Change an AI limit                    | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Suspend a workspace                   | 2     | 2     | –     | –         | –       | –       | –         |
+   | Reactivate a workspace                | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Switch approval mode                  | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Moderate job listings                 | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Answer job requests from the website  | Yes   | Yes   | Yes   | –         | –       | –       | –         |
 
-   Rows the artboard does not draw, and their answers: the console home is for every role (each sees only the figures its role may read); reading master data and scoring quality is for the roles that work on them plus View only, which "reads numbers"; moderation, approval mode and reactivation are Owner and Admin; subscriptions, plans, prices and trials are the Owner's alone; more places for a company are the Owner's, or an Admin's when a second person agrees (assumption 4); an Admin never invites, changes, pauses, removes or signs out an Owner. Nobody changes their own role or removes themselves. While every master data save is live at once (AIV-P2-136), a save is a publish and needs the publish right; reading the audit log does not show prices to a role without "Plans and prices": those entries say who, what and when only.
+| Answer website role requests | Yes | Yes | Yes | – | – | – | – |
+| Write news for users | Yes | Yes | – | Yes | – | – | – |
+| Send news to more than 500 people | 2 | 2 | – | 2 | – | – | – |
+| Send "act now" messages | Yes | Yes | – | – | – | – | – |
+| Answer support requests | Yes | Yes | – | – | Yes | – | – |
+| Ask to look inside a workspace | Yes | – | – | – | Yes | – | – |
+| Read master data | Yes | Yes | – | – | – | Yes | Yes |
+| Edit skills and competencies | Yes | – | – | – | – | Yes | – |
+| Publish master data | 2 | – | – | – | – | 2 | – |
+| Read scoring quality and evaluations | Yes | Yes | – | – | – | Yes | Yes |
+| Run the quality check | Yes | Yes | – | – | – | Yes | – |
+| See the team and add or remove people | Yes | Yes | – | – | – | – | – |
+| Make or remove an owner | 2 | – | – | – | – | – | – |
+| Read the audit log | Yes | Yes | – | – | – | Yes | Yes |
+| Plans and prices | Yes | – | – | – | – | – | – |
+| Change a subscription | Yes | – | – | – | – | – | – |
+| Give a company more places | Yes | 2 | – | – | – | – | – |
+| Extend a trial | Yes | – | – | – | – | – | – |
+| See a company's people, help them sign in | Yes | Yes | – | – | Yes | – | – |
+| Change a company's owner | 2 | – | – | – | – | – | – |
+| See sales, customers and visits | Yes | Yes | Yes | Yes | – | – | Yes |
+| See and enter profit, cash and costs | Yes | – | – | – | – | – | – |
+
+Rows the artboard does not draw, and their answers: the console home is for every role (each sees only the figures its role may read); reading master data and scoring quality is for the roles that work on them plus View only, which "reads numbers"; moderation, approval mode and reactivation are Owner and Admin; subscriptions, plans, prices and trials are the Owner's alone; more places for a company are the Owner's, or an Admin's when a second person agrees (assumption 4); an Admin never invites, changes, pauses, removes or signs out an Owner. Nobody changes their own role or removes themselves. While every master data save is live at once (AIV-P2-136), a save is a publish and needs the publish right; reading the audit log does not show prices to a role without "Plans and prices": those entries say who, what and when only.
 
 7. **What no operator role sees.** A CV, a score, a ranking, evidence, an interview note, a decision, rubric content or any other candidate data (ADR-012 point 7, unchanged). New for AIV-P2-204: an operator whose role allows it may read a company's member names, emails, workspace role and last visit, to help them sign in, each read audited; never a candidate.
 8. **A second person's OK.** An action marked "2" is never applied by the person who asked. It needs a request that a different operator, whose role may do the action, agreed to; the request names the exact action and input, is used once, and expires 24 hours after it was asked. Both people are named in the platform audit log. Settled in AIV-P2-200: agreeing applies the change at once, as the person who asked, in one transaction with the agreement; the person who asked must still hold a role that may do it when the other agrees; nobody decides their own request, so a request asked by mistake is refused by a second person or left to expire; the request keeps the asker's reason and, for master data, the saved text, which the audit entries of the request never repeat.

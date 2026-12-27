@@ -103,6 +103,7 @@ const shared = [
   'ops-features',
   'ops-messages',
   'ops-plans',
+  'ops-role-requests',
   'ops-subscriptions',
   'ops-support',
   'ops-suspend',
