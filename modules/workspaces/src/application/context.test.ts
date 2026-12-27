@@ -134,6 +134,9 @@ const MATRIX: Record<Action, [string, string, string, string, string]> = {
   'workspace.plan': ['YYY', '---', '---', '---', '---'],
   'owner.hand_over': ['YYY', '---', '---', '---', '---'],
   'owner.hand_over_answer': ['YYY', 'YYY', '---', '---', '---'],
+  // AIV-P2-208: the roles page is for the people who work across the workspace.
+  // SAFETY: mutation check: added hiring_owner to team.roles -> this matrix failed
+  'team.roles': ['YYY', 'YYY', 'YYY', '---', '---'],
 };
 
 describe('authorize: the permission map', () => {
@@ -201,6 +204,7 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'support.request',
     'member.self',
     'workspace.plan',
+    'team.roles',
   ];
 
   // SAFETY: mutation check: removed the allowedWhile check from authorize -> this test failed (writes allowed)

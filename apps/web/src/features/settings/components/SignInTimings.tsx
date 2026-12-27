@@ -5,7 +5,7 @@ import { FoldedTimings, SaveArea } from './SettingFields.tsx';
 
 /**
  * Members and roles > "Invitations and sign-in" (AIV-P1-108): how long invitations and sign-ins last, folded; not on
- * the artboard. Its save is a secondary button: "Invite member" is the section's one primary.
+ * the artboard. Its save is a secondary button.
  */
 export function SignInTimings({ view, canEdit }: { view: SettingsView; canEdit: boolean }) {
   const t = useTranslations('settings.signIn');

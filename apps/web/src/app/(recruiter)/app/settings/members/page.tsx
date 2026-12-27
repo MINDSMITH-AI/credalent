@@ -1,9 +1,40 @@
-import type { Route } from 'next';
-import { redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
+import { loadMembers, withLastActive } from '@/features/members/services/loadMembers.ts';
 import { requireScreen } from '@/features/shell/services/request.ts';
+import { featureState } from '@/server/features';
+import { outboundOn } from '@/server/notifications';
+import { inActiveWorkspace } from '@/server/workspace';
+import { screenMetadata } from '../../Placeholder.tsx';
+import { TeamClient } from './TeamClient.tsx';
+import { TeamHeader } from './TeamHeader.tsx';
 
-// AIV-P1-108: Members and roles is a section of the one Settings page; the old address lands on it.
-export default async function MembersRedirect() {
-  await requireScreen('settings');
-  redirect('/app/settings#members' as Route);
+export const generateMetadata = screenMetadata('team');
+
+// "Team" (AIV-P2-208, R-Team.dc.html): everyone in the workspace, for the owner and admins. `loadMembers` authorises
+// `member.invite`, so a recruiter, a hiring owner and an interviewer get the 403 page. Loading and error: this folder's.
+export default async function TeamPage() {
+  await requireScreen('team');
+  const result = await inActiveWorkspace(async (ctx) => {
+    const data = await loadMembers(ctx);
+    const seats = await featureState(ctx, 'core.members');
+    return { ...data, seats };
+  });
+  if (!result) notFound();
+  const { workspace, jobs, clients, seats } = result.value;
+  return (
+    <>
+      <TeamHeader current="people" workspace={workspace} manages />
+      <TeamClient
+        rows={await withLastActive(result.value)}
+        jobs={jobs}
+        clients={clients}
+        emails={outboundOn()}
+        places={
+          typeof seats.used === 'number' && typeof seats.limit === 'number'
+            ? { used: seats.used, limit: seats.limit }
+            : null
+        }
+      />
+    </>
+  );
 }

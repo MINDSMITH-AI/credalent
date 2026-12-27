@@ -43,6 +43,7 @@ import {
   type ManageState,
 } from '../domain/members.ts';
 
+// Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
 const MEMBERS = '/app/settings';
 
 /** Only the workspace's own jobs may be named: the workspaces module does not know the jobs module's ids. */
@@ -238,7 +239,7 @@ const answered = async (area: string, run: () => Promise<InviteOwnerResult>) => 
   }
   // Every job's header: the input is not read here, so a malformed call cannot reach this line with it.
   revalidatePath('/app/jobs', 'layout');
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return result;
 };
 
@@ -258,7 +259,7 @@ export async function copyInviteLinkAgain(input: CopyAgainInput): Promise<Invite
 
 /**
  * A change to one row of the members list, as an admin of the active workspace: change a member's role or jobs, remove
- * them, revoke an invitation, or replace its link (AIV-P1-205, the new link returned once). Each is authorised and
+ * them, take an invitation back, or send it again (a new link, emailed, or returned once where email is off). Each is authorised and
  * audited in the module; anyone else gets the 403 page.
  */
 export async function manageMember(previous: ManageState, form: FormData): Promise<ManageState> {
@@ -282,8 +283,15 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
         const lock = await reissueLock(ctx, input.invitationId);
         if (lock) return lock;
         const { invitation, token } = await workspaces.reissueInvitationLink(ctx, input.invitationId);
-        const expiresAt = invitation.expiresAt.toISOString();
-        link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
+        // "Send again" (AIV-P2-208): where email goes out, the new link is emailed in this transaction, for an
+        // invitation first sent by email or by link; where it does not, the link is shown once to copy.
+        // shortcut: the module marks a reissued invitation `link` even when it is emailed again; nothing reads the
+        // channel on the team list. Keep the channel in `reissueInvitationLink` when a screen needs it.
+        if (outboundOn()) await queueInvitationEmail(ctx, invitation, token);
+        else {
+          const expiresAt = invitation.expiresAt.toISOString();
+          link = { email: invitation.email, expiresAt, path: `/invite${inviteQuery(token)}` };
+        }
       } else await workspaces.revokeInvitation(ctx, input.invitationId);
       return null;
     });
@@ -317,7 +325,7 @@ export async function manageMember(previous: ManageState, form: FormData): Promi
   }
   if (!result) redirect(NO_ACCESS);
   if (result.value && 'feature' in result.value) return { ...result.value, done: previous.done, link: null };
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return { error: null, done: previous.done + 1, link };
 }
 
@@ -348,6 +356,6 @@ export async function handOverWorkspace(input: HandOverInput): Promise<{ ok: boo
     logFailure('members-hand-over', error);
     return { ok: false };
   }
-  revalidatePath(MEMBERS);
+  revalidatePath(MEMBERS, 'layout');
   return { ok: true };
 }

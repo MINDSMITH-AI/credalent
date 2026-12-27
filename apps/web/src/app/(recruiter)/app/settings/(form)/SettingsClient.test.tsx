@@ -16,6 +16,7 @@ import {
   type WorkspaceSettings,
 } from '@/features/settings/domain/settings.ts';
 import { useSettingsController } from '@/features/settings/hooks/useSettingsController.ts';
+import { MembersClient } from './MembersClient.tsx';
 import { HiringDefaultsClient } from './SettingsClient.tsx';
 
 // AIV-P1-052, AIV-P1-108: the Hiring defaults and "Invitations and sign-in" forms with their controller; the server
@@ -23,6 +24,13 @@ import { HiringDefaultsClient } from './SettingsClient.tsx';
 vi.mock('@/features/settings/services/saveSettings.ts', () => ({ saveSettings: vi.fn() }));
 vi.mock('@/features/settings/services/setWorkWeek.ts', () => ({ setWorkWeek: vi.fn() }));
 vi.mock('@/features/settings/services/setTimeZone.ts', () => ({ setTimeZone: vi.fn() }));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 afterEach(cleanup);
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
@@ -218,5 +226,31 @@ describe('the work week and time zone choices', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Change work week' }));
     expect(screen.getByRole('alert').textContent).toBe('Enter a reason.');
     expect(setWorkWeek).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-208: the people moved to the Team pages; Settings links to the ones this member may open.
+const People = (props: { team: boolean; roles: boolean }) => (
+  <IntlProvider {...intl}>
+    <MembersClient settings={DEFAULT_SETTINGS} canEdit={props.team} {...props} />
+  </IntlProvider>
+);
+const links = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
+
+describe('Members and roles in Settings links to the team pages', () => {
+  it('the owner and admins get "Team" and "What each role can do", and no members table here', () => {
+    render(<People team roles />);
+    expect(links()).toEqual([
+      ['Team', '/app/settings/members'],
+      ['What each role can do', '/app/settings/members/roles'],
+    ]);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Invite member' })).toBeNull();
+  });
+
+  // SAFETY: mutation check: drew the "Team" link whatever `team` said -> this test failed
+  it('a recruiter gets only "What each role can do": the list would answer 403', () => {
+    render(<People team={false} roles />);
+    expect(links()).toEqual([['What each role can do', '/app/settings/members/roles']]);
   });
 });

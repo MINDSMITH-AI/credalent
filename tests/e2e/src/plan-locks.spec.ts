@@ -35,11 +35,11 @@ test('a locked page and locked buttons with their reasons, never an error', asyn
   await expect(page.getByRole('heading', { name: t('featureLock.limitTitle') })).toBeVisible();
   await expect(page.getByRole('button', { name: t('jobNew.submit') })).toHaveCount(0);
 
-  await page.goto('/app/settings#members');
-  // AIV-P2-207: "Invite member" stays open at the limit, as hiring owners and interviewers are free; the places are
-  // shown, and the form and the server refuse a paying role (feature-guards.test.ts, InviteForm.test.tsx).
+  await page.goto('/app/settings/members');
+  // AIV-P2-207: "Add people" stays open at the limit, as hiring owners and interviewers are free; the places are
+  // shown on the team list (AIV-P2-208), and the form and the server refuse a paying role (feature-guards.test.ts).
   await expect(page.getByText(t('members.places.used', { used: 1, limit: 1 }))).toBeVisible();
-  await expect(page.getByRole('button', { name: t('members.invite.title'), exact: true })).toBeEnabled();
+  await expect(page.getByRole('link', { name: t('members.team.addPeople'), exact: true })).toBeVisible();
 
   await page.goto('/app/interviews');
   const calendar = page.getByRole('button', { name: t('interviews.calendar.title') });

@@ -1133,9 +1133,11 @@
       "interviewsBadge": "{interviews, plural, one {# ongoing interview} other {# ongoing interviews}} · {due, plural, one {# scorecard} other {# scorecards}} due",
       "packs": "Decision packs",
       "value": "Value dashboard",
+      "team": "Team",
       "help": "Help and support",
       "settings": "Settings",
       "settingsLocked": "Settings: needs a second factor",
+      "teamLocked": "Team: needs a second factor",
       "clients": "Clients",
       "account": "Your account",
       "notifications": "Notifications"
@@ -7476,13 +7478,10 @@
     },
     "table": {
       "caption": "Members and open invitations",
-      "member": "Member",
       "role": "Role",
-      "jobs": "Jobs they can see",
       "actions": "Actions",
       "allJobs": "All jobs",
-      "noJobs": "No jobs yet",
-      "empty": "No members yet."
+      "noJobs": "No jobs yet"
     },
     "actions": {
       "changeRoleFor": "Change the role of {person}",
@@ -7494,8 +7493,6 @@
       "removeFor": "Remove {person}",
       "newLink": "Make a new link",
       "newLinkFor": "Make a new link for {person}",
-      "revoke": "Revoke",
-      "revokeFor": "Revoke the invitation for {person}",
       "cancel": "Cancel",
       "close": "Close"
     },
@@ -7583,13 +7580,8 @@
     },
     "section": {
       "title": "Members and roles",
-      "count": "{count, plural, one {# member} other {# members}}"
-    },
-    "roleStatus": {
-      "active": "{role}",
-      "invited": "{role} · invited",
-      "expired": "{role} · invitation expired",
-      "linked": "{role} · link copied, not emailed"
+      "lead": "People, invitations and places are on the Team page.",
+      "leadRoles": "See what each person can do in this workspace."
     },
     "roleDialog": {
       "title": "Change the role of {person}"
@@ -7628,13 +7620,104 @@
       "waitUndo": "{name} handed the workspace over to you and can undo it until {date, date, fullDate}. You can choose a new owner after that.",
       "failed": "That did not go through. Nothing was changed. Try again."
     },
-    "roleGuide": {
-      "title": "What each role can do",
-      "owner": "Everything an admin can do, and the plan, payments and handing over the workspace. One per workspace.",
-      "admin": "Every job, and members, branding and workspace settings.",
-      "recruiter": "Every job: create jobs, draft and approve scoring guides, import, request evidence and record decisions.",
-      "hiring_owner": "Only the jobs they are given: approve the scoring guides sent to them, interview, and review decision packs.",
-      "interviewer": "Only the candidates they interview: submit scorecards. No rankings or other scores."
+    "team": {
+      "breadcrumb": "Breadcrumb",
+      "subtitle": "Everyone who works in {workspace}",
+      "tabsLabel": "Team pages",
+      "people": "People",
+      "rolesTab": "Roles",
+      "addPeople": "Add people",
+      "columns": {
+        "person": "Person",
+        "sees": "Sees",
+        "lastActive": "Last active"
+      },
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "admins": "Owner and admins",
+        "recruiters": "Recruiters",
+        "hiring_owners": "Hiring owners",
+        "interviewers": "Interviewers",
+        "invited": "Invited"
+      },
+      "you": "{name} (you)",
+      "seesMore": "{first} +{more}",
+      "lastActive": {
+        "today": "Today {value, time, clock} {timeZone}",
+        "yesterday": "Yesterday {value, time, clock} {timeZone}",
+        "earlier": "{value, date, fullDate}",
+        "never": "Not yet"
+      },
+      "invitedAt": {
+        "today": "Invited today {value, time, clock} {timeZone}",
+        "yesterday": "Invited yesterday {value, time, clock} {timeZone}",
+        "earlier": "Invited {value, date, fullDate}"
+      },
+      "invitedByYou": "Invited by you",
+      "invitedBy": "Invited by {name}",
+      "invitedByNobody": "Invited",
+      "linkEnded": "Link ended",
+      "sendAgain": "Send again",
+      "sendAgainTo": "Send the invitation to {person} again",
+      "takeBack": "Take back",
+      "takeBackFrom": "Take back the invitation to {person}",
+      "takeBackTitle": "Take back the invitation to {person}?",
+      "takeBackConsequence": "The link stops working at once. You can invite them again.",
+      "takingBack": "Taking back…",
+      "said": {
+        "sentAgain": "A new invitation was sent to {person}. The old link no longer works.",
+        "takenBack": "The invitation to {person} was taken back."
+      },
+      "empty": "Nobody here yet.",
+      "emptyInvited": "Nobody is waiting to join.",
+      "loading": "Loading the team…",
+      "error": "We could not load the team. Try again.",
+      "retry": "Try again"
+    },
+    "rolesPage": {
+      "title": "Roles",
+      "subtitle": "What each person can do in your workspace",
+      "link": "What each role can do",
+      "cardsLabel": "The five roles",
+      "does": {
+        "owner": "The company’s own account. One person.",
+        "admin": "Runs the workspace with the owner.",
+        "recruiter": "Works on jobs from start to finish.",
+        "hiring_owner": "Approves the scoring guide and reviews decisions for their jobs.",
+        "interviewer": "Meets the candidate."
+      },
+      "people": "{people, plural, =0 {Nobody yet} one {# person} other {# people}}",
+      "withInvited": "{people}, {invited} invited",
+      "usesPlace": "Uses a place",
+      "free": "Always free",
+      "sideBySide": "Side by side",
+      "action": "What they can do",
+      "legendLabel": "What the marks mean",
+      "marks": {
+        "yes": "Yes",
+        "own": "Own only",
+        "no": "No"
+      },
+      "groups": {
+        "jobs": "Jobs",
+        "candidates": "Candidates",
+        "workspace": "Workspace"
+      },
+      "rows": {
+        "createJob": "Create and edit a job",
+        "approveGuide": "Approve the scoring guide",
+        "everyJob": "See every job",
+        "addCvs": "Add CVs and request evidence",
+        "seeScores": "See scores and evidence",
+        "scorecard": "Fill in a scorecard",
+        "decide": "Decide who goes forward",
+        "people": "Add and remove people",
+        "branding": "Branding and privacy",
+        "connect": "Connect Claude or ChatGPT",
+        "plan": "Plan and payments",
+        "handOver": "Hand over or close the workspace"
+      }
     }
   },
   "join": {

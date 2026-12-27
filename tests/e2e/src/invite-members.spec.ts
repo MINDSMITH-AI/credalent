@@ -13,7 +13,7 @@ const token = () => process.env['E2E_INVITE_TOKEN'] ?? '';
 const openMembers = async (page: Page) => {
   await signIn(page, { email: 'tariq.agency@example.com' });
   await page.goto('/app/settings/members');
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
 };
 const row = (page: Page, ...texts: string[]) =>
   texts.reduce(
@@ -21,7 +21,7 @@ const row = (page: Page, ...texts: string[]) =>
     page.getByRole('table', { name: 'Members and open invitations' }).getByRole('row'),
   );
 /** A member's row: not an open invitation for the same address. */
-const memberRow = (page: Page, email: string) => row(page, email).filter({ hasNotText: '· invited' });
+const memberRow = (page: Page, email: string) => row(page, email).filter({ hasNotText: 'Invited by' });
 const inviteDialog = (page: Page) => page.getByRole('dialog', { name: 'Invite member' });
 /** Opens "Invite member" (retried until React has hydrated) and fills the address and role. */
 const invite = async (page: Page, email: string, role: string) => {
@@ -57,12 +57,13 @@ test("Scenario: Invite a client's hiring owner to that client's jobs", async ({ 
   ).toBeVisible();
   await closeInvite(page);
   // seed.ts invited Faisal too: the newest invitation is listed first.
-  const invited = row(page, 'faisal@example.com', '· invited').first();
+  const invited = row(page, 'faisal@example.com', 'Invited by you').first();
   await expect(invited.getByRole('cell')).toHaveText([
-    /Head of Engineering, Dune Logistics.*faisal@example\.com/,
-    'Hiring owner · invited',
+    /faisal@example\.com.*Invited by you/,
+    'Hiring owner',
     'Dune Logistics',
-    '',
+    /^Invited today /,
+    /Send again.*Take back/,
   ]);
   await expectAccessible(page);
 });
@@ -93,9 +94,11 @@ test("Scenario: Accepting joins the workspace with the invited role and only tha
   const admin = await browser.newPage({ baseURL: baseURL ?? '' });
   await openMembers(admin);
   await expect(memberRow(admin, 'faisal@example.com').getByRole('cell')).toHaveText([
-    /Head of Engineering, Dune Logistics.*faisal@example\.com/,
+    /faisal@example\.com/,
     'Hiring owner',
     'Dune Logistics',
+    // His last-active time is written without being waited for, so it may not be there yet.
+    /^(Today |Not yet$)/,
     '',
   ]);
   await admin.close();
@@ -155,14 +158,19 @@ test('removing a member asks first, then takes them off the list and out of the 
   await lina.close();
 });
 
-test('revoking an invitation takes it off the list', async ({ page }) => {
+test('taking an invitation back asks first, then takes it off the list', async ({ page }) => {
   await openMembers(page);
   await invite(page, 'sara@example.com', 'Recruiter');
   await send(page);
   await closeInvite(page);
-  await expect(row(page, 'sara@example.com', '· invited')).toHaveCount(1);
-  await row(page, 'sara@example.com')
-    .getByRole('button', { name: 'Revoke the invitation for s***@example.com' })
-    .click();
+  await expect(row(page, 'sara@example.com', 'Invited by you')).toHaveCount(1);
+  const card = await press(
+    page,
+    'sara@example.com',
+    'Take back the invitation to s***@example.com',
+    page.getByRole('dialog', { name: 'Take back the invitation to s***@example.com?' }),
+  );
+  await card.getByRole('button', { name: 'Take back' }).click();
   await expect(row(page, 'sara@example.com')).toHaveCount(0);
+  await expect(page.getByText('The invitation to s***@example.com was taken back.')).toBeVisible();
 });

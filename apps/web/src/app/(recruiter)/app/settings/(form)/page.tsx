@@ -1,25 +1,24 @@
 // Workspace settings (AIV-P1-108, AIV-P1-516), ported from R-Settings (docs/01-design/artboards/R-Settings.dc.html).
-// Six areas as Accordion rows, closed until opened; a link to a section (#members, the old /app/settings/members) opens
-// the area that holds it. Deviations:
+// Six areas as Accordion rows, closed until opened; a link to a section (#members, #clients) opens the area that holds
+// it. Deviations:
 // - the people area reads "People and jobs", where the artboard says "People and roles" (the copy lint keeps "role"
 //   for members);
 // - a hiring owner or interviewer opening /app/settings gets the not-found page (404), as every screen they may not open
 //   does (`requireScreen`), not a 403;
-// - People and jobs shows the member count (members and open invitations) for an admin, the only role that lists them;
 // - "Interviews" (AIV-P2-100: Teams transcripts) follows Hiring defaults, as the artboard draws no such group;
 // - Workspace holds Hiring defaults, the work week and the time zone: the artboard's "Workspace name" lives in Branding,
 //   and "Default location" is not held (each job has its own location);
 // - Branding: "Candidate page address" and "Custom domain" are not built (BrandingSection's own list); its four accents
 //   are the artboard's, drawn by BrandingSection with the preview and the logo upload;
-// - People and jobs keeps the members table, "What each role can do", the invitation and sign-in timings, and Clients
-//   (agencies only, AIV-P1-056); the artboard's two example members and "Invite people" are the real table and
-//   "Invite member"; only an admin lists members (`member.invite`), so anyone else sees the role guide and timings;
+// - People and jobs keeps the invitation and sign-in timings and Clients (agencies only, AIV-P1-056); the artboard's two
+//   example members and "Invite people" are the Team pages (AIV-P2-208), linked from here: "Team" for the owner and
+//   admins (`member.invite`), "What each role can do" for them and recruiters (`team.roles`);
 // - Agents and MCP shows the artboard's sentence and the ChatGPT and Claude switch (AIV-P1-227); the artboard's MCP
 //   address and tool chips are not drawn, as no tool list is held on this page;
 // - Data and privacy shows where data is hosted (UAE North); "Keep candidate data for" is not built, so it is not drawn;
 // - Plan and billing has nothing built (AIV-P5-013): the area says "Not yet available" and "See plans" is not drawn;
 // - each section inside an area keeps its own heading and its one primary button, as they are separate forms;
-// - the Agent strip's suggestion opens "Invite member" and is drawn only for an admin who may invite; no MCP tool name
+// - the Agent strip's suggestion opens "Add people" and is drawn only for an admin who may invite; no MCP tool name
 //   is drawn until the tool it names is confirmed;
 // - anyone but an admin reads every area, with "Only an admin can change these settings" under the intro and no save
 //   buttons; Clients stays editable for recruiters, whom the workspaces module lets manage clients.
@@ -30,8 +29,6 @@ import { defaultLocale, defaultTimeZone, formatDate, getTranslations } from '@cr
 import { ForbiddenError, type Action, type WorkspaceContext } from '@credalent/workspaces';
 import { notFound } from 'next/navigation';
 import { openJobsByClient } from '@/features/clients/domain/clients.ts';
-import { loadHandOver } from '@/features/members/services/loadHandOver.ts';
-import { loadMembers } from '@/features/members/services/loadMembers.ts';
 import { SettingsAreas, type SettingsArea } from '@/features/settings/components/SettingsAreas.tsx';
 import { Chip, Note, PageLayout } from '@credalent/ui';
 import { Building2, Check, CreditCard, Palette, Plug, ShieldCheck, Users } from 'lucide-react';
@@ -42,7 +39,6 @@ import { requireScreen } from '@/features/shell/services/request.ts';
 import { getApiKeys } from '@/server/apiKeys';
 import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
-import { outboundOn } from '@/server/notifications';
 import { getWorkspaces, inActiveWorkspace, workspaceTimeZone } from '@/server/workspace';
 import { screenMetadata } from '../../Placeholder.tsx';
 import { BrandingClient } from './BrandingClient.tsx';
@@ -108,12 +104,10 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       brandLock: (await featureState(ctx, 'brand.workspace')).lock,
       connectorLock: (await featureState(ctx, 'api.connector')).lock,
       apiLock: (await featureState(ctx, 'api.access')).lock,
-      seats: (await allows(ctx, 'member.invite')) ? await featureState(ctx, 'core.members') : null,
       apiKeys: (await allows(ctx, 'api_key.view')) ? await loadApiKeys(ctx) : null,
-      // AIV-P1-003: only an admin lists and manages members.
-      members: (await allows(ctx, 'member.invite')) ? await loadMembers(ctx) : null,
-      // AIV-P2-206: the owner and admins see who the owner is, and the one hand-over step that is theirs.
-      handOver: (await allows(ctx, 'member.invite')) ? await loadHandOver(ctx) : null,
+      // AIV-P2-208: the people are on the Team pages; Settings links to the ones this member may open.
+      team: await allows(ctx, 'member.invite'),
+      roles: await allows(ctx, 'team.roles'),
       clients: clients?.map((c) => ({
         id: c.id,
         name: c.name,
@@ -123,21 +117,8 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
     };
   });
   if (!result) notFound();
-  const {
-    name,
-    type,
-    settings,
-    branding,
-    canEdit,
-    members,
-    handOver,
-    clients,
-    apiKeys,
-    brandLock,
-    connectorLock,
-    apiLock,
-    seats,
-  } = result.value;
+  const { name, type, settings, branding, canEdit, team, roles, clients, apiKeys, brandLock, connectorLock, apiLock } =
+    result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
   const icon = 'size-5';
@@ -172,21 +153,10 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       id: 'people',
       sections: ['people', 'members', 'clients'],
       icon: <Users aria-hidden="true" className={icon} />,
-      meta: members ? t('members.section.count', { count: members.rows.length }) : t('settings.areas.people.meta'),
+      meta: t('settings.areas.people.meta'),
       children: (
         <>
-          <MembersClient
-            members={members}
-            settings={settings}
-            canEdit={canEdit}
-            outbound={outboundOn()}
-            handOver={handOver}
-            places={
-              typeof seats?.used === 'number' && typeof seats.limit === 'number'
-                ? { used: seats.used, limit: seats.limit }
-                : null
-            }
-          />
+          <MembersClient settings={settings} canEdit={canEdit} team={team} roles={roles} />
           {clients && <ClientsClient rows={clients} />}
         </>
       ),
@@ -253,9 +223,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       <SettingsAreas
         areas={areas}
         agent={
-          canEdit && members
-            ? { prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') }
-            : undefined
+          canEdit && team ? { prompt: t('settings.agent.prompt'), suggestion: t('settings.agent.invite') } : undefined
         }
       />
     </PageLayout>

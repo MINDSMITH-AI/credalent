@@ -1,5 +1,5 @@
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
-import { ASSIGNABLE_ROLES, type InvitationChannel, type Role } from '@credalent/workspaces';
+import { ASSIGNABLE_ROLES, type Action, type Role } from '@credalent/workspaces';
 import { z } from 'zod';
 
 // Workspace members and invitations (AIV-P1-003). Pure: no React, no I/O (ADR-003).
@@ -18,23 +18,33 @@ export type MemberRow = {
   /** How the row names the person in labels and dialogs: the display name, else a masked email, never the raw address. */
   label: string;
   role: Role;
-  title: string | null;
   jobIds: string[];
   clientIds: string[];
   /** The job titles and client names the row reaches; empty for admins and recruiters, who see every job. */
   access: string[];
+  /** `expired`: an invitation whose link ended. */
   status: 'active' | 'invited' | 'expired';
-  /** How an invitation's link was sent (AIV-P1-205); null for a member. */
-  channel: InvitationChannel | null;
   /** The signed-in admin's own row. */
   self: boolean;
+  /** When the member was last here (AIV-P2-208); null when never, and for an invitation. */
+  lastActive: When | null;
+  /** An invitation: who sent it (`by` null when that person is gone) and when. Null for a member. */
+  invited: { byYou: boolean; by: string | null; at: When } | null;
 };
+
+/** A time and whether it fell today, yesterday or earlier in the workspace's time zone, said by the server. */
+export type When = { at: Date; day: 'today' | 'yesterday' | 'earlier' };
 
 export type Option = { value: string; label: string };
 
-/** The "Jobs" cell: "All jobs" for admins and recruiters, otherwise the job and client names. */
-export const jobsCell = (row: Pick<MemberRow, 'role' | 'access'>, labels: { all: string; none: string }) =>
-  JOB_SCOPED.includes(row.role) ? row.access.join(', ') || labels.none : labels.all;
+/**
+ * The "Sees" cell (AIV-P2-208): every job for the owner, admins and recruiters; otherwise the first job or client name
+ * and how many more, so the cell stays one line ("QA Automation Engineer +2").
+ */
+export const sees = (row: Pick<MemberRow, 'role' | 'access'>) =>
+  JOB_SCOPED.includes(row.role)
+    ? ({ all: false, first: row.access[0] ?? null, more: Math.max(0, row.access.length - 1) } as const)
+    : ({ all: true } as const);
 
 // shortcut: the English possessive ("Dune Logistics' jobs", "Falcon Pay's jobs"); move it into the message per locale
 // when Arabic ships (AIV-P5-007).
@@ -61,10 +71,6 @@ export type InviteForm = z.infer<typeof inviteForm>;
  * opaque; the invitee's email is never in it (AGENTS.md 1.2).
  */
 export type InviteLink = { email: string; expiresAt: string; path: string };
-
-/** The status cell's message key: an open invitation sent by link reads "Link copied, not emailed". */
-export const statusKey = (row: Pick<MemberRow, 'status' | 'channel'>) =>
-  row.status === 'invited' && row.channel === 'link' ? 'linked' : row.status;
 
 export const OWNER_REASON_MAX = 500;
 export const EMAIL_MAX = 254;
@@ -218,3 +224,107 @@ export const handOverSchema = z.discriminatedUnion('intent', [
   z.object({ intent: z.enum(['end', 'accept', 'undo']) }),
 ]);
 export type HandOverInput = z.infer<typeof handOverSchema>;
+
+// ---- The team list and the roles page (AIV-P2-208, R-Team and R-Roles artboards) ----
+
+export const TEAM_FILTERS = ['all', 'admins', 'recruiters', 'hiring_owners', 'interviewers', 'invited'] as const;
+export type TeamFilter = (typeof TEAM_FILTERS)[number];
+
+const FILTER_ROLES: Record<Exclude<TeamFilter, 'all' | 'invited'>, readonly Role[]> = {
+  admins: ['owner', 'admin'],
+  recruiters: ['recruiter'],
+  hiring_owners: ['hiring_owner'],
+  interviewers: ['interviewer'],
+};
+
+/** The rows a filter shows: an invitation shows under "All" and "Invited" only, as R-Team draws it. */
+export const inTeamFilter = (rows: readonly MemberRow[], filter: TeamFilter): MemberRow[] =>
+  filter === 'all'
+    ? [...rows]
+    : filter === 'invited'
+      ? rows.filter((row) => row.kind === 'invitation')
+      : rows.filter((row) => row.kind === 'member' && FILTER_ROLES[filter].includes(row.role));
+
+export const TEAM_PAGE_SIZE = 10;
+
+/** The team list's view model: the filter with its counts, the page of rows and their changes. */
+export type MembersView = {
+  /** The last posted change's result (role, jobs, remove, "Send again"), its action and whether it is being sent. */
+  state: ManageState;
+  action: (form: FormData) => void;
+  pending: boolean;
+  dialog: MemberDialog | null;
+  onOpenDialog: (dialog: MemberDialog) => void;
+  onCloseDialog: () => void;
+  filter: TeamFilter;
+  counts: Record<TeamFilter, number>;
+  onFilter: (filter: TeamFilter) => void;
+  rows: MemberRow[];
+  total: number;
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+  onSendAgain: (row: MemberRow) => void;
+  /** The invitation "Take back" is being confirmed for. */
+  takingBack: MemberRow | null;
+  onTakeBack: (row: MemberRow | null) => void;
+  /** Rejects when the server refused, so the card says nothing was changed and stays open. */
+  onConfirmTakeBack: () => Promise<boolean>;
+  /** What the last "Send again" or "Take back" did, for the line above the list. */
+  said: { what: 'sentAgain' | 'takenBack'; person: string } | null;
+};
+
+/** The five roles, in the order the roles page draws them. */
+export const TEAM_ROLES = ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'] as const satisfies Role[];
+
+/**
+ * The rows of "Side by side" and the action of the permission map each one reads, so the table shows what the server
+ * allows. `action: null` is "See every job": every role that is not job-scoped. `every` names the action that reads
+ * all of a job's candidates: a role with `action` but not `every` sees its own only.
+ */
+export const ROLE_ROWS = [
+  { id: 'createJob', group: 'jobs', action: 'job.create' },
+  { id: 'approveGuide', group: 'jobs', action: 'rubric.approve' },
+  { id: 'everyJob', group: 'jobs', action: null },
+  { id: 'addCvs', group: 'candidates', action: 'candidate.create' },
+  { id: 'seeScores', group: 'candidates', action: 'candidate.view', every: 'evidence.matrix' },
+  { id: 'scorecard', group: 'candidates', action: 'scorecard.submit' },
+  { id: 'decide', group: 'candidates', action: 'decision.record' },
+  { id: 'people', group: 'workspace', action: 'member.invite' },
+  { id: 'branding', group: 'workspace', action: 'workspace.settings' },
+  { id: 'connect', group: 'workspace', action: 'assistant.ask' },
+  { id: 'plan', group: 'workspace', action: 'workspace.plan' },
+  { id: 'handOver', group: 'workspace', action: 'owner.hand_over' },
+] as const satisfies readonly {
+  id: string;
+  group: 'jobs' | 'candidates' | 'workspace';
+  action: Action | null;
+  every?: Action;
+}[];
+
+export type RoleMark = 'yes' | 'own' | 'no';
+export type RoleTableRow = {
+  id: (typeof ROLE_ROWS)[number]['id'];
+  group: (typeof ROLE_ROWS)[number]['group'];
+  marks: Record<Role, RoleMark>;
+};
+
+/** "Side by side", from the permission map and the job-scoped roles the caller passes (the module's own). */
+export const roleTable = (
+  permissions: Record<Action, { roles: readonly Role[] }>,
+  jobScoped: readonly Role[],
+): RoleTableRow[] =>
+  ROLE_ROWS.map((row) => ({
+    id: row.id,
+    group: row.group,
+    marks: Object.fromEntries(
+      TEAM_ROLES.map((role): [Role, RoleMark] => {
+        if (row.action === null) return [role, jobScoped.includes(role) ? 'no' : 'yes'];
+        if (!permissions[row.action].roles.includes(role)) return [role, 'no'];
+        return [role, 'every' in row && !permissions[row.every].roles.includes(role) ? 'own' : 'yes'];
+      }),
+    ) as Record<Role, RoleMark>,
+  }));
+
+/** One role card: how many hold the role, how many are invited (null for a viewer who may not list invitations). */
+export type RoleCard = { role: Role; people: number; invited: number | null; usesPlace: boolean };

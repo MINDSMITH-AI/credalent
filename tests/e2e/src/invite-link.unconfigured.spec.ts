@@ -8,13 +8,13 @@ import { choose } from './choose.ts';
 // link; the invitee joins through it. Each run invites a new address, so reruns against one database do not collide.
 // The module side (channel, reissue, audit, RLS, admin-only) is mutation-checked in tests/integration/workspaces.test.ts.
 
-const MEMBERS = '/app/settings#members';
+const MEMBERS = '/app/settings/members';
 const INVALID = 'This invitation is no longer valid. Ask your workspace admin for a new one.';
 
 const openMembers = async (page: Page) => {
   await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter' });
   await page.goto(MEMBERS);
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
 };
 const row = (page: Page, email: string) =>
   page.getByRole('table', { name: 'Members and open invitations' }).getByRole('row').filter({ hasText: email });
@@ -56,7 +56,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
     page.getByText(`Shown once. Send it to ${email} yourself. Credalent has not emailed it.`, { exact: false }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(row(page, email).getByRole('cell').nth(1)).toHaveText('Hiring owner · link copied, not emailed');
+  await expect(row(page, email).getByRole('cell').first()).toContainText('Invited by you');
 
   // Another email cannot use the link.
   const rami = await browser.newPage({ baseURL: baseURL ?? '' });
@@ -73,8 +73,7 @@ test('Scenarios: create a link, another email cannot use it, a new link replaces
 
   // A lost link is replaced and the old one stops working.
   await row(page, email).getByRole('button', { name: 'Make a new link for h***@example.com' }).click();
-  const table = page.getByRole('region', { name: 'Members and roles' });
-  const field = table.getByRole('textbox', { name: 'Invitation link', exact: true });
+  const field = page.getByRole('textbox', { name: 'Invitation link', exact: true });
   await expect(field).toHaveValue(/\/invite\?token=/);
   const second = await field.inputValue();
   expect(second).not.toBe(first);

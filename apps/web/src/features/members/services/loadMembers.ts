@@ -1,10 +1,12 @@
 import 'server-only';
 import { maskEmail, personLabel } from '@credalent/identity';
 import { invitationState, type WorkspaceContext } from '@credalent/workspaces';
+import { dayWord } from '@/features/ops/domain/team.ts';
 import { getIdentity } from '@/server/auth';
+import { clock } from '@/server/clock';
 import { getJobs } from '@/server/jobs';
-import { getWorkspaces } from '@/server/workspace';
-import type { MemberRow, Option } from '../domain/members.ts';
+import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
+import type { MemberRow, Option, When } from '../domain/members.ts';
 
 export type MembersData = {
   rows: MemberRow[];
@@ -12,11 +14,17 @@ export type MembersData = {
   jobs: Option[];
   /** An agency's clients that are not archived; null for an in-house team. */
   clients: Option[] | null;
+  /** The workspace's name, for "Everyone who works in Meridian Talent". */
+  workspace: string;
+  /** The server's time and the workspace's zone the rows' days were said in. */
+  now: Date;
+  zone: string;
 };
 
 /**
- * The members screen, for admins only (`member.invite`; anyone else gets `ForbiddenError`, the 403 page): active members
- * with their job access, then invitations neither accepted nor revoked.
+ * The team list, for the owner and admins only (`member.invite`; anyone else gets `ForbiddenError`, the 403 page): active
+ * members with their job access, then invitations neither accepted nor revoked, each with who sent it. Only this
+ * workspace's people: every read is in the context's transaction, under its tenant scope.
  */
 export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
   const workspaces = getWorkspaces();
@@ -33,47 +41,57 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
     [...jobIds, ...clientIds].map((id) => names.get(id)).filter((n) => n !== undefined);
   const grants = await workspaces.listJobGrants(ctx);
   const members = (await workspaces.listMembers(ctx)).filter((m) => m.status === 'active');
+  const invitations = await workspaces.listInvitations(ctx);
   // Every read in the context's transaction: a second pooled connection while it is held can exhaust the pool.
-  // shortcut: one identity read per member, as newJobOptions does; a batch read in identity once workspaces grow.
-  const memberRows = await Promise.all(
-    members.map(async (m): Promise<MemberRow> => {
-      const user = await getIdentity().getUser(m.userId, ctx);
-      const own = grants.filter((g) => g.userId === m.userId);
-      const jobIds = own.flatMap((g) => (g.jobId ? [g.jobId] : []));
-      const clientIds = own.flatMap((g) => (g.clientId ? [g.clientId] : []));
-      return {
-        id: m.userId,
-        kind: 'member',
-        name: user ? personLabel(user) : null,
-        email: user?.email ?? '',
-        label: user ? personLabel(user) : '',
-        role: m.role,
-        title: m.title,
-        jobIds,
-        clientIds,
-        access: access(jobIds, clientIds),
-        status: 'active',
-        channel: null,
-        self: m.userId === ctx.userId,
-      };
-    }),
+  const people = await getIdentity().getUsers(
+    [...members.map((m) => m.userId), ...invitations.map((i) => i.invitedBy)],
+    ctx,
   );
-  const now = new Date();
-  const invitationRows = (await workspaces.listInvitations(ctx)).map((i): MemberRow => ({
-    id: i.id,
-    kind: 'invitation',
-    name: i.name,
-    email: i.email,
-    label: i.name?.trim() || maskEmail(i.email),
-    role: i.role,
-    title: i.title,
-    jobIds: i.jobIds,
-    clientIds: i.clientIds,
-    access: access(i.jobIds, i.clientIds),
-    status: invitationState(i, now) === 'expired' ? 'expired' : 'invited',
-    channel: i.channel,
-    self: false,
-  }));
+  const now = clock();
+  const zone = await workspaceTimeZone(ctx);
+  const memberRows = members.map((m): MemberRow => {
+    const user = people.get(m.userId);
+    const own = grants.filter((g) => g.userId === m.userId);
+    const jobIds = own.flatMap((g) => (g.jobId ? [g.jobId] : []));
+    const clientIds = own.flatMap((g) => (g.clientId ? [g.clientId] : []));
+    return {
+      id: m.userId,
+      kind: 'member',
+      name: user ? personLabel(user) : null,
+      email: user?.email ?? '',
+      label: user ? personLabel(user) : '',
+      role: m.role,
+      jobIds,
+      clientIds,
+      access: access(jobIds, clientIds),
+      status: 'active',
+      self: m.userId === ctx.userId,
+      lastActive: null,
+      invited: null,
+    };
+  });
+  const invitationRows = invitations.map((i): MemberRow => {
+    const inviter = people.get(i.invitedBy);
+    return {
+      id: i.id,
+      kind: 'invitation',
+      name: i.name,
+      email: i.email,
+      label: i.name?.trim() || maskEmail(i.email),
+      role: i.role,
+      jobIds: i.jobIds,
+      clientIds: i.clientIds,
+      access: access(i.jobIds, i.clientIds),
+      status: invitationState(i, now) === 'expired' ? 'expired' : 'invited',
+      self: false,
+      lastActive: null,
+      invited: {
+        byYou: i.invitedBy === ctx.userId,
+        by: inviter ? personLabel(inviter) : null,
+        at: { at: i.createdAt, day: dayWord(i.createdAt, now, zone) },
+      },
+    };
+  });
   return {
     rows: [...memberRows, ...invitationRows],
     jobs: jobs.map((j) => ({ value: j.id, label: j.title })),
@@ -81,5 +99,20 @@ export async function loadMembers(ctx: WorkspaceContext): Promise<MembersData> {
       workspace.type === 'agency'
         ? allClients.filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
         : null,
+    workspace: workspace.name,
+    now,
+    zone,
   };
+}
+
+/**
+ * The rows with when each member was last here (AIV-P2-201's `last_active_at`). Called after the workspace context has
+ * closed: identity reads it on a connection of its own, which must not be taken while the context holds one.
+ */
+export async function withLastActive({ rows, now, zone }: Pick<MembersData, 'rows' | 'now' | 'zone'>) {
+  const active = await getIdentity().lastActive(rows.filter((row) => row.kind === 'member').map((row) => row.id));
+  return rows.map((row): MemberRow => {
+    const at = row.kind === 'member' ? active.get(row.id) : undefined;
+    return at ? { ...row, lastActive: { at, day: dayWord(at, now, zone) } satisfies When } : row;
+  });
 }

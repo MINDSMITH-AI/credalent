@@ -131,6 +131,8 @@ export {
   grantsCover,
   isAdmin,
   JOB_SCOPED_ROLES,
+  // The map itself, read on the server to draw "What each role can do" from what is checked (AIV-P2-208).
+  PERMISSIONS,
   recruits,
   SecondFactorRequiredError,
   WorkspacePausedError,

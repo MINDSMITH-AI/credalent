@@ -92,8 +92,11 @@ vi.mock('@/server/workspace', () => ({
       return handler(ctx, input);
     },
 }));
+// Where email goes out: what "Send again" queues (AIV-P2-208). Null: email is not configured.
+const queued: { ctx: unknown; email: { template: string; to: string; data: { link: string } } }[] = [];
+let notifications: object | null = null;
 vi.mock('@/server/notifications', () => ({
-  getNotifications: () => null,
+  getNotifications: () => notifications,
   outboundOn: () => outbound,
   senderFor: async () => null,
 }));
@@ -131,6 +134,8 @@ beforeEach(() => {
   logged.length = 0;
   refused = false;
   takesPlaceAsked = false;
+  notifications = null;
+  queued.length = 0;
 });
 
 describe('Scenario: A removed hiring owner is not emailed', () => {
@@ -218,6 +223,7 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
   });
 
   it('"Make a new link" returns the new link once', async () => {
+    outbound = false;
     const form = new FormData();
     form.set('intent', 'reissue');
     form.set('invitationId', HEAD);
@@ -227,6 +233,54 @@ describe('Scenario: Creating an invitation shows a single-use link once', () => 
     expect(featureLock).not.toHaveBeenCalled();
     expect(state).toMatchObject({ error: null, done: 1, link: { email: 'hassan@example.com' } });
     expect(state.link?.path.startsWith('/invite?token=')).toBe(true);
+  });
+});
+
+// AIV-P2-208, "Invitations": "Send again" reuses the new-link path and, where email goes out, emails the new link.
+describe('Scenario: "Send again" replaces the link and emails it', () => {
+  const sendAgain = () => {
+    const form = new FormData();
+    form.set('intent', 'reissue');
+    form.set('invitationId', HEAD);
+    return manageMember(initialManageState, form);
+  };
+  const sent = {
+    id: HEAD,
+    email: 'hassan@example.com',
+    role: 'recruiter',
+    jobIds: [],
+    clientIds: [],
+    expiresAt: EXPIRES,
+  };
+
+  // SAFETY: mutation check: dropped `if (outboundOn()) await queueInvitationEmail(...)` from the reissue -> this test failed
+  it('outbound on: the new link is emailed in the same transaction and never shown, whoever sent the first one', async () => {
+    outbound = true;
+    notifications = {
+      origin: 'https://app.credalent.example',
+      notifications: { queueEmail: async (within: unknown, email: never) => void queued.push({ ctx: within, email }) },
+    };
+    workspaces.reissueInvitationLink.mockResolvedValueOnce({ invitation: sent as never, token: TOKEN });
+    expect(await sendAgain()).toEqual({ error: null, done: 1, link: null });
+    expect(queued).toHaveLength(1);
+    expect(queued[0]?.ctx).toEqual({ tx: ctx.tx, workspaceId: 'w1' });
+    expect(queued[0]?.email).toMatchObject({ template: 'member-invitation', to: 'hassan@example.com', causedBy: HEAD });
+    expect(queued[0]?.email.data.link).toBe(
+      `https://app.credalent.example/invite?${new URLSearchParams({ token: TOKEN })}`,
+    );
+  });
+
+  it('outbound on but email cannot be queued: the change fails as a whole, and no link is handed out', async () => {
+    outbound = true;
+    workspaces.reissueInvitationLink.mockResolvedValueOnce({ invitation: sent as never, token: TOKEN });
+    expect(await sendAgain()).toEqual({ error: 'failed', done: 0, link: null });
+  });
+
+  it('an ended link takes a place again when its role uses one: at the limit nothing is reissued', async () => {
+    listed = invitationUntil(new Date(Date.now() - 1000));
+    featureLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.members' });
+    expect(await sendAgain()).toMatchObject({ error: 'quota_reached', feature: 'core.members', link: null });
+    expect(workspaces.reissueInvitationLink).not.toHaveBeenCalled();
   });
 });
 

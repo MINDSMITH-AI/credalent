@@ -3,7 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
+import { canOpen, inMenu, navigation } from '@/features/shell/domain/navigation.ts';
 import type { Member, SwitcherOption } from '@/features/shell/domain/shell.ts';
 import { RecruiterShell } from './RecruiterShell.tsx';
 
@@ -73,8 +73,9 @@ const twoWorkspaces: SwitcherOption[] = [
   { id: 'own', name: 'Nadia Freelance', role: 'admin', current: true },
   { id: 'gulf', name: 'Gulf Talent Partners', role: 'recruiter', current: false },
 ];
-// What the layout passes: no flag is on, so only built sections.
-const built = navigation.filter((entry) => canOpen(entry, ['member', 'recruiter'], new Set()));
+// What the layout passes: no flag is on, so only built sections, and "Team" only for the owner and admins (AIV-P2-208).
+const built = (capabilities: Member['capabilities']) =>
+  navigation.filter((entry) => canOpen(entry, ['member', 'recruiter'], new Set()) && inMenu(entry, capabilities));
 
 const renderShell = ({
   synthetic = true,
@@ -92,7 +93,7 @@ const renderShell = ({
       theme="light"
       agentHidden={false}
       member={{ ...member, capabilities, trialEnded, workspace: { ...member.workspace, synthetic, status } }}
-      screens={built}
+      screens={built(capabilities)}
       secondFactorMissing={secondFactorMissing}
       counts={{ inbox: 20, interviews: 5 }}
       clients={clients}
@@ -149,6 +150,22 @@ describe('Recruiter app shell', () => {
     const open = within(sidebar()).getByRole('link', { name: 'Settings' });
     expect(open.querySelectorAll('svg')).toHaveLength(1);
     expect(open.getAttribute('title')).toBeNull();
+  });
+
+  // AIV-P2-208 (R-Team artboard): "Team" follows the value dashboard, for the owner and admins only.
+  // SAFETY: mutation check: inMenu answered true for every member -> this test failed (a recruiter saw "Team")
+  it('Scenario: "Team" is in the sidebar of an owner or admin, with the Settings lock, and not of a recruiter', () => {
+    renderShell({ capabilities: ['member', 'recruiter', 'admin'], secondFactorMissing: true });
+    expect(sectionNames().slice(7, 9)).toEqual(['Value dashboard', 'Team']);
+    const team = within(sidebar()).getByRole('link', { name: 'Team: needs a second factor' });
+    expect(team.getAttribute('href')).toBe('/app/settings/members');
+    expect(team.querySelectorAll('svg')).toHaveLength(2);
+    cleanup();
+    renderShell({ capabilities: ['member', 'recruiter', 'admin'] });
+    expect(within(sidebar()).getByRole('link', { name: 'Team' }).querySelectorAll('svg')).toHaveLength(1);
+    cleanup();
+    renderShell();
+    expect(sectionNames()).not.toContain('Team');
   });
 
   // AIV-P1-166: each section, Settings and Sign out carry the Main artboard's decorative 18 px icon, one each.

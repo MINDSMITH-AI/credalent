@@ -7,7 +7,7 @@ import { countNewApplications } from '@/features/inbox/services/loadInbox.ts';
 import { loadBanner } from '@/features/notifications/services/loadNotifications.ts';
 import { countOngoingInterviews } from '@/features/interviews/services/loadInterviews.ts';
 import { AccessMessage } from '@/features/shell/components/AccessMessage.tsx';
-import { canOpen, navigation } from '@/features/shell/domain/navigation.ts';
+import { canOpen, inMenu, navigation } from '@/features/shell/domain/navigation.ts';
 import {
   currentMember,
   readAgentHidden,
@@ -107,7 +107,10 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   }
   // shortcut: counted when the shell renders, so it is stale until the next full load; refresh it from the action
   // that changes an interview (AIV-P2-004's scorecard submit) when one exists.
-  const screens = navigation.filter((screen) => canOpen(screen, member.capabilities, enabledFlags()));
+  // AIV-P2-208: "Team" opens for every member (its pages answer 403), but only the owner and admins see it listed.
+  const screens = navigation.filter(
+    (screen) => canOpen(screen, member.capabilities, enabledFlags()) && inMenu(screen, member.capabilities),
+  );
   const [theme, agentHidden, own, ongoing, worth, clients, workspaces, secondFactorMissing] = await Promise.all([
     readTheme(),
     readAgentHidden(),

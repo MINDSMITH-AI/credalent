@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
-import { choose } from './choose.ts';
 
 // AIV-P1-396 (ADR-012 point 10): the console and admin settings need a second factor that the tenant's ID token proves
 // (`amr` lists "mfa"), or a Google sign-in, which counts as one (amended 9 Dec 2026); the mocked tenant's "Second
@@ -14,7 +13,7 @@ const SETTINGS_COPY =
 
 // ADR-012 point 10, amended 9 Dec 2026: a Google sign-in counts as the second factor for admin settings too.
 // SAFETY: mutation check: set mfaAt back to null for Google in the jwt callback -> this test failed (mfa_required)
-test('Scenario: An admin without a second factor steps up with Google and invites a member', async ({ page }) => {
+test('Scenario: An admin without a second factor steps up with Google and opens the team', async ({ page }) => {
   await signIn(page, { email: 'alex@example.com', mfa: false });
   await expect(page).toHaveURL(/\/app$/);
   await page.goto('/app/settings/members');
@@ -22,19 +21,12 @@ test('Scenario: An admin without a second factor steps up with Google and invite
   await page.getByRole('link', { name: 'Sign in with a second factor' }).click();
   await expect(page.getByRole('alert').filter({ hasText: SETTINGS_COPY })).toBeVisible();
   await signIn(page, { email: 'alex@example.com', name: 'Alex Recruiter', button: 'Continue with Google' });
-  // The members address redirects to its section on the settings page, so it lands there.
-  await expect(page).toHaveURL('/app/settings#members');
-  await expect(page.getByRole('heading', { level: 2, name: 'Members and roles' })).toBeVisible();
+  // He comes back to the page he asked for: the team list (AIV-P2-208), which only the owner and admins open.
+  await expect(page).toHaveURL('/app/settings/members');
+  await expect(page.getByRole('heading', { level: 1, name: 'Team' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Members and open invitations' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Add people' })).toBeVisible();
   await expectAccessible(page);
-  const dialog = page.getByRole('dialog', { name: 'Invite member' });
-  await expect(async () => {
-    await page.getByRole('button', { name: 'Invite member' }).click();
-    await expect(dialog).toBeVisible({ timeout: 1000 });
-  }).toPass();
-  await dialog.getByLabel('Email').fill('new.recruiter@example.com');
-  await choose(dialog.getByLabel('Role', { exact: true }), { label: 'Recruiter' });
-  await dialog.getByRole('button', { name: 'Send invitation' }).click();
-  await expect(page.getByText(/^Invitation sent to new\.recruiter@example\.com\./)).toBeVisible();
 });
 
 test('Scenario: Parallel recruiter and candidate sign-ins do not collide', async ({ context }) => {
