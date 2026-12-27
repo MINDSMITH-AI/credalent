@@ -152,6 +152,13 @@ export type Action = keyof typeof PERMISSIONS;
 /** The record's job, and the job's agency client if it has one. */
 export type JobResource = { jobId: string; clientId?: string | null };
 
+/**
+ * Passed as the resource where an entry point names no single job and what follows is narrowed to the caller's jobs,
+ * or checks the stored record's job itself (ADR-029 point 11): a recruiter in a group passes on their role, as a
+ * recruiter in none does. Hiring owners and interviewers are still refused, as with no job named.
+ */
+export const JOBS_IN_REACH: JobResource = Object.freeze({ jobId: 'jobs-in-reach' });
+
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */
 export const JOB_SCOPED_ROLES: readonly Role[] = ['hiring_owner', 'interviewer'];
 

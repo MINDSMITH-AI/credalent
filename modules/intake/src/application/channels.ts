@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import type { Tx } from '@credalent/db';
 import { JobClosedError } from '@credalent/jobs';
-import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
+import { JOBS_IN_REACH, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { IntakeError, wordingVersion, type ImportBatch, type Source } from '../domain/application.ts';
 import {
@@ -173,7 +173,7 @@ export function channelUseCases(ports: ChannelPorts) {
   async function readingJob(ctx: WorkspaceContext, jobId: string) {
     // The role first, so anyone else is refused (403), not told the job is missing. Admins and recruiters see every job.
     // SAFETY: mutation check: authorised `candidate.create` here -> channel-arrivals.test.ts "paused" failed
-    await authorize(ctx, 'file.download');
+    await authorize(ctx, 'file.download', JOBS_IN_REACH);
     if (!(await jobResource(ctx, jobId))) throw new IntakeError('job_not_found');
   }
 

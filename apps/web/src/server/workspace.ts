@@ -5,6 +5,7 @@ import {
   isAdmin,
   recruits,
   ForbiddenError,
+  JOBS_IN_REACH,
   SecondFactorRequiredError,
   trialEnded,
   type Action,
@@ -167,7 +168,9 @@ export function workspaceAction<Input, Result>(
     withSpan(`action ${action}`, async () => {
       const input = options.input.parse(raw);
       const result = await inActiveWorkspace(async (ctx) => {
-        await getWorkspaces().authorize(ctx, action, await options.resource?.(ctx, input));
+        // With no job named this is the role's gate, as it always was for a recruiter: the handler's use cases check
+        // the stored record's job, also for a recruiter in a group (ADR-029 point 11).
+        await getWorkspaces().authorize(ctx, action, (await options.resource?.(ctx, input)) ?? JOBS_IN_REACH);
         return handler(ctx, input);
       });
       if (!result) forbidden();

@@ -135,6 +135,7 @@ export {
   grantsCover,
   isAdmin,
   JOB_SCOPED_ROLES,
+  JOBS_IN_REACH,
   recruits,
   SecondFactorRequiredError,
   WorkspacePausedError,
@@ -282,6 +283,8 @@ export interface WorkspacesContract {
   /** A client or a job is in one group at most (`group_target_taken`). */
   addGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
   removeGroupTarget(ctx: WorkspaceContext, groupId: string, target: GroupTarget): Promise<void>;
+  /** Before a new job is stored: a recruiter in a group keeps a job none of their groups holds (AIV-P2-215). */
+  keepNewJob(ctx: WorkspaceContext, job: { jobId: string; clientId: string | null }): Promise<void>;
   /** A recruiter's per-job choices (AIV-P2-215): the owner and admins. */
   listJobChoices(ctx: WorkspaceContext, userId: string): Promise<{ jobId: string; choice: JobChoice }[]>;
   /** "Not on it", "Can look" or "Works on it" for one recruiter on one job; null lets their groups decide again. */

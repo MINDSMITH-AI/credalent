@@ -186,6 +186,30 @@ export function groupsUseCases<Tx>({ storeFor, newId, authorize }: GroupsPorts<T
         await record(store, ctx, 'group.target_removed', groupId, target);
     },
 
+    /**
+     * Called by the jobs module before it stores a new job (AIV-P2-215): a recruiter in a group who adds a job that no
+     * group of theirs holds through its client keeps it, as "Works on it", audited, and their scope takes it for the
+     * rest of this request. Nothing for anyone else. Choosing a group for a new job is the groups screen's.
+     */
+    async keepNewJob(ctx: WorkspaceContext<Tx>, job: { jobId: string; clientId: string | null }): Promise<void> {
+      if (!ctx.reach || (job.clientId && ctx.reach.clientIds.includes(job.clientId))) return;
+      const store = storeFor(ctx.tx);
+      await store.setJobChoice(ctx.workspaceId, {
+        userId: ctx.userId,
+        jobId: job.jobId,
+        choice: 'work',
+        setBy: ctx.userId,
+      });
+      ctx.reach.jobIds.push(job.jobId);
+      await store.setJobScope(ctx.reach);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'job_access.choice_set',
+        subject: { type: 'member', id: ctx.userId },
+        before: { jobId: job.jobId, choice: null },
+        after: { jobId: job.jobId, choice: 'work' },
+      });
+    },
+
     /** A recruiter's choices, for the person's page. */
     async listJobChoices(ctx: WorkspaceContext<Tx>, userId: string) {
       await authorize(ctx, 'group.view');

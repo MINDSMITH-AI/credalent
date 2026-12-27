@@ -1,4 +1,11 @@
-import { isAdmin, JOB_SCOPED_ROLES, ownerGrantChange, type Action, type JobResource } from '../domain/permissions.ts';
+import {
+  ForbiddenError,
+  isAdmin,
+  JOB_SCOPED_ROLES,
+  ownerGrantChange,
+  type Action,
+  type JobResource,
+} from '../domain/permissions.ts';
 import { WorkspaceError, type Client, type JobGrant, type WorkspaceType } from '../domain/workspace.ts';
 import type { WorkspaceContext } from './context.ts';
 import type { WorkspaceStore } from './workspaces.ts';
@@ -26,6 +33,10 @@ export type ClientsPorts<Tx> = {
   newId(): string;
   authorize(ctx: WorkspaceContext<Tx>, action: Action, resource?: JobResource): Promise<void>;
 };
+
+/** Whether the caller reaches the client: anyone but a recruiter in a group whose groups do not hold it. */
+const reaches = <Tx>(ctx: WorkspaceContext<Tx>, clientId: string) =>
+  !ctx.reach || ctx.reach.clientIds.includes(clientId);
 
 const target = (g: JobGrant) => ({ grantId: g.id, jobId: g.jobId, clientId: g.clientId });
 
@@ -65,14 +76,18 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
       return (await storeFor(ctx.tx).findClient(ctx.workspaceId, job.clientId))?.name ?? null;
     },
 
+    /** A recruiter in a group lists only their groups' clients (ADR-029 point 11). */
     async listClients(ctx: WorkspaceContext<Tx>): Promise<Client[]> {
       await authorize(ctx, 'client.manage');
-      return storeFor(ctx.tx).listClients(ctx.workspaceId);
+      const clients = await storeFor(ctx.tx).listClients(ctx.workspaceId);
+      return clients.filter((c) => reaches(ctx, c.id));
     },
 
     /** Admins and recruiters of an agency. Names are unique in the workspace whatever their case. */
     async addClient(ctx: WorkspaceContext<Tx>, name: string): Promise<Client> {
       await authorize(ctx, 'client.manage');
+      // A new client is in no group, so a recruiter in one could not see what they added: an admin adds it.
+      if (ctx.reach) throw new ForbiddenError();
       const store = storeFor(ctx.tx);
       if ((await store.lockWorkspace(ctx.workspaceId))?.type !== 'agency') throw new WorkspaceError('not_agency');
       const client = await store.insertClient(ctx.workspaceId, { id: newId(), name: clientName(name) });
@@ -85,6 +100,7 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
 
     async renameClient(ctx: WorkspaceContext<Tx>, clientId: string, name: string): Promise<void> {
       await authorize(ctx, 'client.manage');
+      if (!reaches(ctx, clientId)) throw new WorkspaceError('client_not_found');
       const store = storeFor(ctx.tx);
       if (!(await store.renameClient(ctx.workspaceId, clientId, clientName(name))))
         throw new WorkspaceError('client_not_found');
@@ -98,6 +114,7 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize }: ClientsPorts
     // once jobs can be closed with their client (AIV-P1-005).
     async archiveClient(ctx: WorkspaceContext<Tx>, clientId: string): Promise<void> {
       await authorize(ctx, 'client.manage');
+      if (!reaches(ctx, clientId)) throw new WorkspaceError('client_not_found');
       const store = storeFor(ctx.tx);
       if (!(await store.archiveClient(ctx.workspaceId, clientId))) throw new WorkspaceError('client_not_found');
       await store.audit(ctx.workspaceId, ctx.userId, {
