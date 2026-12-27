@@ -700,6 +700,36 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(
       await refusal(as(LAYLA, (ctx) => evidence.linkToCompetency(ctx, tareksDune.itemId, link, 'Synthetic'))),
     ).toBe('403');
+    // Nor to record a certificate on, nor to read a flag against, though Tarek is on her job.
+    // SAFETY: mutation check: the hidden-source check dropped from recordCredential -> this test failed (it was stored)
+    // SAFETY: mutation check: the source ids dropped from resolveDuplicateFlag -> this test failed (it was resolved)
+    const [wasKind] = await admin.execute<{ kind: string }>(
+      sql`select kind from evidence.source where id = ${tareksDune.sourceId}`,
+    );
+    await admin.execute(sql`update evidence.source set kind = 'certification' where id = ${tareksDune.sourceId}`);
+    const certificate = {
+      issuer: 'Example Testing Institute',
+      name: 'Testing Foundation',
+      awardedOn: '2026-05-01',
+      verificationUrl: null,
+      confirmed: false,
+      supportsItemId: null,
+    };
+    const where = { candidateId: tarek, jobId: f1, sourceId: tareksDune.sourceId };
+    expect(await refusal(as(LAYLA, (ctx) => evidence.recordCredential(ctx, where, certificate)))).toBe(
+      'evidence:not_found',
+    );
+    await admin.execute(
+      sql`update evidence.source set kind = ${wasKind?.kind ?? ''} where id = ${tareksDune.sourceId}`,
+    );
+    const flagId = crypto.randomUUID();
+    await admin.execute(sql`insert into evidence.duplicate_flag select (jsonb_populate_record(f, jsonb_build_object(
+        'id', ${flagId}::text, 'resolution', null, 'resolved_by', null, 'resolved_at', null,
+        'candidate_id', ${tarek}::text, 'source_id', ${tareksDune.sourceId}::text,
+        'other_candidate_id', ${sami}::text, 'other_source_id', ${ofSami.sourceId}::text))).*
+      from evidence.duplicate_flag f where f.id = ${seenFlagId}`);
+    expect(await refusal(as(LAYLA, (ctx) => evidence.resolveDuplicateFlag(ctx, flagId, 'same_template')))).toBe('403');
+    await admin.execute(sql`delete from evidence.duplicate_flag where id = ${flagId}`);
     // Nothing changes for a recruiter in no group.
     expect(await read(RANA)).toEqual({
       shared: true,
@@ -831,8 +861,6 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await as(RANA, (ctx) => files.getStatus(ctx, ranas.fileId))).toBe('pending');
   });
 
-  // SAFETY: mutation check: the last `authorize(ctx, action, job)` removed from `onRecord` and from `requestAccess`
-  // (a job in reach is enough) -> this test failed (Layla wrote on the job she only looks at)
   // SAFETY: mutation check: the answers' links left out of jobBoundSources -> this test failed (the link Tarek sent
   // for her job too stayed hidden from her)
   it('a link he sent for both jobs is hers too', async () => {
@@ -841,13 +869,18 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     const requestId = crypto.randomUUID();
     await admin.execute(sql`insert into evidence.request (id, workspace_id, candidate_id, job_id, requested_by, status,
         sent_at, created_at)
-      values (${requestId}, ${gulf}, ${tarek}, ${f1}, ${LAYLA}, 'answered', ${NOW.toISOString()}, ${NOW.toISOString()})`);
+      values (${requestId}, ${gulf}, ${tarek}, ${f1}, ${LAYLA}, 'opened', ${NOW.toISOString()}, ${NOW.toISOString()})`);
     await admin.execute(sql`insert into evidence.request_item (workspace_id, request_id, competency_id, kind, claim)
       values (${gulf}, ${requestId}, ${COMPETENCY}, 'ask', 'Show the retrieval work.')`);
     await admin.execute(sql`insert into evidence.request_answer (workspace_id, request_id, competency_id, link,
         interview, updated_at)
       select ${gulf}, ${requestId}, ${COMPETENCY}, url, false, ${NOW.toISOString()} from evidence.link_read
         where source_id = ${tareksDune.linkSourceId}`);
+    // Saved to finish later: he has not sent it, so it says nothing to anyone yet.
+    // SAFETY: mutation check: the sent condition dropped from the links of jobBoundSources -> this test failed
+    expect(await hers()).not.toContain(tareksDune.linkSourceId);
+    await admin.execute(sql`update evidence.request set status = 'answered', ingested_at = ${NOW.toISOString()}
+      where id = ${requestId}`);
     expect(await hers()).toContain(tareksDune.linkSourceId);
     await admin.execute(sql`delete from evidence.request where id = ${requestId}`);
   });
@@ -875,6 +908,8 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await draft(UNKNOWN, f2)).toBe('403');
   });
 
+  // SAFETY: mutation check: the last `authorize(ctx, action, job)` removed from `onRecord` and from `requestAccess`
+  // (a job in reach is enough) -> this test failed (Layla wrote on the job she only looks at)
   it('"Can look": she reads the job\'s evidence, requests and files, and changes nothing', async () => {
     await look('look');
     try {

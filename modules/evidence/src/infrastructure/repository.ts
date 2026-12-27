@@ -413,6 +413,7 @@ export async function jobBoundSources(
       ),
     );
   // One link is one source whoever it was sent to: an answer to each request that names it is that request's job's too.
+  // SAFETY: only once the candidate sent the answer: one saved and not sent is shown to nobody (`answersOf`).
   // shortcut: a link first sent as an answer and later added to an application by hand stays the request's, as its
   // mapping does (`requeue`), so a recruiter in a group on the other job reads the added one as not inspected yet.
   const links = await tx
@@ -428,6 +429,7 @@ export async function jobBoundSources(
         eq(request.workspaceId, requestAnswer.workspaceId),
         eq(request.id, requestAnswer.requestId),
         eq(request.candidateId, linkRead.candidateId),
+        or(eq(request.status, 'answered'), isNotNull(request.ingestedAt)),
       ),
     )
     .where(
