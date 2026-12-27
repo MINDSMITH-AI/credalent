@@ -306,6 +306,20 @@ describe("Feature: A recruiter in a group sees only that group's candidates (AIV
     expect(stored?.n).toBe(3);
   });
 
+  // Two person reads started together each lift the scope to learn who she reaches: it must be hers again after both.
+  // SAFETY: mutation check: asWholeWorkspace without its depth count (each call lifting and restoring by itself) ->
+  // this test failed (the scope was left lifted for the rest of the transaction)
+  it('reads started together leave her person scope as it was', async () => {
+    const scope = await as(LAYLA, async (ctx) => {
+      await Promise.all([candidates.getPerson(ctx, tarek), candidates.getPerson(ctx, sami)]);
+      const [row] = await ctx.tx.execute<{ scope: string }>(
+        sql`select current_setting('app.person_scope', true) as scope`,
+      );
+      return row?.scope;
+    });
+    expect(scope).toBe('jobs');
+  });
+
   it('a job she only looks at gives her its people to read, and nothing to change', async () => {
     await as(OMAR, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: d1, choice: 'look' }));
     const noor = await apply(OMAR, d1, 'Noor Aziz');
