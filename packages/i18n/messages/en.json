@@ -8326,7 +8326,7 @@
       "addTitle": "Add {person} to the team?",
       "what": "What will they do?",
       "add": "Yes, add them",
-      "addConsequence": "They get access from the next page they open. Any open invitation to them here is taken back; if it was into a group, they join that group.",
+      "addConsequence": "They get access from the next page they open. Any open invitation to them here is taken back. If it was into a group, they join that group.",
       "saving": "Saving…",
       "cancel": "Cancel",
       "close": "Close",

@@ -200,8 +200,10 @@ export function groupsUseCases<Tx>({ storeFor, newId, now, authorize }: GroupsPo
      */
     async deleteGroup(ctx: WorkspaceContext<Tx>, groupId: string): Promise<void> {
       const { store } = await managing(ctx);
-      const group = await found(store, ctx.workspaceId, groupId);
+      await found(store, ctx.workspaceId, groupId);
       const ended = await store.endGroupInvitations(ctx.workspaceId, groupId, now());
+      // Read once the group's row is held: a yes to a request to join may have just put someone in it.
+      const group = await found(store, ctx.workspaceId, groupId);
       await store.deleteGroup(ctx.workspaceId, groupId);
       for (const id of ended)
         await store.audit(ctx.workspaceId, ctx.userId, {

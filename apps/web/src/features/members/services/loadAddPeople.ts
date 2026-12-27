@@ -69,7 +69,8 @@ export async function loadAddPeople(ctx: WorkspaceContext): Promise<AddPeopleDat
         value: group.id,
         label: group.name,
         openJobs: held.filter((j) => j.stage !== 'closed').length,
-        jobs: held.map(jobOption),
+        // A leader gives nobody a job they may only look at: the server refuses it.
+        jobs: held.filter((j) => !ctx.reach?.lookJobIds.includes(j.id)).map(jobOption),
         clients: clients?.filter((c) => group.clientIds.includes(c.id)).map(clientOption) ?? null,
       };
     }),

@@ -87,7 +87,8 @@ export function useGroupsController(data: GroupsData): GroupsView {
     },
     effects:
       preview === 'delete'
-        ? (group?.people ?? []).map((p) => effect(p.value, false))
+        ? // Everyone in it now, whoever joined since the form opened too: deleting it changes what they see.
+          (data.groups.find((g) => g.id === group?.id)?.people ?? []).map((p) => effect(p.value, false))
         : [...joining.map((id) => effect(id, true)), ...leaving.map((id) => effect(id, false))],
     added: panel?.kind === 'new' ? labels(draft.targets) : labels(changes?.addTargets ?? []),
     removed: labels(changes?.removeTargets ?? []),

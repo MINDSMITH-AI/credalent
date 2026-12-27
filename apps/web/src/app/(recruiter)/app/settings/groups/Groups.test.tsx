@@ -128,6 +128,7 @@ describe('Scenario: An admin makes a group', () => {
     expect(actions.makeGroup).toHaveBeenCalledWith({ name: 'Logistics', leaderId: 'karim', targets: ['dune'] });
     expect(screen.getByText('Saved.')).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+    await vi.waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Groups' })));
   });
 
   it('a refusal keeps the preview open and says why; a hiring owner is never offered as the leader', async () => {
@@ -230,6 +231,19 @@ describe('an open form and a group that changes', () => {
     await press('Save group');
     await press('Save group', screen.getByRole('dialog'));
     expect(actions.changeGroup.mock.calls[0]?.[0]).toMatchObject({ name: 'Banking clients', removePeople: [] });
+  });
+
+  it('deleting names everyone in it now, someone added since the form opened too', async () => {
+    const { rerender } = show();
+    await press('Edit Banking');
+    const groups = data().groups.map((g) => ({ ...g, people: [...g.people, KARIM] }));
+    rerender(
+      <IntlProvider {...intl}>
+        <GroupsClient data={data({ groups })} />
+      </IntlProvider>,
+    );
+    await press('Delete group');
+    expect(effects(screen.getByRole('dialog')).join()).toContain('Karim M');
   });
 
   it('a leader whose role no longer leads is chosen anew; closing the form keeps the focus on the groups', async () => {

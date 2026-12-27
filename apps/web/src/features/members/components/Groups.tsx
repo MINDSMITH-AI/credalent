@@ -39,7 +39,7 @@ export function Groups({ view }: { view: GroupsView }) {
   const t = useTranslations('members.groups');
   const { panel, groups } = view;
   return (
-    <div id={GROUPS_ID} tabIndex={-1} className="flex flex-col gap-5 outline-none">
+    <section id={GROUPS_ID} aria-label={t('title')} tabIndex={-1} className="flex flex-col gap-5 outline-none">
       <SuccessBanner>{view.done && t('saved')}</SuccessBanner>
       {/* Keyed, so another group's form never keeps the first one's focus or ticks. */}
       {panel?.kind === 'add' ? (
@@ -85,7 +85,7 @@ export function Groups({ view }: { view: GroupsView }) {
         ))}
       </ul>
       <GroupPreview view={view} />
-    </div>
+    </section>
   );
 }
 
@@ -342,6 +342,13 @@ function GroupPreview({ view }: { view: GroupsView }) {
       consequence={t(kind === 'delete' ? 'deleteConsequence' : 'consequence')}
       onConfirm={view.onConfirm}
       onCancel={noop}
+      onCloseAutoFocus={(event) => {
+        const groups = document.getElementById(GROUPS_ID);
+        // Saved: the form that opened the preview is gone too.
+        if (groups?.querySelector('form')) return;
+        event.preventDefault();
+        groups?.focus();
+      }}
     >
       <div className="flex flex-col gap-3">
         {view.effects.length > 0 && (

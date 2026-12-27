@@ -397,5 +397,8 @@ describe("the page's data", () => {
     const data = await loadAddPeople({ ...ctx, role: 'recruiter' } as never);
     expect(data).toMatchObject({ leads: true, onTeam: [] });
     expect(workspaces.authorize).not.toHaveBeenCalled();
+    // A job they may only look at is not offered for an interviewer: the server would refuse it.
+    const looks = await loadAddPeople({ ...ctx, role: 'recruiter', reach: { lookJobIds: [QA_JOB] } } as never);
+    expect(looks.groups[0]?.jobs).toEqual([]);
   });
 });
