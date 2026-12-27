@@ -63,8 +63,8 @@ export const subscription = billing
       // The payment page that is open (AIV-P4-004): our id, which Stripe carries back, and Stripe's session id.
       checkoutId: uuid('checkout_id'),
       checkoutSessionId: text('checkout_session_id'),
-      // Their row in `plus_member`, made with the payment page and dropped once Plus ends or the account goes, so an ended
-      // member leads to nobody (ADR-031 point 9).
+      // Their row in `plus_member`, made with the payment page and dropped when Stripe ends the subscription, at the latest
+      // when the account goes, so that row then leads to nobody (ADR-031 point 9).
       plusMemberId: uuid('plus_member_id'),
       // From the injected clock (AGENTS.md 3.9).
       createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
