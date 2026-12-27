@@ -2070,6 +2070,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "failed": "That did not go through.",
+      "askAdmin": "Ask an admin to do this.",
       "checkFailed": "We could not check who can be archived. Try again.",
       "done": {
         "archive": "{count, plural, =0 {Nobody was archived.} one {# person archived.} other {# people archived.}}",
@@ -8650,6 +8651,7 @@
       "cancel": "Cancel",
       "close": "Close",
       "failed": "That did not go through.",
+      "askAdmin": "Ask an admin to do this.",
       "done": {
         "merged": "Merged. Both records are now one candidate.",
         "undone": "Merge undone. Both people are separate again."

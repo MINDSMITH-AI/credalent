@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Tx } from '@credalent/db';
 import { assertJobOpen } from '@credalent/jobs';
-import type { Action, WorkspaceContext } from '@credalent/workspaces';
+import type { Action, JobResource, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import { IntakeError, type Application } from '../domain/application.ts';
 import { invitationExpiry, type InvitationAnswer } from '../domain/invitation.ts';
-import type { IntakeStore } from './applications.ts';
+import { addingTo, type IntakeStore } from './applications.ts';
 
 // Inviting someone who applied themselves to another job (AIV-P2-023): a member sends or copies a signed link; the
 // person joins the job only by accepting it, with no account. The token is `<workspace id>_<32 random bytes>`: the
@@ -70,8 +70,11 @@ async function leftJob(p: Eligibility, { tx, workspaceId }: Scope, personId: str
 
 export type InvitationPorts = Eligibility & {
   invitationsFor(tx: Tx): InvitationStore;
-  authorize(ctx: WorkspaceContext, action: Action): Promise<void>;
+  authorize(ctx: WorkspaceContext, action: Action, resource?: JobResource): Promise<void>;
+  jobResource(ctx: WorkspaceContext, jobId: string): Promise<JobResource | null>;
   job(ctx: WorkspaceContext, jobId: string): Promise<{ id: string; title: string; stage: string } | null>;
+  /** The candidates contract's `getPerson`: null for someone a recruiter in a group does not reach. */
+  reachedPerson(ctx: WorkspaceContext, personId: string): Promise<unknown>;
   audit(
     ctx: WorkspaceContext,
     action: 'application.invite_sent' | 'application.invite_link_created',
@@ -82,13 +85,18 @@ export type InvitationPorts = Eligibility & {
 };
 
 export function invitationUseCases(p: InvitationPorts) {
+  const adding = addingTo(p);
   async function check(ctx: WorkspaceContext, raw: InvitationTarget) {
     const { personId, jobId, invitationId } = targetSchema.parse(raw);
-    // SAFETY: no job is named to the policy, so hiring owners and interviewers are refused (AGENTS.md 1.3).
-    await p.authorize(ctx, 'candidate.create');
+    // SAFETY: the role with no job named, so hiring owners and interviewers are refused (AGENTS.md 1.3); a recruiter
+    // in a group must work on the job (ADR-029 point 11).
+    await adding(ctx, jobId);
     const job = await p.job(ctx, jobId);
     if (!job) throw new IntakeError('job_not_found');
     assertJobOpen(job);
+    // SAFETY: a recruiter in a group invites only someone they reach; anyone else reads as not invitable.
+    // SAFETY: mutation check: removed this check, with the job-scope policies opened -> group-people.test.ts "invitation" failed
+    if (ctx.reach && !(await p.reachedPerson(ctx, personId))) throw new IntakeError('not_invitable');
     const invitee = await eligible(p, ctx, personId);
     if (!invitee) throw new IntakeError('not_invitable');
     const left = await leftJob(p, ctx, personId, job.id);

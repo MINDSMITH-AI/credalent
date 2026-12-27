@@ -1,3 +1,4 @@
+import type { ArchiveBlock } from '@credalent/candidates';
 import { useState } from 'react';
 import { splitBlocked, type ArchiveMode, type ArchiveTarget, type ArchiveView } from '../domain/archive.ts';
 import * as actions from '../services/archivePeople.ts';
@@ -16,6 +17,7 @@ export function useArchiveController(
   const [reason, setReason] = useState('');
   const [reasonMissing, setReasonMissing] = useState(false);
   const [checkFailed, setCheckFailed] = useState(false);
+  const [askAdmin, setAskAdmin] = useState(false);
   const [done, setDone] = useState<ArchiveView['done']>(null);
 
   return {
@@ -28,14 +30,18 @@ export function useArchiveController(
     },
     reasonMissing,
     checkFailed,
+    askAdmin,
     done,
     async onPreview(mode: ArchiveMode, people: readonly ArchiveTarget[]) {
       setDone(null);
       setCheckFailed(false);
-      let blocks: Awaited<ReturnType<typeof services.previewArchive>> = [];
+      setAskAdmin(false);
+      let blocks: { personId: string; block: ArchiveBlock }[] = [];
       if (mode === 'archive') {
         try {
-          blocks = await services.previewArchive({ personIds: people.map((p) => p.id) });
+          const checked = await services.previewArchive({ personIds: people.map((p) => p.id) });
+          if ('askAdmin' in checked) return setAskAdmin(true);
+          blocks = checked;
         } catch {
           setCheckFailed(true);
           return;
@@ -54,15 +60,18 @@ export function useArchiveController(
       }
       const input = { personIds: preview.people.map((p) => p.id), reason };
       // A rejection shows the card's "Nothing was changed" message and keeps the preview open.
-      if (preview.mode === 'archive') {
-        const result = await services.archivePeople(input);
-        const { blocked } = splitBlocked(preview.people, result.blocked);
-        setDone({ mode: 'archive', done: result.archived.length, blocked });
-      } else {
-        const result = await services.restorePeople(input);
-        setDone({ mode: 'restore', done: result.restored.length, blocked: [] });
-      }
+      const result = await (preview.mode === 'archive' ? services.archivePeople : services.restorePeople)(input);
+      if ('askAdmin' in result) setAskAdmin(true);
+      else if ('archived' in result)
+        setDone({
+          mode: 'archive',
+          done: result.archived.length,
+          blocked: splitBlocked(preview.people, result.blocked).blocked,
+        });
+      else setDone({ mode: 'restore', done: result.restored.length, blocked: [] });
       setPreview(null);
+      // Nothing changed, so there is nothing to read again.
+      if ('askAdmin' in result) return undefined;
       onDone();
       return undefined;
     },

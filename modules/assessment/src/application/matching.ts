@@ -1,5 +1,5 @@
 // The composed read behind "Add from your candidates" (AIV-P2-155). No model: this file has no AI port.
-import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, JOBS_IN_REACH, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import type { EvidenceContract } from '@credalent/evidence';
 import type { JobsContract } from '@credalent/jobs';
 import { eligibility, type Eligibility, type MatchingApplication, type MatchingPerson } from '../domain/matching.ts';
@@ -27,7 +27,9 @@ export function matchingUseCases(ports: MatchingPorts) {
     async listEligible(ctx: WorkspaceContext, jobId: string): Promise<Eligibility> {
       // SAFETY: no job named on purpose: a job-scoped role is refused before any name is read (AGENTS.md 1.3).
       // SAFETY: mutation check: removed this authorize -> matching.test.ts "reads nothing for a refused role" failed
-      await ports.authorize(ctx, 'candidate.view');
+      // A recruiter in a group reads the people they reach, each on the jobs they see only (ADR-029 point 11): every
+      // read below is narrowed to those, so another group's job, its stage and its hire are never part of the answer.
+      await ports.authorize(ctx, 'candidate.view', JOBS_IN_REACH);
       const [job] = (await ports.jobs.jobsFor(ctx, 'job.view', [jobId])).values();
       if (!job) throw new ForbiddenError();
       const people = await ports.candidates.listConsiderable(ctx);

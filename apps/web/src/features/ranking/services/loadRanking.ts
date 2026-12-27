@@ -1,6 +1,6 @@
 import 'server-only';
 import { evidenceQuotaReached } from '@/server/features';
-import { UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
+import { CandidateError, UNNAMED_APPLICANT, type PersonMergeSummary } from '@credalent/candidates';
 import { currentInterviewsOf } from '@/features/application-state';
 import { IntakeError, type Source, type Stage } from '@credalent/intake';
 import { log } from '@credalent/observability';
@@ -30,9 +30,9 @@ import { bulkActionsFor } from '../domain/selection.ts';
  */
 async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: string[]) {
   const found = new Map<string, RowDuplicates>();
-  // Duplicates compare against every person in the workspace: not for a recruiter in a group until candidate records
-  // apply their reach (AIV-P2-219).
-  if (!recruits(ctx.role) || ctx.reach) return found;
+  // A recruiter in a group is shown duplicates among the people they reach only (ADR-029 point 11, AIV-P2-219): the
+  // candidates module compares no one else.
+  if (!recruits(ctx.role)) return found;
   const candidates = getCandidates();
   let titles: Map<string, string> | undefined;
   /** One side of the preview; `survivor` is the other side's applications, for the jobs both applied to. */
@@ -42,8 +42,9 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   ): Promise<MergeSide> => {
     titles ??= new Map((await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]));
     const files = applications.flatMap((a) => a.files);
-    // With no storage account there is no file to name; the preview then lists the file without its name.
-    const store = files.length ? getFiles()?.files : undefined;
+    // With no storage account there is no file to name; the preview then lists the file without its name. Nor for a
+    // recruiter in a group: file names are read with no job named (as `cvsOf` below).
+    const store = files.length && !ctx.reach ? getFiles()?.files : undefined;
     const names = store
       ? await store.fileNames(ctx, [...new Set(files.map((f) => f.fileId))])
       : new Map<string, string>();
@@ -67,11 +68,19 @@ async function duplicatesOf(ctx: WorkspaceContext, jobId: string, personIds: str
   for (const report of await candidates.detectDuplicates(ctx, personIds)) {
     const undoable = isAdmin(ctx.role) ? report.merged.findLast((m) => m.undoable) : undefined;
     if (report.possible.length === 0 && report.merged.length === 0) continue;
-    const possible = [];
+    const possible: RowDuplicates['possible'] = [];
     // shortcut: one preview (a few reads) per possible duplicate of each row; read them together if a ranking with
     // many same-named people is slow on Azure dev.
     for (const { personId, displayName, reasons } of report.possible) {
-      const preview = await candidates.previewMerge(ctx, personId, report.personId);
+      const preview = await candidates.previewMerge(ctx, personId, report.personId).catch((error: unknown) => {
+        // One of the two is also on a job a recruiter in a group does not see: an admin's to merge, no job named.
+        if (error instanceof CandidateError && error.code === 'ask_admin') return null;
+        throw error;
+      });
+      if (!preview) {
+        possible.push({ personId, name: displayName, reasons, askAdmin: true as const });
+        continue;
+      }
       const survivor = await side(preview.survivor);
       possible.push({
         personId,

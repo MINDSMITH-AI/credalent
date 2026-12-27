@@ -91,7 +91,7 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings' | 'jobsInReach'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
+  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'getPerson'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -235,7 +235,9 @@ export function createIntake(
       return invitee(scope, personId);
     },
     authorize,
+    jobResource,
     job: async (ctx, jobId) => await jobs.getJob(ctx, jobId),
+    reachedPerson: (ctx, personId) => candidates.getPerson(ctx, personId),
     audit: (ctx, action, invitation) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },

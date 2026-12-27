@@ -74,7 +74,10 @@ async function duplicatesOf(
   const others = [...new Set(described.map((s) => s.candidateId))].filter((id) => !names.has(id));
   const people = await Promise.all(others.map((id) => getCandidates().getPerson(ctx, id)));
   others.forEach((id, i) => names.set(id, people[i]?.displayName ?? null));
-  return duplicateNotes(candidateId, jobId, flags, described, names, new Set(applied.keys()));
+  // SAFETY: a recruiter in a group is told of no applicant they do not reach, nor of that applicant's source
+  // (ADR-029 point 11): the candidates module reads such a person as nobody, and the flag is left out.
+  const shown = ctx.reach ? described.filter((s) => applied.has(s.candidateId) || names.get(s.candidateId)) : described;
+  return duplicateNotes(candidateId, jobId, flags, shown, names, new Set(applied.keys()));
 }
 
 /** The same work: a GitHub repository by owner and name, whatever the spelling; any other link as stored. */

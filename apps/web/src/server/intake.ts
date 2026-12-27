@@ -53,9 +53,9 @@ export const getIntake = (): IntakeContract =>
       fileState: readFileStateAsSystem,
       storeFile: (ctx, file) => storage().storeUpload(ctx, { ...file, purpose: 'cv' }),
       // As the actor who stored it: the files module deletes only the uploader's own unattached files.
-      discardFile: async (ctx, fileId) => {
+      discardFile: async (ctx, fileId, jobId) => {
         await storage().discardUploads({ ...ctx, userId: CHANNEL_ACTOR }, [fileId], async (ids) =>
-          getIntake().attachedFiles(ctx, ids),
+          getIntake().attachedFiles(ctx, ids, jobId),
         );
       },
     },

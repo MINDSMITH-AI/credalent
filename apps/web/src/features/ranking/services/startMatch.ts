@@ -4,6 +4,7 @@ import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { jobAddedTo } from '@/server/reachJob';
 import { getMatchRuns } from '@/server/matching';
 import { workspaceAction } from '@/server/workspace';
 
@@ -13,7 +14,7 @@ const startSchema = z.strictObject({ jobId: z.uuid() });
 const start = workspaceAction(
   'candidate.create',
   async (ctx, input: z.infer<typeof startSchema>) => getMatchRuns().startMatchRun(ctx, input.jobId),
-  { input: startSchema },
+  { input: startSchema, resource: jobAddedTo },
 );
 
 export async function startMatch(jobId: string): Promise<{ ok: boolean }> {

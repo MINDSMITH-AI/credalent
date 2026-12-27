@@ -449,6 +449,20 @@ export type NewApplication = {
   arrivals: { source: Source; receivedAt: Date; cvHash: string | null }[];
 };
 
+/**
+ * `candidate.create` on the job an arrival is for: the role first, then the job, which a recruiter in a group must
+ * work on (ADR-029 point 11). `job_not_found` for a job the caller cannot see.
+ */
+export const addingTo =
+  ({ authorize, jobResource }: Pick<Ports, 'authorize' | 'jobResource'>) =>
+  async (ctx: WorkspaceContext, jobId: string): Promise<JobResource> => {
+    if (!ctx.reach) await authorize(ctx, 'candidate.create');
+    const job = await jobResource(ctx, jobId);
+    if (!job) throw new IntakeError('job_not_found');
+    if (ctx.reach) await authorize(ctx, 'candidate.create', job);
+    return job;
+  };
+
 /** Whether choosing for interview would act on the application: still on the job, and not chosen or decided already. */
 const choosable = (a: Application) => a.stage !== 'removed' && a.stage !== 'withdrawn' && !chosenOrDecided(a.stage);
 
@@ -609,17 +623,7 @@ export function applicationUseCases({
     );
   }
 
-  /**
-   * `candidate.create` on the job an arrival is for: the role first, then the job, which a recruiter in a group must
-   * work on (ADR-029 point 11). `job_not_found` for a job the caller cannot see.
-   */
-  async function adding(ctx: WorkspaceContext, jobId: string): Promise<JobResource> {
-    if (!ctx.reach) await authorize(ctx, 'candidate.create');
-    const job = await jobResource(ctx, jobId);
-    if (!job) throw new IntakeError('job_not_found');
-    if (ctx.reach) await authorize(ctx, 'candidate.create', job);
-    return job;
-  }
+  const adding = addingTo({ authorize, jobResource });
 
   /** The repository's own filter for a recruiter in a group, next to row-level security; undefined for anyone else. */
   const reachJobIds = async (ctx: WorkspaceContext) =>
@@ -962,8 +966,11 @@ export function applicationUseCases({
       return { batchId: batch.id, applications };
     },
 
-    async attachedFiles(ctx: WorkspaceContext, fileIds: string[]): Promise<Set<string>> {
-      await authorize(ctx, 'candidate.create');
+    async attachedFiles(ctx: WorkspaceContext, fileIds: string[], jobId?: string): Promise<Set<string>> {
+      // A recruiter in a group names the job the files were uploaded for (ADR-029 point 11); sources carry no person
+      // scope, so a file on another group's application still counts as attached.
+      if (ctx.reach && jobId) await adding(ctx, jobId);
+      else await authorize(ctx, 'candidate.create');
       return new Set(await storeFor(ctx.tx).filesOnSources(ctx.workspaceId, fileIds));
     },
 
