@@ -11,6 +11,7 @@ import {
   deletePersonNotes,
   insertPlatformEntry,
   selectPlatformEntries,
+  selectPlatformNews,
 } from './infrastructure/repository.ts';
 
 /** `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. */
@@ -21,6 +22,7 @@ export function createAudit(db: Db, now: () => Date = () => new Date()): AuditCo
     insertPlatform: (entry, tx) =>
       tx ? insertPlatformEntry(tx, entry) : db.transaction((t) => insertPlatformEntry(t, entry)),
     // Repository functions take a Tx, never the pool (scoped-tx-only).
+    readPlatformNews: (actions, since) => db.transaction((t) => selectPlatformNews(t, actions, since)),
     readPlatform: (filter) => db.transaction((t) => selectPlatformEntries(t, filter)),
     newId: () => uuidv7(),
     now,

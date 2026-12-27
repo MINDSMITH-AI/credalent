@@ -2,6 +2,7 @@ import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, getTableColumns, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import type { ApprovalStore } from '../application/approvals.ts';
+import type { BellStore } from '../application/bell.ts';
 import type { BusinessStore } from '../application/business.ts';
 import type { OperatorAction } from '../domain/permissions.ts';
 import type { OperatorStore } from '../application/operators.ts';
@@ -11,6 +12,7 @@ import {
   businessMonth,
   companySource,
   operator,
+  operatorBell,
   operatorInvitation,
   platformSetting,
   visitDay,
@@ -123,6 +125,35 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
 // Never the link's hash: nothing outside this file reads it.
 const { tokenHash: _hash, ...invitationColumns } = getTableColumns(operatorInvitation);
 const pendingInvitation = and(isNull(operatorInvitation.acceptedAt), isNull(operatorInvitation.revokedAt));
+
+/** Each operator's own bell over one transaction; the platform audit write joins that transaction. */
+export function bellStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): BellStore {
+  const { userId: owner, ...columns } = getTableColumns(operatorBell);
+  const get: BellStore['get'] = async (userId) => {
+    const [row] = await tx.select(columns).from(operatorBell).where(eq(owner, userId));
+    return row ?? null;
+  };
+  return {
+    get,
+    all: () => tx.select().from(operatorBell),
+    async save(userId, fields) {
+      await tx
+        .insert(operatorBell)
+        .values({ userId, ...fields })
+        .onConflictDoUpdate({ target: owner, set: fields });
+    },
+    async forChange(userId) {
+      // The team row is the lock: two presses of the switch run one after the other.
+      const [row] = await tx
+        .select({ id: operator.id })
+        .from(operator)
+        .where(eq(operator.userId, userId))
+        .for('update');
+      return row ? { operatorId: row.id, email: (await get(userId))?.email ?? true } : null;
+    },
+    recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+  };
+}
 
 /** The business records over one transaction; the platform audit write joins that transaction. */
 export function businessStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): BusinessStore {

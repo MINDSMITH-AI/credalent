@@ -7,7 +7,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
 import { handleIn } from '@credalent/db/consumer';
-import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
+import { createDb, withWorkspace, type Db, type Envelope, type Tx } from '@credalent/db';
 import { applicationStages, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type TimePicks } from '@credalent/interviews';
 import { createInterviews, createTimePicks, createTimesNotDeliveredHandler } from '@credalent/interviews/composition';
@@ -24,6 +24,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { holdInterviewer, whileHeld } from './lockWait.ts';
 
 // AIV-P1-312 against real PostgreSQL, connected as the non-owner aivera_app role: a recruiter offers times, and the
 // candidate books one by a signed link. Synthetic cast only (docs/00-product/personas.md).
@@ -967,5 +968,73 @@ describe('Scenario: Remind me about a scorecard', () => {
     expect(await cancel('scorecard-reminder')).toBe(true);
     // The worker sends queued rows only (modules/notifications sendQueued).
     expect(await reminders(daniel)).toEqual([{ status: 'cancelled', held: true }]);
+  });
+});
+
+const setLina = (tx: Tx, status: string) =>
+  tx.execute(sql`update workspaces.member set status = ${status} where workspace_id = ${w1} and user_id = ${LINA}`);
+
+// AIV-P2-213: a removal holds the person's bookings (`lockInterviewers`) until it commits. Whoever books them meanwhile
+// waits, then reads that they are gone, so nothing is booked in the name of someone who left.
+describe('Scenario: Booked while they are being removed', () => {
+  let other: Db;
+  beforeAll(() => {
+    other = createDb(urlFor('aivera_app'), { max: 1 });
+  });
+  afterAll(() => other.$client.end());
+  /** Sends `late` while Lina is held and being removed; what it threw. She is back on the team afterwards. */
+  const whileRemoved = async (late: () => Promise<unknown>) => {
+    try {
+      return await whileHeld(
+        { admin, db: other, workspaceId: w1 },
+        (tx) => holdInterviewer(tx, w1, LINA),
+        late,
+        (tx) => setLina(tx, 'removed'),
+      );
+    } finally {
+      await withWorkspace(other, w1, (tx) => setLina(tx, 'active'));
+    }
+  };
+  const gone = { code: 'interviewer_not_on_job' };
+
+  // SAFETY: mutation check: removed lockInterviewers from createInterview -> this test failed (it did not wait: the
+  // interview was planned with her)
+  it('createInterview', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    const [row] = await admin.execute<{ id: string }>(
+      sql`select application_id as id from interviews.interview where id = ${huda}`,
+    );
+    const late = await whileRemoved(() =>
+      as(AYESHA, w1, (ctx) =>
+        interviews.createInterview(ctx, {
+          applicationId: row?.id ?? '',
+          round: 1,
+          interviewerUserId: LINA,
+          competencyIds: [competencyId],
+        }),
+      ),
+    );
+    expect(late).toMatchObject(gone);
+  });
+
+  // SAFETY: mutation check: removed lockInterviewers from offerTimes -> this test failed (her times were offered)
+  it('offerTimes', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    expect(await whileRemoved(() => offer(huda))).toMatchObject(gone);
+    expect([...(await admin.execute(sql`select 1 from interviews.time_offers`))]).toEqual([]);
+  });
+
+  // SAFETY: mutation check: removed lockInterviewers from addToRound -> this test failed (she was put on the round)
+  it('addInterviewer', async () => {
+    const huda = await newInterview('Huda Al Mansoori');
+    await as(AYESHA, w1, (ctx) =>
+      interviews.scheduleInterview(ctx, { interviewId: huda, scheduledAt: TUE, interviewerUserId: FAISAL }),
+    );
+    const late = await whileRemoved(() =>
+      as(AYESHA, w1, (ctx) =>
+        interviews.addInterviewer(ctx, huda, { interviewerUserId: LINA, reason: 'Second opinion' }),
+      ),
+    );
+    expect(late).toMatchObject(gone);
   });
 });

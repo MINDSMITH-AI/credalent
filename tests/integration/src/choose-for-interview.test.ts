@@ -17,6 +17,7 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { holdInterviewer, whileHeld } from './lockWait.ts';
 
 // AIV-P1-114 acceptance scenarios against real PostgreSQL, as the non-owner aivera_app role (ADR-004, ADR-005): intake's
 // choose-for-interview with the real interviews, workspaces and audit modules. The assessment's gaps are a fixed port
@@ -65,7 +66,7 @@ const idOf = (name: string) => {
   return id;
 };
 
-const intakeWith = (ports: InterviewPorts) =>
+const intakeWith = (ports: Pick<InterviewPorts, 'createInterview'>) =>
   createIntake(
     workspaces,
     createCandidates(workspaces, () => NOW),
@@ -73,7 +74,7 @@ const intakeWith = (ports: InterviewPorts) =>
     displayNamesInWorkspace,
     createAudit(app, () => NOW),
     () => NOW,
-    ports,
+    { holdForBooking: interviews.holdForBooking, ...ports },
   );
 
 const choose = (userId: string, workspaceId: string, jobId: string, names: string[], via = intake) =>
@@ -802,5 +803,66 @@ describe('Remove from job and Restore (AIV-P1-465)', () => {
       tx.execute(sql`update intake.application set stage = 'assessing' where id = ${idOf('Huda in W2')} returning id`),
     );
     expect(updated).toHaveLength(0);
+  });
+});
+
+// AIV-P2-213: a choice with a time books the member first and then its interviewer (the assistant's choose_for_interview).
+// Two members choosing each other, or a removal at the same moment, must not wait on each other.
+describe('Scenario: A choice with a time holds everyone it books in one order', () => {
+  let other: Db;
+  beforeAll(() => {
+    other = createDb(urlFor('aivera_app'), { max: 1 });
+  });
+  afterAll(() => other.$client.end());
+
+  // SAFETY: mutation check: removed `...interviewerUserIds` from chooseForInterview's holdForBooking -> this test failed
+  // (Zaid was held while the choice waited for Lina, whose holder could then wait for him: a deadlock)
+  it('while Lina is held, Zaid’s choice waits holding nobody; then it books her', async () => {
+    const { applicationId } = await as(AYESHA, w1, (ctx) =>
+      intake.receiveApplication(ctx, {
+        jobId: seniorAi,
+        person: {
+          displayName: 'Layla Hassan',
+          identifiers: [{ type: 'email', value: 'layla.hassan@example.com' }],
+          synthetic: true,
+        },
+        source: 'careers_page',
+      }),
+    );
+    let zaidFree: boolean | undefined;
+    const late = await whileHeld(
+      { admin, db: other, workspaceId: w1 },
+      (tx) => holdInterviewer(tx, w1, LINA),
+      () =>
+        as(ZAID, w1, (ctx) =>
+          intake.chooseForInterview(
+            ctx,
+            { jobId: seniorAi, applicationIds: [applicationId], reason: REASON },
+            {
+              interviewerUserIds: [LINA],
+              alongside: async ([chosen]) => {
+                await interviews.scheduleInterview(ctx, {
+                  interviewId: chosen?.interviewId ?? '',
+                  scheduledAt: new Date(NOW.getTime() + 86_400_000),
+                  interviewerUserId: LINA,
+                });
+              },
+            },
+          ),
+        ),
+      async (tx) => {
+        const key = `interviews.interviewer:${w1}:${ZAID}`;
+        const [row] = await tx.execute<{ free: boolean }>(
+          sql`select pg_try_advisory_xact_lock(hashtextextended(${key}, 0)) as free`,
+        );
+        zaidFree = row?.free;
+      },
+    );
+    expect(zaidFree).toBe(true);
+    expect(late).toMatchObject({ chosen: [{ applicationId }] });
+    const booked = await admin.execute(
+      sql`select interviewer_user_id as by, status from interviews.interview where application_id = ${applicationId}`,
+    );
+    expect([...booked]).toEqual([{ by: LINA, status: 'scheduled' }]);
   });
 });

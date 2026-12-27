@@ -1,9 +1,11 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { InterviewError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadScorecard, seesInterview } from './loadScorecard.ts';
 import { saveScorecardDraft } from './saveDraft.ts';
+import { submitScorecard } from './submitScorecard.ts';
 
 // AIV-P2-004: the scorecard page's read and its save, with the workspace context and every module faked. Synthetic
 // cast and ids only.
@@ -14,6 +16,7 @@ const fake = vi.hoisted(() => ({
   scorecard: vi.fn(),
   interview: vi.fn(),
   save: vi.fn(),
+  submit: vi.fn(),
   rows: vi.fn(),
   latest: vi.fn(),
   questions: vi.fn(),
@@ -44,6 +47,7 @@ vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
     getScorecard: fake.scorecard,
     saveScorecardDraft: fake.save,
+    submitScorecard: fake.submit,
     getInterview: fake.interview,
     getGuide: fake.guide,
     getConsent: fake.consent,
@@ -367,12 +371,26 @@ describe('saveScorecardDraft', () => {
 
   it('saves the checked draft in the member’s workspace', async () => {
     inWorkspace();
-    expect(await saveScorecardDraft({ interviewId: ID, draft })).toBe(true);
-    expect(fake.save).toHaveBeenCalledWith(ctx, ID, draft);
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe(true);
+    expect(fake.save).toHaveBeenCalledWith(ctx, ID, draft, ID);
+  });
+
+  it('an interview handed over since the page was opened answers "newInterviewer" to a save and a submit', async () => {
+    inWorkspace();
+    fake.save.mockRejectedValue(new InterviewError('interviewer_changed'));
+    fake.submit.mockRejectedValue(new InterviewError('interviewer_changed'));
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('newInterviewer');
+    expect(await submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).toBe('newInterviewer');
   });
 
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {
-    for (const input of [{ interviewId: ID, draft: { ...draft, overallScore: 4 } }, { interviewId: 'x', draft }, null])
+    for (const input of [
+      { interviewId: ID, draft: { ...draft, overallScore: 4 }, interviewerUserId: ID },
+      { interviewId: 'x', draft, interviewerUserId: ID },
+      // Whose scorecard the page showed is never left out (AIV-P2-213).
+      { interviewId: ID, draft },
+      null,
+    ])
       await expect(saveScorecardDraft(input)).rejects.toThrow('NOT_FOUND');
     expect(fake.workspace).not.toHaveBeenCalled();
   });
@@ -388,11 +406,11 @@ describe('saveScorecardDraft', () => {
       }
     });
     fake.save.mockRejectedValue(new ForbiddenError());
-    await expect(saveScorecardDraft({ interviewId: ID, draft })).rejects.toThrow('FORBIDDEN');
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
     fake.save.mockRejectedValue(new Error('connection lost'));
-    expect(await saveScorecardDraft({ interviewId: ID, draft })).toBe(false);
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe(false);
     fake.workspace.mockResolvedValue(null);
-    await expect(saveScorecardDraft({ interviewId: ID, draft })).rejects.toThrow('FORBIDDEN');
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
   });
 });
 

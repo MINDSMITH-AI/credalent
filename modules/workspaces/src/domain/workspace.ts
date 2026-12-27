@@ -90,6 +90,9 @@ export type WorkspaceSummary = {
 /** A workspace's status and created date, the console home's counts (AIV-P2-051): an opaque id, never a name. */
 export type WorkspaceStatusFact = Pick<WorkspaceSummary, 'id' | 'status' | 'createdAt' | 'trialEnded'>;
 
+/** What the operator bell reads of a workspace (AIV-P2-230): platform facts, never a member. */
+export type WorkspaceBellFact = Pick<WorkspaceSummary, 'id' | 'name' | 'status' | 'createdAt' | 'trialEndsOn'>;
+
 /** What the console lists a workspace as: an active one whose trial ended counts as that, not as Active. */
 export const LISTED_STATUSES = [...WORKSPACE_STATUSES, 'trial_ended'] as const;
 export type ListedStatus = (typeof LISTED_STATUSES)[number];
@@ -189,6 +192,10 @@ const MESSAGES = {
   group_clients_only: 'In an agency a group holds clients; a job follows its client.',
   has_group_jobs: 'Take every job out of its group before making this workspace an agency.',
   group_target_taken: 'This client or job is already in a group.',
+  join_public_domain: 'This needs a company email address, not one from a public email provider.',
+  join_not_offered: 'You cannot ask to join this workspace.',
+  join_already_asked: 'Your request is already waiting for an answer.',
+  join_request_invalid: 'This request is no longer waiting for an answer.',
   choice_role: 'Only a recruiter is given a choice for one job.',
 } as const;
 

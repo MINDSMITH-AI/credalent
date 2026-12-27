@@ -21,7 +21,7 @@ param workerImage string
 param outbound bool = false
 @description('The web app\'s public address, for that email\'s one button. Empty: no such email.')
 param appOrigin string = ''
-@description('Credalent Key Vault URI (ends with a slash): notifications-encryption-key must exist before an apply.')
+@description('Credalent Key Vault URI (ends with a slash): notifications-encryption-key and platform-operator-emails must exist before an apply.')
 param keyVaultUri string
 param acsEndpoint string
 param emailSender string
@@ -106,6 +106,12 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
           keyVaultUrl: '${keyVaultUri}secrets/notifications-encryption-key'
           identity: appIdentityId
         }
+        // The first Owners' emails (AIV-P2-231), the web app's own secret.
+        {
+          name: 'platform-operator-emails'
+          keyVaultUrl: '${keyVaultUri}secrets/platform-operator-emails'
+          identity: appIdentityId
+        }
       ], githubSecrets, teamsSecrets)
     }
     template: {
@@ -146,6 +152,8 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
+            // Who is on the operator team besides the database (AIV-P2-231): the web app's own secret.
+            { name: 'PLATFORM_OPERATOR_EMAILS', secretRef: 'platform-operator-emails' }
           ], originEnv, githubEnv, teamsEnv, aiServiceEnv)
           resources: { cpu: json('0.25'), memory: '0.5Gi' }
           probes: [

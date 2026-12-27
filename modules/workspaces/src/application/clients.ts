@@ -211,6 +211,12 @@ export function clientsUseCases<Tx>({ storeFor, newId, authorize, visibleJobs }:
         });
     },
 
+    /** Whoever sets a job's owner: holds the members until commit, before the job's own row (`changeHiringOwner`). */
+    async holdMembers(ctx: WorkspaceContext<Tx>): Promise<void> {
+      await authorize(ctx, 'job.assign_owner');
+      await storeFor(ctx.tx).lockMembers(ctx.workspaceId);
+    },
+
     /** Admins only. Takes effect on the member's next request, which reloads their grants. */
     async revokeJobAccess(ctx: WorkspaceContext<Tx>, grantId: string): Promise<void> {
       await authorize(ctx, 'job_access.manage');

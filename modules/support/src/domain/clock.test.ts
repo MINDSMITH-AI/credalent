@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { addSupportMinutes, gulfDayStart, gulfMonthStart, supportMinutesBetween, supportMinutesLeft } from './clock.ts';
+import {
+  addSupportMinutes,
+  gulfDayStart,
+  gulfMonthStart,
+  nearDueAt,
+  supportMinutesBetween,
+  supportMinutesLeft,
+} from './clock.ts';
 import { dueAt, type Stuck } from './request.ts';
 
 // 24 Nov 2026 is a Tuesday. Times are Gulf time.
@@ -23,6 +30,13 @@ describe('Scenario Outline: The clock runs in support hours', () => {
     expect(supportMinutesBetween(gulf(28, '09:00'), gulf(29, '18:00'))).toBe(0);
     expect(supportMinutesBetween(gulf(24, '12:00'), gulf(24, '11:00'))).toBe(0);
     expect(addSupportMinutes(gulf(27, '18:00'), 1)).toEqual(gulf(30, '09:01'));
+  });
+
+  it('says when a request comes near its due time: an hour before, and never while support is closed', () => {
+    expect(nearDueAt(gulf(24, '10:00'), gulf(24, '14:00'))).toEqual(gulf(24, '13:00'));
+    expect(nearDueAt(gulf(24, '10:00'), gulf(24, '11:00'))).toEqual(gulf(24, '10:00'));
+    // Asked on Friday evening, due Monday 10:00.
+    expect(nearDueAt(gulf(27, '22:00'), gulf(30, '10:00'))).toEqual(gulf(30, '09:00'));
   });
 
   it('gives the time left, negative once overdue', () => {

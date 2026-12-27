@@ -176,7 +176,12 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
         .filter((v) => v.rule === 'platform-audit-read-console-only')
         .map((v) => v.file)
         .toSorted(),
-    ).toEqual(['apps/web/src/features/jobs/services/x.ts', 'modules/jobs/src/application/x.ts']);
+    ).toEqual([
+      'apps/backend/worker/src/main.ts',
+      'apps/web/src/features/jobs/services/news.ts',
+      'apps/web/src/features/jobs/services/x.ts',
+      'modules/jobs/src/application/x.ts',
+    ]);
   });
 
   // SAFETY: mutation check: removed the no-code-catalogue check -> this test failed
@@ -190,13 +195,21 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   });
 
   // SAFETY: mutation check: removed the own-membership-read check -> this test failed
+  // SAFETY: mutation check: took join_domain out of USER_SETTING and workspacesOpenTo out of RESOLVE_CALL -> this test
+  // failed (join.ts and w.ts were not reported)
   it('app.user_id set, or resolveActiveWorkspace or listOwnMemberships called, outside its repository and composition is reported (AIV-P2-060, AIV-P1-055)', () => {
     expect(
       findViolations(fixture('own-membership'))
         .filter((v) => v.rule === 'own-membership-read')
         .map((v) => v.file)
         .toSorted(),
-    ).toEqual(['apps/web/src/server/y.ts', 'apps/web/src/server/z.ts', 'modules/workspaces/src/application/x.ts']);
+    ).toEqual([
+      'apps/web/src/server/w.ts',
+      'apps/web/src/server/y.ts',
+      'apps/web/src/server/z.ts',
+      'modules/workspaces/src/application/join.ts',
+      'modules/workspaces/src/application/x.ts',
+    ]);
   });
 
   // SAFETY: mutation check: removed the invited-owner-from-accept check -> this test failed
@@ -469,6 +482,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'emails.plusPaymentFailed.preheader',
       'emails.plusPaymentFailed.heading',
       'emails.plusPaymentFailed.body',
+      // To operators only (AIV-P2-231).
+      'emails.operatorBell.count.plus_given',
     ]);
   });
 

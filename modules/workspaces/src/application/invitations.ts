@@ -46,9 +46,10 @@ export type InviteMemberInput = JobAccess & {
 };
 /**
  * "Add people" (AIV-P2-209): one role and one set of jobs for up to `INVITATIONS_MAX` addresses, with the inviter's
- * words. `requestKey` is made when the form opens: a second send with it makes nothing.
+ * words. `requestKey` is made when the form opens: a second send with it makes nothing. `name` is for a send of one
+ * person (a row of a list, AIV-P2-211).
  */
-export type InviteMembersInput = Omit<InviteMemberInput, 'email' | 'name'> & { emails: string[]; requestKey: string };
+export type InviteMembersInput = Omit<InviteMemberInput, 'email'> & { emails: string[]; requestKey: string };
 /**
  * "Invite a hiring owner" for one job (AIV-P1-280), or a guest interviewer for it (AIV-P1-281); `reason` is the
  * inviter's, kept as the audit note.
@@ -144,6 +145,69 @@ const mayInterview = async (store: WorkspaceStore, workspaceId: string) => {
   };
 };
 
+/**
+ * The jobs and clients a person is given with `role`: each once, fitting the role (`jobs_required`, `jobs_not_allowed`),
+ * every client the workspace's own and not archived (`client_not_found`).
+ */
+export async function checkedAccess(
+  store: WorkspaceStore,
+  workspaceId: string,
+  role: Role,
+  { jobIds, clientIds }: JobAccess,
+): Promise<JobAccess> {
+  const access = { jobIds: unique(jobIds), clientIds: unique(clientIds) };
+  assertAccessFitsRole(role, access);
+  for (const clientId of access.clientIds) {
+    const client = await store.findClient(workspaceId, clientId);
+    if (!client || client.archivedAt) throw new WorkspaceError('client_not_found');
+  }
+  return access;
+}
+
+/** Makes the person an active member with their role and job grants, each grant audited; how many they were given. */
+export async function admit(
+  store: WorkspaceStore,
+  workspaceId: string,
+  { userId, role, title, jobIds, clientIds }: JobAccess & { userId: string; role: Role; title: string | null },
+  grantedBy: string,
+  newId: () => string,
+): Promise<number> {
+  await store.activateMember({ workspaceId, userId, role, title });
+  const targets = [
+    ...jobIds.map((jobId) => ({ jobId, clientId: null })),
+    ...clientIds.map((clientId) => ({ jobId: null, clientId })),
+  ];
+  for (const target of targets) {
+    const grant = await store.insertGrant(workspaceId, { id: newId(), userId, ...target, grantedBy });
+    if (grant)
+      await store.audit(workspaceId, grantedBy, {
+        action: 'job_access.granted',
+        subject: { type: 'member', id: userId },
+        after: { grantId: grant.id, jobId: grant.jobId, clientId: grant.clientId },
+      });
+  }
+  return targets.length;
+}
+
+/**
+ * Ends the requests to join that still wait (AIV-P2-218), each audited: all when asking is turned off; only `userId`'s
+ * when they join another way or are removed, so an old request never lets a removed person back in.
+ */
+export async function endJoinRequests(
+  store: WorkspaceStore,
+  workspaceId: string,
+  actorUserId: string,
+  at: Date,
+  userId?: string,
+): Promise<void> {
+  for (const ended of await store.endJoinRequests(workspaceId, actorUserId, at, userId))
+    await store.audit(workspaceId, actorUserId, {
+      action: 'join_request.ended',
+      subject: { type: 'join_request', id: ended.id },
+      after: { userId: ended.userId },
+    });
+}
+
 /** Invitations, membership changes and job access (AIV-P1-003, ADR-009). Every write is audited last. */
 export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   const { storeFor, inWorkspace, newId, now, authorize } = ports;
@@ -166,13 +230,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   ): Promise<{ invitation: Invitation; token: string }> {
     // SAFETY: nobody is invited as the owner (ADR-029 point 10); `invitation_role_check` refuses it too.
     if (input.role === 'owner') throw new ForbiddenError();
-    const access = { jobIds: unique(input.jobIds), clientIds: unique(input.clientIds) };
-    assertAccessFitsRole(input.role, access);
     const store = storeFor(ctx.tx);
-    for (const clientId of access.clientIds) {
-      const client = await store.findClient(ctx.workspaceId, clientId);
-      if (!client || client.archivedAt) throw new WorkspaceError('client_not_found');
-    }
+    const access = await checkedAccess(store, ctx.workspaceId, input.role, input);
     const token = newToken(ctx.workspaceId);
     const invitation = await store.insertInvitation(ctx.workspaceId, {
       id: newId(),
@@ -462,6 +521,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       const workspaceId = workspaceOf(token);
       if (!workspaceId) return Promise.reject(new WorkspaceError('invitation_invalid'));
       return inWorkspace(workspaceId, async (store, tx) => {
+        // SAFETY: first, as a yes to their request to join holds it: the second of the two finds the first's member.
+        await store.lockPerson(workspaceId, user.userId);
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);
         if (!invitation || invitationState(invitation, now()) !== 'open')
           throw new WorkspaceError('invitation_invalid');
@@ -473,29 +534,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         // SAFETY: a paused person is a member already: an invitation never brings them back (AIV-P2-212).
         if (already && onTeam(already)) throw new WorkspaceError('already_member');
         const role: Role = invitation.role;
-        await store.activateMember({ workspaceId, userId: user.userId, role, title: invitation.title });
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
         for (const clientId of invitation.clientIds)
           if ((await store.findClient(workspaceId, clientId))?.archivedAt === null) clientIds.push(clientId);
-        const targets = [
-          ...invitation.jobIds.map((jobId) => ({ jobId, clientId: null })),
-          ...clientIds.map((clientId) => ({ jobId: null, clientId })),
-        ];
-        for (const target of targets) {
-          const grant = await store.insertGrant(workspaceId, {
-            id: newId(),
-            userId: user.userId,
-            ...target,
-            grantedBy: invitation.invitedBy,
-          });
-          if (grant)
-            await store.audit(workspaceId, invitation.invitedBy, {
-              action: 'job_access.granted',
-              subject: { type: 'member', id: user.userId },
-              after: { grantId: grant.id, jobId: grant.jobId, clientId: grant.clientId },
-            });
-        }
+        const { title, jobIds, invitedBy } = invitation;
+        const joining = { userId: user.userId, role, title, jobIds, clientIds };
+        const grants = await admit(store, workspaceId, joining, invitedBy, newId);
         await store.closeInvitation(workspaceId, invitation.id, 'acceptedAt', now());
         await store.setActiveWorkspace(user.userId, workspaceId);
         if (alongside) {
@@ -514,10 +559,11 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
             invitation,
           );
         }
+        await endJoinRequests(store, workspaceId, user.userId, now(), user.userId);
         await store.audit(workspaceId, user.userId, {
           action: 'invitation.accepted',
           subject: { type: 'invitation', id: invitation.id },
-          after: { userId: user.userId, role, grants: targets.length },
+          after: { userId: user.userId, role, grants },
         });
         return { workspaceId };
       });
@@ -562,6 +608,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endJoinRequests(store, ctx.workspaceId, ctx.userId, now(), userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.removed',
         subject: { type: 'member', id: userId },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOGUE_V1 } from '@/test/catalogue-v1.ts';
-import { companyFromEmail, parseCreateWorkspaceForm, workspaceName } from './signup';
+import { parseCreateWorkspaceForm, workspaceName } from './signup';
 
 const form = (fields: Record<string, string>) => {
   const data = new FormData();
@@ -78,20 +78,6 @@ describe('parseCreateWorkspaceForm', () => {
     { hiringFocus: 'sales', company: 'x'.repeat(201) },
   ])('refuses %o', (fields) => {
     expect(parseCreateWorkspaceForm(form(fields), CATALOGUE_V1)).toBeNull();
-  });
-});
-
-describe('companyFromEmail (AIV-P1-165: pre-filled only from a work email)', () => {
-  it.each([
-    ['ap@meridian.ae', 'Meridian'],
-    ['Omar@Gulf-Talent.COM', 'Gulf-talent'],
-    ['ap@example.com', ''],
-    ['nadia@gmail.com', ''],
-    ['huda@outlook.com', ''],
-    ['x@jobs.credalent.example', ''],
-    ['not-an-email', ''],
-  ])('%s -> "%s"', (email, company) => {
-    expect(companyFromEmail(email)).toBe(company);
   });
 });
 

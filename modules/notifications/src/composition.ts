@@ -18,7 +18,9 @@ import {
 import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
+  prepareEmail,
   queueEmail,
+  queuePrepared,
   handOverRequestEmail,
   queueReminder,
   type ReminderPorts,
@@ -57,6 +59,7 @@ import {
   credalentSender,
   TEAM_EMAILS_PER_HOUR,
   type NeedsYouData,
+  type OperatorBellData,
   type RoleFamilyRequestData,
 } from './domain/email.ts';
 import {
@@ -84,6 +87,7 @@ import { morningOf } from './domain/schedule.ts';
 import { forgetRecipients, readMessages, readRule } from './infrastructure/broadcastStore.ts';
 import { notificationStore, readChoices } from './infrastructure/inboxStore.ts';
 import { renderNeedsYou } from './infrastructure/templates/needsYou.ts';
+import { renderOperatorBell } from './infrastructure/templates/operatorBell.ts';
 import { candidateInbox, type CandidateInbox } from './application/candidate.ts';
 import type { SwitchableSubject } from './domain/candidate.ts';
 import { candidateStore } from './infrastructure/candidateStore.ts';
@@ -446,6 +450,7 @@ export function createNotifications(config: {
           .limit(1)
       ).length > 0,
     queueEmail: (ctx, input) => queueEmail(queuePorts, ctx, input),
+    prepareEmail: (ctx, input) => prepareEmail({ ...queuePorts, seal: (value) => sealer.seal(value) }, ctx, input),
     handOverRequestEmail: (ctx, input) =>
       handOverRequestEmail(
         {
@@ -583,6 +588,16 @@ export function createReminderQueue(config: {
       return queued;
     },
   };
+}
+
+/** The worker's copies of an email the web app prepared (AIV-P2-211): one per recipient, with their own link. */
+export function createPreparedQueue(config: { encryptionKey: string; now?: () => Date }) {
+  const sealer = createSealer(config.encryptionKey);
+  const ports = { ...sealer, insert, publishQueued, newId: uuidv7, now: config.now ?? (() => new Date()) };
+  return (
+    ctx: { tx: Tx; workspaceId: string },
+    input: { sealed: string; to: string; causedBy: string; token: string },
+  ) => queuePrepared(ports, ctx, input);
 }
 
 /** A "needs you" row older than this is not emailed (a member who turned email on again, a long outage). */
@@ -1290,6 +1305,83 @@ export async function queueOperatorEmail<T extends 'operator-invitation' | 'oper
   input: Pick<QueueEmailInput<T>, 'template' | 'to' | 'causedBy' | 'sender' | 'data'>,
 ): Promise<void> {
   await inCredalentTenant(tx, () => notifications.queueEmail({ tx, workspaceId: CREDALENT_TENANT }, input));
+}
+
+/** A summary's cause is its Gulf day, written as a UUID: the day's digits and nothing else. */
+const dayId = (day: string) => `00000000-0000-4000-8000-0000${day.replaceAll('-', '')}`;
+
+/**
+ * The emails to operators about what their bell holds (AIV-P2-231), queued by the worker's sweep in the reserved
+ * Credalent tenant. `message_operator_bell_key` holds "once" per template, cause and address across overlapping worker
+ * revisions; looking first only spares the log a refused insert every minute. Counts and a link to `/ops`, nothing else.
+ */
+export function createOperatorBellMail({
+  db,
+  origin,
+  synthetic,
+  encryptionKey,
+  now = () => new Date(),
+}: {
+  db: Db;
+  origin: string;
+  synthetic: boolean;
+  encryptionKey: string;
+  now?: () => Date;
+}) {
+  type Template = 'operator-waiting' | 'operator-summary';
+  const sealer = createSealer(encryptionKey);
+  const ports: QueuePorts = {
+    render: (template, data) =>
+      renderOperatorBell(template as Template, data as OperatorBellData, { locale: defaultLocale, origin, synthetic }),
+    branding: async () => undefined,
+    timeZone: async () => defaultTimeZone,
+    seal: (value) => sealer.seal(value),
+    hash: (address) => sealer.hash(address),
+    insert,
+    publishQueued,
+    newId: uuidv7,
+    now,
+  };
+  const sent = (template: Template, to: string, causes: string[]): Promise<ReadonlySet<string>> =>
+    causes.length === 0
+      ? Promise.resolve(new Set<string>())
+      : withWorkspace(db, CREDALENT_TENANT, async (tx) => {
+          const rows = await tx
+            .select({ causedBy: message.causedBy })
+            .from(message)
+            .where(
+              and(
+                eq(message.workspaceId, CREDALENT_TENANT),
+                eq(message.template, template),
+                eq(message.recipientHash, sealer.hash(to)),
+                inArray(message.causedBy, causes),
+              ),
+            );
+          return new Set(rows.map((r) => r.causedBy));
+        });
+  const queue = async (template: Template, to: string, causedBy: string, data: Omit<OperatorBellData, 'link'>) => {
+    try {
+      await withWorkspace(db, CREDALENT_TENANT, (tx) =>
+        queueEmail(
+          ports,
+          { tx, workspaceId: CREDALENT_TENANT },
+          { template, to, causedBy, sender: credalentSender('Credalent'), data: { ...data, link: `${origin}/ops` } },
+        ),
+      );
+      return true;
+    } catch (error) {
+      // Another revision queued it first.
+      if (error instanceof DbQueryError && error.constraint === 'message_operator_bell_key') return false;
+      throw error;
+    }
+  };
+  return {
+    told: (to: string, itemIds: string[]) => sent('operator-waiting', to, itemIds),
+    waiting: (to: string, itemId: string, data: Omit<OperatorBellData, 'link'>) =>
+      queue('operator-waiting', to, itemId, data),
+    summary: async (to: string, day: string, data: Omit<OperatorBellData, 'link'>) =>
+      (await sent('operator-summary', to, [dayId(day)])).size === 0 && queue('operator-summary', to, dayId(day), data),
+  };
 }
 
 /** Deletes the emails `queueAccountEmail` queued for an account. */

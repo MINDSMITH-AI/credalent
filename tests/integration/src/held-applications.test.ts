@@ -264,6 +264,7 @@ beforeAll(async () => {
     audit,
     () => NOW,
     {
+      holdForBooking: async () => undefined,
       createInterview: async (_ctx, input) => {
         interviews.push(input.applicationId);
         return { interviewId: randomUUID() };

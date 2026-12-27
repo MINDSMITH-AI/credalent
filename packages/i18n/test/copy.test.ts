@@ -17,6 +17,9 @@ const matching = (test: (text: string) => boolean) => messages.filter(([, text])
 
 // "Role" is right where it names a workspace member's role, never a job.
 const MEMBER_ROLE_KEYS = new Set([
+  // An operator's role on the Credalent team (AIV-P2-230).
+  'ops.bell.item.role_changed',
+  'emails.operatorBell.count.role_changed',
   // An operator's role on the platform team (AIV-P2-198, ADR-029), never a job.
   'access.opsRole',
   'ops.audit.values.operatorRole',
@@ -47,6 +50,15 @@ const MEMBER_ROLE_KEYS = new Set([
   'members.rolesPage.title',
   'members.rolesPage.link',
   'members.rolesPage.cardsLabel',
+  // "Add many at once" (AIV-P2-210, R-TeamImport artboard): the role a list gives each person.
+  'members.import.hint',
+  'members.import.columns.role',
+  'members.import.problems.no_role',
+  'members.import.problems.unknown_role',
+  'members.import.fix.chooseRole',
+  'members.import.fixFor.chooseRole',
+  'members.import.roleMissing',
+  'members.import.preview.roles',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).

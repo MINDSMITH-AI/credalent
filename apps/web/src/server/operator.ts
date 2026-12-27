@@ -78,8 +78,13 @@ import {
   type SetDecisionInput,
   type TeamConsoleContract,
   type TeamOptions,
+  type BellSettingsContract,
+  type NeedsItem,
+  type NeedsKind,
+  type NewsItem,
+  type NewsKind,
 } from '@credalent/ops';
-import { createTeamConsole } from '@credalent/ops/composition';
+import { createBellSettings, createTeamConsole, readBell } from '@credalent/ops/composition';
 import {
   createCatalogueEditor,
   createCatalogueUsage,
@@ -111,7 +116,7 @@ import { SupportAccessError, type SupportSection } from '@credalent/workspaces';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
-import { problemWorkspaces, supportErrorContextAsSystem } from '@credalent/support/composition';
+import { openSupportRequests, problemWorkspaces, supportErrorContextAsSystem } from '@credalent/support/composition';
 import {
   emailsTable,
   errorsTable,
@@ -142,6 +147,7 @@ import {
   type BroadcastReads,
   type ListFilter,
 } from '@credalent/notifications/composition';
+import { firstOfEach } from '@/features/ops/domain/bell.ts';
 import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
@@ -663,14 +669,13 @@ export async function listPendingApprovals(): Promise<PendingApprovalFacts[]> {
   );
 }
 
-const failed = (read: string) => (error: unknown) => {
-  // The error type only: a database error can quote parameters (AGENTS.md 1.2).
-  log.warn(
-    { area: 'ops', read, 'error.type': error instanceof Error ? error.name : 'unknown' },
-    'dashboard read failed',
-  );
-  return null;
-};
+const failed =
+  (read: string, message = 'dashboard read failed') =>
+  (error: unknown) => {
+    // The error type only: a database error can quote parameters (AGENTS.md 1.2).
+    log.warn({ area: 'ops', read, 'error.type': error instanceof Error ? error.name : 'unknown' }, message);
+    return null;
+  };
 
 /**
  * The console home's reads (AIV-P2-051): each workspace's status and today's AI tokens, each in its own
@@ -1626,6 +1631,100 @@ export async function supportOpenCount(): Promise<number | null> {
       log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support count failed');
       return null;
     });
+}
+
+// The operator bell (AIV-P2-230, ADR-028 point 11): the rules are the ops module's; this wires what they read.
+let bellSettings: BellSettingsContract | undefined;
+const getBellSettings = () => (bellSettings ??= createBellSettings(getDb(), getAudit()));
+
+/** One reading of the bell's sources, each read at most once and only for a role that is told of it. */
+const bell = () =>
+  readBell({
+    sources: {
+      workspaces: () => opsReads().workspaces.listForBell(),
+      requests: () => getApprovals().waiting(),
+      support: () => openSupportRequests(getDb()),
+      listings: () => listingModeration().flaggedEverywhere(),
+      skills: async () => {
+        const pending = await skillReview().listPending();
+        return { count: pending.length, oldest: pending[0]?.proposedAt ?? null };
+      },
+      evaluations: () => catalogueEditor().listEvalRuns(),
+      entries: (actions, since) => getAudit().listPlatformNews(actions, since),
+    },
+    billing: billingScreens(),
+    onFailed: (kind, error) =>
+      log.warn(
+        { 'credalent.ops.bell_source': kind, 'error.type': error instanceof Error ? error.name : 'unknown' },
+        'operator bell read failed',
+      ),
+    now: clock,
+  });
+
+/** The bell's number for the signed-in operator, and whether something could not be read. Checks the policy itself too. */
+export async function operatorBellCount(): Promise<{ waiting: number; partial: boolean }> {
+  const { items, failed: unread } = await bell().needsYou(await platformOperator('console.open'));
+  return { waiting: items.length, partial: unread.length > 0 };
+}
+
+/** An item with the names it may show: the company's, or a support request's number and how a candidate's id ends. */
+export type BellNeed = NeedsItem & { company: string | null; number?: string; candidateEnding?: string | null };
+export type OperatorBell = {
+  needs: BellNeed[];
+  news: (NewsItem & { company: string | null })[];
+  /** How many of each kind are left out of `needs`. */
+  more: Partial<Record<NeedsKind, number>>;
+  waiting: number;
+  failed: (NeedsKind | NewsKind)[];
+  seenAt: Date | null;
+  email: boolean;
+  now: Date;
+};
+
+/**
+ * Opens the signed-in operator's bell: what needs them, the last 30 days, and the time noted so the next opening knows
+ * what is new. Never a title, a message, a reason or a person. Changes nothing else. Checks the policy itself too.
+ */
+export async function openOperatorBell(): Promise<OperatorBell> {
+  const operator = await platformOperator('console.open');
+  const readAt = clock();
+  const read = bell();
+  const needs = await read.needsYou(operator);
+  const news = await read.goodToKnow(operator);
+  const { shown, more } = firstOfEach(needs.items);
+  // The names come from the read the trials and approvals use; without it the rows still say what waits.
+  const named = [...shown, ...news.items].some((item) => item.workspaceId);
+  const companies = new Map(
+    (
+      (named && (await read.workspaces().catch(failed('bell.names', 'operator bell company names not read')))) ||
+      []
+    ).map((w) => [w.id, w.name]),
+  );
+  const unread = [...needs.failed, ...news.failed];
+  const company = (id: string | null) => (id && companies.get(id)) || null;
+  const rows: BellNeed[] = [];
+  // One label after another: the bell takes one connection at a time.
+  for (const item of shown) {
+    const label =
+      item.kind === 'support' &&
+      (await supportConsole().labelOf(item.id).catch(failed('bell.request', 'operator bell request number not read')));
+    rows.push({ ...item, company: company(item.workspaceId), ...label });
+  }
+  return {
+    needs: rows,
+    news: news.items.map((item) => ({ ...item, company: company(item.workspaceId) })),
+    more,
+    waiting: needs.items.length,
+    failed: unread,
+    ...(await getBellSettings().open(operator.userId, unread.length ? null : readAt)),
+    now: clock(),
+  };
+}
+
+/** The signed-in operator's own email switch (AIV-P2-231), audited. Checks the policy itself too. */
+export async function setOperatorBellEmail(on: boolean): Promise<void> {
+  const { userId } = await platformOperator('console.open');
+  await getBellSettings().setEmail(userId, on);
 }
 
 /** One request with its conversation (notes too) and its workspace's counts; null when there is none. */

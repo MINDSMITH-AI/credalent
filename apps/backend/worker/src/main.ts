@@ -60,6 +60,9 @@ const env = z
     AI_PROVIDER: z.enum(['fake']).optional(),
     // The recruiter pilot (AIV-P2-094, ADR-023 point 1): on, the worker's feature guard holds nothing and no check is overage.
     PILOT_MODE: z.enum(['on', 'off']).default('on'),
+    // The first Owners (AIV-P2-231, ADR-012 point 1), the web app's own secret: who the operator emails go to is the team
+    // in the database and these. Unset, empty or invalid: nobody is an operator, so nobody is emailed.
+    PLATFORM_OPERATOR_EMAILS: z.string().optional(),
   })
   .refine(
     (e) =>
@@ -73,7 +76,7 @@ const env = z
 initTelemetry('worker', env.APPLICATIONINSIGHTS_CONNECTION_STRING);
 
 const { credentialFor } = await import('./credentials.ts');
-const { createEntitlements, createEvidenceCheckMeterHandler, createUsage } =
+const { claimLimit, createEntitlements, createEvidenceCheckMeterHandler, createUsage } =
   await import('@credalent/billing/composition');
 const { createFeatureGate, firstEvidenceCheck, holdEvidenceChecks, remindable } = await import('./featureGate.ts');
 type MappingRequest = import('./featureGate.ts').MappingRequest;
@@ -188,6 +191,8 @@ const {
   channelContextAsSystem,
   createAiTokenBudget,
   createSupportAccessSweep,
+  createTeamImportPurge,
+  createTeamInvitationHandler,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
@@ -197,6 +202,7 @@ const {
   timeZoneAsSystem,
   workspaceNameAsSystem,
 } = await import('@credalent/workspaces/composition');
+const { TeamInvitationRequestedV1 } = await import('@credalent/workspaces');
 const {
   CatalogueEvalRequestedV1,
   JobCodeReadingOnV1,
@@ -211,7 +217,10 @@ const {
   createApprovedRubricReads,
   createCatalogueEvalHandler,
   readCodeReadingOnAsSystem,
+  createCatalogueEditor,
   createJobs,
+  createListingModeration,
+  createSkillReview,
   readJobAsSystem,
   readJobDomainAsSystem,
   readJobHiringOwnerAsSystem,
@@ -223,9 +232,11 @@ const {
   createInboxHandlers,
   createCandidateNotificationPurge,
   createNeedsYouSweep,
+  createOperatorBellMail,
   createNotificationPurge,
   closeNotifications,
   createMessageSweep,
+  createPreparedQueue,
   createReminderQueue,
   createScorecardDueSweep,
   NOTIFICATIONS_QUEUE,
@@ -245,14 +256,17 @@ const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
 const { dbFields, log } = await import('@credalent/observability');
-const { PlanChangedV1 } = await import('@credalent/billing');
+const { answerFor, PlanChangedV1 } = await import('@credalent/billing');
 const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, UNHANDLED_QUEUE } =
   await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
 const { createRelayLoop } = await import('./relayLoop.ts');
 const { createPersonErasureHandlers } = await import('./erasure.ts');
-const { createSupportPurge, problemWorkspaces } = await import('@credalent/support/composition');
+const { createSupportPurge, openSupportRequests, problemWorkspaces } = await import('@credalent/support/composition');
+const { operatorEmailsOf } = await import('@credalent/ops');
+const { bellEmailSweep, createApprovals, createBellSettings, operatorsInForce } =
+  await import('@credalent/ops/composition');
 
 // The module schemas with an outbox table, and each event type's queue (the consuming module's). A publishing module's
 // ticket adds its schema, its events and their queue (infra/modules/messaging.bicep).
@@ -279,6 +293,7 @@ const OUTBOXES = [
   // Last, so a fault in one schema never holds back the recruiter outboxes above it.
   'candidate_accounts',
   'billing',
+  'workspaces',
 ];
 // Evidence mapping (AIV-P1-027) consumes evidence and rubric changes when the worker has a model and the evidence queue
 // has its consumer (the GitHub App or file reading, below), and its EvidenceMapped.v1 is scored on `assessment`;
@@ -348,6 +363,10 @@ const QUEUES: Record<string, string> = {
   [InterviewScheduledV1.type]: INSIGHTS_QUEUE,
   [InterviewCompletedV1.type]: INSIGHTS_QUEUE,
   [EmailQueuedV1.type]: NOTIFICATIONS_QUEUE,
+  // One person of a confirmed list to invite (AIV-P2-211): always consumed.
+  // shortcut: on the emails' queue, which every environment has, as each makes one email; move it to a `workspaces`
+  // queue (infra/modules/messaging.bicep) when the module publishes anything heavier.
+  [TeamInvitationRequestedV1.type]: NOTIFICATIONS_QUEUE,
   // An email that was not delivered (AIV-P1-170): the evidence module marks its request "Not delivered", and the
   // interviews module its offer of times (AIV-P1-312). Always consumed, as the follow-ups keep the evidence queue's
   // consumer running everywhere.
@@ -884,6 +903,31 @@ for (const told of createInboxHandlers({
     ),
   );
 }
+// A confirmed list of new people (AIV-P2-211): one message invites one person, as whoever confirmed the send, once their
+// right, the row and the places are asked for again. The email was rendered and sealed by the web app at the confirm.
+{
+  const audit = createAudit(appDb, now);
+  const workspaces = createWorkspaces(appDb, audit, now);
+  // On the side pool: read while the delivery holds its own connection.
+  const entitlements = createEntitlements(sideDb, { pilot: env.PILOT_MODE === 'on', now });
+  (CONSUMERS[NOTIFICATIONS_QUEUE] ??= []).push(
+    createTeamInvitationHandler({
+      audit,
+      workspaces,
+      emailsOf: async (ctx, userIds) => [...(await identity.getUsers(userIds, ctx)).values()].map((user) => user.email),
+      // As the web app's guard counts them (apps/web/src/server/features.ts), under the same lock.
+      placesFree: async (ctx) => {
+        const held = (await entitlements.entitlementsFor(ctx.workspaceId))['core.members'];
+        if (!held || !('value' in held) || typeof held.value !== 'number')
+          return answerFor(held) === 'allowed' ? null : 0;
+        await claimLimit(ctx.tx, ctx.workspaceId, 'core.members');
+        return Math.max(0, held.value - (await workspaces.seatsUsed(ctx)));
+      },
+      send: createPreparedQueue({ encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY, now }),
+      now,
+    }) as (typeof CONSUMERS)[string][number],
+  );
+}
 
 // Defender's scan results, which Event Grid puts on their own queue (infra/modules/storage.bicep): Event Grid events,
 // not outbox envelopes, so not through createConsumer. A settled file ignores a redelivery, so no inbox is needed.
@@ -996,6 +1040,15 @@ const purgeSupport = systemConsumer(
   'close support requests left fixed for 14 days and purge those closed for 24 months: each in its own workspace transaction, under its RLS',
   createSupportPurge(appDb, createAudit(appDb, now), now),
 );
+// A list of new people not sent for 30 days (AIV-P2-211), with its names and emails, on the same daily pass.
+const purgeTeamImports = systemConsumer(
+  'delete lists of new people untouched for 30 days: every workspace in its own transaction, under its RLS',
+  createTeamImportPurge({
+    db: appDb,
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    now,
+  }),
+);
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
 let purgedAt = 0;
 
@@ -1099,6 +1152,50 @@ const emailWhatNeedsYou = (() => {
     }),
   );
 })();
+// What waits for an operator (AIV-P2-231), on the same minute: at once when it waited 30 minutes with their bell unopened,
+// and the 09:00 summary. The bell's own rules pick the items for each person's role as it is now. Off unless OUTBOUND is
+// on and the web app's address is set.
+const errorType = (error: unknown) => ({ 'error.type': error instanceof Error ? error.name : 'unknown' });
+const emailOperators = (() => {
+  const audit = createAudit(appDb, now);
+  const configured = operatorEmailsOf(env.PLATFORM_OPERATOR_EMAILS);
+  // Never its value: it holds the operators' emails (AGENTS.md 1.2).
+  if (!configured) log.warn({ area: 'ops' }, 'platform operator config invalid');
+  const owners = configured ?? new Set<string>();
+  const skills = createSkillReview(appDb, audit);
+  return systemConsumer(
+    "email operators what waits for them: the bell's own reads, counts and a link only, in the reserved Credalent tenant",
+    bellEmailSweep({
+      outbound: env.OUTBOUND === 'on' && !!env.APP_ORIGIN,
+      billing: env.PILOT_MODE === 'off',
+      team: () => operatorsInForce(appDb, audit, { configuredOwners: () => owners, now }),
+      settings: () => createBellSettings(appDb, audit).all(),
+      sources: {
+        workspaces: () => createWorkspaceDirectory(appDb).listForBell(),
+        requests: () => createApprovals(appDb, audit, { configuredOwners: () => owners, now }).waiting(),
+        support: () => openSupportRequests(appDb),
+        listings: () => createListingModeration(appDb, audit).flaggedEverywhere(),
+        skills: async () => {
+          const pending = await skills.listPending();
+          return { count: pending.length, oldest: pending[0]?.proposedAt ?? null };
+        },
+        evaluations: () => createCatalogueEditor(appDb, audit).listEvalRuns(),
+        entries: (actions, since) => audit.listPlatformNews(actions, since),
+      },
+      mail: createOperatorBellMail({
+        db: appDb,
+        origin: env.APP_ORIGIN ?? '',
+        synthetic: env.APP_ENV !== 'pilot' && env.APP_ENV !== 'prod',
+        encryptionKey: env.NOTIFICATIONS_ENCRYPTION_KEY,
+        now,
+      }),
+      onFailed: (kind, error) =>
+        log.warn({ 'credalent.ops.bell_source': kind, ...errorType(error) }, 'operator bell read failed'),
+      onRecipientFailed: (error) => log.error(errorType(error), 'operator email failed'),
+      now,
+    }),
+  );
+})();
 // An operator's messages that are due (AIV-P2-190), on the same minute and before the email pass, so "act now" goes at
 // once. Each workspace once, in its own transaction; a retry tells nobody twice.
 const sendMessages = systemConsumer(
@@ -1170,6 +1267,12 @@ while (!stop.signal.aborted) {
       log.info(await purgeSupport(), 'support requests closed and purged');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support request purge failed');
+    }
+    try {
+      // Counts only, never a name or an email.
+      log.info(await purgeTeamImports(), 'lists of new people past retention deleted');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'team list purge failed');
     }
     try {
       log.info(await purgeCandidateNotifications(), 'candidate notifications past retention purged');
@@ -1251,6 +1354,17 @@ while (!stop.signal.aborted) {
         );
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'needs-you email sweep failed');
+    }
+    try {
+      const swept = await emailOperators();
+      // Counts only, never an operator or what waits (AGENTS.md 1.2).
+      if (swept.queued || swept.failed)
+        log.info(
+          { 'credalent.notifications.queued': swept.queued, 'credalent.notifications.failed': swept.failed },
+          'operator emails swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'operator email sweep failed');
     }
   }
   // One pass a second keeps an event's send within the 5 seconds of AIV-P0-014; a failing relay backs off (relayLoop.ts).

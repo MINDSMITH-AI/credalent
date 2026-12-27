@@ -11,6 +11,7 @@ import {
   SendIcon,
   Textarea,
 } from '@credalent/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EmailPreview } from '@/features/decision-pack';
@@ -21,7 +22,6 @@ import { JobPicker } from './JobPicker.tsx';
 
 /*
  * "Add people", from docs/01-design/artboards/R-TeamInvite.dc.html (11.2, AIV-P2-209). Deviations:
- * - No "or add many at once" link under the email field: the list upload is AIV-P2-210 (#1960).
  * - "What can they see?" has no "A group" choice (groups are AIV-P2-216, #1968): it is the job checkboxes, with an
  *   agency's clients, and shows only for hiring owners and interviewers; admins and recruiters see every job, and a
  *   per-job choice for recruiters is AIV-P2-215 (#1965). The artboard shows it for recruiters too.
@@ -74,7 +74,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
         <Card>
           <Field
             label={t('add.email')}
-            help={t('add.emailHelp')}
+            help={t.rich('add.emailHelp', { link: many })}
             error={
               view.problems.length > 0 && (
                 <span className="flex flex-col">
@@ -216,5 +216,10 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
 }
 
 const noop = () => {};
+const many = (chunks: ReactNode) => (
+  <Link href={'/app/settings/members/import' as Route} className="text-action-text underline">
+    {chunks}
+  </Link>
+);
 const big = (chunks: ReactNode) => <b className="text-title">{chunks}</b>;
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
