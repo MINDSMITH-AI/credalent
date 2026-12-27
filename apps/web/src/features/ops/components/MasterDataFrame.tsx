@@ -45,6 +45,7 @@ import { EntryStatusBadge } from './CatalogueEditor.tsx';
  * - Add <thing> sits in a footer bar fixed to the bottom of the window, not beside Version history (owner, 19 Dec 2026:
  *   add and the other actions go in one big footer); the header keeps secondary links only.
  * - Icon tiles take token tints (data and brand colours), not the mockup's exact hues; no raw hex (AGENTS.md 4).
+ * - No breadcrumb on the hub and no line under a card's count (owner, 27 Dec 2026, AIV-P1-764).
  * - The Evaluations count is its runs ("1 entry" in the mockup counts the same thing).
  */
 
@@ -115,7 +116,7 @@ export function VersionHistoryLink() {
 }
 
 /**
- * A master data page's header: breadcrumb (Operations / Master data / …), the title with its icon, and its secondary
+ * A master data page's header: breadcrumb (Master data / …), the title with its icon, and its secondary
  * links. No line under the title saying what the list is (owner, 27 Dec 2026, AIV-P1-763); `subtitle` is a record's own
  * facts (a kit's status). `trail` is what sits between Master data and the page itself.
  */
@@ -251,7 +252,7 @@ export function MasterListFrame({
  * An editor's header, from the owner's mockups docs/01-design/artboards/master-data/edit-*.png (AIV-P1-683): the
  * breadcrumb, "Edit job type" or "Add a job type", the entry's name with its status and the published version on one
  * line, and Version history at the top right. `trail` sits between Master data and the entry; `record` is absent while
- * adding. Deviation: the breadcrumb is the one every master data page has (Operations / Master data / …), with no ←.
+ * adding. Deviation: the breadcrumb is the one every master data page has (Master data / …), with no ←.
  */
 export function EditorHeader({
   title,

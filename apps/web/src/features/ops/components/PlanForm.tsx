@@ -86,7 +86,7 @@ const seeIt = (chunks: ReactNode) => (
  * - APlanNew draws create mode only (AIV-P5-077). Editing a draft reuses it with the title "Edit {name}", its own
  *   description, "Who buys it" as plain text, a "Reason" field, the list of changes under the card, and "Save changes" in
  *   place of "Save as draft".
- * - The breadcrumb's "Billing" is text, not a link: the Billing page and the console sidebar group are AIV-P5-053
+ * - The breadcrumb starts at "Plans", the menu's section (AIV-P1-764); the Billing page and sidebar group are AIV-P5-053
  *   (#1380). No Credalent assistant panel (AIV-P5-064).
  * - The intake features (AIV-P2-176) are on no artboard; the list draws them as the other features.
  */
@@ -154,7 +154,8 @@ export function PlanForm(view: PlanFormView) {
         />
       }
       title={title}
-      description={editing ? t('edit.description') : undefined}
+      // Said once, on the form and on its preview alike: nobody can buy a draft (AIV-P1-764).
+      description={t(editing ? 'edit.description' : 'new.draftNote')}
     />
   );
 
@@ -408,7 +409,6 @@ export function PlanForm(view: PlanFormView) {
                   ))}
                 </ul>
               ))}
-            <p className="text-meta text-text-2">{t('new.draftNote')}</p>
             {view.failure && (
               <div role="alert">
                 <FieldError id="plan-failure">{t(`form.errors.${view.failure}`)}</FieldError>

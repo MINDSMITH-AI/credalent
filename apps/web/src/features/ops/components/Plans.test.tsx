@@ -293,6 +293,17 @@ const view = (change: Partial<PlanFormView> = {}): Omit<PlanFormView, 'text'> =>
 });
 
 describe('Create a plan', () => {
+  // AIV-P1-764: the breadcrumb starts at the menu's section, and the draft rule is said once, before any preview.
+  it('opens under "Plans" and says once that a plan starts as a draft', () => {
+    show(<Form {...view()} />);
+    const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
+    expect(crumbs.textContent).not.toContain('Billing');
+    expect(within(crumbs).getByRole('link', { name: 'Plans' }).getAttribute('href')).toBe('/ops/billing/plans');
+    expect(
+      screen.getAllByText('Saved plans start as drafts. Nobody can buy a draft until you put it on sale.'),
+    ).toHaveLength(1);
+  });
+
   it('shows the ranking row as fixed, with no control, and the candidate fields only for candidates', () => {
     show(<Form {...view()} />);
     expect(screen.getByText('Fixed for every plan')).toBeTruthy();
