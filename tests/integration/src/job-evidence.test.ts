@@ -320,7 +320,7 @@ const filesOf = (userId: string, workspaceId = demo) =>
   as(userId, workspaceId, (ctx) => intake.filesOfPerson(ctx, youssef));
 // AIV-P1-707: the CV card names the job each CV came in on.
 describe('The files a person applied with, by job', () => {
-  // SAFETY: mutation check: removed `authorize` from filesOfPerson -> the hiring owner and interviewer rows failed (resolved)
+  // SAFETY: mutation check: removed `authorize` from filesOfPerson -> this test failed (the hiring owner's read resolved)
   it('are for admins and recruiters; another workspace finds none', async () => {
     expect(await filesOf(RANA)).toEqual([{ fileId: YOUSSEF_CV, jobId: sae }]);
     for (const userId of [HEAD, RAMI]) await expect(filesOf(userId)).rejects.toBeInstanceOf(ForbiddenError);
