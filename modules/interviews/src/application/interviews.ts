@@ -3,6 +3,7 @@ import {
   isAdmin,
   ForbiddenError,
   JOB_SCOPED_ROLES,
+  JOBS_IN_REACH,
   type Action,
   type JobResource,
   type WorkspaceContext,
@@ -1076,7 +1077,7 @@ export function interviewUseCases(ports: Ports) {
     // shortcut: no paging; a pilot workspace holds tens of interviews, page here past ~500.
     async listInterviews(ctx: WorkspaceContext, filter: InterviewFilter): Promise<InterviewView[]> {
       // Workspace-wide roles are checked here; job-scoped ones per job below (with no job they fail closed).
-      if (!JOB_SCOPED_ROLES.includes(ctx.role)) await authorize(ctx, 'interview.view');
+      if (!JOB_SCOPED_ROLES.includes(ctx.role)) await authorize(ctx, 'interview.view', JOBS_IN_REACH);
       // Ongoing also reads the completed ones scored before their time (AIV-P1-487); Completed leaves them out. The
       // split is in SQL, so a long history of completed interviews is not read to find them.
       const rows = await storeFor(ctx.tx).list(
