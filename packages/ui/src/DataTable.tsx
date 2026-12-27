@@ -363,7 +363,11 @@ export function DataTable<Row>({
             <table
               data-dense
               aria-busy={loading || undefined}
-              className="w-full border-separate border-spacing-0 text-meta text-text"
+              className={cx(
+                'w-full border-separate border-spacing-0 text-meta text-text',
+                // The footer draws the line under the last row, also where the box cuts a row.
+                footer ? '[&>tbody:last-child>tr:last-child>*]:border-b-0' : undefined,
+              )}
             >
               <caption className="sr-only">{caption}</caption>
               {/* The header sticks to the top of the scroll box: in view while the rows scroll under it (`fill`). */}
@@ -459,7 +463,7 @@ export function DataTable<Row>({
         </div>
       )}
       {footer && (
-        <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 px-6 py-1 text-meta text-text-2">
+        <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-1 text-meta text-text-2">
           {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}
           {Array.isArray(footer) ? <span>{footer}</span> : footer}
         </div>
