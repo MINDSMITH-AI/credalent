@@ -283,14 +283,17 @@ export function filesUseCases(p: Ports) {
     /**
      * A file the server already holds the bytes of (a job description saved with its job, AIV-P1-670), stored as an upload
      * would be: a pending file in quarantine, then Defender's scan, or settled at once where scanning is off (dev only).
-     * The row is written in `ctx.tx`, so it commits or rolls back with the caller's own writes. `file.upload`.
+     * The row is written in `ctx.tx`, so it commits or rolls back with the caller's own writes. `file.upload`, or
+     * `job.create` for a job's description.
      * shortcut: the blob is written before the caller's transaction commits, so with scanning on a very quick scan result could
      * miss the uncommitted row and leave the file pending (`storeFetchedCv` commits first); write the blob after the commit
      * when the pilot's scan timing shows it. A rollback after the blob is written leaves a blob with no row, as `discardUploads` does; sweep
      * quarantine and the final container for blobs with no row if storage shows it matters.
      */
     async storeUpload(ctx: WorkspaceContext, input: Omit<UploadRequest, 'size'> & { data: Buffer }): Promise<string> {
-      await p.authorize(ctx, 'file.upload');
+      // A job's description is the job's, not a candidate's: `job.create`, which the same roles hold, so a recruiter in
+      // a group, who uploads no candidate file without a job (ADR-029 point 11), can still add a job from a file.
+      await p.authorize(ctx, input.purpose === 'job_description' ? 'job.create' : 'file.upload');
       const { data, ...request } = input;
       const refused = checkUpload({ ...request, size: data.length });
       if (refused) throw new FileError(refused);

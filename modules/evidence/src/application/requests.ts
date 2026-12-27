@@ -282,6 +282,8 @@ export type RequestPorts = {
   linkStoreFor(tx: Tx): Pick<LinkReadStore, 'find'>;
   /** The candidate's application for the job, as the intake resolver sees it for the member; null when none. */
   candidateJob: CandidateJob;
+  /** The workspaces contract's `jobsInReach`: the jobs a recruiter in a group sees; null for anyone else. */
+  jobsInReach(ctx: WorkspaceContext): Promise<JobResource[] | null>;
   /** Whether a request holds any of the recruiter's own questions (AIV-P2-163): a send needs something to ask. */
   hasQuestions(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
   /**
@@ -432,17 +434,28 @@ export function requestUseCases(ports: RequestPorts) {
     return done.map(({ sent }) => sent);
   };
 
+  /** For a recruiter in a group, the jobs they see by id (ADR-029 point 11); null for anyone else. */
+  const reachOf = async (ctx: WorkspaceContext) => {
+    const jobs = await ports.jobsInReach(ctx);
+    // Keyed in lower case: a job id may be asked in any case, and the stored one is lower.
+    return jobs && new Map(jobs.map((job) => [job.jobId.toLowerCase(), job]));
+  };
+
   const openRequestsOf = async (
     ctx: WorkspaceContext,
     jobIds: readonly string[],
   ): Promise<Map<string, OpenRequestStatus[]>> => {
-    // Workspace-wide roles only, so no job's scope needs checking.
-    await authorize(ctx, 'evidence_request.view');
+    // Workspace-wide roles, so no job's scope needs checking, but for a recruiter in a group (ADR-029 point 11), who
+    // reads the requests of the jobs they see only.
+    const mine = await reachOf(ctx);
+    if (!mine) await authorize(ctx, 'evidence_request.view');
+    const seen = mine ? jobIds.filter((id) => mine.has(id.toLowerCase())) : jobIds;
+    for (const id of mine ? seen : []) await authorize(ctx, 'evidence_request.view', mine?.get(id.toLowerCase()));
     const byJob = new Map<string, OpenRequestStatus[]>();
     const at = now();
     for (const { jobId, sentChannel, deliveryFailure, ...open } of await requestStoreFor(ctx.tx).openForJobs(
       ctx.workspaceId,
-      jobIds,
+      seen,
     )) {
       const state = requestState({ status: open.status, sentChannel, deliveryFailure }, open.expiresAt, at);
       byJob.set(jobId, [...(byJob.get(jobId) ?? []), { ...open, state }]);
@@ -820,8 +833,14 @@ export function requestUseCases(ports: RequestPorts) {
 
     /** The workspace's sent requests whose email was not delivered (AIV-P1-170), oldest first. Admins and recruiters. */
     async listUndeliveredRequests(ctx: WorkspaceContext): Promise<UndeliveredRequest[]> {
-      await authorize(ctx, 'candidate.create');
-      return requestStoreFor(ctx.tx).listUndelivered(ctx.workspaceId);
+      // A recruiter in a group reads those of the jobs they work on (ADR-029 point 11), not a refusal: the bell and My
+      // desk ask this for everyone.
+      const mine = await reachOf(ctx);
+      if (!mine) await authorize(ctx, 'candidate.create');
+      const rows = await requestStoreFor(ctx.tx).listUndelivered(ctx.workspaceId);
+      return mine
+        ? rows.filter((r) => mine.has(r.jobId.toLowerCase()) && !ctx.reach?.lookJobIds.includes(r.jobId))
+        : rows;
     },
 
     /**
@@ -857,7 +876,11 @@ export function requestUseCases(ports: RequestPorts) {
 
     /** A person closes the request. Audited. Throws `EvidenceError('request_status')` when it is already closed. */
     async closeRequest(ctx: WorkspaceContext, requestId: string): Promise<void> {
-      await authorize(ctx, 'candidate.create');
+      // A recruiter in a group is checked on the stored request's job (ADR-029 point 11): one outside their reach, or
+      // no such request, is refused alike.
+      const mine = await reachOf(ctx);
+      const stored = mine && (await requestStoreFor(ctx.tx).get(ctx.workspaceId, requestId));
+      await authorize(ctx, 'candidate.create', (stored && mine?.get(stored.jobId.toLowerCase())) ?? undefined);
       const found = await load(ctx, requestId);
       if (!canMove(found.status, 'closed', 'user')) throw new EvidenceError('request_status');
       if (!(await requestStoreFor(ctx.tx).setStatus(ctx.workspaceId, requestId, found.status, 'closed')))
@@ -876,7 +899,10 @@ export function requestUseCases(ports: RequestPorts) {
       candidateId: string,
       jobId: string,
     ): Promise<(EvidenceRequestView & RequestStateView) | null> {
-      await authorize(ctx, 'candidate.create');
+      // A recruiter in a group names the job they see (ADR-029 point 11): a read, so also one they only look at.
+      const mine = await reachOf(ctx);
+      if (mine) await authorize(ctx, 'evidence_request.view', mine.get(jobId.toLowerCase()));
+      else await authorize(ctx, 'candidate.create');
       const requests = requestStoreFor(ctx.tx);
       const found = await requests.getOpen(ctx.workspaceId, candidateId, jobId);
       if (!found) return null;

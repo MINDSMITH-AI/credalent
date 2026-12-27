@@ -22,7 +22,8 @@ export async function exportAuditTrail(ctx: WorkspaceContext, id: string, at: Da
   const job = await getJobs().getJob(ctx, id);
   // Another workspace's job is not found whatever the role (AIV-P5-082). Read as the system, because `getJob` is also
   // null for a job of this workspace that a job-scoped role is not granted, and that member is refused, not told 404.
-  const own = job ?? (await readJobAsSystem(ctx.tx, ctx.workspaceId, id));
+  // A recruiter in a group learns nothing of a job outside it (AIV-P2-215): for them it is not found, like any other.
+  const own = job ?? (ctx.reach ? null : await readJobAsSystem(ctx.tx, ctx.workspaceId, id));
   if (!own) return null;
   await getWorkspaces().authorize(ctx, 'audit.export', { jobId: job?.id ?? id, clientId: own.clientId });
   if (!job) return null;

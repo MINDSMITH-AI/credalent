@@ -8,6 +8,7 @@ import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
+import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
@@ -16,7 +17,7 @@ import { trialEnded } from './domain/trial.ts';
 import { isOpen } from './domain/supportAccess.ts';
 import { supportAccessUseCases, type SupportAccessHooks } from './application/supportAccess.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
-import { contextUseCases, type ContextPorts, type JobGrants } from './application/context.ts';
+import { contextUseCases, memberReach, type ContextPorts, type JobGrants } from './application/context.ts';
 import { workspacesUseCases } from './application/workspaces.ts';
 import {
   CANDIDATE_SITE_ACTOR,
@@ -29,7 +30,9 @@ import {
   type WorkspacesContract,
 } from './contracts/index.ts';
 import { ForbiddenError, grantsCover, isAdmin, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
+import { reachCovers } from './domain/groups.ts';
 import { withDefaults } from './domain/settings.ts';
+import { groupStore } from './infrastructure/groups.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
@@ -56,13 +59,15 @@ const newId = () => uuidv7();
 /** `audit` records role, client, grant and status changes in the same transaction (AIV-P0-013); `now` is the clock (AGENTS.md 3.9). */
 /**
  * `jobOpen` (AIV-P1-517): the jobs contract's `assertJobOpen` over `getJob`, which "Copy the link again" on a job's
- * hiring-owner invitation calls; the app passes it, as this module cannot read jobs.
+ * hiring-owner invitation calls; the app passes it, as this module cannot read jobs. `visibleJobs` (AIV-P2-215):
+ * the jobs the caller can see, asked for a recruiter in a group (a job's invitations, and the clients they list).
  */
 export function createWorkspaces(
   db: Db,
   audit: AuditContract,
   now: () => Date = () => new Date(),
   jobOpen?: InvitationPorts<Tx>['jobOpen'],
+  visibleJobs?: InvitationPorts<Tx>['visibleJobs'],
 ): WorkspacesContract {
   const inWorkspace: ContextPorts<Tx>['inWorkspace'] = (workspaceId, work) =>
     withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx));
@@ -82,10 +87,16 @@ export function createWorkspaces(
       memberships: (userId) => db.transaction((tx) => listOwnMemberships(tx, userId)),
     },
   });
-  const clients = clientsUseCases({ storeFor, newId, authorize: context.authorize });
+  const clients = clientsUseCases({
+    storeFor,
+    newId,
+    authorize: context.authorize,
+    ...(visibleJobs && { visibleJobs }),
+  });
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
+    ...groupsUseCases({ storeFor, newId, authorize: context.authorize }),
     ...context,
     ...clients,
     ...invitationsUseCases({
@@ -97,6 +108,7 @@ export function createWorkspaces(
       grantJobAccess: clients.grantJobAccess,
       revokeJobAccess: clients.revokeJobAccess,
       ...(jobOpen && { jobOpen }),
+      ...(visibleJobs && { visibleJobs }),
     }),
     ...syntheticUseCases({ storeFor, authorize: context.authorize }),
     ...settingsUseCases({ storeFor, authorize: context.authorize, now }),
@@ -196,7 +208,7 @@ export function createCandidateSite(db: Db, audit: AuditContract): CandidateSite
         const workspace = await store.findWorkspace(workspaceId);
         if (!workspace) throw new ForbiddenError();
         // Every job of the workspace, as a recruiter sees them: the apply form has already checked the job is published.
-        await store.setJobScope('all', []);
+        await store.setJobScope(null);
         return work(
           { userId: CANDIDATE_SITE_ACTOR, workspaceId, role: 'recruiter', status: workspace.status, tx },
           { synthetic: workspace.synthetic },
@@ -220,7 +232,7 @@ export async function channelContextAsSystem(
   // Held until commit, as a member's request holds it, so a suspension cannot land in the middle.
   const workspace = await store.shareWorkspace(workspaceId);
   if (!workspace) return null;
-  await store.setJobScope('all', []);
+  await store.setJobScope(null);
   return { userId: CHANNEL_ACTOR, workspaceId, role: 'recruiter', status: workspace.status, tx };
 }
 
@@ -290,13 +302,20 @@ export const workspaceNameAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readSummary(tx, workspaceId))?.name ?? null;
 
 /**
- * Whether `userId` is an active member who can see the job (admin or recruiter, or granted the job or its client), as the
+ * Whether `userId` is an active member who can see the job (the owner, an admin, a recruiter whose groups reach it or
+ * who is in none, or someone granted the job or its client), as the
  * system in the workspace's scoped transaction: an interviewer the candidate's chosen time is booked with (AIV-P1-312).
  */
-export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: string, job: JobResource) {
+export async function canSeeJobAsSystem(tx: Tx, workspaceId: string, userId: string, job: JobResource, writes = false) {
   const { role, grants } = await readAccess(tx, workspaceId, userId);
-  return role !== null && (!JOB_SCOPED_ROLES.includes(role) || grantsCover(grants, job));
+  if (role === null) return false;
+  const reach = await memberReach({ listGrants: async () => grants, ...groupStore(tx) }, { workspaceId, userId, role });
+  return reach === null || (reachCovers(reach, job) && !(writes && reach.lookJobIds.includes(job.jobId)));
 }
+
+/** As `canSeeJobAsSystem`, less a recruiter who only looks at the job: who an interview may be booked with or chased. */
+export const canInterviewAsSystem = (tx: Tx, workspaceId: string, userId: string, job: JobResource) =>
+  canSeeJobAsSystem(tx, workspaceId, userId, job, true);
 
 /**
  * Whether `userId` is still an active admin or recruiter, who see every job, as the system: who may be told what a

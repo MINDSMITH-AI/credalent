@@ -63,7 +63,7 @@ const workspaces = vi.hoisted(() => ({
   getSettings: async () => ({ connectorEnabled: true }),
   getWorkspace: async () => ({ name: 'Meridian Talent' }),
   listMembers: vi.fn(),
-  listJobGrants: vi.fn(),
+  whoMayInterview: vi.fn(),
   prepareConfirmation: vi.fn(),
   readConfirmation: vi.fn(),
   useConfirmation: vi.fn(),
@@ -229,7 +229,7 @@ beforeEach(() => {
     { userId: NOOR, role: 'interviewer', status: 'active' },
   ]);
   // Rami is on the job’s panel; Noor Panel is granted no job.
-  workspaces.listJobGrants.mockResolvedValue([{ userId: RAMI, jobId: JOB, clientId: null }]);
+  workspaces.whoMayInterview.mockResolvedValue((userId: string) => userId !== NOOR);
   workspaces.prepareConfirmation.mockImplementation(
     async (c: { userId: string }, tool: string, args: object, forPerson?: object) => {
       const id = `0190d4a2-0000-7000-a000-00000000000${confirmations.size}`;

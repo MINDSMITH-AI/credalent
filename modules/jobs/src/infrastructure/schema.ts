@@ -41,12 +41,14 @@ import { DEFINITION_KINDS, DEFINITION_MODES, type TemplateCompetency, type Templ
 export const jobs = pgSchema('jobs');
 
 /**
- * Job scope (ADR-005 point 6): admins and recruiters run with `app.job_scope = 'all'`; hiring owners and interviewers
- * see a job only when it, or its client, is in their grants. Unset settings read as null, so no rows. The repository
- * filters by the same expression, so it is both layers.
+ * Job scope (ADR-005 point 6, ADR-029 point 11): the owner, admins and a recruiter in no group run with
+ * `app.job_scope = 'all'`; hiring owners, interviewers and a recruiter in a group see a job only when it, or its
+ * client, is in their reach, and never one in `app.job_hidden_ids` ("Not on it", which wins over a client match).
+ * Unset settings read as null, so no rows; an unset hidden list hides nothing, so a request that never sets it reads
+ * as before. The repository filters by the same expression, so it is both layers.
  */
 export const jobInScope = (id: AnyPgColumn, clientId: AnyPgColumn): SQL =>
-  sql`(nullif(current_setting('app.job_scope', true), '') = 'all' or ${id} = any(nullif(current_setting('app.job_ids', true), '')::uuid[]) or ${clientId} = any(nullif(current_setting('app.client_ids', true), '')::uuid[]))`;
+  sql`(nullif(current_setting('app.job_scope', true), '') = 'all' or ((${id} = any(nullif(current_setting('app.job_ids', true), '')::uuid[]) or ${clientId} = any(nullif(current_setting('app.client_ids', true), '')::uuid[])) and not ${id} = any(coalesce(nullif(current_setting('app.job_hidden_ids', true), '')::uuid[], '{}'))))`;
 
 /**
  * A catalogue key (ADR-013 point 5): lower snake case, never one of the reserved answers. Validated by format, not by a

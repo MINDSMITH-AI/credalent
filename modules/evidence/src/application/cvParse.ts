@@ -213,9 +213,12 @@ export function cvParseUseCases(
     Pick<Ports, 'audit' | 'candidateJob' | 'publishMappingRequested'> & { mappingStoreFor(tx: Tx): MappingStore },
 ) {
   const { cvStoreFor, authorize, audit, candidateJob, mappingStoreFor, publishMappingRequested, newId, now } = ports;
-  /** Every role with a grant on the job; a job-scoped member is checked on each candidate's own job. */
+  /**
+   * Every role with a grant on the job; a job-scoped member, and a recruiter in a group (ADR-029 point 11), is checked
+   * on each candidate's own job.
+   */
   const authorizeCandidates = async (ctx: WorkspaceContext, jobId: string, candidateIds: string[]) => {
-    if (!JOB_SCOPED_ROLES.includes(ctx.role)) return authorize(ctx, 'candidate.view');
+    if (!JOB_SCOPED_ROLES.includes(ctx.role) && !ctx.reach) return authorize(ctx, 'candidate.view');
     for (const id of candidateIds)
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, id, jobId)) ?? undefined);
   };

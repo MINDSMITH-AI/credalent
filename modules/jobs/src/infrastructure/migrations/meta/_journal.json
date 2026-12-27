@@ -379,6 +379,13 @@
       "when": 1798200910942,
       "tag": "0053_catalogue_other_role",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798363029439,
+      "tag": "0054_job_scope_hidden",
+      "breakpoints": true
     }
   ]
 }
