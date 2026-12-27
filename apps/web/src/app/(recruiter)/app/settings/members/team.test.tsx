@@ -27,19 +27,20 @@ const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</I
 const links = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
 
 describe('the team pages’ header', () => {
-  it('People: the way back to Settings, "Team", whose team it is, "Add people" and the two tabs', async () => {
+  it('People: the way back to Settings, "Team", whose team it is, the two ways to add people and the two tabs', async () => {
     show(await TeamHeader({ current: 'people', workspace: 'Meridian Talent', manages: true }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Team');
     expect(screen.getByText('Everyone who works in Meridian Talent')).toBeTruthy();
     expect(links()).toEqual([
       ['Settings', '/app/settings'],
+      ['Add many at once', '/app/settings/members/import'],
       ['Add people', '/app/settings/members/new'],
       ['People', '/app/settings/members'],
       ['Roles', '/app/settings/members/roles'],
     ]);
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page');
-    // Not in this ticket: "Add many at once" (AIV-P2-210) and the "Groups" tab (AIV-P2-216).
-    expect(screen.queryByText(/Add many|Groups/)).toBeNull();
+    // Not built yet: the "Groups" tab (AIV-P2-216).
+    expect(screen.queryByText(/Groups/)).toBeNull();
   });
 
   it('Roles for a recruiter: no "People" tab and no "Add people", which would only answer 403', async () => {

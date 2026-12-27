@@ -23,7 +23,7 @@ import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.ts
 /*
  * The team list, from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-208). Deviations:
  * - Someone paused (AIV-P2-212), whom the artboard does not draw, reads "Paused" where their last visit was.
- * - No "Add many at once" (AIV-P2-210) and no "Groups" tab (AIV-P2-216).
+ * - No "Groups" tab (AIV-P2-216).
  * - No "Find a person" search: the list is 10 rows a page with its filters.
  * - Every row is one line (AGENTS.md 4): the email follows the name on the same line, and "Invited by you" follows an
  *   invited address, not a second line under it.

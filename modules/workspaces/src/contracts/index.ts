@@ -1,5 +1,7 @@
 // The only public surface of @credalent/workspaces (ADR-002).
 import type { Tx } from '@credalent/db/client';
+import type { EventDefinition } from '@credalent/db/outbox';
+import { z } from 'zod';
 import type { MyWorkspace, Session, SwitchVia, WorkspaceContext as Context } from '../application/context.ts';
 import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/workspaces.ts';
 import type { PreparedConfirmation } from '../application/confirmations.ts';
@@ -107,11 +109,30 @@ export type {
   InviteMembersInput,
   JobAccess,
 } from '../application/invitations.ts';
-export { INVITATION_WORDS_MAX, INVITATIONS_MAX, invitationState, invitesOwnerOf } from '../domain/invitation.ts';
+export {
+  INVITATION_WORDS_MAX,
+  INVITATIONS_MAX,
+  invitationExpiry,
+  invitationState,
+  invitesOwnerOf,
+} from '../domain/invitation.ts';
 export type { Invitation, InvitationChannel, InvitationState } from '../domain/invitation.ts';
 export { companyDomain, isPublicEmailDomain, JOIN_REQUEST_DAYS } from '../domain/join.ts';
 export type { JoinOffer, JoinRequest } from '../domain/join.ts';
 export type { JoinAsker, WaitingRequest } from '../application/join.ts';
+export { TeamImportError, type RowFix, type SendPrepared, type TeamImportView } from '../application/teamImport.ts';
+export {
+  LIST_ROLES,
+  listPlaces,
+  listRole,
+  TEAM_IMPORT_KEEP_DAYS,
+  TEAM_IMPORT_MAX,
+  type ListedPerson,
+  type ListRole,
+  type NotSentReason,
+  type PreparedEmails,
+  type RowProblem,
+} from '../domain/teamImport.ts';
 export type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 export type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
 export {
@@ -254,6 +275,15 @@ export interface AiBudgetConsole {
     reason: string;
   }): Promise<void>;
 }
+
+/**
+ * One person of a confirmed list to invite (AIV-P2-211): the row's opaque id only, never the name or email. The worker
+ * makes the invitation as whoever confirmed the send, after asking again whether they may.
+ */
+export const TeamInvitationRequestedV1 = {
+  type: 'TeamInvitationRequested.v1',
+  payload: z.strictObject({ rowId: z.uuid() }),
+} satisfies EventDefinition<{ rowId: string }>;
 
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {

@@ -3,7 +3,7 @@ import type { Tx } from '@credalent/db';
 import type { EventDefinition } from '@credalent/db/outbox';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
-import type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
+import type { PrepareEmailInput, QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 import { TEMPLATES, type Sender, type TemplateData, type TemplateName } from '../domain/email.ts';
 import type { NotificationKind, NotificationSubject } from '../domain/inbox.ts';
 import type { Choices, MemberTemplate } from '../domain/choices.ts';
@@ -57,7 +57,7 @@ export type {
   TemplateData,
   TemplateName,
 } from '../domain/email.ts';
-export type { QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
+export type { PrepareEmailInput, QueueEmailInput, RemindedTemplate } from '../application/emails.ts';
 
 /** Written with the queued row and sent to the `notifications` queue; the worker sends the email. Ids only. */
 export const EmailQueuedV1 = {
@@ -98,6 +98,15 @@ export interface NotificationsContract {
     ctx: { tx: Tx; workspaceId: string },
     input: QueueEmailInput<T>,
   ): Promise<{ messageId: string }>;
+  /**
+   * One email for many people, each with a link token that does not exist yet (AIV-P2-211): rendered and branded as
+   * `queueEmail` does and returned sealed, with nothing written. The worker queues each copy (`createPreparedQueue`),
+   * as it renders no email itself.
+   */
+  prepareEmail<T extends TemplateName>(
+    ctx: { tx: Tx; workspaceId: string },
+    input: PrepareEmailInput<T>,
+  ): Promise<string>;
   /**
    * An evidence request (`causedBy`) went to another member (AIV-P2-213): the reminders sealed with its email are written
    * again as `sender`'s and replies to them go there. Sends and queues nothing; nothing happens with no such email.

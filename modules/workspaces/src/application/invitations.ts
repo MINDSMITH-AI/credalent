@@ -46,9 +46,10 @@ export type InviteMemberInput = JobAccess & {
 };
 /**
  * "Add people" (AIV-P2-209): one role and one set of jobs for up to `INVITATIONS_MAX` addresses, with the inviter's
- * words. `requestKey` is made when the form opens: a second send with it makes nothing.
+ * words. `requestKey` is made when the form opens: a second send with it makes nothing. `name` is for a send of one
+ * person (a row of a list, AIV-P2-211).
  */
-export type InviteMembersInput = Omit<InviteMemberInput, 'email' | 'name'> & { emails: string[]; requestKey: string };
+export type InviteMembersInput = Omit<InviteMemberInput, 'email'> & { emails: string[]; requestKey: string };
 /**
  * "Invite a hiring owner" for one job (AIV-P1-280), or a guest interviewer for it (AIV-P1-281); `reason` is the
  * inviter's, kept as the audit note.

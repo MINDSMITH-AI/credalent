@@ -1,3 +1,4 @@
+import { inboxTable, outboxTable } from '@credalent/db/outbox';
 import { tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
@@ -24,6 +25,7 @@ import { JOB_CHOICES } from '../domain/groups.ts';
 import { HAND_OVER_STATUSES } from '../domain/handOver.ts';
 import { INVITATION_CHANNELS } from '../domain/invitation.ts';
 import { JOIN_REQUEST_STATUSES } from '../domain/join.ts';
+import { NOT_SENT_REASONS, type PreparedEmails } from '../domain/teamImport.ts';
 import {
   ASSIGNABLE_ROLES,
   MEMBER_STATUSES,
@@ -580,3 +582,72 @@ export const joinRequest = workspaces
     ],
   )
   .enableRLS();
+
+// "Add many at once" (AIV-P2-210, AIV-P2-211): the workspace's one list of new people being checked. Names and emails of
+// employees: read by the owner and admins only, never logged, and deleted 30 days after `kept_since`. The uploaded file
+// itself is never kept.
+export const teamImport = workspaces
+  .table(
+    'team_import',
+    {
+      workspaceId: uuid('workspace_id')
+        .primaryKey()
+        .references(() => workspace.id),
+      // The list's own id: bringing another file makes a new one, so an old page or message never changes the new list.
+      id: uuid().notNull(),
+      fileName: text('file_name').notNull(),
+      /** When the list was brought, last sent from or places were asked for; the 30 days count from it. */
+      keptSince: timestamp('kept_since', { withTimezone: true }).notNull(),
+      // The send in progress or the last one: who confirmed it, when, and how many it has invited.
+      sentBy: uuid('sent_by'),
+      sentAt: timestamp('sent_at', { withTimezone: true }),
+      sentTotal: integer('sent_total').notNull().default(0),
+      sentCount: integer('sent_count').notNull().default(0),
+      // The invitation email per role, rendered and sealed by the notifications module when the send was confirmed: the
+      // worker renders no email. Cleared once the last row is handled.
+      emails: jsonb().$type<PreparedEmails>(),
+      // How many more places were asked for; set once, with the support request.
+      askedPlaces: integer('asked_places'),
+    },
+    (t) => [
+      check('team_import_file_name_check', sql`char_length(${t.fileName}) <= 200`),
+      tenantPolicy('team_import_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// One person of the list, as the file says it: what is wrong with a row is worked out when it is read (checkRows).
+export const teamImportRow = workspaces
+  .table(
+    'team_import_row',
+    {
+      // Also the request key of the invitation it becomes, so a row is never invited twice.
+      id: uuid().primaryKey(),
+      workspaceId: uuid('workspace_id')
+        .notNull()
+        .references(() => teamImport.workspaceId, { onDelete: 'cascade' }),
+      position: integer().notNull(),
+      name: text().notNull(),
+      email: text().notNull(),
+      role: text().notNull(),
+      groupName: text('group_name').notNull(),
+      sending: boolean().notNull().default(false),
+      /** Why the last send left this person out; null until one did, and once the row is corrected or sent again. */
+      notSent: text('not_sent', { enum: NOT_SENT_REASONS }),
+    },
+    (t) => [
+      check(
+        'team_import_row_length_check',
+        sql`char_length(${t.name}) <= 200 and char_length(${t.email}) <= 320 and char_length(${t.role}) <= 100 and char_length(${t.groupName}) <= 100`,
+      ),
+      // Must list exactly NOT_SENT_REASONS (domain/teamImport.ts); changing them needs a new migration.
+      check('team_import_row_not_sent_check', sql`${t.notSent} in ('check', 'places', 'sender', 'paused', 'failed')`),
+      index('team_import_row_order_idx').on(t.workspaceId, t.position),
+      tenantPolicy('team_import_row_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The module's events (TeamInvitationRequested.v1) and its handled messages (packages/db outboxTable, inboxTable).
+export const outbox = outboxTable(workspaces);
+export const inbox = inboxTable(workspaces);

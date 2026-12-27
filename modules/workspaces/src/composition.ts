@@ -2,6 +2,8 @@
 // Not the @credalent/db index: it also exports the migrator, whose module paths do not resolve inside a Next.js bundle.
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
+import { AlreadyHandled, type Handler } from '@credalent/db/consumer';
+import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { brandingUseCases } from './application/branding.ts';
@@ -17,12 +19,14 @@ import { statusUseCases } from './application/status.ts';
 import { trialEnded } from './domain/trial.ts';
 import { isOpen } from './domain/supportAccess.ts';
 import { supportAccessUseCases, type SupportAccessHooks } from './application/supportAccess.ts';
+import { keepRow, teamImportUseCases, type SendPrepared, type TeamImportPorts } from './application/teamImport.ts';
 import { syntheticUseCases } from './application/synthetic.ts';
 import { contextUseCases, memberReach, type ContextPorts, type JobGrants } from './application/context.ts';
 import { workspacesUseCases } from './application/workspaces.ts';
 import {
   CANDIDATE_SITE_ACTOR,
   CHANNEL_ACTOR,
+  TeamInvitationRequestedV1,
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
@@ -30,11 +34,21 @@ import {
   type WorkspaceDirectory,
   type WorkspacesContract,
 } from './contracts/index.ts';
-import { ForbiddenError, grantsCover, isAdmin, JOB_SCOPED_ROLES, type JobResource } from './domain/permissions.ts';
+import {
+  ForbiddenError,
+  grantsCover,
+  isAdmin,
+  JOB_SCOPED_ROLES,
+  WorkspacePausedError,
+  type JobResource,
+} from './domain/permissions.ts';
 import { reachCovers } from './domain/groups.ts';
 import { withDefaults } from './domain/settings.ts';
+import { TEAM_IMPORT_KEEP_DAYS, type NotSentReason } from './domain/teamImport.ts';
 import { groupStore } from './infrastructure/groups.ts';
 import { workspacesOpenTo } from './infrastructure/join.ts';
+import { inbox, outbox } from './infrastructure/schema.ts';
+import { deleteTeamImportBefore, teamImportStore } from './infrastructure/teamImport.ts';
 import { AI_DAILY_TOKEN_BUDGET, WorkspaceError, type Role } from './domain/workspace.ts';
 import {
   aiTokenUsageStore,
@@ -209,6 +223,91 @@ export async function accessRequestWaitsAsSystem(
   const { role } = await readAccess(tx, workspaceId, userId);
   return role !== null && isAdmin(role);
 }
+
+export type TeamImportContract = ReturnType<typeof teamImportUseCases>;
+type TeamImportConfig = Pick<TeamImportPorts, 'workspaces' | 'emailsOf' | 'placesFree'> & { now?: () => Date };
+
+/** "Add many at once" (AIV-P2-210, AIV-P2-211): the list of new people, for the owner and admins. */
+export const createTeamImport = ({ now = () => new Date(), ...ports }: TeamImportConfig): TeamImportContract =>
+  teamImportUseCases({
+    ...ports,
+    storeFor: (ctx) => teamImportStore(ctx.tx),
+    request: (ctx, rowId, at) =>
+      enqueue(ctx.tx, outbox, TeamInvitationRequestedV1, {
+        workspaceId: ctx.workspaceId,
+        payload: { rowId },
+        // Per send: a row that was not sent can be asked for again.
+        dedupeKey: `team-import:${rowId}:${at.getTime()}`,
+        occurredAt: at,
+      }),
+    newId,
+    now,
+  });
+
+const keep = (tx: Tx, workspaceId: string, rowId: string, notSent: NotSentReason) =>
+  keepRow(teamImportStore(tx), workspaceId, rowId, notSent);
+
+/**
+ * The worker's half of the send (AIV-P2-211): one message invites one row, in one transaction, as the person who
+ * confirmed it. Their membership and role are read again here, and `invite` asks for the row and the places again. A row
+ * that is not sent stays in the list with the reason; one that still fails on the last delivery says so too.
+ */
+export function createTeamInvitationHandler({
+  audit,
+  send,
+  ...config
+}: TeamImportConfig & { audit: AuditContract; send: SendPrepared }): Handler<{ rowId: string }> {
+  const teamImport = createTeamImport(config);
+  const inviteOne = async (tx: Tx, workspaceId: string, rowId: string) => {
+    const store = workspaceStore(tx, audit);
+    const sentBy = (await teamImportStore(tx).find(workspaceId))?.list.sentBy;
+    if (!sentBy) return;
+    const member = await store.findMember(workspaceId, sentBy);
+    // Held until commit, as a member's request holds it, so a suspension cannot land in the middle.
+    const workspace = await store.shareWorkspace(workspaceId);
+    // SAFETY: who confirmed the send must still be an active member; `invite` then asks what their role allows today.
+    if (member?.status !== 'active' || !workspace) return keep(tx, workspaceId, rowId, 'sender');
+    await store.setJobScope(null);
+    const ctx = { userId: sentBy, workspaceId, role: member.role, status: workspace.status, tx };
+    try {
+      await teamImport.invite(ctx, rowId, send);
+    } catch (error) {
+      // Refused before anything was written, so the reason can be stored in the same transaction.
+      // The paused refusal is a ForbiddenError too, so it is told apart first.
+      if (error instanceof WorkspacePausedError) return keep(tx, workspaceId, rowId, 'paused');
+      if (error instanceof ForbiddenError) return keep(tx, workspaceId, rowId, 'sender');
+      throw error;
+    }
+  };
+  return {
+    event: TeamInvitationRequestedV1,
+    inbox,
+    consumer: 'workspaces.team-invitation',
+    run: async (steps, { rowId }, { workspaceId }, delivery) => {
+      try {
+        await steps.write((tx) => inviteOne(tx, workspaceId, rowId));
+      } catch (error) {
+        if (delivery?.last && !(error instanceof AlreadyHandled))
+          await steps.read((tx) => keep(tx, workspaceId, rowId, 'failed'));
+        throw error;
+      }
+    },
+  };
+}
+
+/** The worker's daily pass (AIV-P2-211): a list untouched for `TEAM_IMPORT_KEEP_DAYS` is deleted with its rows. */
+export const createTeamImportPurge =
+  ({ db, workspaceIds, now }: { db: Db; workspaceIds(): Promise<string[]>; now(): Date }) =>
+  async (): Promise<{ deleted: number; failed: number }> => {
+    const before = new Date(now().getTime() - TEAM_IMPORT_KEEP_DAYS * 24 * 60 * 60_000);
+    const swept = { deleted: 0, failed: 0 };
+    for (const workspaceId of await workspaceIds())
+      await withWorkspace(db, workspaceId, (tx) => deleteTeamImportBefore(tx, workspaceId, before)).then(
+        (deleted) => void (swept.deleted += Number(deleted)),
+        () => void swept.failed++,
+      );
+    return swept;
+  };
 
 /** The candidate site's context (AIV-P3-008): the workspace's scoped transaction, the workspace's status, no member. */
 export function createCandidateSite(db: Db, audit: AuditContract): CandidateSite {

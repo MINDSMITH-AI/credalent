@@ -47,6 +47,15 @@ const MEMBER_ROLE_KEYS = new Set([
   'members.rolesPage.title',
   'members.rolesPage.link',
   'members.rolesPage.cardsLabel',
+  // "Add many at once" (AIV-P2-210, R-TeamImport artboard): the role a list gives each person.
+  'members.import.hint',
+  'members.import.columns.role',
+  'members.import.problems.no_role',
+  'members.import.problems.unknown_role',
+  'members.import.fix.chooseRole',
+  'members.import.fixFor.chooseRole',
+  'members.import.roleMissing',
+  'members.import.preview.roles',
   // The MCP tool whoami returns the member's own role (AIV-P1-226).
   'mcp.tools.whoami',
   // list_workspaces returns the member's role in each workspace (AIV-P1-229).
