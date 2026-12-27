@@ -1541,7 +1541,7 @@ export function createEvidenceMappingHandlers(config: {
             }),
             new Date(now().getTime() + afterMs),
           );
-        // SAFETY: checked where the work runs: a request can wait for days (the daily budget, the plan's quota), and would
+        // SAFETY: checked where the work runs: a request can be held back for days (the daily budget, for one), and would
         // then score evidence recorded after the close. `JobReopened.v1` asks again, so nothing is lost. A match run is
         // answered before the signature is read, so the person is due again rather than "could not be read".
         // shortcut: a mapping already with the model when the job closes, or mapped and not yet scored, still finishes
