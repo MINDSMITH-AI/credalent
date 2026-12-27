@@ -35,6 +35,9 @@ function subscriptionOf(type: string, object: unknown): string | null {
   }
 }
 
+const isGone = (error: unknown): boolean =>
+  error instanceof Stripe.errors.StripeInvalidRequestError && error.code === 'resource_missing';
+
 /** A subscription Stripe will never charge for again. */
 const OVER = new Set<string>(['canceled', 'incomplete_expired']);
 
@@ -104,7 +107,8 @@ export function stripeGateway({
   /** Stripe's own by default; a test answers in its place. */
   http?: Stripe.HttpClient;
 }): PaymentGateway {
-  // One retry of 10 seconds: a webhook asks Stripe while it holds a database connection.
+  // One retry of 10 seconds for each call: a webhook asks Stripe while it holds a database connection, two calls for most
+  // events and a few more for a subscription that is over.
   const stripe = new Stripe(secretKey, {
     timeout: 10_000,
     maxNetworkRetries: 1,
@@ -113,12 +117,19 @@ export function stripeGateway({
   });
   return {
     async openCheckout({ checkoutId, candidateAccountId, stripeCustomerId }) {
-      const session = await stripe.checkout.sessions.create(
-        checkoutParams({ checkoutId, candidateAccountId, stripeCustomerId }, await page()),
-        // shortcut: Stripe repeats its first answer for a key, a 500 too, for about a day, so one bad answer keeps this
-        // candidate from paying until then; start a new checkout id on a 5xx if it is ever seen.
-        { idempotencyKey: checkoutId },
-      );
+      const texts = await page();
+      const open = (customer: string | null, idempotencyKey: string) =>
+        stripe.checkout.sessions.create(
+          checkoutParams({ checkoutId, candidateAccountId, stripeCustomerId: customer }, texts),
+          { idempotencyKey },
+        );
+      // shortcut: Stripe repeats its first answer for a key, a 500 too, for about a day, so one bad answer keeps this
+      // candidate from paying until then; start a new checkout id on a 5xx if it is ever seen.
+      const session = await open(stripeCustomerId, checkoutId).catch((error: unknown) => {
+        if (!stripeCustomerId || !isGone(error)) throw error;
+        // Deleted at Stripe by a deletion that did not finish here: Stripe makes a new customer, still one page per id.
+        return open(null, `${checkoutId}:new-customer`);
+      });
       if (!session.url) throw new Error('Stripe opened a payment page without an address');
       return { id: session.id, url: session.url };
     },
@@ -141,9 +152,11 @@ export function stripeGateway({
     async end(subscriptionId) {
       const found = await stripe.subscriptions.retrieve(subscriptionId);
       const ended = OVER.has(found.status) ? found : await stripe.subscriptions.cancel(subscriptionId);
-      // Cancelling stops Stripe collecting them, but an open invoice's page would still take a payment.
-      const { data: open } = await stripe.invoices.list({ subscription: subscriptionId, status: 'open', limit: 100 });
-      for (const invoice of open) await stripe.invoices.voidInvoice(invoice.id);
+      // Cancelling stops Stripe collecting them, but the page of an open or a given-up invoice still takes a payment.
+      for (const status of ['open', 'uncollectible'] as const) {
+        const { data } = await stripe.invoices.list({ subscription: subscriptionId, status, limit: 100 });
+        for (const invoice of data) await stripe.invoices.voidInvoice(invoice.id);
+      }
       // A renewal in its first hour: never finalised, so never charged.
       const { data: drafts } = await stripe.invoices.list({
         subscription: subscriptionId,

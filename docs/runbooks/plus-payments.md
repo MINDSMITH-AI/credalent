@@ -40,7 +40,7 @@ Then check: the audit log at `/ops/audit` has "A candidate’s Plus changed afte
 
 ## Cancelling and deleting
 
-A candidate cancels or resumes at `/candidates/plus` ("Manage plan" on My applications); a cancelled Plus runs to the end of the paid month. Deleting the account ends Plus at once, without a refund, deletes the customer at Stripe (their email and card; Stripe may keep the payment records the law requires of it), closes a payment page left open, and deletes nothing if Stripe cannot be reached. **Never remove the Stripe keys while people pay:** without them nothing can be cancelled, and a candidate who has ever paid, or who once opened the payment page and did not finish, cannot delete their account until the keys are back. Cancel the subscriptions in Stripe first.
+A candidate cancels or resumes at `/candidates/plus` ("Manage plan" on My applications); a cancelled Plus runs to the end of the paid month. Deleting the account ends Plus at once, without a refund, deletes the customer at Stripe (their email and card; Stripe may keep the payment records the law requires of it), closes a payment page left open, and deletes nothing if Stripe cannot be reached. **Never remove the Stripe keys while people pay:** without them nothing can be cancelled, and a candidate who has ever paid, or who once opened the payment page and did not finish, cannot delete their account until the keys are back. Cancelling the subscriptions in Stripe stops the charges, but deletions still wait for the keys.
 
 ## Locally
 

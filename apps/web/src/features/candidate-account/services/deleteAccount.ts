@@ -27,6 +27,8 @@ export const deleteMyAccountAndData = sessionEntry(
       // First, so nobody is charged for an account that is gone: if Stripe cannot stop the renewal, nothing is deleted.
       await closeMyPlus(userId);
       await deleteMine(userId, verified);
+      // Again: a payment page opened on another device while the deletion ran would outlive the account.
+      await closeMyPlus(userId);
     } catch (error) {
       log.error({ area: 'candidate-delete', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'failed');
       return 'failed';

@@ -54,10 +54,8 @@ export type PlusPaymentStore = SubscriptionStore & {
   /** Free until paid, with no Stripe subscription. */
   startPending(candidateAccountId: string, checkoutId: string, at: Date): Promise<void>;
   saveSession(candidateAccountId: string, checkoutId: string, sessionId: string): Promise<void>;
-  /** The payment page is settled and sold nothing that lasts: the plan is left as it is. */
-  clearCheckout(candidateAccountId: string, at: Date): Promise<void>;
-  /** The Stripe customer is gone, so a later payment starts a new one. */
-  forgetCustomer(candidateAccountId: string, at: Date): Promise<void>;
+  /** The payment page is settled, and this is the account's customer at Stripe now, if any. The plan is left as it is. */
+  settleCheckout(candidateAccountId: string, stripeCustomerId: string | null, at: Date): Promise<void>;
   savePaid(
     candidateAccountId: string,
     paid: {
@@ -180,7 +178,7 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
         // SAFETY: Stripe leaves the last invoice open when it gives up on a renewal, and a tab still open could pay it.
         if (over) await gateway.end(subscriptionId);
         if (held) await saveChange(store, row, stripe, { cause: event.id, at });
-        else await store.clearCheckout(candidateAccountId, at);
+        else await store.settleCheckout(candidateAccountId, stripe.customerId, at);
         return paidAfterEnd ?? 'applied';
       });
     },
@@ -208,8 +206,10 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
       inAccount(candidateAccountId, async (store) => {
         await store.lock(candidateAccountId);
         const row = await store.get(candidateAccountId);
-        let subscriptionId = row?.stripeSubscriptionId ?? null;
-        if (row?.checkoutId) {
+        // Nothing at Stripe, or an earlier try finished there.
+        if (!row?.checkoutId && !row?.stripeCustomerId) return;
+        let subscriptionId = row.stripeSubscriptionId;
+        if (row.checkoutId) {
           const { checkoutId, stripeCustomerId } = row;
           // A page whose id was never saved is the same page asked for again.
           const sessionId =
@@ -217,7 +217,6 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
             (await gateway.openCheckout({ checkoutId, candidateAccountId, stripeCustomerId })).id;
           subscriptionId = await gateway.closeCheckout(sessionId);
         }
-        if (!row) return;
         // SAFETY: now, not at the period end: a renewal already started would still be charged after the account is gone.
         const stripe = subscriptionId && (await gateway.end(subscriptionId));
         if (stripe && planFromStripe(stripe)?.status !== 'ended')
@@ -225,7 +224,7 @@ export const plusPaymentUseCases = ({ gateway, inAccount, newId, now }: PlusPaym
         // The page may have made a customer the row does not know yet.
         for (const customerId of new Set([row.stripeCustomerId, stripe && stripe.customerId]))
           if (customerId) await gateway.deleteCustomer(customerId);
-        await store.forgetCustomer(candidateAccountId, now());
+        await store.settleCheckout(candidateAccountId, null, now());
         if (stripe)
           await saveChange(
             store,

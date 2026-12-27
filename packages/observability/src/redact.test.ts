@@ -126,6 +126,14 @@ describe('Scenario Outline: Personal data is redacted', () => {
     });
   });
 
+  it('AIV-P4-029: a payment to look at in Stripe keeps the two ids, and any other Stripe key is redacted', () => {
+    const ids = { 'stripe.event_id': 'evt_test_001', 'stripe.subscription_id': 'sub_1' };
+    expect(exportLog({ ...ids, 'stripe.customer': 'cus_1' })?.attributes).toEqual({
+      ...ids,
+      'stripe.customer': REDACTED,
+    });
+  });
+
   it('AI call telemetry keeps its values, and any other AI key is redacted', () => {
     const attributes = {
       'credalent.ai.operation': 'chat',

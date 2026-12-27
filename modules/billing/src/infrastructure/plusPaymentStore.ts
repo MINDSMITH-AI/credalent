@@ -52,14 +52,11 @@ export function plusPaymentStore(
         .set({ checkoutSessionId })
         .where(and(mine(candidateAccountId), eq(subscription.checkoutId, checkoutId)));
     },
-    async clearCheckout(candidateAccountId, updatedAt) {
+    async settleCheckout(candidateAccountId, stripeCustomerId, updatedAt) {
       await tx
         .update(subscription)
-        .set({ checkoutId: null, checkoutSessionId: null, updatedAt })
+        .set({ stripeCustomerId, checkoutId: null, checkoutSessionId: null, updatedAt })
         .where(mine(candidateAccountId));
-    },
-    async forgetCustomer(candidateAccountId, updatedAt) {
-      await tx.update(subscription).set({ stripeCustomerId: null, updatedAt }).where(mine(candidateAccountId));
     },
     async savePaid(candidateAccountId, { stripe, status, currentPeriodEnd }, at) {
       await tx

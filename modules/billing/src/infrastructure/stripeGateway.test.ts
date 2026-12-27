@@ -170,20 +170,28 @@ describe('the calls to Stripe', () => {
     expect(asked[0]).toContain('payment_settings[save_default_payment_method]=on_subscription');
   });
 
-  // SAFETY: mutation check: dropped the voiding and the draft's update from `end` -> the first three cases failed
+  // SAFETY: mutation check: dropped the voiding and the draft's update from `end` -> the first four cases failed
   it.each([
-    ['past_due', ['in_1', 'in_2'], [], [`DELETE ${SUB}`, 'POST /v1/invoices/in_1/void', 'POST /v1/invoices/in_2/void']],
-    ['active', [], [['in_3', true]], [`DELETE ${SUB}`, 'POST /v1/invoices/in_3 auto_advance=false']],
-    ['canceled', ['in_1'], [], ['POST /v1/invoices/in_1/void']],
-    ['canceled', [], [['in_3', false]], []],
-  ] as [string, string[], [string, boolean][], string[]][])(
-    'ends a subscription that is %s and stops its unpaid invoices, open %j and draft %j',
-    async (status, open, drafts, changes) => {
+    [
+      'past_due',
+      ['in_1', 'in_2'],
+      [],
+      [],
+      [`DELETE ${SUB}`, 'POST /v1/invoices/in_1/void', 'POST /v1/invoices/in_2/void'],
+    ],
+    ['canceled', [], ['in_1'], [], ['POST /v1/invoices/in_1/void']],
+    ['active', [], [], [['in_3', true]], [`DELETE ${SUB}`, 'POST /v1/invoices/in_3 auto_advance=false']],
+    ['canceled', ['in_1'], [], [], ['POST /v1/invoices/in_1/void']],
+    ['canceled', [], [], [['in_3', false]], []],
+  ] as [string, string[], string[], [string, boolean][], string[]][])(
+    'ends a subscription that is %s and stops its unpaid invoices: open %j, uncollectible %j, draft %j',
+    async (status, open, givenUp, drafts, changes) => {
       const list = '/v1/invoices?subscription=sub_1&status=';
       const { stripe, asked } = overHttp({
         [`GET ${SUB}`]: stripeSubscription({ status }),
         [`DELETE ${SUB}`]: stripeSubscription({ status: 'canceled', ended_at: 1_500 }),
         [`GET ${list}open&limit=100`]: { data: open.map((id) => ({ id })) },
+        [`GET ${list}uncollectible&limit=100`]: { data: givenUp.map((id) => ({ id })) },
         [`GET ${list}draft&limit=100`]: { data: drafts.map(([id, auto_advance]) => ({ id, auto_advance })) },
         'POST /v1/invoices/in_1/void': {},
         'POST /v1/invoices/in_2/void': {},
@@ -199,6 +207,25 @@ describe('the calls to Stripe', () => {
     await stripe.deleteCustomer('cus_1');
     await stripe.deleteCustomer('cus_gone');
     expect(asked).toEqual(['DELETE /v1/customers/cus_1', 'DELETE /v1/customers/cus_gone']);
+  });
+
+  // SAFETY: mutation check: AIV-P4-029: dropped the second try from `openCheckout` -> this test failed (no such customer)
+  it('a stored customer that is gone does not stop a new payment, still one page for one checkout', async () => {
+    const asked: string[] = [];
+    const http = Stripe.createFetchHttpClient((async (_url: URL | string, init?: RequestInit) => {
+      const body = decodeURIComponent(String(init?.body));
+      asked.push(new Headers(init?.headers).get('idempotency-key') ?? '');
+      return body.includes('customer=cus_gone')
+        ? Response.json(
+            { error: { type: 'invalid_request_error', code: 'resource_missing', message: 'No such customer' } },
+            { status: 400 },
+          )
+        : Response.json({ id: 'cs_1', url: 'https://pay.example/1' });
+    }) as typeof fetch);
+    const stripe = stripeGateway({ secretKey: 'synthetic', webhookSecret: SECRET, page: async () => page, http });
+    const ask = { checkoutId: CHECKOUT, candidateAccountId: SARA, stripeCustomerId: 'cus_gone' };
+    expect(await stripe.openCheckout(ask)).toEqual({ id: 'cs_1', url: 'https://pay.example/1' });
+    expect(asked).toEqual([CHECKOUT, `${CHECKOUT}:new-customer`]);
   });
 
   it('any other refusal to delete a customer is an error', async () => {

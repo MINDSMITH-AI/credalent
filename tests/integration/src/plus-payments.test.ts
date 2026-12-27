@@ -36,7 +36,10 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 
 /** Stripe: its pages by our checkout id, and its subscriptions, which a test changes as Stripe would. */
-let pages: Map<string, { id: string; url: string; status: string; candidateAccountId: string }>;
+let pages: Map<
+  string,
+  { id: string; url: string; status: string; candidateAccountId: string; stripeCustomerId: string | null }
+>;
 let subs: Map<string, StripeSubscription>;
 /** What an answer about a subscription waits on, for a test that needs two in flight or a failure. */
 let hold: () => Promise<void>;
@@ -59,11 +62,19 @@ function update(id: string, over: Partial<StripeSubscription>): StripeSubscripti
 let invoice: Awaited<ReturnType<PaymentGateway['unpaidInvoice']>>;
 
 const gateway: PaymentGateway = {
-  async openCheckout({ checkoutId, candidateAccountId }) {
+  async openCheckout({ checkoutId, candidateAccountId, stripeCustomerId }) {
     const known = pages.get(checkoutId);
+    // As Stripe does with an idempotency key it has seen.
+    if (known && known.stripeCustomerId !== stripeCustomerId) throw new Error('the same key with another request');
     if (known) return known;
     const n = pages.size + 1;
-    const page = { id: `cs_${n}`, url: `https://pay.example/${n}`, status: 'open', candidateAccountId };
+    const page = {
+      id: `cs_${n}`,
+      url: `https://pay.example/${n}`,
+      status: 'open',
+      candidateAccountId,
+      stripeCustomerId,
+    };
     pages.set(checkoutId, page);
     return page;
   },
@@ -712,7 +723,8 @@ describe('Close the gaps in Plus payments (AIV-P4-029)', () => {
     expect((await written()).emails).toBe(3);
   });
 
-  // SAFETY: mutation check: saved the cancelled subscription over the row instead of clearing the checkout -> this test failed (the complimentary Plus ended)
+  // SAFETY: mutation check: saved the cancelled subscription over the row instead of settling the checkout -> this test failed (the complimentary Plus ended)
+  // SAFETY: mutation check: settled it without the customer's id -> this test failed (the customer outlived the account)
   it('Scenario: A refunded checkout does not block a complimentary Plus from ending cleanly', async () => {
     await payments.startCheckout(sara);
     payOnPage();
@@ -722,10 +734,13 @@ describe('Close the gaps in Plus payments (AIV-P4-029)', () => {
     change({ status: 'canceled', endedAt: START });
     expect(await deliver('customer.subscription.deleted')).toBe('applied');
     expect(await row()).toMatchObject({ checkout_id: null, checkout_session_id: null, stripe_subscription_id: null });
-    expect(await billing.plusPlan(sara)).toEqual({ ...given, atStripe: false });
+    expect(await billing.plusPlan(sara)).toEqual({ ...given, atStripe: true });
     expect(await written()).toEqual({ ...before, events: before.events + 1 });
     now = new Date('2027-03-01T09:00:00.000Z');
     expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/2' });
+    // The customer that payment made is still known, and goes with the account.
+    await payments.close(sara);
+    expect(customers.size).toBe(0);
   });
 });
 
@@ -777,6 +792,20 @@ describe('Deleting the account (AIV-P4-006)', () => {
     await payments.close(sara);
     expect(customers.size).toBe(0);
     expect(await row()).toMatchObject({ status: 'cancel_at_period_end', stripe_customer_id: null });
+  });
+
+  // SAFETY: mutation check: left the checkout id when the customer goes -> this test failed (the same key with another request)
+  it('an account whose deletion did not finish can be deleted again, or buy again, though its page was never saved', async () => {
+    await onPlus();
+    change({ status: 'canceled', endedAt: START });
+    await deliver('customer.subscription.deleted');
+    await payments.startCheckout(sara);
+    await admin.execute(
+      sql`update billing.subscription set checkout_session_id = null where candidate_account_id = ${sara}`,
+    );
+    await payments.close(sara);
+    await payments.close(sara);
+    expect(await payments.startCheckout(sara)).toEqual({ url: 'https://pay.example/3' });
   });
 
   // SAFETY: mutation check: swallowed the error of `deleteCustomer` -> this test failed (it resolved)

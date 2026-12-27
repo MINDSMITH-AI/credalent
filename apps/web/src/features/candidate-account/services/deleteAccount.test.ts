@@ -14,10 +14,14 @@ vi.mock('@/server/candidateBilling', () => ({ closeMyPlus: h.close }));
 
 beforeEach(() => vi.resetAllMocks());
 
-it('stops the renewal, then deletes the account', async () => {
+// SAFETY: mutation check: AIV-P4-029: removed the second `closeMyPlus` -> this test failed (called once)
+it('stops the renewal, deletes the account, then closes what another device opened meanwhile', async () => {
+  const order: string[] = [];
+  h.close.mockImplementation(async () => void order.push('close'));
+  h.deleteMine.mockImplementation(async () => void order.push('delete'));
   await deleteMyAccountAndData({ email });
-  expect(h.close).toHaveBeenCalledExactlyOnceWith(SARA);
-  expect(h.deleteMine).toHaveBeenCalledOnce();
+  expect(order).toEqual(['close', 'delete', 'close']);
+  expect(h.close).toHaveBeenCalledWith(SARA);
 });
 
 // SAFETY: mutation check: moved the cancellation after deleteMine -> this test failed (the account was deleted)
