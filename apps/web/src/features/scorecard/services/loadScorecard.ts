@@ -110,6 +110,7 @@ export async function loadScorecard(interviewId: string): Promise<ScorecardData 
       scheduledAt: row.scheduledAt,
       today: row.today,
       interviewer: row.interviewer,
+      interviewerUserId: interview.interviewerUserId,
       profileHref: profileHref(candidateId, jobId),
       rankingHref: `/app/jobs/${jobId}/candidates`,
       video: (interview.roundFormat ?? 'video_call') === 'video_call',

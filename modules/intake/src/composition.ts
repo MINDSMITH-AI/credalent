@@ -88,7 +88,7 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
 
 /**
  * `now` is the injected clock (AGENTS.md 3.9); tests pass a fixed one. `interviews` are what choosing for interview
- * calls (AIV-P1-114): the interviews contract's `createInterview`, as a function so the modules need no package edge; without them `chooseForInterview` throws.
+ * calls (AIV-P1-114): the interviews contract's `createInterview` and `holdForBooking`, as functions so the modules need no package edge; without them `chooseForInterview` throws.
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings'>,

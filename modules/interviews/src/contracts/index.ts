@@ -4,6 +4,7 @@ import type { EventDefinition } from '@credalent/db/outbox';
 import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 import type {
+  BookingHold,
   CreateInterviewInput,
   InterviewFilter,
   RescheduleInterviewInput,
@@ -322,6 +323,11 @@ export interface InterviewsContract {
    */
   createInterview(ctx: WorkspaceContext, input: CreateInterviewInput): Promise<{ interviewId: string }>;
   /**
+   * Admins and recruiters on the job: holds every round and interviewer one transaction is about to book, in the one
+   * order the module takes them, until it commits (AIV-P2-213). First, by a caller that books in more than one step.
+   */
+  holdForBooking(ctx: WorkspaceContext, jobId: string, booking: BookingHold): Promise<void>;
+  /**
    * A job's interview rounds (AIV-P2-095): its own plan, else the workspace default, else three built-in rounds. For
    * anyone who may see the job's interviews (`interview.view`); null for a job the context cannot see. With `jobId`
    * null, the workspace default, for admins (`workspace.settings`). `roundsInUse`: the highest round the job's interviews
@@ -586,10 +592,16 @@ export interface InterviewsContract {
    * assessment changes only when the scorecard is submitted (AIV-P2-006). Only the interview's interviewer, on a job
    * they can reach, or a workspace admin: `ForbiddenError`, storing nothing, for anyone else, an interviewer or hiring
    * owner with no grant on the job included. Throws `InterviewError` `interview_not_found`, `scorecard_submitted` (completed:
-   * "Already submitted"), `scorecard_closed` (cancelled), `competency_not_in_interview` (a competency outside the interview's rubric version, or one listed twice; any competency of that version may be rated, AIV-P1-473); a zod
+   * "Already submitted"), `scorecard_closed` (cancelled), `interviewer_changed` (`interviewerUserId`, whose scorecard the page showed, no
+   * longer holds the interview, AIV-P2-213), `competency_not_in_interview` (a competency outside the interview's rubric version, or one listed twice; any competency of that version may be rated, AIV-P1-473); a zod
    * error for a draft that is not `scorecardDraftSchema`.
    */
-  saveScorecardDraft(ctx: WorkspaceContext, interviewId: string, draft: ScorecardDraft): Promise<void>;
+  saveScorecardDraft(
+    ctx: WorkspaceContext,
+    interviewId: string,
+    draft: ScorecardDraft,
+    interviewerUserId: string,
+  ): Promise<void>;
   /**
    * What the scorecard's ratings would do to the candidate's latest assessment (AIV-P2-005): the assessment's
    * `previewScoreChange` on the interview, strength and proven level before and after per rated competency and the
@@ -610,7 +622,7 @@ export interface InterviewsContract {
    * in this round has no rating: no evidence, no change, no entry; it stays a gap. `previewId` is the
    * `previewScorecardRatings` result the person saw, null with nothing rated. Who as `saveScorecardDraft`. Throws, storing
    * nothing: `InterviewError` `interview_not_found`, `scorecard_submitted` ("Already submitted": a second submit, or a
-   * double click), `scorecard_closed` (cancelled), `interview_not_held` (scheduled ahead), `scorecard_incomplete` (a
+   * double click), `scorecard_closed` (cancelled), `interviewer_changed` (as `saveScorecardDraft`), `interview_not_held` (scheduled ahead), `scorecard_incomplete` (a
    * competency neither rated nor marked as not tested, or rated with no note), `not_assessed`, `competency_not_in_rubric`
    * and `preview_changed` (the assessment is not the one previewed); `ForbiddenError`; a zod error for a malformed input.
    */
@@ -654,12 +666,14 @@ export interface InterviewsContract {
    * draft is the interviewer's unsubmitted word). Who as `submitMeetingSummary`; a recruiter may not fill a competency
    * the interviewer has rated (`competency_rated`). Throws `InterviewError` `summary_not_found`, `summary_decided` (not
    * waiting for a decision), `proposal_not_found` (a competency the summary does not cover), `competency_rated`,
-   * `scorecard_submitted`, `scorecard_closed`; anything thrown stores nothing.
+   * `scorecard_submitted`, `scorecard_closed`, `interviewer_changed` (as `saveScorecardDraft`); anything thrown stores
+   * nothing.
    */
   fillScorecardFromSummary(
     ctx: WorkspaceContext,
     summaryId: string,
     competencyIds: readonly string[],
+    interviewerUserId: string,
   ): Promise<ScorecardDraft | null>;
   /**
    * Declines every proposal: no draft, score, evidence or audit entry is written, and the summary stays on the

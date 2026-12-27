@@ -103,6 +103,7 @@ function setup(interview = INTERVIEW) {
   const shared = {
     storeFor: () => ({
       find: async (_w: string, interviewId: string) => (interviewId === interview.id ? interview : null),
+      lockRound: async () => undefined,
       findDraft: async () => drafts.draft,
       saveDraft: async ({ competencies, recommendation }: ScorecardDraft) => {
         calls.push('draft');
@@ -335,7 +336,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
       competencies: [{ competencyId: COST, rating: 'partly_shown', note: 'My note.', questions: [question] }],
       recommendation: 'more_evidence',
     };
-    const filled = await s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL]);
+    const filled = await s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL], LINA);
     expect(filled).toEqual({
       competencies: [
         { competencyId: RETRIEVAL, rating: 'clearly_shown', note: `“${QUOTE}”`, questions: [] },
@@ -350,7 +351,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     for (const port of Object.values(s.decisions)) expect(port).not.toHaveBeenCalled();
     // Fills once.
     await expect(
-      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL]),
+      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL], LINA),
     ).rejects.toMatchObject({ code: 'summary_decided' });
   });
 
@@ -359,10 +360,10 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     const summaryId = await s.submit();
     await s.analyse(summaryId);
     const lina = ctxAs('interviewer', LINA);
-    await expect(s.useCases.fillScorecardFromSummary(lina, summaryId, [COST])).rejects.toMatchObject({
+    await expect(s.useCases.fillScorecardFromSummary(lina, summaryId, [COST], LINA)).rejects.toMatchObject({
       code: 'proposal_not_found',
     });
-    await expect(s.useCases.fillScorecardFromSummary(lina, summaryId, [])).rejects.toThrow();
+    await expect(s.useCases.fillScorecardFromSummary(lina, summaryId, [], LINA)).rejects.toThrow();
     expect(s.drafts.draft).toBeNull();
     expect(s.summaries[0]?.status).toBe('proposed');
     for (const [status, code] of [
@@ -374,7 +375,7 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
       const closedId = await closed.submit();
       await closed.analyse(closedId);
       interview.status = status;
-      await expect(closed.useCases.fillScorecardFromSummary(lina, closedId, [RETRIEVAL])).rejects.toMatchObject({
+      await expect(closed.useCases.fillScorecardFromSummary(lina, closedId, [RETRIEVAL], LINA)).rejects.toMatchObject({
         code,
       });
       expect(closed.drafts.draft).toBeNull();
@@ -408,7 +409,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     expect(s.summaries).toEqual([]);
     const summaryId = await s.submit();
     await s.analyse(summaryId);
-    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])).rejects.toBeInstanceOf(
+    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)).rejects.toBeInstanceOf(
       ForbiddenError,
     );
     await expect(s.useCases.declineSummaryProposals(ctx, summaryId)).rejects.toBeInstanceOf(ForbiddenError);
@@ -430,7 +431,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
       rated: [],
     });
     // SAFETY: mutation check: returned the draft to everyone -> this test failed (the recruiter got Lina's draft)
-    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])).resolves.toBeNull();
+    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)).resolves.toBeNull();
     expect(s.drafts.draft?.competencies).toContainEqual({
       competencyId: RETRIEVAL,
       rating: 'clearly_shown',
@@ -458,7 +459,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     const ctx = ctxAs('recruiter', AYESHA);
     // Ids only: never the interviewer's rating or note.
     expect((await s.useCases.getMeetingSummary(ctx, INTERVIEW.id))?.summary?.rated).toEqual([RETRIEVAL]);
-    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL])).rejects.toMatchObject({
+    await expect(s.useCases.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA)).rejects.toMatchObject({
       code: 'competency_rated',
     });
     expect(s.drafts.draft).toEqual({ competencies: [own], recommendation: null });
@@ -480,7 +481,7 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     });
     await expect(s.useCases.getMeetingSummary(ctxAs('admin'), id(999))).resolves.toBeNull();
     await expect(
-      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), id(998), [RETRIEVAL]),
+      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), id(998), [RETRIEVAL], LINA),
     ).rejects.toMatchObject({ code: 'summary_not_found' });
   });
 
@@ -621,7 +622,7 @@ describe('analysing a stored transcript', () => {
     const { s, summaryId } = await analysed([{ competencyId: 'C1', quote: ANSWER }]);
     const [retrieval] = await s.store.proposals('w1', summaryId);
     expect(retrieval).toMatchObject({ finding: 'clearly_shown', excerpt: ANSWER, excerptAtMs: 857_000, note: null });
-    await s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL]);
+    await s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL], LINA);
     expect(s.calls).toContain('draft');
   });
 

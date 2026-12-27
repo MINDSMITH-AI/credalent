@@ -41,7 +41,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const filled = { interviewId: INTERVIEW, summary: { summaryId: SUMMARY, status: 'filled' } };
-const input = { interviewId: INTERVIEW, summaryId: SUMMARY, competencyIds: [RETRIEVAL] };
+const input = { interviewId: INTERVIEW, summaryId: SUMMARY, competencyIds: [RETRIEVAL], interviewerUserId: SUMMARY };
 const draft = { competencies: [], recommendation: null };
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ describe('fillScorecard', () => {
   it('answers the stored draft with the panel', async () => {
     fake.fill.mockResolvedValue(draft);
     await expect(fillScorecard(input)).resolves.toEqual({ panel: filled, draft });
-    expect(fake.fill).toHaveBeenCalledWith(ctx, SUMMARY, [RETRIEVAL]);
+    expect(fake.fill).toHaveBeenCalledWith(ctx, SUMMARY, [RETRIEVAL], SUMMARY);
   });
 
   it('a summary already decided (a fill in another tab) shows the stored panel and no draft, not "That did not go through"', async () => {

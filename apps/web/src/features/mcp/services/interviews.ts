@@ -364,6 +364,7 @@ export const chooseForInterview = mcpWriteTool(
           {
             connector: { client, tool: 'choose_for_interview', confirmed: confirmedInCredalent(t, client) },
             ...(slot && {
+              interviewerUserIds: [interviewerUserId],
               alongside: async ([chosen]) => {
                 if (!chosen) return;
                 const scheduled = await refusing(() =>

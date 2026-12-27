@@ -111,7 +111,11 @@ export function ScorecardClient({
           <MeetingSummaryClient
             data={summary}
             // A recruiter's fill lands in the interviewer's draft, which never reaches this read-only form.
-            scorecard={{ rated, onFilled: data.canEdit ? scorecard.onFilled : () => {} }}
+            scorecard={{
+              interviewerUserId: scorecard.interviewerUserId,
+              rated,
+              onFilled: data.canEdit ? scorecard.onFilled : () => {},
+            }}
             onProposalsOpen={setProposalsOpen}
             onBusy={setSummaryBusy}
           />

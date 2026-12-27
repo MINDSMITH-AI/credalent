@@ -81,11 +81,19 @@ describe('startingDraft', () => {
 describe('saveDraftInput', () => {
   it('takes an interview id and a draft, and nothing else', () => {
     const draft = startingDraft(shown, null);
-    expect(saveDraftInput.safeParse({ interviewId: RETRIEVAL, draft }).success).toBe(true);
-    expect(saveDraftInput.safeParse({ interviewId: 'daniel', draft }).success).toBe(false);
-    expect(saveDraftInput.safeParse({ interviewId: RETRIEVAL, draft: { ...draft, overallScore: 4 } }).success).toBe(
+    expect(saveDraftInput.safeParse({ interviewId: RETRIEVAL, draft, interviewerUserId: RETRIEVAL }).success).toBe(
+      true,
+    );
+    expect(saveDraftInput.safeParse({ interviewId: 'daniel', draft, interviewerUserId: RETRIEVAL }).success).toBe(
       false,
     );
+    expect(
+      saveDraftInput.safeParse({
+        interviewId: RETRIEVAL,
+        draft: { ...draft, overallScore: 4 },
+        interviewerUserId: RETRIEVAL,
+      }).success,
+    ).toBe(false);
   });
 });
 

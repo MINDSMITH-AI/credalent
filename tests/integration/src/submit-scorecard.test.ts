@@ -9,7 +9,7 @@ import { createAssessment } from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidates, displayNamesInWorkspace } from '@credalent/candidates/composition';
-import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import type { IntakeContract } from '@credalent/intake';
@@ -22,6 +22,7 @@ import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { whileHeld } from './lockWait.ts';
 
 // AIV-P2-006 against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005): the real
 // interviews, assessment, evidence and audit modules wired as apps/web/src/server wires them. Synthetic cast only. The
@@ -169,7 +170,7 @@ const rated = (): ScorecardDraft => ({
 
 /** Lina saves the draft and previews its ratings, as the page does; the preview id, null with nothing rated. */
 const prepared = async (interviewId: string, draft: ScorecardDraft) => {
-  await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, draft));
+  await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, interviewId, draft, LINA));
   const ratings = draft.competencies.flatMap((c) =>
     c.rating && !c.questions.every((q) => q.mark) ? [{ competencyId: c.competencyId, rating: c.rating }] : [],
   );
@@ -179,7 +180,7 @@ const prepared = async (interviewId: string, draft: ScorecardDraft) => {
 };
 
 const submit = (interviewId: string, previewId: string | null, userId = LINA, workspaceId = w1, via = interviews) =>
-  as(userId, workspaceId, (ctx) => via.submitScorecard(ctx, interviewId, { previewId }));
+  as(userId, workspaceId, (ctx) => via.submitScorecard(ctx, interviewId, { previewId, interviewerUserId: LINA }));
 
 /** Everything a submit may write, counted for one candidate and interview. */
 const written = async (candidateId: string, interviewId: string) => {
@@ -652,7 +653,7 @@ describe('Scenario: A question marked "Asked and answered"', () => {
       (await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, d.interviewId)))?.draft?.competencies.map((c) =>
         c.questions.map((q) => q.mark),
       );
-    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, draft));
+    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, draft, LINA));
     expect(await marks()).toEqual([['answered'], ['not_asked']]);
     const { previewId } = await as(LINA, w1, (ctx) =>
       interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
@@ -931,5 +932,66 @@ describe('Explain your own code (AIV-P2-103)', () => {
     const d = await started();
     await cited(w1, d.candidateId);
     await expect(offered(d.interviewId, NOOR)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+const after = async (interviewId: string) => [
+  ...(await admin.execute(sql`select i.interviewer_user_id as interviewer, i.status, d.updated_by as draft_of
+      from interviews.interview i left join interviews.scorecard_drafts d on d.interview_id = i.id
+      where i.id = ${interviewId}`)),
+];
+
+// AIV-P2-213: Lina leaves and her interview goes to Noor. As the hand-over does: the round is held, Noor holds the
+// interview and Lina's draft is deleted. A save, or a submit, that Lina's page sent just before waits, then is refused.
+const handOver = async (tx: Tx, interviewId: string) => {
+  await tx.execute(sql`select id from interviews.interview where id = ${interviewId} for update`);
+  await tx.execute(sql`update interviews.interview set interviewer_user_id = ${NOOR} where id = ${interviewId}`);
+  await tx.execute(sql`delete from interviews.scorecard_drafts where interview_id = ${interviewId}`);
+};
+const handedOver = (interviewId: string, late: () => Promise<unknown>) =>
+  whileHeld({ admin, db: app, workspaceId: w1 }, (tx) => handOver(tx, interviewId), late);
+const handOverDone = (interviewId: string) => withWorkspace(app, w1, (tx) => handOver(tx, interviewId));
+
+describe('Scenario: A scorecard sent while its interview is handed over', () => {
+  // SAFETY: mutation check: read the holder once, with no `heldForWriting`, in saveScorecardDraft -> both rows failed
+  // (Lina's and the admin's copy of her draft landed on Noor's interview)
+  it.each([
+    ['Lina’s autosave', LINA, { name: 'ForbiddenError' }],
+    ['an admin’s save of the draft they had open', AYESHA, { code: 'interviewer_changed' }],
+  ])('%s is refused, and Noor starts with an empty scorecard', async (_who, userId, refusal) => {
+    const d = await daniel();
+    await prepared(d.interviewId, rated());
+    const late = await handedOver(d.interviewId, () =>
+      as(userId, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, rated(), LINA)),
+    );
+    expect(late).toMatchObject(refusal);
+    expect(await after(d.interviewId)).toEqual([{ interviewer: NOOR, status: 'to_schedule', draft_of: null }]);
+  });
+
+  // SAFETY: mutation check: read the holder once, with no `heldForWriting`, in submitScorecard -> this test failed
+  // (Noor's interview was completed on Lina's words)
+  it('Lina’s submit is refused: the interview stays open for Noor and no score changes', async () => {
+    const d = await daniel();
+    const previewId = await prepared(d.interviewId, rated());
+    const before = await written(d.candidateId, d.interviewId);
+    const late = await handedOver(d.interviewId, () => submit(d.interviewId, previewId));
+    expect(late).toBeInstanceOf(ForbiddenError);
+    expect(await written(d.candidateId, d.interviewId)).toEqual(before);
+    expect(await after(d.interviewId)).toEqual([{ interviewer: NOOR, status: 'to_schedule', draft_of: null }]);
+  });
+
+  // SAFETY: mutation check: compared the two reads with each other, not with the page's interviewer, in `heldForWriting`
+  // -> this test failed (Lina's words were stored, then submitted, on Noor's interview)
+  it('an admin’s page left open since before the hand-over saves and submits nothing', async () => {
+    const d = await daniel();
+    const previewId = await prepared(d.interviewId, rated());
+    await handOverDone(d.interviewId);
+    const before = await written(d.candidateId, d.interviewId);
+    await expect(
+      as(AYESHA, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, rated(), LINA)),
+    ).rejects.toMatchObject({ code: 'interviewer_changed' });
+    await expect(submit(d.interviewId, previewId, AYESHA)).rejects.toMatchObject({ code: 'interviewer_changed' });
+    expect(await written(d.candidateId, d.interviewId)).toEqual(before);
+    expect(await after(d.interviewId)).toEqual([{ interviewer: NOOR, status: 'to_schedule', draft_of: null }]);
   });
 });
