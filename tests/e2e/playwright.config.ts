@@ -123,12 +123,6 @@ const shared = [
   'workspace-switcher',
 ].map((name) => `**/${name}.spec.ts`);
 
-/**
- * The whole run in CI is two jobs, each with a runner and a database of its own (e2e.yml, AIV-P1-740): one is
- * `--project=gallery`, the other sets this and runs every other project.
- */
-const noGallery = process.env['E2E_NO_GALLERY'] === '1';
-
 export default defineConfig({
   testDir: 'src',
   // The synthetic cast's workspaces (AIV-P0-010).
@@ -152,24 +146,21 @@ export default defineConfig({
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // One run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a chain.
+  // Locally one run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a
+  // chain. CI's full run splits them into four jobs (e2e.yml, AIV-P1-740).
   projects: [
-    ...(noGallery
-      ? []
-      : [
-          {
-            name: 'gallery',
-            testIgnore: [
-              ...shared,
-              /\.unconfigured\.spec\.ts$/,
-              /\.pilot\.spec\.ts$/,
-              /apply-link\.spec\.ts$/,
-              /ops-moderation\.spec\.ts$/,
-              /ops-catalogue-publish\.spec\.ts$/,
-            ],
-            use: { ...devices['Desktop Chrome'] },
-          },
-        ]),
+    {
+      name: 'gallery',
+      testIgnore: [
+        ...shared,
+        /\.unconfigured\.spec\.ts$/,
+        /\.pilot\.spec\.ts$/,
+        /apply-link\.spec\.ts$/,
+        /ops-moderation\.spec\.ts$/,
+        /ops-catalogue-publish\.spec\.ts$/,
+      ],
+      use: { ...devices['Desktop Chrome'] },
+    },
     { name: 'shared', testMatch: shared, workers: 1, use: { ...devices['Desktop Chrome'] } },
     // After the two lanes, one project at a time on the same database, each waiting for the one before
     // (AIV-P1-729): the email-off app writes to the seeded workspace, the pilot-mode app reads it, publishing adds a
@@ -179,7 +170,7 @@ export default defineConfig({
     {
       name: 'unconfigured',
       testMatch: /\.unconfigured\.spec\.ts$/,
-      dependencies: noGallery ? ['shared'] : ['gallery', 'shared'],
+      dependencies: ['gallery', 'shared'],
       workers: 1,
       use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${unconfiguredPort}` },
     },
