@@ -54,6 +54,7 @@ export type InvoiceRow = Totals & {
   overdueDays: number;
   /** How much of an invoice its credit notes took back. */
   credited: 'none' | 'part' | 'whole';
+  creditedMinor: number;
 };
 /** Everything an invoice prints and its page shows. */
 export type InvoiceDocument = InvoiceRow & {
@@ -79,7 +80,10 @@ export type InvoiceDocument = InvoiceRow & {
 };
 
 /** The invoice row as stored, with what its credit notes took back. */
-export type StoredInvoice = Omit<InvoiceDocument, 'seller' | 'buyer' | 'overdueDays' | 'undoUntil' | 'credited'> & {
+export type StoredInvoice = Omit<
+  InvoiceDocument,
+  'seller' | 'buyer' | 'overdueDays' | 'undoUntil' | 'credited' | 'creditedMinor'
+> & {
   subscriptionId: string | null;
   vatVersionId: string;
   issuedAs: IssuedAs | null;
@@ -220,6 +224,70 @@ const changeable = async (store: InvoiceStore, { id, version }: { id: string; ve
   return stored;
 };
 
+/**
+ * The draft of the subscription month in progress, once per month: the plan's price when it is due, extra members,
+ * add-ons, and last month's usage above the quota. Null when there is none to make or it is made already.
+ */
+async function draftMonth(
+  store: InvoiceStore,
+  { actorId, newId, now }: { actorId: string } & Pick<InvoicePorts, 'newId' | 'now'>,
+): Promise<string | null> {
+  const { workspaceId, subscriptions } = store;
+  const subscription = await subscriptions.byWorkspace(workspaceId);
+  if (!subscription) return null;
+  const period = billingPeriod(subscription, now().toISOString().slice(0, 10));
+  if (!period || (await store.forMonth(subscription.id, period.startsOn))) return null;
+  const held = await subscriptions.extras(workspaceId, period.startsOn);
+  const plan = held && (await subscriptions.plan(held.planId));
+  if (!held || !plan) throw new SubscriptionError('plan_not_found');
+  const { invoice: priced } = await renewalInvoice(
+    subscriptions,
+    plan,
+    { planId: plan.id, members: held.members },
+    subscription.period,
+    held.addOns,
+    period.startsOn,
+  );
+  const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
+  const lines = subscriptionLines(
+    period.planDue ? priced : null,
+    {
+      included: typeof plan.membersIncluded === 'number' ? plan.membersIncluded : null,
+      vatIncluded: plan.vat === 'included',
+    },
+    metered ? { units: metered.overageUnits, amount: metered.overage } : null,
+  );
+  if (lines.length === 0) return null;
+  const vat = vatOn(await subscriptions.vatRules(), gulfDay(now()));
+  const rateBp = vat.rateBp ?? 0;
+  const id = newId();
+  const totals = totalsOf(lines, rateBp);
+  const made = await store.insert({
+    id,
+    kind: 'invoice',
+    subscription: { id: subscription.id, month: period.startsOn },
+    periodFrom: period.startsOn,
+    periodTo: period.endsOn,
+    termsDays: 30,
+    vat: { versionId: vat.versionId, rateBp },
+    totals,
+    creditsInvoiceId: null,
+    createdAt: now(),
+  });
+  if (!made) return null;
+  await store.insertLines(id, lines);
+  await record(store, actorId, 'invoice.drafted', id, {
+    after: valuesOf({ number: null, status: 'draft', ...totals }, workspaceId),
+  });
+  return id;
+}
+
+/** The monthly run for one workspace (AIV-P5-047), as Credalent itself: safe to repeat, as each month is billed once. */
+export async function draftMonthAsSystem(store: InvoiceStore, clock: Pick<InvoicePorts, 'newId' | 'now'>) {
+  await store.lock();
+  return draftMonth(store, { actorId: SYSTEM_ACTOR, ...clock });
+}
+
 export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, newId, now }: InvoicePorts) {
   const today = () => gulfDay(now());
 
@@ -240,6 +308,7 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
     // Nothing is left to pay on an invoice taken back in full, so it is never late.
     overdueDays:
       creditedTotal(stored) === stored.totalMinor && stored.notes.length > 0 ? 0 : daysOverdue(stored, today()),
+    creditedMinor: creditedTotal(stored),
     credited: stored.notes.length === 0 ? 'none' : creditedTotal(stored) === stored.totalMinor ? 'whole' : 'part',
   });
 
@@ -266,61 +335,6 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       buyer: issuedAs?.buyer ?? (await store.details()),
       undoUntil: undoUntil(stored),
     };
-  }
-
-  /**
-   * The draft of the subscription month in progress, once per month: the plan's price when it is due, extra members,
-   * add-ons, and last month's usage above the quota. Null when there is none to make or it is made already.
-   */
-  async function draftMonth(store: InvoiceStore, actorId: string): Promise<string | null> {
-    const { workspaceId, subscriptions } = store;
-    const subscription = await subscriptions.byWorkspace(workspaceId);
-    if (!subscription) return null;
-    const period = billingPeriod(subscription, now().toISOString().slice(0, 10));
-    if (!period || (await store.forMonth(subscription.id, period.startsOn))) return null;
-    const held = await subscriptions.extras(workspaceId, period.startsOn);
-    const plan = held && (await subscriptions.plan(held.planId));
-    if (!held || !plan) throw new SubscriptionError('plan_not_found');
-    const { invoice: priced } = await renewalInvoice(
-      subscriptions,
-      plan,
-      { planId: plan.id, members: held.members },
-      subscription.period,
-      held.addOns,
-      period.startsOn,
-    );
-    const metered = period.usageMonth && (await store.usage.find(workspaceId, 'evidence.checks', period.usageMonth));
-    const lines = subscriptionLines(
-      period.planDue ? priced : null,
-      {
-        included: typeof plan.membersIncluded === 'number' ? plan.membersIncluded : null,
-        vatIncluded: plan.vat === 'included',
-      },
-      metered ? { units: metered.overageUnits, amount: metered.overage } : null,
-    );
-    if (lines.length === 0) return null;
-    const vat = vatOn(await subscriptions.vatRules(), today());
-    const rateBp = vat.rateBp ?? 0;
-    const id = newId();
-    const totals = totalsOf(lines, rateBp);
-    const made = await store.insert({
-      id,
-      kind: 'invoice',
-      subscription: { id: subscription.id, month: period.startsOn },
-      periodFrom: period.startsOn,
-      periodTo: period.endsOn,
-      termsDays: 30,
-      vat: { versionId: vat.versionId, rateBp },
-      totals,
-      creditsInvoiceId: null,
-      createdAt: now(),
-    });
-    if (!made) return null;
-    await store.insertLines(id, lines);
-    await record(store, actorId, 'invoice.drafted', id, {
-      after: valuesOf({ number: null, status: 'draft', ...totals }, workspaceId),
-    });
-    return id;
   }
 
   return {
@@ -353,18 +367,11 @@ export function invoiceUseCases({ inWorkspace, render, queueEmail, cancelEmail, 
       });
     },
 
-    /** The monthly run for one workspace (AIV-P5-047): safe to repeat, as each month is billed once. */
-    draftMonth: (workspaceId: string) =>
-      inWorkspace(workspaceId, async (store) => {
-        await store.lock();
-        return draftMonth(store, SYSTEM_ACTOR);
-      }),
-
     /** The draft to open for a customer: this month's while it is one, else the hand-made one in progress, else a new one. */
     start: ({ operatorId, workspaceId }: By & { workspaceId: string }) =>
       inWorkspace(workspaceId, async (store) => {
         await store.lock();
-        const made = await draftMonth(store, operatorId);
+        const made = await draftMonth(store, { actorId: operatorId, newId, now });
         if (made) return made;
         const subscription = await store.subscriptions.byWorkspace(workspaceId);
         const period = subscription && billingPeriod(subscription, now().toISOString().slice(0, 10));

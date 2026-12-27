@@ -24,7 +24,7 @@ const ctx = {
 describe('invoice template', () => {
   it('says the number, the total and the due day, how to pay, and attaches the PDF', async () => {
     const { subject, text, attachments } = await renderEmail('invoice', data, ctx);
-    expect(subject).toBe('Invoice CR-INV-2026-0142 from Credalent');
+    expect(subject).toBe('Credalent invoice CR-INV-2026-0142');
     expect(text.replaceAll('\u00a0', ' ')).toContain('The total is AED 1,900.50 including VAT, due 10 January 2027.');
     expect(text).toContain('IBAN: AE070331234567890123456');
     expect(attachments).toEqual([
@@ -34,7 +34,7 @@ describe('invoice template', () => {
 
   it('a reminder says it is overdue; a credit note asks for no payment', async () => {
     const reminder = await renderEmail('invoice', { ...data, kind: 'reminder' }, ctx);
-    expect(reminder.subject).toBe('Reminder: invoice CR-INV-2026-0142 is overdue');
+    expect(reminder.subject).toBe('Reminder: Credalent invoice CR-INV-2026-0142 is overdue');
     expect(reminder.text).toContain('Reference: CR-INV-2026-0142');
     const note = await renderEmail(
       'invoice',

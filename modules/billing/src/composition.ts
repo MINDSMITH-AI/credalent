@@ -24,7 +24,7 @@ import type {
   FeatureKey,
   WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
-import { invoiceUseCases, type InvoicePorts } from './application/invoices.ts';
+import { draftMonthAsSystem, invoiceUseCases, type InvoicePorts } from './application/invoices.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { usageUseCases, type UsagePorts } from './application/usage.ts';
@@ -151,6 +151,37 @@ export function createInvoices(
     newId: () => uuidv7(),
     now,
   });
+}
+
+/**
+ * The worker's monthly run (AIV-P5-047): each workspace in its own transaction, under its row-level security, drafts the
+ * month in progress when it has none. Drafts only: a person sends each. One that fails is counted, and tried again on
+ * the next pass. Counts only, never a customer.
+ */
+export function createInvoiceRun({
+  db,
+  audit,
+  workspaceIds,
+  now,
+}: {
+  db: Db;
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
+  workspaceIds: () => Promise<string[]>;
+  now: () => Date;
+}): () => Promise<{ drafted: number; failed: number }> {
+  return async () => {
+    const swept = { drafted: 0, failed: 0 };
+    for (const id of await workspaceIds())
+      try {
+        const made = await withWorkspace(db, id, (tx) =>
+          draftMonthAsSystem(invoiceStore(tx, audit, id), { newId: () => uuidv7(), now }),
+        );
+        if (made) swept.drafted += 1;
+      } catch {
+        swept.failed += 1;
+      }
+    return swept;
+  };
 }
 
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */

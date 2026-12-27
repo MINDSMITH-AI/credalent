@@ -184,12 +184,19 @@ describe('creditOf', () => {
     });
   });
 
-  // SAFETY: mutation check: `whole ? vatLeft :` removed -> this test failed (the parts came to 53, not 52)
   it('parts and the rest come to exactly the invoice, VAT included', () => {
     const first = creditOf(invoice, none, [{ lineId: 'a', quantity: 1 }]);
     expect(first.totals.vatMinor).toBe(1);
     const rest = creditOf(invoice, { quantities: { a: 1 }, vatMinor: 1 }, 'all');
     expect(rest).toMatchObject({ whole: true, totals: { subtotalMinor: 1_020, vatMinor: 51 } });
+  });
+
+  // SAFETY: mutation check: `whole ? vatLeft :` removed -> this test failed
+  it('the last part takes the VAT that rounding left behind', () => {
+    // 18 fils carry 1 of VAT; each 9 alone would carry none.
+    const small = { lines: [line('a', 2, 9)], vatRateBp: 500, vatMinor: 1 };
+    expect(creditOf(small, none, [{ lineId: 'a', quantity: 1 }]).totals.vatMinor).toBe(0);
+    expect(creditOf(small, { quantities: { a: 1 }, vatMinor: 0 }, 'all').totals.vatMinor).toBe(1);
   });
 
   // SAFETY: mutation check: the `quantity > left(line)` refusal removed -> this test failed
