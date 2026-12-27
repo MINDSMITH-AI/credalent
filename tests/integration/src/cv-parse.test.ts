@@ -1927,6 +1927,22 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     ]);
   });
 
+  // SAFETY: mutation check: added the claims without asking `personHeld` again -> this test failed ('Led two people' stored)
+  it('Scenario: someone picked for assessment while their CV is read again keeps the claims their score rests on', async () => {
+    const lines = [['Sami Haddad', 'Built a bot.', 'Led two people.']];
+    const sami = await parse('Sami Haddad', lines, answer({ statements: ['Built a bot'] }));
+    await older(sami.sourceId);
+    const held = vi.spyOn(heldPeople, 'has').mockReturnValueOnce(true);
+    try {
+      await reread(sami.candidateId);
+      await relayAndConsume(answer({ statements: ['Built a bot', 'Led two people'] }));
+      expect(held.mock.results.map((r) => r.value)).toEqual([true, false]);
+    } finally {
+      held.mockRestore();
+    }
+    expect((await read(sami.candidateId, sami.sourceId)).items.map((i) => i.excerpt)).toEqual(['Built a bot']);
+  });
+
   it('Scenario: with the AI budget spent, a held person’s links are still kept, and their claims can be asked for again', async () => {
     const line = [['Rania Haddad', 'Built a bot.']];
     const rania = await parse('Rania Haddad', line, answer({ statements: ['Built a bot'] }));

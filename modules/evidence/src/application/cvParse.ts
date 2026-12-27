@@ -816,8 +816,8 @@ export async function parseCv(
     if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
     parseOutcome('ok');
     await cvStoreFor(tx).keepRead(workspaceId, sourceId, readKey, { layout, extraction });
+    await queueLinks(tx, READ_VERSION);
     if (refresh) {
-      await queueLinks(tx, READ_VERSION);
       // SAFETY: someone picked for assessment while the model ran keeps the claims their score rests on.
       const added = (await personHeld(tx, workspaceId, source.candidateId))
         ? newClaims(items, await cvStoreFor(tx).excerpts(workspaceId, sourceId))
@@ -835,7 +835,6 @@ export async function parseCv(
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     await cvStoreFor(tx).insertItems(items, notes);
     await recordContact(tx, workspaceId, source.candidateId, contact);
-    await queueLinks(tx, READ_VERSION);
     // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
     // still read against each job's competencies, and is never left "Not yet scored" with no result at all.
     await publishRecorded(
