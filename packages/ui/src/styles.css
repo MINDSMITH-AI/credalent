@@ -362,7 +362,7 @@ html:has([data-page-bar]) {
    controls, not the bar, keep clear of the assistant's corner icon and, from lg up, of its open window, which covers the
    end of the foot: a narrower bar left the rows' ends showing beside it. The rule for the open window comes last. */
 html:has([data-bulk-bar]),
-body [data-page-scroll][data-page-scroll]:has([data-bulk-bar]),
+body [data-page-scroll]:has([data-bulk-bar]),
 [data-page-scroll]:has([data-bulk-bar]) [data-table-scroll] {
   scroll-padding-block-end: 9rem;
 }

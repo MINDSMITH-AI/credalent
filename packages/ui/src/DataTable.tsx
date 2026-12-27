@@ -463,7 +463,13 @@ export function DataTable<Row>({
         </div>
       )}
       {footer && (
-        <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-1 text-meta text-text-2">
+        <div
+          className={cx(
+            'flex min-h-13 flex-wrap items-center justify-between gap-2 px-6 py-1 text-meta text-text-2',
+            // The cards keep the line under their last one.
+            !stacked && 'border-t border-border',
+          )}
+        >
           {/* Rich text arrives as an array of nodes; one span keeps it one sentence, not flex items. */}
           {Array.isArray(footer) ? <span>{footer}</span> : footer}
         </div>

@@ -33,6 +33,8 @@ import { keyText, ListRowActions, MasterList, statusAndActions, strong } from '.
  * Each master data list in the shared list layout (MasterList.tsx, AIV-P1-683): its own columns, Edit and the ⋯ menu.
  * Columns follow the owner's mockup (name, the list's facts, Key, Status, Actions); "Used by" counts of jobs stay on each
  * record's page and in its Change state dialog.
+ * shortcut: names stay on one line and are not cut, so one far longer than today's 54 characters would make its table
+ * scroll sideways; cut it with its full name in a tooltip when such a name is added.
  */
 
 type T = ReturnType<typeof useTranslations<'ops.catalogue'>>;

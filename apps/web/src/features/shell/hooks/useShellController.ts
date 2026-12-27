@@ -34,9 +34,10 @@ export function useShellController(initialTheme: ThemeChoice) {
     const remember = () => scrolled.set(here(), area.scrollTop);
     // Read at once: the page behind is still drawn, and its own scroll events must not replace the remembered place.
     // Only when Back leads to another path: one that stays on this page (a # link, ?page=2 to ?page=1) draws no new
-    // page, so nothing would use the place up and the next page would open at it.
+    // page, so nothing would use the place up and the next page would open at it. The same for a Forward back to this
+    // page before the other one was drawn.
     const pop = () => {
-      if (here() !== shown.current) popped.current = scrolled.get(here()) ?? 0;
+      popped.current = here() === shown.current ? null : (scrolled.get(here()) ?? 0);
     };
     area.addEventListener('scroll', remember, { passive: true });
     window.addEventListener('popstate', pop);
@@ -46,6 +47,7 @@ export function useShellController(initialTheme: ThemeChoice) {
     };
   }, []);
   useEffect(() => {
+    if (shown.current === pathname) return;
     const first = shown.current === null;
     shown.current = pathname;
     const back = popped.current;
@@ -56,7 +58,8 @@ export function useShellController(initialTheme: ThemeChoice) {
       // The first page is where the browser put it: nothing is scrolled, and the focus is taken only from nobody, so
       // PageDown and Space scroll the page at once. The cost: Tab then starts in the page, and the skip link and the
       // top bar are a Shift+Tab away. Without the focus the keyboard would scroll nothing until a click.
-      if (active === document.body) page?.focus({ preventScroll: true });
+      // A # link keeps its own place for the next Tab.
+      if (active === document.body && !window.location.hash) page?.focus({ preventScroll: true });
       return;
     }
     const area = document.querySelector('[data-page-scroll]');
