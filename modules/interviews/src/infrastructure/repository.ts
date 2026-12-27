@@ -3,6 +3,7 @@ import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
 import type { ReminderStore } from '../application/reminders.ts';
+import { ONGOING } from '../domain/interview.ts';
 import { candidateLinks, interview, pendingInterviewers, roundPlans, scorecardDrafts } from './schema.ts';
 
 /**
@@ -74,6 +75,21 @@ export function interviewStore(tx: Tx): InterviewStore {
         )
         .returning({ id: interview.id });
       return moved.length === 1;
+    },
+    async setInterviewer(workspaceId, interviewId, from, to) {
+      const given = await tx
+        .update(interview)
+        .set({ interviewerUserId: to })
+        .where(
+          and(
+            eq(interview.workspaceId, workspaceId),
+            eq(interview.id, interviewId),
+            eq(interview.interviewerUserId, from),
+            inArray(interview.status, [...ONGOING]),
+          ),
+        )
+        .returning({ id: interview.id });
+      return given.length === 1;
     },
     async setMeetingUrl(workspaceId, interviewId, from, url) {
       const set = await tx
@@ -194,6 +210,13 @@ export function interviewStore(tx: Tx): InterviewStore {
             ]
           : [],
       );
+    },
+    async deleteDraft(workspaceId, interviewId) {
+      const gone = await tx
+        .delete(scorecardDrafts)
+        .where(and(eq(scorecardDrafts.workspaceId, workspaceId), eq(scorecardDrafts.interviewId, interviewId)))
+        .returning({ interviewId: scorecardDrafts.interviewId });
+      return gone.length === 1;
     },
     async saveDraft(row) {
       const { interviewId: _id, workspaceId: _workspace, ...values } = row;

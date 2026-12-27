@@ -1,5 +1,5 @@
 import 'server-only';
-import type { WorkspaceContext } from '@credalent/workspaces';
+import { onTeam, type WorkspaceContext } from '@credalent/workspaces';
 import { getIdentity } from '@/server/auth';
 import { featureState } from '@/server/features';
 import { getJobs } from '@/server/jobs';
@@ -15,17 +15,17 @@ export type AddPeopleData = {
   days: number;
   /** Places used and the plan's limit; null where nothing is limited (the pilot). */
   places: Places | null;
-  /** The addresses of the active members, so the form can name one before sending; the action checks again. */
+  /** The addresses of the people on the team, so the form can name one before sending; the action checks again. */
   onTeam: string[];
 };
 
 /**
- * The active members' addresses, lower-case. The workspaces module holds user ids only, so the addresses are read from
+ * The team's addresses, paused members' too (AIV-P2-212), lower-case. The workspaces module holds user ids only, so the addresses are read from
  * identity, in the context's transaction (a second pooled connection while it is held can exhaust the pool). The caller
  * authorises `member.invite` first.
  */
 export async function teamEmails(ctx: WorkspaceContext): Promise<string[]> {
-  const members = (await getWorkspaces().listMembers(ctx)).filter((m) => m.status === 'active');
+  const members = (await getWorkspaces().listMembers(ctx)).filter(onTeam);
   const users = await getIdentity().getUsers(
     members.map((m) => m.userId),
     ctx,

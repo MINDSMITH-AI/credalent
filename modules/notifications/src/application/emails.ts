@@ -27,7 +27,13 @@ const attachments = z.array(attachmentSchema).max(4);
  * an interviewer's booking email its overdue-scorecard reminder (AIV-P2-008), rendered while the link is at hand: only
  * the link's hash is kept anywhere else, and the worker renders no email.
  */
-export type SealedEmail = { to: string; replyTo: Sender; reminders?: Rendered[] } & Rendered;
+export type SealedEmail = {
+  to: string;
+  replyTo: Sender;
+  reminders?: Rendered[];
+  /** An evidence request's data, so its reminders can be written again for whoever takes it over (AIV-P2-213). */
+  request?: TemplateData['evidence-request'];
+} & Rendered;
 
 export type QueueEmailInput<T extends TemplateName> = {
   template: T;
@@ -128,6 +134,19 @@ export const renderText = async <T extends TemplateName>(
   timeZone: string,
 ): Promise<string> => (await renderOnly(render, template, rawData, rawSender, undefined, timeZone)).text;
 
+/** An evidence request's two reminders, more to come and last, as `sender` sends them. */
+const requestReminders = async (
+  { render }: Pick<QueuePorts, 'render'>,
+  request: TemplateData['evidence-request'],
+  sentAt: Date,
+  sender: Sender,
+  branding: EmailBranding | undefined,
+  zone: string,
+): Promise<Rendered[]> => [
+  await render('evidence-request-reminder', { ...request, sentAt, last: false }, sender, branding, zone),
+  await render('evidence-request-reminder', { ...request, sentAt, last: true }, sender, branding, zone),
+];
+
 /**
  * Validates, renders and seals the email, then writes the queued row and its outbox event in the caller's
  * transaction, so nothing is sent unless the confirmed action commits. Throws EmailError before writing.
@@ -163,22 +182,7 @@ export async function queueEmail<T extends TemplateName>(
   const booked = input.template === 'interview-scheduled' ? (data.data as TemplateData['interview-scheduled']) : null;
   const sentAt = ports.now();
   const reminders: Rendered[] | undefined = request
-    ? [
-        await ports.render(
-          'evidence-request-reminder',
-          { ...request, sentAt, last: false },
-          sender.data,
-          branding,
-          zone,
-        ),
-        await ports.render(
-          'evidence-request-reminder',
-          { ...request, sentAt, last: true },
-          sender.data,
-          branding,
-          zone,
-        ),
-      ]
+    ? await requestReminders(ports, request, sentAt, sender.data, branding, zone)
     : shortlist?.answerBy
       ? [
           await ports.render(
@@ -205,7 +209,13 @@ export async function queueEmail<T extends TemplateName>(
     workspaceId: ctx.workspaceId,
     template: input.template,
     recipientHash: ports.hash(input.to),
-    sealed: ports.seal({ to: input.to, replyTo: sender.data, ...rendered, ...(reminders && { reminders }) }),
+    sealed: ports.seal({
+      to: input.to,
+      replyTo: sender.data,
+      ...rendered,
+      ...(reminders && { reminders }),
+      ...(request && { request }),
+    }),
     status: input.hold ? 'held' : 'queued',
     causedBy: input.causedBy,
     candidateId: input.candidateId ?? null,
@@ -256,6 +266,9 @@ export async function queueReminder(
   const original = await ports.findRequestEmail(ctx.tx, ctx.workspaceId, input.causedBy, template);
   if (!original || original.status === 'failed' || original.status === 'bounced' || original.status === 'cancelled')
     return null;
+  // SAFETY: a member's reminder goes to their own address only: an interview handed over (AIV-P2-213) keeps the email of
+  // the person who left until the new interviewer's own is queued.
+  if (input.userId && original.memberId && original.memberId !== input.userId) return null;
   const { to, replyTo, reminders } = ports.open(original.sealed);
   const reminder = reminders?.[input.last ? 1 : 0];
   if (!reminder) return null;
@@ -274,6 +287,42 @@ export async function queueReminder(
   await ports.insert(ctx.tx, row);
   await ports.publishQueued(ctx.tx, row);
   return { messageId: row.id };
+}
+
+export type HandOverPorts = Pick<QueuePorts, 'render' | 'branding' | 'timeZone' | 'seal'> &
+  Pick<ReminderPorts, 'findRequestEmail' | 'open'> & { reseal(tx: Tx, id: string, sealed: string): Promise<void> };
+
+/**
+ * An evidence request went to another member (AIV-P2-213): the reminders sealed with its email are written again as
+ * theirs, and replies to them go to their address, never to the person who left. Nothing is sent or queued. Nothing
+ * happens for a request with no email.
+ * shortcut: an email sealed before its data was kept has only its reply address changed, and its reminders still name the
+ * person who left; they are at most the workspace's follow-up days old, so remove this case after the next release.
+ */
+export async function handOverRequestEmail(
+  ports: HandOverPorts,
+  ctx: { tx: Tx; workspaceId: string },
+  input: { causedBy: string; sender: Sender },
+): Promise<void> {
+  const row = await ports.findRequestEmail(ctx.tx, ctx.workspaceId, input.causedBy, 'evidence-request');
+  if (!row) return;
+  const sealed = ports.open(row.sealed);
+  const { request } = sealed;
+  const reminders =
+    request &&
+    (await requestReminders(
+      ports,
+      request,
+      row.createdAt,
+      input.sender,
+      await ports.branding(ctx),
+      await ports.timeZone(ctx),
+    ));
+  await ports.reseal(
+    ctx.tx,
+    row.id,
+    ports.seal({ ...sealed, replyTo: input.sender, ...(reminders && { reminders }) } satisfies SealedEmail),
+  );
 }
 
 /** ACS's answer to one send: accepted with its message id, or refused for good (400, 422; see acs.ts). */

@@ -4,7 +4,6 @@ import {
   inTeamFilter,
   TEAM_FILTERS,
   TEAM_PAGE_SIZE,
-  type MemberDialog,
   type MemberRow,
   type MembersView,
   type TeamFilter,
@@ -20,29 +19,22 @@ const invitationForm = (intent: 'reissue' | 'revoke', invitationId: string) => {
 
 /**
  * The team list (AIV-P2-208): the filter and the page, both in the browser (the rows came with the page), and its
- * changes. A member's role, jobs and removal are one posted action and its last result, with the one dialog open; a
- * dialog closes once its own change succeeds, and a refused change keeps it open with the error. An invitation's "Send
- * again" is sent at once (it only renews what was already sent); "Take back" is confirmed first.
+ * invitations' changes: "Send again" is sent at once (it only renews what was already sent); "Take back" is confirmed
+ * first. A member is changed on their own page (usePersonController).
  */
 export function useMembersController(all: MemberRow[]): MembersView {
   const [state, action, pending] = useActionState(manageMember, initialManageState);
-  const [dialog, setDialog] = useState<(MemberDialog & { at: number }) | null>(null);
   const [filter, setFilter] = useState<TeamFilter>('all');
   const [page, setPage] = useState(0);
   const [takingBack, setTakingBack] = useState<MemberRow | null>(null);
   // What the line above the list says: the invitation sent again (once its change has succeeded) or taken back.
   const [said, setSaid] = useState<{ what: 'sentAgain' | 'takenBack'; person: string; at: number } | null>(null);
-  const open = dialog?.at === state.done ? dialog : null;
   const shown = inTeamFilter(all, filter);
   const pages = Math.max(1, Math.ceil(shown.length / TEAM_PAGE_SIZE));
   const current = Math.min(page, pages - 1);
   return {
     state,
-    action,
     pending,
-    dialog: open && { kind: open.kind, id: open.id },
-    onOpenDialog: (next) => setDialog({ ...next, at: state.done }),
-    onCloseDialog: () => setDialog(null),
     filter,
     counts: Object.fromEntries(
       TEAM_FILTERS.map((each) => [each, inTeamFilter(all, each).length]),

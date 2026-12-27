@@ -99,6 +99,14 @@ export interface NotificationsContract {
     input: QueueEmailInput<T>,
   ): Promise<{ messageId: string }>;
   /**
+   * An evidence request (`causedBy`) went to another member (AIV-P2-213): the reminders sealed with its email are written
+   * again as `sender`'s and replies to them go there. Sends and queues nothing; nothing happens with no such email.
+   */
+  handOverRequestEmail(
+    ctx: { tx: Tx; workspaceId: string },
+    input: { causedBy: string; sender: Sender },
+  ): Promise<void>;
+  /**
    * `queueEmail` for an email to a member about their own work, as they chose to be told (AIV-P2-182): nothing is queued
    * where their email choice for its subject is off or their one 09:00 email carries it, and in their quiet time it
    * waits for the next work-day 09:00, unless that is less than four hours before `latest` or later. Membership, the

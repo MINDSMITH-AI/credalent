@@ -43,6 +43,7 @@ export async function queueCalendarFile(
   if (!at) throw new Error('the interview has no time');
   const interviewer = await getIdentity().getUser(interview.interviewerUserId, scope);
   if (!interviewer) throw new Error('interviewer not found');
+  const bookedAt = new Date();
   // As the interviewer chose (AIV-P2-182): in their quiet time it waits, unless the interview would come first.
   await email.notifications.queueMemberEmail(
     { tx: scope.tx, workspaceId: scope.workspaceId },
@@ -54,13 +55,15 @@ export async function queueCalendarFile(
       to: interviewer.email,
       causedBy: slotId(interview, at),
       sender,
+      // An interview already held, handed over for its scorecard (AIV-P2-213): kept for its overdue reminder, not sent.
+      hold: at <= bookedAt,
       data: {
         interviewId: interview.id,
         jobTitle,
         round: interview.round,
         roundName: interview.roundName,
         scheduledAt: at,
-        bookedAt: new Date(),
+        bookedAt,
         link: `${email.origin}/app/interviews/${interview.id}`,
         // One more on each move (AIV-P1-310), so the interviewer's calendar moves the event it has.
         sequence: interview.timesMoved,
