@@ -482,8 +482,8 @@ export function activeWorkspaceStore(tx: Tx): {
 }
 
 /**
- * The user's own memberships with one status, active unless `paused` is asked for (AIV-P2-212), oldest first, read in `tx`, a transaction of its own (composition.ts opens it). This is
- * the named cross-workspace read (ADR-005 point 4) through member_own_read; only this function sets `app.user_id`, which
+ * The user's own memberships with one status, active unless `paused` is asked for (AIV-P2-212), oldest first, read in
+ * `tx`, a transaction of its own (composition.ts opens it). This is the named cross-workspace read (ADR-005 point 4) through member_own_read; only this function sets `app.user_id`, which
  * the database refuses while a workspace is open (throws), and clears after the read. The architecture rule
  * `own-membership-read` is a tripwire.
  */

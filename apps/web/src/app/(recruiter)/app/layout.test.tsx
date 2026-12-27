@@ -86,6 +86,22 @@ describe('a signed-in user with no workspace', () => {
     expect(html).not.toContain('Create');
   });
 
+  it('may still ask to join another workspace of their company while paused in one', async () => {
+    state.operator = false;
+    state.paused = [{ id: 'w1', name: 'Meridian Talent' }];
+    state.offers = [
+      { workspaceId: 'w2', waiting: false, ask: 'Ask to join Gulf Talent Partners', waitingText: 'Waiting' },
+    ];
+    const page = (await RecruiterLayout({ children: null })) as ReactElement<{
+      body: string;
+      children: [ReactElement<{ offers: unknown }>];
+    }>;
+    expect(page.props.body).toContain('Your access to Meridian Talent is paused.');
+    expect(page.props.children[0].props.offers).toBe(state.offers);
+    state.paused = [];
+    state.offers = [];
+  });
+
   it('goes to the console when they are a platform operator', async () => {
     state.operator = true;
     await expect(RecruiterLayout({ children: null })).rejects.toThrow('NEXT_REDIRECT;/ops');

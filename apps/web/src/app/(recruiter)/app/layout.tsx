@@ -54,27 +54,41 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
   if (!member) {
     // A platform operator who belongs to no workspace runs Credalent, not a team: the console, not "create one".
     if (await isPlatformOperator(userId)) redirect('/ops');
+    const [t, user, paused] = await Promise.all([
+      getTranslations(defaultLocale, defaultTimeZone),
+      getIdentity().getUser(userId),
+      getWorkspaces().listMyPausedWorkspaces(userId),
+    ]);
+    // AIV-P2-218: the workspaces their own verified email's domain may ask to join; none for almost everyone, and the
+    // page then says nothing about it.
+    const offers = user ? await loadJoinOffers(user) : [];
+    const ask = offers.length > 0 && (
+      <AskToJoin
+        offers={offers}
+        labels={{
+          list: t('members.joinAsk.list'),
+          lead: t('members.joinAsk.lead'),
+          sending: t('members.joinAsk.sending'),
+          errors: {
+            tooMany: t('members.joinAsk.errors.tooMany'),
+            failed: t('members.joinAsk.errors.failed'),
+          },
+        }}
+      />
+    );
     // AIV-P2-212: paused, not without a workspace: they are told so and never offered to create one.
-    const paused = await getWorkspaces().listMyPausedWorkspaces(userId);
     if (paused.length > 0) {
-      const t = await getTranslations(defaultLocale, defaultTimeZone);
       const workspace = new Intl.ListFormat(defaultLocale, { type: 'conjunction' }).format(paused.map((w) => w.name));
       return (
         <AccessMessage title={t('access.memberPausedTitle')} body={t('access.memberPaused', { workspace })}>
+          {ask}
           <form action={signOut} className="mt-2">
             <Button type="submit">{t('access.signOut')}</Button>
           </form>
         </AccessMessage>
       );
     }
-    const [t, catalogue, user] = await Promise.all([
-      getTranslations(defaultLocale, defaultTimeZone),
-      getCatalogue().getPublishedCatalogue(),
-      getIdentity().getUser(userId),
-    ]);
-    // AIV-P2-218: the workspaces their own verified email's domain may ask to join; none for almost everyone, and the
-    // page then says nothing about it.
-    const offers = user ? await loadJoinOffers(user) : [];
+    const catalogue = await getCatalogue().getPublishedCatalogue();
     // AIV-P1-001, AIV-P1-165: they create their own and become its admin (the primary action), or ask an admin to add them.
     return (
       <AuthPage
@@ -85,20 +99,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         title={t('access.noWorkspaceTitle')}
         lead={t('access.noWorkspaceLead')}
       >
-        {offers.length > 0 && (
-          <AskToJoin
-            offers={offers}
-            labels={{
-              list: t('members.joinAsk.list'),
-              lead: t('members.joinAsk.lead'),
-              sending: t('members.joinAsk.sending'),
-              errors: {
-                tooMany: t('members.joinAsk.errors.tooMany'),
-                failed: t('members.joinAsk.errors.failed'),
-              },
-            }}
-          />
-        )}
+        {ask}
         <CreateWorkspace
           company={user ? companyFromEmail(user.email) : ''}
           focusOptions={[

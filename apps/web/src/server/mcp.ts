@@ -151,7 +151,8 @@ export class FirstRunStop extends Error {
 
 // ADR-021 point 2: while a workspace admin has not turned ChatGPT and Claude on, every workspace tool refuses. The
 // session tools (`whoami`, `list_workspaces`, `switch_workspace`) open no workspace, so they never meet the check: they
-// answer only about the member's own memberships, so the member can see where it is on and move there.
+// answer only about the member's own memberships, so the member can see where it is on and move there. A member who is
+// paused where the call would run is told so first (`stopIfPaused`).
 
 /** The member's own access to the workspace is paused (AIV-P2-212); carries its name only. */
 class AccessPaused extends Error {
