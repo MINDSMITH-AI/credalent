@@ -37,7 +37,7 @@ import { JobPicker } from './JobPicker.tsx';
  * The team list, from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-208). Deviations:
  * - A member's row keeps its icon buttons (change role, edit jobs, remove) where the artboard draws "Open": the person
  *   page is AIV-P2-212 (#1962).
- * - No "Add many at once" (AIV-P2-210), no "Groups" tab (AIV-P2-216) and no "Let colleagues join by themselves" card
+ * - No "Groups" tab (AIV-P2-216) and no "Let colleagues join by themselves" card
  *   (AIV-P2-218).
  * - No "Find a person" search: the list is 10 rows a page with its filters.
  * - Every row is one line (AGENTS.md 4): the email follows the name on the same line, and "Invited by you" follows an

@@ -30,6 +30,7 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
         app('settings/members/(list)/page.tsx'),
         web('features/members/services/memberActions.ts'),
         web('features/members/services/loadAddPeople.ts'),
+        web('features/members/services/teamImport.ts'),
       ],
     },
   ],

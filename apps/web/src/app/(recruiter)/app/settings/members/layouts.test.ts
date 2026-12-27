@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ListLayout from './(list)/layout.tsx';
 import TeamLayout from './layout.tsx';
+import TeamImportLayout from './import/layout.tsx';
 import AddPeopleLayout from './new/layout.tsx';
 
 // AIV-P2-208, AIV-P2-209: the list streams a loading state, so only a layout's check comes before it and keeps the
@@ -26,6 +27,7 @@ describe('Scenario: Other roles are refused, above any loading state', () => {
     ['Team and Roles', TeamLayout, 'team.roles'],
     ['the team list', ListLayout, 'member.invite'],
     ['Add people', AddPeopleLayout, 'member.invite'],
+    ['Add many at once', TeamImportLayout, 'member.invite'],
   ] as const;
 
   // SAFETY: mutation check: removed the authorize call from teamGate -> every row failed (the children were rendered)

@@ -70,6 +70,9 @@ describe('Scenario: Two recruiters', () => {
     const { container } = show();
     await type('Hana@example.com, bilal@example.com');
     expect(screen.getByText('6 of 10 places after this.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'add many at once' }).getAttribute('href')).toBe(
+      '/app/settings/members/import',
+    );
     expect(screen.getByText('Admins and recruiters use a place.')).toBeTruthy();
     expect(container.textContent).toContain('2 people as Recruiter');
     // The page's one bottom bar (DESIGN.md "Bottom bar"): Cancel, then the send button last.
