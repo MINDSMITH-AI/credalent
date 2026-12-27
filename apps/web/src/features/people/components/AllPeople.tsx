@@ -152,6 +152,7 @@ export function AllPeople({
       />
       <ArchiveDialog view={archive} />
       <DataTable<AllPeopleRow>
+        fill
         caption={t('all.caption')}
         columns={columns}
         stackBelow={{

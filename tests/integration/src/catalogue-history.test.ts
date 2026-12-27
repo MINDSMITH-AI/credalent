@@ -212,19 +212,21 @@ describe('Feature: Catalogue version history', () => {
     await expect(editor.listVersions(1.5)).rejects.toThrow(ZodError);
   });
 
-  it('pages by 50 (a console page, AIV-P1-694), newest first, and counts each version against the one before across a page break', async () => {
-    // Versions 9 to 58, headers only (the publish flow is tested above and in catalogue-publish.test.ts).
-    for (let v = 9; v <= 58; v++)
+  it('pages by 10 (as every list, AIV-P1-760), newest first, none skipped or repeated, and counts each version against the one before across a page break', async () => {
+    // Versions 9 to 23, headers only (the publish flow is tested above and in catalogue-publish.test.ts).
+    for (let v = 9; v <= 23; v++)
       await admin.execute(sql`insert into jobs.catalogue_version (version, status, created_by, created_at, published_by,
         published_at, reason) values (${v}, 'published', ${PIA}, now(), ${PIA}, now(), ${`Synthetic version ${v}`})`);
-    const first = await editor.listVersions(1);
-    expect(first.total).toBe(58);
-    expect(first.rows.map((r) => r.version)).toEqual(Array.from({ length: 50 }, (_, i) => 58 - i));
-    const second = await editor.listVersions(2);
-    expect(second.rows.map((r) => r.version)).toEqual([8, 7, 6, 5, 4, 3, 2, 1]);
-    expect(second.rows[0]?.counts).toEqual({ added: 1, edited: 1, retired: 1 });
-    // The last row of page 1 is counted against version 8 on the next page (it holds no entries, so it changes nothing).
-    expect(first.rows.at(-1)).toMatchObject({ version: 9, counts: { added: 0, edited: 0, retired: 0 } });
-    expect((await editor.listVersions(3)).rows).toEqual([]);
+    const pages = [await editor.listVersions(1), await editor.listVersions(2), await editor.listVersions(3)];
+    const [first, second] = pages;
+    expect(first?.total).toBe(23);
+    expect(pages.map((page) => page.rows.length)).toEqual([10, 10, 3]);
+    expect(pages.flatMap((page) => page.rows.map((r) => r.version))).toEqual(
+      Array.from({ length: 23 }, (_, i) => 23 - i),
+    );
+    expect(second?.rows.find((r) => r.version === 8)?.counts).toEqual({ added: 1, edited: 1, retired: 1 });
+    // The last row of page 1 is counted against version 13 on the next page (it holds no entries, so it changes nothing).
+    expect(first?.rows.at(-1)).toMatchObject({ version: 14, counts: { added: 0, edited: 0, retired: 0 } });
+    expect((await editor.listVersions(4)).rows).toEqual([]);
   });
 });

@@ -229,6 +229,32 @@ body:has([data-assistant-launcher]) {
     scroll-padding-block-end: 38rem;
   }
 }
+/* A list page (DataTable `fill`, DESIGN.md "List pages"): from 1024 px the shell's page is as tall as the window under
+   the top bar, so the window does not scroll; every box between the page and the table is a column that may shrink, and
+   the table's own scroll box takes the squeeze: the page header, filters, column headers, pager and any bottom bar stay.
+   In the components layer, so a wrapper's own display or flex utility still wins. Screen only: print gets every row. */
+@layer components {
+  @media screen and (width >= 64rem) {
+    [data-page-shell]:has([data-fill]) {
+      height: calc(100dvh - var(--shell-top, 65px));
+    }
+    [data-page-shell] :has([data-fill]):not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+  }
+}
+/* The assistant icon's room moves from under the page into it, or the window would scroll by that much. The open
+   assistant window keeps the body's room (above), and the window scrolls while it is open. */
+@media screen and (width >= 64rem) {
+  body:has([data-fill]):not(:has([data-assistant-drawer][data-state='open'])) {
+    padding-block-end: 0;
+  }
+  body:has([data-assistant-launcher]) [data-page-shell]:has([data-fill]) {
+    padding-block-end: 5rem;
+  }
+}
 /* AIV-P1-681: the open bulk bar sticks to the foot of the window. A row reached by keyboard scrolls clear of it at any
    width (WCAG 2.4.11; 9rem covers a bar wrapped to two rows). AIV-P1-E23: it is docked across the table's width, so its
    controls, not the bar, keep clear of the assistant's corner icon and, from lg up, of its open window, which covers the

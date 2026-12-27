@@ -29,7 +29,7 @@ const cells: (Omit<DataTableColumn<WorkspaceRow>, 'header' | 'basis'> & { id: Co
 ];
 
 /**
- * Every workspace's platform facts, newest first, 50 per page (AIV-P2-036). Never a member or candidate.
+ * Every workspace's platform facts, newest first, 10 per page (AIV-P2-036). Never a member or candidate.
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
@@ -78,6 +78,7 @@ export function WorkspacesList({ search, table }: WorkspacesListView) {
       )}
       {ready && (ready.filter.status || ready.filter.sort === 'ai') && <FilterLine {...ready.filter} />}
       <DataTable
+        fill
         caption={t('caption')}
         columns={columns}
         stackBelow={{

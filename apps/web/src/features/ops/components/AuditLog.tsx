@@ -221,6 +221,7 @@ export function AuditLog({ filters, table }: AuditLogView) {
         </search>
       )}
       <DataTable
+        fill
         caption={t('caption')}
         columns={columns}
         renderDetails={(row) => row.id === openId && <EntryDetails row={row} />}

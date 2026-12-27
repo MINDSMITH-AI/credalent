@@ -10,8 +10,7 @@ import {
 } from '@credalent/workspaces';
 import type { OperatorAction } from '@credalent/ops';
 import { z } from 'zod';
-
-const PAGE_SIZE = 50;
+import { PAGE_SIZE } from './masterData.ts';
 
 /**
  * The list request, sent in the server action's body, never in the URL: the name search and the 1-based page. The

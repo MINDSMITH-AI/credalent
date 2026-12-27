@@ -2,7 +2,7 @@
 // opened on a proposal; merging and rejecting are the two short dialogs below (two fields at most, so dialogs by the Forms rule).
 import { addSkillAliasSchema, rejectProposalSchema, type SkillCategory, type SkillProposal } from '@credalent/jobs';
 import type { DraftModel, Refusal } from './catalogueEditor.ts';
-import { SHORT_PAGE_SIZE as PAGE_SIZE } from './masterData.ts';
+import { PAGE_SIZE } from './masterData.ts';
 
 export type ProposalRow = {
   id: string;

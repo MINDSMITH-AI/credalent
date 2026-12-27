@@ -135,8 +135,8 @@ describe('a list (AIV-P1-683)', () => {
   it('pages a longer list, the current page marked', async () => {
     const many = {
       ...model,
-      // 50 a page, the console page (AIV-P1-694).
-      jobTypeEntries: Array.from({ length: 103 }, (_, i) => ({
+      // 10 a page, as every list (AIV-P1-760).
+      jobTypeEntries: Array.from({ length: 23 }, (_, i) => ({
         ...(model.jobTypeEntries[0] as DraftModel['jobTypeEntries'][number]),
         key: `type_${i + 1}`,
         label: `Type ${i + 1}`,
@@ -148,12 +148,12 @@ describe('a list (AIV-P1-683)', () => {
     expect(within(pages).getByRole('button', { name: 'Previous page' }).hasAttribute('disabled')).toBe(true);
     await userEvent.click(within(pages).getByRole('button', { name: 'Next page' }));
     await userEvent.click(within(pages).getByRole('button', { name: 'Next page' }));
-    expect(screen.getByText('101–103 of 103')).toBeTruthy();
+    expect(screen.getByText('21–23 of 23')).toBeTruthy();
     expect(within(pages).getByRole('button', { name: 'Next page' }).hasAttribute('disabled')).toBe(true);
     // A new search starts again at page 1.
     await userEvent.type(screen.getByRole('searchbox', { name: 'Search job types…' }), 'Type 1');
-    // Type 1, Type 10 to 19 and Type 100 to 103.
-    expect(screen.getByText('1–15 of 15')).toBeTruthy();
+    // Type 1 and Type 10 to 19: the search covers the whole list, then pages it.
+    expect(screen.getByText('1–10 of 11')).toBeTruthy();
   });
 
   it('filters by status, and says when nothing matches', async () => {
