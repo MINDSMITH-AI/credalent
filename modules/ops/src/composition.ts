@@ -5,11 +5,13 @@ import { approvalUseCases } from './application/approvals.ts';
 import { businessUseCases } from './application/business.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
 import { settingsUseCases } from './application/settings.ts';
+import { teamUseCases } from './application/team.ts';
 import type {
   ApprovalsContract,
   BusinessRecordsContract,
   OperatorTeamContract,
   OpsSettingsContract,
+  TeamConsoleContract,
 } from './contracts/index.ts';
 import {
   exampleOpsStore,
@@ -44,7 +46,23 @@ export function createOperatorTeam(
   audit: Pick<AuditContract, 'recordPlatform'>,
   ports: Pick<OperatorPorts, 'configuredOwners' | 'now'>,
 ): OperatorTeamContract {
-  return operatorUseCases({
+  const { within: _, ...team } = operatorUseCases({
+    ...ports,
+    inTransaction: (work) => db.transaction((tx) => work(operatorStore(tx, audit))),
+  });
+  return team;
+}
+
+/**
+ * What the console does to the team (AIV-P2-202, AIV-P2-203): invitations, role changes, pauses, removals, sign-outs,
+ * each checked against the team rules for the person who acts. `handOver` moves a removed person's open work.
+ */
+export function createTeamConsole(
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  ports: Pick<OperatorPorts, 'configuredOwners' | 'now' | 'handOver'>,
+): TeamConsoleContract {
+  return teamUseCases({
     ...ports,
     inTransaction: (work) => db.transaction((tx) => work(operatorStore(tx, audit))),
   });

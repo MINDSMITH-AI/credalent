@@ -118,6 +118,8 @@ export type Index = {
     page: number,
   ): Promise<{ rows: IndexRow[]; counts: Record<QueueFilter, number> }>;
   openByAssignee(): Promise<Record<string, number>>;
+  /** The open requests one operator holds, oldest first. */
+  heldBy(userId: string): Promise<IndexRow[]>;
   /** The requests of one problem, oldest first. */
   ofProblem(problemId: string): Promise<IndexRow[]>;
   /** Requests not closed, by problem id; a problem with none has no key. */

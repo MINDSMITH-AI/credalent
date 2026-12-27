@@ -6,7 +6,15 @@ import type { BusinessStore } from '../application/business.ts';
 import type { OperatorAction } from '../domain/permissions.ts';
 import type { OperatorStore } from '../application/operators.ts';
 import type { SettingsStore } from '../application/settings.ts';
-import { approvalRequest, businessMonth, companySource, operator, platformSetting, visitDay } from './schema.ts';
+import {
+  approvalRequest,
+  businessMonth,
+  companySource,
+  operator,
+  operatorInvitation,
+  platformSetting,
+  visitDay,
+} from './schema.ts';
 
 /** The settings store over one transaction; the platform audit write joins that transaction. */
 export function settingsStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): SettingsStore {
@@ -55,8 +63,66 @@ export function operatorStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
       await tx.delete(operator).where(eq(operator.id, id));
     },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+    tx,
+    async byUserId(userId, lock) {
+      const query = tx.select(columns).from(operator).where(eq(operator.userId, userId));
+      const [row] = await (lock === 'read' ? query : query.for('share'));
+      return row ?? null;
+    },
+    async joinedAt(id) {
+      const [row] = await tx.select({ at: operator.createdAt }).from(operator).where(eq(operator.id, id));
+      return row?.at ?? null;
+    },
+    async insertInvitation(invitation) {
+      const [row] = await tx
+        .insert(operatorInvitation)
+        .values(invitation)
+        .onConflictDoNothing()
+        .returning(invitationColumns);
+      return row ?? null;
+    },
+    async invitation(by, lock) {
+      const query = tx
+        .select(invitationColumns)
+        .from(operatorInvitation)
+        .where(
+          'id' in by
+            ? eq(operatorInvitation.id, by.id)
+            : 'tokenHash' in by
+              ? eq(operatorInvitation.tokenHash, by.tokenHash)
+              : and(eq(operatorInvitation.email, by.pendingEmail), pendingInvitation),
+        );
+      const [row] = await (lock === 'read' ? query : query.for('update'));
+      return row ?? null;
+    },
+    pendingInvitations: () =>
+      tx
+        .select(invitationColumns)
+        .from(operatorInvitation)
+        .where(pendingInvitation)
+        .orderBy(asc(operatorInvitation.createdAt), asc(operatorInvitation.email)),
+    async closeInvitation(id, as, at) {
+      const closed = await tx
+        .update(operatorInvitation)
+        .set({ [as]: at })
+        .where(and(eq(operatorInvitation.id, id), pendingInvitation))
+        .returning({ id: operatorInvitation.id });
+      return closed.length === 1;
+    },
+    async replaceInvitationLink(id, link) {
+      const replaced = await tx
+        .update(operatorInvitation)
+        .set(link)
+        .where(and(eq(operatorInvitation.id, id), pendingInvitation))
+        .returning({ id: operatorInvitation.id });
+      return replaced.length === 1;
+    },
   };
 }
+
+// Never the link's hash: nothing outside this file reads it.
+const { tokenHash: _hash, ...invitationColumns } = getTableColumns(operatorInvitation);
+const pendingInvitation = and(isNull(operatorInvitation.acceptedAt), isNull(operatorInvitation.revokedAt));
 
 /** The business records over one transaction; the platform audit write joins that transaction. */
 export function businessStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): BusinessStore {

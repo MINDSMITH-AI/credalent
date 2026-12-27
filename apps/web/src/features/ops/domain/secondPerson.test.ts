@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mayAgree, requestSummary } from './secondPerson.ts';
+import { MASTER_DATA_REQUESTS, mayAgree, requestSummary } from './secondPerson.ts';
 
 // AIV-P2-200: what the preview of a waiting request says, from what the request stores. Synthetic values.
 const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000b1';
@@ -70,5 +70,35 @@ describe('requestSummary', () => {
   it('a request it cannot read is "unknown" with nothing named', () => {
     expect(requestSummary(null)).toEqual({ what: 'unknown', subject: null, reason: null });
     expect(requestSummary({ kind: 'status', input: { change: 'delete' } }).what).toBe('unknown');
+  });
+
+  // AIV-P2-202, AIV-P2-203: only a change that makes or removes an Owner waits for a second person.
+  it('a team change names who is invited, or the person by their team row for the caller to name', () => {
+    expect(
+      requestSummary({
+        kind: 'teamInvite',
+        input: { emails: ['sami@example.com', 'zain@example.com'], role: 'owner', lastDay: null },
+      }),
+    ).toEqual({ what: 'teamInvite', subject: 'sami@example.com, zain@example.com', reason: null });
+    expect(requestSummary({ kind: 'teamRole', input: { operatorId: 'op-1', role: 'owner' } })).toEqual({
+      what: 'teamRole',
+      subject: null,
+      reason: null,
+      to: 'owner',
+      operatorId: 'op-1',
+    });
+    expect(requestSummary({ kind: 'teamRemove', input: { operatorId: 'op-1', toUserId: null } })).toEqual({
+      what: 'teamRemove',
+      subject: null,
+      reason: null,
+      operatorId: 'op-1',
+    });
+  });
+
+  it('a team change is not master data: Agree needs no preview of changes', () => {
+    expect(MASTER_DATA_REQUESTS).not.toContain('teamInvite');
+    expect(MASTER_DATA_REQUESTS).toContain('pack');
+    expect(MASTER_DATA_REQUESTS).not.toContain('reject');
+    expect(mayAgree({ what: 'teamRemove' }, { changes: null, refused: false })).toBe(true);
   });
 });

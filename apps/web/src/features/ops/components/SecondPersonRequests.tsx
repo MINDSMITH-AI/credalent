@@ -36,7 +36,10 @@ export function SecondPersonRequests(view: SecondPersonView) {
   const shown = Math.min(page, pages - 1);
   const what = (request: WaitingRequest) =>
     t(`what.${request.what}`, {
-      subject: request.inKit ? t('inKit', { kit: request.subject ?? '' }) : (request.subject ?? t('unnamed')),
+      subject: request.inKit
+        ? t('inKit', { kit: request.subject ?? '' })
+        : // A person who has left the team since the request was asked has no name to show.
+          (request.subject ?? t(request.what.startsWith('team') ? 'unknownPerson' : 'unnamed')),
       to: request.to ?? '',
     });
   const rows: Row[] = all.slice(shown * PAGE_SIZE, (shown + 1) * PAGE_SIZE).map((request) => ({

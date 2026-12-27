@@ -7,3 +7,5 @@ REVOKE DELETE, TRUNCATE ON ops.business_month, ops.visit_day, ops.company_source
 REVOKE UPDATE, DELETE, TRUNCATE ON ops.approval_request FROM aivera_app;
 -- Only a decision is ever written to a stored request: its action, input and hash cannot change after it was asked.
 GRANT UPDATE (decided_by, decision, decided_at, used_at) ON ops.approval_request TO aivera_app;
+-- An invitation is kept as it ended (AIV-P2-202): accepted, taken back or left to expire; the app never removes one.
+REVOKE DELETE, TRUNCATE ON ops.operator_invitation FROM aivera_app;

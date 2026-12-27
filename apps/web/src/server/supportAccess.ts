@@ -3,7 +3,6 @@ import { createAudit } from '@credalent/audit/composition';
 import type { Tx } from '@credalent/db/client';
 import { credalentSender } from '@credalent/notifications';
 import { closeNotifications, storeNotification } from '@credalent/notifications/composition';
-import { createOperatorTeam } from '@credalent/ops/composition';
 import type { SupportAccess, SupportAccessHooks } from '@credalent/workspaces';
 import {
   createSupportAccess,
@@ -15,6 +14,7 @@ import { clock } from './clock';
 import { getDb } from './db';
 import { env } from './env';
 import { getNotifications } from './notifications';
+import { operatorRoleOn } from './operatorTeam';
 
 // Support access (AIV-P5-060, ADR-030) wired for the app: the console asks, an admin of the workspace answers. The
 // admins hear of a request from a "Needs you" row and, where sending is on, one email as their choices say.
@@ -25,11 +25,7 @@ export async function isOperator(userId: string, tx: Tx): Promise<boolean> {
   const user = await getIdentity().getUser(userId, { tx });
   if (!user) return false;
   // The team read on the caller's own transaction: a second pooled connection here can deadlock a busy pool (AIV-P2-061).
-  const team = createOperatorTeam(tx, createAudit(getDb()), {
-    configuredOwners: () => env().platformOperators,
-    now: clock,
-  });
-  return !!(await team.roleOf(user.email));
+  return !!(await operatorRoleOn(tx, user.email));
 }
 
 async function asked(tx: Tx, access: SupportAccess, adminUserIds: string[]) {

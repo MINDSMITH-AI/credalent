@@ -2380,6 +2380,9 @@
         "reactivate": "Reactivate the workspace {subject}",
         "approve": "Approve the workspace {subject}",
         "reject": "Do not approve the workspace {subject}",
+        "teamInvite": "Invite {subject} to the team as an owner",
+        "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
+        "teamRemove": "Remove the owner {subject} from the team",
         "pack": "Publish master data: industry kit {subject}",
         "competency": "Publish master data: kit competency {subject}",
         "jobType": "Publish master data: job type {subject}",
@@ -2439,7 +2442,8 @@
         "email": "Email",
         "role": "Role",
         "twoStep": "Two-step sign-in",
-        "lastActive": "Last active"
+        "lastActive": "Last active",
+        "actions": "Actions"
       },
       "you": "{name} (you)",
       "noName": "No name yet",
@@ -2589,6 +2593,192 @@
           "people": "See a company’s people, help them sign in",
           "owner": "Change a company’s owner"
         }
+      },
+      "breadcrumb": "Breadcrumb",
+      "addPeople": "Add people",
+      "open": "Open",
+      "openPerson": "Open {name}",
+      "close": "Close",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "copyLink": "Copy link",
+      "invited": {
+        "by": "Invited by {name}",
+        "byNobody": "Invited",
+        "notJoined": "Not joined yet",
+        "expired": "Not joined, link ended",
+        "at": {
+          "today": "Invited today {value, time, clock} {timeZone}",
+          "yesterday": "Invited yesterday {value, time, clock} {timeZone}",
+          "earlier": "Invited {value, date, fullDate}"
+        },
+        "sendAgain": "Send again",
+        "sendAgainTo": "Send the invitation to {email} again",
+        "newLinkButton": "New link",
+        "newLinkFor": "Make a new link for {email}",
+        "takeBack": "Take back",
+        "takeBackFrom": "Take back the invitation to {email}",
+        "takeBackTitle": "Take back the invitation to {email}?",
+        "takeBackConsequence": "The link stops working at once. You can invite them again.",
+        "sentAgain": "A new invitation was sent to {email}. The old link no longer works.",
+        "takenBack": "The invitation to {email} was taken back.",
+        "newLink": "Here is a new link for {email}. It is shown once: copy it and send it yourself. The old link no longer works.",
+        "linkFor": "Invitation link for {email}",
+        "gone": "The invitation to {email} was already accepted or taken back. Nothing changed.",
+        "failed": "That did not go through. Nothing changed.",
+        "ranOut": "The owner invitation to {email} cannot be sent again: its link ran out, or the owner who asked for it may no longer invite. Invite them again, and a second person agrees again. Nothing changed.",
+        "dayPassed": "The last day of the invitation to {email} has passed. Invite them again with a new last day. Nothing changed."
+      },
+      "can": {
+        "yes": "{role} can",
+        "second_person": "Only with a second person",
+        "no": "Cannot"
+      },
+      "invite": {
+        "title": "Add people to your team",
+        "subtitle": "They get an email. The link works for 7 days.",
+        "subtitleLink": "No email is sent here. You get each link to copy and send yourself. It works for 7 days.",
+        "email": "Work email",
+        "emailHelp": "Several people? Put a comma between them.",
+        "problems": {
+          "incomplete": "{address} is not a whole email address.",
+          "twice": "{address} is written twice.",
+          "on_team": "{address} is already on the team."
+        },
+        "what": "What will they do?",
+        "howLong": "For how long?",
+        "noEnd": "No end date",
+        "until": "Until a day",
+        "lastDay": "Last day",
+        "lastDayHelp": "Access stops by itself. Good for contractors.",
+        "lastDayProblems": {
+          "missing": "Choose the last day.",
+          "past": "Choose today or a later day."
+        },
+        "ownerNoLastDay": "An owner has no last day.",
+        "ownerLead": "A new owner needs two people.",
+        "ownerNote": "A second owner must also say yes.",
+        "summary": "{count, plural, =0 {Nobody yet} one {# person as {role}} other {# people as {role}}}",
+        "send": "{count, plural, =0 {Send invitation} one {Send invitation} other {Send # invitations}}",
+        "ask": "Ask a second person to agree",
+        "previewTitle": "{count, plural, one {Invite # person as {role}?} other {Invite # people as {role}?}}",
+        "previewAsk": "{count, plural, one {Ask a second person to agree to # new owner?} other {Ask a second person to agree to # new owners?}}",
+        "previewList": "Who is invited",
+        "previewLastDay": "Their access stops by itself after {day, date, fullDate}.",
+        "consequence": "Each gets one email with a link that works for 7 days.",
+        "consequenceLink": "No email is sent here. You get each link once, to copy and send yourself.",
+        "consequenceAsk": "Nothing is sent until a second owner agrees.",
+        "errors": {
+          "input": "Check the addresses and the last day. Nothing was sent.",
+          "on_team": "Someone here is already on the team. Nothing was sent.",
+          "past": "Choose today or a later day as the last day. Nothing was sent.",
+          "failed": "That did not go through. Nothing was sent.",
+          "invited": "Someone here already has an open invitation on other terms. Take it back first. Nothing was sent."
+        },
+        "waiting": "A second owner was asked to agree. Nothing is sent until they do.",
+        "sent": "{count, plural, one {# invitation sent.} other {# invitations sent.}}",
+        "made": "{count, plural, one {# invitation made.} other {# invitations made.}} Each link is shown once: copy it and send it yourself.",
+        "already": "{email} already has an open invitation. Nothing new was sent.",
+        "back": "Back to the team",
+        "more": "Add more people"
+      },
+      "person": {
+        "title": "Team member",
+        "role": "Role",
+        "roleNow": "now",
+        "fromTo": "From {from} to {to}.",
+        "told": "They are told at once.",
+        "notTold": "No email is sent here: tell them yourself.",
+        "needsSecond": "Nothing changes until a second owner agrees.",
+        "save": "Save the change",
+        "leaves": "{name} leaves?",
+        "leavesLine": "First hand over the work, then access ends.",
+        "remove": "Remove from team",
+        "sessions": "Signed in",
+        "sessionsLine": "Signing out ends every session of theirs, in any browser.",
+        "neverSignedIn": "They have not signed in yet.",
+        "signOut": "Sign out everywhere",
+        "lately": "Lately",
+        "nothingYet": "Nothing yet.",
+        "seeAll": "See all in the audit log",
+        "when": {
+          "today": "Today {value, time, clock} {timeZone}",
+          "yesterday": "Yesterday {value, time, clock} {timeZone}",
+          "earlier": "{value, date, fullDate}"
+        },
+        "line": "{email} · joined {joined, date, fullDate}",
+        "lastDay": "last day {day, date, fullDate}",
+        "state": {
+          "active": "Active",
+          "paused": "Paused",
+          "ended": "Access ended"
+        },
+        "pause": "Pause access",
+        "resume": "Resume access",
+        "locked": {
+          "you": "This is you. Nobody changes, pauses or removes themselves.",
+          "configured": "An owner named in configuration cannot be changed here.",
+          "owner": "Only an owner can change an owner."
+        },
+        "confirm": {
+          "role": {
+            "title": "Change what {name} can do?",
+            "button": "Save the change"
+          },
+          "pause": {
+            "title": "Pause access for {name}?",
+            "button": "Pause access",
+            "consequence": "They are refused at once. Resuming gives back what they could do."
+          },
+          "resume": {
+            "title": "Resume access for {name}?",
+            "button": "Resume access",
+            "consequence": "They can work again at once."
+          },
+          "signOut": {
+            "title": "Sign {name} out everywhere?",
+            "button": "Sign out everywhere",
+            "consequence": "Every session of theirs ends at once. They can sign in again."
+          },
+          "remove": {
+            "title": "Remove {name} from the team?",
+            "button": "Remove from team",
+            "consequence": "Their access ends at once."
+          },
+          "lastDay": {
+            "title": "Change how long {name} has access?",
+            "button": "Save the last day"
+          }
+        },
+        "handOverAndRemove": "Hand over and remove",
+        "keep": "Keep",
+        "giveTo": "{count, plural, one {Give # open request to} other {Give # open requests to}}",
+        "heldList": "{requests}",
+        "choose": "Choose a person",
+        "nobodyToTake": "{count, plural, one {They hold # open request} other {They hold # open requests}} and nobody else answers support now. Add someone who does first.",
+        "savedAnswers": "The shared saved answers need no hand-over.",
+        "noOpenWork": "They hold no open requests, so there is nothing to hand over.",
+        "history": "What they did stays in the history with their name.",
+        "errors": {
+          "two_owners": "There must always be two owners. Nothing changed.",
+          "unchanged": "Nothing would change.",
+          "gone": "This person is no longer on the team. Nothing changed.",
+          "receiver_gone": "The person you chose can no longer take the work. Nothing changed. Choose again.",
+          "hand_over_first": "They hold open requests now. Nothing changed. Choose who takes them.",
+          "failed": "That did not go through. Nothing changed.",
+          "last_day": "An owner has no last day. Clear their last day first. Nothing changed.",
+          "past": "Choose today or a later day. Nothing changed.",
+          "signed_out_unrecorded": "They were signed out everywhere, but the record of it could not be written. Press “Sign out everywhere” again to record it."
+        },
+        "done": {
+          "waiting": "A second owner was asked to agree. Nothing changes until they do.",
+          "saved": "Saved.",
+          "signed_out": "{name} is signed out everywhere."
+        },
+        "saveLastDay": "Save the last day",
+        "lastDayUntil": "Their access stops by itself after {day, date, fullDate}.",
+        "lastDayNone": "No end date: their access does not stop by itself.",
+        "ownerNoLastDay": "An owner has no last day. To make them an owner, choose “No end date” below first."
       }
     },
     "nav": {
@@ -3766,7 +3956,12 @@
         "operator": {
           "added": "Person added to the platform team",
           "changed": "Platform team member changed",
-          "removed": "Person removed from the platform team"
+          "removed": "Person removed from the platform team",
+          "invited": "Person invited to the platform team",
+          "invitation_resent": "Invitation to the platform team sent again",
+          "invitation_withdrawn": "Invitation to the platform team taken back",
+          "invitation_accepted": "Invitation to the platform team accepted",
+          "signed_out": "Platform team member signed out everywhere"
         },
         "ops": {
           "console_opened": "Console opened",
@@ -6882,7 +7077,9 @@
       "aiDisclosure": "Credalent uses AI to summarise evidence for the recruiter. A person makes every decision. Your recruiter may review this summary in ChatGPT or Claude.",
       "reasonDeletion": "You are receiving this because the link to delete your data, from an email this workspace sent you, was opened.",
       "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
-      "reasonListing": "You are receiving this because you created this job on Credalent."
+      "reasonListing": "You are receiving this because you created this job on Credalent.",
+      "reasonOperatorInvited": "You are receiving this because someone on the Credalent team invited this email address.",
+      "reasonOperator": "You are receiving this because you are on the Credalent team."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -7248,6 +7445,24 @@
         "problem_fixed": "A problem you follow was fixed",
         "support_access": "Credalent support asks to look at your workspace"
       }
+    },
+    "operatorInvitation": {
+      "subject": "You are invited to the Credalent team",
+      "preheader": "Accept to join the team. The link works until {expiresAt, date, fullDate}.",
+      "heading": "{inviter} invited you to the Credalent team",
+      "intro": "You will join as <b>{role}</b>. {does}",
+      "signIn": "Sign in with this email address and two-step sign-in. Joining the team gives no access to any workspace or candidate.",
+      "lastDay": "Your access stops by itself after {lastDay, date, fullDate}.",
+      "expires": "<hl>Accept before {expiresAt, date, fullDate}.</hl> The link works once.",
+      "button": "Join the team"
+    },
+    "operatorRoleChanged": {
+      "subject": "Your role on the Credalent team changed",
+      "preheader": "What you can do in the operator console has changed.",
+      "heading": "Your role changed",
+      "body": "{operator} changed your role from {from} to {to}. It applies at once.",
+      "does": "{to}: {does}",
+      "button": "Open the console"
     }
   },
   "members": {
@@ -7427,6 +7642,14 @@
         "notesGiven": "Add notes on the candidates you interview"
       },
       "decide": "You decide. Credalent only suggests, and never rejects anyone."
+    },
+    "team": {
+      "title": "Join the Credalent team",
+      "body": "You are invited to the team that runs Credalent, as {role}.",
+      "signIn": "Sign in with the email address the invitation was sent to, with two-step sign-in.",
+      "secondFactor": "Joining the team needs two-step sign-in, and this sign-in had one step. Sign out, then open the link again and sign in with two steps.",
+      "invalid": "This invitation is no longer valid.",
+      "button": "Join the team"
     }
   },
   "desk": {
