@@ -22,6 +22,7 @@ export function useDuplicatesController(
   const [dialog, setDialog] = useState<DuplicateDialog>(null);
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<'merged' | 'undone' | null>(null);
+  const [askAdmin, setAskAdmin] = useState(false);
 
   const input = (dup: RowDuplicates, kind: 'merge' | 'undo') =>
     kind === 'merge'
@@ -36,6 +37,7 @@ export function useDuplicatesController(
       if (open) {
         setReason('');
         setDone(null);
+        setAskAdmin(false);
       }
     },
     reason,
@@ -43,8 +45,10 @@ export function useDuplicatesController(
     canConfirm: (dup: RowDuplicates, kind: 'merge' | 'undo') =>
       (kind === 'merge' ? mergeSchema : undoMergeSchema).safeParse(input(dup, kind)).success,
     done,
+    askAdmin,
     async onConfirm(dup: RowDuplicates, kind: 'merge' | 'undo') {
       const result = await (kind === 'merge' ? services.mergeDuplicate : services.undoMerge)(input(dup, kind));
+      setAskAdmin(!result.ok && result.error === 'askAdmin');
       // Rejecting shows the card's "Nothing was changed" message and keeps the dialog open.
       if (!result.ok) throw new Error(result.error);
       setDialog(null);

@@ -635,6 +635,25 @@ describe('loadProfile', () => {
     expect(fake.person).toHaveBeenCalledWith(ctx, OMAR);
   });
 
+  // AIV-P2-219. SAFETY: mutation check: cited every described source for a recruiter in a group (loadProfile.ts
+  // `shown`) -> this test failed (the note cited "Evaluating retrieval", the source of someone she does not reach)
+  it("Scenario: a recruiter in a group sees no note citing someone who is only on another group's job", async () => {
+    flagged();
+    // The candidates module reads a person she does not reach as nobody.
+    fake.person.mockResolvedValue(null);
+    const grouped = ctx as { reach?: object };
+    grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
+    try {
+      const profile = await loadProfile(SARA, JOB);
+      expect(JSON.stringify(profile)).not.toContain('duplicates');
+      expect(JSON.stringify(profile)).not.toContain('Evaluating retrieval');
+    } finally {
+      delete grouped.reach;
+    }
+    // Anyone not in a group still reads the note, unnamed, when the person record is gone.
+    expect(await loadProfile(SARA, JOB)).toMatchObject({ competencies: [{ duplicates: [{ name: null }] }] });
+  });
+
   it('Scenario: A candidate with no flag shows no note', async () => {
     assessed();
     const profile = await loadProfile(SARA, JOB);

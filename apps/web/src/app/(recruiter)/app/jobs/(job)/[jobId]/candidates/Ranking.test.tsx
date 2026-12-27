@@ -764,6 +764,33 @@ describe('Scenario: A likely duplicate needs a person (AIV-P1-018)', () => {
     });
   });
 
+  // AIV-P2-219: a recruiter in a group, and a record that is also on a job she does not see.
+  it('Scenario: A merge that reaches a hidden job. The row says "Ask an admin to do this." with no "Merge?" and no job named, and a merge refused that way says so too', async () => {
+    showRanking([
+      {
+        ...omarRow,
+        duplicates: {
+          ...possibleOmar,
+          possible: [{ personId: OMAR_1, name: 'Omar Al Suwaidi', reasons: ['same_name'], askAdmin: true }],
+        },
+      },
+    ]);
+    expect(notAssessed().textContent).toContain(
+      'Possible duplicate of Omar Al Suwaidi: same name. Ask an admin to do this.',
+    );
+    expect(screen.queryByRole('button', { name: 'Merge?' })).toBeNull();
+    cleanup();
+
+    // Hidden since the page was read: the confirm is refused, and the card says whose it is to do.
+    fake.merge.mockResolvedValue({ ok: false, error: 'askAdmin' });
+    showRanking([omarRow]);
+    await userEvent.click(screen.getByRole('button', { name: 'Merge?' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByRole('textbox', { name: 'Reason, recorded in the audit log' }), 'Same CV');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Merge' }));
+    expect(await within(dialog).findByText('Ask an admin to do this.')).toBeTruthy();
+  });
+
   it('rows without duplicates, and viewers who get none, show no prompt', () => {
     showRanking(nine);
     expect(screen.queryByText(/Possible duplicate/)).toBeNull();

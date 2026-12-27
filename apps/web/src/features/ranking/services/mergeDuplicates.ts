@@ -24,7 +24,9 @@ async function run(work: Parameters<typeof inActiveWorkspace>[0]): Promise<Merge
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
-    if (error instanceof CandidateError) return { ok: false, error: 'refused' };
+    // A record also on a job a recruiter in a group does not see is an admin's to merge (ADR-029 point 11).
+    if (error instanceof CandidateError)
+      return { ok: false, error: error.code === 'ask_admin' ? 'askAdmin' : 'refused' };
     log.error(
       { area: 'candidates', 'error.type': error instanceof Error ? error.name : 'unknown' },
       'duplicate merge failed',

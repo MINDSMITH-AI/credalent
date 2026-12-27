@@ -1,3 +1,4 @@
+import { CandidateError } from '@credalent/candidates';
 import { IntakeError } from '@credalent/intake';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -187,22 +188,45 @@ describe('loadRanking: each row says its own status while CVs are read (AIV-P1-1
     },
   );
 
-  // AIV-P2-215: the reads that name no job are refused for a recruiter in a group; the page skips them, not fails.
-  // SAFETY: mutation check: `!ctx.reach` dropped from the file names, duplicates and CV mentions reads -> this test
-  // failed (the page was "not found" for her own job)
-  it('a recruiter in a group gets her job\'s rows without file names or duplicates, not "not found"', async () => {
+  // AIV-P2-219: her duplicates are read (the candidates module compares only the people she reaches), and so are file
+  // names and CV mentions, which the files and evidence modules narrow to the jobs she sees.
+  // SAFETY: mutation check: removed the `ask_admin` catch in duplicatesOf -> this test failed (CandidateError thrown)
+  it("a recruiter in a group gets her job's rows with their file names, and a duplicate that is an admin's to merge says so with no job named", async () => {
     setUp();
-    fake.fileNames.mockRejectedValue(new ForbiddenError());
-    fake.detect.mockRejectedValue(new ForbiddenError());
+    // Sara may be Tarek Mansour, whose record is also on a job she does not see, and Sami Haddad, who is on hers only.
+    fake.detect.mockResolvedValue([
+      {
+        personId: 'p1',
+        merged: [],
+        possible: [
+          { personId: 'p-tarek', displayName: 'Tarek Mansour', reasons: ['same_email'] },
+          { personId: 'p-sami', displayName: 'Sami Haddad', reasons: ['same_name'] },
+        ],
+      },
+    ]);
+    const side = (displayName: string) => ({
+      displayName,
+      emails: [],
+      phones: [],
+      evidenceSources: 0,
+      applications: [{ jobId: JOB, stage: 'new', sources: ['email'], files: [{ fileId: FILE, receivedAt: at }] }],
+    });
+    fake.preview.mockImplementation(async (_ctx: unknown, survivorId: string) => {
+      if (survivorId === 'p-tarek') throw new CandidateError('ask_admin');
+      return { survivor: side('Sami Haddad'), merged: side('Sara Al Qahtani') };
+    });
+    fake.jobs.mockResolvedValue([{ id: JOB, title: 'Senior AI Engineer' }]);
     const grouped = ctx as { reach?: object };
     grouped.reach = { jobIds: [JOB], clientIds: [], hiddenJobIds: [], lookJobIds: [] };
     try {
       const data = await loadRanking(JOB);
       if (!data || data === 'notFound') throw new Error('no ranking');
       expect(data.rows).toHaveLength(7);
-      expect(data.rows.every((row) => !row.fileName && !row.duplicates)).toBe(true);
-      expect(fake.fileNames).not.toHaveBeenCalled();
-      expect(fake.detect).not.toHaveBeenCalled();
+      expect(data.rows.find((row) => row.personId === 'p2')?.fileName).toBe(FILE_NAME);
+      const [tarek, sami] = data.rows.find((row) => row.personId === 'p1')?.duplicates?.possible ?? [];
+      expect(tarek).toEqual({ personId: 'p-tarek', name: 'Tarek Mansour', reasons: ['same_email'], askAdmin: true });
+      expect(sami).toMatchObject({ personId: 'p-sami', from: null, survivor: { name: 'Sami Haddad' } });
+      expect(JSON.stringify(data)).not.toContain('cannot see');
     } finally {
       delete grouped.reach;
       fake.detect.mockImplementation(async () => []);
@@ -472,7 +496,9 @@ describe('loadRanking', () => {
       { id: QA, title: 'QA Automation Engineer' },
     ]);
     const data = await loadRanking(JOB);
-    expect(data !== 'notFound' && data?.rows[0]?.duplicates?.possible[0]?.from).toBe('QA Automation Engineer');
+    expect(data !== 'notFound' && data?.rows[0]?.duplicates?.possible[0]).toMatchObject({
+      from: 'QA Automation Engineer',
+    });
   });
 
   // SAFETY: mutation check: removed the role check from duplicatesOf -> this test failed (detectDuplicates called)

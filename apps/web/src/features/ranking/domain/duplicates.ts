@@ -32,6 +32,12 @@ export type PossibleDuplicate = {
 };
 
 /**
+ * A possible duplicate a recruiter in a group may not merge (ADR-029 point 11): one of the two records is also on a
+ * job they do not see. No preview, and no job named: "Ask an admin to do this."
+ */
+export type AdminDuplicate = Pick<PossibleDuplicate, 'personId' | 'name' | 'reasons'> & { askAdmin: true };
+
+/**
  * A row's duplicates (AIV-P1-018), sent only to admins and recruiters: how many records were merged into this one,
  * the newest merge an admin may still undo, and every earlier record this one may duplicate, those sharing an email or
  * phone first (AIV-P1-474).
@@ -41,7 +47,7 @@ export type RowDuplicates = {
   mergedCount: number;
   /** Set for admins only, while the newest merge is inside the workspace's undo window. */
   undo: { mergeId: string; name: string } | null;
-  possible: PossibleDuplicate[];
+  possible: (PossibleDuplicate | AdminDuplicate)[];
 };
 
 /** The reasons as one message key, in their order: `email_phone_name` (AIV-P1-475). */
@@ -73,7 +79,7 @@ export const mergeSchema = z.object({ jobId: z.uuid(), survivorId: z.uuid(), mer
 /** An admin's confirmed undo. */
 export const undoMergeSchema = z.object({ mergeId: z.uuid(), reason });
 
-export type MergeResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'failed' };
+export type MergeResult = { ok: true } | { ok: false; error: 'invalid' | 'refused' | 'askAdmin' | 'failed' };
 
 /**
  * Which dialog is open: the merge of a row into one of its possible duplicates (`survivorId`, the earlier record), or
@@ -93,6 +99,8 @@ export type DuplicatesView = {
   canConfirm: (duplicates: RowDuplicates, kind: Kind) => boolean;
   /** The last confirmed change, for the success message. */
   done: 'merged' | 'undone' | null;
+  /** The last confirm was refused as an admin's to do: the card says "Ask an admin to do this." */
+  askAdmin: boolean;
   /** Rejects when nothing was saved, so the card shows "Nothing was changed". */
   onConfirm: (duplicates: RowDuplicates, kind: Kind) => Promise<void>;
 };

@@ -50,6 +50,7 @@ import {
   practicalFactsStore,
   applicationsInPlay,
   applicationsOfPeopleOn,
+  filesOnJobs,
   releasedCandidatesForJob,
   releasedJobsForCandidate,
   sheetStore,
@@ -91,7 +92,7 @@ export type ChannelFilePorts = Pick<ChannelPorts, 'fileState' | 'storeFile' | 'd
  */
 export function createIntake(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'listClients' | 'getSettings' | 'jobsInReach'>,
-  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson'>,
+  candidates: Pick<CandidatesContract, 'findOrCreatePerson' | 'findPerson' | 'getPerson'>,
   jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
   /** The candidates composition's `displayNamesInWorkspace` (AIV-P1-086). */
   displayNames: Ports['displayNames'],
@@ -235,7 +236,9 @@ export function createIntake(
       return invitee(scope, personId);
     },
     authorize,
+    jobResource,
     job: async (ctx, jobId) => await jobs.getJob(ctx, jobId),
+    reachedPerson: (ctx, personId) => candidates.getPerson(ctx, personId),
     audit: (ctx, action, invitation) =>
       audit.record(
         { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: ctx.userId } },
@@ -612,6 +615,13 @@ export const createSheetImportHandler = (config: {
     handle: (tx, payload, envelope) => advanceSheetImport(ports, tx, envelope.workspaceId, payload.sheetImportId),
   };
 };
+
+/**
+ * The ids of the files that arrived with an application to any of `jobIds` (a CV before evidence holds it, an attachment
+ * that is not a CV), as the system reads them: the files module's reach for a recruiter in a group (ADR-029 point 11),
+ * wired by the app with the jobs that recruiter sees (`workspaces.jobsInReach`). Not authorised itself.
+ */
+export { filesOnJobs as readFilesOnJobsAsSystem };
 
 /**
  * The people a recruiter in a group reaches, for the candidates module (ADR-029 point 11): everyone with an

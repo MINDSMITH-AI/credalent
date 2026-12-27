@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { FeatureLock } from '@/features/shell/domain/featureLock';
 import { featureLock } from '@/server/features';
 import { getIntake } from '@/server/intake';
+import { jobAddedTo } from '@/server/reachJob';
 import { workspaceAction } from '@/server/workspace';
 import { MAX_ADD } from '../domain/channels.ts';
 
@@ -30,7 +31,7 @@ export const turnOnApiChannel = workspaceAction(
     });
     refresh(jobId);
   },
-  { input: z.object({ jobId: z.uuid(), rightToProcessConfirmed: z.literal(true) }) },
+  { input: z.object({ jobId: z.uuid(), rightToProcessConfirmed: z.literal(true) }), resource: jobAddedTo },
 );
 
 export const turnOffApiChannel = workspaceAction(
@@ -39,7 +40,7 @@ export const turnOffApiChannel = workspaceAction(
     await getIntake().setChannel(ctx, { jobId, channel: 'api', enabled: false });
     refresh(jobId);
   },
-  { input: z.object({ jobId: z.uuid() }) },
+  { input: z.object({ jobId: z.uuid() }), resource: jobAddedTo },
 );
 
 export const dismissArrival = workspaceAction(
@@ -48,7 +49,7 @@ export const dismissArrival = workspaceAction(
     await getIntake().dismissArrival(ctx, input);
     refresh(input.jobId);
   },
-  { input: z.object({ jobId: z.uuid(), arrivalId: z.uuid() }) },
+  { input: z.object({ jobId: z.uuid(), arrivalId: z.uuid() }), resource: jobAddedTo },
 );
 
 export const addWaitingArrivals = workspaceAction(
@@ -57,5 +58,5 @@ export const addWaitingArrivals = workspaceAction(
     await getIntake().addWaiting(ctx, input);
     refresh(input.jobId);
   },
-  { input: z.object({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(MAX_ADD) }) },
+  { input: z.object({ jobId: z.uuid(), arrivalIds: z.array(z.uuid()).min(1).max(MAX_ADD) }), resource: jobAddedTo },
 );

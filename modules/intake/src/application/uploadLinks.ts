@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Tx } from '@credalent/db';
 import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
 import { IntakeError } from '../domain/application.ts';
+import { addingTo } from './applications.ts';
 
 // A recruiter's one-time CV upload link (AIV-P1-231, ADR-021 point 1): CVs go to Credalent through a page of its own,
 // never through the chat. The link is bound to the member it was issued to, its workspace and its job, works for 30
@@ -40,6 +41,7 @@ export type UploadLinkPorts = {
 };
 
 export function uploadLinkUseCases(p: UploadLinkPorts) {
+  const adding = addingTo(p);
   const match = (ctx: WorkspaceContext, token: string) => ({
     userId: ctx.userId,
     tokenHash: hashToken(token),
@@ -47,9 +49,7 @@ export function uploadLinkUseCases(p: UploadLinkPorts) {
   });
   return {
     async issueUploadLink(ctx: WorkspaceContext, jobId: string): Promise<{ token: string; expiresAt: Date }> {
-      await p.authorize(ctx, 'candidate.create');
-      const resource = await p.jobResource(ctx, jobId);
-      if (!resource) throw new IntakeError('job_not_found');
+      const resource = await adding(ctx, jobId);
       await p.jobOpen(ctx, resource.jobId);
       const token = randomBytes(32).toString('base64url');
       const expiresAt = new Date(p.now().getTime() + UPLOAD_LINK_TTL_MS);
@@ -64,16 +64,24 @@ export function uploadLinkUseCases(p: UploadLinkPorts) {
       return { token, expiresAt };
     },
     async openUploadLink(ctx: WorkspaceContext, token: string): Promise<string | null> {
-      // A member whose role no longer adds candidates reads the link as gone, not as a page that refuses on save.
+      // A member whose role no longer adds candidates reads the link as gone, not as a page that refuses on save; so
+      // does a recruiter in a group who no longer works on the link's job (ADR-029 point 11).
       try {
-        await p.authorize(ctx, 'candidate.create');
+        if (!ctx.reach) await p.authorize(ctx, 'candidate.create');
+        const jobId = await p.storeFor(ctx.tx).findOpen(ctx.workspaceId, match(ctx, token));
+        if (jobId && ctx.reach) await adding(ctx, jobId);
+        return jobId;
       } catch (error) {
-        if (error instanceof ForbiddenError) return null;
+        if (error instanceof ForbiddenError || (error instanceof IntakeError && error.code === 'job_not_found'))
+          return null;
         throw error;
       }
-      return p.storeFor(ctx.tx).findOpen(ctx.workspaceId, match(ctx, token));
     },
-    useUploadLink: (ctx: WorkspaceContext, token: string): Promise<string | null> =>
-      p.storeFor(ctx.tx).use(ctx.workspaceId, match(ctx, token)),
+    async useUploadLink(ctx: WorkspaceContext, token: string): Promise<string | null> {
+      const jobId = await p.storeFor(ctx.tx).use(ctx.workspaceId, match(ctx, token));
+      // The job is checked again for a recruiter in a group: the throw rolls the use back, so the link stays unused.
+      if (jobId && ctx.reach) await adding(ctx, jobId);
+      return jobId;
+    },
   };
 }

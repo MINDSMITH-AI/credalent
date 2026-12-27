@@ -70,7 +70,7 @@ export function useCvUploads(
           while (alive()) {
             const next = queue.current.shift();
             if (!next) return;
-            const fileId = await services.uploadFile('cv', next.file, patch(next.key), alive);
+            const fileId = await services.uploadFile('cv', next.file, patch(next.key), alive, undefined, jobId);
             // Closed meanwhile: its PUT is over now, so the blob can be deleted.
             if (fileId && !alive()) discard([fileId]);
             else if (fileId) unadded.current.add(fileId);
