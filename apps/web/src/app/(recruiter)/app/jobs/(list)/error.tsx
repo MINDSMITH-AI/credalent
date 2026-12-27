@@ -11,7 +11,7 @@ export default withReportedError('recruiter', function JobsError({ retry }: { er
   return (
     <JobsList
       view={{ status: 'error', onRetry: retry }}
-      header={<JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} add={t('jobsList.add')} />}
+      header={<JobsHeader title={t('shell.nav.jobs')} intro={t('jobsList.intro')} />}
     />
   );
 });

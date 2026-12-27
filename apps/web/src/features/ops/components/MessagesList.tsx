@@ -9,6 +9,7 @@
 // - A live message's row reads its seen figure, not a "live" chip; "Live now" is the filter.
 // - The actions are icons with tooltips, as in the other console tables.
 // - The page head's breadcrumb "Messages / Notifications" is left out, as on the other console pages.
+// - "Write a message" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
 import { useFormatter, useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Card,

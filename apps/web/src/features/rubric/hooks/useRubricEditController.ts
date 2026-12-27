@@ -28,6 +28,10 @@ const newSkill = (option: SkillOption, competency: string): RubricSkillView => (
   weightPercent: null,
 });
 
+/** What Save would store, to tell whether anything differs from what is stored (AIV-P1-765). */
+const content = (successStatement: string, competencies: Competency[], skills: RubricSkillView[]) =>
+  JSON.stringify([successStatement, competencies, skills.map(toRequirement)]);
+
 /**
  * Edit mode of the rubric page (AIV-P1-013): a local copy of the open version (or the approved one), saved as the draft
  * or saved and sent for approval. Nothing changes on the server until the recruiter saves. Its skill requirements
@@ -44,6 +48,7 @@ export function useRubricEditController(
   const [skills, setSkills] = useState<RubricSkillView[]>([]);
   const [successStatement, setSuccessStatement] = useState('');
   const [base, setBase] = useState(edit?.base);
+  const [stored, setStored] = useState('');
   const [status, setStatus] = useState<RubricEditorView['status']>('idle');
   const [pending, startTransition] = useTransition();
 
@@ -69,6 +74,7 @@ export function useRubricEditController(
   const save = (submit: boolean) =>
     startTransition(async () => {
       if (!base) return;
+      const sent = content(successStatement, competencies, skills);
       let result;
       try {
         result = await saveRubricDraft({
@@ -85,6 +91,7 @@ export function useRubricEditController(
       }
       if ('error' in result) return setStatus(result.error);
       setBase(result.base);
+      setStored(sent);
       setStatus(submit ? 'sent' : 'saved');
       if (submit) setEditing(false);
       router.refresh();
@@ -101,26 +108,40 @@ export function useRubricEditController(
     canSave: canSave(competencies) && !issue && !pending,
     pending,
     status,
+    dirty: content(successStatement, competencies, skills) !== stored,
     onStart: () => {
       if (!edit) return;
       setCompetencies(edit.competencies);
       setSkills(edit.skills ?? []);
       setSuccessStatement(edit.successStatement);
       setBase(edit.base);
+      setStored(content(edit.successStatement, edit.competencies, edit.skills ?? []));
       setStatus('idle');
       setEditing(true);
     },
     onCancel: () => setEditing(false),
     onChange: change,
-    onAdd: () => setCompetencies((list) => [...list, newCompetency()]),
-    onRemove: (index: number) => setCompetencies((list) => list.filter((_, i) => i !== index)),
+    onAdd: () => {
+      setCompetencies((list) => [...list, newCompetency()]);
+      setStatus('idle');
+    },
+    onRemove: (index: number) => {
+      setCompetencies((list) => list.filter((_, i) => i !== index));
+      setStatus('idle');
+    },
     onSkillChange: changeSkill,
     onSkillAdd: (option: SkillOption) => {
       setSkills((list) => [...list, newSkill(option, competencies[0]?.name ?? '')]);
       setStatus('idle');
     },
-    onSkillRemove: (index: number) => setSkills((list) => list.filter((_, i) => i !== index)),
-    onSuccessStatement: setSuccessStatement,
+    onSkillRemove: (index: number) => {
+      setSkills((list) => list.filter((_, i) => i !== index));
+      setStatus('idle');
+    },
+    onSuccessStatement: (value: string) => {
+      setSuccessStatement(value);
+      setStatus('idle');
+    },
     onSave: () => save(false),
     onSend: () => save(true),
   };

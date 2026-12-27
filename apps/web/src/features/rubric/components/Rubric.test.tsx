@@ -29,6 +29,7 @@ const editor = (more: Partial<RubricEditorView> = {}): RubricEditorView => ({
   total: 100,
   canSave: true,
   pending: false,
+  dirty: false,
   status: 'idle',
   onStart: vi.fn(),
   onCancel: vi.fn(),
