@@ -22,6 +22,7 @@ import { clientName, inActiveWorkspace, workspaceSteps } from '@/server/workspac
 import { cvFacts } from '../domain/cvFacts.ts';
 import { messageHref } from '@/features/message-candidates/domain/message.ts';
 import { cvDownloads } from '../domain/cvDownloads.ts';
+import { rereadState } from '../domain/reread.ts';
 import { cvView, waitingAtQuota, inProgressCv, type CvView } from '../domain/cvStatus.ts';
 import { duplicateNotes, type DuplicateNote } from '../domain/duplicates.ts';
 import { codeReadingViews } from '../domain/codeReading.ts';
@@ -161,7 +162,18 @@ export async function loadProfile(
     const storedCvs = seesFiles ? await getEvidence().listCandidateCvs(ctx, candidateId) : [];
     const fileIds = storedCvs.flatMap((c) => (c.fileId ? [c.fileId] : []));
     const cvFiles = fileIds.length ? ((await getFiles()?.files.downloadStates(ctx, fileIds)) ?? new Map()) : new Map();
-    const downloads = cvDownloads(storedCvs, cvFiles);
+    const arrivals = fileIds.length ? await getIntake().filesOfPerson(ctx, candidateId) : [];
+    const titles = new Map(arrivals.length ? (await getJobs().listJobs(ctx)).map((j) => [j.id, j.title]) : []);
+    const downloads = cvDownloads(
+      storedCvs,
+      cvFiles,
+      new Map(arrivals.map(({ fileId: id, jobId: from }) => [id, titles.get(from) ?? ''])),
+      // A closed job's candidates are not read again (AIV-P1-725); the server refuses it too.
+      (cv) =>
+        found.stage === 'closed'
+          ? null
+          : rereadState({ candidateId, jobId: job, sourceId: cv.sourceId }, cv, applicant.held),
+    );
     const uncitedLinkCount = (await getEvidence().getEvidenceMapping(ctx, candidateId, job))?.uncitedLinkCount ?? 0;
     const listedProfiles = await getEvidence().listListedProfiles(ctx, candidateId, job);
     const unavailableRepositories = await getEvidence().listUnavailableRepositoryReads(ctx, candidateId, job);

@@ -133,6 +133,8 @@ const webEnvSchema = z
     // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on
     AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https?$/ }).optional(),
     MALWARE_SCANNING: z.enum(['on', 'off']).default('on'),
+    // AIV-P1-705 (`cvParseStuckMinutes`): how long a CV waits for its read before it says "CV not read yet" with "Try again".
+    CV_PARSE_STUCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
     // AIV-P1-396: `off` lifts the second-factor requirement for a workspace admin's Settings and admin-only actions (owner,
     // 18 Dec 2026: dev and test have no tenant MFA for recruiters); the operator console keeps its own. Pilot and prod refuse it.
     ADMIN_SECOND_FACTOR: z.enum(['on', 'off']).default('on'),

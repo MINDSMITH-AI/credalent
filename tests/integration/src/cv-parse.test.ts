@@ -1215,6 +1215,24 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
 
     await askedAgo(11);
     expect(await status()).toBe('failed');
+    // AIV-P1-705: it is only waiting too long, and the minutes are a setting.
+    expect((await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [candidateId])))[0]?.cv?.stuck).toBe(true);
+    expect((await as(w1, (ctx) => evidence.listCandidateCvs(ctx, candidateId)))[0]).toMatchObject({ stuck: true });
+    const patient = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => NOW,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        stuckMs: 12 * 60_000,
+      },
+    );
+    const [later] = await as(w1, (ctx) => patient.listCvStatuses(ctx, JOB, [candidateId]));
+    expect(later?.cv).toMatchObject({ status: 'pending' });
     const before = await parseRequests(sourceId);
     await as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB));
     expect(await parseRequests(sourceId)).toHaveLength(before.length + 1);
@@ -1547,6 +1565,10 @@ describe('Feature: Read the work links in a CV (AIV-P1-470)', () => {
 // The layout's row n is the 11 pt line 72n pt from the top of an 842 pt page; a PDF box is measured from the bottom.
 const rowBox = (row: number): [number, number, number, number] => [72, 842 - 72 * row - 11, 144, 842 - 72 * row];
 
+const paragraph = (inner: string) => `<w:p>${inner}</w:p>`;
+const run = (text: string) => `<w:r><w:t>${text}</w:t></w:r>`;
+const linked = (id: string, text: string) => `<w:hyperlink r:id="${id}">${run(text)}</w:hyperlink>`;
+
 describe('Feature: Read the links behind CV link text (AIV-P1-704)', () => {
   const REPO = 'https://github.com/fatima-credalent-example/payments-api';
   const PORTFOLIO = 'https://portfolio.credalent.example/fatima';
@@ -1574,6 +1596,34 @@ describe('Feature: Read the links behind CV link text (AIV-P1-704)', () => {
     expect(fatima.view?.status).toBe('parsed');
     expect((await queuedFor(fatima.candidateId)).reads).toEqual([REPO]);
     expect((await linkReads(fatima.candidateId)).map((r) => r.url)).toEqual([PORTFOLIO]);
+  });
+
+  // SAFETY: mutation check: parseCv read no links of a Word file (readLinks gave []) -> this test failed (nothing queued)
+  it('Scenario: DOCX hyperlinks: the link behind "Portfolio" goes to the guarded link reader, once; an unsafe one does not', async () => {
+    const BUILT = 'Built the payments regression suite that every release of the bank now waits for';
+    // Enough ordinary text for the free reader: the mock cannot answer for a zip, whose bytes hold no marker.
+    const lines = [
+      'Fatima Al Hammadi',
+      'QA Lead, Dubai',
+      BUILT,
+      ...Array.from({ length: 5 }, () => 'Led the tests of a service'),
+    ];
+    const word = wordFile(
+      [...lines.map(run), linked('rId1', 'Portfolio'), linked('rId2', 'GitHub'), linked('rId3', 'Intranet')]
+        .map(paragraph)
+        .join(''),
+      undefined,
+      [
+        ['rId1', PORTFOLIO],
+        ['rId2', REPO],
+        ['rId3', 'https://10.0.0.5/admin'],
+      ],
+    );
+    const fatima = await parse('Fatima Al Hammadi', 500, answer({ statements: [BUILT] }), { word });
+    expect(fatima.view?.status).toBe('parsed');
+    expect(fatima.items.map((i) => i.excerpt)).toEqual([BUILT]);
+    expect(await linkReads(fatima.candidateId)).toEqual([{ url: PORTFOLIO, via: 'cv', status: 'pending' }]);
+    expect((await queuedFor(fatima.candidateId)).reads).toEqual([REPO]);
   });
 
   it('Scenario: a PDF whose annotation table cannot be read still parses from its text', async () => {
@@ -1761,7 +1811,15 @@ const audits = async (sourceId: string) =>
   ]);
 
 const reread = (candidateId: string, userId = ALEX) =>
-  asUser(userId, w1, (ctx) => withJob.rereadCv(ctx, candidateId, JOB));
+  asUser(userId, w1, (ctx) => withJob.rereadCv(ctx, { candidateId, jobId: JOB }));
+/** Leaves the CV as one parsed before today's reader: its links, and its claims, were read by an older one. */
+const older = (sourceId: string) =>
+  withWorkspace(app, w1, (tx) =>
+    tx.execute(sql`update evidence.cv_parse set links_version = null, links_queued = null, read_key = null, read = null
+      where source_id = ${sourceId}`),
+  );
+const linksQueued = async (candidateId: string) =>
+  (await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [candidateId])))[0]?.cv?.linksQueued;
 
 describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
   const PORTFOLIO = 'https://portfolio.credalent.example/fatima/qa-case-study';
@@ -1781,6 +1839,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     // The same stored file now lists a repository and a portfolio link.
     const marker = [...layouts.keys()].at(-1) ?? '';
     layouts.set(marker, layoutOf([['Fatima Al Zaabi', 'Built the e2e suite.', `Code: ${REPO}`, PORTFOLIO]]));
+    await older(fatima.sourceId);
     const calls = models.length;
     const requests = (await parseRequests(fatima.sourceId)).length;
 
@@ -1801,9 +1860,15 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     expect((await linkReads(fatima.candidateId)).map((r) => r.url)).toEqual([PORTFOLIO]);
     expect(await audits(fatima.sourceId)).toEqual([{ actor_id: ALEX, after: { status: 'pending', jobId: JOB } }]);
 
-    // Again once finished: the same links are not queued twice.
-    await reread(fatima.candidateId);
-    await relayAndConsume(answer({}));
+    expect(await linksQueued(fatima.candidateId)).toBe(2);
+
+    // Confirmed again once finished: nothing new, so nothing is asked for or audited; nor when the message comes twice.
+    // SAFETY: mutation check: rereadCv ignored `linksRead` -> this test failed (a second request and audit entry)
+    const after = await parseRequests(fatima.sourceId);
+    expect(await reread(fatima.candidateId)).toBeNull();
+    expect(await consume(lastSent, answer({}), 2)).toContain('complete');
+    expect(await parseRequests(fatima.sourceId)).toHaveLength(after.length);
+    expect(await audits(fatima.sourceId)).toHaveLength(1);
     expect((await queuedFor(fatima.candidateId)).reads).toEqual([`https://${REPO}`]);
     expect(await linkReads(fatima.candidateId)).toHaveLength(1);
   });
@@ -1813,6 +1878,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     expect(omar.items).toEqual([]);
     const marker = [...layouts.keys()].at(-1) ?? '';
     layouts.set(marker, layoutOf([['Omar Haddad', 'Seeking a role.', PORTFOLIO]]));
+    await older(omar.sourceId);
     const calls = models.length;
     const recorded = () =>
       admin.execute(
@@ -1827,18 +1893,24 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     expect((await read(omar.candidateId, omar.sourceId)).view?.status).toBe('parsed');
   });
 
-  it('Scenario: a held person is only re-read: links kept, none fetched, no new claims or mapping', async () => {
+  it('Scenario: a held person is only re-read: links kept, none fetched, their claims refreshed once, no score', async () => {
     const ayesha = await parse(
       'Ayesha Perera',
       [['Ayesha Perera', 'Built a bot.']],
       answer({ statements: ['Built a bot'] }),
     );
     const marker = [...layouts.keys()].at(-1) ?? '';
-    layouts.set(marker, layoutOf([['Ayesha Perera', 'Built a bot.', PORTFOLIO]]));
+    layouts.set(marker, layoutOf([['Ayesha Perera', 'Built a bot.', 'Led two people.', PORTFOLIO]]));
+    await older(ayesha.sourceId);
     heldPeople.add(ayesha.candidateId);
+    const asked = models.length;
     try {
       await reread(ayesha.candidateId);
-      await relayAndConsume(answer({}));
+      await relayAndConsume(answer({ statements: ['Built a bot', 'Led two people'] }));
+      expect(models.length).toBe(asked + 1);
+      expect(await linksQueued(ayesha.candidateId)).toBe(1);
+      // This reader made the claims now, so asking again pays for no second answer.
+      expect(await reread(ayesha.candidateId)).toBeNull();
     } finally {
       heldPeople.delete(ayesha.candidateId);
     }
@@ -1847,7 +1919,115 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       tx.execute(sql`select address from evidence.kept_read where candidate_id = ${ayesha.candidateId}`),
     );
     expect([...kept]).toHaveLength(1);
-    expect((await read(ayesha.candidateId, ayesha.sourceId)).items).toHaveLength(1);
+    // SAFETY: mutation check: newClaims returned every claim found -> this test failed ('Built a bot' twice)
+    const { items } = await read(ayesha.candidateId, ayesha.sourceId);
+    expect(items.map((i) => [i.excerpt, i.provenance]).toSorted()).toEqual([
+      ['Built a bot', 'claim'],
+      ['Led two people', 'claim'],
+    ]);
+  });
+
+  it('Scenario: with the AI budget spent, a held person’s links are still kept, and their claims can be asked for again', async () => {
+    const line = [['Rania Haddad', 'Built a bot.']];
+    const rania = await parse('Rania Haddad', line, answer({ statements: ['Built a bot'] }));
+    await older(rania.sourceId);
+    heldPeople.add(rania.candidateId);
+    budgetSpent = true;
+    try {
+      await reread(rania.candidateId);
+      await relayAndConsume(answer({}));
+      expect((await read(rania.candidateId, rania.sourceId)).view?.status).toBe('parsed');
+      expect(await linksQueued(rania.candidateId)).toBe(0);
+      expect(await reread(rania.candidateId)).toEqual({ askedAt: NOW });
+    } finally {
+      budgetSpent = false;
+      heldPeople.delete(rania.candidateId);
+    }
+  });
+
+  describe('Scenario: the preview counts what would be queued', () => {
+    let counting: EvidenceContract;
+    beforeAll(() => {
+      const readFile = createStepsCleanFileReader(blobs);
+      counting = createEvidence(
+        workspaces,
+        createAudit(app),
+        () => NOW,
+        async (_ctx, _candidateId, jobId) => ({ jobId }),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { readFile: (id, fileId) => readFile((work) => withWorkspace(app, id, work), id, fileId) },
+      );
+    });
+    const plan = async (candidateId: string) =>
+      (await as(w1, (ctx) => counting.planReread(ctx, { candidateId, jobId: JOB })))();
+
+    it('a file the free reader is sure of: the new links only, written nowhere, then audited with the counts', async () => {
+      const noura = await parse('Noura Haddad', 500, answer({ statements: [CLAIM] }), {
+        pdf: ordinaryCv(`${REPO} ${PORTFOLIO} github.com/noura-ce`),
+      });
+      await older(noura.sourceId);
+      await withWorkspace(app, w1, async (tx) => {
+        await tx.execute(sql`delete from evidence.repository_read where candidate_id = ${noura.candidateId}`);
+        await tx.execute(sql`delete from evidence.profile_expansion where candidate_id = ${noura.candidateId}`);
+      });
+      const requests = (await parseRequests(noura.sourceId)).length;
+      // SAFETY: mutation check: planReread counted links already known -> this test failed (the portfolio was counted)
+      const links = await plan(noura.candidateId);
+      expect(links).toEqual({ repositories: 1, profiles: 1, links: 0 });
+      expect(await parseRequests(noura.sourceId)).toHaveLength(requests);
+      expect(await audits(noura.sourceId)).toEqual([]);
+
+      await as(w1, (ctx) => counting.rereadCv(ctx, { candidateId: noura.candidateId, jobId: JOB }, links));
+      expect(await audits(noura.sourceId)).toEqual([
+        { actor_id: ALEX, after: { status: 'pending', jobId: JOB, repositories: 1, profiles: 1, links: 0 } },
+      ]);
+      await relayAndConsume(answer({}));
+      expect(await linksQueued(noura.candidateId)).toBe(2);
+      expect(await plan(noura.candidateId)).toEqual({ repositories: 0, profiles: 0, links: 0 });
+    });
+
+    it('a file only Document Intelligence can read gives no count', async () => {
+      const omar = await parse('Omar Haddad', [['Omar Haddad', PORTFOLIO]], answer({}));
+      await older(omar.sourceId);
+      expect(await plan(omar.candidateId)).toBeNull();
+    });
+
+    it('is refused as the re-read is', async () => {
+      const lina = await parse('Lina Qasem', [['Lina Qasem', 'Built a bot.']], answer({}));
+      const target = { candidateId: lina.candidateId, jobId: JOB };
+      for (const userId of [HASSAN, LINA])
+        await expect(asUser(userId, w1, (ctx) => counting.planReread(ctx, target))).rejects.toBeInstanceOf(
+          ForbiddenError,
+        );
+      await expect(as(w2, (ctx) => counting.planReread(ctx, target))).rejects.toMatchObject({ code: 'cv_not_found' });
+    });
+  });
+
+  it('Scenario: a CV that could not be read gets its first full parse; one the AI declined to read is refused', async () => {
+    const tariq = await parse('Tariq Nasser', [['Tariq Nasser', 'Led the fraud model.']], '{}');
+    expect(tariq.view?.status).toBe('unreadable');
+    await reread(tariq.candidateId);
+    await relayAndConsume(answer({ statements: ['Led the fraud model'] }));
+    const now = await read(tariq.candidateId, tariq.sourceId);
+    expect(now.view?.status).toBe('parsed');
+    expect(now.items.map((i) => i.excerpt)).toEqual(['Led the fraud model']);
+
+    const refused = await parse('Noura Haddad', [['Noura Haddad', REFUSED_LINE]], answer({}));
+    await expect(reread(refused.candidateId)).rejects.toMatchObject({ code: 'not_retryable' });
+  });
+
+  // SAFETY: mutation check: cvToReread did not compare the CV's candidate -> this test failed (resolved)
+  it('Scenario: the profile’s card names one stored CV, which must be that candidate’s own', async () => {
+    const huda = await parse('Huda Saleh', [['Huda Saleh', 'Built a bot.']], answer({}));
+    const sami = await parse('Sami Khoury', [['Sami Khoury', 'Built a bot.']], answer({}));
+    await older(sami.sourceId);
+    const ask = (candidateId: string) =>
+      as(w1, (ctx) => withJob.rereadCv(ctx, { candidateId, jobId: JOB, sourceId: sami.sourceId }));
+    await expect(ask(huda.candidateId)).rejects.toMatchObject({ code: 'cv_not_found' });
+    expect(await ask(sami.candidateId)).toEqual({ askedAt: NOW });
   });
 
   // SAFETY: mutation check: set the cv_parse row-level security policy to true -> this test failed (w2 changed w1's parse)
@@ -1864,6 +2044,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
   // SAFETY: mutation check: finish stored 'failed' for a re-read -> this test failed (status failed, Try again would parse in full)
   it('Scenario: a re-read whose last delivery fails leaves the CV parsed, its claims unchanged', async () => {
     const huda = await parse('Huda Saleh', [['Huda Saleh', 'Built a bot.']], answer({ statements: ['Built a bot'] }));
+    await older(huda.sourceId);
     await reread(huda.candidateId);
     const marker = [...layouts.keys()].at(-1) ?? '';
     layouts.set(marker, 'unavailable');
@@ -1871,6 +2052,8 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
     expect(await consume(lastSent, answer({}), MAX_DELIVERIES)).toEqual(['deadLetter: max deliveries']);
     const after = await read(huda.candidateId, huda.sourceId);
     expect(after.view?.status).toBe('parsed');
+    // Ended with no count: the page says the CV could not be read (reread.ts).
+    expect(await linksQueued(huda.candidateId)).toBeNull();
     expect(after.items.map((i) => i.excerpt)).toEqual(['Built a bot']);
   });
 
@@ -1901,10 +2084,14 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
 
   it('Scenario: a person who never applied to the job is refused, and another workspace finds no CV', async () => {
     const lina = await parse('Lina Qasem', [['Lina Qasem', 'Built a bot.']], answer({ statements: ['Built a bot'] }));
-    await expect(asUser(ALEX, w1, (ctx) => evidence.rereadCv(ctx, lina.candidateId, JOB))).rejects.toMatchObject({
+    await expect(
+      asUser(ALEX, w1, (ctx) => evidence.rereadCv(ctx, { candidateId: lina.candidateId, jobId: JOB })),
+    ).rejects.toMatchObject({
       code: 'not_found',
     });
-    await expect(as(w2, (ctx) => withJob.rereadCv(ctx, lina.candidateId, JOB))).rejects.toMatchObject({
+    await expect(
+      as(w2, (ctx) => withJob.rereadCv(ctx, { candidateId: lina.candidateId, jobId: JOB })),
+    ).rejects.toMatchObject({
       code: 'cv_not_found',
     });
   });

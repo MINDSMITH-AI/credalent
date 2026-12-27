@@ -1,13 +1,16 @@
 import 'server-only';
 import { worthYourTime } from '@credalent/assessment';
+import { UNNAMED_APPLICANT } from '@credalent/candidates';
 import type { NewApplication } from '@credalent/intake';
 import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
+import { LIVE_REFRESH_LIMIT_MS } from '@/features/evidence-profile/domain/cvStatus.ts';
 import { needsPerson } from '@/features/mcp/domain/progress.ts';
 import { archiveNoteSince } from '@/features/people/domain/allPeople.ts';
 import { liveJobCounts } from '@/features/ranking/domain/ranking.ts';
 import { getAssessment } from '@/server/assessment';
+import { cvTitles } from '@/server/cvTitles';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getJobs } from '@/server/jobs';
@@ -85,6 +88,25 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
           ),
         )
       : null;
+    const applicants = jobs.flatMap((job) => (applied.get(job.id) ?? []).map((a) => ({ ...a, job })));
+    const titles = await cvTitles(
+      ctx,
+      applicants.map(({ personId, displayName, job }) => ({
+        personId,
+        displayName,
+        jobTitle: job.title,
+        fileId: statuses?.get(job.id)?.find((s) => s.candidateId === personId)?.cv?.fileId,
+      })),
+    );
+    const titled = (id: string) => (titles.has(id) ? { title: titles.get(id) ?? '' } : {});
+    // A CV just added has no source until the worker takes the arrival (AIV-P1-705): its row says it is being read, and
+    // once the page has stopped refreshing for it, that it is not read yet.
+    const arrived = (personId: string): RowCv | null => {
+      const of = applicants.filter((a) => a.personId === personId && a.displayName === UNNAMED_APPLICANT);
+      const at = of.flatMap((a) => a.arrivals.flatMap((r) => (r.cvHash ? [r.receivedAt.getTime()] : [])));
+      if (at.length === 0) return null;
+      return { status: Date.now() - Math.max(...at) < LIVE_REFRESH_LIMIT_MS ? 'reading' : 'not_read' };
+    };
     const cvOf = (jobId: string): Map<string, RowCv> => {
       const statusOf = new Map((statuses?.get(jobId) ?? []).map((s) => [s.candidateId, s]));
       return new Map(
@@ -92,15 +114,17 @@ export async function loadInbox({ needsLook = false } = {}): Promise<InboxData |
           const status = statusOf.get(id);
           if (status && needsPerson(status)) {
             const failed = status.cv?.status === 'failed' ? status.cv.sourceId : undefined;
-            return [[id, { status: 'needs_look', ...(failed && { retrySourceId: failed }) }]];
+            const state = status.cv?.stuck ? 'not_read' : 'needs_look';
+            return [[id, { status: state, ...(failed && { retrySourceId: failed }), ...titled(id) }]];
           }
           const read = status?.cv?.status;
-          if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading' }]];
+          if (read === 'pending' || read === 'waiting') return [[id, { status: 'reading', ...titled(id) }]];
           const found = mentions?.get(jobId)?.get(id);
           // No CV at all reads as today's row, never as "Not mentioned".
-          return found?.mustHaves.length && (found.fromCv || read === 'parsed')
-            ? [[id, { status: 'mentions', mustHaves: found.mustHaves }]]
-            : [];
+          if (found?.mustHaves.length && (found.fromCv || read === 'parsed'))
+            return [[id, { status: 'mentions', mustHaves: found.mustHaves }]];
+          const waiting = status && !status.cv ? arrived(id) : null;
+          return waiting ? [[id, waiting]] : [];
         }),
       );
     };

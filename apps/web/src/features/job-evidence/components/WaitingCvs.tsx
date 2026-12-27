@@ -1,0 +1,72 @@
+'use client';
+
+import { useTranslations } from '@credalent/i18n/react';
+import { DataTable, Pager, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { useState } from 'react';
+import { CvStatusLine } from '@/features/evidence-profile';
+import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { PAGE_SIZE, type WaitingCv } from '../domain/jobEvidence.ts';
+
+// AIV-P1-705 deviation: EvidenceNum.dc.html draws no applicant whose CV is not read yet; they are a table of their own
+// above the matrix, since they have no score, no coverage and no place in its order (AGENTS.md 1.7).
+// Built outside the component, as the ranking's columns are.
+const columns = (
+  t: ReturnType<typeof useTranslations<'jobEvidence'>>,
+  retry: CvRetryView,
+): DataTableColumn<WaitingCv>[] => [
+  { id: 'applicant', header: t('waiting.applicant'), cell: (row) => row.name ?? t('unnamed') },
+  {
+    id: 'cv',
+    header: t('waiting.cv'),
+    cell: (row) => (
+      <CvStatusLine cv={row.cv} name={row.name ?? t('unnamed')} retry={retry} readingLabel={t('waiting.reading')} />
+    ),
+  },
+  {
+    id: 'score',
+    header: t('waiting.score'),
+    nowrap: true,
+    cell: () => <ValueBasis basis="not-available" label={t('basis.notAvailable')} />,
+  },
+];
+
+/** The applicants whose CV has no finished read: who, where the read stands, and "Try again" where a person can act. */
+export function WaitingCvs({ rows, retry }: { rows: WaitingCv[]; retry: CvRetryView }) {
+  const t = useTranslations('jobEvidence');
+  const tp = useTranslations('pager');
+  const [asked, setPage] = useState(0);
+  if (rows.length === 0) return null;
+  const pages = Math.ceil(rows.length / PAGE_SIZE);
+  // The list gets shorter as CVs are read: the last page there is, never an empty one.
+  const page = Math.min(asked, pages - 1);
+  const from = page * PAGE_SIZE;
+  const shown = rows.slice(from, from + PAGE_SIZE);
+  return (
+    <section aria-labelledby="waiting-cvs" className="flex flex-col gap-2 self-stretch">
+      <h2 id="waiting-cvs" className="font-display text-section text-text">
+        {t('waiting.title', { count: rows.length })}
+      </h2>
+      <DataTable
+        caption={t('waiting.caption')}
+        columns={columns(t, retry)}
+        rows={shown}
+        getRowId={(row) => row.personId}
+        emptyMessage={null}
+        footer={
+          pages > 1 && (
+            <Pager
+              page={page}
+              pages={pages}
+              onPage={setPage}
+              summary={tp('summary', { from: from + 1, to: from + shown.length, total: rows.length })}
+              label={tp('label')}
+              previousLabel={tp('previous')}
+              nextLabel={tp('next')}
+              status={tp('status', { page: page + 1, pages })}
+            />
+          )
+        }
+      />
+    </section>
+  );
+}

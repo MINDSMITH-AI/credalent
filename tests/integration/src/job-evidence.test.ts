@@ -51,6 +51,8 @@ let versionId: string;
 let names: Map<string, string>; // competency name by id
 let sara: string;
 let daniel: string;
+let youssef: string;
+const YOUSSEF_CV = '0190d4a2-0000-7000-8000-0000000000f3';
 
 const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
@@ -120,7 +122,7 @@ beforeAll(async () => {
           })
         ).id,
     );
-  const apply = async (displayName: string, n: number) =>
+  const apply = async (displayName: string, n: number, fileId: string = crypto.randomUUID()) =>
     (
       await as(ALEX, demo, (ctx) =>
         receiveConfirmed(intake, ctx, {
@@ -131,7 +133,7 @@ beforeAll(async () => {
             synthetic: true,
           },
           source: 'linkedin',
-          fileIds: [crypto.randomUUID()],
+          fileIds: [fileId],
         }),
       )
     ).personId;
@@ -165,7 +167,10 @@ beforeAll(async () => {
 
   sara = await apply('Sara Al Qahtani', 1);
   daniel = await apply('Daniel Novak', 2);
-  await apply('Youssef Aziz', 3); // applied, not assessed: not a row
+  youssef = await apply('Youssef Aziz', 3, YOUSSEF_CV); // applied, not assessed: not a row
+  await as(ALEX, demo, (ctx) =>
+    evidence.requestCvParse(ctx, { candidateId: youssef, fileId: YOUSSEF_CV, synthetic: true }),
+  );
 
   const work = (candidateId: string, competency: string, level: number, provenance: Provenance, strength: Strength) =>
     as(ALEX, demo, (ctx) =>
@@ -285,6 +290,49 @@ describe('Scenario: Interviewers do not see other candidates evidence', () => {
 
   it('refuses a hiring owner on a job they are not granted', async () => {
     await expect(read(HEAD, spd)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+});
+
+const waiting = (userId: string, jobId = sae, workspaceId = demo) =>
+  as(userId, workspaceId, (ctx) => evidence.listCvStatuses(ctx, jobId, [youssef]));
+// AIV-P1-705: the page's applicants whose CV is not read yet come from intake's list and evidence's statuses.
+describe('Scenario Outline: Who sees the row of a CV being read', () => {
+  it.each([
+    ['a recruiter', RANA],
+    ['the hiring owner granted the job', HEAD],
+  ])('%s sees it', async (_who, userId) => {
+    expect(await waiting(userId)).toMatchObject([{ candidateId: youssef, cv: { status: 'pending' } }]);
+    const applicants = await as(userId, demo, (ctx) => intake.listApplicationsForJob(ctx, sae));
+    expect(applicants.map((a) => a.personId)).toContain(youssef);
+  });
+
+  // SAFETY: mutation check: made authorizeCandidates return for every role -> this test failed (the status came back)
+  it('a hiring owner not granted the job is refused, and cannot ask for the read again', async () => {
+    await expect(waiting(HEAD, spd)).rejects.toBeInstanceOf(ForbiddenError);
+    const sourceId = (await waiting(RANA))[0]?.cv?.sourceId ?? '';
+    await expect(as(HEAD, demo, (ctx) => evidence.retryCvParse(ctx, sourceId, sae))).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+});
+
+const filesOf = (userId: string, workspaceId = demo) =>
+  as(userId, workspaceId, (ctx) => intake.filesOfPerson(ctx, youssef));
+// AIV-P1-707: the CV card names the job each CV came in on.
+describe('The files a person applied with, by job', () => {
+  // SAFETY: mutation check: removed `authorize` from filesOfPerson -> the hiring owner and interviewer rows failed (resolved)
+  it('are for admins and recruiters; another workspace finds none', async () => {
+    expect(await filesOf(RANA)).toEqual([{ fileId: YOUSSEF_CV, jobId: sae }]);
+    for (const userId of [HEAD, RAMI]) await expect(filesOf(userId)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await filesOf(OMAR, gulf)).toEqual([]);
+  });
+
+  // SAFETY: mutation check: set the application_source row-level security policy to true -> this test failed
+  it('are hidden from another workspace by row-level security alone', async () => {
+    const seen = await withWorkspace(app, gulf, async (tx) => [
+      ...(await tx.execute(sql`select id from intake.application_source where ${YOUSSEF_CV} = any(file_ids)`)),
+    ]);
+    expect(seen).toEqual([]);
   });
 });
 

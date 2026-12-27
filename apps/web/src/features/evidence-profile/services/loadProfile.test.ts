@@ -30,6 +30,7 @@ const fake = vi.hoisted(() => ({
   user: vi.fn(),
   fileNames: vi.fn(),
   storedCvs: vi.fn(),
+  files: vi.fn(),
   downloadStates: vi.fn(),
   flags: vi.fn(),
   describe: vi.fn(),
@@ -59,7 +60,7 @@ vi.mock('@/server/workspace', () => ({
   clientName: async (_ctx: unknown, clientId: string | null | undefined) => (clientId ? 'Falcon Pay' : null),
 }));
 vi.mock('@/server/jobs', () => ({
-  getJobs: () => ({ getJob: fake.job }),
+  getJobs: () => ({ getJob: fake.job, listJobs: async () => [{ id: JOB, title: 'Senior AI Engineer' }] }),
   getApprovedRubricReads: () => ({ approvedRubric: fake.rubric }),
 }));
 vi.mock('@/server/evidence', () => ({
@@ -86,7 +87,7 @@ vi.mock('@/server/files', () => ({
   getFiles: () => (fake.storage ? { files: { fileNames: fake.fileNames, downloadStates: fake.downloadStates } } : null),
 }));
 vi.mock('@/server/intake', () => ({
-  getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added }),
+  getIntake: () => ({ listApplicationsForJob: fake.list, listAddedLinks: fake.added, filesOfPerson: fake.files }),
 }));
 vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: fake.user }) }));
 vi.mock('@/server/assessment', () => ({
@@ -325,12 +326,22 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
   // SAFETY: mutation check: seesFiles ignored for the CV card (always read) -> the hiring owner and interviewer cases failed
   it('Scenario: the CV card lists each stored CV for a recruiter; a hiring owner or interviewer is given none and nothing is read', async () => {
     unscored();
-    const stored = { sourceId: 's-cv', fileId: FILE, status: 'parsed', addedAt: new Date('2026-12-01T08:00:00Z') };
+    const at = new Date('2026-12-01T08:00:00Z');
+    const stored = { sourceId: 's-cv', fileId: FILE, status: 'parsed', addedAt: at, askedAt: at, linksQueued: null };
+    fake.files.mockResolvedValue([{ fileId: FILE, jobId: JOB }]);
     fake.storedCvs.mockResolvedValue([stored]);
     fake.downloadStates.mockResolvedValue(new Map([[FILE, 'clean']]));
     expect(await loadProfile(SARA, JOB)).toMatchObject({
       cvDownloads: [
-        { sourceId: 's-cv', fileId: FILE, read: 'read', file: 'ready', addedAt: '2026-12-01T08:00:00.000Z' },
+        {
+          sourceId: 's-cv',
+          fileId: FILE,
+          read: 'read',
+          file: 'ready',
+          addedAt: '2026-12-01T08:00:00.000Z',
+          jobTitle: 'Senior AI Engineer',
+          reread: { target: { candidateId: SARA, jobId: JOB, sourceId: 's-cv' }, running: false, links: null },
+        },
       ],
     });
     for (const role of ['hiring_owner', 'interviewer']) {

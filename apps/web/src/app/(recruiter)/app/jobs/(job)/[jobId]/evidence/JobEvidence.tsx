@@ -9,7 +9,7 @@ import { EvidenceRequestPreview } from '@/features/evidence-requests/components/
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { EvidenceMatrix } from '@/features/job-evidence/components/EvidenceMatrix.tsx';
 import { GapRequests } from '@/features/job-evidence/components/GapRequests.tsx';
-import { nothingBacked, type JobEvidenceData } from '@/features/job-evidence/domain/jobEvidence.ts';
+import { nothingBacked, type MatrixData } from '@/features/job-evidence/domain/jobEvidence.ts';
 import { useEvidenceMatrixController } from '@/features/job-evidence/hooks/useEvidenceMatrixController.ts';
 import { useGapRequestsController } from '@/features/job-evidence/hooks/useGapRequestsController.ts';
 import { MAX_REQUEST } from '@/features/ranking/domain/selection.ts';
@@ -19,7 +19,7 @@ export function JobEvidence({
   canSendEvidence,
   followUpPolicy,
   ...data
-}: Extract<JobEvidenceData, { status: 'ready' }> & {
+}: MatrixData & {
   authorship: AuthorshipChecksData;
   canSendEvidence: boolean;
   followUpPolicy: FollowUpPolicy;

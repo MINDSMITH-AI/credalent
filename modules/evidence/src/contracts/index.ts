@@ -8,7 +8,14 @@ import type { InWorkspace, WorkspaceContext } from '@credalent/workspaces';
 import { z } from 'zod';
 export type { CodeReadingView, CreditedCode };
 export { CODE_READING_SPAN, type CodeFinding, type CodeReadingStatus } from '../domain/codeReading.ts';
-import type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
+import type {
+  CandidateCv,
+  CvParseView,
+  CvStatusView,
+  RequestCvParseInput,
+  RereadLinks,
+  RereadTarget,
+} from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
 import type { LinkReadView, RequestLinkReadInput } from '../application/linkRead.ts';
@@ -127,7 +134,14 @@ export type {
   SentRequest,
   UndeliveredRequest,
 } from '../application/requests.ts';
-export type { CandidateCv, CvParseView, CvStatusView, RequestCvParseInput } from '../application/cvParse.ts';
+export type {
+  CandidateCv,
+  CvParseView,
+  CvStatusView,
+  RequestCvParseInput,
+  RereadLinks,
+  RereadTarget,
+} from '../application/cvParse.ts';
 export type { ListedProfile, ListedProfileClaim, WorkLinkRead } from '../application/profileExpansion.ts';
 export { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
 export type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
@@ -603,14 +617,26 @@ export interface EvidenceContract {
    */
   retryCvParse(ctx: WorkspaceContext, sourceId: string, jobId: string): Promise<void>;
   /**
-   * "Re-read CV and links" (AIV-P1-703): the candidate's newest parsed CV goes back to pending and
-   * `CvParseRequested.v1` is written for the same source; the worker reads the file again and queues its repository,
-   * profile and work links once each (a held person's are kept), without new claims or a new score. Admins and
-   * recruiters, on the candidate's job. Audited (`cv.reread`). `EvidenceError('not_found')` for a job they never applied to,
-   * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (so a second request while it runs writes nothing);
-   * `JobClosedError` for a closed job (AIV-P1-725).
+   * What "Re-read CV and links" would queue (AIV-P1-703), for its preview: counts of the links the CV lists that are not
+   * read, pending or kept already. Run the answer after the transaction ends: it reads the file. Null when only the
+   * worker can read this file. Access and errors as `rereadCv`. Writes nothing.
    */
-  rereadCv(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void>;
+  planReread(ctx: WorkspaceContext, target: RereadTarget): Promise<() => Promise<RereadLinks | null>>;
+  /**
+   * "Re-read CV and links" (AIV-P1-703): the named CV, or the candidate's newest, goes back to pending and
+   * `CvParseRequested.v1` is written for the same source; the worker reads the file again and queues its repository,
+   * profile and work links once each (a held person's are kept, and their claims refreshed), without a new score. A CV
+   * not read yet, or that could not be read, gets its first full parse. Admins and recruiters, on the candidate's job.
+   * Audited (`cv.reread`) with `planned`, the server's own `planReread` counts. Null, with nothing written, when
+   * today's reader has read its links already. `EvidenceError('not_found')` for a job they never applied to,
+   * `cv_not_found` for no such CV of theirs, `not_retryable` while it is being read or after the content filter refused
+   * it; `JobClosedError` for a closed job (AIV-P1-725).
+   */
+  rereadCv(
+    ctx: WorkspaceContext,
+    target: RereadTarget,
+    planned?: RereadLinks | null,
+  ): Promise<{ askedAt: Date } | null>;
   /**
    * Assesses a candidate's evidence for the job again after its mapping failed for good (AIV-P1-165): queues
    * `EvidenceMappingRequested.v1` for that candidate and job only. Admins and recruiters. Audited (`evidence.retried`).

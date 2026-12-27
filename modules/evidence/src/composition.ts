@@ -309,6 +309,8 @@ export function createEvidence(
    * such a recruiter reaches no candidate where a call names no job.
    */
   peopleInReach?: Ports['peopleInReach'],
+  /** Counting a CV's new links before a re-read (AIV-P1-703), and how long a read waits before it is stuck (AIV-P1-705). */
+  cvs: Pick<Parameters<typeof cvParseUseCases>[0], 'readFile' | 'stuckMs'> = {},
 ): EvidenceContract {
   const jobsInReach: RequestPorts['jobsInReach'] = (ctx) => workspaces.jobsInReach(ctx);
   const ports: Ports = {
@@ -373,6 +375,16 @@ export function createEvidence(
     }),
     ...cvParseUseCases({
       ...ports,
+      ...cvs,
+      readLocally,
+      readLinks: readDocumentLinks,
+      knownLinks: async (tx, workspaceId, candidateId) =>
+        new Set([
+          ...(await repositoryReadStore(tx).listForCandidate(workspaceId, candidateId)).map((r) => r.url),
+          ...(await linkReadStore(tx).listForCandidate(workspaceId, candidateId)).map((r) => r.url),
+          ...(await profileExpansionStore(tx).listForCandidate(workspaceId, candidateId)).map((p) => p.login),
+          ...(await keptReadStore(tx).addresses(workspaceId, candidateId)),
+        ]),
       cvStoreFor: cvParseStore,
       mappingStoreFor: mappingStore,
       publishParseRequested,
@@ -1872,6 +1884,7 @@ export function createFileReadHandlers(config: {
     publishRecorded,
     readCleanFile: config.readCleanFile,
     fetchCleanFile: config.fetchCleanFile,
+    personHeld: config.personHeld,
     recordContact: config.recordContact,
     queueRead: (tx, workspaceId, input) =>
       readOrKeep(hold, tx, workspaceId, { kind: 'repository', input }, () =>

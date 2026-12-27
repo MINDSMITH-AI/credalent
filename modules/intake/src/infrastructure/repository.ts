@@ -85,6 +85,21 @@ export function intakeStore(tx: Tx): IntakeStore {
     async insertSource(values) {
       await tx.insert(applicationSource).values(values);
     },
+    async filesOfPerson(workspaceId, personId) {
+      const rows = await tx
+        .select({ jobId: application.jobId, fileIds: applicationSource.fileIds })
+        .from(applicationSource)
+        .innerJoin(
+          application,
+          and(
+            eq(application.workspaceId, applicationSource.workspaceId),
+            eq(application.id, applicationSource.applicationId),
+          ),
+        )
+        .where(and(eq(application.workspaceId, workspaceId), eq(application.personId, personId)))
+        .orderBy(asc(applicationSource.receivedAt), asc(applicationSource.id));
+      return rows.flatMap(({ jobId, fileIds }) => fileIds.map((fileId) => ({ fileId, jobId })));
+    },
     async filesOnSources(workspaceId, fileIds) {
       if (fileIds.length === 0) return [];
       const rows = await tx

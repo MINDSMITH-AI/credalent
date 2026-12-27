@@ -12,6 +12,8 @@ export type CvState =
   | 'unreadable'
   | 'refused'
   | 'failed'
+  /** Waited too long for a read with no result (AIV-P1-705): "CV not read yet", never "could not be read". */
+  | 'stuck'
   | 'assessing'
   | 'couldNotAssess'
   | 'notAssessedRefused'
@@ -33,8 +35,6 @@ export const retrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('cv'), sourceId: z.uuid(), jobId: z.uuid() }),
   z.strictObject({ kind: z.literal('mapping'), candidateId: z.uuid(), jobId: z.uuid() }),
   z.strictObject({ kind: z.literal('reassess'), candidateId: z.uuid(), jobId: z.uuid() }),
-  // "Re-read CV and links" (AIV-P1-703): reads a parsed CV's file again and queues its links.
-  z.strictObject({ kind: z.literal('reread'), candidateId: z.uuid(), jobId: z.uuid() }),
 ]);
 export type RetryTarget = z.infer<typeof retrySchema>;
 /** A lock (`quota_reached`, the key): the month's evidence checks are used up (AIV-P5-043); nothing was queued. */
@@ -61,6 +61,10 @@ export const retryKey = (target: RetryTarget) =>
  * and for a CV that could not be read the address of a message asking for another (AIV-P1-468).
  */
 export type CvView = { state: CvState; retry: RetryTarget | null; anotherCv?: string; held?: true };
+
+/** An applicant whose CV has no finished read yet, or none that worked (AIV-P1-705): shown waiting, with no number. */
+const NOT_READ: readonly CvState[] = ['reading', 'received', 'waiting', 'stuck', 'unreadable', 'refused', 'failed'];
+export const notReadCv = (cv: CvView) => NOT_READ.includes(cv.state);
 
 /** CVs that gave nothing to read (AIV-P1-468): never counted as read against the competencies. */
 export const UNREAD: readonly CvState[] = ['unreadable', 'refused', 'failed'];
@@ -141,12 +145,14 @@ export function cvView(
                   ? 'nothingFound'
                   : 'assessing'
                 : 'afterApproval'
-              : cv.status;
+              : cv.stuck
+                ? 'stuck'
+                : cv.status;
   // Nothing runs for a held person, so no state may say or promise that it does.
   const state = held && ['assessing', 'afterApproval', 'nothingFound'].includes(read) ? 'notAssessed' : read;
   const retry: RetryTarget | null = !mayRetry
     ? null
-    : state === 'failed' && cv
+    : (state === 'failed' || state === 'stuck') && cv
       ? { kind: 'cv', sourceId: cv.sourceId, jobId: job.jobId }
       : state === 'couldNotAssess' || state === 'budgetUsed'
         ? { kind: 'mapping', candidateId, jobId: job.jobId }

@@ -1,15 +1,16 @@
 import 'server-only';
 import { isSkillGap } from '@credalent/assessment';
 import { log } from '@credalent/observability';
-import { ForbiddenError, JOB_SCOPED_ROLES } from '@credalent/workspaces';
+import { ForbiddenError, JOB_SCOPED_ROLES, recruits } from '@credalent/workspaces';
 import { z } from 'zod';
 import { getAssessment } from '@/server/assessment';
+import { cvTitles } from '@/server/cvTitles';
 import { getEvidence } from '@/server/evidence';
 import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
-import { cvView, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
-import { columnOrder, requestLine, type JobEvidenceData } from '../domain/jobEvidence.ts';
+import { cvView, notReadCv, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
+import { columnOrder, requestLine, type JobEvidenceData, type WaitingCv } from '../domain/jobEvidence.ts';
 
 /**
  * The job's evidence by competency (AIV-P1-105): assessment's `evidenceByCompetency` (the ranking's rows and order, a
@@ -26,7 +27,43 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     const job = await getJobs().getJob(ctx, jobId);
     if (!job && !JOB_SCOPED_ROLES.includes(ctx.role)) return 'notFound';
     const matrix = await getAssessment().evidenceByCompetency(ctx, jobId);
-    if (matrix.status === 'awaiting_rubric') return { status: 'awaitingRubric', jobId };
+    const rubricApproved = matrix.status !== 'awaiting_rubric';
+    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
+    // The job's CVs as read (AIV-P1-468): someone removed is not one of them; read means an assessment result exists.
+    const onJob = applicants.filter((a) => a.stage !== 'removed');
+    const statuses = new Map(
+      (await getEvidence().listCvStatuses(ctx, jobId, [...new Set(onJob.map((a) => a.personId))])).map(
+        (s) => [s.candidateId, s] as const,
+      ),
+    );
+    // Decided here from the member's role, not in the browser; the retry checks it again (AGENTS.md 1.3).
+    const mayRetry = recruits(ctx.role) && job?.stage !== 'closed';
+    const people = onJob.map(({ personId, displayName, cvReceived, held }) => {
+      const status = statuses.get(personId);
+      return {
+        personId,
+        displayName,
+        status,
+        cv: status && cvView({ ...status, cvReceived, held }, { jobId, rubricApproved }, mayRetry),
+      };
+    });
+    // Someone with a result is on the matrix, however their newest CV stands.
+    const waitingBeside = async (assessed: ReadonlySet<string>): Promise<WaitingCv[]> => {
+      const waiting = people.flatMap(({ cv, ...p }) =>
+        cv && notReadCv(cv) && !assessed.has(p.personId) ? [{ ...p, cv }] : [],
+      );
+      const titles = await cvTitles(
+        ctx,
+        waiting.map((p) => ({ ...p, fileId: p.status?.cv?.fileId, jobTitle: job?.title ?? '' })),
+      );
+      return waiting.map(({ personId, displayName, cv }) => ({
+        personId,
+        name: titles.get(personId) ?? displayName,
+        cv,
+      }));
+    };
+    if (matrix.status === 'awaiting_rubric')
+      return { status: 'awaitingRubric', jobId, waiting: await waitingBeside(new Set()) };
     // Read only after evidenceByCompetency authorised the job; columns from another version are never shown against it.
     const rubric = await getApprovedRubricReads().approvedRubric(ctx.tx, ctx.workspaceId, jobId);
     const columns =
@@ -35,7 +72,6 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
             .toSorted(columnOrder)
             .map((c) => ({ competencyId: c.id, name: c.name, needed: c.levelNeeded, weightPercent: c.weightPercent }))
         : [];
-    const applicants = await getIntake().listApplicationsForJob(ctx, jobId);
     const names = new Map(applicants.map((a) => [a.personId, a.displayName] as const));
     // Someone removed from the job (AIV-P1-465) is off its matrix, as off its ranking.
     const removed = new Set(applicants.filter((a) => a.stage === 'removed').map((a) => a.personId));
@@ -52,13 +88,6 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     // if the Evidence page's load time matters.
     const ranking = await getAssessment().listRanking(ctx, jobId);
     const figures = new Map(ranking.status === 'ranked' ? ranking.rows.map((r) => [r.candidateId, r] as const) : []);
-    // The job's CVs as read (AIV-P1-468): someone removed is not one of them; read means an assessment result exists.
-    const onJob = applicants.filter((a) => a.stage !== 'removed');
-    const statuses = new Map(
-      (await getEvidence().listCvStatuses(ctx, jobId, [...new Set(onJob.map((a) => a.personId))])).map(
-        (s) => [s.candidateId, s] as const,
-      ),
-    );
     const askable = new Set(onJob.filter((a) => !a.archivedAt).map((a) => a.personId));
     const assessed = [...figures.values()].filter((f) => askable.has(f.candidateId));
     const gaps =
@@ -71,15 +100,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
               ))
           ? 'ask'
           : 'met';
-    const read = readTally(
-      onJob.map((a) => {
-        const status = statuses.get(a.personId);
-        return {
-          read: figures.has(a.personId),
-          cv: status && cvView({ ...status, cvReceived: a.cvReceived }, { jobId, rubricApproved: true }, false).state,
-        };
-      }),
-    );
+    const read = readTally(people.map((p) => ({ read: figures.has(p.personId), cv: p.cv?.state })));
     return {
       status: 'ready',
       jobId,
@@ -88,6 +109,7 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
       requests,
       gaps,
       read,
+      waiting: await waitingBeside(new Set(figures.keys())),
       rows: matrix.rows
         .filter((row) => !removed.has(row.candidateId))
         .map((row) => ({

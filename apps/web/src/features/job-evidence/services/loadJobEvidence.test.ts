@@ -34,6 +34,8 @@ vi.mock('@/server/evidence', () => ({
     listCvStatuses: fake.cvs,
   }),
 }));
+const fileNames = vi.hoisted(() => vi.fn());
+vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames } }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 
 const ready = () => {
@@ -80,6 +82,46 @@ const ready = () => {
 
 const cv = (status: string) => ({ sourceId: 's', fileId: null, status });
 
+// AIV-P1-705: one applicant assessed, four whose CV is not read yet, one removed.
+const status = (candidateId: string, read: object | null) => ({
+  candidateId,
+  cv: read && { sourceId: `s-${candidateId}`, fileId: `f-${candidateId}`, ...read },
+  mappingFailed: null,
+  nothingFound: false,
+});
+const waitingJob = () => {
+  ready();
+  fake.list.mockResolvedValue([
+    { personId: 'sara', displayName: 'Sara Al Qahtani', cvReceived: true },
+    ...['new', 'reading', 'stuck', 'failed', 'gone'].map((personId) => ({
+      personId,
+      displayName: 'Unnamed applicant',
+      cvReceived: true,
+      ...(personId === 'gone' && { stage: 'removed' }),
+    })),
+  ]);
+  fake.cvs.mockResolvedValue([
+    // Assessed, and asked to be read again: on the matrix, not here.
+    status('sara', { status: 'pending' }),
+    status('new', null),
+    status('reading', { status: 'pending' }),
+    status('stuck', { status: 'failed', stuck: true }),
+    status('failed', { status: 'failed' }),
+  ]);
+  fileNames.mockResolvedValue(
+    new Map([
+      ['f-reading', 'Fatima_Al_Hammadi_+971501234567_fatima@example.com.pdf'],
+      ['f-stuck', 'Fatima_AI_Engineer_CV.pdf'],
+    ]),
+  );
+};
+const retryOf = (id: string) => ({ kind: 'cv', sourceId: `s-${id}`, jobId: JOB });
+const rows = (retry: (id: string) => object | null) => [
+  { personId: 'new', name: 'Unnamed applicant', cv: { state: 'received', retry: null } },
+  { personId: 'reading', name: 'Unnamed applicant', cv: { state: 'reading', retry: null } },
+  { personId: 'failed', name: 'Unnamed applicant', cv: { state: 'failed', retry: retry('failed') } },
+];
+
 afterEach(() => {
   vi.resetAllMocks();
   ctx.role = 'recruiter';
@@ -95,6 +137,7 @@ describe('loadJobEvidence', () => {
       requests: true,
       gaps: 'ask',
       read: { count: 1, total: 1, unread: 0, all: 'yes' },
+      waiting: [],
       columns: [
         { competencyId: 'llm', name: 'LLM systems in production', needed: 4, weightPercent: 25 },
         { competencyId: 'arabic', name: 'Arabic and bilingual NLP', needed: 2, weightPercent: 10 },
@@ -144,6 +187,43 @@ describe('loadJobEvidence', () => {
       })),
     );
     expect(await loadJobEvidence(JOB)).toMatchObject({ read: { count: 3, total: 4, unread: 1, all: 'no' } });
+  });
+
+  // AIV-P1-705: an applicant whose CV is not read yet is on the page, apart from the matrix and with no figure.
+  describe('CVs not read yet', () => {
+    it('lists them for a recruiter with "Try again", titled without a word of the file name about the person', async () => {
+      waitingJob();
+      const data = await loadJobEvidence(JOB);
+      expect(data).toMatchObject({ rows: [{ personId: 'sara' }] });
+      const waiting = data && data !== 'notFound' ? data.waiting : [];
+      expect(waiting).toHaveLength(4);
+      expect(waiting).toEqual(expect.arrayContaining(rows(retryOf)));
+      expect(waiting).toContainEqual({
+        personId: 'stuck',
+        name: 'AI Engineer CV',
+        cv: { state: 'stuck', retry: retryOf('stuck') },
+      });
+      expect(JSON.stringify(data)).not.toMatch(/Fatima|Hammadi|971|example\.com|\.pdf/);
+    });
+
+    // SAFETY: mutation check: gave cvView `true` for mayRetry -> this test failed (a hiring owner was offered the retry)
+    it('shows a hiring owner the same rows read-only, and reads no file name for them', async () => {
+      waitingJob();
+      ctx.role = 'hiring_owner';
+      const data = await loadJobEvidence(JOB);
+      const waiting = data && data !== 'notFound' ? data.waiting : [];
+      expect(waiting).toEqual(expect.arrayContaining(rows(() => null)));
+      expect(waiting.map((w) => w.cv.retry)).toEqual([null, null, null, null]);
+      expect(fileNames).not.toHaveBeenCalled();
+    });
+
+    it('lists them before the scoring guide is approved too', async () => {
+      waitingJob();
+      fake.matrix.mockResolvedValue({ status: 'awaiting_rubric' });
+      const data = await loadJobEvidence(JOB);
+      expect(data).toMatchObject({ status: 'awaitingRubric' });
+      expect(data && data !== 'notFound' ? data.waiting : []).toHaveLength(5);
+    });
   });
 
   it("leaves the request column out when evidence refuses the member's request read, and shows no columns from another rubric version", async () => {
@@ -201,11 +281,14 @@ describe('loadJobEvidence', () => {
     await expect(loadJobEvidence(JOB)).rejects.toThrow('database down');
   });
 
-  it('is awaiting the scoring guide before a version is approved, and reads nothing more', async () => {
+  it('is awaiting the scoring guide before a version is approved, and reads no ranking or request', async () => {
     fake.job.mockResolvedValue({ id: JOB });
+    fake.list.mockResolvedValue([]);
+    fake.cvs.mockResolvedValue([]);
     fake.matrix.mockResolvedValue({ status: 'awaiting_rubric' });
-    expect(await loadJobEvidence(JOB)).toEqual({ status: 'awaitingRubric', jobId: JOB });
-    expect(fake.list).not.toHaveBeenCalled();
+    expect(await loadJobEvidence(JOB)).toEqual({ status: 'awaitingRubric', jobId: JOB, waiting: [] });
+    expect(fake.ranking).not.toHaveBeenCalled();
+    expect(fake.requests).not.toHaveBeenCalled();
   });
 
   it("is not found for a malformed id or a job the recruiter's workspace does not have", async () => {

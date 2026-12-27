@@ -194,6 +194,11 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   await profile.goto(`/app/candidates/${ids['A']}?job=${jobId}`);
   await expect(profile.getByRole('heading', { level: 1 })).toHaveText('cv-a.pdf');
   await expect(profile.getByText('Reading the CV…')).toBeVisible();
+  // AIV-P1-705: the Evidence step shows who is waiting, apart from the assessed.
+  const evidence = await context.newPage();
+  await evidence.goto(`/app/jobs/${jobId}/evidence`);
+  const unread = evidence.getByRole('table', { name: 'Applicants whose CV is not read yet' });
+  await expect(unread.getByText('Reading CV…')).toHaveCount(1);
 
   // The worker reads the CV, names the applicant and assesses them, while both pages stay open.
   const db = createDb(databaseUrl, { max: 1 });
@@ -214,6 +219,8 @@ test('Scenario: The ranking and an open profile refresh on their own when CV A f
   await expect(page.getByText(/^Assessing \d+ CVs?$/)).toHaveCount(0);
   await expect(profile.getByRole('heading', { level: 1 })).toHaveText('Daniel Novak', { timeout: 20_000 });
   await expect(profile.getByText(/backed by evidence/).first()).toBeVisible();
+  await expect(evidence.getByRole('button', { name: /Daniel Novak/ }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(unread.getByText('Reading CV…')).toHaveCount(0);
 });
 
 test('Scenario: "Try again" on a failed CV, by keyboard, reads that CV again', async ({ page }) => {
@@ -281,8 +288,10 @@ test('Scenario: "Re-read CV and links" previews first, then reads that candidate
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: `Re-read ${name}’s CV and its links` });
   await expect(dialog).toBeVisible();
+  // The file was never stored here, so only the read itself can count its links.
+  await expect(dialog.getByText(/The number shows once it is read\./)).toBeVisible();
   await dialog.getByRole('button', { name: 'Re-read' }).click();
-  await expect(row(page, name).getByText(/^CV read again\./)).toBeVisible();
+  await expect(row(page, name).getByText('Reading the CV again…')).toBeVisible();
 
   const db = createDb(databaseUrl, { max: 1 });
   try {
@@ -292,6 +301,12 @@ test('Scenario: "Re-read CV and links" previews first, then reads that candidate
       (ctx) => ctx.tx.execute(sql`select status from evidence.cv_parse where candidate_id = ${ids['Sara']}`),
     );
     expect(parses.map((r) => r['status'])).toEqual(['pending']);
+    // The worker reads it and queues two links; the open page says so without a reload.
+    await createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
+      ctx.tx.execute(sql`update evidence.cv_parse set status = 'parsed', reread = false, links_queued = 2
+        where source_id = ${sources['Sara']}`),
+    );
+    await expect(row(page, name).getByText('CV read again. 2 links queued.')).toBeVisible({ timeout: 20_000 });
   } finally {
     await db.$client.end();
   }

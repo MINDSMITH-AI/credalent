@@ -5,7 +5,7 @@ import type { CvParseStore } from '../application/cvParse.ts';
 import { cvParse, documentRead, item, linkRead, repositoryRead, source, sourceNote } from './schema.ts';
 
 // The kept read is a whole CV's text: only `keptRead` loads it.
-const { read: _read, readKey: _readKey, ...parseColumns } = getTableColumns(cvParse);
+const { read: _read, ...parseColumns } = getTableColumns(cvParse);
 
 /** CV parses over a workspace-scoped transaction: the workspace filter here, row-level security below it. */
 export function cvParseStore(tx: Tx): CvParseStore {
@@ -104,19 +104,41 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .limit(1);
       return !!row;
     },
-    async reread(workspaceId, sourceId, at) {
+    async reread(workspaceId, sourceId, at, staleBefore) {
       const rows = await tx
         .update(cvParse)
-        .set({ status: 'pending', requestedAt: at, reread: true })
-        .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId), eq(cvParse.status, 'parsed')))
+        // Only a CV already parsed is read for its links alone; any other gets its first full parse.
+        .set({
+          status: 'pending',
+          requestedAt: at,
+          reread: sql`${cvParse.reread} or ${cvParse.status} = 'parsed'`,
+          linksQueued: null,
+        })
+        .where(
+          and(
+            eq(cvParse.workspaceId, workspaceId),
+            eq(cvParse.sourceId, sourceId),
+            or(
+              inArray(cvParse.status, ['parsed', 'unreadable', 'waiting', 'failed']),
+              and(eq(cvParse.status, 'pending'), lt(cvParse.requestedAt, staleBefore)),
+            ),
+          ),
+        )
         .returning({ sourceId: cvParse.sourceId });
       return rows.length > 0;
     },
-    async setLinksNotRead(workspaceId, sourceId, linksNotRead) {
+    async setLinks(workspaceId, sourceId, links) {
       await tx
         .update(cvParse)
-        .set({ linksNotRead })
+        .set(links)
         .where(and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId)));
+    },
+    async excerpts(workspaceId, sourceId) {
+      const rows = await tx
+        .select({ excerpt: item.excerpt })
+        .from(item)
+        .where(and(eq(item.workspaceId, workspaceId), eq(item.sourceId, sourceId)));
+      return rows.map((r) => r.excerpt);
     },
     async retry(workspaceId, sourceId, at, staleBefore) {
       // Compare-and-set: of two retries at once, only one sees `failed` (or the stale request time), so one parse is queued.
@@ -146,6 +168,7 @@ export function cvParseStore(tx: Tx): CvParseStore {
           status: cvParse.status,
           requestedAt: cvParse.requestedAt,
           linksNotRead: cvParse.linksNotRead,
+          linksQueued: cvParse.linksQueued,
         })
         .from(cvParse)
         .where(and(eq(cvParse.workspaceId, workspaceId), anyOf(cvParse.candidateId, candidateIds)))
@@ -160,6 +183,8 @@ export function cvParseStore(tx: Tx): CvParseStore {
           fileId: source.blobFileId,
           status: cvParse.status,
           addedAt: source.createdAt,
+          requestedAt: cvParse.requestedAt,
+          linksQueued: cvParse.linksQueued,
         })
         .from(cvParse)
         .innerJoin(source, and(eq(source.workspaceId, cvParse.workspaceId), eq(source.id, cvParse.sourceId)))
