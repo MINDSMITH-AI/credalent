@@ -3,6 +3,7 @@ import {
   changesNothing,
   changesOf,
   effectOf,
+  mayLead,
   type GroupDraft,
   type GroupError,
   type GroupsData,
@@ -18,7 +19,8 @@ const EMPTY: GroupDraft = { name: '', leaderId: '', people: [], targets: [] };
  * everything again. The shared preview card ignores a second press while the first is sent.
  */
 export function useGroupsController(data: GroupsData): GroupsView {
-  const [open, setOpen] = useState<Parameters<GroupsView['onPanel']>[0]>(null);
+  // The group as it was when its form opened: what a colleague changes meanwhile is no change of this form's.
+  const [panel, setPanel] = useState<GroupsView['panel']>(null);
   const [draft, setDraft] = useState(EMPTY);
   const [picked, setPicked] = useState('');
   const [tried, setTried] = useState(false);
@@ -26,15 +28,7 @@ export function useGroupsController(data: GroupsData): GroupsView {
   const [error, setError] = useState<GroupError | null>(null);
   const [done, setDone] = useState(false);
 
-  // By id, so the open form follows what is stored; a group deleted by someone else closes it.
-  const group = open && open.kind !== 'new' ? data.groups.find((g) => g.id === open.groupId) : undefined;
-  const panel: GroupsView['panel'] = !open
-    ? null
-    : open.kind === 'new'
-      ? open
-      : group
-        ? { kind: open.kind, group }
-        : null;
+  const group = panel && panel.kind !== 'new' ? panel.group : undefined;
   const changes = panel?.kind === 'edit' ? changesOf(panel.group, draft) : null;
   const missing = { name: draft.name.trim() === '', leader: draft.leaderId === '' };
 
@@ -52,12 +46,14 @@ export function useGroupsController(data: GroupsData): GroupsView {
 
   const onPanel: GroupsView['onPanel'] = (next) => {
     const opened = next && next.kind !== 'new' ? data.groups.find((g) => g.id === next.groupId) : undefined;
-    setOpen(next);
+    setPanel(!next || next.kind === 'new' ? next : opened ? { kind: next.kind, group: opened } : null);
+    const leader = data.people.find((p) => p.value === opened?.leader?.value);
     setDraft(
       opened
         ? {
             name: opened.name,
-            leaderId: opened.leader?.value ?? '',
+            // A leader whose role no longer leads, or who is paused, is chosen anew.
+            leaderId: leader && mayLead(leader) ? leader.value : '',
             people: opened.people.map((p) => p.value),
             targets: opened.targets.map((target) => target.value),
           }

@@ -248,10 +248,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     const group = await assertLeads(store, ctx, input.groupId);
     if (!input.clientIds.every((id) => group.clientIds.includes(id))) throw new ForbiddenError();
     if (input.jobIds.length === 0) return;
-    const jobs = (await ports.visibleJobs?.(ctx)) ?? [];
-    const inGroup = (id: string) =>
-      group.jobIds.includes(id) ||
-      jobs.some((job) => job.jobId === id && !!job.clientId && group.clientIds.includes(job.clientId));
+    // A job an admin hid from this leader is not among the ones they see; one they only look at is not theirs to give.
+    const jobs = ((await ports.visibleJobs?.(ctx)) ?? []).filter(
+      (job) =>
+        !ctx.reach?.lookJobIds.includes(job.jobId) &&
+        (group.jobIds.includes(job.jobId) || (!!job.clientId && group.clientIds.includes(job.clientId))),
+    );
+    const inGroup = (id: string) => jobs.some((job) => job.jobId === id);
     if (!input.jobIds.every(inGroup)) throw new ForbiddenError();
   };
 
@@ -575,6 +578,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         // SAFETY: first, as a yes to their request to join holds it: the second of the two finds the first's member.
         await store.lockPerson(workspaceId, user.userId);
         // Into a group, the members first and then the invitation, as deleting that group takes them.
+        // shortcut: with a yes to their request to join and a role change at the same moment (person, members, places)
+        // the three can deadlock; PostgreSQL ends one, which changes nothing. Order all three if it is ever seen.
         if ((await store.findInvitationByHash(workspaceId, hashToken(token), false))?.groupId)
           await store.lockMembers(workspaceId);
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);

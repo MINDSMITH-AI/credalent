@@ -19,7 +19,7 @@ import { ChoiceLines, RecruiterJobs } from './RecruiterJobs.tsx';
  *   everywhere" and says that it ends their sessions in every workspace.
  * - "Her jobs" is, for a hiring owner or interviewer, the shared job picker with its own Save; for a recruiter in a
  *   group, the drawn table with "Not on it, Can look, Works on it" and one Save for all of it (AIV-P2-216), 10 jobs a
- *   page. A recruiter in no group sees every job, so has no such card: the choice would do nothing (ADR-029 point 11).
+ *   page, as wide as the page so a row stays one line. A recruiter in no group sees every job, so has no such card: the choice would do nothing (ADR-029 point 11).
  * - "Save the change", "Save jobs", "Sign out everywhere" and "Remove from team" each open the shared preview card first;
  *   the artboard saves from the note and opens the hand-over in place.
  * - The hand-over has one choice for each kind of work, as drawn, or one for each item where nobody may hold them all. It
@@ -97,7 +97,6 @@ export function TeamPerson({ view }: { view: PersonView }) {
               </form>
             </Card>
           )}
-          {!locked && person.inGroups && <RecruiterJobs view={view} inGroups={person.inGroups} />}
           {!locked && (
             <Card contentClassName="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -122,6 +121,7 @@ export function TeamPerson({ view }: { view: PersonView }) {
           <Lately lately={person.lately} />
         </div>
       </div>
+      {!locked && person.inGroups && <RecruiterJobs view={view} inGroups={person.inGroups} />}
       <PersonPreview view={view} />
     </div>
   );

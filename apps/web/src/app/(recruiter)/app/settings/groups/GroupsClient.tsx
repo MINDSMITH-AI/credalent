@@ -2,6 +2,7 @@
 
 import { useTranslations } from '@credalent/i18n/react';
 import { Button } from '@credalent/ui';
+import { Plus } from 'lucide-react';
 import { Groups } from '@/features/members/components/Groups.tsx';
 import { TeamTabs } from '@/features/members/components/TeamTabs.tsx';
 import type { GroupsData } from '@/features/members/domain/groups.ts';
@@ -22,6 +23,7 @@ export function GroupsClient({ data }: { data: GroupsData }) {
           data.groups.length > 0 &&
           !view.panel && (
             <Button variant="primary" onClick={() => view.onPanel({ kind: 'new' })}>
+              <Plus aria-hidden="true" className="size-4" />
               {t('new')}
             </Button>
           )

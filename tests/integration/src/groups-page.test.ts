@@ -322,6 +322,13 @@ describe('Feature: Make groups and let a leader add people (AIV-P2-216)', () => 
     expect(await choose(siteJob, 'work')).toEqual({ ok: true });
     expect(await rows(sql`select 1 from workspaces.recruiter_job where workspace_id = ${ws}`)).toEqual([]);
     expect(await seen('karim')).toHaveLength(2);
+    // Yara is in no group and sees every job: a choice would do nothing, so none is stored and the page says so.
+    expect(
+      await act('personActions', 'setJobChoices', 'omar', {
+        userId: id.yara,
+        choices: [{ jobId: siteJob, choice: 'look' }],
+      }),
+    ).toEqual({ ok: false });
     // SAFETY: mutation check: removed the `!job` check from setJobChoices -> this expectation failed (stored)
     expect(await choose(crypto.randomUUID(), 'look')).toEqual({ ok: false });
     expect(await rows(sql`select 1 from workspaces.recruiter_job where workspace_id = ${ws}`)).toEqual([]);

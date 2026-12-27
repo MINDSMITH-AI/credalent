@@ -108,6 +108,8 @@ export async function setJobChoices(raw: JobChoicesInput): Promise<{ ok: boolean
       await workspaces.authorize(ctx, 'group.manage');
       const jobs = new Map((await getJobs().listJobs(ctx)).map((job) => [job.id, job]));
       const groups = (await workspaces.listGroups(ctx)).filter((group) => group.memberUserIds.includes(userId));
+      // Taken out of their last group since the page was read: they see every job, and a choice would do nothing.
+      if (groups.length === 0) return false;
       for (const { jobId, choice } of choices) {
         const job = jobs.get(jobId);
         // SAFETY: the workspaces module cannot check a job id, so another workspace's is refused here.
@@ -126,5 +128,5 @@ export async function setJobChoices(raw: JobChoicesInput): Promise<{ ok: boolean
   }
   if (!result) redirect(NO_ACCESS);
   revalidatePath('/app', 'layout');
-  return { ok: true };
+  return { ok: result.value };
 }

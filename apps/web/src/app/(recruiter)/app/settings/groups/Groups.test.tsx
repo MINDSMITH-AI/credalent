@@ -214,6 +214,34 @@ describe('Scenario: The effect is said first', () => {
   });
 });
 
+describe('an open form and a group that changes', () => {
+  // SAFETY: mutation check: compared the draft with the group as it is now -> this test failed (Karim was taken out)
+  it('someone a colleague added since the form opened is not taken out by its save', async () => {
+    const { rerender } = show();
+    await press('Edit Banking');
+    const [bank] = data().groups;
+    if (!bank) throw new Error('no group');
+    rerender(
+      <IntlProvider {...intl}>
+        <GroupsClient data={data({ groups: [{ ...bank, people: [...bank.people, KARIM] }] })} />
+      </IntlProvider>,
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' clients');
+    await press('Save group');
+    await press('Save group', screen.getByRole('dialog'));
+    expect(actions.changeGroup.mock.calls[0]?.[0]).toMatchObject({ name: 'Banking clients', removePeople: [] });
+  });
+
+  it('a leader whose role no longer leads is chosen anew; closing the form keeps the focus on the groups', async () => {
+    show({ people: data().people.map((p) => (p.value === 'yara' ? { ...p, role: 'hiring_owner' } : p)) });
+    await press('Edit Banking');
+    await press('Save group');
+    expect(screen.getByText('Choose who leads it.')).toBeTruthy();
+    await press('Cancel');
+    expect(document.activeElement).toBe(document.getElementById('groups'));
+  });
+});
+
 describe('Scenario: Empty, loading, failed', () => {
   it('no group: the line, and "New group" once', async () => {
     const { container } = show({ groups: [] });

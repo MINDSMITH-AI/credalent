@@ -72,9 +72,11 @@ export const listRole = (role: string): ListRole | null => {
   return word === undefined || word === 'needs_job' ? null : word;
 };
 
-/** The group a row names, as `checkRows` reads it; null for none. */
+/** The group a row names, as `checkRows` reads it, the same name in any case first; null for none. */
 export const listGroup = <G extends { name: string }>(groupNameTyped: string, groups: readonly G[]): G | null =>
-  groups.find((group) => plain(group.name) === plain(groupNameTyped)) ?? null;
+  groups.find((group) => group.name.toLowerCase() === groupNameTyped.trim().toLowerCase()) ??
+  groups.find((group) => plain(group.name) === plain(groupNameTyped)) ??
+  null;
 
 // The check an invitation's email goes through when it is queued, so no ready row is refused there.
 const wholeEmail = z.email().max(254);

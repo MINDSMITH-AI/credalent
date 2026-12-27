@@ -33,6 +33,7 @@ import { canSeeJobAsSystem, createWorkspaces } from '@credalent/workspaces/compo
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { receiveConfirmed } from './confirmedBatch.ts';
+import { untilLockWait } from './lockWait.ts';
 
 // AIV-P2-214 and AIV-P2-215 (ADR-029 point 11) against real PostgreSQL, connected as the non-owner aivera_app role:
 // groups of people, clients and jobs, and a recruiter in a group reaching only that group's jobs, in the repository
@@ -979,11 +980,7 @@ describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () 
       await workspaces.setGroupLeader(ctx, banking, YARA);
       sending = refusal(send(LAYLA, 'stale@example.com'));
       // Until Layla's send waits for the members this transaction holds.
-      await expect
-        .poll(async () => (await admin.execute(sql`select 1 from pg_locks where not granted`)).length, {
-          timeout: 10_000,
-        })
-        .toBeGreaterThan(0);
+      await untilLockWait(admin);
     });
     expect(await sending).toBe('403');
     expect(await count('invitation', agency)).toBe(before);
@@ -999,6 +996,33 @@ describe('Feature: Let a leader add people to their own group (AIV-P2-216)', () 
     expect(
       await refusal(as(OMAR, agency, (ctx) => workspaces.createGroup(ctx, { name: 'Owners', leaderUserId: HUDA }))),
     ).toBe('group_leader');
+  });
+
+  it('a leader gives nobody a job they may only look at, or are kept off', async () => {
+    for (const choice of ['look', 'hidden'] as const) {
+      await as(OMAR, agency, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: bankJob, choice }));
+      expect(await refusal(send(LAYLA, 'x@example.com', { role: 'interviewer', jobIds: [bankJob] })), choice).toBe(
+        '403',
+      );
+    }
+    await as(OMAR, agency, (ctx) => workspaces.setJobChoice(ctx, { userId: LAYLA, jobId: bankJob, choice: null }));
+  });
+
+  // SAFETY: mutation check: removed the lockMembers before the invitation in acceptInvitation -> this test failed (the
+  // two deadlocked, or the acceptance went through)
+  it('accepting while the group is being deleted waits, and then finds the invitation ended', async () => {
+    const spare = await as(OMAR, agency, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Short-lived', leaderUserId: OMAR }),
+    );
+    const made = await send(OMAR, 'dana@example.com', { groupId: spare.id });
+    let accepting: Promise<string> | undefined;
+    await as(OMAR, agency, async (ctx) => {
+      await workspaces.holdPerson(ctx, LAYLA);
+      accepting = refusal(workspaces.acceptInvitation({ userId: user(8), email: 'dana@example.com' }, link(made)));
+      await untilLockWait(admin);
+      await workspaces.deleteGroup(ctx, spare.id);
+    });
+    expect(await accepting).toBe('invitation_invalid');
   });
 
   // SAFETY: mutation check: removed endGroupInvitations from deleteGroup -> this test failed (the link let them in)

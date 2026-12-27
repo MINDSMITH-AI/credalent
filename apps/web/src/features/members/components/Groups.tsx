@@ -14,12 +14,12 @@ import {
   SuccessBanner,
   Tile,
 } from '@credalent/ui';
-import { UsersRound } from 'lucide-react';
+import { FileCheck, Pencil, UserPlus, UsersRound } from 'lucide-react';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { GROUP_NAME_MAX, type GroupCard, type GroupsView } from '../domain/groups.ts';
-import { JOB_SCOPED, type Option } from '../domain/members.ts';
+import { GROUP_NAME_MAX, mayLead, type GroupCard, type GroupsView } from '../domain/groups.ts';
+import type { Option } from '../domain/members.ts';
 
 /*
  * "Groups", from docs/01-design/artboards/R-Groups.dc.html (11.5, AIV-P2-216). Deviations:
@@ -30,14 +30,16 @@ import { JOB_SCOPED, type Option } from '../domain/members.ts';
  * - An in-house team chooses jobs, not clients ("Which jobs?"): only an agency has clients.
  * - "Which clients?" lists only the ones no group holds: each is in one group at most (ADR-029 point 11).
  * - A card shows up to 5 avatars, decorative, and every name in the line under them, as an avatar alone names nobody.
+ * - The sidebar marks "Settings", where the page lives; the other two tabs are under "Team".
  * - A leader sees their own group with "Add someone" only: no "New group", no "Edit".
+ * - "Both work from the same evidence", not "the same proof" (DESIGN.md words).
  * - The groups are cards and not a table, as drawn, also past ten of them.
  */
 export function Groups({ view }: { view: GroupsView }) {
   const t = useTranslations('members.groups');
   const { panel, groups } = view;
   return (
-    <div className="flex flex-col gap-5">
+    <div id={GROUPS_ID} tabIndex={-1} className="flex flex-col gap-5 outline-none">
       <SuccessBanner>{view.done && t('saved')}</SuccessBanner>
       {/* Keyed, so another group's form never keeps the first one's focus or ticks. */}
       {panel?.kind === 'add' ? (
@@ -72,8 +74,11 @@ export function Groups({ view }: { view: GroupsView }) {
         </ul>
       )}
       <ul className="grid gap-5 lg:grid-cols-3">
-        {(['own', 'leader', 'record'] as const).map((note) => (
-          <Card key={note} as="li" tone="page">
+        {NOTES.map(({ note, Icon }) => (
+          <Card key={note} as="li" contentClassName="flex flex-col gap-2.5">
+            <Tile>
+              <Icon aria-hidden="true" className="size-5" />
+            </Tile>
             <h2 className="text-card font-bold text-text">{t(`notes.${note}.title`)}</h2>
             <p className="text-body text-text-2">{t(`notes.${note}.body`)}</p>
           </Card>
@@ -84,6 +89,13 @@ export function Groups({ view }: { view: GroupsView }) {
   );
 }
 
+const NOTES = [
+  { note: 'own', Icon: UsersRound },
+  { note: 'leader', Icon: UserPlus },
+  { note: 'record', Icon: FileCheck },
+] as const;
+
+const GROUPS_ID = 'groups';
 const AVATARS = 5;
 const JOBS = 2;
 
@@ -104,9 +116,11 @@ function GroupItem({ group, view }: { group: GroupCard; view: GroupsView }) {
         </div>
         {view.manages && (
           <Button
+            size="compact"
             aria-label={t('editNamed', { group: group.name })}
             onClick={() => view.onPanel({ kind: 'edit', groupId: group.id })}
           >
+            <Pencil aria-hidden="true" className="size-4" />
             {t('edit')}
           </Button>
         )}
@@ -120,11 +134,12 @@ function GroupItem({ group, view }: { group: GroupCard; view: GroupsView }) {
           </span>
           <span className="text-body text-text">{t.rich('people', { count: group.people.length, b: bold })}</span>
           <Button
-            variant="ghost"
+            size="compact"
             className="ms-auto"
             aria-label={t('addNamed', { group: group.name })}
             onClick={() => view.onPanel({ kind: 'add', groupId: group.id })}
           >
+            <UserPlus aria-hidden="true" className="size-4" />
             {t('add')}
           </Button>
         </div>
@@ -165,7 +180,11 @@ function FormButtons({ view, save }: { view: GroupsView; save: string }) {
 
 const toggled = (list: string[], id: string, on: boolean) => (on ? [...list, id] : list.filter((each) => each !== id));
 // Module-level, so it runs once, as the form opens: the focus follows the press that opened it.
-const takeFocus = (form: HTMLFormElement | null) => form?.querySelector<HTMLElement>('input, button')?.focus();
+const takeFocus = (form: HTMLFormElement | null) => {
+  form?.querySelector<HTMLElement>('input, button')?.focus();
+  // The button that opened it may be gone ("New group"), so closing leaves the focus on the groups, not on the page.
+  return () => document.getElementById(GROUPS_ID)?.focus();
+};
 
 /** "New group" and "Edit": the name, the leader, who stays and the clients or jobs. */
 function GroupForm({ view }: { view: GroupsView }) {
@@ -173,7 +192,7 @@ function GroupForm({ view }: { view: GroupsView }) {
   const tm = useTranslations('members');
   const { draft, onDraft, missing, panel, people, free } = view;
   const group = panel?.kind === 'edit' ? panel.group : null;
-  const leaders = people.filter((person) => !JOB_SCOPED.includes(person.role));
+  const leaders = people.filter(mayLead);
   const targets = [...(group?.targets ?? []), ...free];
   return (
     <Card as="section" title={group ? t('editNamed', { group: group.name }) : t('new')} level={2}>

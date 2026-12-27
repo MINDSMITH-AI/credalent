@@ -224,6 +224,8 @@ export const invitation = workspaces
       // The key of the "Add people" send that made it (AIV-P2-209): a second send with the key makes nothing.
       requestKey: uuid('request_key'),
       // The group the invitee joins as they accept (AIV-P2-216).
+      // shortcut: an image from before this column accepts the invitation and skips the group; after rolling back past it,
+      // revoke the open invitations that name a group (ADR-029, "Settled while building the groups screen", point 1).
       groupId: uuid('group_id'),
     },
     (t) => [

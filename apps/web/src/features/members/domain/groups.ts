@@ -33,6 +33,9 @@ export type GroupsData = {
 
 export const GROUP_NAME_MAX = 80;
 
+/** Who may lead a group: the owner, an admin or a recruiter (ADR-029); the workspaces module refuses anyone else. */
+export const mayLead = ({ role }: Pick<GroupPerson, 'role'>) => !JOB_SCOPED.includes(role);
+
 /** What the group form holds. `people` are the ones who stay; new people come through "Add someone". */
 export type GroupDraft = { name: string; leaderId: string; people: string[]; targets: string[] };
 
