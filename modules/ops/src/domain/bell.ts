@@ -73,7 +73,14 @@ export type BellSupport = {
   nearDueAt: Date;
 };
 export type BellListing = { workspaceId: string; postedAt: Date };
-export type BellRequest = { id: string; action: OperatorAction; askedBy: string; askedAt: Date };
+export type BellRequest = {
+  id: string;
+  action: OperatorAction;
+  askedBy: string;
+  askedAt: Date;
+  /** The rights what it applies needs beyond its action (AIV-P2-226: an "act now" message, one to chosen workspaces). */
+  alsoNeeds?: readonly OperatorAction[];
+};
 /** A platform audit entry without its note. */
 export type BellEntry = {
   action: string;
@@ -112,7 +119,12 @@ export const approvalItems = (workspaces: readonly BellWorkspace[]): NeedsItem[]
 /** The requests this person may agree to: never their own (ADR-029 point 8), only for an action their role may do. */
 export const secondOkItems = (requests: readonly BellRequest[], { userId, role }: Viewer): NeedsItem[] =>
   requests
-    .filter((r) => r.askedBy !== userId && operatorMay(role, r.action))
+    .filter(
+      (r) =>
+        r.askedBy !== userId &&
+        operatorMay(role, r.action) &&
+        (r.alsoNeeds ?? []).every((right) => operatorMay(role, right)),
+    )
     .map(({ id, askedAt }) => ({
       kind: 'second_ok',
       id,

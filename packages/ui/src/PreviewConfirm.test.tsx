@@ -1,13 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { contrast, resolveColour, type Theme } from '../test/theme.ts';
 import { AssistantDrawer } from './AssistantDrawer.tsx';
 import { Button } from './Button.tsx';
 import { Checkbox } from './Checkbox.tsx';
 import { IconButton } from './IconButton.tsx';
 import { PreviewBanner, PreviewConfirmCard, SuccessBanner, type PreviewConfirmProps } from './PreviewConfirm.tsx';
+import { tap } from './testing.ts';
 
 const labels = {
   confirmLabel: 'Confirm move',
@@ -608,3 +609,219 @@ describe.each<Theme>(['light', 'dark'])('banner contrast in %s', (theme) => {
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+// AIV-P1-767: one button previews, then applies. The preview here answers at once, the worst case.
+function PreviewThenApply({ apply, banner }: { apply: () => unknown; banner?: boolean }) {
+  const [previewed, setPreviewed] = useState(false);
+  const props = {
+    ...labels,
+    title: 'Preview: move Sara Al Qahtani to Round 2',
+    confirmLabel: previewed ? 'Confirm move' : 'Preview',
+    onConfirm: () => {
+      if (previewed) return apply();
+      setPreviewed(true);
+      return false;
+    },
+    onCancel: () => {},
+  };
+  return banner ? (
+    <PreviewBanner {...props} />
+  ) : (
+    <PreviewConfirmCard {...props} open onOpenChange={() => {}} closeLabel="Close" />
+  );
+}
+
+const pointer = (type: 'pointerDown' | 'pointerCancel', target: Element, isPrimary = true, pointerId = 1) => {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, {
+    pointerType: { value: 'touch' },
+    isPrimary: { value: isPrimary },
+    pointerId: { value: pointerId },
+  });
+  fireEvent(target, event);
+};
+
+describe('One gesture previews and applies nothing', () => {
+  // The last tap is remembered for the whole page: each case starts long after the one before.
+  let at = 0;
+  let clock: MockInstance | undefined;
+  beforeEach(() => {
+    at += 100_000;
+    let ticks = 0;
+    clock = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => at + ticks++);
+  });
+  afterEach(() => clock?.mockRestore());
+
+  const gestures: [string, (button: HTMLElement) => unknown][] = [
+    ['a double click', (button) => userEvent.dblClick(button)],
+    ['a triple click', (button) => userEvent.tripleClick(button)],
+    // Chromium counts a double tap's second click as 2.
+    ['a double tap', (button) => userEvent.pointer({ keys: '[TouchA][TouchA]', target: button })],
+    // WebKit does not.
+    [
+      'a double tap that both count as one click',
+      async (button) => {
+        await tap(button);
+        await tap(button);
+      },
+    ],
+    [
+      'a double tap with a pen',
+      async (button) => {
+        await tap(button, 'pen');
+        await tap(button, 'pen');
+      },
+    ],
+    ['a held Enter', (button) => (button.focus(), userEvent.keyboard('{Enter>5/}'))],
+    // A held Space cannot fail on its own: a button clicks once, when the key is let go. Kept to say it was tried.
+    ['a held Space', (button) => (button.focus(), userEvent.keyboard('[Space>5/]'))],
+  ];
+
+  // SAFETY: mutation check: `detail > 1` no longer ignored -> the double and triple click cases failed
+  // SAFETY: mutation check: a repeated keydown no longer prevented -> the held Enter case failed
+  // SAFETY: mutation check: the touch window removed -> the WebKit double tap case failed
+  // SAFETY: mutation check: mouse and keyboard presses timed like taps -> the deliberate later click and the failure retry cases failed
+  // SAFETY: mutation check: `pointercancel` not undone -> the scroll case failed
+  // SAFETY: mutation check: any pointer's cancel undid the record -> the other pointer's cancel case failed
+  // SAFETY: mutation check: a second finger recorded -> the second finger case failed
+  // SAFETY: mutation check: the click's own tap not checked -> the click that no tap led to failed
+  // SAFETY: mutation check: a pen counted as a mouse -> the pen case failed
+  // SAFETY: mutation check: the tap memory kept in each card (as first written) -> both "replaces it" cases failed
+  describe.each([
+    ['dialog', false],
+    ['banner', true],
+  ])('in the %s', (_, banner) => {
+    it.each(gestures)('%s shows the preview and applies nothing', async (_gesture, gesture) => {
+      const apply = vi.fn();
+      render(<PreviewThenApply apply={apply} banner={banner} />);
+      await gesture(screen.getByRole('button', { name: 'Preview' }));
+      expect(screen.getByRole('button', { name: 'Confirm move' })).toBeTruthy();
+      expect(apply).not.toHaveBeenCalled();
+    });
+  });
+
+  it.each([
+    ['another click', (button: HTMLElement) => userEvent.click(button)],
+    ['Enter', (button: HTMLElement) => (button.focus(), userEvent.keyboard('{Enter}'))],
+    ['Space', (button: HTMLElement) => (button.focus(), userEvent.keyboard('[Space]'))],
+  ])('a deliberate later press applies once: %s', async (_, press) => {
+    const apply = vi.fn();
+    render(<PreviewThenApply apply={apply} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm move' });
+    await press(confirm);
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('a later tap applies: only a tap within half a second of the last belongs to it', async () => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 499;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).not.toHaveBeenCalled();
+    now += 500;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  // "Copy link" is replaced by "I sent it", and a button outside any card opens one: the tap before is still counted.
+  it.each([
+    ['another card', (next: () => void) => <MoveSaraBanner onConfirm={next} />],
+    [
+      'a button outside a card',
+      (next: () => void) => (
+        <button type="button" onClick={next}>
+          Confirm move
+        </button>
+      ),
+    ],
+  ])('a double tap that starts on %s does not confirm the card that replaces it', async (_, first) => {
+    const apply = vi.fn();
+    function Replaced() {
+      const [next, setNext] = useState(false);
+      return next ? <MoveSaraBanner key="next" onConfirm={apply} /> : first(() => setNext(true));
+    }
+    render(<Replaced />);
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a scroll',
+      (page: Element) => {
+        pointer('pointerDown', page);
+        pointer('pointerCancel', page);
+      },
+    ],
+    ['a second finger', (page: Element) => pointer('pointerDown', page, false)],
+  ])('%s is no tap: the press just after it applies', async (_, touch) => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 1000;
+    touch(document.body);
+    now += 100;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("another pointer's cancel forgets nothing: a palm lifted after the finger landed", async () => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 1000;
+    pointer('pointerDown', document.body);
+    pointer('pointerCancel', document.body, true, 2);
+    now += 100;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it('a click that no tap led to is never held back', async () => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 100;
+    pointer('pointerDown', document.body);
+    now += 1000;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm move' }), { detail: 1 });
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('the keyboard stays on the button through the preview', async () => {
+    const apply = vi.fn();
+    render(<PreviewThenApply apply={apply} />);
+    screen.getByRole('button', { name: 'Preview' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Confirm move' }));
+    await userEvent.keyboard('{Enter}');
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a failure, one press tries again, by click or by tap', async () => {
+    for (const press of [(button: HTMLElement) => userEvent.click(button), tap]) {
+      const apply = vi.fn().mockRejectedValueOnce(new Error('no'));
+      render(<MoveSaraBanner onConfirm={apply} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Confirm move' }));
+      await screen.findByRole('alert');
+      await press(screen.getByRole('button', { name: 'Confirm move' }));
+      expect(apply).toHaveBeenCalledTimes(2);
+      cleanup();
+    }
+  });
+});
+
+const MoveSaraBanner = ({ onConfirm }: { onConfirm: () => unknown }) => (
+  <PreviewBanner {...labels} title="Preview: move Sara" onConfirm={onConfirm} onCancel={() => {}} />
+);

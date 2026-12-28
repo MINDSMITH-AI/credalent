@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/onePress.ts"
   ],
   "exports": {
     ".": "./src/index.ts",

@@ -171,7 +171,7 @@ describe('Scenario: The people of one company', () => {
     await invite('other@example.com', 'recruiter', harbour, TARIQ);
     expect(await people.listPeople(gulf)).toEqual({
       members: [
-        { userId: OMAR, role: 'admin', paused: false, usesPlace: true },
+        { userId: OMAR, role: 'owner', paused: false, usesPlace: true },
         { userId: LAYLA, role: 'recruiter', paused: false, usesPlace: true },
         // A hiring owner is free (ADR-029 point 12); a paused person is still on the team, with their place.
         { userId: HUDA, role: 'hiring_owner', paused: false, usesPlace: false },
@@ -228,7 +228,7 @@ describe('Scenario: The people of one company', () => {
     expect(read.invitations).toEqual([{ email: SOFIA }]);
     // And the named read, asked for one workspace, never answers with another's people.
     expect((await people.listPeople(harbour))?.members).toEqual([
-      { userId: TARIQ, role: 'admin', paused: false, usesPlace: true },
+      { userId: TARIQ, role: 'owner', paused: false, usesPlace: true },
     ]);
   });
 

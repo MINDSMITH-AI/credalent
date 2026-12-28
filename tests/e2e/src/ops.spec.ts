@@ -79,7 +79,7 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   await page.getByRole('link', { name: 'See everyone in Draft Studio' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'People in Draft Studio' })).toBeVisible();
   const mira = page.getByRole('row', { name: /mira@example\.com/ });
-  await expect(mira).toContainText('Workspace admin');
+  await expect(mira).toContainText('Owner');
   await expect(mira).toContainText('Used');
   await expect(mira.getByRole('button', { name: 'Help to sign in: mira' })).toBeVisible();
   expect(

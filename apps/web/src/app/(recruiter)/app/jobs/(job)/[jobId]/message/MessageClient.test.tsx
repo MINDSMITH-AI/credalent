@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EmailListView, MessagePage } from '@/features/message-candidates/domain/message.ts';
@@ -97,7 +97,11 @@ describe('Scenario: Review and send the advance emails', () => {
     const card = screen.getByRole('region', { name: 'Send these emails?' });
     expect(card.textContent).toContain('Each person gets their own email from Ayesha Perera via Meridian Talent.');
     expect(fake.send).not.toHaveBeenCalled();
-    await userEvent.dblClick(within(card).getByRole('button', { name: 'Send' }));
+    // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
+    const sendButton = within(card).getByRole('button', { name: 'Send' });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
+    await act(async () => {});
     expect(fake.send).toHaveBeenCalledTimes(1);
     expect(fake.send).toHaveBeenCalledWith({
       jobId: JOB,

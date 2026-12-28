@@ -950,6 +950,9 @@ importers:
 
   modules/ops:
     dependencies:
+      '@credalent/ai':
+        specifier: workspace:*
+        version: link:../../packages/ai
       '@credalent/audit':
         specifier: workspace:*
         version: link:../audit

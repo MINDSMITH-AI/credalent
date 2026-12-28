@@ -70,6 +70,7 @@ export type { ValueBasisKind, ValueBasisProps } from './ValueBasis.tsx';
 // AIV-P0-024: preview-confirm card and assistant drawer frame
 export { AssistantDrawer } from './AssistantDrawer.tsx';
 export type { AssistantDrawerProps } from './AssistantDrawer.tsx';
+export { onePress } from './onePress.ts';
 export { PreviewBanner, PreviewConfirmCard, SuccessBanner } from './PreviewConfirm.tsx';
 export type { PreviewConfirmCardProps, PreviewConfirmProps, SuccessBannerProps } from './PreviewConfirm.tsx';
 

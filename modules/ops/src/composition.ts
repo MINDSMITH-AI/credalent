@@ -4,6 +4,7 @@ import type { Db } from '@credalent/db/client';
 import { approvalUseCases } from './application/approvals.ts';
 import { bellUseCases } from './application/bell.ts';
 import { businessUseCases } from './application/business.ts';
+import { modelChangeUseCases } from './application/modelChanges.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
 import { roleRequestUseCases } from './application/roleRequests.ts';
 import { settingsUseCases } from './application/settings.ts';
@@ -12,6 +13,7 @@ import type {
   ApprovalsContract,
   BellSettingsContract,
   BusinessRecordsContract,
+  ModelChangesContract,
   OperatorTeamContract,
   OpsSettingsContract,
   RoleRequestsContract,
@@ -27,6 +29,7 @@ import {
   approvalStore,
   bellStore,
   businessStore,
+  modelChangeStore,
   operatorStore,
   roleRequestStore,
   settingsStore,
@@ -57,6 +60,14 @@ export const createRoleRequests = (
   now: () => Date,
 ): RoleRequestsContract =>
   roleRequestUseCases({ now, inTransaction: (work) => db.transaction((tx) => work(roleRequestStore(tx, audit))) });
+
+/** The scoring model change log on the app's pool (AIV-P5-073): a platform table, so no workspace scope. */
+export const createModelChanges = (
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date,
+): ModelChangesContract =>
+  modelChangeUseCases({ now, inTransaction: (work) => db.transaction((tx) => work(modelChangeStore(tx, audit))) });
 
 /** The operator team on the app's pool (AIV-P2-198): a platform table, so no workspace scope. */
 export function createOperatorTeam(

@@ -462,6 +462,8 @@ export const PLATFORM_ACTIONS = [
   'approval.asked',
   'approval.agreed',
   'approval.refused',
+  // AIV-P2-227: the person who asked took their own waiting request back.
+  'approval.withdrawn',
   // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
   'business.month_saved',
   'business.decision_day_set',
@@ -476,6 +478,9 @@ export const PLATFORM_ACTIONS = [
   'role_request.handled',
   'role_request.declined',
   'role_request.expired',
+  // AIV-P5-073: a scoring model change log entry added or its sentence corrected, by the entry's id.
+  'model_change.added',
+  'model_change.corrected',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: what was done to an invoice, by its id. A credit note is on its invoice's id.
   'invoice.drafted',
   'invoice.saved',
@@ -504,6 +509,9 @@ export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
  * A new platform action with other values adds its keys here.
  */
 export const PLATFORM_VALUE_KEYS: readonly string[] = [
+  // AIV-P5-073: a model change log entry's version and its published sentence (the use case refuses any address in it).
+  'modelVersion',
+  'modelSentence',
   // AIV-P2-222.
   'month',
   'decisionOn',

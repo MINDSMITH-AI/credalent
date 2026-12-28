@@ -68,7 +68,7 @@ async function postedFrom(): Promise<string | undefined> {
 }
 
 /** A refusal from the context: an admin-only action without a second factor signs in again, anything else is 403. */
-async function refused(error: unknown): Promise<void> {
+async function refused(error: unknown, closedPage = ''): Promise<void> {
   if (error instanceof SecondFactorRequiredError) redirect(secondFactorHref(await postedFrom()) as Route);
   // A stale tab on a closed job (AIV-P1-517): back to the job, whose every page says "This job is closed. Reopen it to
   // make changes.", not the generic 403. The transaction has rolled back; the path holds the opaque id only.
@@ -76,7 +76,7 @@ async function refused(error: unknown): Promise<void> {
     // The tab's job pages were read while it was open: read them again, so they say it is closed and offer nothing.
     // Only commands (server actions) throw it; a page render never does, where revalidatePath would not be allowed.
     revalidatePath(`/app/jobs/${error.jobId}`, 'layout');
-    redirect(`/app/jobs/${error.jobId}`);
+    redirect(`/app/jobs/${error.jobId}${closedPage}` as Route);
   }
   if (error instanceof ForbiddenError) forbidden();
 }
@@ -118,9 +118,13 @@ const activeWorkspaceOf = cache((userId: string) => getWorkspaces().activeWorksp
 
 /**
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
- * null; not an active member there (removed, paused, forged) renders the 403 page.
+ * null; not an active member there (removed, paused, forged) renders the 403 page. `closedPage` is the page of a closed
+ * job, a fixed path and query, that its refusal opens in place of the job's first one.
  */
-async function openActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
+async function openActiveWorkspace<T>(
+  fn: (ctx: WorkspaceContext) => Promise<T>,
+  closedPage?: string,
+): Promise<{ value: T } | null> {
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
   // shortcut: the workspace is the person's active one now, not the one an old tab was opened in, so after a removal, a
@@ -133,7 +137,7 @@ async function openActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>)
   try {
     return { value: await getWorkspaces().withWorkspace(await sessionOf(userId), workspaceId, fn) };
   } catch (error) {
-    await refused(error);
+    await refused(error, closedPage);
     throw error;
   }
 }
@@ -149,8 +153,8 @@ const unlessPaused =
   };
 
 /** `openActiveWorkspace`, refused with 403 while the workspace is suspended. */
-export const inActiveWorkspace = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) =>
-  openActiveWorkspace(unlessPaused(fn));
+export const inActiveWorkspace = <T>(fn: (ctx: WorkspaceContext) => Promise<T>, closedPage?: string) =>
+  openActiveWorkspace(unlessPaused(fn), closedPage);
 
 /**
  * The steps of a use case that asks a model between short transactions (AIV-P1-169): each runs as `inActiveWorkspace`

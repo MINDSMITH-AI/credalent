@@ -22,7 +22,7 @@ import type { DecisionPorts, SummaryPorts } from './summary.ts';
 
 export type SubmitPorts = Pick<
   Ports,
-  'storeFor' | 'authorize' | 'jobResource' | 'isSyntheticWorkspace' | 'now' | 'cancelReminder'
+  'storeFor' | 'authorize' | 'jobResource' | 'holdOpen' | 'isSyntheticWorkspace' | 'now' | 'cancelReminder'
 > &
   Pick<SummaryPorts, 'rubric'> &
   Pick<DecisionPorts, 'latestAssessment' | 'applyScoreChange' | 'recordSummaryEvidence'> & {

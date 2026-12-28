@@ -199,7 +199,7 @@ const decides = (wiring: Partial<Wiring> | undefined): wiring is Wiring =>
  */
 export function createInterviews(
   workspaces: Pick<WorkspacesContract, 'authorize' | 'getWorkspace' | 'whoMayInterview' | 'listJobInterviewers'>,
-  jobs: Pick<JobsContract, 'getJob' | 'jobsFor'>,
+  jobs: Pick<JobsContract, 'getJob' | 'jobsFor' | 'holdOpen'>,
   approvedRubric: ApprovedRubricReads['approvedRubric'],
   findApplication: Ports['findApplication'],
   now: () => Date = () => new Date(),
@@ -238,6 +238,7 @@ export function createInterviews(
     },
     isSyntheticWorkspace: async (ctx) => (await workspaces.getWorkspace(ctx))?.synthetic === true,
     jobOpen: async (ctx, jobId) => assertJobOpen(await jobs.getJob(ctx, jobId)),
+    holdOpen: (ctx, jobId) => jobs.holdOpen(ctx, jobId),
     ...(decisions?.interviewGaps && { interviewGaps: decisions.interviewGaps }),
     ...(decisions?.auditMeetingLink && { auditMeetingLink: decisions.auditMeetingLink }),
     ...(decisions?.auditPanel && { auditPanel: decisions.auditPanel }),

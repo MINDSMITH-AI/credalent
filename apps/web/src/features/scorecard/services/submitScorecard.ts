@@ -3,6 +3,7 @@
 import { InterviewError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { getInterviews } from '@/server/interviews';
 import { inActiveWorkspace } from '@/server/workspace';
 import { submitInput, type SubmitOutcome } from '../domain/scorecard.ts';
@@ -24,14 +25,18 @@ const OUTCOME: Partial<Record<InterviewError['code'], SubmitOutcome>> = {
  * person previewed applied and audited; anything thrown leaves all of it undone. It changes no stage and contacts
  * nobody (AGENTS.md 1.5). The interviews module authorises on the stored interview's job: only its interviewer,
  * holding a grant on that job, or a workspace admin; anyone else gets the 403 page. A malformed input, or an interview
- * the workspace does not have, is not found. Every other refusal is an outcome the form says.
+ * the workspace does not have, is not found. A closed job opens its page, as a save does.
+ * Every other refusal is an outcome the form says.
  */
 export async function submitScorecard(input: unknown): Promise<SubmitOutcome> {
   const parsed = submitInput.safeParse(input);
   if (!parsed.success) notFound();
   const { interviewId, ...submit } = parsed.data;
   try {
-    const result = await inActiveWorkspace((ctx) => getInterviews().submitScorecard(ctx, interviewId, submit));
+    const result = await inActiveWorkspace(
+      (ctx) => getInterviews().submitScorecard(ctx, interviewId, submit),
+      SCORECARD_LOST,
+    );
     if (!result) forbidden();
     return result.value.updated ? 'updated' : 'unchanged';
   } catch (error) {
