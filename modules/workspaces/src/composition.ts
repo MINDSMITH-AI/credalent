@@ -13,6 +13,7 @@ import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
 import { settingsUseCases } from './application/settings.ts';
+import { operatorCreateUseCases } from './application/operatorCreate.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { joinUseCases } from './application/join.ts';
 import { statusUseCases } from './application/status.ts';
@@ -110,6 +111,12 @@ export function createWorkspaces(
     authorize: context.authorize,
     ...(visibleJobs && { visibleJobs }),
   });
+  // Platform facts only, the database function showing each in its own workspace's scope (ADR-012 point 6).
+  const nameTaken = async (name: string) => {
+    const wanted = name.toLocaleLowerCase('en');
+    const facts = await createWorkspaceDirectory(db).listForBell();
+    return facts.some((w) => w.name.toLocaleLowerCase('en') === wanted);
+  };
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
@@ -141,6 +148,8 @@ export function createWorkspaces(
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
     ...statusUseCases({ inWorkspace, now }),
+    workspaceNameTaken: nameTaken,
+    ...operatorCreateUseCases({ inWorkspace, newId, now, nameTaken }),
   };
 }
 

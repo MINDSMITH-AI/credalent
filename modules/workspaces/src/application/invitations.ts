@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { trialEnded } from '../domain/trial.ts';
 import {
   assertAccessFitsRole,
   INVITATION_WORDS_MAX,
@@ -509,6 +510,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         after: { expiresAt: expiresAt.toISOString() },
       });
       return { invitation, token };
+    },
+
+    /** The places of the running trial an operator started (AIV-P5-056); null otherwise. Authorises nothing. */
+    async trialSeatLimit(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number | null> {
+      const found = await storeFor(ctx.tx).findWorkspace(ctx.workspaceId);
+      if (!found?.trialSeats || !found.trialEndsOn || trialEnded(found.trialEndsOn, now())) return null;
+      return found.trialSeats;
     },
 
     /**

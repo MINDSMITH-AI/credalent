@@ -3204,7 +3204,8 @@
             "approved": "Approved",
             "rejected": "Not approved",
             "plan_changed": "Plan or seats changed",
-            "trial_extended": "Trial extended"
+            "trial_extended": "Trial extended",
+            "created_by_operator": "Created from the console"
           },
           "subscription": {
             "ended": "Subscription ended"
@@ -3375,7 +3376,39 @@
           "pending": "Saving…",
           "done": "Trial extended."
         }
-      }
+      },
+      "onTrial": "{count, number} on trial.",
+      "trialLeft": "{days, plural, =0 {Trial, last day} one {Trial, # day left} other {Trial, # days left}}",
+      "membersOf": "{count, number} of {seats, number}",
+      "create": {
+        "open": "Create workspace",
+        "title": "Create workspace",
+        "close": "Close",
+        "name": "Workspace name",
+        "kind": "Kind",
+        "adminEmail": "Workspace admin’s email",
+        "plan": "Plan",
+        "trial": "Trial",
+        "dataIn": "Data stored in",
+        "uae": "United Arab Emirates",
+        "preview": "Preview",
+        "checking": "Checking…",
+        "confirm": "Create workspace",
+        "creating": "Creating…",
+        "back": "Back to edit",
+        "cancel": "Cancel",
+        "summary": "Create {name}, a {days, number}-day trial with {seats, number} seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.",
+        "failed": "That did not go through. Try again: the workspace is created once.",
+        "done": "{name} is created. The invitation is on its way to the admin’s email.",
+        "doneLink": "{name} is created. Email is off here: copy this invitation link and send it to the admin.",
+        "errors": {
+          "name_required": "Enter the workspace name.",
+          "name_taken": "A workspace with this name already exists.",
+          "adminEmail": "Enter the admin’s email address."
+        },
+        "doneNoLink": "{name} is created. Email is off here and the invitation link was already given."
+      },
+      "intro": "Each workspace is a separate company or agency, and their data never mixes."
     },
     "catalogue": {
       "title": "Master data",
@@ -4289,7 +4322,8 @@
           "approved": "Approved",
           "rejected": "Not approved",
           "plan_changed": "Plan or seats changed",
-          "trial_extended": "Trial extended"
+          "trial_extended": "Trial extended",
+          "created_by_operator": "Created from the console"
         },
         "catalogue": {
           "draft_opened": "Master data draft opened",
@@ -8462,7 +8496,8 @@
           "switched": "Opened this workspace",
           "plan_changed": "Changed the plan",
           "trial_extended": "Extended the trial",
-          "teams_transcripts_allowed": "Allowed Teams transcripts"
+          "teams_transcripts_allowed": "Allowed Teams transcripts",
+          "created_by_operator": "Created the workspace"
         },
         "client": {
           "added": "Added a client",

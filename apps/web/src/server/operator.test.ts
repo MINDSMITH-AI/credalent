@@ -40,6 +40,8 @@ import {
   listOperatorActions,
   listPlatformAudit,
   listWorkspaceFacts,
+  countOnTrial,
+  createWorkspaceForCustomer,
   platformOperator,
   previewWorkspaceSubscription,
   setWorkspaceAiBudget,
@@ -433,9 +435,19 @@ vi.mock('@credalent/audit/composition', () => ({
     ...recorded,
   }),
 }));
+// AIV-P5-056: the module creates the workspace and runs what goes with it, inside its transaction.
+type Sent = (step: { tx: string; invitation: object; token: string }) => Promise<void>;
+const createForCustomer = vi.fn(async (_input: unknown, _alongside?: unknown): Promise<object | null> => null);
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
-vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
+vi.mock('./workspace', () => ({
+  getWorkspaces: () => ({
+    changeStatus,
+    seatsUsed,
+    workspaceNameTaken: async () => false,
+    createForCustomer: (input: unknown, alongside: unknown) => createForCustomer(input, alongside),
+  }),
+}));
 vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
   getCatalogue: () => ({ getPublishedCatalogue: async () => ({ jobTypes: [] }) }),
@@ -679,6 +691,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
     ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+    ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
+    ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
+    ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
     // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).
@@ -2430,5 +2445,78 @@ describe('The operator bell', () => {
     pilot.on = true;
     session.mockResolvedValue(PIA);
     expect((await openOperatorBell()).news.map((n) => n.what)).toEqual(['published']);
+  });
+});
+
+const shownTrials = async () =>
+  (await listWorkspaceFacts({ offset: 0, limit: 10 } as never)).rows.map((row) => row.trial);
+
+const trialOf = (id: string, status: string, trialEndsOn: string) => ({
+  ...summary,
+  id,
+  status,
+  trialEndsOn,
+  trialSeats: 3,
+  placeMembers: 2,
+});
+describe('Feature: Create a workspace from the console and start its trial (AIV-P5-056)', () => {
+  const request = {
+    requestKey: '0190d4a2-0000-7000-8000-00000000c001',
+    name: 'Trial Agency (example)',
+    type: 'agency' as const,
+    adminEmail: 'omar.agency@example.com',
+  };
+
+  // SAFETY: mutation check: sent the invitation to the operator's own address -> this test failed
+  // SAFETY: mutation check: built the link from the request key, not the token -> this test failed
+  it('emails the first admin the link to the invitation just made, in the new workspace', async () => {
+    session.mockResolvedValue(PIA);
+    const invitation = {
+      id: 'invitation-1',
+      email: request.adminEmail,
+      role: 'admin',
+      expiresAt: new Date('2026-12-08T09:00:00Z'),
+    };
+    createForCustomer.mockImplementationOnce(async (_input, alongside) => {
+      await (alongside as Sent)({ tx: 'tx', invitation, token: 'the-token' });
+      return { token: 'the-token' };
+    });
+    // Sent by email: the console is given no link.
+    await expect(createWorkspaceForCustomer(request)).resolves.toEqual({ link: null, emailed: true });
+    expect(createForCustomer).toHaveBeenCalledWith({ operatorId: PIA, ...request }, expect.any(Function));
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: request.requestKey },
+      {
+        template: 'member-invitation',
+        to: request.adminEmail,
+        causedBy: 'invitation-1',
+        sender: expect.objectContaining({ workspace: request.name }),
+        data: {
+          role: 'admin',
+          scope: null,
+          expiresAt: invitation.expiresAt,
+          link: 'https://app.credalent.example/invite?token=the-token',
+        },
+      },
+    );
+  });
+
+  const running = trialOf(DEMO, 'active', '2099-01-01');
+  const ended = trialOf('ended', 'active', '2000-01-01');
+  const suspended = trialOf('suspended', 'suspended', '2099-01-01');
+
+  // SAFETY: mutation check: counted and showed trials in the pilot too -> this test failed
+  it('counts and shows only a running trial of an active workspace, and nothing in the pilot', async () => {
+    session.mockResolvedValue(PIA);
+    ai.usage.mockResolvedValue({ days: [] });
+    const all = [running, ended, suspended];
+    bellRead.workspaces.mockResolvedValue(all);
+    listSummaries.mockResolvedValue({ total: 3, summaries: all });
+    await expect(countOnTrial()).resolves.toBe(1);
+    expect(await shownTrials()).toEqual([{ daysLeft: expect.any(Number), seats: 3, used: 2 }, null, null]);
+
+    pilot.on = true;
+    await expect(countOnTrial()).resolves.toBeNull();
+    expect(await shownTrials()).toEqual([null, null, null]);
   });
 });

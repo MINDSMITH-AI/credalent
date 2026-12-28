@@ -25,7 +25,7 @@ const cells: (Omit<DataTableColumn<Shown>, 'header' | 'basis'> & { id: ColumnId;
   { id: 'workspace', nowrap: true, cell: (row) => <NameCell row={row} /> },
   { id: 'type', nowrap: true, cell: (row) => <TypeCell row={row} /> },
   { id: 'created', nowrap: true, cell: (row) => <CreatedCell row={row} /> },
-  { id: 'members', numeric: true, nowrap: true, cell: (row) => <Count value={row.activeMembers} /> },
+  { id: 'members', numeric: true, nowrap: true, cell: (row) => <MembersCell row={row} /> },
   { id: 'jobs', numeric: true, nowrap: true, cell: (row) => <Count value={row.jobs} /> },
   { id: 'aiToday', numeric: true, nowrap: true, observed: true, cell: (row) => <AiTodayCell row={row} /> },
   { id: 'status', nowrap: true, cell: (row) => <WorkspaceStatus workspace={row} /> },
@@ -36,7 +36,9 @@ const cells: (Omit<DataTableColumn<Shown>, 'header' | 'basis'> & { id: ColumnId;
  * "Observed" is stated once in the AI column's header (AIV-P1-390, D-26); a row only says "Not yet available" when its
  * usage could not be read. Under 640 px each workspace is a card (AIV-P1-359): its name first, a labelled line per
  * column, status included (the row has no action). Deviations from AWorkspaces: no billing, plan or health columns and no row selection (those
- * screens are not built); a name two shown rows share adds the short id.
+ * screens are not built); the header's count is of running trials only; a trial is the badge in the status column, with its places
+ * as "N of M" in the members column (the artboard's plan column is not built); a name two shown rows share adds the
+ * short id.
  */
 export function WorkspacesList({ search, table }: WorkspacesListView) {
   const t = useTranslations('ops.workspaces');
@@ -164,6 +166,16 @@ function TypeCell({ row }: { row: WorkspaceRow }) {
 function CreatedCell({ row }: { row: WorkspaceRow }) {
   const t = useTranslations('ops.workspaces');
   return <>{t('createdOn', { value: row.createdAt })}</>;
+}
+
+// A running trial's places taken by members, of its places (AIV-P5-056): hiring owners and interviewers use none.
+function MembersCell({ row }: { row: WorkspaceRow }) {
+  const t = useTranslations('ops.workspaces');
+  return row.trial?.seats ? (
+    t('membersOf', { count: row.trial.used, seats: row.trial.seats })
+  ) : (
+    <Count value={row.activeMembers} />
+  );
 }
 
 function Count({ value }: { value: number }) {
