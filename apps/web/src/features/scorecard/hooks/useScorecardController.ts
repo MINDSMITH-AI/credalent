@@ -53,6 +53,8 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     clearTimeout(timer.current);
     timer.current = undefined;
     setSaving('saving');
+    // shortcut: a scorecard opened on a closed job looks editable until its first save is refused (the job's page then
+    // says the changes were not saved, AIV-P1-766); open it read-only if interviewers report it.
     // A throw would reach the error boundary and take the typed notes with it.
     const saved = await saveScorecardDraft({
       interviewId: data.interviewId,

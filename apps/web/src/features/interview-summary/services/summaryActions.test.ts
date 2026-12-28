@@ -1,5 +1,6 @@
 import { InterviewError } from '@credalent/interviews';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { fetchTranscript, fillScorecard, followTranscript, nameCandidate } from './summaryActions.ts';
 
 // AIV-P1-115, AIV-P2-097: the fill action with the workspace context and the interviews module faked; the use case is tested in
@@ -10,6 +11,7 @@ const SUMMARY = '0190d4a2-0000-7000-9000-000000000070';
 const RETRIEVAL = '0190d4a2-0000-7000-9000-000000000040';
 const fake = vi.hoisted(() => ({
   fill: vi.fn(),
+  closedPage: vi.fn(),
   panel: vi.fn(),
   analyse: vi.fn(),
   teams: {
@@ -21,7 +23,10 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock('@/server/teams', () => ({ getTeams: () => fake.teams }));
 vi.mock('@/server/workspace', () => ({
-  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }),
+  inActiveWorkspace: async (fn: (c: typeof ctx) => Promise<unknown>, page?: string) => {
+    fake.closedPage(page);
+    return { value: await fn(ctx) };
+  },
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({ fillScorecardFromSummary: fake.fill, submitTranscriptSummary: fake.analyse }),
@@ -59,6 +64,13 @@ describe('fillScorecard', () => {
   it('a summary already decided (a fill in another tab) shows the stored panel and no draft, not "That did not go through"', async () => {
     fake.fill.mockRejectedValue(new InterviewError('summary_decided'));
     await expect(fillScorecard(input)).resolves.toEqual({ panel: filled, draft: null });
+  });
+
+  it('a closed job goes on to its page, which says so, not "That did not go through" (AIV-P1-766)', async () => {
+    // As inActiveWorkspace answers a JobClosedError (workspace.test.ts).
+    fake.fill.mockRejectedValue(new Error('NEXT_REDIRECT;/app/jobs/x'));
+    await expect(fillScorecard(input)).rejects.toThrow('NEXT_REDIRECT;/app/jobs/x');
+    expect(fake.closedPage).toHaveBeenCalledWith(SCORECARD_LOST);
   });
 
   it('any other refusal still says so', async () => {

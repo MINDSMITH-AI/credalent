@@ -255,9 +255,6 @@ describe('Scenario: Ask and say yes', () => {
 
   it('the owner of a workspace that has one answers too, and someone removed before may be let in again', async () => {
     const { id, boss, domain } = await company('With an owner');
-    await admin.execute(
-      sql`update workspaces.member set role = 'owner' where workspace_id = ${id} and user_id = ${boss.userId}`,
-    );
     const left = await person(domain);
     await addMember(id, left.userId, 'admin', 'removed');
     const requestId = await askedOf(id, left);

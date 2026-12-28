@@ -133,7 +133,7 @@ afterAll(async () => {
 
 describe("the MCP guard's chain on PostgreSQL", () => {
   it("a token's user runs in their own active workspace, as their own role", async () => {
-    expect(await asCaller(tokens.ayesha, async (ctx) => [ctx.workspaceId, ctx.role])).toEqual([meridian, 'admin']);
+    expect(await asCaller(tokens.ayesha, async (ctx) => [ctx.workspaceId, ctx.role])).toEqual([meridian, 'owner']);
     expect(await asCaller(tokens.hana, async (ctx) => [ctx.workspaceId, ctx.role])).toEqual([demo, 'hiring_owner']);
   });
 

@@ -72,7 +72,7 @@ const marksOf = (name: string) =>
     .map((cell) => cell.textContent);
 
 describe('Scenario: The roles page shows what the code allows', () => {
-  // No workspace has an owner yet (ADR-029 point 10, release 1).
+  // A workspace still without an owner (ADR-029 point 10).
   const cards = [
     card('owner', 0, 0),
     card('admin', 1, 0),

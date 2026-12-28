@@ -1,3 +1,4 @@
+import { JobClosedError } from '@credalent/jobs';
 import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import type { Interview } from '../domain/interview.ts';
@@ -129,12 +130,14 @@ function setup(interview = INTERVIEW) {
     }),
   };
   const publishSubmitted = vi.fn(async () => undefined);
+  const holdOpen = vi.fn(async () => undefined);
   const useCases = summaryUseCases({
     ...shared,
     ...decisions,
     authorize: vi.fn(async () => undefined),
     // Hassan is the job's hiring owner, so he reaches it; nobody else job-scoped is granted here but Lina and Noor.
     jobResource: async (_ctx, jobId) => (jobId === JOB.jobId ? JOB : null),
+    holdOpen,
     isSyntheticWorkspace: async () => true,
     newId: () => id(next++),
     publishSubmitted,
@@ -165,6 +168,7 @@ function setup(interview = INTERVIEW) {
     useCases,
     analysis,
     decisions,
+    holdOpen,
     publishSubmitted,
     summaries,
     proposals,
@@ -353,6 +357,18 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     await expect(
       s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL], LINA),
     ).rejects.toMatchObject({ code: 'summary_decided' });
+  });
+
+  it('a closed job takes no fill: refused, writing nothing (AIV-P1-766)', async () => {
+    const s = setup();
+    const summaryId = await s.submit();
+    await s.analyse(summaryId);
+    s.holdOpen.mockRejectedValueOnce(new JobClosedError(JOB.jobId));
+    await expect(
+      s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), summaryId, [RETRIEVAL], LINA),
+    ).rejects.toBeInstanceOf(JobClosedError);
+    expect(s.drafts.draft).toBeNull();
+    expect(s.summaries[0]?.status).toBe('proposed');
   });
 
   it('refuses a competency the summary does not cover, and a submitted or cancelled scorecard, writing nothing', async () => {

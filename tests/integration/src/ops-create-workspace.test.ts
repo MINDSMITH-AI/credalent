@@ -153,7 +153,14 @@ describe('Feature: Create a workspace from the console and start its trial', () 
     const fourth = '0190d4a2-0000-7000-8000-00000000c004';
     const created = await create(fourth, 'Fourth Agency (example)');
     await workspaces.acceptInvitation({ userId: OMAR, email: EMAIL }, created?.token ?? '');
-    expect(await workspaces.getMembership(OMAR, fourth)).toMatchObject({ role: 'admin' });
+    // AIV-P2-206 (ADR-029 point 10): the workspace had no owner and no admin, so the customer's first admin is its owner.
+    // The operator who created it is no member of it.
+    expect(await workspaces.getMembership(OMAR, fourth)).toMatchObject({ role: 'owner' });
+    expect(
+      [...(await admin.execute(sql`select user_id from workspaces.member where workspace_id = ${fourth}`))].map(
+        (m) => m['user_id'],
+      ),
+    ).toEqual([OMAR]);
     // A hiring owner is on the team and takes no place.
     await admin.execute(sql`
       insert into workspaces.member (workspace_id, user_id, role, status)
@@ -185,6 +192,7 @@ describe('Feature: Create a workspace from the console and start its trial', () 
       code: 'invitation_invalid',
     });
     await workspaces.acceptInvitation(person, sent[0]?.token ?? '');
-    expect(await workspaces.getMembership(OMAR, fifth)).toMatchObject({ role: 'admin' });
+    // The first admin of a workspace with no owner joins as its owner (ADR-029 point 10).
+    expect(await workspaces.getMembership(OMAR, fifth)).toMatchObject({ role: 'owner' });
   });
 });

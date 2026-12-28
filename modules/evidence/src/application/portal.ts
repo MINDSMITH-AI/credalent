@@ -17,6 +17,7 @@ import {
   claimGroups,
   inAskOrder,
   portalOpen,
+  thingsAsked,
   splitProfileAnswer,
   spreadAnswers,
   type PortalAnswer,
@@ -473,12 +474,12 @@ export function portalUseCases(p: PortalPorts) {
       if (request.status === 'answered') return { id: request.id, state: 'sent', count: 0, names: [] };
       const expiresAt = await store.linkExpiry(workspaceId, request.id);
       if (!expiresAt || !portalOpen(request.status, expiresAt, p.now())) return null;
-      const { items, confirmLogin, questions } = await viewOf(tx, request, []);
+      const view = await viewOf(tx, request, []);
       return {
         id: request.id,
         state: 'waiting',
-        count: items.length + (confirmLogin ? 1 : 0) + questions.length,
-        names: [...new Set(items.flatMap((i) => i.names))],
+        count: thingsAsked(view),
+        names: [...new Set(view.items.flatMap((i) => i.names))],
       };
     },
 
