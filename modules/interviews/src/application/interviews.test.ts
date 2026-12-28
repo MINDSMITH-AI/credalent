@@ -1,3 +1,4 @@
+import { JobClosedError } from '@credalent/jobs';
 import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import { InterviewError, JobOutOfReachError, type Interview } from '../domain/interview.ts';
@@ -93,6 +94,7 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     canInterview: async (_ctx, userId) => userId === LINA || userId === AYESHA,
     isSyntheticWorkspace: async () => false,
     jobOpen: async () => undefined,
+    holdOpen: async () => undefined,
     jobIsOpen: async () => true,
     newId: () => id(61),
     now: () => NOW,
@@ -752,6 +754,16 @@ describe('scorecard draft (AIV-P2-004)', () => {
     for (const ctx of [ctxAs('recruiter'), ctxAs('interviewer', HUDA), ctxAs('hiring_owner', HUDA)])
       await expect(useCases.saveScorecardDraft(ctx, started.id, DRAFT, LINA)).rejects.toBeInstanceOf(ForbiddenError);
     expect(store.saveDraft).toHaveBeenCalledTimes(1);
+  });
+
+  it('a closed job takes no draft: refused and nothing is stored (AIV-P1-766)', async () => {
+    const { useCases, store } = setup({ holdOpen: async () => Promise.reject(new JobClosedError(JOB.jobId)) }, [
+      started,
+    ]);
+    await expect(
+      useCases.saveScorecardDraft(ctxAs('interviewer', LINA), started.id, DRAFT, LINA),
+    ).rejects.toBeInstanceOf(JobClosedError);
+    expect(store.saveDraft).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: removed the !job refusal from scorecardHolder -> this test failed (the draft was stored)

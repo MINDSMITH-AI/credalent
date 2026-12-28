@@ -325,6 +325,7 @@ describe('Scenario Outline: Each writer records the actor it should', () => {
         candidatesForJob: async () => [],
         submittedToClient: async () => false,
       },
+      jobOpen: async () => true,
       identifiersOf: async () => null,
       now: clock,
     });

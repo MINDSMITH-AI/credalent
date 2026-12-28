@@ -5,6 +5,7 @@
 //   the level the job needs, so no ranking mixes the two formulas;
 // - `pnpm --filter worker rescore-cv-lines` (AIV-P1-285): every candidate, so one CV line widens "up to" once everywhere;
 //   only results that change are stored.
+// All three leave closed jobs alone (AIV-P1-766); one catches up when a person reopens it.
 // Connects as DATABASE_URL (the app role, under row-level security). The model writes each new result's "What it rests
 // on" line, within the workspace's daily AI budget, so it needs AZURE_OPENAI_RESOURCE_NAME, as the worker does.
 import {
@@ -17,7 +18,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb } from '@credalent/db';
 import { readEvidenceForJobAsSystem } from '@credalent/evidence/composition';
 import { createApplicationReads } from '@credalent/intake/composition';
-import { createApprovedRubricReads } from '@credalent/jobs/composition';
+import { createApprovedRubricReads, readJobAsSystem } from '@credalent/jobs/composition';
 import { log } from '@credalent/observability';
 import { createAiTokenBudget, createWorkspaceDirectory } from '@credalent/workspaces/composition';
 import { z } from 'zod';
@@ -55,6 +56,7 @@ const reassess = systemConsumer(
     ...createApprovedRubricReads(),
     evidenceForJob: readEvidenceForJobAsSystem,
     applications: createApplicationReads(),
+    jobOpen: async (...args) => (await readJobAsSystem(...args))?.stage !== 'closed',
     ai: createAiClient({
       provider: providerFromEnv(process.env, credentialFor(env.AZURE_CLIENT_ID)),
       budget: createAiTokenBudget(db),

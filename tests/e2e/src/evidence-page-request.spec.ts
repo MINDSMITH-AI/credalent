@@ -292,6 +292,7 @@ test.describe('Gaps by skill', () => {
         approvedRubric: createApprovedRubricReads().approvedRubric,
         evidenceForJob: readEvidenceForJobAsSystem,
         applications: createApplicationReads(),
+        jobOpen: async () => true,
         identifiersOf: async () => null,
       })();
     } finally {

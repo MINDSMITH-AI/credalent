@@ -542,6 +542,35 @@ describe('Scenario: Filling the scorecard from the summary (AIV-P2-097)', () => 
     expect(added[0]?.note).toContain(QUOTE);
   });
 
+  // SAFETY: mutation check: skipped `holdOpen` in fillScorecardFromSummary -> this test failed (the fill resolved)
+  it('Scenario: A closed job refuses the fill; the draft and the proposals are kept for when it is reopened (AIV-P1-766)', async () => {
+    const d = await daniel();
+    const summaryId = await analysed(d.interviewId);
+    const draft = {
+      competencies: [
+        { competencyId: COST, rating: 'partly_shown' as const, note: 'Talked about caching.', questions: [] },
+      ],
+      recommendation: null,
+    };
+    await as(LINA, w1, (ctx) => interviews.saveScorecardDraft(ctx, d.interviewId, draft, LINA));
+    await as(AYESHA, w1, (ctx) => jobs.closeJob(ctx, sae, 'Position filled.'));
+    const stored = async () => ({
+      ...(await written(d.candidateId)),
+      draft: await draftOf(d.interviewId),
+      summary: await read(d.interviewId),
+      events: [...(await admin.execute(sql`select count(*) from interviews.outbox where workspace_id = ${w1}`))],
+      entries: [...(await admin.execute(sql`select count(*) from audit.entry where workspace_id = ${w1}`))],
+    });
+    const before = await stored();
+    const fill = () => as(LINA, w1, (ctx) => interviews.fillScorecardFromSummary(ctx, summaryId, [RETRIEVAL], LINA));
+    await expect(fill()).rejects.toThrow('This job is closed. Reopen it to make changes.');
+    expect(await stored()).toEqual(before);
+    expect(before).toMatchObject({ draft, summary: { status: 'proposed' } });
+
+    await as(AYESHA, w1, (ctx) => jobs.reopenJob(ctx, sae, 'One more place.'));
+    expect((await fill())?.competencies).toMatchObject([{ rating: 'clearly_shown' }, draft.competencies[0]]);
+  });
+
   it('a competency the summary does not cover is refused, and nothing is written', async () => {
     const d = await daniel();
     const summaryId = await analysed(d.interviewId);
