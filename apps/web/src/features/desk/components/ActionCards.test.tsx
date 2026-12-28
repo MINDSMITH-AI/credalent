@@ -180,6 +180,31 @@ it('a candidate who chose an interview time, and one whose offered times are gon
   ]);
 });
 
+// AIV-P2-229: a request that asked only questions or practical facts has no file to refuse; its card reads the same.
+it('a request answered with no file has its card, with no scan line', () => {
+  show([], {
+    answered: [
+      {
+        requestId: 'q2',
+        jobId: 'j2',
+        candidate: 'Karim Nasser',
+        job: 'Senior Product Manager, Payments',
+        href: '/app/candidates/p-karim?job=j2#answers',
+        refused: 0,
+      },
+    ],
+  });
+  const card = screen.getByRole('listitem');
+  expect(card.textContent?.replace(WAITING, '')).toBe(
+    'Karim Nasser answered your evidence requestSenior Product Manager, PaymentsReview the answer',
+  );
+  expect(
+    within(card)
+      .getByRole('link', { name: /Review the answer/ })
+      .getAttribute('href'),
+  ).toBe('/app/candidates/p-karim?job=j2#answers');
+});
+
 describe('Scenario: Nothing needs her today', () => {
   it('renders no card', () => {
     show([]);

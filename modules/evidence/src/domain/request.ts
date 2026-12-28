@@ -269,6 +269,17 @@ export const asksAboutWork = (request: {
   loginSourceId?: string | null;
 }) => request.items.length > 0 || request.listedProfile !== null || !!request.loginSourceId;
 
+/**
+ * How many things a request asks the candidate for (My applications, AIV-P2-229): each item and question, the login to
+ * confirm, and the "Practical facts" block as one thing, however many facts it asks.
+ */
+export const thingsAsked = (view: {
+  items: readonly unknown[];
+  confirmLogin: unknown;
+  questions: readonly unknown[];
+  facts: readonly unknown[];
+}) => view.items.length + (view.confirmLogin ? 1 : 0) + view.questions.length + (view.facts.length ? 1 : 0);
+
 // What may follow a role line that still names only a job held: "to Present" and month names, then punctuation, years
 // and "at <Employer>". Anything else may be work, so it is asked about (AIV-P1-689).
 const DATE_WORDS =

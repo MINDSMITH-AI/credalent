@@ -21,6 +21,7 @@ import {
   splitProfileAnswer,
   spreadAnswers,
   submissionsOf,
+  thingsAsked,
   withSkillAsks,
   type PortalAnswer,
   type SkillAskRecord,
@@ -621,5 +622,25 @@ describe('asksAboutWork: the held-applicant rule (AIV-P2-160, AIV-P2-163)', () =
     expect(asksAboutWork({ ...none, items: [{ competencyId: 'c', itemId: null, claim: 'x' }] })).toBe(true);
     expect(asksAboutWork({ ...none, listedProfile: { expansionId: 'e', login: 'saradev' } })).toBe(true);
     expect(asksAboutWork({ ...none, loginSourceId: 's' })).toBe(true);
+  });
+});
+
+describe('thingsAsked: what My applications counts (AIV-P2-229)', () => {
+  const none = { items: [], confirmLogin: null, questions: [], facts: [] };
+  it.each([
+    ['the "Practical facts" block', { ...none, facts: ['notice'] }, 1],
+    [
+      'the "Practical facts" block asking for notice period, location and shifts',
+      { ...none, facts: ['notice', 'location', 'shifts'] },
+      1,
+    ],
+    ['two questions and the "Practical facts" block', { ...none, questions: ['q1', 'q2'], facts: ['salary'] }, 3],
+    [
+      'two items, the login to confirm and a question',
+      { items: ['a', 'b'], confirmLogin: {}, questions: ['q'], facts: [] },
+      4,
+    ],
+  ])('a request holding only %s asks for %i', (_, view, count) => {
+    expect(thingsAsked(view)).toBe(count);
   });
 });

@@ -32,6 +32,7 @@ import {
   referenceDetail,
   request,
   requestAnswer,
+  requestQuestionAnswer,
   requestItem,
   source,
   sourceNote,
@@ -342,13 +343,32 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(request.requestedBy, requestedBy),
             eq(request.status, 'answered'),
             isNotNull(request.ingestedAt),
-            exists(
-              tx
-                .select({ one: sql`1` })
-                .from(requestAnswer)
-                .where(
-                  and(eq(requestAnswer.workspaceId, request.workspaceId), eq(requestAnswer.requestId, request.id)),
-                ),
+            // Something she sent is left to look at: "Delete what I sent" empties the first two, so the card then goes.
+            or(
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(requestAnswer)
+                  .where(
+                    and(eq(requestAnswer.workspaceId, request.workspaceId), eq(requestAnswer.requestId, request.id)),
+                  ),
+              ),
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(requestQuestionAnswer)
+                  .where(
+                    and(
+                      eq(requestQuestionAnswer.workspaceId, request.workspaceId),
+                      eq(requestQuestionAnswer.requestId, request.id),
+                    ),
+                  ),
+              ),
+              // The "Practical facts" she sent are intake's (AIV-P2-229): that deletion does not remove them, so a
+              // request that asked for them stays listed.
+              // shortcut: listed too when she left the whole block empty, which this module cannot see; ask intake
+              // from My desk's loader if recruiters open cards that hold nothing.
+              sql`cardinality(${request.factsAsked}) > 0`,
             ),
             notExists(pendingRead(documentRead)),
             notExists(pendingRead(linkRead)),

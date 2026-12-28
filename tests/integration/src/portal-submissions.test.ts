@@ -2230,3 +2230,126 @@ describe("Feature: Paying never changes how a candidate's evidence scores (AIV-P
     expect(outcomes[0]).not.toMatch(PLAN_MARKER);
   });
 });
+
+/** My desk's "answered your evidence request" list, as Alex in that workspace. */
+const desk = (workspaceId = w1) => as(workspaceId, (ctx) => evidence.listAnsweredRequests(ctx));
+
+describe('Feature: A request that asks only questions or practical facts is counted and shown like any other (AIV-P2-229)', () => {
+  let karim: string;
+
+  /** A request holding only questions, only the "Practical facts" block, or both, sent to Karim Nasser. */
+  async function asked(content: { questions: number; facts: boolean }) {
+    // One open request per candidate per job: the one before it is closed first.
+    const open = await as(w1, (ctx) => evidence.getOpenRequest(ctx, karim, JOB));
+    if (open) await as(w1, (ctx) => evidence.closeRequest(ctx, open.id));
+    const draft = await as(w1, (ctx) =>
+      evidence.createDraftRequest(ctx, { candidateId: karim, jobId: JOB, questionsOnly: true }),
+    );
+    const questionIds = Array.from({ length: content.questions }, () => crypto.randomUUID());
+    await as(w1, async (ctx) => {
+      if (questionIds.length)
+        await evidence.saveRequestQuestions(
+          ctx,
+          draft.id,
+          questionIds.map((id, i) => ({
+            id,
+            type: 'short_text',
+            label: ['When could you start?', 'Which city are you based in?'][i] ?? '',
+            help: '',
+            required: true,
+            options: [],
+            competencyId: '',
+            task: '',
+            minutes: '',
+            aiPolicy: '',
+          })),
+        );
+      if (content.facts) await evidence.saveRequestFacts(ctx, draft.id, ['notice', 'location', 'shifts']);
+    });
+    const { portalToken: token } = await as(w1, (ctx) =>
+      evidence.sendRequest(
+        ctx,
+        draft.id,
+        { message: 'Hi Karim.', reason: 'Synthetic: practical questions', followUp: false },
+        async () => ({ messageId: crypto.randomUUID() }),
+      ),
+    );
+    // His practical facts go to intake with the send (the web app's portal), never through this module.
+    const send = () =>
+      portal.saveAnswers(
+        token,
+        [],
+        true,
+        undefined,
+        questionIds.map((questionId) => ({
+          questionId,
+          text: 'In January.',
+          number: null,
+          yes: null,
+          choices: null,
+          fileId: null,
+          link: null,
+          declined: false,
+          aiUse: null,
+        })),
+      );
+    return { requestId: draft.id, token, send };
+  }
+
+  beforeAll(async () => {
+    karim = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Karim Nasser',
+        identifiers: [{ type: 'email', value: 'karim.nasser@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await pump();
+  });
+
+  it.each([
+    ['questions and the "Practical facts" block', { questions: 2, facts: true }, 3],
+    ['questions', { questions: 1, facts: false }, 1],
+    ['the "Practical facts" block', { questions: 0, facts: true }, 1],
+  ])(
+    'Scenario Outline: only %s: on My desk once processed, his score unchanged, and gone only when nothing he sent is left',
+    async (_, content, things) => {
+      const before = await results(karim);
+      const sources = await portalSources(karim);
+      expect(before.length).toBeGreaterThan(0);
+      const request = await asked(content);
+      // My applications counts the facts block as one thing, and never "0 things".
+      expect(await withWorkspace(app, w1, (tx) => portal.requestFor(tx, w1, karim, JOB))).toMatchObject({
+        state: 'waiting',
+        count: things,
+        names: [],
+      });
+
+      expect(await request.send()).toBe('sent');
+      // Scenario: Answers still being processed are not listed yet.
+      expect((await desk()).map((r) => r.requestId)).not.toContain(request.requestId);
+      await pump();
+      expect(await desk()).toContainEqual(
+        expect.objectContaining({ requestId: request.requestId, candidateId: karim, jobId: JOB }),
+      );
+      // Scenario: Another workspace sees nothing of it.
+      expect(await desk(w2)).toEqual([]);
+      // These answers count zero: no source, and no new result.
+      expect(await portalSources(karim)).toEqual(sources);
+      expect(await results(karim)).toEqual(before);
+
+      // "Delete what I sent" empties his question answers. The practical facts are intake's and that deletion does
+      // not remove them, so a request that asked for them still has something to look at and stays listed.
+      expect(await portal.deleteSubmission(request.token)).toBe('deleted');
+      expect(
+        await rows(w1, sql`select 1 from evidence.request_question_answer where request_id = ${request.requestId}`),
+      ).toEqual([]);
+      const listed = (await desk()).map((r) => r.requestId);
+      if (content.facts) expect(listed).toContain(request.requestId);
+      else expect(listed).not.toContain(request.requestId);
+      await pump();
+      expect(await results(karim)).toEqual(before);
+    },
+  );
+});

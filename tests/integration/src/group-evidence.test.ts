@@ -842,6 +842,51 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     }
   });
 
+  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests and `app.job_scope` set to 'all' around
+  // its read -> this test failed (the questions-only request she sent on the Dune Logistics job was listed). With the
+  // filter alone dropped it passes: the job scope policy on evidence.request is the second layer and hides it.
+  it('My desk: a request of only practical facts or only questions is narrowed to the jobs she sees too (AIV-P2-229)', async () => {
+    const mark = await apply(d1, 'Mark Reyes');
+    const [facts, questions] = await as(OMAR, async (ctx) => {
+      const onFalcon = await evidence.createDraftRequest(ctx, { candidateId: tarek, jobId: f1, questionsOnly: true });
+      await evidence.saveRequestFacts(ctx, onFalcon.id, ['notice']);
+      const onDune = await evidence.createDraftRequest(ctx, { candidateId: mark, jobId: d1, questionsOnly: true });
+      const question = {
+        id: crypto.randomUUID(),
+        type: 'short_text',
+        label: 'When could you start?',
+        help: '',
+        required: true,
+        options: [],
+        competencyId: '',
+        task: '',
+        minutes: '',
+        aiPolicy: '',
+      };
+      await evidence.saveRequestQuestions(ctx, onDune.id, [question]);
+      // His answer as the portal stores it.
+      await ctx.tx.execute(
+        sql`insert into evidence.request_question_answer (workspace_id, request_id, question_id, text, updated_at)
+            values (${gulf}, ${onDune.id}, ${question.id}, 'In January.', ${NOW.toISOString()})`,
+      );
+      return [onFalcon.id, onDune.id];
+    });
+    // Both sent by her, answered and processed; the Dune Logistics job has since left her reach.
+    await admin.execute(sql`update evidence.request set status = 'answered', sent_at = ${NOW.toISOString()},
+        requested_by = ${LAYLA}, ingested_at = ${NOW.toISOString()} where id in (${facts}, ${questions})`);
+    const hers = () => as(LAYLA, async (ctx) => (await evidence.listAnsweredRequests(ctx)).map((r) => r.requestId));
+    try {
+      expect(await hers()).toContain(facts);
+      expect(await hers()).not.toContain(questions);
+      await look('look');
+      expect(await hers()).toEqual(expect.arrayContaining([facts, questions]));
+    } finally {
+      await look(null);
+      // Tarek Mansour's next request on this job is another test's.
+      await admin.execute(sql`delete from evidence.request where id in (${facts}, ${questions})`);
+    }
+  });
+
   // SAFETY: mutation check: `uploading` authorising on the first job in reach, whatever job is named -> this test
   // failed (her upload naming the Dune Logistics job got a ticket)
   it('her own uploads name the job they are for: refused with none, and for a job outside her reach', async () => {

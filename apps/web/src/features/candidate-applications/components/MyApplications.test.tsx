@@ -98,6 +98,17 @@ describe('MyApplications (AIV-P3-012)', () => {
     );
   });
 
+  // AIV-P2-229: a request of only questions or the "Practical facts" block names no competency and still counts.
+  it.each([
+    [1, 'The recruiter asked for one piece of evidence'],
+    [3, 'The recruiter asked for three pieces of evidence'],
+  ])('Scenario Outline: a request holding only questions or practical facts: %i reads "%s"', (count, heading) => {
+    show([{ ...sae, request: { ...sae.request, state: 'waiting', count, names: [] } }]);
+    const card = within(screen.getByRole('region', { name: heading }));
+    expect(card.getByText('Senior AI Engineer.')).toBeDefined();
+    expect(card.getByRole('link', { name: 'Add evidence: Senior AI Engineer' })).toBeDefined();
+  });
+
   it('once sent, the card is gone and the application shows "Evidence sent" beside its stage', () => {
     show([{ ...sae, request: { id: sae.id, state: 'sent', count: 0, names: [] } }]);
     expect(screen.queryByRole('region')).toBeNull();
