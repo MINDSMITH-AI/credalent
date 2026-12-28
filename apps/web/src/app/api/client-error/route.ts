@@ -3,6 +3,7 @@ import { clientErrorReport } from '../../../features/status-page/domain/clientEr
 import { env } from '../../../server/env';
 import { publicEntry } from '../../../server/publicEntry';
 import { windowLimiter } from '../../../server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // AIV-P1-347: a browser's error page tells the server it crashed. Only the digest, surface and route template are read, strictly
 // (clientErrorReport refuses any other field); the line carries them and the build, never a URL, query or message (AGENTS 1.2).
@@ -30,8 +31,7 @@ async function readCapped(request: Request): Promise<string | undefined> {
 export const POST = publicEntry(
   'browser error report; a digest and a surface only, strictly validated, rate limited, nothing stored',
   async (request: Request): Promise<Response> => {
-    // Behind Azure Container Apps' ingress the last X-Forwarded-For entry is the address the ingress saw.
-    const caller = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
+    const caller = addressOf(request.headers);
     if (!allow(caller, Date.now())) return new Response(null, { status: 429 });
     // A route handler has no body limit: refuse on the declared length, then never read past the cap (bytes, not characters).
     if (Number(request.headers.get('content-length')) > MAX_BYTES) return new Response(null, { status: 413 });

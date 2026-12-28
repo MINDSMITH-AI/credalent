@@ -4,6 +4,7 @@ import {
   ForbiddenError,
   JOB_SCOPED_ROLES,
   JOBS_IN_REACH,
+  missingJobRecord,
   type Action,
   type JobResource,
   type WorkspaceContext,
@@ -47,6 +48,16 @@ export type InterviewStore = {
   find(workspaceId: string, interviewId: string): Promise<Interview | null>;
   /** The times of other candidates' interviews on the same meeting link, cancelled ones too (AIV-P2-100). */
   othersOnLink(workspaceId: string, meetingUrl: string, candidateId: string): Promise<Date[]>;
+  /**
+   * The booked interviews (scheduled or in progress) of one interviewer, or of all, on every job whatever the caller's
+   * job scope (AIV-P1-410): for the clash check only.
+   */
+  bookings(
+    workspaceId: string,
+    interviewerUserId?: string,
+    /** The caller's scope is already every job: skip the switch. */
+    seesEveryJob?: boolean,
+  ): Promise<Pick<Interview, 'id' | 'interviewerUserId' | 'scheduledAt'>[]>;
   /** Moves the stored status only while it is still `from`, so two concurrent moves cannot both apply. */
   moveStatus(workspaceId: string, interviewId: string, from: InterviewStatus, to: InterviewStatus): Promise<boolean>;
   /**
@@ -348,7 +359,7 @@ export async function scorecardHolder(
   recruiters = false,
 ): Promise<Interview> {
   const interview = await ports.storeFor(ctx.tx).find(ctx.workspaceId, interviewId);
-  if (!interview) throw new InterviewError('interview_not_found');
+  if (!interview) throw missingJobRecord(ctx, new InterviewError('interview_not_found'));
   if (!holdsScorecard(ctx, interview) && !(recruiters && ctx.role === 'recruiter')) throw new ForbiddenError();
   // SAFETY: the job comes from the stored interview. One the member cannot reach (a hiring owner or interviewer
   // with no grant on it, ADR-005 point 6) is refused, even for the interview's own interviewer.

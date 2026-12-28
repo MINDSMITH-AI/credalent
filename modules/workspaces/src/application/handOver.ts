@@ -22,7 +22,7 @@ export type HandOverView = {
 };
 
 /**
- * SAFETY: refuses (`undo_open`) to demote or remove the old owner while they can still undo the hand-over (AIV-P2-206):
+ * SAFETY: refuses (`undo_open`) to demote, pause or remove the old owner while they can still undo the hand-over (AIV-P2-206):
  * the 7 days end only by the clock or by the old owner giving the undo up. Called under the members lock, before any write.
  */
 export async function assertUndoKept(
@@ -37,7 +37,7 @@ export async function assertUndoKept(
 }
 
 /**
- * Ends an open request to `userId`, who is being removed or stops being an admin (AIV-P2-206): the owner is told to
+ * Ends an open request to `userId`, who is being removed or paused or stops being an admin (AIV-P2-206): the owner is told to
  * choose again. Called under the members lock, before the caller's own audit entry.
  */
 export async function endRequestTo(store: WorkspaceStore, workspaceId: string, actorUserId: string, userId: string) {

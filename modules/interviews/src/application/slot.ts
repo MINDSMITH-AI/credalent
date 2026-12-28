@@ -8,7 +8,7 @@ export type Scope = { tx: Tx; workspaceId: string };
 type Slot = { scheduledAt: Date; interviewerUserId: string };
 
 export type SlotPorts<C extends Scope> = {
-  storeFor(tx: Tx): Pick<InterviewStore, 'findDraft' | 'list'>;
+  storeFor(tx: Tx): Pick<InterviewStore, 'findDraft' | 'bookings'>;
   canInterview(ctx: C, userId: string, job: JobResource): Promise<boolean>;
   now(): Date;
 };
@@ -40,7 +40,7 @@ export function slotRules<C extends Scope>({ storeFor, canInterview, now }: Slot
 
   /** The interviewer's other interviews within the hour of the slot, leaving out `except`. */
   async function interviewerClash(ctx: C, slot: Slot, except: string[]): Promise<Clash[]> {
-    const held = await storeFor(ctx.tx).list(ctx.workspaceId, ['scheduled', 'in_progress'], slot.interviewerUserId);
+    const held = await storeFor(ctx.tx).bookings(ctx.workspaceId, slot.interviewerUserId);
     return clashingAt(
       slot.scheduledAt,
       held.filter((other) => !except.includes(other.id)),

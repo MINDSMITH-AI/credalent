@@ -1,5 +1,5 @@
 import { inboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { STRENGTHS } from '@credalent/evidence';
 import { sql } from 'drizzle-orm';
 import {
@@ -68,6 +68,7 @@ export const result = assessment
       check('result_meets_need_check', sql`${t.meetsNeed} between 0 and ${t.competencyCount}`),
       check('result_confidence_check', sql`${t.confidence} in ('High', 'Medium', 'Low')`),
       tenantPolicy('result_tenant_isolation', t.workspaceId),
+      jobScopePolicy('result_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -185,6 +186,7 @@ export const interviewChange = assessment
       check('interview_change_level_check', sql`${t.level} between 0 and 5`),
       check('interview_change_reason_check', sql`length(trim(${t.reason})) > 0`),
       tenantPolicy('interview_change_tenant_isolation', t.workspaceId),
+      jobScopePolicy('interview_change_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -224,6 +226,7 @@ export const aiFeedback = assessment
         sql`${t.reasonCode} in ('wrong_evidence_cited', 'missed_evidence', 'claim_treated_as_evidence', 'evidence_undervalued', 'wrong_competency', 'not_relevant_to_job', 'unclear', 'factually_wrong', 'other')`,
       ),
       tenantPolicy('ai_feedback_tenant_isolation', t.workspaceId),
+      jobScopePolicy('ai_feedback_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -261,6 +264,7 @@ export const interviewOutcome = assessment
       ),
       check('interview_outcome_outcome_check', sql`${t.outcome} in ('confirmed', 'contradicted', 'new_evidence')`),
       tenantPolicy('interview_outcome_tenant_isolation', t.workspaceId),
+      jobScopePolicy('interview_outcome_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -283,6 +287,7 @@ export const calibration = assessment
       uniqueIndex('calibration_job_version_idx').on(t.workspaceId, t.jobId, t.rubricVersionId),
       check('calibration_candidates_check', sql`cardinality(${t.candidateIds}) between 1 and 6`),
       tenantPolicy('calibration_tenant_isolation', t.workspaceId),
+      jobScopePolicy('calibration_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -345,6 +350,7 @@ export const matchRun = assessment
       index('match_run_job_idx').on(t.workspaceId, t.jobId, t.startedAt),
       check('match_run_stopped_check', sql`${t.stopped} in ('budget', 'changed')`),
       tenantPolicy('match_run_tenant_isolation', t.workspaceId),
+      jobScopePolicy('match_run_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -371,6 +377,7 @@ export const matchCheck = assessment
       index('match_check_candidate_idx').on(t.workspaceId, t.candidateId),
       check('match_check_state_check', sql`${t.state} in ('waiting', 'queued', 'checked', 'failed')`),
       tenantPolicy('match_check_tenant_isolation', t.workspaceId),
+      jobScopePolicy('match_check_job_scope', t.jobId),
     ],
   )
   .enableRLS();

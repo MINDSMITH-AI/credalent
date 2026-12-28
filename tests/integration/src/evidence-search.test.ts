@@ -152,8 +152,6 @@ const consumer = () =>
     queue: 'evidence',
     handlers: [createEvidenceSearchHandler({ db: app, ai, readPerson: readPersonAsSystem, now: () => NOW })],
     now: () => NOW,
-    // No back-off wait in tests: an abandoned delivery settles at once.
-    signal: AbortSignal.abort(),
   });
 
 /** Delivers the event as Service Bus would, and says how the consumer settled it. */
@@ -743,7 +741,6 @@ describe('Scenario: Deleted evidence leaves no search data behind', () => {
           now: () => NOW,
         }) as Handler<unknown>[],
         now: () => NOW,
-        signal: AbortSignal.abort(),
       }),
     );
     expect(erased).toBe('complete');

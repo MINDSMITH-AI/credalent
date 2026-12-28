@@ -1,11 +1,13 @@
 import type { AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db/client';
-import { and, asc, eq, getTableColumns, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, getTableColumns, gt, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import type { ApprovalStore } from '../application/approvals.ts';
 import type { BellStore } from '../application/bell.ts';
 import type { BusinessStore } from '../application/business.ts';
 import type { OperatorAction } from '../domain/permissions.ts';
 import type { OperatorStore } from '../application/operators.ts';
+import type { RoleRequestStore } from '../application/roleRequests.ts';
+import { ROLE_REQUEST_STATUSES } from '../domain/roleRequests.ts';
 import type { SettingsStore } from '../application/settings.ts';
 import {
   approvalRequest,
@@ -15,6 +17,7 @@ import {
   operatorBell,
   operatorInvitation,
   platformSetting,
+  roleRequest,
   visitDay,
 } from './schema.ts';
 
@@ -291,6 +294,50 @@ export function approvalStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform
         .where(open(id, now))
         .returning({ id: approvalRequest.id });
       return refused.length === 1;
+    },
+    recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+  };
+}
+
+/** The website's role requests over one transaction; the platform audit write joins that transaction. */
+export function roleRequestStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): RoleRequestStore {
+  const { decidedBy: _by, decidedAt: _at, ...columns } = getTableColumns(roleRequest);
+  return {
+    async add(request) {
+      await tx.insert(roleRequest).values(request).onConflictDoNothing();
+    },
+    async counts() {
+      const rows = await tx
+        .select({ status: roleRequest.status, n: count() })
+        .from(roleRequest)
+        .groupBy(roleRequest.status);
+      const counts = Object.fromEntries(ROLE_REQUEST_STATUSES.map((s) => [s, 0]));
+      for (const row of rows) counts[row.status] = row.n;
+      return counts as Record<(typeof ROLE_REQUEST_STATUSES)[number], number>;
+    },
+    // Open: the longest waiting first. Handled and declined: the newest first.
+    page: (status, offset, limit) =>
+      tx
+        .select(columns)
+        .from(roleRequest)
+        .where(eq(roleRequest.status, status))
+        .orderBy((status === 'open' ? asc : desc)(roleRequest.receivedAt), asc(roleRequest.id))
+        .offset(offset)
+        .limit(limit),
+    async close(id, status, decidedBy, decidedAt) {
+      const changed = await tx
+        .update(roleRequest)
+        .set({ status, decidedBy, decidedAt })
+        .where(and(eq(roleRequest.id, id), eq(roleRequest.status, 'open')))
+        .returning({ id: roleRequest.id });
+      return changed.length === 1;
+    },
+    async deleteReceivedBefore(cutoff) {
+      const gone = await tx
+        .delete(roleRequest)
+        .where(lt(roleRequest.receivedAt, cutoff))
+        .returning({ id: roleRequest.id });
+      return gone.map((row) => row.id);
     },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };

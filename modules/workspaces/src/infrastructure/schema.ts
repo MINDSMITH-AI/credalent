@@ -56,6 +56,8 @@ export const workspace = workspaces
       createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
       // An operator's daily AI token budget for this workspace (AIV-P2-038); null means the platform default.
       aiDailyTokenBudget: integer('ai_daily_token_budget'),
+      // AIV-P5-056: the places of a trial an operator started; read only while `trial_ends_on` has not passed.
+      trialSeats: integer('trial_seats'),
       // The trial's last day (UTC); null when the workspace is not on trial (AIV-P5-057). AIV-P5-056 (#1364) starts one.
       trialEndsOn: date('trial_ends_on', { mode: 'string' }),
       // Days operators added to it, 30 at most (MAX_TRIAL_EXTENSION_DAYS, domain/trial.ts).
@@ -69,6 +71,7 @@ export const workspace = workspaces
         'workspace_ai_daily_token_budget_check',
         sql`${t.aiDailyTokenBudget} is null or ${t.aiDailyTokenBudget} between 100000 and 10000000`,
       ),
+      check('workspace_trial_seats_check', sql`${t.trialSeats} > 0`),
       check('workspace_hiring_focus_other_check', sql`char_length(${t.hiringFocusOther}) <= 200`),
       // Must list exactly WORKSPACE_STATUSES (domain/workspace.ts); changing it needs a new migration.
       check('workspace_status_check', sql`${t.status} in ('active', 'suspended', 'pending_approval', 'rejected')`),

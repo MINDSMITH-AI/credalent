@@ -197,7 +197,7 @@ export function toProposals(
  * How long an analysis may run: well past the worker's last delivery (10 deliveries, at most 30 s apart) and the
  * model's own retry. A summary still `analysing` after it was dead-lettered.
  */
-export const ANALYSIS_BOUND_MS = 15 * 60_000;
+export const ANALYSIS_BOUND_MS = 20 * 60_000;
 
 /**
  * The status a person sees and acts on: `failed` for a summary left `analysing` past the bound, so the page stops

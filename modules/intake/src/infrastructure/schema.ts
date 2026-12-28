@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql, type SQL } from 'drizzle-orm';
 import {
   boolean,
@@ -80,6 +80,8 @@ export const application = intake
         using: applicationInScope(t.workspaceId, t.jobId),
         withCheck: applicationInScope(t.workspaceId, t.jobId),
       }),
+      // A second, wider rule for job-scoped members (AIV-P1-410): hiring owners too, and only through the app role.
+      jobScopePolicy('application_granted_jobs', t.jobId),
     ],
   )
   .enableRLS();
@@ -102,6 +104,7 @@ export const importBatch = intake
       unique('import_batches_workspace_id_key').on(t.workspaceId, t.id),
       check('import_batches_cvs_check', sql`${t.cvs} >= 1`),
       tenantPolicy('import_batches_tenant_isolation', t.workspaceId),
+      jobScopePolicy('import_batches_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -180,6 +183,7 @@ export const sheetImport = intake
         sql`${t.status} in ('reading', 'mapping', 'fetching', 'ready', 'unreadable', 'added')`,
       ),
       tenantPolicy('sheet_imports_tenant_isolation', t.workspaceId),
+      jobScopePolicy('sheet_imports_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -205,6 +209,7 @@ export const uploadLink = intake
       unique('upload_links_token_hash_unique').on(t.tokenHash),
       check('upload_links_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
       tenantPolicy('upload_links_tenant_isolation', t.workspaceId),
+      jobScopePolicy('upload_links_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -238,6 +243,7 @@ export const jobInvitation = intake
         sql`(${t.answer} is null) = (${t.answeredAt} is null) and (${t.answer} is null or ${t.answer} in ('accepted', 'declined', 'replaced'))`,
       ),
       tenantPolicy('job_invitations_tenant_isolation', t.workspaceId),
+      jobScopePolicy('job_invitations_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -320,6 +326,7 @@ export const channelSwitch = intake
       // Must list exactly CHANNELS (domain/channel.ts).
       check('channel_switches_channel_check', sql`${t.channel} in ('email', 'api', 'outlook')`),
       tenantPolicy('channel_switches_tenant_isolation', t.workspaceId),
+      jobScopePolicy('channel_switches_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -361,6 +368,7 @@ export const channelArrival = intake
         sql`(${t.status} <> 'review' or ${t.reason} is not null) and (${t.reason} is null or ${t.reason} in ('file_type', 'file_too_large', 'file_empty', 'file_rejected', 'daily_limit', 'not_filed'))`,
       ),
       tenantPolicy('channel_arrivals_tenant_isolation', t.workspaceId),
+      jobScopePolicy('channel_arrivals_job_scope', t.jobId),
     ],
   )
   .enableRLS();

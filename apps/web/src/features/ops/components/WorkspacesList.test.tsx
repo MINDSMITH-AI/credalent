@@ -187,3 +187,12 @@ describe('AIV-P5-057: a trial that ended', () => {
     expect(view.container.querySelector('svg')).not.toBeNull();
   });
 });
+
+// AIV-P5-056
+describe('a workspace on a running trial', () => {
+  it('reads "Trial, 14 days left" and "0 of 3"', () => {
+    list(ready([row('Trial Agency (example)', { activeMembers: 0, trial: { daysLeft: 14, seats: 3, used: 0 } })]));
+    expect(screen.getAllByText('Trial, 14 days left').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('0 of 3').length).toBeGreaterThan(0);
+  });
+});

@@ -30,6 +30,7 @@ import { createNotifications } from '@credalent/notifications/composition';
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { seedJobRow } from './jobRow.ts';
 
 // AIV-P1-037 against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005). Synthetic cast only.
 
@@ -179,6 +180,7 @@ beforeAll(async () => {
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX }))
       .id;
   w1 = await create('Demo hiring team');
+  await seedJobRow(admin, w1, JOB);
   w2 = await create('Gulf Talent Partners');
   await as(w1, async (ctx) => {
     await evidence.recordEvidence(ctx, record(SARA, 'used by about 9,000 merchants', 'corroborated', LLM));

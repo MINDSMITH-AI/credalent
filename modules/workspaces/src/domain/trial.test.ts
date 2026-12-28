@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canExtend, extendedTrialEnd, trialEnded } from './trial.ts';
+import { canExtend, extendedTrialEnd, trialEnded, newTrialEnd, trialDaysLeft } from './trial.ts';
 import { listedStatus } from './workspace.ts';
 
 const at = (day: string) => new Date(`${day}T23:00:00.000Z`);
@@ -31,5 +31,16 @@ describe('what the console lists a workspace as', () => {
     expect(listedStatus({ status: 'active', trialEnded: true })).toBe('trial_ended');
     expect(listedStatus({ status: 'active', trialEnded: false })).toBe('active');
     expect(listedStatus({ status: 'suspended', trialEnded: true })).toBe('suspended');
+  });
+});
+
+// AIV-P5-056
+describe('a trial an operator starts', () => {
+  it('ends 14 UTC days after today, whatever the hour, and counts the days left', () => {
+    const end = newTrialEnd(new Date('2026-12-01T23:30:00Z'));
+    expect(end).toBe('2026-12-15');
+    expect(trialDaysLeft(end, new Date('2026-12-01T00:10:00Z'))).toBe(14);
+    expect(trialDaysLeft(end, new Date('2026-12-15T23:00:00Z'))).toBe(0);
+    expect(trialDaysLeft(end, new Date('2026-12-16T00:00:00Z'))).toBe(-1);
   });
 });

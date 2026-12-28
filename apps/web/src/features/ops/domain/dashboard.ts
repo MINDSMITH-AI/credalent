@@ -12,6 +12,8 @@ export type DashboardReads = {
   ai: (AiTokenUse | null)[] | null | undefined;
   /** The live master data version. */
   catalogue: { version: number } | null | undefined;
+  /** Deletion requests not done, and those past their date (AIV-P1-404). */
+  privacy: { open: number; overdue: number } | null | undefined;
 };
 
 export type DashboardView = {
@@ -23,6 +25,7 @@ export type DashboardView = {
   ai: { tokens: number | null; nearBudget: number; atBudget: number } | null | undefined;
   /** The live version. */
   catalogue: { version: number } | null | undefined;
+  privacy: DashboardReads['privacy'];
 };
 
 /** The status tiles in the order an operator acts on them (AIV-P2-051). */
@@ -47,7 +50,7 @@ export const AI_SORTED_HREF = '/ops/workspaces?sort=ai' as const;
 const todayTokens = (u: AiTokenUse) => u.days[0]?.tokens ?? 0;
 const share = (u: AiTokenUse) => todayTokens(u) / u.dailyBudget;
 
-export function dashboardView({ workspaces, ai, catalogue }: DashboardReads, now: Date): DashboardView {
+export function dashboardView({ workspaces, ai, catalogue, privacy }: DashboardReads, now: Date): DashboardView {
   const waiting = workspaces?.filter((w) => w.status === 'pending_approval') ?? [];
   const oldest = waiting.reduce<Date | null>((min, w) => (min && min <= w.createdAt ? min : w.createdAt), null);
   const used = ai?.filter((u) => u !== null) ?? [];
@@ -66,5 +69,6 @@ export function dashboardView({ workspaces, ai, catalogue }: DashboardReads, now
       atBudget: used.filter((u) => share(u) >= 1).length,
     },
     catalogue,
+    privacy,
   };
 }

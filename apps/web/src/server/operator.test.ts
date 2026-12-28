@@ -40,6 +40,8 @@ import {
   listOperatorActions,
   listPlatformAudit,
   listWorkspaceFacts,
+  countOnTrial,
+  createWorkspaceForCustomer,
   platformOperator,
   previewWorkspaceSubscription,
   setWorkspaceAiBudget,
@@ -141,6 +143,13 @@ const bellRead = vi.hoisted(() => ({
   open: vi.fn(async (_userId: string, _readAt: Date | null) => ({ seenAt: null, email: true })),
   setEmail: vi.fn(async (_userId: string, _on: boolean) => {}),
 }));
+vi.mock('./roleRequests', () => ({
+  getRoleRequests: () => ({
+    list: async () => ({ counts: { open: 0, handled: 0, declined: 0 }, rows: [] }),
+    markHandled: async () => {},
+    decline: async () => {},
+  }),
+}));
 vi.mock('@credalent/ops/composition', async (actual) => ({
   readBell: (await actual<typeof import('@credalent/ops/composition')>()).readBell,
   createBellSettings: () => bellRead,
@@ -211,7 +220,8 @@ const getUser = vi.fn(async (id: string) => users[id] ?? null);
 const getUsers = vi.fn(async (..._args: unknown[]) => new Map());
 
 const warn = vi.hoisted(() => vi.fn());
-vi.mock('@credalent/observability', () => ({ log: { warn } }));
+// The real module under the fake log: the db package's consumer, which assessment imports, needs `meter`.
+vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
 const summary = {
@@ -253,6 +263,18 @@ const catalogue = vi.hoisted(() => ({
   getVersion: vi.fn(),
   live: { saveDraftPack, dryRun },
 }));
+// AIV-P1-404, AIV-P1-425: the deletion queue and the parked events, behind their contracts.
+const deletions = vi.hoisted(() => ({
+  listDeletionRequests: vi.fn(async (): Promise<unknown[]> => []),
+  markDeletionRequest: vi.fn(async (_input: unknown) => {}),
+}));
+vi.mock('@credalent/candidates/composition', () => ({ createDeletionQueue: () => deletions }));
+const parked = vi.hoisted(() => ({
+  listParked: vi.fn(async (): Promise<unknown[]> => []),
+  requeueParked: vi.fn(async () => true),
+  WORKSPACE_OUTBOXES: ['candidates'],
+}));
+vi.mock('@credalent/db/retention', () => parked);
 vi.mock('@credalent/workspaces/composition', () => ({
   createWorkspaceDirectory: () => ({
     getSummary: async () => summary,
@@ -404,16 +426,28 @@ vi.mock('./invoices', () => ({
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
+const recorded = vi.hoisted(() => ({ record: vi.fn(async () => {}), recordPlatform: vi.fn(async () => {}) }));
 vi.mock('@credalent/audit/composition', () => ({
   createAudit: () => ({
     listOperatorEntries,
     listPlatformEntries,
     listPlatformNews: (actions: string[], since: Date) => bellRead.entries(actions, since),
+    ...recorded,
   }),
 }));
+// AIV-P5-056: the module creates the workspace and runs what goes with it, inside its transaction.
+type Sent = (step: { tx: string; invitation: object; token: string }) => Promise<void>;
+const createForCustomer = vi.fn(async (_input: unknown, _alongside?: unknown): Promise<object | null> => null);
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
-vi.mock('./workspace', () => ({ getWorkspaces: () => ({ changeStatus, seatsUsed }) }));
+vi.mock('./workspace', () => ({
+  getWorkspaces: () => ({
+    changeStatus,
+    seatsUsed,
+    workspaceNameTaken: async () => false,
+    createForCustomer: (input: unknown, alongside: unknown) => createForCustomer(input, alongside),
+  }),
+}));
 vi.mock('./jobs', () => ({
   getJobs: () => ({ pausePublicListings }),
   getCatalogue: () => ({ getPublishedCatalogue: async () => ({ jobTypes: [] }) }),
@@ -557,6 +591,13 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['listRoleRequests', 'role_requests.answer', () => m.listRoleRequests('open', 1)],
+    ['handleRoleRequest', 'role_requests.answer', () => m.handleRoleRequest(DEMO)],
+    ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
+    ['deletionRequestQueue', 'privacy.handle', () => m.deletionRequestQueue()],
+    ['markDeletionRequest', 'privacy.handle', () => m.markDeletionRequest(any)],
+    ['parkedEvents', 'events.requeue', () => m.parkedEvents()],
+    ['requeueParkedEvent', 'events.requeue', () => m.requeueParkedEvent(any)],
     ['qualityReads', 'quality.view', () => m.qualityReads()],
     ['catalogueDraftEval', 'quality.view', () => m.catalogueDraftEval()],
     ['catalogueEvalRuns', 'quality.view', () => m.catalogueEvalRuns()],
@@ -650,6 +691,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
     ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+    ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
+    ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
+    ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
     // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).
@@ -759,6 +803,8 @@ describe('each operator role reaches only its own part of the console', () => {
     expect(queueTestMessage.mock.calls.map(([, input]) => input.to)).toEqual(['rania.k@example.com']);
   });
 
+  // SAFETY: mutation check: removed `await platformOperator('privacy.handle')` from deletionRequestQueue -> the
+  // refused roles' cases failed (AIV-P1-404). Removing it from /ops/privacy's page fails the architecture test instead.
   // SAFETY: mutation check: removed `if (!operatorMay(operator.role, action)) forbidden()` from platformOperator -> every refused case failed
   it.each(OPERATOR_ROLES)(
     '%s is served what the map allows and gets 403 for the rest, before anything is read',
@@ -791,6 +837,42 @@ describe('each operator role reaches only its own part of the console', () => {
     roles.set('rania.k@example.com', 'sales');
     expect(await getWorkspaceSubscription(DEMO)).toBeNull();
     expect(planContract.list).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P1-425: "Send again" on a parked event.
+const press = () => operatorModule.requeueParkedEvent({ workspaceId: DEMO, schema: 'candidates', id: 'e1' });
+describe('requeueParkedEvent', () => {
+  const event = { schema: 'candidates', id: 'e1', reason: 'no queue for event type' };
+  beforeEach(() => {
+    session.mockResolvedValue(PIA);
+    parked.listParked.mockResolvedValue([event]);
+    recorded.record.mockClear();
+    recorded.recordPlatform.mockClear();
+  });
+
+  it('records who sent it again, with the parked reason, in both logs, the workspace entry last', async () => {
+    parked.requeueParked.mockResolvedValue(true);
+    await press();
+    const entry = { action: 'outbox.event_requeued', subject: { type: 'outbox_event', id: 'e1' }, note: event.reason };
+    expect(recorded.recordPlatform).toHaveBeenCalledExactlyOnceWith(
+      { actorId: PIA, ...entry, after: { workspaceId: DEMO } },
+      `tx of ${DEMO}`,
+    );
+    expect(recorded.record).toHaveBeenCalledExactlyOnceWith(
+      { tx: `tx of ${DEMO}`, workspaceId: DEMO, actor: { type: 'operator', id: PIA } },
+      entry,
+    );
+    expect(recorded.recordPlatform.mock.invocationCallOrder[0]).toBeLessThan(
+      recorded.record.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('records nothing when it is no longer parked', async () => {
+    parked.requeueParked.mockResolvedValue(false);
+    await press();
+    expect(recorded.record).not.toHaveBeenCalled();
+    expect(recorded.recordPlatform).not.toHaveBeenCalled();
   });
 });
 
@@ -873,20 +955,35 @@ describe('dashboardReads (AIV-P2-051)', () => {
   afterEach(() => vi.useRealTimers());
 
   it("reads each workspace's status and today's UTC tokens, and the catalogue version", async () => {
-    expect(await dashboardReads()).toEqual({ workspaces: statuses, ai: [use], catalogue: live });
+    expect(await dashboardReads()).toEqual({
+      workspaces: statuses,
+      ai: [use],
+      catalogue: live,
+      privacy: { open: 0, overdue: 0 },
+    });
     expect(ai.usage).toHaveBeenCalledExactlyOnceWith(DEMO, '2026-11-25', 1);
   });
 
   // SAFETY: mutation check: dropped the `.catch(failed('ai'))` on the AI read -> this test failed (rejected)
   it('Scenario: A read fails: the AI read failing leaves the other tiles, and the log holds no error text', async () => {
     ai.usage.mockRejectedValue(new Error('relation workspaces.ai_token_usage: Demo Hiring Co'));
-    expect(await dashboardReads()).toEqual({ workspaces: statuses, ai: null, catalogue: live });
+    expect(await dashboardReads()).toEqual({
+      workspaces: statuses,
+      ai: null,
+      catalogue: live,
+      privacy: { open: 0, overdue: 0 },
+    });
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Demo Hiring Co');
   });
 
   it('the catalogue read failing leaves the workspace and AI tiles', async () => {
     catalogue.getEditor.mockRejectedValue(new Error('down'));
-    expect(await dashboardReads()).toEqual({ workspaces: statuses, ai: [use], catalogue: null });
+    expect(await dashboardReads()).toEqual({
+      workspaces: statuses,
+      ai: [use],
+      catalogue: null,
+      privacy: { open: 0, overdue: 0 },
+    });
   });
 
   it('the live version, whatever the draft state', async () => {
@@ -2348,5 +2445,78 @@ describe('The operator bell', () => {
     pilot.on = true;
     session.mockResolvedValue(PIA);
     expect((await openOperatorBell()).news.map((n) => n.what)).toEqual(['published']);
+  });
+});
+
+const shownTrials = async () =>
+  (await listWorkspaceFacts({ offset: 0, limit: 10 } as never)).rows.map((row) => row.trial);
+
+const trialOf = (id: string, status: string, trialEndsOn: string) => ({
+  ...summary,
+  id,
+  status,
+  trialEndsOn,
+  trialSeats: 3,
+  placeMembers: 2,
+});
+describe('Feature: Create a workspace from the console and start its trial (AIV-P5-056)', () => {
+  const request = {
+    requestKey: '0190d4a2-0000-7000-8000-00000000c001',
+    name: 'Trial Agency (example)',
+    type: 'agency' as const,
+    adminEmail: 'omar.agency@example.com',
+  };
+
+  // SAFETY: mutation check: sent the invitation to the operator's own address -> this test failed
+  // SAFETY: mutation check: built the link from the request key, not the token -> this test failed
+  it('emails the first admin the link to the invitation just made, in the new workspace', async () => {
+    session.mockResolvedValue(PIA);
+    const invitation = {
+      id: 'invitation-1',
+      email: request.adminEmail,
+      role: 'admin',
+      expiresAt: new Date('2026-12-08T09:00:00Z'),
+    };
+    createForCustomer.mockImplementationOnce(async (_input, alongside) => {
+      await (alongside as Sent)({ tx: 'tx', invitation, token: 'the-token' });
+      return { token: 'the-token' };
+    });
+    // Sent by email: the console is given no link.
+    await expect(createWorkspaceForCustomer(request)).resolves.toEqual({ link: null, emailed: true });
+    expect(createForCustomer).toHaveBeenCalledWith({ operatorId: PIA, ...request }, expect.any(Function));
+    expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+      { tx: 'tx', workspaceId: request.requestKey },
+      {
+        template: 'member-invitation',
+        to: request.adminEmail,
+        causedBy: 'invitation-1',
+        sender: expect.objectContaining({ workspace: request.name }),
+        data: {
+          role: 'admin',
+          scope: null,
+          expiresAt: invitation.expiresAt,
+          link: 'https://app.credalent.example/invite?token=the-token',
+        },
+      },
+    );
+  });
+
+  const running = trialOf(DEMO, 'active', '2099-01-01');
+  const ended = trialOf('ended', 'active', '2000-01-01');
+  const suspended = trialOf('suspended', 'suspended', '2099-01-01');
+
+  // SAFETY: mutation check: counted and showed trials in the pilot too -> this test failed
+  it('counts and shows only a running trial of an active workspace, and nothing in the pilot', async () => {
+    session.mockResolvedValue(PIA);
+    ai.usage.mockResolvedValue({ days: [] });
+    const all = [running, ended, suspended];
+    bellRead.workspaces.mockResolvedValue(all);
+    listSummaries.mockResolvedValue({ total: 3, summaries: all });
+    await expect(countOnTrial()).resolves.toBe(1);
+    expect(await shownTrials()).toEqual([{ daysLeft: expect.any(Number), seats: 3, used: 2 }, null, null]);
+
+    pilot.on = true;
+    await expect(countOnTrial()).resolves.toBeNull();
+    expect(await shownTrials()).toEqual([null, null, null]);
   });
 });

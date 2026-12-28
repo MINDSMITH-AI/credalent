@@ -62,7 +62,17 @@ const outboxColumns = {
   attempts: integer().notNull().default(0),
   nextAttemptAt: timestamp('next_attempt_at', tz).notNull(),
   sentAt: timestamp('sent_at', tz),
+  /** Why the relay stopped trying (AIV-P1-425): the row waits for an operator to requeue it. */
+  parkedReason: text('parked_reason'),
 };
+
+/**
+ * How long a sent row is kept. Its dedupe key goes with it, so the keys a sweep consults again for ever stay: the
+ * mapping re-map's and the repository re-read's (modules/evidence).
+ */
+export const OUTBOX_KEEP_DAYS = 14;
+/** Longer than a queue's 14-day time to live, so a message still alive always finds its inbox row. */
+export const INBOX_KEEP_DAYS = 30;
 
 /** What every outbox has besides its isolation policy: dedupe, the unsent index and the relay's two policies. */
 const outboxExtras = (t: {
@@ -70,6 +80,7 @@ const outboxExtras = (t: {
   dedupeKey: AnyPgColumn;
   nextAttemptAt: AnyPgColumn;
   sentAt: AnyPgColumn;
+  parkedReason: AnyPgColumn;
 }) => [
   // A retried request enqueues the same event once.
   unique('outbox_workspace_dedupe_key').on(t.workspaceId, t.dedupeKey),
@@ -81,27 +92,55 @@ const outboxExtras = (t: {
 ];
 
 /**
+ * What the app role may do to a workspace outbox beyond writing it (AIV-P1-425), whatever its grants: requeue a row the
+ * relay parked, and delete a row sent over `OUTBOX_KEEP_DAYS` ago. An unsent or parked row can never be deleted.
+ */
+const appRetention = (t: { sentAt: AnyPgColumn; parkedReason: AnyPgColumn; dedupeKey: AnyPgColumn }) => [
+  pgPolicy('outbox_app_requeue', {
+    as: 'restrictive',
+    for: 'update',
+    to: 'aivera_app',
+    using: sql`${t.parkedReason} is not null`,
+    withCheck: sql`true`,
+  }),
+  pgPolicy('outbox_app_retention', {
+    as: 'restrictive',
+    for: 'delete',
+    to: 'aivera_app',
+    using: sql`${t.sentAt} < now() - interval '14 days' and ${t.dedupeKey} not like 'mapping:method:%' and ${t.dedupeKey} not like 'repository-reread:%'`,
+  }),
+];
+
+/**
  * The module's `<schema>.outbox` table. Export it from the module's `schema.ts` so Drizzle Kit generates it, then add
  * a custom migration (`drizzle-kit generate --custom`) with exactly this, for `<m>` the module's schema:
  *
  *   ALTER TABLE "<m>"."outbox" FORCE ROW LEVEL SECURITY;
- *   REVOKE UPDATE, DELETE, TRUNCATE ON "<m>"."outbox" FROM aivera_app;
+ *   REVOKE UPDATE, TRUNCATE ON "<m>"."outbox" FROM aivera_app;
+ *   GRANT UPDATE (attempts, next_attempt_at, parked_reason) ON "<m>"."outbox" TO aivera_app;
  *   GRANT USAGE ON SCHEMA "<m>" TO aivera_relay;
- *   GRANT SELECT, UPDATE (attempts, next_attempt_at, sent_at) ON "<m>"."outbox" TO aivera_relay;
+ *   GRANT SELECT, UPDATE (attempts, next_attempt_at, sent_at, parked_reason) ON "<m>"."outbox" TO aivera_relay;
  *
  * The app writes rows of its own workspace only (tenant policy). The relay reads every workspace's rows through its
  * own policies, and may change only the delivery columns; it has no grant on any other table (ADR-005 point 4).
  */
 export function outboxTable(schema: PgSchema) {
   return schema
-    .table('outbox', outboxColumns, (t) => [...outboxExtras(t), tenantPolicy('outbox_tenant_isolation', t.workspaceId)])
+    .table('outbox', outboxColumns, (t) => [
+      ...outboxExtras(t),
+      ...appRetention(t),
+      tenantPolicy('outbox_tenant_isolation', t.workspaceId),
+    ])
     .enableRLS();
 }
 
 /**
  * The outbox of a module whose events are written in a candidate-account transaction (ADR-009), where
  * `app.workspace_id` is not set: the row carries `candidate_account_id`, defaulted from `app.candidate_account_id`, and
- * the account policy isolates it instead. `workspace_id` stays the envelope's workspace. Migration grants: as above, except the relay's SELECT leaves out `candidate_account_id`.
+ * the account policy isolates it instead. `workspace_id` stays the envelope's workspace. Migration grants: as above, except
+ * the relay's SELECT leaves out `candidate_account_id` and the app gets no UPDATE.
+ * shortcut: rows are never pruned or listed for requeue, as no workspace job can see them; their volume is one per
+ * consent or payment. Add a per-account pass when it is not.
  */
 export function accountOutboxTable(schema: PgSchema) {
   return schema
@@ -124,7 +163,7 @@ export type OutboxTable = ReturnType<typeof outboxTable>;
  * The consuming module's `<schema>.inbox` (AIV-P0-015): one row per handled message and consumer, written in the
  * handler's transaction, so a redelivered message is skipped. Export it from the module's `schema.ts`, generate the
  * migration, and add a custom migration with `ALTER TABLE "<m>"."inbox" FORCE ROW LEVEL SECURITY;`.
- * shortcut: rows are kept forever; prune those older than the queue's 14-day TTL once the table grows (AIV-P5-E03, #34)
+ * The worker deletes rows older than `INBOX_KEEP_DAYS` (retention.ts).
  */
 export function inboxTable(schema: PgSchema) {
   return schema

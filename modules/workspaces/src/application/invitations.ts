@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { trialEnded } from '../domain/trial.ts';
 import {
   assertAccessFitsRole,
   INVITATION_WORDS_MAX,
@@ -511,6 +512,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return { invitation, token };
     },
 
+    /** The places of the running trial an operator started (AIV-P5-056); null otherwise. Authorises nothing. */
+    async trialSeatLimit(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number | null> {
+      const found = await storeFor(ctx.tx).findWorkspace(ctx.workspaceId);
+      if (!found?.trialSeats || !found.trialEndsOn || trialEnded(found.trialEndsOn, now())) return null;
+      return found.trialSeats;
+    },
+
     /**
      * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the owner, admins and recruiters on the team,
      * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
@@ -679,6 +687,42 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         action: 'member.removed',
         subject: { type: 'member', id: userId },
         before: { role: members.find((m) => m.userId === userId)?.role ?? null },
+      });
+    },
+
+    /**
+     * Admins (AIV-P2-212). The person is refused here from their next request and keeps their role, grants, groups,
+     * place and connections for `resumeMember`. Whoever pauses is another active admin or the owner, asked under the
+     * members lock, so a workspace without an owner always keeps an active admin.
+     */
+    async pauseMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'active'))
+        throw new WorkspaceError('access_changed');
+      await assertUndoKept(store, ctx.workspaceId, members, userId, now());
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
+      await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.paused',
+        subject: { type: 'member', id: userId },
+      });
+    },
+
+    /** Admins (AIV-P2-212). A paused person works here again, as their stored role, grants and groups say. */
+    async resumeMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'paused'))
+        throw new WorkspaceError('access_changed');
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'active');
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.resumed',
+        subject: { type: 'member', id: userId },
       });
     },
   };

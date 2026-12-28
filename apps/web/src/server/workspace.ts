@@ -117,11 +117,14 @@ const activeWorkspaceOf = cache((userId: string) => getWorkspaces().activeWorksp
 
 /**
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
- * null; not an active member there (removed, forged) renders the 403 page.
+ * null; not an active member there (removed, paused, forged) renders the 403 page.
  */
 export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
+  // shortcut: the workspace is the person's active one now, not the one an old tab was opened in, so after a removal, a
+  // pause or a switch elsewhere that tab's action runs in their other workspace. A record it names is not found there;
+  // send the page's workspace with the action and refuse a mismatch before one that only creates something is misplaced.
   const workspaceId = await activeWorkspaceOf(userId);
   if (!workspaceId) return null;
   // Opaque ids only on telemetry (AGENTS.md 1.2): the workspace, never the user's email.

@@ -26,6 +26,12 @@ vi.mock('@/server/operator', () => ({
   invoiceEmailsOn: () => true,
 }));
 
+const warn = vi.hoisted(() => vi.fn());
+vi.mock('@credalent/observability', async (original) => ({
+  ...(await original<typeof import('@credalent/observability')>()),
+  log: { warn },
+}));
+
 const params = Promise.resolve({ workspaceId: WORKSPACE, id: INVOICE });
 const wrong = Promise.resolve({ workspaceId: 'x', id: 'y' });
 const searchParams = Promise.resolve({});
@@ -68,8 +74,14 @@ describe('the invoice pages (server)', () => {
     expect(read).toHaveBeenCalledExactlyOnceWith('pdf', { workspaceId: WORKSPACE, id: INVOICE });
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="CR-INV-2026-0142.pdf"');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(warn).not.toHaveBeenCalled();
     read.mockReturnValue(null);
     expect((await pdf()).status).toBe(404);
     expect((await pdf(wrong)).status).toBe(404);
+    // The log has the id asked for, and nothing of what was no id.
+    expect(warn.mock.calls.map(([fields]) => fields)).toEqual([
+      { area: 'ops', 'invoice.id': INVOICE },
+      { area: 'ops', 'invoice.id': undefined },
+    ]);
   });
 });

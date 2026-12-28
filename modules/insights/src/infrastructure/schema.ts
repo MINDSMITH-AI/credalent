@@ -1,5 +1,5 @@
 import { inboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import { boolean, check, doublePrecision, pgSchema, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { METRIC_KEYS } from '../domain/metrics.ts';
@@ -26,6 +26,7 @@ export const interview = insights
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.interviewId] }),
       tenantPolicy('interview_tenant_isolation', t.workspaceId),
+      jobScopePolicy('interview_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -43,6 +44,7 @@ export const hire = insights
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.applicationId] }),
       tenantPolicy('hire_tenant_isolation', t.workspaceId),
+      jobScopePolicy('hire_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -64,6 +66,7 @@ export const shortlistDecision = insights
     (t) => [
       primaryKey({ columns: [t.workspaceId, t.packId, t.candidateId] }),
       tenantPolicy('shortlist_decision_tenant_isolation', t.workspaceId),
+      jobScopePolicy('shortlist_decision_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -83,7 +86,11 @@ export const pack = insights
       jobId: uuid('job_id').notNull(),
       readyAt: timestamp('ready_at', { withTimezone: true }).notNull(),
     },
-    (t) => [primaryKey({ columns: [t.workspaceId, t.packId] }), tenantPolicy('pack_tenant_isolation', t.workspaceId)],
+    (t) => [
+      primaryKey({ columns: [t.workspaceId, t.packId] }),
+      tenantPolicy('pack_tenant_isolation', t.workspaceId),
+      jobScopePolicy('pack_job_scope', t.jobId),
+    ],
   )
   .enableRLS();
 

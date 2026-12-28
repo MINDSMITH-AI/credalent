@@ -136,6 +136,7 @@ const facts = (name: string, type: 'in_house' | 'agency', synthetic: boolean, ac
   activeMembers,
   trialEndsOn: null,
   trialExtendedDays: 0,
+  trialSeats: null,
   trialEnded: false,
 });
 
@@ -158,6 +159,7 @@ describe('Scenario: Listing workspaces (the read contracts)', () => {
         activeMembers: 0,
         trialEndsOn: null,
         trialExtendedDays: 0,
+        trialSeats: null,
         trialEnded: false,
       },
     ]);
