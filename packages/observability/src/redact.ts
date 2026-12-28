@@ -281,6 +281,7 @@ export const LISTED = {
     'operator-invitation',
     'operator-role-changed',
     'invoice',
+    'sign-in-help',
     'owner-change',
     'owner-change-stopped',
     'places-given',

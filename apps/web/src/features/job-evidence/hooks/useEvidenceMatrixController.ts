@@ -11,7 +11,7 @@ import {
   type EvidenceFilter,
   type EvidenceMatrixView,
   type EvidenceSort,
-  type JobEvidenceData,
+  type MatrixData,
   type RowEvidence,
 } from '../domain/jobEvidence.ts';
 import { loadRowEvidence } from '../services/loadRowEvidence.ts';
@@ -23,7 +23,7 @@ import { loadRowEvidence } from '../services/loadRowEvidence.ts';
  * reads its evidence once, on demand.
  */
 export function useEvidenceMatrixController(
-  data: Extract<JobEvidenceData, { status: 'ready' }>,
+  data: MatrixData,
   load: typeof loadRowEvidence = loadRowEvidence,
 ): EvidenceMatrixView {
   const [filter, setFilter] = useState<EvidenceFilter>('all');

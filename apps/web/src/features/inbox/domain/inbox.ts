@@ -33,9 +33,12 @@ export type RowFirstPass =
  * must-haves it mentions. A mention is their claim: never a score, never "backed", and it hides nobody.
  */
 export type RowCv =
-  | { status: 'reading' }
+  /** `title`: what its file's name says of the job, for an applicant with no name yet (AIV-P1-705). */
+  | { status: 'reading'; title?: string }
+  /** Waited too long for a read with no result (AIV-P1-705). */
+  | { status: 'not_read'; retrySourceId?: string; title?: string }
   /** `retrySourceId`: the CV whose read failed, for "Try again" (AIV-P1-134); absent when a retry would be refused. */
-  | { status: 'needs_look'; retrySourceId?: string }
+  | { status: 'needs_look'; retrySourceId?: string; title?: string }
   | { status: 'mentions'; mustHaves: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[] };
 
 export type InboxRow = {

@@ -334,6 +334,8 @@ export const ACTIONS = [
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
+  // AIV-P2-204: an operator emailed a member the way to sign in; the member's user id only, never the address.
+  'member.sign_in_help_sent',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -495,6 +497,11 @@ export const PLATFORM_ACTIONS = [
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
+  // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
+  // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
+  'ops.workspace_people_viewed',
+  'member.sign_in_help_sent',
+  'invitation.link_reissued',
   // AIV-P2-205: an operator's change of a company's owner, agreed by a second one: waiting for the owner's 3 days,
   // stopped by the owner, cancelled or applied by the worker. The workspace is the subject; user ids only.
   'owner.change_waiting',

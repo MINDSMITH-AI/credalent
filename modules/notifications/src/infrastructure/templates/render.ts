@@ -37,6 +37,7 @@ import { renderNeedsYou } from './needsYou.ts';
 import { renderOperatorBell } from './operatorBell.ts';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 import { operatorInvitation, operatorRoleChanged } from './OperatorTeam.tsx';
+import { signInHelp } from './SignInHelp.tsx';
 import { ownerChange, ownerChangeStopped, placesGiven } from './CompanyChanges.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
@@ -120,6 +121,7 @@ const TEMPLATES: {
   'operator-invitation': operatorInvitation,
   'operator-role-changed': operatorRoleChanged,
   invoice,
+  'sign-in-help': signInHelp,
   'owner-change': ownerChange,
   'owner-change-stopped': ownerChangeStopped,
   'places-given': placesGiven,
@@ -162,6 +164,7 @@ const REASONS = {
   'operator-invitation': 'emails.layout.reasonOperatorInvited',
   'operator-role-changed': 'emails.layout.reasonOperator',
   invoice: 'emails.layout.reasonInvoice',
+  'sign-in-help': 'emails.layout.reasonSignInHelp',
   'owner-change': 'emails.layout.reasonMember',
   'owner-change-stopped': 'emails.layout.reasonOperator',
   'places-given': 'emails.layout.reasonMember',

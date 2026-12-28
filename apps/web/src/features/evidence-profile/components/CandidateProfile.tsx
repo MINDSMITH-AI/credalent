@@ -69,6 +69,7 @@ import type { CvRetryView, CvView } from '../domain/cvStatus.ts';
 import type { ContradictionView } from '../domain/contradictions.ts';
 import type { DuplicateView } from '../domain/duplicates.ts';
 import type { NameView } from '../domain/name.ts';
+import type { RereadView } from '../domain/reread.ts';
 import { evidenceAnchor, SECTIONS, type Fit, type ProfileData } from '../domain/profile.ts';
 import { findingsOf, type HistoryView, type RolesView } from '../domain/history.ts';
 import { CvCard } from './CvCard.tsx';
@@ -166,6 +167,7 @@ export function CandidateProfile({
   linkCandidates = false,
   fromInbox = false,
   retry,
+  reread,
   actions,
   rename,
   resolve,
@@ -195,6 +197,8 @@ export function CandidateProfile({
   fromInbox?: boolean;
   /** "Try again" on a CV that could not be read or assessed; offered only where the server put a retry on the CV. */
   retry?: CvRetryView | undefined;
+  /** "Re-read CV and links" on the CV card (AIV-P1-703); offered only where the server put it on a CV. */
+  reread?: RereadView | undefined;
   /** The primary action, the interview and Previous / Next (AIV-P1-165 §11, §12). */
   actions?: ProfileActions | undefined;
   /** "Correct name", for the members the server allows it (admins and recruiters, AIV-P1-165 §8). */
@@ -449,7 +453,9 @@ export function CandidateProfile({
                 onRequest={actions?.requestEvidence}
               />
             )}
-            {view.cvDownloads && <CvCard cvs={view.cvDownloads} />}
+            {view.cvDownloads && (
+              <CvCard cvs={view.cvDownloads} name={view.name ?? t('ranking.unnamed')} reread={reread} />
+            )}
             {view.filesRead && <FilesRead repositories={view.filesRead} />}
             {(view.referenceHref || view.references) && <ReferencePanel view={view} />}
             {answers}

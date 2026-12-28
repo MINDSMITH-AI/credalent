@@ -76,6 +76,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'operator-waiting',
   'operator-summary',
   'invoice',
+  'sign-in-help',
   'owner-change',
   'owner-change-stopped',
   'places-given',
@@ -607,6 +608,14 @@ export const operatorBellData = z.strictObject({
   link: z.url({ protocol: /^https?$/ }),
 });
 export type OperatorBellData = z.infer<typeof operatorBellData>;
+/**
+ * "How to sign in" to a workspace member an operator helps (AIV-P2-204): the address of the sign-in page and nothing
+ * else. SAFETY: a query or a fragment is refused, so the email can carry no token and no link that signs anyone in.
+ */
+export const signInHelpData = z.strictObject({
+  link: z.url({ protocol: /^https?$/ }).refine((link) => /^https?:\/\/[^/?#@]+\/sign-in$/.test(link)),
+});
+export type SignInHelpData = z.infer<typeof signInHelpData>;
 
 /** Each template's data schema. A later ticket adds its template here and in infrastructure/templates. */
 export const TEMPLATES = {
@@ -647,6 +656,7 @@ export const TEMPLATES = {
   'operator-waiting': operatorBellData,
   'operator-summary': operatorBellData,
   invoice: invoiceData,
+  'sign-in-help': signInHelpData,
   'owner-change': ownerChangeData,
   'owner-change-stopped': ownerChangeStoppedData,
   'places-given': placesGivenData,

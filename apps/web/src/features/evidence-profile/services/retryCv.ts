@@ -28,9 +28,8 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      // Reading a CV again is the light read every arrival gets; the other two start the full work (AIV-P2-160).
+      // Reading a CV again is the light read every arrival gets; the others start the full work (AIV-P2-160).
       if (target.kind === 'cv') return getEvidence().retryCvParse(ctx, target.sourceId, target.jobId);
-      if (target.kind === 'reread') return getEvidence().rereadCv(ctx, target.candidateId, target.jobId);
       // AIV-P5-043: `candidate.create` first (the release and the mapping authorise again), then the quota, which only
       // an application's first check uses; nothing assessed changes either way.
       // A recruiter in a group names the job, which they must work on (ADR-029 point 11).
@@ -47,7 +46,7 @@ export async function retryCv(input: unknown): Promise<RetryResult> {
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ForbiddenError) forbidden();
-    if (error instanceof EvidenceError && error.code === 'cv_not_found' && target.kind !== 'reread') notFound();
+    if (error instanceof EvidenceError && error.code === 'cv_not_found') notFound();
     if (error instanceof EvidenceError) return { ok: false, error: 'refused' };
     log.error({ area: 'candidates', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'cv retry failed');
     return { ok: false, error: 'failed' };
