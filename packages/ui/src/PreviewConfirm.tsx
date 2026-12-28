@@ -1,20 +1,11 @@
 'use client';
 
-import {
-  Children,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type MouseEvent,
-  type PointerEvent,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { Children, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from './Button.tsx';
 import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
+import { onePress } from './onePress.ts';
 
 // AGENTS.md 1.5: every proposed change is shown first and applied only by Confirm. The card never performs the
 // action; it emits onConfirm, onEdit and onCancel. All labels come from i18n through props.
@@ -89,34 +80,6 @@ function usePreviewConfirm(onConfirm: () => unknown, active = true) {
   return { pending, failed, confirm, rearm };
 }
 
-/** How soon a second tap still belongs to the first: the usual double-click time. */
-const DOUBLE_TAP_MS = 500;
-
-/**
- * One gesture, one step (AIV-P1-767). A card may preview on the first press and apply on the second, on one button, and
- * a preview can answer before the gesture ends: its second click, or a held key's repeat, is never the confirmation.
- * The browser counts the clicks of a mouse (and Chromium of a finger) and marks a key's repeats. WebKit counts each tap
- * as the first, so a tap, and only a tap, is also measured against the one before.
- */
-function useOnePress(press: () => void) {
-  const touch = useRef(false);
-  const lastTap = useRef(-Infinity);
-  return {
-    onPointerDown: (e: PointerEvent) => {
-      touch.current = e.pointerType === 'touch';
-    },
-    onKeyDown: (e: KeyboardEvent) => {
-      touch.current = false;
-      if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
-    },
-    onClick: (e: MouseEvent) => {
-      const tappedAgain = touch.current && e.timeStamp - lastTap.current < DOUBLE_TAP_MS;
-      if (touch.current) lastTap.current = e.timeStamp;
-      if (e.detail <= 1 && !tappedAgain) press();
-    },
-  };
-}
-
 type BodyProps = Omit<PreviewConfirmProps, 'title' | 'onConfirm'> & {
   pending: boolean;
   failed: boolean;
@@ -127,7 +90,6 @@ type BodyProps = Omit<PreviewConfirmProps, 'title' | 'onConfirm'> & {
 };
 
 function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
-  const onePress = useOnePress(p.confirm);
   // Not `disabled` while pending: disabling the focused button drops focus to <body>, outside the dialog.
   // The guard in usePreviewConfirm makes extra presses no-ops; the label and aria-busy show the state.
   const confirm = (
@@ -135,7 +97,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       variant="primary"
       aria-busy={p.pending || undefined}
       disabled={!p.pending && p.confirmDisabled}
-      {...onePress}
+      {...onePress(p.confirm)}
     >
       {p.pending ? p.pendingLabel : p.confirmLabel}
     </Button>

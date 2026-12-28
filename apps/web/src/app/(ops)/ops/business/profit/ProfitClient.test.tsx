@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { tap } from '@credalent/ui/testing';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -82,6 +83,35 @@ describe('Profit', () => {
       reason: 'December closing figures',
     });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  // AIV-P1-767: "Save" takes the place of "Review changes", and the review needs no server.
+  // SAFETY: mutation check: `onePress` taken off "Save" -> both cases failed
+  it.each([
+    [
+      'double click',
+      (review: HTMLElement, confirm: () => HTMLElement) => {
+        fireEvent.click(review, { detail: 1 });
+        fireEvent.click(confirm(), { detail: 2 });
+      },
+    ],
+    [
+      'double tap',
+      async (review: HTMLElement, confirm: () => HTMLElement) => {
+        await tap(review);
+        await tap(confirm());
+      },
+    ],
+  ])('a %s on "Review changes" saves nothing', async (_, gesture) => {
+    const user = userEvent.setup();
+    draw();
+    await user.click(screen.getByRole('button', { name: 'Enter a month’s figures' }));
+    await user.type(screen.getByLabelText('Bank balance'), '5');
+    await user.type(screen.getByLabelText('Reason for this change'), 'December closing figures');
+    await gesture(screen.getByRole('button', { name: 'Review changes' }), () =>
+      screen.getByRole('button', { name: 'Save' }),
+    );
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('marks a wrong amount beside its field, focuses it and does not preview', async () => {

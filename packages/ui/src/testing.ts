@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, screen, within } from '@testing-library/react';
 // Both `userEvent.setup()` and the direct `userEvent` API fit.
 type Pointer = { click: (element: Element) => Promise<unknown> };
 type Typist = Pointer & { keyboard: (keys: string) => Promise<unknown> };
@@ -28,4 +28,15 @@ export async function listedOptions(user: Typist, select: HTMLElement): Promise<
     .map((option) => option.textContent ?? '');
   await user.keyboard('{Escape}');
   return texts;
+}
+
+/** A tap as WebKit reports it: a touch press, then a click that counts itself as the first. */
+export async function tap(target: Element, pointerType = 'touch'): Promise<void> {
+  // jsdom has no PointerEvent, so it would drop `pointerType` from an init.
+  const down = createEvent.pointerDown(target);
+  Object.defineProperty(down, 'pointerType', { value: pointerType });
+  fireEvent(target, down);
+  fireEvent.click(target, { detail: 1 });
+  // What the click started has answered before the next tap.
+  await act(async () => {});
 }
