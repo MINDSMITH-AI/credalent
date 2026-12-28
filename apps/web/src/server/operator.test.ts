@@ -7,7 +7,14 @@ import type {
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { CatalogueError } from '@credalent/jobs';
-import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
+import {
+  ApprovalError,
+  OPERATOR_ROLES,
+  operatorMay,
+  type OperatorAction,
+  type OperatorRole,
+  ModelChangeError,
+} from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -15,6 +22,7 @@ import {
   agreeRequest,
   previewRequest,
   refuseRequest,
+  withdrawRequest,
   saveCataloguePack,
   teamList,
   waitingRequests,
@@ -61,6 +69,7 @@ import {
   supportSavedAnswers,
   supportWorkspaces,
 } from './operator';
+import { BroadcastError } from '@credalent/notifications';
 import * as operatorModule from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -217,8 +226,21 @@ vi.mock('@credalent/interviews/composition', async (actual) => ({
   supportRoundsAsSystem: reads.supportRoundsAsSystem,
   supportTeamsAsSystem: reads.supportTeamsAsSystem,
 }));
+// AIV-P2-226: the hand-written messages, behind their console: the count, and the two writes.
+const news = vi.hoisted(() => ({
+  expected: vi.fn(async (_message: unknown, _id?: string | null) => 0),
+  get: vi.fn(async (_id: string): Promise<unknown> => null),
+  create: vi.fn(async (_by: string, _message: unknown, agreed?: (tx: unknown) => Promise<void>) => {
+    await agreed?.('tx');
+    return 'b1';
+  }),
+  change: vi.fn(async (_by: string, _id: string, _message: unknown, agreed?: (tx: unknown) => Promise<void>) => {
+    await agreed?.('tx');
+  }),
+}));
 vi.mock('@credalent/notifications/composition', async (actual) => ({
   ...(await actual<object>()),
+  createMessageConsole: () => ({ messages: news }),
   supportDeliveriesAsSystem: reads.supportDeliveriesAsSystem,
   queueOperatorEmail,
   queueSignInHelp,
@@ -250,6 +272,14 @@ const warn = vi.hoisted(() => vi.fn());
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
+const modelChanges = vi.hoisted(() => ({
+  list: vi.fn(async () => []),
+  preview: vi.fn(async (input: unknown) => input),
+  add: vi.fn(async (_input: unknown, _by: string) => {}),
+  correct: vi.fn(async (_id: string, _input: unknown, _by: string) => {}),
+}));
+vi.mock('./modelChanges', () => ({ getModelChanges: () => modelChanges }));
+const MODEL_CHANGE = { version: '2026.12', releasedOn: '2026-12-09', sentence: 'x', templateVersions: [] };
 const summary = {
   id: DEMO,
   name: 'Demo Hiring Co',
@@ -350,6 +380,7 @@ const approvals = vi.hoisted(() => ({
   waiting: vi.fn(async (): Promise<unknown[]> => []),
   agree: vi.fn(async (_tx: unknown, _input: unknown) => {}),
   refuse: vi.fn(async (_input: unknown) => {}),
+  withdraw: vi.fn(async (_input: unknown) => {}),
 }));
 vi.mock('./operatorTeam', async () => {
   const { parseOperatorEmails } = await vi.importActual<typeof import('./env')>('./env');
@@ -625,6 +656,10 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['listModelChanges', 'quality.view', () => m.listModelChanges()],
+    ['previewModelChange', 'quality.run', () => m.previewModelChange(MODEL_CHANGE)],
+    ['addModelChange', 'quality.run', () => m.addModelChange(MODEL_CHANGE)],
+    ['correctModelChange', 'quality.run', () => m.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })],
     ['listRoleRequests', 'role_requests.answer', () => m.listRoleRequests('open', 1)],
     ['handleRoleRequest', 'role_requests.answer', () => m.handleRoleRequest(DEMO)],
     ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
@@ -751,6 +786,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['agreeRequest', 'console.open', () => m.agreeRequest('r')],
     ['previewRequest', 'console.open', () => m.previewRequest('r')],
     ['refuseRequest', 'console.open', () => m.refuseRequest('r')],
+    ['withdrawRequest', 'console.open', () => m.withdrawRequest('r')],
   ];
 
   beforeEach(() => {
@@ -1136,6 +1172,7 @@ describe('agreeRequest', () => {
       requestId: suspension.id,
       action: 'workspaces.suspend',
       input: suspension.input,
+      alsoNeeds: [],
     });
     expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, true);
     expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(
@@ -1164,6 +1201,14 @@ describe('agreeRequest', () => {
     await expect(agreeRequest(suspension.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     expect(changeStatus).not.toHaveBeenCalled();
     expect(approvals.agree).not.toHaveBeenCalled();
+  });
+
+  // AIV-P2-227: who may is the contract's to say (the asker alone, on real PostgreSQL in ops-second-person.test.ts).
+  it('"Take back" sends the signed-in person and the request to the contract, and applies nothing', async () => {
+    session.mockResolvedValue(PIA);
+    await withdrawRequest(suspension.id);
+    expect(approvals.withdraw).toHaveBeenCalledWith({ actorId: PIA, requestId: suspension.id });
+    expect(changeStatus).not.toHaveBeenCalled();
   });
 
   it('a request that is not waiting (unknown, decided or expired) is refused before anything is applied', async () => {
@@ -1242,7 +1287,7 @@ describe('agreeRequest', () => {
   it('refusing sends the decider and the request to the contract, which checks both people', async () => {
     session.mockResolvedValue(THEO);
     await refuseRequest(suspension.id);
-    expect(approvals.refuse).toHaveBeenCalledWith({ actorId: THEO, requestId: suspension.id });
+    expect(approvals.refuse).toHaveBeenCalledWith({ actorId: THEO, requestId: suspension.id, alsoNeeds: [] });
     expect(changeStatus).not.toHaveBeenCalled();
   });
 
@@ -1277,6 +1322,271 @@ describe('agreeRequest', () => {
     approvals.waiting.mockRejectedValue(new Error('down'));
     session.mockResolvedValue(PIA);
     expect(await waitingRequests()).toBeNull();
+  });
+});
+
+const news620 = (over: object = {}) => ({
+  roles: ['admin', 'recruiter'],
+  scope: 'all',
+  problemId: null,
+  workspaceIds: [],
+  service: false,
+  kind: 'good_to_know',
+  title: 'Planned maintenance on Friday',
+  body: 'Credalent is read-only on Friday evening.',
+  button: 'Read more',
+  target: 'help',
+  at: null,
+  ...over,
+});
+const newsRequest = (m: object, id: string | null = null, askedBy = PIA) => ({
+  id: '0190d4a2-0000-7000-8000-0000000000e7',
+  action: 'news.send_many',
+  input: { kind: 'message', input: { id, message: m } },
+  askedBy,
+  askedAt: new Date('2026-12-26T09:00:00Z'),
+  expiresAt: new Date('2026-12-27T09:00:00Z'),
+});
+const saveNews = (m: object, id: string | null = null) =>
+  id === null ? operatorModule.createMessage(m as never) : operatorModule.changeMessage(id, m as never);
+
+// AIV-P2-226 (ADR-029 point 6): a message to more than 500 people only asks; a second person with the message's own
+// rights agrees. The agreement itself and the send are on real PostgreSQL in ops-second-person.test.ts.
+describe('a message to more than 500 people', () => {
+  const TOM = '0190d4a2-0000-7000-8000-00000000a006';
+  const PLANNED = '0190d4a2-0000-7000-8000-0000000019b1';
+  const RANIA_SUPPORT = '0190d4a2-0000-7000-8000-00000000a005';
+
+  beforeEach(() => {
+    users[TOM] = { id: TOM, email: 'tom.b@example.com', displayName: 'Tom B', createdAt: new Date(0) };
+    roles.set('tom.b@example.com', 'marketing');
+    session.mockResolvedValue(PIA);
+  });
+
+  it('Scenario Outline: The limit is counted on the server: 500 people goes at once, with no second person', async () => {
+    news.expected.mockResolvedValue(500);
+    expect(await saveNews(news620())).toBeUndefined();
+    expect(news.create).toHaveBeenCalledWith(PIA, news620(), undefined);
+    expect(approvals.ask).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: applied every count in sendMessage (`if (true)`) -> this test failed (created, nothing asked)
+  it('Scenario Outline: 501 people only asks: nothing is stored or sent, also for a planned message that is changed', async () => {
+    news.expected.mockResolvedValue(501);
+    expect(await saveNews(news620())).toBe('waiting');
+    expect(approvals.ask).toHaveBeenLastCalledWith({
+      actorId: PIA,
+      action: 'news.send_many',
+      input: { kind: 'message', input: { id: null, message: news620() } },
+    });
+    expect(await saveNews(news620(), PLANNED)).toBe('waiting');
+    expect(news.expected).toHaveBeenLastCalledWith(news620(), PLANNED);
+    expect(approvals.ask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ input: { kind: 'message', input: { id: PLANNED, message: news620() } } }),
+    );
+    expect(news.create).not.toHaveBeenCalled();
+    expect(news.change).not.toHaveBeenCalled();
+  });
+
+  it('Marketing asks too; Support (Tom B) gets 403 for the save, and an "act now" message is 403 for Marketing', async () => {
+    news.expected.mockResolvedValue(620);
+    session.mockResolvedValue(TOM);
+    expect(await saveNews(news620())).toBe('waiting');
+    await expect(saveNews(news620({ kind: 'act_now' }))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    roles.set('tom.b@example.com', 'support');
+    await expect(saveNews(news620())).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(approvals.ask).toHaveBeenCalledOnce();
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  it('what the module would refuse (a past time, nobody to tell, a message that has gone) never becomes a request', async () => {
+    news.expected.mockRejectedValue(new BroadcastError('past_time'));
+    await expect(saveNews(news620())).rejects.toMatchObject({ code: 'past_time' });
+    expect(approvals.ask).not.toHaveBeenCalled();
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Ask, then agree: Theo agreeing sends it as Pia, with the agreement run in the send', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620())]);
+    session.mockResolvedValue(THEO);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(news.create).toHaveBeenCalledWith(PIA, news620(), expect.any(Function));
+    expect(approvals.agree).toHaveBeenCalledWith('tx', {
+      actorId: THEO,
+      requestId: newsRequest(news620()).id,
+      action: 'news.send_many',
+      input: newsRequest(news620()).input,
+      alsoNeeds: [],
+    });
+    // A change goes to the planned message it names.
+    approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED)]);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(news.change).toHaveBeenCalledWith(PIA, PLANNED, news620(), expect.any(Function));
+  });
+
+  it("Pia gets 403 for her own request, and Support for anyone's: nothing is sent", async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620())]);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  // The refusal itself is the approvals contract's, on real PostgreSQL (ops-second-person.test.ts): here, that the
+  // console hands it the rights the stored message needs, for agreeing and for refusing.
+  // SAFETY: mutation check: passed `alsoNeeds: []` from agreeRequest and refuseRequest -> all three cases failed
+  it.each([
+    ['an "Act now" message', { kind: 'act_now' }, ['news.act_now']],
+    ['a message to workspaces chosen from a list', { scope: 'chosen', workspaceIds: [GULF] }, ['workspaces.view']],
+    [
+      'an "Act now" message to chosen workspaces',
+      { kind: 'act_now', scope: 'chosen' },
+      ['news.act_now', 'workspaces.view'],
+    ],
+  ])('Scenario Outline: agreeing to or refusing %s asks its own rights of both people', async (_what, over, rights) => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620(over))]);
+    session.mockResolvedValue(THEO);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(approvals.agree).toHaveBeenCalledWith('tx', expect.objectContaining({ actorId: THEO, alsoNeeds: rights }));
+    await refuseRequest(newsRequest(news620()).id);
+    expect(approvals.refuse).toHaveBeenCalledWith({
+      actorId: THEO,
+      requestId: newsRequest(news620()).id,
+      alsoNeeds: rights,
+    });
+  });
+
+  it("the contract's refusal of a role without those rights reaches the caller, and nothing is sent after it", async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }))]);
+    approvals.agree.mockRejectedValueOnce(new ApprovalError('role_refused'));
+    session.mockResolvedValue(TOM);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toMatchObject({ code: 'role_refused' });
+  });
+
+  it('refusing a request that is no longer waiting is left to the contract, with no further rights', async () => {
+    approvals.waiting.mockResolvedValue([]);
+    session.mockResolvedValue(THEO);
+    await refuseRequest('0190d4a2-0000-7000-8000-0000000000e9');
+    expect(approvals.refuse).toHaveBeenCalledWith(expect.objectContaining({ alsoNeeds: [] }));
+  });
+
+  // SAFETY: mutation check: returned `workspaces: []`, `problem: null` and `replaces: null` from previewRequest -> the three audience tests below failed
+  it('Scenario: The second person reads all of it first: chosen workspaces are shown by name, with the count read now and every word', async () => {
+    const OTHER = '0190d4a2-0000-7000-8000-0000000000b9';
+    const m = news620({ scope: 'chosen', workspaceIds: [GULF, DEMO], at: { day: '2026-12-28', time: '09:00' } });
+    approvals.waiting.mockResolvedValue([newsRequest(m)]);
+    news.expected.mockResolvedValue(620);
+    listSummaries.mockResolvedValue({
+      total: 3,
+      summaries: [
+        { ...summary, id: OTHER, name: 'Not Chosen Co' },
+        { ...summary, id: GULF, name: 'Gulf Talent Partners' },
+        { ...summary, id: DEMO, name: 'Demo Hiring Co' },
+      ],
+    });
+    session.mockResolvedValue(THEO);
+    const { problemId: _, workspaceIds: __, ...words } = m as Record<string, unknown>;
+    expect(await previewRequest(newsRequest(m).id)).toEqual({
+      changes: null,
+      refused: false,
+      message: {
+        ...words,
+        count: 620,
+        workspaces: [
+          { id: DEMO, name: 'Demo Hiring Co' },
+          { id: GULF, name: 'Gulf Talent Partners' },
+        ],
+        problem: null,
+        replaces: null,
+      },
+    });
+    // What can no longer be sent reads as refused, so Agree stays off.
+    news.expected.mockRejectedValue(new BroadcastError('past_time'));
+    expect(await previewRequest(newsRequest(m).id)).toEqual({ changes: null, refused: true });
+    // Marketing may not name workspaces, so may not read or agree to this one.
+    session.mockResolvedValue(TOM);
+    await expect(previewRequest(newsRequest(m).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('a message to the workspaces a known problem hit names the problem, read now; no workspace list is read for it', async () => {
+    const PROBLEM = '0190d4a2-0000-7000-8000-0000000019c1';
+    const m = news620({ scope: 'problem', problemId: PROBLEM });
+    approvals.waiting.mockResolvedValue([newsRequest(m)]);
+    news.expected.mockResolvedValue(620);
+    // Read by its id: the list of open problems would lose one that was fixed while the request waited.
+    supportConsole.listProblems.mockResolvedValue([]);
+    supportConsole.getProblem.mockResolvedValue({ problem: { id: PROBLEM, title: 'CV uploads fail', status: 'open' } });
+    listSummaries.mockClear();
+    session.mockResolvedValue(TOM);
+    expect((await previewRequest(newsRequest(m).id)).message).toMatchObject({
+      scope: 'problem',
+      problem: { title: 'CV uploads fail', fixed: false },
+      workspaces: [],
+    });
+    expect(supportConsole.getProblem).toHaveBeenCalledWith(PROBLEM);
+    expect(listSummaries).not.toHaveBeenCalled();
+    // SAFETY: mutation check: read the title from listProblems() again -> this test failed (no problem named)
+    // Fixed, with everyone told: no longer in the list of open problems, still named, and said to be fixed.
+    supportConsole.getProblem.mockResolvedValue({
+      problem: { id: PROBLEM, title: 'CV uploads fail', status: 'fixed' },
+    });
+    expect((await previewRequest(newsRequest(m).id)).message?.problem).toEqual({
+      title: 'CV uploads fail',
+      fixed: true,
+    });
+    // A problem that no longer exists names nothing, and the page then keeps Agree off; any other failure is not that.
+    supportConsole.getProblem.mockRejectedValue(new SupportError('not_found'));
+    expect((await previewRequest(newsRequest(m).id)).message?.problem).toBeNull();
+    supportConsole.getProblem.mockRejectedValue(new Error('down'));
+    await expect(previewRequest(newsRequest(m).id)).rejects.toThrow('down');
+  });
+
+  it('a change shows the planned message it replaces, as it is stored now: its title and its time', async () => {
+    const m = news620({ title: 'Maintenance moves to Saturday' });
+    approvals.waiting.mockResolvedValue([newsRequest(m, PLANNED)]);
+    news.expected.mockResolvedValue(620);
+    const sendAt = new Date('2026-12-28T05:00:00Z');
+    news.get.mockResolvedValue({ title: 'Planned maintenance on Friday', body: 'Old words.', sendAt, heldAt: null });
+    session.mockResolvedValue(THEO);
+    const shown = await previewRequest(newsRequest(m).id);
+    expect(news.get).toHaveBeenCalledWith(PLANNED);
+    expect(shown.message).toMatchObject({
+      title: 'Maintenance moves to Saturday',
+      replaces: { title: 'Planned maintenance on Friday', sendAt, held: false },
+    });
+    news.get.mockResolvedValue({ title: 'Planned maintenance on Friday', sendAt, heldAt: new Date() });
+    expect((await previewRequest(newsRequest(m).id)).message?.replaces?.held).toBe(true);
+  });
+
+  it('the home lists a message by its title; Marketing sees no "act now" request of someone else\'s, and does see its own', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }))]);
+    session.mockResolvedValue(THEO);
+    expect(await waitingRequests()).toEqual([
+      expect.objectContaining({ what: 'message', subject: 'Planned maintenance on Friday', reason: null, mine: false }),
+    ]);
+    session.mockResolvedValue(TOM);
+    expect(await waitingRequests()).toEqual([]);
+    approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED, TOM)]);
+    expect(await waitingRequests()).toEqual([expect.objectContaining({ what: 'messageChange', mine: true })]);
+  });
+
+  // AIV-P2-227. SAFETY: mutation check: required `operatorMay(role, r.action)` of the asker too -> this test failed
+  it('a person who asked still sees their own request after moving to a role that may not do it, to take it back', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }), null, TOM)]);
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    expect(await waitingRequests()).toEqual([expect.objectContaining({ what: 'message', mine: true })]);
+    // Someone else in that role sees nothing of it.
+    users[RANIA_SUPPORT] = {
+      id: RANIA_SUPPORT,
+      email: 'rania.k@example.com',
+      displayName: 'Rania K',
+      createdAt: new Date(0),
+    };
+    roles.set('rania.k@example.com', 'support');
+    session.mockResolvedValue(RANIA_SUPPORT);
+    expect(await waitingRequests()).toEqual([]);
   });
 });
 
@@ -1462,6 +1772,7 @@ describe('the operator team: invitations, roles and removals', () => {
       requestId: 'r-owner',
       action: 'team.owner',
       input: request.input,
+      alsoNeeds: [],
     });
     // The email is from the person who asked.
     await options.withLink('tx', invitation, 't');
@@ -2838,5 +3149,34 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
     pilot.on = true;
     await expect(countOnTrial()).resolves.toBeNull();
     expect(await shownTrials()).toEqual([null, null, null]);
+  });
+});
+
+describe('the scoring model change log (AIV-P5-073)', () => {
+  it('writes an entry and a correction as the signed-in operator', async () => {
+    session.mockResolvedValue(PIA);
+    await operatorModule.addModelChange(MODEL_CHANGE);
+    expect(modelChanges.add).toHaveBeenCalledWith(MODEL_CHANGE, PIA);
+    const words = { sentence: 'New words.', reason: 'Plainer words here' };
+    await operatorModule.correctModelChange(DEMO, words);
+    expect(modelChanges.correct).toHaveBeenCalledWith(DEMO, words, PIA);
+  });
+
+  // SAFETY: mutation check: made previewModelChange call the contract's add -> this test failed
+  it('a preview asks the contract for a preview alone', async () => {
+    session.mockResolvedValue(PIA);
+    await expect(operatorModule.previewModelChange(MODEL_CHANGE)).resolves.toEqual({ change: MODEL_CHANGE });
+    expect(modelChanges.preview).toHaveBeenCalledWith(MODEL_CHANGE);
+    expect(modelChanges.add).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped `about` in refusedAs -> this test failed
+  it('a refusal says when it is about the reason', async () => {
+    session.mockResolvedValue(PIA);
+    modelChanges.correct.mockRejectedValueOnce(new ModelChangeError('email', 'reason'));
+    await expect(operatorModule.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })).resolves.toEqual({
+      refused: 'email',
+      about: 'reason',
+    });
   });
 });

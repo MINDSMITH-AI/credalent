@@ -1,8 +1,9 @@
 // Write a message (AIV-P2-190), ported from A-NotifyNew.dc.html. Deviations:
 // - No phone option or preview (phone is AIV-P2-195) and no "Also in Arabic. Drafted for you" (Arabic is not built).
-// - Candidates cannot be picked yet: a send to them cannot be counted or agreed by a second person (#1950).
+// - Candidates cannot be picked yet: candidate accounts are not counted, so the 500 limit could not be kept.
 // - "Is it service news?" (drawn nowhere) shows only once candidates can be picked.
-// - "Ask Rania to approve" is not built: over 500 people the send is refused (a second operator's OK is AIV-P2-200).
+// - "Ask Rania to approve" names nobody: over 500 people the button reads "Ask a second person to send" (AIV-P2-226),
+//   and anyone whose role may agree can, from the console home.
 // - The role choices are checkboxes, not toggle tiles. "Opens" is a fixed list of app pages that every chosen role may
 //   open, and "A page in the app" and "Help and support" are two of them.
 // - "Choose from a list" is offered only to a role that may see workspaces.
@@ -98,6 +99,8 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
   const { form, count, onChange } = view;
   const zone = zoneLabel('Asia/Dubai');
   const tooMany = needsSecondPerson(count);
+  // A button that only asks says so (AIV-P2-226); the server counts again and is the control.
+  const send = tooMany ? t('askSecond') : form.when === 'now' ? t('sendNow') : t('planIt');
   const reasonId = useId();
   const roleCount = (role: MemberRole) => new Set(facts.workspaces.flatMap((w) => w[role])).size;
   const scopes = SCOPES.filter((s) => (s === 'chosen' ? facts.names : s === 'problem' ? facts.problems.length : true));
@@ -306,8 +309,8 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
               >
                 {t('test')}
               </Button>
-              <Button type="submit" variant="primary" disabled={view.busy || !view.complete || count === 0 || tooMany}>
-                {form.when === 'now' ? t('sendNow') : t('planIt')}
+              <Button type="submit" variant="primary" disabled={view.busy || !view.complete || count === 0}>
+                {send}
               </Button>
             </div>
             {!facts.testOn && <p className="text-meta text-text-2">{t('testOff')}</p>}
@@ -324,8 +327,9 @@ export function ComposeMessage({ facts, view }: { facts: ComposeFacts; view: Com
             ? t('confirmNow')
             : t('confirmLater', { at: sendTime({ day: form.day, time: form.time }, new Date(0)), zone })
         }
-        confirmLabel={form.when === 'now' ? t('sendNow') : t('planIt')}
-        pendingLabel={t('sending')}
+        confirmLabel={send}
+        consequence={tooMany && t('askConsequence')}
+        pendingLabel={t(tooMany ? 'asking' : 'sending')}
         cancelLabel={t('cancel')}
         closeLabel={t('cancel')}
         errorMessage={tm('errors.failed')}

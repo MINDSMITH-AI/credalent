@@ -304,6 +304,11 @@ type WorkerConfig = {
   scheduler?: Scheduler;
   /** Intake's `ApplicationReleased.v1` (AIV-P2-160), which the worker sends here only while evidence mapping is off. */
   released?: EventDefinition<{ applicationId: string; candidateId: string; jobId: string }>;
+  /**
+   * Whether the job is open (the jobs module's `readJobAsSystem`): neither new evidence (AIV-P1-747) nor a one-off
+   * re-score (AIV-P1-766) scores a closed one.
+   */
+  jobOpen: RunPorts['jobOpen'];
 };
 
 const workerPorts = (config: WorkerConfig): WorkerPorts => ({
@@ -340,7 +345,8 @@ type ReassessConfig = WorkerConfig & { db: Db; workspaceIds(): Promise<string[]>
 /**
  * A one-off re-assessment, as the system, of the candidates `pick` lists, one job per workspace-scoped transaction,
  * through the same path as the queue's jobs. Each new result is audited as a score change with `note`, the last write
- * of its transaction; a rerun finds nothing left and writes nothing.
+ * of its transaction; a rerun finds nothing left and writes nothing. Closed jobs are left alone (AIV-P1-766): `JobReopened.v1`
+ * scores one again when a person reopens it.
  */
 const reassessJob =
   (config: ReassessConfig, pick: 'legacy' | 'rescorable' | 'every', note: string) =>
@@ -353,15 +359,19 @@ const reassessJob =
     for (const workspaceId of ids) {
       const legacy = await withWorkspace(config.db, workspaceId, (tx) => assessmentStore(tx)[pick](workspaceId));
       for (const { jobId, candidateIds } of legacy) {
-        await withWorkspace(config.db, workspaceId, (tx) =>
-          assessForJob(ports, tx, workspaceId, jobId, candidateIds, {
+        jobsChecked += await withWorkspace(config.db, workspaceId, async (tx) => {
+          // SAFETY: a closed job's scores stay as they were; reopening it scores its applicants with today's formula.
+          // shortcut: someone a match run checked who never applied is not an applicant, so their skipped result waits for
+          // their next check; rerun the one-off after the reopening if that is seen to matter.
+          if (!(await config.jobOpen(tx, workspaceId, jobId))) return 0;
+          await assessForJob(ports, tx, workspaceId, jobId, candidateIds, {
             cause: 'rubric',
             causeId: jobId,
             // shortcut: an English literal, as the classifier note above; key it in en.json when audit notes are translated.
             note,
-          }),
-        );
-        jobsChecked += 1;
+          });
+          return 1;
+        });
       }
     }
     return { workspaces: ids.length, jobsChecked };
@@ -401,12 +411,7 @@ const UNMATCHED_AUTHORSHIP_NOTE = 'Authorship unclear: no commits matched; evide
  * without a model) with the person's identifiers redacted. The jobs, evidence, intake and candidates reads come from the
  * worker's composition root.
  */
-export function createAssessmentHandlers(
-  config: WorkerConfig & {
-    /** Whether the job is open (the jobs module's `readJobAsSystem`): new evidence never scores a closed one (AIV-P1-747). */
-    jobOpen: RunPorts['jobOpen'];
-  },
-): Handler<unknown>[] {
+export function createAssessmentHandlers(config: WorkerConfig): Handler<unknown>[] {
   const ports = workerPorts(config);
   const settle = async (tx: Tx, workspaceId: string, input: Parameters<typeof settleMatch>[3]): Promise<void> => {
     if (!config.match) return;

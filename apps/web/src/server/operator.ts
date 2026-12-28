@@ -153,6 +153,7 @@ import { createSupportConsole } from '@credalent/support/composition';
 import {
   BroadcastError,
   composeSchema,
+  SECOND_PERSON_OVER,
   TARGETS,
   type ComposeInput,
   type RuleKey,
@@ -188,7 +189,7 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
-import { deletionCounts, deletionDue, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import { deletionCounts, deletionRows, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
@@ -218,6 +219,9 @@ import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getRoleRequests } from './roleRequests';
+import { getModelChanges } from './modelChanges';
+import { ModelChangeError, type ModelChange, type NewModelChange } from '@credalent/ops';
+import type { ModelChangeResult } from '@/features/ops/domain/modelChanges.ts';
 import { getWorkspaces } from './workspace';
 import { membersLock } from './features';
 
@@ -544,7 +548,8 @@ const live = () => catalogueEditor().live;
 /**
  * Every change that an operator role may need a second person for (AIV-P2-200, ADR-029 point 8), by the kind a request
  * stores. Nothing else in the console applies them: `guarded` (a role that may do it alone) and `agreeRequest` (a second
- * person agreed) are the only callers, so there is no route around the agreement.
+ * person agreed) are the only callers, so there is no route around the agreement. The one exception is a message for up
+ * to 500 people, which needs no second person and which `sendMessage` applies; its module refuses a bigger one there.
  */
 const CHANGES = {
   // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
@@ -583,6 +588,13 @@ const CHANGES = {
     changeRoleAs(by, input, { ...(agreed && { agreed }) }),
   teamRemove: (by: Asker, input: { operatorId: string; toUserId: string | null }, agreed?: Agreed) =>
     teamConsole().remove({ actorId: by.userId, ...input }, { ...(agreed && { agreed }) }),
+  // A hand-written message (AIV-P2-226), new or, with `id`, a planned one changed. The module refuses one for more than
+  // 500 people unless `agreed` runs in its transaction, so `sendMessage` may apply a smaller one with no second person.
+  message: async (by: Asker, input: { id: string | null; message: ComposeInput }, agreed?: Agreed) => {
+    const { messages } = messageConsole();
+    if (input.id === null) await messages.create(by.userId, input.message, agreed);
+    else await messages.change(by.userId, input.id, input.message, agreed);
+  },
 };
 type Kind = keyof typeof CHANGES;
 type InputOf<K extends Kind> = Parameters<(typeof CHANGES)[K]>[1];
@@ -658,6 +670,20 @@ async function guarded<K extends Kind>(
   return 'waiting';
 }
 
+/** The rights a message itself needs beyond writing one: "act now", and naming workspaces (ADR-029 point 6). */
+const messageRights = ({ kind, scope }: Pick<ComposeInput, 'kind' | 'scope'>): OperatorPermission[] => [
+  ...(kind === 'act_now' ? (['news.act_now'] as const) : []),
+  ...(scope === 'chosen' ? (['workspaces.view'] as const) : []),
+];
+
+/**
+ * The rights a stored change needs beyond its request's own action, of the person who asked and of the one who agrees
+ * (AIV-P2-226): the approvals contract checks only the request's action, so a role that may send to many but not "act
+ * now" could otherwise agree to an "act now" message.
+ */
+const alsoNeeds = (change: { kind: Kind; input: unknown } | null): OperatorPermission[] =>
+  change?.kind === 'message' ? messageRights((change.input as InputOf<'message'>).message) : [];
+
 const KINDS = Object.keys(CHANGES) as Kind[];
 /** What a request stores: the kind of change and its input, as it was validated when asked. */
 const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null => {
@@ -685,13 +711,16 @@ export async function agreeRequest(requestId: string): Promise<void> {
     { userId: asker.id, name: asker.displayName?.trim() || asker.email, email: asker.email },
     // Validated when it was asked, and by the module that applies it; the agreement binds it by its hash.
     change.input as InputOf<Kind>,
-    (tx) =>
-      getApprovals().agree(tx, {
+    async (tx) => {
+      await getApprovals().agree(tx, {
         actorId: decider.userId,
         requestId,
         action: request.action,
         input: request.input,
-      }),
+        // The rights the change itself needs, of both people, checked with the action under the agreement's locks.
+        alsoNeeds: alsoNeeds(change),
+      });
+    },
   );
 }
 
@@ -699,7 +728,10 @@ export async function agreeRequest(requestId: string): Promise<void> {
  * What agreeing to a waiting request would do, for its preview (AIV-P2-200): a master data save's changes against the
  * live version, field by field, computed now from the stored input by running the save and rolling it back; `refused`
  * when the save would no longer go through (the version moved on, the name was taken since). 403 for a role that may
- * not do the request's action. Platform master data only.
+ * not do the request's action. For a message to more than 500 people (AIV-P2-226): who it is for (the chosen
+ * workspaces by name, the known problem by its title), how many people that is now, how important, when, all of its
+ * words and, for a change, the planned message it replaces; `refused` when it could no longer be sent (its time has
+ * passed, nobody is left to tell, the planned message it changes has gone). Platform data only: never a member.
  */
 export async function previewRequest(requestId: string): Promise<RequestPreview> {
   await platformOperator('console.open');
@@ -707,6 +739,55 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
   const change = request && storedChange(request.input);
   if (!request || !change) throw new ApprovalError('not_usable');
   await platformOperator(request.action);
+  if (change.kind === 'message') {
+    for (const right of alsoNeeds(change)) await platformOperator(right);
+    const { id, message } = change.input as InputOf<'message'>;
+    try {
+      const count = await messageConsole().messages.expected(message, id);
+      const { problemId, workspaceIds, ...shown } = message;
+      // The audience as it was chosen, by name, read now: the second person agrees to these workspaces or this problem,
+      // not to a number. `alsoNeeds` above has asked `workspaces.view` of them for a chosen list.
+      const [names, problem, replaced] = await Promise.all([
+        message.scope === 'chosen'
+          ? opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })
+          : null,
+        // By its id, not from the list of open problems: a problem fixed while the request waits still names the
+        // audience, which `problemWorkspaces` goes on reading whatever its status.
+        message.scope === 'problem' && problemId
+          ? supportConsole()
+              .getProblem(problemId)
+              .then((found) => ({ title: found.problem.title, fixed: found.problem.status !== 'open' }))
+              .catch((error: unknown) => {
+                if (error instanceof SupportError && ['not_found', 'invalid_input'].includes(error.code)) return null;
+                throw error;
+              })
+          : null,
+        id === null ? null : messageConsole().messages.get(id),
+      ]);
+      const chosen = new Set(workspaceIds);
+      return {
+        changes: null,
+        refused: false,
+        message: {
+          ...shown,
+          count,
+          // The opaque id keys the row on the page (two workspaces may share a name); it is never shown.
+          workspaces:
+            names?.summaries
+              .flatMap(({ id: workspaceId, name }) => (chosen.has(workspaceId) ? [{ id: workspaceId, name }] : []))
+              .toSorted((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id)) ?? [],
+          problem,
+          replaces: replaced
+            ? { title: replaced.title, sendAt: replaced.sendAt, held: replaced.heldAt !== null }
+            : null,
+        },
+      };
+    } catch (error) {
+      if (!(error instanceof BroadcastError)) throw error;
+      log.warn({ area: 'ops', 'error.type': error.name }, 'request preview refused');
+      return { changes: null, refused: true };
+    }
+  }
   try {
     const changes = await wouldChange(change.kind, request.askedBy, change.input);
     return { changes: changes && [...changes], refused: false };
@@ -722,7 +803,22 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
 /** "Refuse" on a waiting request: nothing changes, and the request can no longer be agreed. 403 as `agreeRequest`. */
 export async function refuseRequest(requestId: string): Promise<void> {
   const { userId } = await platformOperator('console.open');
-  await getApprovals().refuse({ actorId: userId, requestId });
+  // The same further rights as agreeing: a role that could not agree to the request cannot close it either.
+  const request = (await getApprovals().waiting()).find((r) => r.id === requestId);
+  await getApprovals().refuse({
+    actorId: userId,
+    requestId,
+    alsoNeeds: alsoNeeds(request ? storedChange(request.input) : null),
+  });
+}
+
+/**
+ * "Take back" on the caller's own waiting request (AIV-P2-227): nothing changes and nobody can agree to it after. The
+ * approvals contract refuses anyone but the person who asked (`ApprovalError('not_asker')`, a 403 in the action).
+ */
+export async function withdrawRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('console.open');
+  await getApprovals().withdraw({ actorId: userId, requestId });
 }
 
 /**
@@ -733,7 +829,13 @@ export async function refuseRequest(requestId: string): Promise<void> {
 export async function waitingRequests(): Promise<WaitingRequest[] | null> {
   const { userId, role } = await platformOperator('console.open');
   const read = async () => {
-    const waiting = (await getApprovals().waiting()).filter((r) => operatorMay(role, r.action));
+    const waiting = (await getApprovals().waiting()).filter(
+      // The person who asked always sees their own, whatever their role is now: they may only take it back, which the
+      // contract allows the asker alone. Anyone else sees only what their role could agree to.
+      (r) =>
+        r.askedBy === userId ||
+        [r.action, ...alsoNeeds(storedChange(r.input))].every((right) => operatorMay(role, right)),
+    );
     return Promise.all(
       waiting.map(async ({ id, input, askedBy, askedAt, expiresAt }) => {
         const { workspaceId, operatorId, ...summary } = requestSummary(storedChange(input));
@@ -742,7 +844,8 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
           ...summary,
           // A workspace is named by its platform name, read now; a master data entry by the name in the request.
           ...(workspaceId && { subject: (await opsReads().workspaces.getSummary(workspaceId))?.name ?? null }),
-          // A person on the team by their name, or their work email while they have none; only an Owner reads these.
+          // A person on the team by their name, or their work email while they have none. Roles that may make an Owner
+          // read these, and the person who asked reads their own request whatever their role is now.
           ...(operatorId && { subject: await personName(operatorId) }),
           askedByName: await nameOf(askedBy),
           askedAt,
@@ -877,22 +980,12 @@ const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit
 
 /** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
 async function readDeletionRequests() {
-  const now = new Date();
   const lists = await Promise.all(
     (await allWorkspaces()).map(async ({ id, name }) =>
-      (await deletionQueue().listDeletionRequests(id)).map((r) => ({
-        workspaceId: id,
-        workspaceName: name,
-        requestId: r.requestId,
-        personId: r.personId,
-        requestedAt: r.requestedAt,
-        status: r.status,
-        handledBy: r.handledBy,
-        ...deletionDue(r.requestedAt, r.status, now),
-      })),
+      (await deletionQueue().listDeletionRequests(id)).map((r) => ({ ...r, workspaceId: id, workspaceName: name })),
     ),
   );
-  return lists.flat().toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+  return deletionRows(lists.flat(), new Date());
 }
 
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
@@ -1906,7 +1999,9 @@ const bell = () =>
   readBell({
     sources: {
       workspaces: () => opsReads().workspaces.listForBell(),
-      requests: () => getApprovals().waiting(),
+      // With the rights a message itself needs, so nobody is told of a request they could not agree to (AIV-P2-226).
+      requests: async () =>
+        (await getApprovals().waiting()).map((r) => ({ ...r, alsoNeeds: alsoNeeds(storedChange(r.input)) })),
       support: () => openSupportRequests(getDb()),
       listings: () => listingModeration().flaggedEverywhere(),
       skills: async () => {
@@ -2364,20 +2459,29 @@ export async function composeFacts() {
 /** Writing needs `news.write`; "act now" and naming workspaces need their own rights too. */
 async function writer(input: ComposeInput): Promise<PlatformOperator> {
   const operator = await platformOperator('news.write');
-  if (input.kind === 'act_now') await platformOperator('news.act_now');
-  if (input.scope === 'chosen') await platformOperator('workspaces.view');
+  for (const right of messageRights(input)) await platformOperator(right);
   return operator;
 }
 
-export async function createMessage(input: ComposeInput): Promise<void> {
-  const { userId } = await writer(input);
-  await messageConsole().messages.create(userId, input);
+/**
+ * Sends or plans a message, or with `id` changes a planned one. The audience is counted here, on the server: up to 500
+ * people it is saved at once, as before; above that it goes through `guarded('news.send_many', …)`, which only asks
+ * (AIV-P2-226, ADR-029 point 6), answers `'waiting'`, and stores and sends nothing until a second person agrees. An
+ * input the module would refuse (a past time, a page a role cannot open, nobody to tell, a message that has gone) is
+ * refused here, to the form, and never becomes a request. A change to an agreed message needs a new agreement.
+ */
+async function sendMessage(id: string | null, raw: ComposeInput): Promise<void | Waiting> {
+  const operator = await writer(raw);
+  const message = composeSchema.parse(raw);
+  const people = await messageConsole().messages.expected(message, id);
+  // SAFETY: mutation check: applied every count here (`if (true)`) -> "a message to 501 people only asks" failed; on real PostgreSQL the module then refuses it (needs_second_person, notification-inbox.test.ts)
+  if (people <= SECOND_PERSON_OVER) return apply('message', operator, { id, message });
+  return guarded('news.send_many', 'message', { id, message });
 }
 
-export async function changeMessage(id: string, input: ComposeInput): Promise<void> {
-  const { userId } = await writer(input);
-  await messageConsole().messages.change(userId, id, input);
-}
+export const createMessage = (input: ComposeInput) => sendMessage(null, input);
+
+export const changeMessage = (id: string, input: ComposeInput) => sendMessage(id, input);
 
 export async function endMessage(id: string): Promise<void> {
   const { userId } = await platformOperator('news.write');
@@ -2663,6 +2767,43 @@ export async function issueCreditNote(
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });
+}
+
+// The scoring model change log (AIV-P5-073). The contract checks no role, so every function here checks the policy first.
+
+export async function listModelChanges(): Promise<ModelChange[]> {
+  await platformOperator('quality.view');
+  return getModelChanges().list();
+}
+
+/** A refusal is answered as its code; anything else is thrown. */
+const refusedAs = (error: unknown): ModelChangeResult => {
+  if (error instanceof ModelChangeError) return { refused: error.code, about: error.about };
+  throw error;
+};
+
+export async function previewModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  await platformOperator('quality.run');
+  return getModelChanges()
+    .preview(input)
+    .then((change) => ({ change }), refusedAs);
+}
+
+export async function addModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .add(input, userId)
+    .then(() => ({}), refusedAs);
+}
+
+export async function correctModelChange(
+  id: string,
+  input: { sentence: string; reason: string },
+): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .correct(id, input, userId)
+    .then(() => ({}), refusedAs);
 }
 
 // A company's people (AIV-P2-204, ADR-029 point 7): who is in a customer company, "Help to sign in" and an invitation's

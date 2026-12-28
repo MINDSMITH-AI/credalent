@@ -15,6 +15,7 @@ import {
 import {
   addressOnFileAsSystem,
   approveErasure,
+  groupDeletionRequest,
   personHasEmailAsSystem,
   recordDeletionRequest,
   survivingPersonAsSystem,
@@ -92,10 +93,12 @@ export const deleteMine = async (userId: string, verifiedEmail: string): Promise
       emailOnFile: personHasEmailAsSystem,
       // Their notifications, choices, questions and answer emails (AIV-P2-193, AIV-P2-194).
       eraseAccountData: eraseMyNotifications,
-      startErasure: async (tx, workspaceId, personId) => {
+      startErasure: async (tx, workspaceId, personId, accountRequestId) => {
         const now = new Date();
         await recordDeletionRequest(tx, workspaceId, personId, audit, now, 'candidate site');
+        const group = await groupDeletionRequest(tx, workspaceId, personId, accountRequestId);
         await approveErasure(tx, workspaceId, personId, { type: 'candidate', id: personId }, audit, now);
+        return group;
       },
     },
     userId,

@@ -95,6 +95,21 @@ const entry = (
   },
 });
 
+/** Only while it is planned or held with nobody told: once the worker takes it, its words are what people get. */
+function assertChangeable(found: Broadcast, now: Date): void {
+  // SAFETY: mutation check: removed this refusal -> "a planned message can be changed until it goes, and only the new words are sent" failed
+  if (!['planned', 'held'].includes(statusOf(found, now))) throw new BroadcastError('not_planned');
+  // Held part way, some were told and read these words from this row (#1941).
+  // SAFETY: mutation check: removed this refusal -> "a message held part way cannot be changed ..." failed
+  if (found.sentCount > 0) throw new BroadcastError('not_planned');
+}
+
+/**
+ * A second operator's agreement (AIV-P2-226), run first in the send's own transaction so both commit or neither does.
+ * It throws when the agreement cannot be used. Only with it may a message be for more than 500 people.
+ */
+export type Agreed = (tx: Tx) => Promise<void>;
+
 const lockedMessage = async (tx: Tx, id: string) => {
   const [found] = await tx.select().from(broadcast).where(eq(broadcast.id, id)).for('update');
   if (!found) throw new BroadcastError('not_found');
@@ -110,14 +125,14 @@ export function broadcastConsole(ports: {
   const { inTx, audit, reads, now } = ports;
 
   /** The input checked, its time and how many people it is for; refused here before anything is written. */
-  async function checked(raw: ComposeInput) {
+  async function checked(raw: ComposeInput, agreed: boolean) {
     const input = composeSchema.parse(raw);
     const at = now();
     const sendAt = sendTime(input.at, at);
     if (input.at && sendAt <= at) throw new BroadcastError('past_time');
     assertAudience(input.roles, input.target);
     const expectedCount = await recipients(reads, input);
-    assertSendable(expectedCount);
+    assertSendable(expectedCount, agreed);
     const { at: _at, roles, workspaceIds, problemId, ...words } = input;
     return {
       ...words,
@@ -126,6 +141,10 @@ export function broadcastConsole(ports: {
       workspaceIds: input.scope === 'chosen' ? [...new Set(workspaceIds)] : [],
       sendAt,
       expectedCount,
+      // Whether a second person agreed to this save, written by every save, so new words or a new audience never keep
+      // an old agreement. Not "is it over 500 now": agreed at 498 people, it still goes in full when it has grown to
+      // 503 by its time. The worker sends in full only a row that has it.
+      secondPersonAgreed: agreed,
     };
   }
 
@@ -151,10 +170,27 @@ export function broadcastConsole(ports: {
     },
     problemWorkspaces: (problemId: string) => reads.problemWorkspaces(problemId),
 
-    async create(operatorId: string, raw: ComposeInput): Promise<string> {
-      const values = await checked(raw);
+    /**
+     * How many people the message is for now, once it is checked as a save checks it, without the 500 limit: what the
+     * console decides with, before a second person is asked and for their preview. With `id`, the planned message it
+     * would change must still be changeable. Writes nothing.
+     */
+    async expected(raw: ComposeInput, id: string | null = null): Promise<number> {
+      const { expectedCount } = await checked(raw, true);
+      if (id !== null) {
+        const [found] = await inTx((tx) => tx.select().from(broadcast).where(eq(broadcast.id, id)));
+        if (!found) throw new BroadcastError('not_found');
+        assertChangeable(found, now());
+      }
+      return expectedCount;
+    },
+
+    /** More than 500 people only with `agreed`, the second person's agreement, which runs first in the transaction. */
+    async create(operatorId: string, raw: ComposeInput, agreed?: Agreed): Promise<string> {
+      const values = await checked(raw, agreed !== undefined);
       const id = uuidv7();
       await inTx(async (tx) => {
+        await agreed?.(tx);
         await tx.insert(broadcast).values({ id, ...values, createdBy: operatorId, createdAt: now() });
         await audit.recordPlatform({ action: 'news.created', ...entry(operatorId, id, values) }, tx);
       });
@@ -163,16 +199,14 @@ export function broadcastConsole(ports: {
 
     /**
      * Only while it is planned or held: once the worker takes it, or its time passes, its words are what people get.
+     * An earlier agreement does not carry over: more than 500 people needs `agreed` again, for this change.
      */
-    async change(operatorId: string, id: string, raw: ComposeInput): Promise<void> {
-      const values = await checked(raw);
+    async change(operatorId: string, id: string, raw: ComposeInput, agreed?: Agreed): Promise<void> {
+      const values = await checked(raw, agreed !== undefined);
       await inTx(async (tx) => {
+        await agreed?.(tx);
         const found = await lockedMessage(tx, id);
-        // SAFETY: mutation check: removed this refusal -> "a planned message can be changed until it goes, and only the new words are sent" failed
-        if (!['planned', 'held'].includes(statusOf(found, now()))) throw new BroadcastError('not_planned');
-        // Held part way, some were told and read these words from this row (#1941).
-        // SAFETY: mutation check: removed this refusal -> "a message held part way cannot be changed ..." failed
-        if (found.sentCount > 0) throw new BroadcastError('not_planned');
+        assertChangeable(found, now());
         await tx
           .update(broadcast)
           .set({ ...values, heldAt: null, startedAt: null, deliveredWorkspaceIds: [] })
@@ -317,7 +351,8 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
         .from(broadcastRecipient)
         .where(and(eq(broadcastRecipient.broadcastId, id), inArray(broadcastRecipient.userId, userIds)));
       // SAFETY: mutation check: removed this hold -> "a workspace the count could not read cannot take it past 500" failed
-      if ((told?.n ?? 0) + userIds.length - (known[0]?.n ?? 0) > SECOND_PERSON_OVER) {
+      // A second person agreed to this audience (AIV-P2-226): it goes in full, also when it has grown since.
+      if (!b.secondPersonAgreed && (told?.n ?? 0) + userIds.length - (known[0]?.n ?? 0) > SECOND_PERSON_OVER) {
         await hold(tx, id, now());
         return false;
       }
@@ -350,7 +385,11 @@ export function broadcastSweep({ inTx, reads, now }: { inTx: InTransaction; read
       tx.select().from(broadcastRecipient).where(eq(broadcastRecipient.broadcastId, b.id)).limit(1),
     );
     // SAFETY: mutation check: returned false -> "a planned send that has grown past 500 is held" failed
-    if (first || (await recipients(reads, b, logUnreached('workspace not counted'))) <= SECOND_PERSON_OVER)
+    if (
+      b.secondPersonAgreed ||
+      first ||
+      (await recipients(reads, b, logUnreached('workspace not counted'))) <= SECOND_PERSON_OVER
+    )
       return false;
     await inTx((tx) => hold(tx, b.id, now()));
     return true;

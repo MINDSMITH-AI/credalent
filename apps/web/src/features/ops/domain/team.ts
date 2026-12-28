@@ -95,7 +95,7 @@ export const ROLE_TABLE: { action: OperatorAction; cells: Record<OperatorRole, R
  * "can" lists (AIV-P2-202, AIV-P2-203) leave them out. `team.test.ts` keeps this true by reading the app's source: an
  * action is built when a server entry names it (`platformOperator('<action>')`, `guarded('<action>', …)`).
  */
-export const UNBUILT_ACTIONS: readonly OperatorAction[] = ['news.send_many', 'places.give', 'company.owner'];
+export const UNBUILT_ACTIONS: readonly OperatorAction[] = ['places.give', 'company.owner'];
 
 /** What a role can do alone, only with a second person, and cannot, from the permission map; built actions only. */
 export const roleCan = (role: OperatorRole): Record<RoleCell, OperatorAction[]> => {

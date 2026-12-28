@@ -19,6 +19,7 @@ import {
   SuccessBanner,
   Textarea,
   Tile,
+  onePress,
 } from '@credalent/ui';
 import { FileText, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -369,7 +370,8 @@ export function PortalSent({ page, model, branding }: { page: Page; model: SentM
                   variant="primary"
                   size="large"
                   aria-busy={phase === 'deleting' || undefined}
-                  onClick={model.onConfirm}
+                  // Shown at once, near the button pressed: a double click must not delete (AIV-P1-767).
+                  {...onePress(model.onConfirm)}
                 >
                   {phase === 'deleting' ? t('deleting') : t('deleteYes')}
                 </Button>

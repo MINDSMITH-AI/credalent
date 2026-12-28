@@ -110,7 +110,7 @@ const accept = (userId: string, email: string, token: string, mfaAt: Date | null
 const agreed =
   (requestId: string, input: unknown, decider = THEO) =>
   (tx: Tx) =>
-    approvals.agree(tx, { actorId: decider, requestId, action: 'team.owner', input });
+    approvals.agree(tx, { actorId: decider, requestId, action: 'team.owner', input, alsoNeeds: [] });
 const askOwner = async (input: unknown, actorId = PIA) =>
   (await approvals.ask({ actorId, action: 'team.owner', input })).id;
 

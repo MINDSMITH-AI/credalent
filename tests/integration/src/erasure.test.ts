@@ -174,9 +174,9 @@ beforeAll(async () => {
   audit = createAudit(app, () => NOW);
   ws = await seedDemo(app, { appEnv: 'local', now: NOW });
   const [owner] = await admin.execute<{ id: string }>(
-    sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role = 'admin' limit 1`,
+    sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role = 'owner' limit 1`,
   );
-  if (!owner) throw new Error('the seed made an admin');
+  if (!owner) throw new Error('the seed made an owner');
   adminUser = owner.id;
   // The two people with the most records, by application, interview, score, pack place and evidence item.
   const people = await admin.execute<{ id: string }>(sql`
@@ -308,7 +308,7 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
 
   it('only an admin approves: any other member gets ForbiddenError', async () => {
     const [member] = await admin.execute<{ id: string }>(
-      sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role <> 'admin' limit 1`,
+      sql`select user_id as id from workspaces.member where workspace_id = ${ws} and role not in ('owner', 'admin') limit 1`,
     );
     expect(member, 'the seed has a member who is not an admin').toBeDefined();
     await expect(

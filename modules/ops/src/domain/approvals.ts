@@ -35,11 +35,12 @@ const MESSAGES = {
   role_refused: 'Your role may not agree to this.',
   asker_gone: 'The person who asked may no longer do this.',
   not_usable: 'This request can no longer be used.',
+  not_asker: 'Only the person who asked can take this request back.',
 } as const;
 
 export type ApprovalErrorCode = keyof typeof MESSAGES;
 
-/** A refused ask, agree or refuse. */
+/** A refused ask, agree, refuse or take back. */
 export class ApprovalError extends Error {
   readonly code: ApprovalErrorCode;
   constructor(code: ApprovalErrorCode) {
