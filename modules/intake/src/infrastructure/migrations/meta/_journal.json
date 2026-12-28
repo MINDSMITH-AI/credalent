@@ -176,6 +176,20 @@
       "when": 1798371456544,
       "tag": "0024_person_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798408261350,
+      "tag": "0025_shocking_lake",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798408261661,
+      "tag": "0026_outbox_retention_grants",
+      "breakpoints": true
     }
   ]
 }

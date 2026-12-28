@@ -1,4 +1,5 @@
 import { anyOf } from '@credalent/db/any-of';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, max, ne, notInArray, or, sql } from 'drizzle-orm';
 import type { InterviewStore } from '../application/interviews.ts';
@@ -25,18 +26,42 @@ export function interviewStore(tx: Tx): InterviewStore {
     // shortcut: compares the links as text, so one meeting pasted in two forms is not seen as shared; compare a normalised
     // link if recruiters are seen to paste one meeting for candidates back to back.
     async othersOnLink(workspaceId, meetingUrl, candidateId) {
-      const rows = await tx
-        .select({ at: interview.scheduledAt })
-        .from(interview)
-        .where(
-          and(
-            eq(interview.workspaceId, workspaceId),
-            eq(interview.meetingUrl, meetingUrl),
-            ne(interview.candidateId, candidateId),
-            isNotNull(interview.scheduledAt),
+      // Every job's, whoever asks (AIV-P1-410): a meeting shared with another job's candidate is still shared. Times only.
+      const rows = await inWholeWorkspace(tx, () =>
+        tx
+          .select({ at: interview.scheduledAt })
+          .from(interview)
+          .where(
+            and(
+              eq(interview.workspaceId, workspaceId),
+              eq(interview.meetingUrl, meetingUrl),
+              ne(interview.candidateId, candidateId),
+              isNotNull(interview.scheduledAt),
+            ),
           ),
-        );
+      );
       return rows.flatMap(({ at }) => at ?? []);
+    },
+    // Every job's (AIV-P1-410): a recruiter in a group must not double-book an interviewer on a job outside their
+    // groups. No candidate or job leaves: ids and times for the clash check only.
+    // SAFETY: mutation check: bookings without inWholeWorkspace -> job-scope.test.ts "a clash and a shared meeting link" failed
+    bookings(workspaceId, interviewerUserId, seesEveryJob) {
+      const read = () =>
+        tx
+          .select({
+            id: interview.id,
+            interviewerUserId: interview.interviewerUserId,
+            scheduledAt: interview.scheduledAt,
+          })
+          .from(interview)
+          .where(
+            and(
+              eq(interview.workspaceId, workspaceId),
+              inArray(interview.status, ['scheduled', 'in_progress']),
+              interviewerUserId ? eq(interview.interviewerUserId, interviewerUserId) : undefined,
+            ),
+          );
+      return seesEveryJob ? read() : inWholeWorkspace(tx, read);
     },
     async moveStatus(workspaceId, interviewId, from, to) {
       const moved = await tx

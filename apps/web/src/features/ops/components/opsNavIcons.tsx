@@ -25,6 +25,10 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
       <path d="m5.6 5.6 3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" />
     </>
   ),
+  // Role requests (AIV-P5-016): lucide "inbox".
+  requests: (
+    <path d="M22 12h-6l-2 3h-4l-2-3H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+  ),
   notifications: <path d="M3 10v4h4l9 5V5L7 10zM19.5 9a4 4 0 0 1 0 6" />,
   approvals: (
     <>
@@ -33,6 +37,8 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
     </>
   ),
   moderation: <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" />,
+  privacy: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" />,
+  events: <path d="M21 12a9 9 0 1 1-3-6.7M21 3v5h-5M12 8v5M12 16v.5" />,
   'master-data': <path d="M12 5v15M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1z" />,
   audit: <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2" />,
   quality: (

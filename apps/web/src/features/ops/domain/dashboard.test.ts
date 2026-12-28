@@ -17,7 +17,7 @@ const use = (tokens: number, dailyBudget = 1_000_000): AiTokenUse => ({
   overridden: false,
   days: [{ day: '2026-11-25', tokens }],
 });
-const reads = { workspaces: [], ai: [], catalogue: { version: 1 } };
+const reads = { workspaces: [], ai: [], catalogue: { version: 1 }, privacy: null };
 
 describe('Scenario: The dashboard shows observed counts with links', () => {
   it('counts every status, and the oldest waiting workspace in whole days', () => {
@@ -80,11 +80,11 @@ describe('Scenario: Nothing to show yet', () => {
 describe('Scenario: A read fails', () => {
   // SAFETY: mutation check: made a null `ai` read give `{ tokens: null, ... }` -> this test failed
   it('each failed read empties only its own tile', () => {
-    const view = dashboardView({ workspaces: [ws('active')], ai: null, catalogue: { version: 1 } }, NOW);
+    const view = dashboardView({ workspaces: [ws('active')], ai: null, catalogue: { version: 1 }, privacy: null }, NOW);
     expect(view.ai).toBeNull();
     expect(view.statuses?.[0]).toEqual({ status: 'active', count: 1 });
     expect(view.catalogue).toEqual({ version: 1 });
-    const other = dashboardView({ workspaces: null, ai: [use(10)], catalogue: null }, NOW);
+    const other = dashboardView({ workspaces: null, ai: [use(10)], catalogue: null, privacy: null }, NOW);
     expect([other.statuses, other.oldestWaitingDays, other.catalogue]).toEqual([null, null, null]);
     expect(other.ai?.tokens).toBe(10);
   });

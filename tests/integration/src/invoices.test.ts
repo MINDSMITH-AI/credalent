@@ -129,6 +129,7 @@ const key = () => crypto.randomUUID();
 /** The worker's pass over one workspace; the drafts it leaves are read from the list, newest first. */
 const run = (workspaceId: string, db = app) =>
   createInvoiceRun({
+    pilot: false,
     db,
     audit: createAudit(db),
     workspaceIds: async () => [workspaceId],
@@ -307,6 +308,21 @@ describe('The monthly run (AIV-P5-047)', () => {
     expect(await invoices.listOf(sample)).toHaveLength(1);
   });
 
+  // SAFETY: mutation check: the pilot check removed from createInvoiceRun -> this test failed
+  it('makes none while the pilot runs', async () => {
+    const demo = await customer({ startsOn: '2026-12-01' });
+    const swept = await createInvoiceRun({
+      pilot: true,
+      db: app,
+      audit,
+      workspaceIds: async () => [demo],
+      onFailed: (...failure) => void failures.push(failure),
+      now: () => now,
+    })();
+    expect(swept).toEqual({ drafted: 0, failed: 0 });
+    expect(await invoices.listOf(demo)).toEqual([]);
+  });
+
   it('names a draft that could not be made by the workspace’s id and the refusal, leaves nothing half made, and goes on', async () => {
     const [demo, sample] = [await customer({ startsOn: '2026-12-01' }), await customer({ startsOn: '2026-12-01' })];
     let first = true;
@@ -321,6 +337,7 @@ describe('The monthly run (AIV-P5-047)', () => {
       },
     };
     const swept = await createInvoiceRun({
+      pilot: false,
       db: app,
       audit: failing,
       workspaceIds: async () => [demo, sample],
@@ -519,18 +536,23 @@ describe('Send, undo, remind and paid (AIV-P5-051)', () => {
     expect(await code(invoices.undoSend({ operatorId: PIA, workspaceId: gulf, id }))).toBe('undo_too_late');
   });
 
-  it('numbers have no gap and no repeat when two are sent at once', async () => {
-    const [a, b] = [await customer(), await customer()];
-    const [first, second] = [await draft(a), await draft(b)];
+  it('twenty sent at once hold twenty numbers in a row, with no gap and no repeat', async () => {
+    const before = (await lastNumber()) ?? 0;
+    const drafts: { workspaceId: string; id: string; version: string }[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      const workspaceId = await customer();
+      const id = await draft(workspaceId);
+      drafts.push({ workspaceId, id, version: (await get(workspaceId, id)).version });
+    }
+    // Two pools, so that sends really overlap.
     const other = createInvoices(app2, createAudit(app2), ports, () => now);
-    const { version } = await get(b, second);
-    await Promise.all([
-      send(a, first),
-      other.send({ operatorId: PIA, workspaceId: b, id: second, requestKey: key(), version }),
-    ]);
+    await Promise.all(
+      drafts.map((ref, i) => (i % 2 ? other : invoices).send({ operatorId: PIA, requestKey: key(), ...ref })),
+    );
     const rows = await admin.execute<{ n: number }>(
       sql`select right(number, 4)::int as n from billing.invoice where number like 'CR-INV-2026-%' order by number`,
     );
+    expect(rows).toHaveLength(before + 20);
     expect(rows.map((row) => row.n)).toEqual(rows.map((_, i) => i + 1));
   });
 

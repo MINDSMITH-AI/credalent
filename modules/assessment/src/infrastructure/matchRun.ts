@@ -32,7 +32,11 @@ export function matchStore(tx: Tx): MatchStore {
       return rows.length > 0;
     },
     async touchRun(workspaceId, runId, at) {
-      await tx.update(matchRun).set({ updatedAt: at }).where(ofRun(workspaceId, runId));
+      // A finished run keeps its own day: a later touch would carry its "budget used up" into the next one.
+      await tx
+        .update(matchRun)
+        .set({ updatedAt: at })
+        .where(and(ofRun(workspaceId, runId), isNull(matchRun.finishedAt)));
     },
     async finishRun(workspaceId, runId, at, stopped) {
       await tx

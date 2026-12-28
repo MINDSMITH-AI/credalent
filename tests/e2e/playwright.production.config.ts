@@ -33,6 +33,8 @@ export default defineConfig({
       AUTH_URL: `http://localhost:${port}`,
       // The production policy is checked on the candidate pages too (AIV-P2-094 closes them by default).
       PILOT_MODE: 'off',
+      // The policy names the one storage account the browser uploads to (AIV-P1-400); the spec stubs it.
+      AZURE_STORAGE_BLOB_URL: 'https://e2e.blob.core.windows.net',
     },
   },
 });

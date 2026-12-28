@@ -91,7 +91,8 @@ test('Scenario: The candidate answers the block without an account, and her answ
     const facts = await factsOf(candidateId, jobId);
     expect(facts).toMatchObject({ notice_days: 30, right_to_work: 'yes' });
     expect(facts?.sources['noticeDays']?.source).toBe('candidate');
-    expect(page.url()).not.toMatch(/30|yes/);
+    // The path holds a random id that can contain these digits or letters.
+    expect(new URL(page.url()).search + new URL(page.url()).hash).not.toMatch(/30|yes/);
   } finally {
     await clearFacts(candidateId, jobId);
   }

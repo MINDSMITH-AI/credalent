@@ -31,7 +31,11 @@ async function fetchToken(env: NodeJS.ProcessEnv, key: string): Promise<string> 
   url.searchParams.set('api-version', '2019-08-01');
   url.searchParams.set('resource', RESOURCE);
   if (env['AZURE_CLIENT_ID']) url.searchParams.set('client_id', env['AZURE_CLIENT_ID']);
-  const response = await fetch(url, { headers: { 'X-IDENTITY-HEADER': header } });
+  // Every waiting connection shares this request, so a hung one must end (AIV-P1-423).
+  const response = await fetch(url, {
+    headers: { 'X-IDENTITY-HEADER': header },
+    signal: AbortSignal.timeout(10_000),
+  });
   if (!response.ok) throw new Error(`Managed identity token request failed with ${response.status}.`);
   const parsed = tokenResponse.safeParse(await response.json());
   if (!parsed.success) throw new Error('Managed identity token response is malformed.');

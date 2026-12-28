@@ -47,6 +47,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { deferred, untilLockWait } from './lockWait.ts';
 import { PLAN_MARKER, putOnPlus } from './plusFixture.ts';
 import { failUnmocked } from './unmocked.ts';
+import { seedJobRow } from './jobRow.ts';
 
 // AIV-P1-042 acceptance scenarios against real PostgreSQL as aivera_app: what Sara sends on the upload portal becomes
 // evidence, is mapped only to what was asked, re-assesses her, and is deleted on her request. The worker's handlers run
@@ -520,6 +521,7 @@ beforeAll(async () => {
   const create = (name: string) =>
     workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX });
   w1 = (await create('Demo hiring team')).id;
+  await seedJobRow(admin, w1, JOB);
   w2 = (await create('Gulf Talent Partners')).id;
   // Only once Testcontainers is up: msw patches Node's HTTP stack, which its Docker API calls go through.
   docintel.listen({ onUnhandledFrame: failUnmocked(DI) });
@@ -1763,7 +1765,6 @@ const indexJob = () =>
     queue: 'evidence',
     handlers: [createEvidenceSearchHandler({ db: app, ai, readPerson: readPersonAsSystem, now: () => NOW })],
     now: () => NOW,
-    signal: AbortSignal.abort(),
   });
 /** Delivers the indexing job as Service Bus would, and says how the consumer settled it. */
 async function deliver(envelope: Envelope) {

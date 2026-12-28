@@ -145,6 +145,10 @@ const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'suppor
 const SUPPORT_READ = /\bsupport[A-Z]\w*AsSystem\b/;
 const OPERATOR_NEVER =
   /^(?:@credalent\/|\.\/|@\/server\/)(?:candidates|candidate-accounts|candidateAccounts|evidence|intake)(?:\/.*)?$/;
+// AIV-P1-404: the one exception, a named import of the deletion request queue, which returns opaque ids and times only.
+// Anything else from candidates in operator.ts, an alias or a second name included, is still reported.
+const DELETION_QUEUE_IMPORT =
+  /\bimport\s*\{(?:\s*(?:type\s+)?(?:createDeletionQueue|DeletionQueue)\b\s*,?)+\s*\}\s*from\s*['"]@credalent\/candidates\/composition['"];?/g;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
@@ -154,7 +158,7 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|workspaceNameTaken|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy|markDeletionRequest|workspaceNameTaken)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P2-202, AIV-P2-203: the operator team's contracts hold writes that check no caller (`add`, `change`, `remove`) and
 // the console's team changes, so an app builds them in two files only: server/operatorTeam.ts, which hands out the reads,
@@ -648,7 +652,9 @@ export function findViolations(root: string): Violation[] {
       const opsCode =
         ((kind === 'apps' && OPS_READ_AREA.test(file)) || unit === 'modules/ops') && !/\.test\.tsx?$/.test(file);
 
-      for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const text = readFileSync(file, 'utf8');
+      const imports = OPERATOR_SERVER.test(file) ? text.replace(DELETION_QUEUE_IMPORT, '') : text;
+      for (const match of imports.matchAll(IMPORT)) {
         const spec = match[1] ?? match[2] ?? match[3] ?? '';
         const add = (rule: string, detail: string) =>
           violations.push({ rule, file: rel, detail: `${spec}: ${detail}` });

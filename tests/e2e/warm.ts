@@ -127,7 +127,7 @@ export default async function warm(config: FullConfig) {
     const paths = [...pagePaths(), '/app/interviews?show=list'];
     const candidate = paths.filter((path) => path.startsWith('/candidates/me'));
     const warmMain = async () => {
-      const baseURL = baseURLOf('gallery');
+      const baseURL = baseURLOf('shared');
       // AP (seed.ts) reaches the recruiter pages; the console pages compile for her too and answer 403.
       const [recruiterBase, candidateBase] = await Promise.all([
         browser.newContext({ baseURL }),

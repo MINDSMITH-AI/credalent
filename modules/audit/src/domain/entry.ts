@@ -324,6 +324,10 @@ export const ACTIONS = [
   'join_request.accepted',
   'join_request.declined',
   'join_request.ended',
+  // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
+  // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
+  'candidate.deletion_request_marked',
+  'outbox.event_requeued',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -466,6 +470,10 @@ export const PLATFORM_ACTIONS = [
   'operator.invitation_accepted',
   // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
   'operator.signed_out',
+  // AIV-P5-016: a website role request, by its id: handled, declined (with the operator's note) or deleted by the clock.
+  'role_request.handled',
+  'role_request.declined',
+  'role_request.expired',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: what was done to an invoice, by its id. A credit note is on its invoice's id.
   'invoice.drafted',
   'invoice.saved',
@@ -477,6 +485,10 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-046: Credalent's own invoice details, or a workspace's (its id), changed: never what they say.
   'finance.settings_changed',
   'billing_details.changed',
+  // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
+  // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
+  'candidate.deletion_request_marked',
+  'outbox.event_requeued',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -620,6 +632,7 @@ export const NOTE_REQUIRED: readonly Action[] = [
   'job.closed',
   'job.reopened',
   'hire.recorded',
+  'candidate.deletion_request_marked',
   'workspace.connector_enabled',
   'workspace.connector_disabled',
   'rubric.approved',
@@ -818,7 +831,9 @@ export function assertValidEntry(entry: NewEntry): void {
  */
 export function assertValidPlatformEntry(entry: NewPlatformEntry): void {
   if (!PLATFORM_ACTIONS.includes(entry.action)) throw new AuditError('unknown_action');
-  if ((NOTE_REQUIRED as readonly string[]).includes(entry.action) && !entry.note?.trim())
+  // The deletion request's reason is written only to the workspace's log, whose note is deletable (ADR-025).
+  const needsNote = entry.action !== 'candidate.deletion_request_marked';
+  if (needsNote && (NOTE_REQUIRED as readonly string[]).includes(entry.action) && !entry.note?.trim())
     throw new AuditError('note_required');
   for (const values of [entry.before, entry.after])
     if (

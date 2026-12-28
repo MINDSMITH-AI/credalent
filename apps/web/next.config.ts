@@ -52,54 +52,52 @@ const config: NextConfig = {
 
 type Header = { key: string; value: string };
 
+// Every powerful browser feature the app does not use.
+const DENIED = ['camera', 'microphone', 'geolocation', 'payment', 'usb', 'serial', 'bluetooth', 'display-capture'];
+
 /**
- * Security headers for every route (AIV-P1-092). Hosts are wildcards, not env values, because `headers()` is fixed at
- * build (`next start` reads routes-manifest.json) while the Blob and tenant settings arrive at run time. `form-action`
- * lists the sign-in hosts because browsers apply it to the redirect after a form post (Auth.js sign-in); a custom
- * External ID domain would need its host added here. `next dev` needs eval for HMR and the mocked sign-in hosts on
- * localhost. X-Frame-Options DENY stays beside frame-ancestors for browsers that ignore CSP.
+ * The security headers that are the same on every request (AIV-P1-092, AIV-P1-400); the Content Security Policy has a
+ * per-request nonce, so proxy.ts sets it. X-Frame-Options DENY stays beside its frame-ancestors for browsers that
+ * ignore it.
  */
 export function securityHeaders(phase: string): Header[] {
   const dev = phase === PHASE_DEVELOPMENT_SERVER;
-  // AIV-P1-214: the end-to-end tests' Azurite, under `next dev` only and only when the emulator is on (env.ts: local).
-  const emulator = dev && process.env['AZURE_STORAGE_EMULATOR'] === 'on' && process.env['AZURE_STORAGE_BLOB_URL'];
-  const csp = [
-    "default-src 'self'",
-    // shortcut: 'unsafe-inline' scripts, because Next.js inlines its hydration payload and a nonce needs the CSP set in
-    // proxy.ts, whose matcher (/app, /ops, /candidates/me) would widen to every route; upgrade to a proxy nonce with
-    // 'strict-dynamic' when XSS hardening outranks that change (pages are already dynamic: the layout reads a cookie).
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''}`,
-    // shortcut: 'unsafe-inline' styles, because Tailwind, Radix and next/font set inline style attributes; upgrade
-    // together with the script nonce, or by moving those to classes.
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
-    "font-src 'self'",
-    // The browser uploads straight to Blob storage with a signed URL (AIV-P0-016).
-    // shortcut: any storage account; narrow to AZURE_STORAGE_BLOB_URL's account when the CSP moves to the proxy.
-    `connect-src 'self' https://*.blob.core.windows.net${emulator ? ` ${new URL(emulator).origin}` : ''}`,
-    "object-src 'none'",
-    "base-uri 'self'",
-    // The OAuth consent returns to ChatGPT's and Claude's callbacks (AIV-P1-224); the stand-in client only in dev.
-    `form-action 'self' https://*.ciamlogin.com https://accounts.google.com https://chatgpt.com https://claude.ai${dev ? ' http://localhost:* https://client.credalent.example' : ''}`,
-    "frame-ancestors 'none'",
-  ].join('; ');
   return [
-    { key: 'Content-Security-Policy', value: csp },
     { key: 'X-Frame-Options', value: 'DENY' },
     { key: 'X-Content-Type-Options', value: 'nosniff' },
     { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-    { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+    { key: 'Permissions-Policy', value: DENIED.map((feature) => `${feature}=()`).join(', ') },
+    { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+    { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
     // Not in dev: it is served over http, and browsers would pin http://localhost to https for a year.
+    // shortcut: no `preload` until the custom domain exists (the owner's step).
     ...(dev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' }]),
   ];
 }
+
+/** Every page's headers, then the paths that need another value: a later match wins. */
+export const headerRules = (phase: string) => [
+  { source: '/:path*', headers: securityHeaders(phase) },
+  // Webmail loads these into an email from its own origin (the logo), and the email preview from a sandboxed frame.
+  ...['/brand/:path*', '/l/logo/:path*'].map((source) => ({
+    source,
+    headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }],
+  })),
+  // The connector's consent and the sign-in behind it may open as ChatGPT's or Claude's popup, which needs its opener.
+  // shortcut: exempt until each client's flow is tried with `same-origin` on dev.
+  // `/dev/mcp-widgets` is the development-only harness, whose test opens another origin's window that writes to it.
+  ...['/oauth/:path*', '/sign-in', '/signup/:path*', '/api/auth/:path*', '/dev/mcp-widgets'].map((source) => ({
+    source,
+    headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }],
+  })),
+];
 
 // `page.dev.tsx` routes (the /dev/gallery component gallery) exist only under `next dev`: a build never sees them, so
 // none of their code or demo text reaches a production bundle.
 export default (phase: string): NextConfig => {
   const withHeaders: NextConfig = {
     ...config,
-    headers: async () => [{ source: '/:path*', headers: securityHeaders(phase) }],
+    headers: async () => headerRules(phase),
     // The catalogue became master data: old bookmarks still work.
     redirects: async () => [
       { source: '/ops/catalogue/:path*', destination: '/ops/master-data/:path*', permanent: true },
