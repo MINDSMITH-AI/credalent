@@ -445,7 +445,11 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
       await tx.insert(ownerChange).values({ workspaceId, ...values });
     },
     async deleteOwnerChange(workspaceId) {
-      await tx.delete(ownerChange).where(eq(ownerChange.workspaceId, workspaceId));
+      const gone = await tx
+        .delete(ownerChange)
+        .where(eq(ownerChange.workspaceId, workspaceId))
+        .returning({ id: ownerChange.workspaceId });
+      return gone.length > 0;
     },
     lockPerson: (workspaceId, userId) => lockInTransaction(tx, `workspaces.person:${workspaceId}:${userId}`),
     async updateMemberStatus(workspaceId, userId, status) {

@@ -2945,6 +2945,7 @@
         "ask": "Ask a second person",
         "asking": "Asking…",
         "askedLead": "A second person must agree.",
+        "askedFor": "The request that waits would make {name} the owner.",
         "asked": "Once they do, the owner gets an email and can stop it for {days, number} days. The request is on the console home.",
         "waitingLead": "A change is waiting.",
         "waiting": "{name} becomes the owner on {date, date, fullDate}, unless the owner stops it before then.",

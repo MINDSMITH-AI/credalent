@@ -222,8 +222,10 @@ describe('one request per company at a time', () => {
   });
 
   it('a request to change the owner that waits is shown when the page is opened again, with nothing to press', () => {
-    show(<Owner card={card({ asked: true })} />);
+    show(<Owner card={card({ asked: true, askedFor: 'Yara R' })} />);
     expect(screen.getByText('A second person must agree.')).toBeTruthy();
+    // Whoever asks for someone else while it waits reads whose request it is.
+    expect(screen.getByText(/The request that waits would make Yara R the owner\./)).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
@@ -238,6 +240,7 @@ const card = (over: Partial<OwnerData> = {}): OwnerData => ({
   unavailable: null,
   waitDays: 3,
   asked: false,
+  askedFor: null,
   ...over,
 });
 const ownerReason = 'The owner left in November; nobody can hand over.';

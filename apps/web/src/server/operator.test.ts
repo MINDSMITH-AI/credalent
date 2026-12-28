@@ -2152,16 +2152,21 @@ describe('listPlatformAudit (AIV-P2-054)', () => {
   });
 
   // SAFETY: mutation check: `query.actorId` added to the names for every role -> this test failed
-  it('keeps a customer admin’s name from a role that may not see a company’s people, filtered by their id too', async () => {
+  // SAFETY: mutation check: took owner.change_stopped out of customerStep -> this test failed (the owner was named)
+  it('keeps a customer admin’s or owner’s name from a role that may not see a company’s people, filtered by their id too', async () => {
     users[RANIA_ID] = { id: RANIA_ID, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
     roles.set('rania.k@example.com', 'view_only');
     session.mockResolvedValue(RANIA_ID);
     const approved = { ...entry('e1', ALEX), action: 'support_access.approved' };
-    listPlatformEntries.mockResolvedValue({ entries: [approved], nextCursor: null });
-    for (const query of [{}, { actorId: ALEX }]) {
-      const result = await listPlatformAudit(query);
-      expect(result.rows[0]?.operatorName).toBeNull();
-      expect(result.operators).toEqual([]);
+    // The company's owner stopped a change of owner (AIV-P2-205): the entry's actor is that owner.
+    const stopped = { ...entry('e2', ALEX), action: 'owner.change_stopped' };
+    for (const step of [approved, stopped]) {
+      listPlatformEntries.mockResolvedValue({ entries: [step], nextCursor: null });
+      for (const query of [{}, { actorId: ALEX }]) {
+        const result = await listPlatformAudit(query);
+        expect(result.rows[0]?.operatorName).toBeNull();
+        expect(result.operators).toEqual([]);
+      }
     }
     listPlatformEntries.mockResolvedValue({ entries: [], nextCursor: null });
     expect((await listPlatformAudit({ actorId: ALEX })).operators).toEqual([]);
@@ -3445,10 +3450,12 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
         unavailable: null,
         waitDays: 3,
         asked: false,
+        askedFor: null,
       });
-      // A request that waits for a second person is shown on the card, also after the page is opened again.
+      // A request that waits for a second person is shown on the card, with who it is for, also after the page is
+      // opened again.
       approvals.waiting.mockResolvedValueOnce([request]);
-      expect(await m.companyOwnerCard(DEMO)).toMatchObject({ asked: true });
+      expect(await m.companyOwnerCard(DEMO)).toMatchObject({ asked: true, askedFor: 'Yara Rahman' });
       const applyAt = new Date('2026-12-31T09:00:00Z');
       ownerFacts.mockResolvedValue({ ...facts, waiting: { toUserId: YARA, applyAt } });
       expect(await m.companyOwnerCard(DEMO)).toMatchObject({

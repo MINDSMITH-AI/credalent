@@ -67,7 +67,8 @@ export async function endOwnerChange(
 ) {
   const change = await store.readOwnerChange(workspaceId);
   if (!change || (onlyFor !== undefined && change.toUserId !== onlyFor)) return;
-  await store.deleteOwnerChange(workspaceId);
+  // Two endings at once (a suspension and the person's demotion): the one that finds nothing left records nothing.
+  if (!(await store.deleteOwnerChange(workspaceId))) return;
   await store.operatorAudit(workspaceId, change.askedBy, {
     action: 'owner.change_cancelled',
     subject: { type: 'workspace', id: workspaceId },

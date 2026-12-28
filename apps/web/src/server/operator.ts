@@ -1943,6 +1943,7 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
     p ? [{ id: p.id, name: p.name }] : [],
   );
   const first = facts.adminIds[0];
+  const asked = await companyRequest('companyOwner', workspaceId);
   return {
     admins,
     waiting: facts.waiting && {
@@ -1952,7 +1953,8 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
     // Asked of any admin: what refuses every choice (no owner, a change waiting, no email) shows before one is made.
     unavailable: ownerChangeRefusal(facts, first ?? '', getNotifications() !== null),
     waitDays: OWNER_CHANGE_WAIT_DAYS,
-    asked: (await companyRequest('companyOwner', workspaceId)) !== null,
+    asked: asked !== null,
+    askedFor: admins.find((a) => a.id === asked?.toUserId)?.name ?? null,
   };
 }
 
@@ -2031,10 +2033,12 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   const { role } = await platformOperator('audit.read');
   // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
   const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
-  // A company's admin answers and ends support access (AIV-P5-060): their name is for the roles that may see a
-  // company's people (ADR-029 point 7). Everyone else reads who did what from the action.
+  // A company's admin answers and ends support access (AIV-P5-060), and its owner stops a change of owner
+  // (AIV-P2-205): their name is for the roles that may see a company's people (ADR-029 point 7). Everyone else reads
+  // who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
-    !operatorMay(role, 'company.people_view') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
+    !operatorMay(role, 'company.people_view') &&
+    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;

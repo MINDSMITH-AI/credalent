@@ -128,6 +128,7 @@ describe('useCompanyOwnerController', () => {
     unavailable: null,
     waitDays: 3,
     asked: false,
+    askedFor: null,
   };
   const ownerOf = () => {
     const ask = vi.fn(async (_input: unknown): Promise<never> => ({ ok: true }) as never);

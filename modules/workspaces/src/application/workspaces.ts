@@ -173,7 +173,8 @@ export type WorkspaceStore = {
   /** The change of owner two operators agreed to and that waits for its days (AIV-P2-205); null when there is none. */
   readOwnerChange(workspaceId: string): Promise<OwnerChange | null>;
   writeOwnerChange(workspaceId: string, change: OwnerChange): Promise<void>;
-  deleteOwnerChange(workspaceId: string): Promise<void>;
+  /** True when a row was there to delete. */
+  deleteOwnerChange(workspaceId: string): Promise<boolean>;
   /**
    * Sets app.job_scope, app.job_ids, app.client_ids and app.job_hidden_ids for this transaction only (ADR-005 point
    * 6): `granted` with the reach's jobs and clients, or `all` for null. `people` also sets `app.person_scope` to

@@ -404,7 +404,7 @@ describe('Scenario: Change the owner needs a second person', () => {
     );
 
   beforeEach(async () => {
-    // As the release that gives each workspace its owner will (ADR-029 point 10); Yara R is an admin.
+    // The creator is the owner already (ADR-029 point 10); stated here so the fixture does not rest on it. Yara R is an admin.
     await admin.execute(sql`update workspaces.member set role = 'owner' where workspace_id = ${meridian}`);
     await withWorkspace(app, meridian, (tx) =>
       tx.execute(

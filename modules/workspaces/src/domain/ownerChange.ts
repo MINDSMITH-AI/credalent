@@ -46,7 +46,7 @@ export type OwnerChangeFacts = {
  */
 export function ownerChangeRefusal(facts: OwnerChangeFacts, toUserId: string, canTell: boolean) {
   if (facts.status !== 'active') return 'status_conflict';
-  // Nobody to tell and nobody who could stop it: such a workspace gets its owner from the release that gives each one.
+  // Nobody to tell and nobody who could stop it: such a workspace gets its owner from the owner data step or its first admin to join (ADR-029 point 10).
   if (!facts.ownerUserId) return 'no_owner';
   // SAFETY: the new owner is an active admin of this workspace; an id from anywhere else is not among them.
   if (!facts.adminIds.includes(toUserId)) return 'not_admin';

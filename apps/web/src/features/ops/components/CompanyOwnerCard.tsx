@@ -41,6 +41,7 @@ export function CompanyOwnerCard(view: OwnerCardView) {
       )}
       {state === 'asked' && (
         <Note as="output" tone="ok" lead={t('askedLead')}>
+          {card.askedFor && `${t('askedFor', { name: card.askedFor })} `}
           {t('asked', { days: card.waitDays })}
         </Note>
       )}

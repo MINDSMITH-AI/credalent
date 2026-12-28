@@ -80,7 +80,7 @@ const company = async (name: string) => {
     synthetic: true,
     creatorUserId: AYESHA,
   });
-  // As the release that gives each workspace its owner will (ADR-029 point 10).
+  // The creator is the owner already (ADR-029 point 10); stated here so the fixture does not rest on it.
   await setMember(id, AYESHA, { role: 'owner' });
   await addMember(id, YARA, 'admin');
   await addMember(id, OMAR, 'admin');

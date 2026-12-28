@@ -62,6 +62,8 @@ export type CompanyOwnerCard = {
   waitDays: number;
   /** A request to change the owner waits for a second person. */
   asked: boolean;
+  /** Who that request would make the owner, so a second asker sees it is not their own choice that waits. */
+  askedFor: string | null;
 };
 
 export const changeOwnerSchema = z.object({ workspaceId: z.uuid(), toUserId: z.uuid(), reason });
