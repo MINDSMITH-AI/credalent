@@ -10,10 +10,18 @@ import type {
 } from '../application/operators.ts';
 import type { bellUseCases } from '../application/bell.ts';
 import type { businessUseCases } from '../application/business.ts';
+import type { roleRequestUseCases } from '../application/roleRequests.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { teamUseCases } from '../application/team.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
+export {
+  DECLINE_NOTE_MIN,
+  ROLE_REQUEST_RETENTION_DAYS,
+  ROLE_REQUEST_STATUSES,
+  RoleRequestError,
+} from '../domain/roleRequests.ts';
+export type { NewRoleRequest, RoleRequestRecord, RoleRequestStatus } from '../domain/roleRequests.ts';
 export { OpsError } from '../domain/settings.ts';
 export type { OpsErrorCode } from '../domain/settings.ts';
 export type { SetApprovalRequiredInput } from '../application/settings.ts';
@@ -85,6 +93,14 @@ export type { NeedsItem, NeedsKind, NewsItem, NewsKind, NewsWhat } from '../doma
  * id is the session's own, never the form's. Opening is not audited (ADR-028 point 11); the switch is.
  */
 export type BellSettingsContract = ReturnType<typeof bellUseCases>;
+
+/**
+ * The website's role requests (AIV-P5-016). `store` is called only by the public form, after its rate limit; the rest
+ * are for operators: callers check the platformOperator policy first. `markHandled` and `decline` are audited last
+ * (`role_request.handled`, `role_request.declined` with the note) and throw `RoleRequestError`; `purge` deletes requests
+ * older than the retention, each audited `role_request.expired` by its id only.
+ */
+export type RoleRequestsContract = ReturnType<typeof roleRequestUseCases>;
 
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {

@@ -467,6 +467,10 @@ export const PLATFORM_ACTIONS = [
   'operator.invitation_accepted',
   // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
   'operator.signed_out',
+  // AIV-P5-016: a website role request, by its id: handled, declined (with the operator's note) or deleted by the clock.
+  'role_request.handled',
+  'role_request.declined',
+  'role_request.expired',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: what was done to an invoice, by its id. A credit note is on its invoice's id.
   'invoice.drafted',
   'invoice.saved',

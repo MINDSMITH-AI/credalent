@@ -197,6 +197,10 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. Find the person by the opaque candidate id on that row, never by name in a ticket or chat. Carrying the erasure out is the operator queue (AIV-P5-018, not built yet): until it ships, the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the AIV-P5-018 ticket by opaque id only (the request row has no field for it, and the hand erasure is not audited until AIV-P5-018 ships; shortcut: upgrade then). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
 
+## Job requests from the website (`/ops/requests`)
+
+What a visitor sends with "Tell us the role you need" is emailed to the team inbox and listed here. An Owner, Admin or Sales operator marks it handled, or declines it with a note that is kept in the audit log. A request is deleted 180 days after it arrived, by the worker's daily pass, whatever its state: 180 days is the ticket's proposal and awaits the owner's confirmation. The team email's own record is not deleted by it. Where sending is off the website's form fails and nothing is listed.
+
 ## Parked events
 
 **Parked events** (`/ops/events`, Owners and Admins, AIV-P1-425) lists events the relay stopped trying to send: workspace, event type, reason and time, never a payload. Fix the cause first ("no queue for event type" needs the queue; "send refused" needs the Service Bus permission or message fixed), then **Send again**. Who sent it again is written to both audit logs with the parked reason.

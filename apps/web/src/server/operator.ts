@@ -82,6 +82,7 @@ import {
   type OperatorInvitation,
   type OperatorRole,
   resendNeedsAsking,
+  type RoleRequestStatus,
   teamRule,
   type SaveMonthInput,
   type SetDecisionInput,
@@ -157,6 +158,7 @@ import {
   type ListFilter,
 } from '@credalent/notifications/composition';
 import { firstOfEach } from '@/features/ops/domain/bell.ts';
+import { ROLE_REQUEST_PAGE_SIZE, type RoleRequestList } from '@/features/ops/domain/roleRequests.ts';
 import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
@@ -201,6 +203,7 @@ import { getInvoices, getVatMaster } from './invoices';
 import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
+import { getRoleRequests } from './roleRequests';
 import { getWorkspaces } from './workspace';
 
 // The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
@@ -2356,6 +2359,28 @@ export async function saveBusinessMonth(input: Omit<SaveMonthInput, 'operatorId'
 export async function setBusinessDecisionDay(input: Omit<SetDecisionInput, 'operatorId'>): Promise<void> {
   const { userId } = await platformOperator('business.money');
   await getBusinessRecords().setDecisionOn({ ...input, operatorId: userId });
+}
+
+// The website's role requests (AIV-P5-016). The contract checks no role, so every function here checks the policy first.
+
+/** One page of the requests in a status, and how many each status holds; a page past the end is the last one. */
+export async function listRoleRequests(filter: RoleRequestStatus, page: number): Promise<RoleRequestList> {
+  await platformOperator('role_requests.answer');
+  const read = (at: number) => getRoleRequests().list(filter, at, ROLE_REQUEST_PAGE_SIZE);
+  const found = await read(page);
+  // The last request of the last page was just closed: show the page before it, not an empty one.
+  const last = Math.max(1, Math.ceil(found.counts[filter] / ROLE_REQUEST_PAGE_SIZE));
+  return page > last ? { filter, page: last, ...(await read(last)) } : { filter, page, ...found };
+}
+
+export async function handleRoleRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('role_requests.answer');
+  await getRoleRequests().markHandled(requestId, userId);
+}
+
+export async function refuseRoleRequest(requestId: string, note: string): Promise<void> {
+  const { userId } = await platformOperator('role_requests.answer');
+  await getRoleRequests().decline(requestId, userId, note);
 }
 
 // Invoices (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069): each function checks the policy and is not found while the
