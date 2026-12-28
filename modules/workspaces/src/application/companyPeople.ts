@@ -19,21 +19,137 @@ export type CompanyPeople = {
   invitations: { id: string; email: string; role: Role; invitedBy: string; sentAt: Date; expired: boolean }[];
 };
 
+/** The one way into a workspace nobody has joined (AIV-P5-084). `expired`: its link no longer opens anything. */
+export type FirstAdminInvitation = { id: string; email: string; expiresAt: Date; expired: boolean };
+
 export type CompanyPeoplePorts<Tx> = {
   inWorkspace<T>(workspaceId: string, work: (store: WorkspaceStore, tx: Tx) => Promise<T>): Promise<T>;
+  newId(): string;
   now(): Date;
 };
 
 /** An operator's own id comes from the session, never the form; the member and the invitation are named by opaque id. */
 export type SignInHelpInput = { operatorId: string; workspaceId: string; userId: string };
 export type ResendInvitationInput = { operatorId: string; workspaceId: string; invitationId: string };
+/** `channel`: `link` where no email is sent, so the operator is given the link once. */
+export type FirstAdminInput = ResendInvitationInput & { channel: 'email' | 'link' };
+/**
+ * `joined`: someone is a member already. `changed`: not the invitation the operator saw (a second press, or another
+ * operator). Nothing changed in either.
+ */
+export type FirstAdminResult = 'sent' | 'not_active' | 'joined' | 'changed';
+
+/** Anyone who ever joined, removed and paused included: from then on the company manages its own invitations. */
+const joined = async (store: WorkspaceStore, workspaceId: string) => (await store.listMembers(workspaceId)).length > 0;
+const firstAdminOf = async (store: WorkspaceStore, workspaceId: string) =>
+  (await store.listInvitations(workspaceId)).find((i) => i.role === 'admin');
 
 /**
  * A company's people for the operator console (AIV-P2-204). Every call runs inside withWorkspace(<that workspace>) as
  * the app role, under the unchanged tenant policies (ADR-012 point 6). Callers check the platformOperator policy first.
  */
-export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePorts<Tx>) {
+export function companyPeopleUseCases<Tx>({ inWorkspace, newId, now }: CompanyPeoplePorts<Tx>) {
+  const linkEnd = async (store: WorkspaceStore, workspaceId: string) =>
+    invitationExpiry(now(), withDefaults(await store.readSettings(workspaceId)).invitationDays);
+
+  /**
+   * One change to the first admin's invitation. The workspace row is held, so two operators' presses run one after the
+   * other, and an admin's accept, which takes it before its invitation, runs wholly before or after.
+   * `replace` answers null when the invitation is not the one the operator saw; audited last in both logs.
+   */
+  function onFirstAdmin(
+    { operatorId, workspaceId }: FirstAdminInput,
+    action: 'invitation.link_reissued' | 'invitation.address_changed',
+    replace: (store: WorkspaceStore, tx: Tx) => Promise<{ invitationId: string; replaced?: string } | null>,
+  ): Promise<FirstAdminResult> {
+    return inWorkspace(workspaceId, async (store, tx): Promise<FirstAdminResult> => {
+      if ((await store.lockWorkspace(workspaceId))?.status !== 'active') return 'not_active';
+      if (await joined(store, workspaceId)) return 'joined';
+      const done = await replace(store, tx);
+      if (!done) return 'changed';
+      await store.operatorAudit(workspaceId, operatorId, {
+        action,
+        subject: { type: 'invitation', id: done.invitationId },
+        after: { workspaceId, ...(done.replaced && { replacedInvitationId: done.replaced }) },
+      });
+      return 'sent';
+    });
+  }
+
   return {
+    /** The first admin's invitation while the workspace is active and has no member; null otherwise. */
+    firstAdminInvitation(workspaceId: string): Promise<FirstAdminInvitation | null> {
+      return inWorkspace(workspaceId, async (store) => {
+        if ((await store.findWorkspace(workspaceId))?.status !== 'active') return null;
+        if (await joined(store, workspaceId)) return null;
+        const found = await firstAdminOf(store, workspaceId);
+        if (!found) return null;
+        const { id, email, expiresAt } = found;
+        return { id, email, expiresAt, expired: invitationState(found, now()) === 'expired' };
+      });
+    },
+
+    /**
+     * "Send again" for a workspace nobody has joined (AIV-P5-084): a new link to the same address, the old one opens
+     * nothing. `seen` is the link's end the operator confirmed, so a second press sends nothing. No place is claimed:
+     * with no member and this the one invitation, the company's places are all free.
+     */
+    resendFirstAdmin(
+      input: FirstAdminInput & { seen: Date },
+      send: (tx: Tx, invitation: Invitation, token: string) => Promise<void>,
+    ): Promise<FirstAdminResult> {
+      const { workspaceId, invitationId, seen, channel } = input;
+      return onFirstAdmin(input, 'invitation.link_reissued', async (store, tx) => {
+        const before = await firstAdminOf(store, workspaceId);
+        if (before?.id !== invitationId || before.expiresAt.getTime() !== seen.getTime()) return null;
+        const token = newToken(workspaceId);
+        const invitation = await store.replaceInvitationToken(
+          workspaceId,
+          invitationId,
+          hashToken(token),
+          await linkEnd(store, workspaceId),
+          channel,
+        );
+        if (!invitation) return null;
+        await send(tx, invitation, token);
+        return { invitationId };
+      });
+    },
+
+    /**
+     * "Change address" (AIV-P5-084): the old invitation is taken back and a new one made and sent, in one transaction,
+     * so the old link opens nothing from the moment the new one exists.
+     */
+    changeFirstAdmin(
+      input: FirstAdminInput & { email: string },
+      send: (tx: Tx, invitation: Invitation, token: string) => Promise<void>,
+    ): Promise<FirstAdminResult> {
+      const { operatorId, workspaceId, invitationId, email, channel } = input;
+      return onFirstAdmin(input, 'invitation.address_changed', async (store, tx) => {
+        if ((await firstAdminOf(store, workspaceId))?.id !== invitationId) return null;
+        // SAFETY: the old link ends here, in the new one's transaction.
+        if (!(await store.closeInvitation(workspaceId, invitationId, 'revokedAt', now()))) return null;
+        const token = newToken(workspaceId);
+        const invitation = await store.insertInvitation(workspaceId, {
+          id: newId(),
+          email: email.trim().toLowerCase(),
+          name: null,
+          role: 'admin',
+          title: null,
+          jobIds: [],
+          clientIds: [],
+          groupId: null,
+          channel,
+          words: null,
+          invitedBy: operatorId,
+          expiresAt: await linkEnd(store, workspaceId),
+          tokenHash: hashToken(token),
+        });
+        await send(tx, invitation, token);
+        return { invitationId: invitation.id, replaced: invitationId };
+      });
+    },
+
     /** Null when there is no such workspace. Only the fields `CompanyPeople` names leave the transaction. */
     listPeople(workspaceId: string): Promise<CompanyPeople | null> {
       return inWorkspace(workspaceId, async (store) => {
@@ -111,12 +227,11 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
         if (invitationState(before, now()) !== 'open' && recruits(before.role) && (await placesFull(tx)))
           return 'places_full';
         const token = newToken(workspaceId);
-        const days = withDefaults(await store.readSettings(workspaceId)).invitationDays;
         const invitation = await store.replaceInvitationToken(
           workspaceId,
           invitationId,
           hashToken(token),
-          invitationExpiry(now(), days),
+          await linkEnd(store, workspaceId),
           'email',
         );
         if (!invitation) throw new WorkspaceError('invitation_invalid');

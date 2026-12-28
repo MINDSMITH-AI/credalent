@@ -74,6 +74,7 @@ export const ACTIONS = [
   'evidence_request.link_reissued',
   // AIV-P1-205: an invitation's link was replaced; the old one opens nothing. Never the token or the email.
   'invitation.link_reissued',
+  'invitation.address_changed',
   // AIV-P1-206: a job closed or reopened, with the stages before and after; the reason is the note.
   'job.closed',
   'job.reopened',
@@ -507,6 +508,7 @@ export const PLATFORM_ACTIONS = [
   'ops.workspace_people_viewed',
   'member.sign_in_help_sent',
   'invitation.link_reissued',
+  'invitation.address_changed',
   // AIV-P2-205: an operator's change of a company's owner, agreed by a second one: waiting for the owner's 3 days,
   // stopped by the owner, cancelled or applied by the worker. The workspace is the subject; user ids only.
   'owner.change_waiting',
@@ -641,6 +643,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'section',
   // AIV-P5-056: the first admin's invitation, by id.
   'invitationId',
+  // AIV-P5-084: the invitation an address change took back.
+  'replacedInvitationId',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: an invoice's number, status and total in minor units, and its credit note's id.
   'invoiceNumber',
   'invoiceStatus',

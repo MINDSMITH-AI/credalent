@@ -3618,7 +3618,40 @@
         },
         "doneNoLink": "{name} is created. Email is off here and the invitation link was already given."
       },
-      "intro": "Each workspace is a separate company or agency, and their data never mixes."
+      "intro": "Each workspace is a separate company or agency, and their data never mixes.",
+      "firstAdmin": {
+        "title": "First admin’s invitation",
+        "ends": "Link ends {date, date, fullDate} ({timeZone})",
+        "ended": "Link ended {date, date, fullDate} ({timeZone})",
+        "close": "Close",
+        "cancel": "Cancel",
+        "sending": "Sending…",
+        "send": {
+          "open": "Send again",
+          "title": "Send the invitation again",
+          "preview": "A new link goes to {email}. The old link stops working.",
+          "confirm": "Send new link"
+        },
+        "change": {
+          "open": "Change address",
+          "title": "Change the admin’s address",
+          "email": "New email address",
+          "invalid": "Enter an email address.",
+          "preview": "Preview",
+          "back": "Back to edit",
+          "summary": "The invitation to {old} is withdrawn and its link stops working. A new one goes to {email}.",
+          "confirm": "Change address"
+        },
+        "done": "A new invitation is on its way.",
+        "linkLabel": "Invitation link",
+        "doneLink": "Email is off here: copy this invitation link and send it to the admin. It is shown only now.",
+        "failed": "That did not go through. Try again.",
+        "errors": {
+          "joined": "Someone has joined this workspace, so its team manages invitations now. Nothing changed.",
+          "changed": "This invitation changed since the page was opened. Nothing changed. Check it and try again.",
+          "not_active": "This workspace is not active. Nothing was sent."
+        }
+      }
     },
     "catalogue": {
       "title": "Master data",
@@ -4588,7 +4621,8 @@
           "sign_in_help_sent": "Sign-in help emailed to a workspace member"
         },
         "invitation": {
-          "link_reissued": "Workspace invitation sent again"
+          "link_reissued": "Workspace invitation sent again",
+          "address_changed": "Workspace admin’s invitation address changed"
         },
         "ai_budget": {
           "changed": "Daily AI budget changed"
@@ -8911,7 +8945,8 @@
         "invitation": {
           "revoked": "Took an invitation back",
           "accepted": "Joined the workspace",
-          "link_reissued": "Made a new invitation link"
+          "link_reissued": "Made a new invitation link",
+          "address_changed": "Moved an invitation to another address"
         },
         "github_login": {
           "proven": "Confirmed a GitHub account"

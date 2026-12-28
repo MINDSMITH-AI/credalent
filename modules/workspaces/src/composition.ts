@@ -552,6 +552,7 @@ export const createCompanyPeople = (
 ): CompanyPeopleConsole =>
   companyPeopleUseCases({
     inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx)),
+    newId,
     now,
   });
 

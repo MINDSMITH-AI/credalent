@@ -176,6 +176,9 @@ const revokeSessions = vi.fn(async (_userId: string) => {});
 const calls = vi.hoisted(() => [] as string[]);
 const queueSignInHelp = vi.hoisted(() => vi.fn(async (_notifications: unknown, _tx: unknown, _input: unknown) => true));
 const companyPeopleConsole = vi.hoisted(() => ({
+  firstAdminInvitation: vi.fn(async (_workspaceId: string): Promise<unknown> => null),
+  resendFirstAdmin: vi.fn(async (_input: unknown, _send?: unknown): Promise<string> => 'sent'),
+  changeFirstAdmin: vi.fn(async (_input: unknown, _send?: unknown): Promise<string> => 'sent'),
   listPeople: vi.fn(async (_workspaceId: string): Promise<unknown> => {
     calls.push('listPeople');
     return { members: [], invitations: [] };
@@ -293,6 +296,7 @@ const listStatuses = vi.hoisted(() => vi.fn());
 const listPending = vi.hoisted(() => vi.fn());
 // AIV-P2-039: the creator's decision email, queued in the change's transaction; null is "sending is off".
 const queueEmail = vi.hoisted(() => vi.fn(async (_ctx: unknown, _input: unknown) => ({ messageId: 'm' })));
+const cancelQueued = vi.hoisted(() => vi.fn(async (_ctx: unknown, _causedBy: string, _template: string) => true));
 const notifications = vi.hoisted(() => ({
   on: true as boolean,
 }));
@@ -300,7 +304,7 @@ const queueTestMessage = vi.hoisted(() => vi.fn(async (_db: unknown, _input: { t
 vi.mock('./notifications', () => ({
   getTestMessages: () => ({ inbox: { queueTestMessage }, origin: 'https://app.credalent.example' }),
   getNotifications: () =>
-    notifications.on ? { notifications: { queueEmail }, origin: 'https://app.credalent.example' } : null,
+    notifications.on ? { notifications: { queueEmail, cancelQueued }, origin: 'https://app.credalent.example' } : null,
 }));
 const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ total: 1, summaries: [summary] })));
 // The dashboard's reads (AIV-P2-051) and the catalogue history's (AIV-P2-050).
@@ -799,6 +803,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
     ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
     ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
+    ['getFirstAdminInvitation', 'workspaces.set_up', () => m.getFirstAdminInvitation(DEMO)],
+    ['resendFirstAdminInvitation', 'workspaces.set_up', () => m.resendFirstAdminInvitation(any)],
+    ['changeFirstAdminAddress', 'workspaces.set_up', () => m.changeFirstAdminAddress(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
     // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).
@@ -3130,6 +3137,54 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
         },
       },
     );
+  });
+
+  type FirstSend = (tx: string, invitation: object, token: string) => Promise<void>;
+  const moved = { workspaceId: DEMO, invitationId: 'invitation-1', email: 'omar.agency@example.com' };
+  const sends = (result: string) =>
+    companyPeopleConsole.changeFirstAdmin.mockImplementationOnce(async (_input, send) => {
+      await (send as FirstSend)(
+        'tx',
+        { id: 'invitation-2', email: moved.email, role: 'admin', expiresAt: new Date(0) },
+        'the-token',
+      );
+      return result;
+    });
+
+  // SAFETY: mutation check: `sendFirstAdmin` asked for 'workspaces.view', and getFirstAdminInvitation likewise -> the role table above failed
+  // SAFETY: mutation check: the replaced invitation not passed on, so nothing cancelled -> the emailed case failed
+  // SAFETY: mutation check: returned the link whatever the result -> the rolled-back case failed
+  // SAFETY: mutation check: returned the link where email is on -> the emailed case failed
+  it.each([
+    ['emailed, and the console is given no link', true, 'sent', { ok: true, link: null }],
+    [
+      'where sending is off, given once and not emailed',
+      false,
+      'sent',
+      { ok: true, link: 'https://app.credalent.example/invite?token=the-token' },
+    ],
+    ['rolled back because someone joined: no link', false, 'joined', { ok: false, error: 'joined' }],
+  ])('AIV-P5-084: a first admin’s new link is %s', async (_, on, result, expected) => {
+    session.mockResolvedValue(PIA);
+    queueEmail.mockClear();
+    cancelQueued.mockClear();
+    notifications.on = on;
+    sends(result);
+    try {
+      await expect(operatorModule.changeFirstAdminAddress(moved)).resolves.toEqual(expected);
+    } finally {
+      notifications.on = true;
+    }
+    expect(companyPeopleConsole.changeFirstAdmin).toHaveBeenLastCalledWith(
+      { ...moved, operatorId: PIA, channel: on ? 'email' : 'link' },
+      expect.any(Function),
+    );
+    expect(queueEmail.mock.calls.map(([, email]) => (email as { to: string }).to)).toEqual(on ? [moved.email] : []);
+    // What still waits for the replaced invitation is taken back first, in the change's transaction.
+    expect(cancelQueued.mock.calls).toEqual(
+      on ? [[{ tx: 'tx', workspaceId: DEMO }, moved.invitationId, 'member-invitation']] : [],
+    );
+    if (on) expect(cancelQueued.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
   });
 
   const running = trialOf(DEMO, 'active', '2099-01-01');
