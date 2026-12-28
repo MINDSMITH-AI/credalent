@@ -112,8 +112,9 @@ export function Ring({
           {value}
           {percentSign && <span className="text-card">{percentSign}</span>}
         </b>
-        {/* Inherits the text colour at 70 % (not text-3), so it reads on a light card and on the ink band alike. */}
-        {unit && size !== 'inline' && <span className="text-caption opacity-70">{unit}</span>}
+        {/* Inherits the text colour (not text-3), so it reads on a light card and on the ink band alike; never faded, which
+            failed the contrast rule wherever that colour is already grey (Compare). */}
+        {unit && size !== 'inline' && <span className="text-caption">{unit}</span>}
       </span>
     </span>
   );
