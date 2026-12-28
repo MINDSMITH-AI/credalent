@@ -18,7 +18,15 @@ import { CHOICE_SUBJECTS } from '../domain/choices.ts';
 import { CANDIDATE_SUBJECTS, SWITCHABLE } from '../domain/candidate.ts';
 import { MESSAGE_STATUSES } from '../domain/email.ts';
 import { NOTIFICATION_KINDS, SUBJECT_NAMES } from '../domain/inbox.ts';
-import { AUDIENCE_ROLES, BODY_MAX, BUTTON_MAX, SCOPES, TARGET_KEYS, TITLE_MAX } from '../domain/broadcast.ts';
+import {
+  AUDIENCE_ROLES,
+  BODY_MAX,
+  BUTTON_MAX,
+  SCOPES,
+  SECOND_PERSON_OVER,
+  TARGET_KEYS,
+  TITLE_MAX,
+} from '../domain/broadcast.ts';
 import { RULE_KEYS, WORDS_MAX } from '../domain/rules.ts';
 
 export const notifications = pgSchema('notifications');
@@ -316,6 +324,8 @@ export const broadcast = notifications.table(
     heldAt: timestamp('held_at', tz),
     /** How many people it was for when it was confirmed, then counts only of what happened. Never who. */
     expectedCount: integer('expected_count').notNull(),
+    /** A second operator agreed to these words and this audience (AIV-P2-226): the worker does not hold it at 500. */
+    secondPersonAgreed: boolean('second_person_agreed').notNull().default(false),
     /** The workspaces already told: not visited again when another one is retried, so a later joiner gets nothing. */
     deliveredWorkspaceIds: uuid('delivered_workspace_ids').array().notNull().default([]),
     sentCount: integer('sent_count').notNull().default(0),
@@ -327,6 +337,11 @@ export const broadcast = notifications.table(
     check('broadcast_body_check', sql`char_length(${t.body}) between 1 and ${sql.raw(String(BODY_MAX))}`),
     check('broadcast_button_check', sql`char_length(${t.button}) between 1 and ${sql.raw(String(BUTTON_MAX))}`),
     check('broadcast_kind_check', sql`${t.kind} in ('good_to_know', 'needs_you', 'act_now')`),
+    // More than 500 people is stored only as agreed by a second operator (ADR-029 point 8), whatever the code does.
+    check(
+      'broadcast_over_limit_agreed',
+      sql`${t.expectedCount} <= ${sql.raw(String(SECOND_PERSON_OVER))} or ${t.secondPersonAgreed}`,
+    ),
     index('broadcast_send_idx').on(t.sendAt),
   ],
 );

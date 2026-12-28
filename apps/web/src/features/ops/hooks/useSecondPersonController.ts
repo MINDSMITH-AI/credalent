@@ -1,7 +1,14 @@
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { SecondPersonView, WaitingRequest } from '../domain/secondPerson.ts';
-import { agreeRequestAction, previewRequestAction, refuseRequestAction } from '../services/secondPerson.ts';
+import {
+  agreeRequestAction,
+  previewRequestAction,
+  refuseRequestAction,
+  withdrawRequestAction,
+} from '../services/secondPerson.ts';
+
+const SEND = { agree: agreeRequestAction, refuse: refuseRequestAction, withdraw: withdrawRequestAction };
 
 /**
  * The requests waiting for a second person on the console home (AIV-P2-200): the open preview and its decision. Nothing
@@ -23,8 +30,14 @@ export function useSecondPersonController(requests: WaitingRequest[] | null): Se
     preview,
     onOpen: (request, decision) => {
       setError(null);
-      setPreview('loading');
       setOpen({ request, decision });
+      // Taking back applies nothing, so there is nothing to read: the card names the change from the row.
+      if (decision === 'withdraw') {
+        awaited.current = null;
+        setPreview({ changes: null, refused: false });
+        return;
+      }
+      setPreview('loading');
       // What it would change is read when the preview opens, from the stored request and the live data.
       awaited.current = request.id;
       const show = (answer: SecondPersonView['preview']) => {
@@ -39,8 +52,7 @@ export function useSecondPersonController(requests: WaitingRequest[] | null): Se
     onConfirm: async () => {
       if (!open) return false;
       setError(null);
-      const send = open.decision === 'agree' ? agreeRequestAction : refuseRequestAction;
-      const result = await send({ requestId: open.request.id });
+      const result = await SEND[open.decision]({ requestId: open.request.id });
       if (!result.ok) {
         setError(result.error);
         // The list may have moved on (used, refused or expired): read it again behind the open preview.

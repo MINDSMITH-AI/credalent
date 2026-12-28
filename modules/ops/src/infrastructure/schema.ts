@@ -180,15 +180,20 @@ export const approvalRequest = ops.table(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     decidedBy: uuid('decided_by'),
     // `expired`: closed by the next identical ask after its 24 hours, by nobody, so that ask can be stored.
-    decision: text({ enum: ['agreed', 'refused', 'expired'] }),
+    // `withdrawn`: taken back by the person who asked (AIV-P2-227).
+    decision: text({ enum: ['agreed', 'refused', 'expired', 'withdrawn'] }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     // Set with the agreement, in the transaction of the change it allowed: a request is used once.
     usedAt: timestamp('used_at', { withTimezone: true }),
   },
   (t) => [
-    // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does.
-    check('approval_request_two_people', sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.askedBy}`),
-    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired')`),
+    // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does; except that the asker,
+    // and nobody else, takes their own request back (AIV-P2-227).
+    check(
+      'approval_request_two_people',
+      sql`${t.decidedBy} is null or (${t.decidedBy} = ${t.askedBy}) = (${t.decision} is not distinct from 'withdrawn')`,
+    ),
+    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired', 'withdrawn')`),
     check(
       'approval_request_decided_whole',
       sql`(${t.decision} is null) = (${t.decidedAt} is null) and (${t.decidedBy} is not null) = (${t.decision} is not null and ${t.decision} <> 'expired')`,
