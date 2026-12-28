@@ -508,13 +508,13 @@ describe('with scanning on, an arrival is filed once its file is clean', () => {
     expect(await named('Mark Reyes CV.pdf')).toBe(0);
   });
 
-  it('the page still reads while the workspace is paused', async () => {
+  it('nothing of it reads or changes while the workspace is paused (AIV-P2-037)', async () => {
     const jobId = await newJob();
     await turnOn(jobId);
     await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
     try {
-      expect((await as(LAYLA, (ctx) => intake.jobChannels(ctx, jobId))).on).toEqual(['api']);
-      expect(await as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId))).toEqual([]);
+      await expect(as(LAYLA, (ctx) => intake.jobChannels(ctx, jobId))).rejects.toBeInstanceOf(WorkspacePausedError);
+      await expect(as(LAYLA, (ctx) => intake.listNeedsReview(ctx, jobId))).rejects.toBeInstanceOf(WorkspacePausedError);
       await expect(turnOff(jobId)).rejects.toBeInstanceOf(WorkspacePausedError);
     } finally {
       await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);

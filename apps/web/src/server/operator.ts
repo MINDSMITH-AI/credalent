@@ -491,15 +491,19 @@ const live = () => catalogueEditor().live;
  */
 const CHANGES = {
   // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
-  status: async (by: Asker, input: { workspaceId: string; change: StatusChange; reason: string }, agreed?: Agreed) => {
-    const { workspaceId, change, reason } = input;
+  status: async (
+    by: Asker,
+    input: { workspaceId: string; change: StatusChange; reason: string; reasonForMembers?: boolean },
+    agreed?: Agreed,
+  ) => {
+    const { workspaceId, change, reason, reasonForMembers = false } = input;
     const pause = change === 'suspend' ? true : change === 'reactivate' ? false : null;
     const also =
       pause === null
         ? await decisionEmail(workspaceId, change, reason, by)
         : (tx: Tx) => getJobs().pausePublicListings(tx, workspaceId, pause);
     await getWorkspaces().changeStatus(
-      { operatorId: by.userId, workspaceId, change, reason },
+      { operatorId: by.userId, workspaceId, change, reason, reasonForMembers },
       // The agreement in the change's own transaction, before its other writes here and its audit entries: a request
       // that cannot be used throws, and the whole change rolls back.
       agreed || also ? async (tx) => (await agreed?.(tx), await also?.(tx)) : undefined,
@@ -804,7 +808,13 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
  * itself too. Throws `WorkspaceError` from the contract.
  */
 export const applyStatusChange = (workspaceId: string, change: StatusChange, reason: string) =>
-  guarded(statusChangeAction(change), 'status', { workspaceId, change, reason });
+  guarded(statusChangeAction(change), 'status', {
+    workspaceId,
+    change,
+    reason,
+    // Stored with a request, so one asked for while the console promised members would not see it never shows it.
+    ...(change === 'suspend' && { reasonForMembers: true }),
+  });
 
 /**
  * "Your Credalent workspace is approved" or "… was not approved" (with the reason) to the creator, from the operator,

@@ -3,16 +3,16 @@ import { signIn } from './auth.ts';
 import { expectAccessible } from './gallery.ts';
 import { approvedWorkspace, PIA, secondPersonAgrees } from './workspaces.ts';
 
-// AIV-P2-037 (ADR-012): Pia Platform suspends and reactivates a workspace; its admin reads but cannot start work.
+// AIV-P2-037 (ADR-012): Pia Platform suspends and reactivates a workspace; its admin can open nothing in it.
 // AIV-P2-200 (ADR-029 point 8): the suspension is only asked for until Theo Platform, a second Owner, agrees. Each
 // run's admin gets a new workspace that Pia approved (the Omar Agency persona, as a fresh synthetic address;
 // approvedWorkspace in workspaces.ts), so the seeded "Gulf Talent Partners", which other specs read in parallel, stays
-// active. The worker, AI and email parts of the ticket have no code to stop yet (no worker, no AI call, no email); the
-// server refusal is mutation-checked in the workspaces module and tests/integration/src/ops-status.test.ts. Synthetic
+// active. What a suspension refuses on the server (actions, files, API keys, the connector) is proven and
+// mutation-checked in tests/integration/src/workspace-lockout.test.ts; the worker's part is not built yet. Synthetic
 // people only.
 
-const BANNER = 'This workspace is paused by Credalent. You can read everything. New work is paused.';
-const PREVIEW = 'Members can still read everything. New work, AI calls and emails stop.';
+const PAUSED = 'This workspace is paused by Credalent.';
+const PREVIEW = 'Members cannot sign in. Published jobs come off the candidate site.';
 
 /** A new workspace and its admin, signed in, in a browser context of their own. */
 async function newWorkspace(browser: Browser, baseURL: string) {
@@ -55,7 +55,7 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
   // Pia is an Owner, who may not suspend alone: the button says that it asks (AIV-P2-200).
   const confirm = dialog.getByRole('button', { name: 'Ask a second person to agree' });
   // Scenario: A suspension is applied and audited
-  await dialog.getByRole('textbox', { name: 'Reason' }).fill('Pilot ended on 30 Nov 2026');
+  await dialog.getByRole('textbox', { name: /^Reason/ }).fill('Pilot ended on 30 Nov 2026');
   await confirm.click();
   await expect(dialog).toBeHidden();
   // Scenario: Ask, then agree (AIV-P2-200): Pia only asked, so the workspace stays active until Theo agrees.
@@ -68,21 +68,21 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
     /^Suspended on \d{1,2} [A-Z][a-z]+ \d{4} at \d{2}:\d{2} \(Gulf time\): Pilot ended on 30 Nov 2026$/,
   );
 
-  // Scenario: Members of a suspended workspace can read but not start work
+  // Scenario: Members of a suspended workspace cannot sign in: the paused page, with the reason, on a page's address.
   await member.page.goto('/app/jobs');
-  await expect(member.page.getByRole('heading', { level: 1, name: 'Jobs' })).toBeVisible();
-  await expect(member.page.getByText(BANNER)).toBeVisible();
-  // The operator's reason never reaches members.
-  await expect(member.page.getByText('Pilot ended on 30 Nov 2026')).toHaveCount(0);
+  await expect(member.page.getByRole('heading', { level: 1, name: PAUSED })).toBeVisible();
+  await expect(member.page.getByText('Reason: Pilot ended on 30 Nov 2026')).toBeVisible();
+  await expect(member.page.getByRole('navigation')).toHaveCount(0);
   await expectAccessible(member.page);
-  const refused = await member.page.goto('/app/jobs/new');
-  expect(refused?.status()).toBe(403);
-  await expect(member.page.getByRole('heading', { level: 1, name: 'This workspace is paused.' })).toBeVisible();
+  // A page whose title is read before it renders says the same, however the address is opened.
+  await member.page.goto(`/app/candidates/${crypto.randomUUID()}`);
+  await expect(member.page.getByRole('heading', { level: 1, name: PAUSED })).toBeVisible();
+  await expect(member.page.getByText('Reason: Pilot ended on 30 Nov 2026')).toBeVisible();
 
   // Scenario: Reactivating
   await page.getByRole('button', { name: 'Reactivate' }).click();
   const again = page.getByRole('dialog', { name: `Reactivate ${member.name}?` });
-  await again.getByRole('textbox', { name: 'Reason' }).fill('Pilot extended to 31 Dec 2026');
+  await again.getByRole('textbox', { name: /^Reason/ }).fill('Pilot extended to 31 Dec 2026');
   await again.getByRole('button', { name: 'Confirm' }).click();
   await expect(again).toBeHidden();
   await expect(statusFact(page)).toHaveText('Active');
@@ -93,6 +93,6 @@ test('Feature: Suspend and reactivate a workspace', async ({ browser, page, base
   ]);
   const reopened = await member.page.goto('/app/jobs/new');
   expect(reopened?.status()).toBe(200);
-  await expect(member.page.getByText(BANNER)).toHaveCount(0);
+  await expect(member.page.getByRole('heading', { name: PAUSED })).toHaveCount(0);
   await member.close();
 });

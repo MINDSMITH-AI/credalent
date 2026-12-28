@@ -60,6 +60,8 @@ export const myApplicationSchema = z.strictObject({
   slug: z.string().nullable(),
   stage: z.enum(CANDIDATE_STAGES),
   round: z.int().nullable(),
+  /** The workspace is suspended (AIV-P2-037): the candidate is told the job is paused, and nothing of why. */
+  paused: z.boolean(),
   /** The recruiter's evidence request (AIV-P3-013): how many things it asks for and the competencies they show. */
   request: z
     .strictObject({ id: z.uuid(), state: z.enum(['waiting', 'sent']), count: z.int(), names: z.array(z.string()) })

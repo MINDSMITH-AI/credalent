@@ -988,19 +988,19 @@ describe('Scenario Outline: A workspace that is not open says why', () => {
   });
 
   // SAFETY: mutation check: removed the WorkspacePausedError branch from toolCall -> this test failed (the access refusal came back)
-  it('paused: a write tool says new work is paused, and the write never runs', async () => {
+  it('paused: a tool says the workspace is paused, and nothing runs', async () => {
     h.status = 'suspended';
     expect(await callTool(writeTool, 't-hana', 'get_job')).toEqual({
       isError: true,
-      content: [{ type: 'text', text: 'New work is paused until Credalent reactivates the workspace.' }],
+      content: [
+        {
+          type: 'text',
+          text: 'This workspace is paused by Credalent. Nothing in it can be read or changed until Credalent reactivates it.',
+        },
+      ],
     });
     expect(write).not.toHaveBeenCalled();
     expect(outcome()).toBe('paused');
-  });
-
-  it('Scenario: A paused workspace still answers read tools', async () => {
-    h.status = 'suspended';
-    expect((await callTool(standIn, 't-hana', 'list_jobs')).structuredContent).toEqual({ workspace: DEMO });
   });
 });
 

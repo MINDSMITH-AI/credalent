@@ -27,8 +27,15 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
 import { getSupportAccess } from '@/server/supportAccess';
-import { getWorkspaces, inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
+import {
+  getWorkspaces,
+  inActiveWorkspace,
+  operatorReason,
+  settingsLocked,
+  workspaceTimeZone,
+} from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
+import { OtherWorkspaces } from '../../OtherWorkspaces.tsx';
 import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
 import { inboxOnce } from './inbox/inboxOnce.ts';
@@ -133,6 +140,25 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
     const [gate, t] = await Promise.all([workspaceGate(), getTranslations(defaultLocale, defaultTimeZone)]);
     return (
       <AccessMessage title={gate?.title ?? t('access.waitingTitle')} body={gate?.body ?? t('access.waiting')}>
+        <form action={signOut} className="mt-2">
+          <Button type="submit">{t('access.signOut')}</Button>
+        </form>
+      </AccessMessage>
+    );
+  }
+  // AIV-P2-037: nothing of a suspended workspace opens (the server refuses it): why, and the way to another one.
+  if (status === 'suspended') {
+    const [t, reason, workspaces] = await Promise.all([
+      getTranslations(defaultLocale, defaultTimeZone),
+      operatorReason(),
+      switcherWorkspaces(member),
+    ]);
+    return (
+      <AccessMessage
+        title={t('access.memberSuspendedTitle')}
+        body={reason ? t('access.suspendedReason', { reason }) : t('access.suspended')}
+      >
+        <OtherWorkspaces label={t('access.switchWorkspace')} others={(workspaces ?? []).filter((w) => !w.current)} />
         <form action={signOut} className="mt-2">
           <Button type="submit">{t('access.signOut')}</Button>
         </form>

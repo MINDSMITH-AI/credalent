@@ -132,7 +132,8 @@ export function contextUseCases<Tx>({ inWorkspace, storeFor, grants, active }: C
     /**
      * Throws `ForbiddenError` unless the context's role, and for job-scoped roles a job grant, and for a recruiter in a
      * group that group's reach, allows `action`, and
-     * `WorkspacePausedError` for anything but a read while the workspace is not active, so every action that
+     * `WorkspacePausedError` for everything while the workspace is suspended and for all but reads while it waits for
+     * approval or was not approved, so every action that
      * authorises (every server entry point, AGENTS.md 1.3) inherits the suspension check. `ctx` must come from
      * `withWorkspace`, which loaded the role and status in its transaction.
      */

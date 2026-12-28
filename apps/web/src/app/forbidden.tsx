@@ -6,10 +6,10 @@ import { SignInLink } from '@/features/status-page/components/SignInLink.tsx';
 import { StatusPage } from '@/features/status-page/components/StatusPage.tsx';
 import { switcherOptions } from '@/features/shell/domain/shell.ts';
 import { workspaceGate } from '@/features/shell/services/request.ts';
-import { switchWorkspace } from '@/features/shell/services/switchWorkspace.ts';
 import { signOut } from '@/features/sign-in/services/signOut.ts';
 import { getSessionUserId } from '@/server/auth';
 import { currentMembership, getWorkspaces } from '@/server/workspace';
+import { OtherWorkspaces } from './OtherWorkspaces.tsx';
 
 export async function generateMetadata(): Promise<Metadata> {
   // The root layout's template does not apply to its own segment, so this page brands its title itself.
@@ -46,22 +46,7 @@ export default async function Forbidden() {
           {t('access.backToDesk')}
         </Link>
       )}
-      {others.length > 0 && (
-        <details className="w-full">
-          <summary className={`${buttonClassName('secondary')} cursor-pointer`}>{t('access.switchWorkspace')}</summary>
-          <ul className="mt-2 flex flex-col gap-2">
-            {others.map(({ id, name }) => (
-              <li key={id}>
-                <form action={switchWorkspace.bind(null, id)}>
-                  <button type="submit" className={buttonClassName('secondary')}>
-                    {name}
-                  </button>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <OtherWorkspaces label={t('access.switchWorkspace')} others={others} />
       {userId && (
         <form action={signOut}>
           <button type="submit" className={buttonClassName('secondary')}>
