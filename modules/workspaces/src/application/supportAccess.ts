@@ -181,7 +181,9 @@ export function supportAccessUseCases(ports: SupportAccessPorts) {
         read: (tx: Tx, grant: SupportAccess) => Promise<T>,
       ): Promise<T> {
         await settle(input.workspaceId);
-        return ports.inWorkspace(input.workspaceId, async ({ store }, tx) => {
+        return ports.inWorkspace(input.workspaceId, async ({ store, status }, tx) => {
+          // Its admins are locked out of a suspended workspace and cannot end a grant, so none reads there (AIV-P2-037).
+          if (status !== 'active') throw new SupportAccessError('not_open');
           // Held: an admin's "End access now" waits for this read, never slips between the check and it.
           const grant = await store.latest(input.workspaceId, 'share');
           // Their own grant only: an operator never reads on a colleague's.

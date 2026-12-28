@@ -63,7 +63,12 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { createCandidateSite, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import {
+  createCandidateSite,
+  createWorkspaces,
+  workspaceActiveAsSystem,
+  workspaceSuspendedAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recheckReads } from './recheckReads.ts';
@@ -280,6 +285,7 @@ const listPorts = (): MyApplicationsPorts => ({
   interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, NOW),
   request: (...args) => portal().requestFor(...args),
   listing: readListingAsSystem,
+  paused: workspaceSuspendedAsSystem,
 });
 const mine = (accountId: string) => listMyApplications(listPorts(), accountId);
 const setStage = (applicationId: string, stage: string) =>
@@ -707,6 +713,7 @@ describe('Feature: My applications', () => {
       stage: 'round_complete',
       round: 1,
       request: null,
+      paused: false,
     });
     expect(list).toContainEqual(
       expect.objectContaining({ title: 'QA Automation Engineer', stage: 'evidence_reviewed', round: null }),
@@ -723,6 +730,7 @@ describe('Feature: My applications', () => {
       'slug',
       'stage',
       'round',
+      'paused',
       'request',
     ]);
     const scored = {

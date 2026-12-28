@@ -897,7 +897,8 @@
       "withdrawing": "Withdrawing…",
       "withdrawFailed": "Your application could not be withdrawn. Try again.",
       "cancel": "Cancel",
-      "close": "Close"
+      "close": "Close",
+      "pausedJob": "This job is paused"
     },
     "deleteAccount": {
       "title": "Your account",
@@ -1157,7 +1158,6 @@
     "account": "Your account, signed in as {name}",
     "signOut": "Sign out",
     "placeholder": "This page is not available yet.",
-    "paused": "This workspace is paused by Credalent. You can read everything. New work is paused.",
     "trialEnded": "Your trial has ended. Contact Credalent.",
     "workspaceSwitcher": {
       "open": "Switch workspace: {name}",
@@ -1319,7 +1319,7 @@
       "active": "{workspace} (active)",
       "waiting": "A Credalent operator reviews every new workspace before it opens.",
       "rejected": "Your workspace was not approved. Open Credalent to see why: {link}",
-      "paused": "New work is paused until Credalent reactivates the workspace."
+      "paused": "This workspace is paused by Credalent. Nothing in it can be read or changed until Credalent reactivates it."
     },
     "rubricStatus": {
       "draft": "Draft",
@@ -1503,7 +1503,7 @@
     "memberPausedTitle": "Your access is paused",
     "memberPaused": "Your access to {workspace} is paused. Ask your workspace admin.",
     "pausedTitle": "This workspace is paused.",
-    "paused": "You can read everything. New work is paused until Credalent reactivates the workspace.",
+    "paused": "Credalent paused it. Nothing in it can be opened until Credalent reactivates it.",
     "waitingTitle": "Waiting for approval",
     "waiting": "A Credalent operator reviews every new workspace (your company’s private space in Credalent) before it opens. You can sign out and come back once it is approved: your desk opens when you sign in.",
     "rejectedTitle": "Your workspace was not approved",
@@ -1560,7 +1560,10 @@
       }
     },
     "saveFailed": "We could not save your changes. Try again.",
-    "saveForbidden": "You do not have access to do this."
+    "saveForbidden": "You do not have access to do this.",
+    "memberSuspendedTitle": "This workspace is paused by Credalent.",
+    "suspendedReason": "Reason: {reason}",
+    "suspended": "Nothing in it can be opened until Credalent reactivates it. Nothing is deleted."
   },
   "errors": {
     "title": "Something went wrong on our side",
@@ -3258,10 +3261,12 @@
           "open": "Suspend workspace",
           "openLabel": "Suspend workspace {name}",
           "title": "Suspend {name}?",
-          "body": "Members can still read everything. New work, AI calls and emails stop.",
+          "body": "Members cannot sign in. Published jobs come off the candidate site. Candidates who applied are told the job is paused. Nothing is deleted. Nothing changes until you confirm.",
           "pending": "Suspending…",
           "done": "Workspace suspended.",
-          "hint": "At least 10 characters. Recorded in the audit logs. Members do not see it."
+          "hint": "At least 10 characters. Recorded in the audit logs and shown to the workspace’s members.",
+          "confirm": "Suspend",
+          "reason": "Reason (required, sent to the workspace admin)"
         },
         "reactivate": {
           "open": "Reactivate",

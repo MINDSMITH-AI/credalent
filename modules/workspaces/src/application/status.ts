@@ -23,6 +23,8 @@ export type ExtendTrialInput = {
   reason: string;
 };
 
+const SHOWN_TO_MEMBERS = { reasonForMembers: true };
+
 /** Operator changes to a workspace's status (AIV-P2-037, ADR-012 points 6 to 8). Callers check the operator policy. */
 export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: StatusPorts<Tx>) {
   return {
@@ -50,7 +52,9 @@ export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: Stat
           before: { status: from },
           after: { status: to },
         };
-        await store.operatorAudit(workspaceId, operatorId, entry);
+        // AIV-P2-037: members see this reason on the paused page. Reasons typed before 28 Dec 2026, under "Members do
+        // not see it", carry no flag and are never shown.
+        await store.operatorAudit(workspaceId, operatorId, entry, to === 'suspended' ? SHOWN_TO_MEMBERS : undefined);
       });
     },
 

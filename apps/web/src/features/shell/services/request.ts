@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getSessionUserId } from '@/server/auth';
 import { enabledFlags } from '@/server/flags';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { currentMembership, getWorkspaces, inActiveWorkspace, rejectionReason } from '@/server/workspace';
+import { currentMembership, getWorkspaces, inActiveWorkspace, operatorReason } from '@/server/workspace';
 import { canOpen, navigation, type ScreenId } from '../domain/navigation.ts';
 import {
   parseTheme,
@@ -85,6 +85,6 @@ export async function workspaceGate(): Promise<{ title: string; body: string } |
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   if (status === 'suspended') return { title: t('access.pausedTitle'), body: t('access.paused') };
   if (status === 'pending_approval') return { title: t('access.waitingTitle'), body: t('access.waiting') };
-  const reason = (await rejectionReason().catch(() => null)) ?? '';
+  const reason = (await operatorReason().catch(() => null)) ?? '';
   return { title: t('access.rejectedTitle'), body: t('access.rejected', { reason }) };
 }

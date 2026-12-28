@@ -23,6 +23,7 @@ const sae: MyApplication = {
   slug: 'senior-ai-engineer-3f9a1c0b2d4e',
   stage: 'round_complete',
   round: 1,
+  paused: false,
   request: {
     id: '0190d4a2-0000-7000-8000-00000000e001',
     state: 'waiting',
@@ -70,6 +71,14 @@ describe('MyApplications (AIV-P3-012)', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('status').textContent).toBe('You are already on Plus');
+  });
+
+  it('Scenario: Published jobs come off the candidate site: her application reads "This job is paused" (AIV-P2-037)', () => {
+    show([{ ...bank, paused: true }]);
+    expect(screen.getByText('This job is paused')).toBeDefined();
+    cleanup();
+    show([bank]);
+    expect(screen.queryByText('This job is paused')).toBeNull();
   });
 
   it('Scenario: Sara sees her two applications', () => {

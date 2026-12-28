@@ -8,6 +8,7 @@ import {
   JOBS_IN_REACH,
   SecondFactorRequiredError,
   trialEnded,
+  WorkspacePausedError,
   type Action,
   type InWorkspace,
   type JobResource,
@@ -119,7 +120,7 @@ const activeWorkspaceOf = cache((userId: string) => getWorkspaces().activeWorksp
  * Runs `fn` in the signed-in user's active workspace. No session renders the 401 page; no active workspace yet gives
  * null; not an active member there (removed, paused, forged) renders the 403 page.
  */
-export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
+async function openActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promise<T>): Promise<{ value: T } | null> {
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
   // shortcut: the workspace is the person's active one now, not the one an old tab was opened in, so after a removal, a
@@ -137,6 +138,20 @@ export async function inActiveWorkspace<T>(fn: (ctx: WorkspaceContext) => Promis
   }
 }
 
+// AIV-P2-037: nothing of a suspended workspace opens, read or write, by any role (owner, 17 Dec 2026). Here and not
+// only in `authorize`, so a page, action or route that reads before it asks is refused too.
+// SAFETY: mutation check: removed the throw -> workspace-lockout.test.ts "a page, an action and a route" failed
+const unlessPaused =
+  <T>(fn: (ctx: WorkspaceContext) => Promise<T>) =>
+  (ctx: WorkspaceContext) => {
+    if (ctx.status === 'suspended') throw new WorkspacePausedError(ctx.status);
+    return fn(ctx);
+  };
+
+/** `openActiveWorkspace`, refused with 403 while the workspace is suspended. */
+export const inActiveWorkspace = <T>(fn: (ctx: WorkspaceContext) => Promise<T>) =>
+  openActiveWorkspace(unlessPaused(fn));
+
 /**
  * The steps of a use case that asks a model between short transactions (AIV-P1-169): each runs as `inActiveWorkspace`
  * does, in the workspace the first step found, so a workspace switch while the model answers cannot move a later step.
@@ -152,7 +167,7 @@ export function workspaceSteps(workspaceId?: string): InWorkspace {
     if (!pinned) forbidden();
     annotateSpan({ 'workspace.id': pinned });
     try {
-      return await getWorkspaces().withWorkspace(await sessionOf(userId), pinned, work);
+      return await getWorkspaces().withWorkspace(await sessionOf(userId), pinned, unlessPaused(work));
     } catch (error) {
       await refused(error);
       throw error;
@@ -204,7 +219,8 @@ export const clientName = async (ctx: WorkspaceContext, clientId: string | null)
  * null when they belong to no workspace yet. Once per request.
  */
 export const currentMembership = cache(async () => {
-  const result = await inActiveWorkspace(async (ctx) => ({
+  // A suspended workspace's member is still told its name and status: the paused page needs them.
+  const result = await openActiveWorkspace(async (ctx) => ({
     userId: ctx.userId,
     role: ctx.role,
     workspace: await getWorkspaces().getWorkspace(ctx),
@@ -226,14 +242,15 @@ export const currentMembership = cache(async () => {
 });
 
 /**
- * The operator's reason for not approving the active workspace (AIV-P2-039), shown to its creator; null when the
- * workspace is not rejected. Read from the workspace's own audit log, inside its scope, after the membership check.
+ * The operator's reason members are shown for why the active workspace takes no work: suspended (AIV-P2-037) or not
+ * approved (AIV-P2-039); null for any other status, and for a suspension recorded before members were shown reasons.
+ * Read from the workspace's own audit log, inside its scope, after the membership check.
  */
-export async function rejectionReason(): Promise<string | null> {
-  if ((await currentMembership())?.status !== 'rejected') return null;
-  const userId = await getSessionUserId();
-  const workspaceId = userId && (await getWorkspaces().activeWorkspace(userId));
-  if (!workspaceId) return null;
-  const entries = await createAudit(getDb()).listOperatorEntries(workspaceId);
-  return entries.findLast((e) => e.action === 'workspace.rejected')?.note ?? null;
+export async function operatorReason(): Promise<string | null> {
+  const member = await currentMembership();
+  if (member?.status !== 'rejected' && member?.status !== 'suspended') return null;
+  const entries = await createAudit(getDb()).listOperatorEntries(member.workspaceId);
+  if (member.status === 'rejected') return entries.findLast((e) => e.action === 'workspace.rejected')?.note ?? null;
+  const last = entries.findLast((e) => e.action === 'workspace.suspended');
+  return (last?.after?.reasonForMembers && last.note) || null;
 }

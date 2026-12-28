@@ -122,9 +122,10 @@ export const PERMISSIONS = {
   'library.read': { reads: true, scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   'library.manage': { scope: 'workspace', roles: ['owner', 'admin'] },
   // Asking the Credalent team for help and following the answer (AIV-P2-184): every member; the support module narrows a
-  // request to its asker and admins. It stays open while the workspace is paused on purpose, when help is needed most.
+  // request to its asker and admins. Like every action it is refused while the workspace is suspended (AIV-P2-037).
   // Support access (AIV-P5-060, ADR-030): the owner and admins only, so each also needs a fresh second factor. Approving is a write.
-  // Refusing, ending and reading stay open while the workspace is not active: access must always be stoppable.
+  // Refusing, ending and reading stay open while the workspace waits for approval. While it is suspended nobody reaches
+  // them, and an operator's grant reads nothing (supportAccess.ts `readUnderGrant`).
   'support_access.approve': { scope: 'workspace', roles: ['owner', 'admin'] },
   'support_access.stop': { reads: true, scope: 'workspace', roles: ['owner', 'admin'] },
   'support.request': {
@@ -133,7 +134,7 @@ export const PERMISSIONS = {
     roles: ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'],
   },
   // ADR-029 points 9 and 10: the plan and payments, and asking an admin to take the workspace over, are the owner's
-  // alone. The plan page is a read, so a paused workspace's owner can still open it.
+  // alone. The plan page is a read.
   'workspace.plan': { reads: true, scope: 'workspace', roles: ['owner'] },
   'owner.hand_over': { scope: 'workspace', roles: ['owner'] },
   // Saying yes or no to a hand-over, and undoing one: the use case lets only the person the request names do it.
@@ -247,6 +248,9 @@ export class SecondFactorRequiredError extends ForbiddenError {
  */
 export const adminOnly = (action: Action): boolean => (PERMISSIONS[action].roles as readonly Role[]).every(isAdmin);
 
-/** Whether `action` may run in a workspace with `status`: anything in an active one, only reads otherwise. */
+/**
+ * Whether `action` may run in a workspace with `status`: anything in an active one, nothing in a suspended one (owner,
+ * 17 Dec 2026, AIV-P2-037), only reads while it waits for approval or was not approved.
+ */
 export const allowedWhile = (status: WorkspaceStatus, action: Action) =>
-  status === 'active' || 'reads' in PERMISSIONS[action];
+  status === 'active' || (status !== 'suspended' && 'reads' in PERMISSIONS[action]);

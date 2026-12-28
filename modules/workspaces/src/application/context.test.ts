@@ -193,8 +193,9 @@ describe("Scenario Outline: Job-scoped roles need a grant on the record's job", 
   });
 });
 
-// AIV-P2-037: a suspended workspace keeps its reads and refuses every other action, for every role allowed it.
-describe('Scenario: Members of a suspended workspace can read but not start work', () => {
+// AIV-P2-037 (owner, 17 Dec 2026): a suspended workspace refuses every action, reads too. A workspace waiting for
+// approval keeps its reads.
+describe('Scenario: Members of a suspended workspace can neither read nor start work', () => {
   const reads: Action[] = [
     'job.list',
     'job.view',
@@ -220,9 +221,14 @@ describe('Scenario: Members of a suspended workspace can read but not start work
     'group.view',
   ];
 
-  // SAFETY: mutation check: removed the allowedWhile check from authorize -> this test failed (writes allowed)
+  // SAFETY: mutation check: allowedWhile let a suspended workspace keep its reads -> this test failed
   it.each(Object.keys(PERMISSIONS) as Action[])('%s as owner while suspended', async (action) => {
-    expect(await attempt('owner', action, J1, 'suspended')).toBe(reads.includes(action) ? 'allowed' : 'paused');
+    expect(await attempt('owner', action, J1, 'suspended')).toBe('paused');
+  });
+
+  // SAFETY: mutation check: removed the allowedWhile check from authorize -> this test failed (writes allowed)
+  it.each(Object.keys(PERMISSIONS) as Action[])('%s as owner while waiting for approval', async (action) => {
+    expect(await attempt('owner', action, J1, 'pending_approval')).toBe(reads.includes(action) ? 'allowed' : 'paused');
   });
 
   it('a role refusal still comes first, as a plain 403', async () => {

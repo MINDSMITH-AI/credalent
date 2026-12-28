@@ -28,6 +28,7 @@ import { credalentSender } from '@credalent/notifications';
 import { readApplicationStageAsSystem, withdrawApplicationAsSystem } from '@credalent/intake/composition';
 import { readInterviewStatesAsSystem } from '@credalent/interviews/composition';
 import { readListingAsSystem } from '@credalent/jobs/composition';
+import { workspaceSuspendedAsSystem } from '@credalent/workspaces/composition';
 import { cache } from 'react';
 import { getCandidateAccounts } from './candidateAccounts';
 import { getDb } from './db';
@@ -44,6 +45,7 @@ const ports = (): MyApplicationsPorts => ({
   interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, new Date()),
   request: (...args) => getPortal().requestFor(...args),
   listing: readListingAsSystem,
+  paused: workspaceSuspendedAsSystem,
 });
 
 /**

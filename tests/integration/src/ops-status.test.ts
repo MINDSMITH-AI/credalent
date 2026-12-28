@@ -158,7 +158,7 @@ describe('Feature: Suspend and reactivate a workspace', () => {
         occurredAt: NOW,
         note: 'Pilot ended on 30 Nov 2026',
         before: { status: 'active' },
-        after: { status: 'suspended' },
+        after: { status: 'suspended', reasonForMembers: true },
       }),
     ]);
     expect(await platformLog()).toEqual([
@@ -178,8 +178,8 @@ describe('Feature: Suspend and reactivate a workspace', () => {
   });
 
   // SAFETY: mutation check: removed the allowedWhile check from authorize (the request context) -> this test failed
-  it('Scenario: Members of a suspended workspace can read but not start work', async () => {
-    expect((await ranking()).jobs).toHaveLength(1);
+  it('Scenario: Members of a suspended workspace can neither read nor start work', async () => {
+    await expect(ranking()).rejects.toBeInstanceOf(WorkspacePausedError);
     await expect(
       asOmar((ctx) =>
         jobs.createJob(ctx, {
@@ -190,8 +190,11 @@ describe('Feature: Suspend and reactivate a workspace', () => {
         }),
       ),
     ).rejects.toBeInstanceOf(WorkspacePausedError);
-    // Nothing was written: still the one job, and no job.created entry beyond the first.
-    expect((await ranking()).jobs).toHaveLength(1);
+    // Nothing was written: still the one job.
+    const [{ n } = { n: 0 }] = await admin.execute<{ n: number }>(
+      sql`select count(*)::int as n from jobs.job where workspace_id = ${gulf}`,
+    );
+    expect(n).toBe(1);
   });
 
   it("hides the workspace's public jobs from the candidate site while suspended", async () => {
