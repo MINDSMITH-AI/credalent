@@ -1,4 +1,5 @@
 import 'server-only';
+import type { FirstAdminResult } from '@/features/ops/domain/firstAdmin.ts';
 import type { InvoiceListRow } from '@/features/ops/domain/invoices.ts';
 import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
@@ -166,6 +167,7 @@ import {
   supportDeliveriesAsSystem,
   type BroadcastReads,
   type ListFilter,
+  queueReplacementInvitation,
 } from '@credalent/notifications/composition';
 import { firstOfEach } from '@/features/ops/domain/bell.ts';
 import { ROLE_REQUEST_PAGE_SIZE, type RoleRequestList } from '@/features/ops/domain/roleRequests.ts';
@@ -400,32 +402,92 @@ export async function createWorkspaceForCustomer(input: {
 }): Promise<{ link: string | null; emailed: boolean }> {
   const by = await platformOperator('workspaces.set_up');
   const outbound = getNotifications();
+  const workspace = { id: input.requestKey, name: input.name };
   const created = await getWorkspaces().createForCustomer(
     { operatorId: by.userId, ...input },
     outbound
-      ? ({ tx, invitation, token }) =>
-          outbound.notifications
-            .queueEmail(
-              { tx, workspaceId: input.requestKey },
-              {
-                template: 'member-invitation',
-                to: invitation.email,
-                causedBy: invitation.id,
-                sender: { ...teamSender(by), workspace: input.name },
-                data: {
-                  role: invitation.role,
-                  scope: null,
-                  expiresAt: invitation.expiresAt,
-                  link: inviteUrl(outbound.origin, token),
-                },
-              },
-            )
-            .then(() => undefined)
+      ? ({ tx, invitation, token }) => queueFirstAdminInvitation(outbound, by, workspace, tx, invitation, token)
       : undefined,
   );
-  // shortcut: where no email is sent the link is given once and nothing gives it again ("Send again" on the company's
-  // people page only emails, AIV-P2-204); add an operator copy of a new link before real customers are set up there.
   return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null, emailed: !!outbound };
+}
+
+type FirstAdminSend = Parameters<CompanyPeopleConsole['resendFirstAdmin']>[1];
+type FirstAdminOutcome = Awaited<ReturnType<CompanyPeopleConsole['resendFirstAdmin']>>;
+
+/** The first admin's invitation as a new workspace sends it: from the operator, for that workspace. */
+async function queueFirstAdminInvitation(
+  outbound: NonNullable<ReturnType<typeof getNotifications>>,
+  by: Asker,
+  workspace: { id: string; name: string },
+  tx: Parameters<FirstAdminSend>[0],
+  invitation: Parameters<FirstAdminSend>[1],
+  token: string,
+  replaced?: string,
+): Promise<void> {
+  const ctx = { tx, workspaceId: workspace.id };
+  const email = {
+    template: 'member-invitation' as const,
+    to: invitation.email,
+    causedBy: invitation.id,
+    sender: { ...teamSender(by), workspace: workspace.name },
+    data: {
+      role: invitation.role,
+      scope: null,
+      expiresAt: invitation.expiresAt,
+      link: inviteUrl(outbound.origin, token),
+    },
+  };
+  if (replaced) await queueReplacementInvitation(outbound.notifications, ctx, replaced, email);
+  else await outbound.notifications.queueEmail(ctx, email);
+}
+
+/**
+ * The first admin's invitation of a workspace nobody has joined (AIV-P5-084); null once anyone has, or for a workspace
+ * that is not active. For the roles that set up workspaces. Checks the policy itself too.
+ */
+export async function getFirstAdminInvitation(workspaceId: string) {
+  await platformOperator('workspaces.set_up');
+  return companyPeopleConsole().firstAdminInvitation(workspaceId);
+}
+
+/** Sends a first admin's new link: emailed where email is on, else returned once, never stored or logged. */
+async function sendFirstAdmin(
+  { workspaceId, invitationId }: { workspaceId: string; invitationId: string },
+  change: (base: { operatorId: string; channel: 'email' | 'link' }, send: FirstAdminSend) => Promise<FirstAdminOutcome>,
+): Promise<FirstAdminResult> {
+  const by = await platformOperator('workspaces.set_up');
+  const outbound = getNotifications();
+  const summary = await opsReads().workspaces.getSummary(workspaceId);
+  if (!summary) throw new WorkspaceError('invitation_invalid');
+  let link: string | null = null;
+  const result = await change(
+    { operatorId: by.userId, channel: outbound ? 'email' : 'link' },
+    async (tx, invitation, token) => {
+      if (outbound) await queueFirstAdminInvitation(outbound, by, summary, tx, invitation, token, invitationId);
+      else link = inviteUrl(env().AUTH_URL ?? '', token);
+    },
+  );
+  // Never the link of a change that was rolled back.
+  return result === 'sent' ? { ok: true, link } : { ok: false, error: result };
+}
+
+/** "Send again" for a workspace nobody has joined (AIV-P5-084). */
+export async function resendFirstAdminInvitation(input: {
+  workspaceId: string;
+  invitationId: string;
+  seen: Date;
+}): Promise<FirstAdminResult> {
+  return sendFirstAdmin(input, (base, send) => companyPeopleConsole().resendFirstAdmin({ ...input, ...base }, send));
+}
+
+/** "Change address" for a workspace nobody has joined (AIV-P5-084). */
+export async function changeFirstAdminAddress(input: {
+  workspaceId: string;
+  invitationId: string;
+  email: string;
+}): Promise<FirstAdminResult> {
+  return sendFirstAdmin(input, (base, send) => companyPeopleConsole().changeFirstAdmin({ ...input, ...base }, send));
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
