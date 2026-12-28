@@ -1,5 +1,5 @@
 import type { OpenRequestStatus, RequestState, Strength } from '@credalent/evidence';
-import type { readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
+import type { CvView, readTally } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { EvidenceCard } from '@/features/evidence-profile/domain/evidenceCards.ts';
 
 export type ReadTally = ReturnType<typeof readTally>;
@@ -37,9 +37,12 @@ export type EvidenceRow = {
   request?: RequestLine;
 };
 
+/** An applicant whose CV has no finished read (AIV-P1-705): a state in words, never a score, a rank or a number. */
+export type WaitingCv = { personId: string; name: string | null; cv: CvView };
+
 /** The page as it is handed to the browser. */
 export type JobEvidenceData =
-  | { status: 'awaitingRubric'; jobId: string }
+  | { status: 'awaitingRubric'; jobId: string; waiting: WaitingCv[] }
   | {
       status: 'ready';
       jobId: string;
@@ -55,7 +58,12 @@ export type JobEvidenceData =
       gaps: 'ask' | 'met' | 'unassessed';
       /** "3 of 4 read against the 8 competencies · 1 could not be read" (AIV-P1-468, `readTally`). */
       read: ReadTally;
+      /** Newest first; empty when every CV is read. */
+      waiting: WaitingCv[];
     };
+
+/** The matrix's own part of the page: the CVs not read yet are drawn apart. */
+export type MatrixData = Omit<Extract<JobEvidenceData, { status: 'ready' }>, 'waiting'>;
 
 /** The page's filters over the request line: "Not asked yet", "Asked, waiting", "Replied". */
 export type EvidenceFilter = 'all' | 'notAsked' | 'waiting' | 'undelivered' | 'replied';
@@ -81,7 +89,7 @@ export type EvidenceStats = {
 export type RowEvidence = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; cards: EvidenceCard[] };
 
 /** The list and panel as their components draw them: one page of the filtered rows, with the filter, search and selection it keeps. */
-export type EvidenceMatrixView = Omit<Extract<JobEvidenceData, { status: 'ready' }>, 'rows'> & {
+export type EvidenceMatrixView = Omit<MatrixData, 'rows'> & {
   /** The rows of this page. */
   rows: ScoredRow[];
   /** Every row the filter and search leave, on every page. */

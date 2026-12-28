@@ -7,10 +7,19 @@ import { keptRead } from './schema.ts';
 export const keptReadStore = (tx: Tx): KeptReadStore => ({
   async keep(workspaceId, { kind, input }, at) {
     const address = 'url' in input ? input.url : input.login;
-    await tx
+    const kept = await tx
       .insert(keptRead)
       .values({ workspaceId, candidateId: input.candidateId, kind, address, input: { ...input }, keptAt: at })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ address: keptRead.address });
+    return kept.length > 0;
+  },
+  async addresses(workspaceId, candidateId) {
+    const rows = await tx
+      .select({ address: keptRead.address })
+      .from(keptRead)
+      .where(and(eq(keptRead.workspaceId, workspaceId), eq(keptRead.candidateId, candidateId)));
+    return rows.map((r) => r.address);
   },
   async take(workspaceId, candidateId) {
     const rows = await tx

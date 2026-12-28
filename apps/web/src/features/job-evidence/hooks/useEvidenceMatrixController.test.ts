@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { PAGE_SIZE, type EvidenceRow, type JobEvidenceData, type RequestLine } from '../domain/jobEvidence.ts';
+import { PAGE_SIZE, type EvidenceRow, type MatrixData, type RequestLine } from '../domain/jobEvidence.ts';
 import { useEvidenceMatrixController } from './useEvidenceMatrixController.ts';
 
 // Evidence redesign (Dec 2026): filter, search, pages and a selection that lasts across them. The server action is
@@ -21,7 +21,7 @@ const rows = [
   ...Array.from({ length: 30 }, (_, i) => person(i, { status: 'none' })),
   ...Array.from({ length: 3 }, (_, i) => person(30 + i, { status: 'sent', sentAt: null, state: 'sentByEmail' })),
 ];
-const data: Extract<JobEvidenceData, { status: 'ready' }> = {
+const data: MatrixData = {
   status: 'ready',
   jobId: '0190d4a2-0000-7000-9000-000000001051',
   jobTitle: 'Senior AI Engineer',
