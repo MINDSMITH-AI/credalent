@@ -131,6 +131,18 @@ export type ChangePlanInput = {
   reason: string;
   fields: PlanChangeFields;
 };
+/**
+ * "Give more places" (AIV-P2-205, ADR-029 point 6): more members on the plan the workspace has, from today. It names no
+ * plan, price or day: the server reads them. `basedOn` is the preview's, as for a change of plan.
+ */
+export type GivePlacesInput = {
+  operatorId: string;
+  requestKey: string;
+  basedOn: number;
+  reason: string;
+  workspaceId: string;
+  members: number;
+};
 /** `endsOn` is a UTC day, `YYYY-MM-DD`: the first day the workspace reads the default plan. */
 export type EndSubscriptionFields = { workspaceId: string; endsOn: string };
 export type EndSubscriptionInput = { operatorId: string; reason: string; fields: EndSubscriptionFields };
@@ -311,6 +323,75 @@ export function subscriptionUseCases({
     return { subscription, onDay, target, preview, vat: vatOn(await store.vatRules(), effectiveOn), after };
   }
 
+  /**
+   * SAFETY: "Give more places" as a change of plan's fields (AIV-P2-205): today's plan, from today, and only more
+   * members than today. Refused while another change waits, which this one would replace (`change_pending`).
+   */
+  async function morePlaces(store: WorkspaceSubscriptionStore, workspaceId: string, members: number) {
+    const { subscription, changes } = await loadTerms(store, workspaceId);
+    const today = day(now());
+    if (pendingChange(subscription, changes, today)) throw new SubscriptionError('change_pending');
+    const current = termsOn(subscription, changes, today);
+    if (!(members > current.members)) throw new SubscriptionError('places_not_more');
+    return { workspaceId, planId: current.planId, members, when: 'now' } as const;
+  }
+
+  /**
+   * Records a change inside the subscription's lock, once per `requestKey`: `fieldsOf` reads what to record there,
+   * `alongside` runs in the same transaction after the change and before its audit entries, which are last.
+   */
+  async function record(
+    { operatorId, requestKey, basedOn, reason }: Omit<ChangePlanInput, 'fields' | 'effectiveOn'>,
+    workspaceId: string,
+    fieldsOf: (store: WorkspaceSubscriptionStore) => Promise<PlanChangeFields> | PlanChangeFields,
+    effectiveOn?: string,
+    alongside?: (tx: Tx) => Promise<void>,
+  ): Promise<void> {
+    const note = checkReason(reason);
+    // shortcut: the members are counted just before the transaction, not inside it (another module owns them); a
+    // member added in between is the entitlement check's seat limit (AIV-P5-042, #1356).
+    const seats = await seatsInUse(workspaceId);
+    await inTransaction(workspaceId, async (store) => {
+      const subscription = await store.byWorkspace(workspaceId);
+      if (!subscription) throw new SubscriptionError('no_subscription');
+      await store.lockChanges(subscription.id);
+      if (await store.changeByRequestKey(requestKey)) return;
+      const { onDay, target, preview, vat, after } = await changeOf(store, await fieldsOf(store), seats);
+      // A change since the preview, or a preview from before a renewal, would apply something other than what was shown.
+      if (preview.basedOn !== basedOn || (effectiveOn !== undefined && preview.effectiveOn !== effectiveOn))
+        throw new SubscriptionError('changed');
+      if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
+      await store.insertChange({
+        id: newId(),
+        requestKey,
+        subscriptionId: subscription.id,
+        ...target,
+        effectiveOn: preview.effectiveOn,
+        vatVersionId: vat.versionId,
+        vatRateBp: vat.rateBp,
+        createdAt: now(),
+      });
+      await alongside?.(store.tx);
+      const entry = {
+        action: 'workspace.plan_changed',
+        subject: { type: 'workspace', id: workspaceId },
+        note,
+        before: termValues(onDay),
+      } as const;
+      const chosen = { ...termValues(target), subscriptionEffectiveOn: preview.effectiveOn };
+      await store.recordPlatform({
+        ...entry,
+        actorId: operatorId,
+        after: {
+          ...chosen,
+          subscriptionTotalMinor: after.invoice.total.amountMinor,
+          subscriptionCurrency: after.invoice.total.currency,
+        },
+      });
+      await store.recordWorkspace(operatorId, { ...entry, after: chosen });
+    });
+  }
+
   /** What ending on that day would do: the one place the day is checked, for the preview and the confirm. */
   async function endOf(store: WorkspaceSubscriptionStore, { workspaceId, endsOn }: EndSubscriptionFields) {
     const subscription = await store.byWorkspace(workspaceId);
@@ -423,50 +504,25 @@ export function subscriptionUseCases({
      * `seats_in_use`, `members_invalid`, `period_invalid`, `unchanged`, `changed`, `vat_missing`, `reason_required`,
      * `reason_has_contact`).
      */
-    async changePlan(input: ChangePlanInput): Promise<void> {
-      const { operatorId, requestKey, basedOn, effectiveOn, reason, fields } = input;
-      const note = checkReason(reason);
-      // shortcut: the members are counted just before the transaction, not inside it (another module owns them); a
-      // member added in between is the entitlement check's seat limit (AIV-P5-042, #1356).
-      const seats = await seatsInUse(fields.workspaceId);
-      await inTransaction(fields.workspaceId, async (store) => {
-        const subscription = await store.byWorkspace(fields.workspaceId);
-        if (!subscription) throw new SubscriptionError('no_subscription');
-        await store.lockChanges(subscription.id);
-        if (await store.changeByRequestKey(requestKey)) return;
-        const { onDay, target, preview, vat, after } = await changeOf(store, fields, seats);
-        // A change since the preview, or a preview from before a renewal, would apply something other than what was shown.
-        if (preview.basedOn !== basedOn || preview.effectiveOn !== effectiveOn) throw new SubscriptionError('changed');
-        if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
-        await store.insertChange({
-          id: newId(),
-          requestKey,
-          subscriptionId: subscription.id,
-          ...target,
-          effectiveOn: preview.effectiveOn,
-          vatVersionId: vat.versionId,
-          vatRateBp: vat.rateBp,
-          createdAt: now(),
-        });
-        const entry = {
-          action: 'workspace.plan_changed',
-          subject: { type: 'workspace', id: fields.workspaceId },
-          note,
-          before: termValues(onDay),
-        } as const;
-        const chosen = { ...termValues(target), subscriptionEffectiveOn: preview.effectiveOn };
-        await store.recordPlatform({
-          ...entry,
-          actorId: operatorId,
-          after: {
-            ...chosen,
-            subscriptionTotalMinor: after.invoice.total.amountMinor,
-            subscriptionCurrency: after.invoice.total.currency,
-          },
-        });
-        await store.recordWorkspace(operatorId, { ...entry, after: chosen });
-      });
+    changePlan: (input: ChangePlanInput): Promise<void> =>
+      record(input, input.fields.workspaceId, () => input.fields, input.effectiveOn),
+
+    /** What giving the workspace `members` places would do (AIV-P2-205), as `previewPlanChange`. Writes nothing. */
+    async previewPlaces(workspaceId: string, members: number): Promise<PlanChangePreview> {
+      const seats = await seatsInUse(workspaceId);
+      return inTransaction(
+        workspaceId,
+        async (store) => (await changeOf(store, await morePlaces(store, workspaceId, members), seats)).preview,
+      );
     },
+
+    /**
+     * "Give more places" (AIV-P2-205): `changePlan` for more members on today's plan, from today, with the same prices,
+     * VAT, request key and audit entries. `alongside` runs in the change's transaction before them. Throws
+     * `SubscriptionError` as `changePlan`, and `places_not_more` or `change_pending`.
+     */
+    givePlaces: ({ workspaceId, members, ...input }: GivePlacesInput, alongside?: (tx: Tx) => Promise<void>) =>
+      record(input, workspaceId, (store) => morePlaces(store, workspaceId, members), undefined, alongside),
 
     /** The first invoice the choice would make, for the preview. Writes nothing. */
     previewWorkspaceSubscription: (fields: WorkspaceSubscriptionFields): Promise<FirstInvoice> =>

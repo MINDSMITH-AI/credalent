@@ -8011,6 +8011,49 @@
         "access_refused": "{count, plural, one {# company refused support access} other {# companies refused support access}}",
         "access_ended": "{count, plural, one {# company ended support access} other {# companies ended support access}}"
       }
+    },
+    "companyChange": {
+      "sentBy": "Sent by Credalent"
+    },
+    "ownerChange": {
+      "waiting": {
+        "subject": "The owner of your workspace is about to change",
+        "preheader": "If you are still here, you can stop this change.",
+        "heading": "Credalent will change the owner of {workspace}",
+        "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
+        "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
+        "stop": "<hl>Still here? Sign in and choose “Stop this change” before {applyAt, date, fullDate}.</hl> The change is then not made.",
+        "button": "Open your team page"
+      },
+      "owner": {
+        "subject": "You are now the owner of your workspace",
+        "preheader": "Credalent made you the owner.",
+        "heading": "You are now the owner of {workspace}",
+        "body": "Two people at Credalent agreed to make you the owner, because the workspace had no owner who could do it. You now look after the plan and payments, and only you can hand the workspace over.",
+        "previous": "{person} is now an admin.",
+        "button": "Open your team page"
+      },
+      "admin": {
+        "subject": "The owner of your workspace has changed",
+        "preheader": "The change we wrote to you about has been made.",
+        "heading": "{person} is now the owner of {workspace}",
+        "body": "Nobody stopped the change we wrote to you about, so it has been made. You are now an admin and keep your work.",
+        "button": "Open your team page"
+      }
+    },
+    "ownerChangeStopped": {
+      "subject": "A change of owner was stopped",
+      "preheader": "The owner signed in and stopped it. Nothing changed.",
+      "heading": "The owner of {workspace} stopped the change",
+      "body": "The owner signed in and chose “Stop this change”. Nothing changed, and this change will not be made. To change the owner after all, ask again with a second person.",
+      "button": "Open the workspace"
+    },
+    "placesGiven": {
+      "subject": "Your workspace has more places",
+      "preheader": "Credalent added places to your workspace.",
+      "heading": "{workspace} now has {places, number} places",
+      "body": "Credalent raised the places for owners, admins and recruiters from {from, number} to {to, number}. It applies from today, on the plan you have.",
+      "button": "Open your team page"
     }
   },
   "members": {

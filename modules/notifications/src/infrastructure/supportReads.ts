@@ -18,6 +18,8 @@ const SHOWN = new Set([
   'needs-you',
   'support-access-request',
   'invoice',
+  'owner-change',
+  'places-given',
 ] as const satisfies readonly TemplateName[]);
 export type SupportTemplate = (typeof SHOWN extends Set<infer T> ? T : never) | 'candidate-email';
 const shownAs = (template: string) =>

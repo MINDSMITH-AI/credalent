@@ -12,6 +12,7 @@ import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
+import { ownerChangeUseCases } from './application/ownerChange.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { operatorCreateUseCases } from './application/operatorCreate.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
@@ -28,6 +29,7 @@ import {
   CANDIDATE_SITE_ACTOR,
   CHANNEL_ACTOR,
   TeamInvitationRequestedV1,
+  type OwnerChange,
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
@@ -120,6 +122,7 @@ export function createWorkspaces(
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
+    ...ownerChangeUseCases({ inWorkspace, storeFor, now, authorize: context.authorize }),
     ...groupsUseCases({ storeFor, newId, now, authorize: context.authorize }),
     ...context,
     ...clients,
@@ -232,6 +235,29 @@ export async function accessRequestWaitsAsSystem(
   if (found?.status !== 'requested' || !isOpen(found, now)) return false;
   const { role } = await readAccess(tx, workspaceId, userId);
   return role !== null && isAdmin(role);
+}
+
+/**
+ * The worker's pass (AIV-P2-205): each workspace in its own transaction, so a change of owner whose 3 days have passed
+ * is applied, or cancelled, once. `applied` queues the two people's emails in that transaction. Counts only.
+ */
+export function createOwnerChangeSweep(config: {
+  db: Db;
+  audit: AuditContract;
+  workspaceIds(): Promise<string[]>;
+  applied?: (tx: Tx, workspaceId: string, change: OwnerChange) => Promise<void>;
+  now?: () => Date;
+}) {
+  const workspaces = createWorkspaces(config.db, config.audit, config.now);
+  return async () => {
+    const swept = { applied: 0, cancelled: 0, failed: 0 };
+    for (const workspaceId of await config.workspaceIds())
+      await workspaces
+        .applyOwnerChange(workspaceId, config.applied && ((tx, change) => config.applied?.(tx, workspaceId, change)))
+        .then((outcome) => outcome !== 'none' && swept[outcome]++)
+        .catch(() => swept.failed++);
+    return swept;
+  };
 }
 
 export type TeamImportContract = ReturnType<typeof teamImportUseCases>;

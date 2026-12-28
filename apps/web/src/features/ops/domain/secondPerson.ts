@@ -1,9 +1,13 @@
 // A second person's OK on the console home (AIV-P2-200, ADR-029 point 8). Pure: no React, no I/O (ADR-003).
 import type { CatalogueChange } from '@credalent/jobs';
 import { z } from 'zod';
+import type { OwnerPreview, PlacesPreview } from './company.ts';
 
 /** The operator team's changes that need a second person (AIV-P2-202, AIV-P2-203): each makes or removes an Owner. */
 export const TEAM_REQUESTS = ['teamInvite', 'teamRole', 'teamRemove'] as const;
+
+/** A company's places and its owner (AIV-P2-205): the second person reads what will happen before agreeing. */
+export const COMPANY_REQUESTS = ['places', 'companyOwner'] as const;
 
 /** What agreeing would do: a workspace status change by its name, a team change, or a master data save by its kind. */
 export const REQUEST_KINDS = [
@@ -12,6 +16,7 @@ export const REQUEST_KINDS = [
   'approve',
   'reject',
   ...TEAM_REQUESTS,
+  ...COMPANY_REQUESTS,
   'pack',
   'competency',
   'jobType',
@@ -26,7 +31,7 @@ export const REQUEST_KINDS = [
 ] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 /** The kinds that are a master data save. */
-export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length, -1);
+export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length + COMPANY_REQUESTS.length, -1);
 
 /** A request waiting for a second person, as the console home lists it. Platform data only, never a candidate. */
 export type WaitingRequest = {
@@ -88,6 +93,17 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
     const [operatorId, role] = [text(input['operatorId']), text(input['role'])];
     return { what, subject: null, reason, ...(role && { to: role }), ...(operatorId && { operatorId }) };
   }
+  // A company's places or owner: the workspace is named by the caller; the places asked for are the request's own.
+  if (what === 'places' || what === 'companyOwner') {
+    const [workspaceId, members] = [text(input['workspaceId']), input['members']];
+    return {
+      what,
+      subject: null,
+      reason,
+      ...(typeof members === 'number' && { to: String(members) }),
+      ...(workspaceId && { workspaceId }),
+    };
+  }
   // The second name of a change that has two: the state an entry moves to, the family a job type moves to.
   const to = what === 'entryState' ? text(input['to']) : what === 'roleFamily' ? text(input['family']) : null;
   return {
@@ -105,12 +121,22 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
  * What agreeing would change, read from the server when the preview opens: a master data save's changes against the
  * live version (null for a change that is not master data), or `refused` when it would no longer go through.
  */
-export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean };
+export type RequestPreview = {
+  changes: CatalogueChange[] | null;
+  refused: boolean;
+  /** More places for a company: before and after, read now. */
+  places?: PlacesPreview;
+  /** A change of a company's owner: who the owner is, when they were last active, and who would replace them. */
+  owner?: OwnerPreview;
+};
 
 /** Whether Agree may be pressed: never before the second person can see what a master data save would change. */
-export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') =>
-  !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) ||
-  (typeof preview === 'object' && !preview.refused && preview.changes !== null);
+export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') => {
+  const read = typeof preview === 'object' && !preview.refused ? preview : null;
+  // SAFETY: a company's places or owner is never agreed to before the second person can read what will happen.
+  if (COMPANY_REQUESTS.some((kind) => kind === request.what)) return !!(read?.places ?? read?.owner);
+  return !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) || (read !== null && read.changes !== null);
+};
 
 /** What "Agree" and "Refuse" send: the request's opaque id. */
 export const decideRequestSchema = z.object({ requestId: z.uuid() });

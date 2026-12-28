@@ -278,6 +278,9 @@ export const LISTED = {
     'operator-invitation',
     'operator-role-changed',
     'invoice',
+    'owner-change',
+    'owner-change-stopped',
+    'places-given',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.

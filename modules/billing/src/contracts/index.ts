@@ -4,6 +4,7 @@ import type { AddFeatureInput, EditFeatureInput } from '../application/features.
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -60,6 +61,7 @@ export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
 export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -273,6 +275,14 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /** What giving the workspace this many places would do (AIV-P2-205): today's plan, from today. Writes nothing. */
+  previewPlaces(workspaceId: string, members: number): Promise<PlanChangePreview>;
+  /**
+   * "Give more places" (AIV-P2-205, ADR-029 point 6): `changePlan` limited to more members on today's plan from today,
+   * with its prices, VAT, request key and audit entries. Never fewer places (`places_not_more`), never another plan, and
+   * not while another change waits (`change_pending`). `alongside` runs in the same transaction, before the entries.
+   */
+  givePlaces(input: GivePlacesInput, alongside?: (tx: Tx) => Promise<void>): Promise<void>;
   /** What ending the subscription on a day would do (AIV-P5-079): the plan read from then and what locks. Writes nothing. */
   previewEndSubscription(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview>;
   /**

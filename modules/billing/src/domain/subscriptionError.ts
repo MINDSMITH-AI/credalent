@@ -28,7 +28,9 @@ export type SubscriptionErrorCode =
   | 'already_ended'
   | 'seats_in_use'
   | 'unchanged'
-  | 'changed';
+  | 'changed'
+  | 'places_not_more'
+  | 'change_pending';
 
 export class SubscriptionError extends Error {
   readonly code: SubscriptionErrorCode;
