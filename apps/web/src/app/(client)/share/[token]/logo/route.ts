@@ -6,6 +6,7 @@ import { getCleanFileReader } from '@/server/files';
 import { logoResponse } from '@/server/logoResponse';
 import { publicEntry } from '@/server/publicEntry';
 import { windowLimiter } from '@/server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // Each address gets the page's budget again for its logo: 60 a minute (AIV-P2-013).
 const allow = windowLimiter(60, 60_000);
@@ -20,9 +21,7 @@ export const GET = publicEntry(
   "the link's token is the only credential: it serves only the logo stored with its own live share, in its workspace",
   async (request: Request, { params }: { params: Promise<{ token: string }> }): Promise<Response> => {
     const notFound = new Response(null, { status: 404 });
-    const forwarded = request.headers.get('x-forwarded-for');
-    if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now()))
-      return new Response(null, { status: 429 });
+    if (!allow(addressOf(request.headers), Date.now())) return new Response(null, { status: 429 });
     const read = getCleanFileReader();
     const share = read && (await getClientShares().peekShare((await params).token));
     const fileId = share && logoFileId.safeParse(share.view['logoFileId']);

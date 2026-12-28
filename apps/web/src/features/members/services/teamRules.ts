@@ -1,5 +1,5 @@
 import 'server-only';
-import { recruits, WorkspaceError, type Role, type WorkspaceContext } from '@credalent/workspaces';
+import { recruits, WorkspaceError, type Group, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { featureLock } from '@/server/features';
 import { getJobs } from '@/server/jobs';
 
@@ -18,3 +18,7 @@ export const assertOwnJobs = async (ctx: WorkspaceContext, jobIds: string[]) => 
  */
 export const placeLock = async (ctx: WorkspaceContext, role: Role) =>
   recruits(role) ? featureLock(ctx, 'core.members') : null;
+
+/** Whether one of these groups holds the job, itself or through its client (ADR-029 point 11). */
+export const groupCovers = (groups: readonly Group[], job: { id: string; clientId: string | null }) =>
+  groups.some((g) => g.jobIds.includes(job.id) || (job.clientId !== null && g.clientIds.includes(job.clientId)));

@@ -1,4 +1,5 @@
 import { provenAccount } from './githubProofFixture.ts';
+import { seedJobRow } from './jobRow.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -244,6 +245,8 @@ beforeAll(async () => {
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX }))
       .id;
   w1 = await newWorkspace('Demo hiring team');
+  await seedJobRow(admin, w1, JOB);
+  await seedJobRow(admin, w1, DESIGN_JOB);
   w2 = await newWorkspace('Gulf Talent Partners');
   sara = await as(ALEX, w1, async (ctx) => {
     const created = await candidates.findOrCreatePerson(ctx, {

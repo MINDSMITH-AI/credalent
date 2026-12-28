@@ -78,8 +78,7 @@ const handler: Handler<{ applicationId: string }> = {
   },
 };
 
-const consumer = (signal?: AbortSignal) =>
-  createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW, signal });
+const consumer = () => createConsumer({ db: app, queue: 'assessment', handlers: [handler], now: () => NOW });
 
 /** A fake Service Bus delivery that records its settlement. */
 function delivery(body: unknown, deliveryCount = 1) {
@@ -208,7 +207,7 @@ describe('Scenario: Worker jobs carry their workspace', () => {
 
 describe('Scenario: Transient failures are retried', () => {
   // SAFETY: mutation check: inbox row inserted in its own transaction before the handler -> this test failed (attempt 2 skipped as a duplicate)
-  it('abandons the first two attempts with back-off and succeeds on the third', async () => {
+  it('abandons the first two attempts at once and succeeds on the third', async () => {
     failuresLeft = 2;
     const m = message();
     const settled: string[] = [];
@@ -220,7 +219,7 @@ describe('Scenario: Transient failures are retried', () => {
     }
     expect(settled).toEqual(['abandon', 'abandon', 'complete']);
     expect(runs).toHaveLength(1);
-    expect(Date.now() - started).toBeGreaterThanOrEqual(3000); // 1 s then 2 s back-off
+    expect(Date.now() - started).toBeLessThan(2000); // nothing waits in the slot (AIV-P1-424)
   });
 
   it('dead-letters after the tenth delivery fails', async () => {
@@ -262,17 +261,14 @@ describe('Scenario: Poison messages are dead-lettered', () => {
 describe('Scenario: Shutdown does not lose work', () => {
   it('lets the message in flight complete before drain resolves', async () => {
     const { promise: gate, resolve: release } = Promise.withResolvers<void>();
-    const stop = new AbortController();
     const c = createConsumer({
       db: app,
       queue: 'assessment',
       handlers: [{ ...handler, handle: () => gate } as Handler<unknown>],
       now: () => NOW,
-      signal: stop.signal,
     });
     const inFlight = delivery(message());
     void c.handle(inFlight.d);
-    stop.abort();
     let drained = false;
     const draining = c.drain().then(() => (drained = true));
     await new Promise((resolve) => setImmediate(resolve));
@@ -282,17 +278,57 @@ describe('Scenario: Shutdown does not lose work', () => {
     expect(inFlight.settled).toEqual(['complete']);
   });
 
+  // SAFETY: mutation check: the old sleep before abandon restored -> this test failed (over a second)
   it('abandons a failed message for redelivery at once instead of waiting out its back-off', async () => {
     failuresLeft = 1;
-    const stop = new AbortController();
-    const c = consumer(stop.signal);
-    const failing = delivery(message());
+    const c = consumer();
+    const failing = delivery(message(), 8);
     const started = Date.now();
     void c.handle(failing.d);
-    stop.abort();
     await c.drain();
     expect(failing.settled).toEqual(['abandon']);
     expect(Date.now() - started).toBeLessThan(1000);
+  });
+});
+
+// AIV-P1-424 "Outage ends": the messages wait out a model outage as scheduled copies, none dead-lettered.
+describe('Scenario: A model outage delays work, it never loses it', () => {
+  // SAFETY: mutation check: removed the outage branch from `settle` -> this test failed (abandoned or re-run early)
+  it('handles all 20 messages after a 5 minute outage', async () => {
+    let at = NOW.getTime();
+    const back = NOW.getTime() + 5 * 60_000;
+    const done: string[] = [];
+    const queued: { body: Envelope; due: number; retry: Delivery['retry'] }[] = [];
+    const settled: string[] = [];
+    const c = createConsumer({
+      db: app,
+      queue: 'assessment',
+      now: () => new Date(at),
+      handlers: [
+        {
+          ...handler,
+          handle: async (_tx: unknown, payload: { applicationId: string }) => {
+            if (at < back) throw Object.assign(new Error('unavailable'), { name: 'AiUnavailable', transient: true });
+            done.push(payload.applicationId);
+          },
+        } as Handler<unknown>,
+      ],
+      scheduler: {
+        schedule: async (_queue, body, due, retry) => (queued.push({ body, due: due.getTime(), retry }), '1'),
+        cancel: async () => {},
+      },
+    });
+    const send = (body: unknown, retry?: Delivery['retry']) => {
+      const { d, settled: s } = delivery(body);
+      return c.handle({ ...d, retry }).then(() => settled.push(...s));
+    };
+    await Promise.all(Array.from({ length: 20 }, () => send(message())));
+    expect(done).toEqual([]);
+    expect(queued).toHaveLength(20);
+    at = Math.max(...queued.map((m) => m.due));
+    await Promise.all(queued.map((m) => send(m.body, m.retry)));
+    expect(done).toHaveLength(20);
+    expect(settled.every((s) => s === 'complete')).toBe(true);
   });
 });
 
@@ -508,7 +544,7 @@ describe('Scenario: A slow model never keeps the last connection from other work
       },
     };
     const on = (queue: string, each: Handler<{ applicationId: string }>) =>
-      createConsumer({ db: pool, queue, handlers: [each], now: () => NOW, signal: AbortSignal.abort(), slots });
+      createConsumer({ db: pool, queue, handlers: [each], now: () => NOW, slots });
     const deliveries = ['assessment', 'evidence', 'jobs'].flatMap((queue) =>
       Array.from({ length: 4 }, () => ({ consumer: on(queue, slow), ...delivery(message()) })),
     );

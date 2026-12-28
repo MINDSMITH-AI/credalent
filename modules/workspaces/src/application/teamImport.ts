@@ -3,6 +3,7 @@
 import {
   checkRows,
   isSending,
+  listGroup,
   listPlaces,
   listRole,
   TEAM_IMPORT_MAX,
@@ -237,7 +238,9 @@ export function teamImportUseCases(ports: TeamImportPorts) {
       // SAFETY: once per row: an invited row is gone from the list, in the transaction that invited it.
       if (!found || !row) return null;
       const role = listRole(row.role);
-      if (!role || (await checked(ctx, [row]))[0] !== null) {
+      const group = listGroup(row.groupName, await workspaces.listGroups(ctx));
+      // SAFETY: a named group that is gone since the check keeps the row: sent without it they would see every job.
+      if (!role || (await checked(ctx, [row]))[0] !== null || (row.groupName.trim() !== '' && !group)) {
         await keepRow(store, ctx.workspaceId, rowId, 'check');
         return null;
       }
@@ -263,6 +266,7 @@ export function teamImportUseCases(ports: TeamImportPorts) {
           title: null,
           jobIds: [],
           clientIds: [],
+          groupId: group?.id ?? null,
           // The database holds one invitation per key and address too (`invitation_request_key`).
           requestKey: rowId,
         },

@@ -202,6 +202,9 @@ describe('Migrations', () => {
       writeFileSync(join(before, 'meta', '_journal.json'), JSON.stringify(journal));
       const run = (folder: string) =>
         migrate(migrator, { migrationsFolder: folder, migrationsSchema: 'migrations', migrationsTable: 'evidence' });
+      // A later migration's job-scope policy reads jobs.job (AIV-P1-410), which migrates before this module.
+      await migrator.execute(sql`create schema if not exists jobs`);
+      await migrator.execute(sql`create table jobs.job (id uuid)`);
       await run(before);
       const W = '0190d4a2-0000-7000-8000-00000000aa01';
       const scoped = (query: SQL) =>

@@ -71,6 +71,20 @@
       "when": 1796764579816,
       "tag": "0009_link_code_force_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798389206164,
+      "tag": "0010_marvelous_boomerang",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798389219327,
+      "tag": "0011_outbox_retention_grants",
+      "breakpoints": true
     }
   ]
 }

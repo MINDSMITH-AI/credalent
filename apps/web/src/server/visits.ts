@@ -11,6 +11,7 @@ import { getBusinessRecords } from './business';
 import { pilotMode } from './flags';
 import { publicEntry } from './publicEntry';
 import { windowLimiter } from './rateLimit';
+import { addressOf } from '@/server/client';
 
 // shortcut: per address and per replica, and the address is held in memory only; a script that changes address can still
 // inflate a count. Move to the edge's rate limit and bot rules when Front Door is set up (#34).
@@ -33,8 +34,7 @@ export const countVisit = publicEntry(
     const host = sent.get('host') ?? nextUrl.host;
     const utm = nextUrl.searchParams.get('utm_source');
     if (utm === null && fromOwnSite(sent.get('referer'), host)) return null;
-    // Behind Azure Container Apps' ingress the last X-Forwarded-For entry is the address the ingress saw.
-    const caller = sent.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
+    const caller = addressOf(sent);
     if (!allow(caller, Date.now())) return null;
     const key = visitSchema.safeParse({ audience, source: sourceOf(utm, sent.get('referer'), host) ?? 'other' });
     if (!key.success) return null;

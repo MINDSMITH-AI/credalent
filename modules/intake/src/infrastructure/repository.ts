@@ -1,4 +1,5 @@
 import { anyOf } from '@credalent/db/any-of';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import type { Tx } from '@credalent/db/client';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import {
@@ -866,16 +867,22 @@ export function uploadLinkStore(tx: Tx): UploadLinkStore {
       await tx.insert(uploadLink).values(link);
     },
     async findOpen(workspaceId, match) {
-      const [row] = await tx.select({ jobId: uploadLink.jobId }).from(uploadLink).where(openLink(workspaceId, match));
+      // Over every job (AIV-P1-410): the use case checks the member still works on the link's job, and refuses.
+      const [row] = await inWholeWorkspace(tx, () =>
+        tx.select({ jobId: uploadLink.jobId }).from(uploadLink).where(openLink(workspaceId, match)),
+      );
       return row?.jobId ?? null;
     },
     async use(workspaceId, match) {
       // One statement: of two concurrent confirms, the second waits on the row lock, then finds it used.
-      const [row] = await tx
-        .update(uploadLink)
-        .set({ usedAt: match.at })
-        .where(openLink(workspaceId, match))
-        .returning({ jobId: uploadLink.jobId });
+      // SAFETY: mutation check: used without inWholeWorkspace -> group-people.test.ts "upload link" failed
+      const [row] = await inWholeWorkspace(tx, () =>
+        tx
+          .update(uploadLink)
+          .set({ usedAt: match.at })
+          .where(openLink(workspaceId, match))
+          .returning({ jobId: uploadLink.jobId }),
+      );
       return row?.jobId ?? null;
     },
   };

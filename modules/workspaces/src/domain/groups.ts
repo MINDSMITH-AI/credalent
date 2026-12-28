@@ -80,6 +80,9 @@ export function mayHold(kind: WorkKind, role: Role, reach: Reach | null, job: Jo
   return recruits(role) && (!reach || (!!job && reachCovers(reach, job) && !reach.lookJobIds.includes(job.jobId)));
 }
 
+/** The roles a group's leader may bring into it (AIV-P2-216): never an admin, the owner or a hiring owner. */
+export const LEADER_ADDS: readonly Role[] = ['recruiter', 'interviewer'];
+
 /** A group's name as stored: trimmed, 1 to 80 characters; null when it is not one. */
 export const groupName = (name: string): string | null => {
   const trimmed = name.trim();

@@ -244,6 +244,8 @@ const REFUSAL = JSON.stringify({
 });
 
 let budgetSpent = false;
+/** A CV holding this line is answered as an unavailable model. */
+const OUTAGE_LINE = 'Ran the nightly exports during the outage.';
 const scheduled: { queue: string; envelope: Envelope; at: Date }[] = [];
 const scheduler = {
   schedule: async (queue: string, envelope: Envelope, at: Date) => (
@@ -262,7 +264,10 @@ async function consume(envelopes: Envelope[], completion: string, deliveryCount 
       provider: {
         ...fakeProvider(),
         languageModel: (d) => {
-          const fixtures = [{ when: REFUSED_LINE, status: 400, body: REFUSAL }];
+          const fixtures = [
+            { when: REFUSED_LINE, status: 400, body: REFUSAL },
+            { when: OUTAGE_LINE, status: 503, body: '{}' },
+          ];
           const model = fakeProvider({ completion, fixtures }).languageModel(d) as MockLanguageModelV4;
           models.push(model as unknown as { doGenerateCalls: { prompt: unknown }[] });
           const generate = model.doGenerate.bind(model);
@@ -710,6 +715,23 @@ describe('Feature: Accept a photo of a CV (AIV-P1-757)', () => {
     const { view } = await parse('Rana Khoury', [['Rana Khoury']], answer({}), { photo: true, bytes: 'Plain text' });
     expect(view?.status).toBe('unreadable');
     expect(analyzeCalls).toBe(0);
+  });
+});
+
+describe('Scenario: A model outage while a CV is parsed (AIV-P1-424)', () => {
+  // SAFETY: mutation check: removed the waitingForModel call from the CV parse handler -> this test failed
+  it('counts the wait from the latest try, so the CV is not shown as failed while retries go on', async () => {
+    const { sourceId, settled } = await parse('Omar Haddad', [['Omar Haddad', OUTAGE_LINE]], answer({}));
+    expect(settled).toContain('abandon');
+    await admin.execute(
+      sql`update evidence.cv_parse set requested_at = '2026-11-20T08:00:00Z' where source_id = ${sourceId}`,
+    );
+    expect(await consume(lastSent, answer({}))).toContain('abandon');
+    const [row] = await admin.execute(
+      sql`select status, requested_at from evidence.cv_parse where source_id = ${sourceId}`,
+    );
+    expect(row?.status).toBe('pending');
+    expect(new Date(row?.requested_at as string)).toEqual(NOW);
   });
 });
 
@@ -1198,7 +1220,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
 
   // SAFETY: mutation check: listCvStatuses returned the stored status again -> this test failed (pending, not failed)
   // SAFETY: mutation check: cvParseStore.retry accepted only 'failed' again -> this test failed (not_retryable)
-  it('Scenario: a parse whose last delivery never arrived reads as failed after 10 minutes, and "Try again" works', async () => {
+  it('Scenario: a parse whose last delivery never arrived reads as failed after 20 minutes, and "Try again" works', async () => {
     // Never scanned, so nothing ever runs it: the shape a lost last delivery leaves.
     const { candidateId, sourceId } = await parse('Omar Haddad', [['Omar Haddad']], answer({}), { clean: false });
     const status = async () => (await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [candidateId])))[0]?.cv?.status;
@@ -1207,18 +1229,18 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
         tx.execute(sql`update evidence.cv_parse set requested_at = ${new Date(NOW.getTime() - minutes * 60_000).toISOString()}
           where source_id = ${sourceId}`),
       );
-    await askedAgo(9);
+    await askedAgo(19);
     expect(await status()).toBe('pending');
     await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
     });
 
-    await askedAgo(11);
+    await askedAgo(21);
     expect(await status()).toBe('failed');
     const before = await parseRequests(sourceId);
     await as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB));
     expect(await parseRequests(sourceId)).toHaveLength(before.length + 1);
-    // Asked for again now, so it reads "Reading the CV…" for another 10 minutes, and a second retry queues nothing.
+    // Asked for again now, so it reads "Reading the CV…" for another 20 minutes, and a second retry queues nothing.
     expect(await status()).toBe('pending');
     await expect(as(w1, (ctx) => withJob.retryCvParse(ctx, sourceId, JOB))).rejects.toMatchObject({
       code: 'not_retryable',
@@ -1236,7 +1258,7 @@ describe('Feature: Retry a CV that failed to parse (AIV-P1-134)', () => {
     );
     // Past the limit it reads failed, so "Try again" is offered and queues a second read of the same source.
     await withWorkspace(app, w1, (tx) =>
-      tx.execute(sql`update evidence.cv_parse set requested_at = ${new Date(NOW.getTime() - 11 * 60_000).toISOString()}
+      tx.execute(sql`update evidence.cv_parse set requested_at = ${new Date(NOW.getTime() - 21 * 60_000).toISOString()}
         where source_id = ${daniel.sourceId}`),
     );
     await as(w1, (ctx) => withJob.retryCvParse(ctx, daniel.sourceId, JOB));

@@ -125,3 +125,29 @@ describe('AIV-P1-422: lock renewal', () => {
     expect(MAX_LOCK_RENEWAL_MS).toBeGreaterThan(8 * 60_000);
   });
 });
+
+// AIV-P1-424: what a rescheduled copy carries comes back on its delivery.
+describe('a rescheduled copy', () => {
+  it('has its own message id and returns the deliveries used and the outage start', async () => {
+    const sent: { messageId?: unknown; applicationProperties?: Record<string, unknown> }[] = [];
+    const scheduler = createScheduler(
+      () =>
+        ({
+          scheduleMessages: async (message: (typeof sent)[number]) => (sent.push(message), [1]),
+        }) as unknown as ServiceBusSender,
+    );
+    const envelope = newEnvelope(EvidenceFollowUp, {
+      workspaceId: '0190d4a2-0000-7000-8000-000000000001',
+      payload: { requestId: '0190d4a2-0000-7000-8000-0000000000e1' },
+      occurredAt: SENT_AT,
+    });
+    const retry = { attempt: 3, outageSince: SENT_AT.toISOString() };
+    await scheduler.schedule('evidence', envelope, FOLLOW_UP_AT, retry);
+
+    const [message] = sent;
+    expect(message?.messageId).toBe(`${envelope.id}:${FOLLOW_UP_AT.getTime()}`);
+    const delivery = toDelivery({} as never, { body: envelope, ...message } as never);
+    expect(delivery.retry).toEqual(retry);
+    expect(toDelivery({} as never, { body: envelope } as never).retry).toBeUndefined();
+  });
+});

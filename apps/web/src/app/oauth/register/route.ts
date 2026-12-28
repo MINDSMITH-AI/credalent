@@ -1,5 +1,6 @@
 import { OAuthError, parseRegistration } from '@credalent/identity';
-import { addressOf, getOAuth, oauthError, oauthServer } from '@/server/oauth';
+import { addressOf } from '@/server/client';
+import { getOAuth, oauthError, oauthServer } from '@/server/oauth';
 import { publicEntry } from '@/server/publicEntry';
 import { windowLimiter } from '@/server/rateLimit';
 

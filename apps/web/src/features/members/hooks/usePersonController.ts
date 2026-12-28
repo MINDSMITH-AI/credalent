@@ -1,9 +1,9 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ADD_ROLES, initialManageState, type ManageState } from '../domain/members.ts';
-import type { PersonDialog, PersonFacts, PersonView } from '../domain/person.ts';
+import { choicesChanged, type PersonDialog, type PersonFacts, type PersonView } from '../domain/person.ts';
 import { manageMember } from '../services/memberActions.ts';
-import { removeFromTeam, signOutPerson } from '../services/personActions.ts';
+import { removeFromTeam, setJobChoices, signOutPerson } from '../services/personActions.ts';
 
 type Answer = { error: PersonView['error']; left?: PersonView['left'] };
 
@@ -17,6 +17,7 @@ const managed = (state: ManageState): Answer => ({ error: state.feature ? 'limit
 export function usePersonController(person: PersonFacts): PersonView {
   const router = useRouter();
   const [role, setRole] = useState(ADD_ROLES.find((each) => each === person.role) ?? null);
+  const [picked, setPicked] = useState<PersonView['picked']>({});
   const [dialog, setDialog] = useState<PersonDialog | null>(null);
   const [receivers, setReceivers] = useState<Record<string, string>>({});
   const [answer, setAnswer] = useState<Answer>({ error: null });
@@ -37,6 +38,13 @@ export function usePersonController(person: PersonFacts): PersonView {
       }
       case 'jobs':
         return managed(await manageMember(initialManageState, dialog.form));
+      case 'choices': {
+        const choices = choicesChanged(person.inGroups?.rows ?? [], picked).map(({ id, choice }) => ({
+          jobId: id,
+          choice,
+        }));
+        return { error: (await setJobChoices({ userId: person.id, choices })).ok ? null : 'failed' };
+      }
       case 'signOut':
         return { error: (await signOutPerson({ userId: person.id })).ok ? null : 'failed' };
       default: {
@@ -54,6 +62,11 @@ export function usePersonController(person: PersonFacts): PersonView {
     role,
     onRole: (next) => {
       setRole(next);
+      setDone(null);
+    },
+    picked,
+    onPick: (jobId, choice) => {
+      setPicked((before) => ({ ...before, [jobId]: choice }));
       setDone(null);
     },
     dialog,

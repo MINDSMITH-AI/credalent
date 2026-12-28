@@ -84,13 +84,14 @@ const rows = async (query: ReturnType<typeof sql>) => (await admin.execute<{ n: 
 const audited = () => rows(sql`select count(*)::int as n from audit.entry`);
 
 /** "Add people" with one address (AIV-P2-209), each call a send of its own: a new request key. */
-const invite = async (email: string, role = 'recruiter', jobId?: string) => {
+const invite = async (email: string, role = 'recruiter', jobId?: string, groupId: string | null = null) => {
   const { addPeople } = await load('features/members/services/memberActions.ts');
   return addPeople({
     emails: [email],
     role,
     jobIds: jobId ? [jobId] : [],
     clientIds: [],
+    groupId,
     words: '',
     requestKey: uuidv7(),
   }) as Promise<{ ok: boolean; error?: string }>;
@@ -315,6 +316,26 @@ describe('Limits are counted from stored rows and take nothing away', () => {
     ).toBe(4);
     as(ids.sana);
     expect(await invite('omar.invited@example.com')).toMatchObject({ ok: true });
+  });
+
+  // SAFETY: mutation check: made assertRoomFor return before it asks the places -> this test failed (invited)
+  it("at 3 of 3 places a group's leader invites no recruiter into it either (AIV-P2-216)", async () => {
+    const groupId = uuidv7();
+    await admin.execute(
+      sql`insert into workspaces.work_group (id, workspace_id, name) values (${groupId}, ${ws.gulf}, 'Banking')`,
+    );
+    await admin.execute(sql`insert into workspaces.work_group_member (workspace_id, group_id, user_id, leader)
+      values (${ws.gulf}, ${groupId}, ${ids.zaid}, true)`);
+    as(ids.zaid);
+    expect(await invite('priya.invited@example.com', 'recruiter', undefined, groupId)).toEqual({
+      ok: false,
+      error: 'quota_reached',
+      feature: 'core.members',
+    });
+    expect(await rows(sql`select count(*)::int as n from workspaces.invitation where workspace_id = ${ws.gulf}`)).toBe(
+      0,
+    );
+    await admin.execute(sql`delete from workspaces.work_group where id = ${groupId}`);
   });
 
   // AIV-P2-207 (ADR-029 point 12): hiring owners and interviewers are free, so they join at the limit; a role change

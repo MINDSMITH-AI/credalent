@@ -8,6 +8,8 @@ import {
   Input,
   Note,
   PreviewConfirmCard,
+  SegmentedControl,
+  Select,
   SendIcon,
   Textarea,
 } from '@credalent/ui';
@@ -16,15 +18,16 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EmailPreview } from '@/features/decision-pack';
 import { WORDS_MAX, type AddPeopleView } from '../domain/addPeople.ts';
-import type { Option } from '../domain/members.ts';
-import { RoleCards, RoleLists, Sent, TEAM } from './AddPeopleParts.tsx';
+import { GROUPS, RoleCards, RoleLists, Sent, TEAM } from './AddPeopleParts.tsx';
 import { JobPicker } from './JobPicker.tsx';
 
 /*
  * "Add people", from docs/01-design/artboards/R-TeamInvite.dc.html (11.2, AIV-P2-209). Deviations:
- * - "What can they see?" has no "A group" choice (groups are AIV-P2-216, #1968): it is the job checkboxes, with an
- *   agency's clients, and shows only for hiring owners and interviewers; admins and recruiters see every job, and a
- *   per-job choice for recruiters is AIV-P2-215 (#1965). The artboard shows it for recruiters too.
+ * - "What can they see?" offers a recruiter "Every job" or "A group" (AIV-P2-216), once a group exists; a hiring owner or
+ *   interviewer gets the job checkboxes, with an agency's clients. The artboard draws "A group" and "Choose jobs" for
+ *   every role: a recruiter's own choice for one job is on their page (R-TeamPerson).
+ * - A group's leader opens the same page (AIV-P2-216): two roles, their own group, and that group's jobs for an
+ *   interviewer. No link to "Add many at once", which is the owner's and admins'.
  * - The role cards are the shared card radios (centred, with arrow keys), not the artboard's left-aligned pressed
  *   buttons, and Admin reads "Workspace admin", the role's name everywhere else in the app.
  * - The "can" and "Cannot" lists are worded to what the permission table gives each role, not the artboard's lines: the
@@ -48,20 +51,18 @@ import { JobPicker } from './JobPicker.tsx';
  */
 type Props = {
   view: AddPeopleView;
-  jobs: Option[];
-  clients: Option[] | null;
   /** Off (OUTBOUND), no email leaves: each person's link is shown once to copy instead. */
   outbound: boolean;
 };
 
-export function AddPeople({ view, jobs, clients, outbound }: Props) {
+export function AddPeople({ view, outbound }: Props) {
   const t = useTranslations('members');
   const tPlaces = useTranslations('members.places');
   const tForms = useTranslations('forms');
   if (view.result) return <Sent view={view} outbound={outbound} />;
   const count = view.addresses.length;
   const role = t(`roles.${view.role}`);
-  const { place } = view;
+  const { place, jobs, clients } = view;
   const full = !!place && !place.free && place.full;
   const send = t(outbound ? 'add.send' : 'add.makeLinks', { count });
   const named = [
@@ -74,7 +75,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
         <Card>
           <Field
             label={t('add.email')}
-            help={t.rich('add.emailHelp', { link: many })}
+            help={view.leads ? t('add.emailHelpLead') : t.rich('add.emailHelp', { link: many })}
             error={
               view.problems.length > 0 && (
                 <span className="flex flex-col">
@@ -102,13 +103,16 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
           </Field>
         </Card>
         <Card>
-          <RoleCards legend={t('add.what')} value={view.role} onChange={view.onRole} />
+          <RoleCards legend={t('add.what')} value={view.role} onChange={view.onRole} roles={view.roles} />
         </Card>
+        {!view.scoped && view.groups.length > 0 && <GroupCard view={view} />}
         {view.scoped && (
           <Card contentClassName="flex flex-col gap-3">
             <h2 className="text-card font-bold text-text">{t('add.see')}</h2>
+            {view.leads && <GroupSelect view={view} />}
             {/* The picker's checkboxes are its own; their ticks are read here on every change. */}
             <form
+              key={view.leads ? view.group?.value : undefined}
               onSubmit={(event) => event.preventDefault()}
               onChange={(event) => {
                 const ticked = new FormData(event.currentTarget);
@@ -193,6 +197,11 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
             ))}
           </ul>
           {named.length > 0 && <p className="text-text-2">{t('add.preview.jobs', { jobs: named.join(', ') })}</p>}
+          {view.group && (
+            <p className="text-text">
+              {t(view.scoped ? 'add.preview.groupInterviewer' : 'add.preview.group', { group: view.group.label })}
+            </p>
+          )}
           <EmailPreview email={view.email} to={view.addresses} />
           {view.emailFailed && <p className="text-text-2">{t('add.preview.noEmail')}</p>}
           {view.error && (
@@ -203,7 +212,7 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
         </div>
       </PreviewConfirmCard>
       <FormFooter>
-        <Link href={TEAM} className={buttonClassName('ghost')}>
+        <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('ghost')}>
           {tForms('cancel')}
         </Link>
         <Button variant="primary" disabled={count === 0 || full} onClick={view.onPreview}>
@@ -212,6 +221,56 @@ export function AddPeople({ view, jobs, clients, outbound }: Props) {
         </Button>
       </FormFooter>
     </div>
+  );
+}
+
+/** "What can they see?" for a recruiter: every job or a group; for whoever a leader adds, the group they lead. */
+function GroupCard({ view }: { view: AddPeopleView }) {
+  const t = useTranslations('members');
+  if (view.role !== 'recruiter') return null;
+  return (
+    <Card contentClassName="flex flex-col gap-3">
+      {view.leads ? (
+        <h2 className="text-card font-bold text-text">{t('add.see')}</h2>
+      ) : (
+        <SegmentedControl
+          legend={<span className="text-card">{t('add.see')}</span>}
+          value={view.group ? 'group' : 'every'}
+          onValueChange={(next) => view.onGroup(next === 'group' ? (view.groups[0]?.value ?? null) : null)}
+          options={[
+            { value: 'every', label: t('add.every') },
+            { value: 'group', label: t('add.aGroup') },
+          ]}
+        />
+      )}
+      {view.group && <GroupSelect view={view} />}
+    </Card>
+  );
+}
+
+/** The group they join, with how many open jobs it holds; one line where a leader leads only one. */
+function GroupSelect({ view }: { view: AddPeopleView }) {
+  const t = useTranslations('members');
+  const { group, groups } = view;
+  if (!group) return null;
+  if (view.leads && groups.length === 1)
+    return (
+      <p className="text-body text-text">
+        {t(view.scoped ? 'add.leadInterviewer' : 'add.leadGroup', { group: group.label })}
+      </p>
+    );
+  return (
+    <Field label={t('add.group')} help={!view.scoped && t('add.groupHelp')}>
+      {(control) => (
+        <Select {...control} value={group.value} onChange={(event) => view.onGroup(event.target.value)}>
+          {groups.map((each) => (
+            <option key={each.value} value={each.value}>
+              {t('add.groupOption', { group: each.label, count: each.openJobs })}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
   );
 }
 

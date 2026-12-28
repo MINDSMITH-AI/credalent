@@ -60,6 +60,7 @@ describe('generateGuide (AIV-P2-003)', () => {
     expect(draftGuide).toHaveBeenCalledWith({}, 'w1', {
       candidateId: 'daniel',
       jobId: 'job-sae',
+      retryOutage: false,
       competencyIds: ['c-retrieval', 'c-cost', 'c-llm'],
     });
     expect(rows.get('i1')).toMatchObject({ status: 'ready', createdAt: at });

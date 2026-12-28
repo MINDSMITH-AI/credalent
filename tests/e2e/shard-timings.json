@@ -1,5 +1,6 @@
 {
   "help.spec.ts": 10,
+  "groups.spec.ts": 12,
   "access.spec.ts": 24,
   "account.spec.ts": 4,
   "add-cvs-check.spec.ts": 13,
@@ -26,7 +27,7 @@
   "create-workspace.spec.ts": 3,
   "cv-status.spec.ts": 23,
   "cv-work-links.spec.ts": 4,
-  "dark-sweep.spec.ts": 83,
+  "dark-sweep.spec.ts": 89,
   "desk-demo-workspace.spec.ts": 2,
   "desk.spec.ts": 17,
   "duplicate-source-note.spec.ts": 7,
@@ -83,6 +84,7 @@
   "ops-messages.spec.ts": 20,
   "ops-moderation.spec.ts": 11,
   "ops-plans.spec.ts": 13,
+  "ops-privacy.spec.ts": 7,
   "ops-subscriptions.spec.ts": 9,
   "ops-support.spec.ts": 20,
   "ops-suspend.spec.ts": 12,
