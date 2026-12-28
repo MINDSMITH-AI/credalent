@@ -44,6 +44,7 @@ export async function loadPerson(ctx: WorkspaceContext, userId: string): Promise
   const removable = !self && member.role !== 'owner';
   const mayHold = removable ? await workspaces.whoMayHold(ctx) : () => false;
   const work = removable ? await openWorkOf(ctx, userId) : [];
+  const { handOver } = await workspaces.getHandOver(ctx);
   const now = clock();
   const zone = await workspaceTimeZone(ctx);
   const user = users.get(userId);
@@ -82,6 +83,7 @@ export async function loadPerson(ctx: WorkspaceContext, userId: string): Promise
       others.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),
       (id, item) => mayHold(id, item.kind, item.job),
     ),
+    askedToOwn: handOver?.status === 'asked' && handOver.toUserId === userId,
     lately: (await getAudit().listByActor(ctx.workspaceId, userId, LATELY, ctx)).map(({ id, action, occurredAt }) => ({
       id,
       action,

@@ -1,7 +1,7 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { ForbiddenError } from '@credalent/workspaces';
-import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool, noAudit } from '@/server/mcp';
+import { FirstRunStop, McpRefusal, mcpOrigin, mcpSessionTool, noAudit, stopIfPaused } from '@/server/mcp';
 import { getOAuth } from '@/server/oauth';
 import { getWorkspaces } from '@/server/workspace';
 import {
@@ -18,16 +18,20 @@ import {
 
 /**
  * The member's workspaces with their role in each, whether ChatGPT and Claude are on there, and which one is active;
- * none, with the link to create one, while they belong to no workspace (AIV-P1-245).
+ * none, with the link to create one, while they belong to no workspace (AIV-P1-245). Where their access is paused it
+ * says that instead (AIV-P2-212), as every tool does.
  */
 export const listWorkspaces = mcpSessionTool(
-  async ({ userId }) =>
-    listWorkspacesResult(
+  async ({ userId, workspaceId: bound }) => {
+    const mine = await getWorkspaces().listMyWorkspaces(userId);
+    await stopIfPaused(userId, bound, mine);
+    return listWorkspacesResult(
       await getTranslations(defaultLocale, defaultTimeZone),
       mcpOrigin(),
       await getWorkspaces().activeWorkspace(userId),
-      await getWorkspaces().listMyWorkspaces(userId),
-    ),
+      mine,
+    );
+  },
   {
     name: 'list_workspaces',
     input: listWorkspacesInput,
@@ -46,6 +50,7 @@ export const listWorkspaces = mcpSessionTool(
 export const switchWorkspace = mcpSessionTool(
   async ({ userId, grantId, workspaceId: bound }, { workspaceId }) => {
     const mine = await getWorkspaces().listMyWorkspaces(userId);
+    await stopIfPaused(userId, bound, mine);
     if (mine.length === 0) throw new FirstRunStop('no_workspace');
     const target = mine.find((w) => w.id === workspaceId);
     if (!target) throw new ForbiddenError();

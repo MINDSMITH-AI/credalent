@@ -610,6 +610,13 @@ export interface WorkspacesContract {
    * members page does), since this module does not know jobs.
    */
   removeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /**
+   * The owner and admins (AIV-P2-212): refuses this person here from their next request; their role, grants, groups and
+   * place stay. Refused as `holdPerson`, `undo_open` as for a removal, and `access_changed` unless they are active.
+   */
+  pauseMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /** The owner and admins: ends a pause, with what they had. As `pauseMember`; `access_changed` unless they are paused. */
+  resumeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
 
   /**
    * The user's active workspace id, re-checked against their active memberships: a pointer to one they left moves to
@@ -622,6 +629,8 @@ export interface WorkspacesContract {
    * callers pass the user id from the session only.
    */
   listMyWorkspaces(userId: string): Promise<MyWorkspace[]>;
+  /** The workspaces the user's access is paused in (AIV-P2-212), id and name only, by the same named read. */
+  listMyPausedWorkspaces(userId: string): Promise<{ id: string; name: string }[]>;
   /**
    * Re-checks membership; throws `ForbiddenError` and keeps the current active workspace when refused. The pointer is the
    * user's, not a device's (ADR-009): the browser and ChatGPT or Claude move together. Audited `workspace.switched` with

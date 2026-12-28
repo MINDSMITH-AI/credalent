@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import RecruiterLayout from './layout.tsx';
 
@@ -7,6 +8,7 @@ const state = vi.hoisted(() => ({
   operator: false,
   offers: [] as { workspaceId: string; waiting: boolean; ask: string; waitingText: string }[],
   asker: null as unknown,
+  paused: [] as { id: string; name: string }[],
 }));
 vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
@@ -19,6 +21,10 @@ vi.mock('@/server/auth', () => ({
   getIdentity: () => ({ getUser: async () => ({ id: 'u1', email: 'huda@example.com', displayName: 'Huda' }) }),
 }));
 vi.mock('@/features/shell/services/request.ts', () => ({ currentMember: async () => null }));
+vi.mock('@/server/workspace', async (actual) => ({
+  ...(await actual<typeof import('@/server/workspace')>()),
+  getWorkspaces: () => ({ listMyPausedWorkspaces: async (userId: string) => (userId === 'u1' ? state.paused : []) }),
+}));
 vi.mock('@/server/operator', () => ({ isPlatformOperator: async () => state.operator }));
 vi.mock('@/features/members/services/loadJoinOffers.ts', () => ({
   loadJoinOffers: async (user: unknown) => {
@@ -66,6 +72,33 @@ describe('a signed-in user with no workspace', () => {
     }>;
     expect(page.props.children[0]?.props.offers).toBe(state.offers);
     expect(state.asker).toMatchObject({ id: 'u1', email: 'huda@example.com' });
+    state.offers = [];
+  });
+
+  // SAFETY: mutation check: removed the paused branch from the layout -> this test failed (it offered "Create workspace")
+  it('is told that their access is paused, with a way to sign out and no create form (AIV-P2-212)', async () => {
+    state.operator = false;
+    state.paused = [{ id: 'w1', name: 'Meridian Talent' }];
+    const html = renderToStaticMarkup(await RecruiterLayout({ children: null }));
+    state.paused = [];
+    expect(html).toContain('Your access to Meridian Talent is paused. Ask your workspace admin.');
+    expect(html).toContain('Sign out');
+    expect(html).not.toContain('Create');
+  });
+
+  it('may still ask to join another workspace of their company while paused in one', async () => {
+    state.operator = false;
+    state.paused = [{ id: 'w1', name: 'Meridian Talent' }];
+    state.offers = [
+      { workspaceId: 'w2', waiting: false, ask: 'Ask to join Gulf Talent Partners', waitingText: 'Waiting' },
+    ];
+    const page = (await RecruiterLayout({ children: null })) as ReactElement<{
+      body: string;
+      children: [ReactElement<{ offers: unknown }>];
+    }>;
+    expect(page.props.body).toContain('Your access to Meridian Talent is paused.');
+    expect(page.props.children[0].props.offers).toBe(state.offers);
+    state.paused = [];
     state.offers = [];
   });
 
