@@ -7,6 +7,12 @@ const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000b1';
 const state = (input: object) =>
   requestSummary({ kind: 'entryState', input: { to: 'archived', reason: 'No longer used', ...input } });
 
+const problemPreview = (problem: { title: string; fixed: boolean } | null) => ({
+  changes: null,
+  refused: false,
+  message: { scope: 'problem', problem } as never,
+});
+
 describe('requestSummary', () => {
   // A kit's competency is stored by its kit and position: archiving it must not read as archiving the kit.
   it('a state change of a kit competency or regional hint is an entry in that kit, not the kit', () => {
@@ -90,6 +96,17 @@ describe('requestSummary', () => {
       expect(mayAgree({ what }, { changes: null, refused: true, message })).toBe(false);
       expect(mayAgree({ what }, { changes: null, refused: false, message })).toBe(true);
     }
+  });
+
+  // SAFETY: mutation check: `audienceUnnamed` always answered false -> this test failed
+  it('Agree stays off for a message to the workspaces of a problem that no longer exists; a fixed one is still named', () => {
+    expect(mayAgree({ what: 'message' }, problemPreview(null))).toBe(false);
+    expect(mayAgree({ what: 'message' }, problemPreview({ title: 'CV uploads fail', fixed: true }))).toBe(true);
+    expect(mayAgree({ what: 'message' }, problemPreview({ title: 'CV uploads fail', fixed: false }))).toBe(true);
+    // Another scope names no problem and needs none.
+    expect(
+      mayAgree({ what: 'message' }, { ...problemPreview(null), message: { scope: 'all', problem: null } as never }),
+    ).toBe(true);
   });
 
   it('a request it cannot read is "unknown" with nothing named', () => {

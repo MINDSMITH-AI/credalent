@@ -590,11 +590,21 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
       const { problemId, workspaceIds, ...shown } = message;
       // The audience as it was chosen, by name, read now: the second person agrees to these workspaces or this problem,
       // not to a number. `alsoNeeds` above has asked `workspaces.view` of them for a chosen list.
-      const [names, problems, replaced] = await Promise.all([
+      const [names, problem, replaced] = await Promise.all([
         message.scope === 'chosen'
           ? opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })
           : null,
-        message.scope === 'problem' ? supportConsole().listProblems() : null,
+        // By its id, not from the list of open problems: a problem fixed while the request waits still names the
+        // audience, which `problemWorkspaces` goes on reading whatever its status.
+        message.scope === 'problem' && problemId
+          ? supportConsole()
+              .getProblem(problemId)
+              .then((found) => ({ title: found.problem.title, fixed: found.problem.status !== 'open' }))
+              .catch((error: unknown) => {
+                if (error instanceof SupportError && ['not_found', 'invalid_input'].includes(error.code)) return null;
+                throw error;
+              })
+          : null,
         id === null ? null : messageConsole().messages.get(id),
       ]);
       const chosen = new Set(workspaceIds);
@@ -604,8 +614,12 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
         message: {
           ...shown,
           count,
-          workspaces: names?.summaries.flatMap((w) => (chosen.has(w.id) ? [w.name] : [])).toSorted() ?? [],
-          problem: problems?.find((p) => p.id === problemId)?.title ?? null,
+          // The opaque id keys the row on the page (two workspaces may share a name); it is never shown.
+          workspaces:
+            names?.summaries
+              .flatMap(({ id: workspaceId, name }) => (chosen.has(workspaceId) ? [{ id: workspaceId, name }] : []))
+              .toSorted((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id)) ?? [],
+          problem,
           replaces: replaced
             ? { title: replaced.title, sendAt: replaced.sendAt, held: replaced.heldAt !== null }
             : null,
@@ -673,7 +687,8 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
           ...summary,
           // A workspace is named by its platform name, read now; a master data entry by the name in the request.
           ...(workspaceId && { subject: (await opsReads().workspaces.getSummary(workspaceId))?.name ?? null }),
-          // A person on the team by their name, or their work email while they have none; only an Owner reads these.
+          // A person on the team by their name, or their work email while they have none. Roles that may make an Owner
+          // read these, and the person who asked reads their own request whatever their role is now.
           ...(operatorId && { subject: await personName(operatorId) }),
           askedByName: await nameOf(askedBy),
           askedAt,

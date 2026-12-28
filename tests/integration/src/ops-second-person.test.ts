@@ -78,6 +78,7 @@ const agreeToSuspend = (requestId: string, decider = THEO, as: { action?: Operat
       requestId,
       action: as.action ?? 'workspaces.suspend',
       input: as.input ?? suspension(),
+      alsoNeeds: [],
     }),
   );
 /** Refused with `code`, the workspace still active and nothing new in the platform log. */
@@ -175,7 +176,7 @@ describe('Scenario: Never the same person', () => {
   it('Pia cannot agree to her own request: refused, and nothing changes', async () => {
     const id = await askToSuspend();
     await expectNothingChanged(() => agreeToSuspend(id, PIA), 'same_person');
-    await expectNothingChanged(() => approvals.refuse({ actorId: PIA, requestId: id }), 'same_person');
+    await expectNothingChanged(() => approvals.refuse({ actorId: PIA, requestId: id, alsoNeeds: [] }), 'same_person');
     expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
   });
 
@@ -216,7 +217,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
 
   it('refused', async () => {
     const id = await askToSuspend();
-    await approvals.refuse({ actorId: THEO, requestId: id });
+    await approvals.refuse({ actorId: THEO, requestId: id, alsoNeeds: [] });
     expect((await platformLog()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
       ['approval.asked', PIA, id],
       ['approval.refused', THEO, id],
@@ -241,7 +242,10 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
   it('agreed by someone whose role may not do it: Rania K, Support', async () => {
     const id = await askToSuspend();
     await expectNothingChanged(() => agreeToSuspend(id, RANIA), 'role_refused');
-    await expectNothingChanged(() => approvals.refuse({ actorId: RANIA, requestId: id }), 'role_refused');
+    await expectNothingChanged(
+      () => approvals.refuse({ actorId: RANIA, requestId: id, alsoNeeds: [] }),
+      'role_refused',
+    );
     // Someone who is not on the team at all.
     await expectNothingChanged(() => agreeToSuspend(id, OMAR), 'role_refused');
   });
@@ -264,7 +268,7 @@ describe('Scenario Outline: A request that cannot be used changes nothing', () =
     const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
     await team.remove({ actorId: PIA, operatorId: tom?.id ?? '' });
     await markLog();
-    await approvals.refuse({ actorId: THEO, requestId: id });
+    await approvals.refuse({ actorId: THEO, requestId: id, alsoNeeds: [] });
     expect((await platformLog()).map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
       ['approval.refused', THEO, id],
     ]);
@@ -295,7 +299,13 @@ describe('Scenario: Two clicks apply once', () => {
     const id = await askToSuspend();
     const agree = (decider: string) =>
       app.transaction((tx) =>
-        approvals.agree(tx, { actorId: decider, requestId: id, action: 'workspaces.suspend', input: suspension() }),
+        approvals.agree(tx, {
+          actorId: decider,
+          requestId: id,
+          action: 'workspaces.suspend',
+          input: suspension(),
+          alsoNeeds: [],
+        }),
       );
     const results = await Promise.allSettled([agree(THEO), agree(TOM)]);
     expect(results.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
@@ -347,7 +357,7 @@ describe('Take back my own request (AIV-P2-227)', () => {
   // SAFETY: mutation check: removed `gt(approvalRequest.expiresAt, now)` from the guarded update's `open` -> the third case failed
   it.each([
     ['agreed and applied', async (id: string) => void (await agreeToSuspend(id))],
-    ['refused', (id: string) => approvals.refuse({ actorId: THEO, requestId: id })],
+    ['refused', (id: string) => approvals.refuse({ actorId: THEO, requestId: id, alsoNeeds: [] })],
     ['older than 24 hours', async () => void (now = new Date('2026-12-27T09:00:00.000Z'))],
     ['already taken back', (id: string) => approvals.withdraw({ actorId: PIA, requestId: id })],
   ])('Scenario Outline: a request that is %s cannot be taken back, and nothing is written', async (_state, close) => {
@@ -367,7 +377,7 @@ describe('Take back my own request (AIV-P2-227)', () => {
     const id = await askToSuspend();
     await approvals.withdraw({ actorId: PIA, requestId: id });
     await expectNothingChanged(() => agreeToSuspend(id), 'not_usable');
-    await expectNothingChanged(() => approvals.refuse({ actorId: THEO, requestId: id }), 'not_usable');
+    await expectNothingChanged(() => approvals.refuse({ actorId: THEO, requestId: id, alsoNeeds: [] }), 'not_usable');
     expect(await requests()).toEqual([{ decision: 'withdrawn', decided_by: PIA, used: false }]);
   });
 
@@ -469,12 +479,12 @@ const newsMessage = (over: Partial<ComposeInput> = {}): ComposeInput => ({
 const storedInput = (id: string | null, m: ComposeInput) => ({ kind: 'message', input: { id, message: m } });
 const askNews = async (m: ComposeInput, id: string | null = null, actorId = PIA) =>
   (await approvals.ask({ actorId, action: 'news.send_many', input: storedInput(id, m) })).id;
-/** As the console's agree action does it: the send as the asker, with the agreement first in its transaction. */
 /** The rights a message itself needs, as the console reads them from the stored request (`messageRights`). */
 const rightsOf = (m: ComposeInput): OperatorAction[] => [
   ...(m.kind === 'act_now' ? (['news.act_now'] as const) : []),
   ...(m.scope === 'chosen' ? (['workspaces.view'] as const) : []),
 ];
+/** As the console's agree action does it: the send as the asker, with the agreement first in its transaction. */
 const agreeNews = (requestId: string, m: ComposeInput, id: string | null = null, decider = THEO, asker = PIA) => {
   const agreed = (tx: Parameters<Parameters<typeof app.transaction>[0]>[0]) =>
     approvals.agree(tx, {
@@ -544,7 +554,13 @@ describe('News to more than 500 people needs a second person (AIV-P2-226)', () =
     const m = newsMessage();
     const id = await askNews(m, null, MINA);
     const agreed = (tx: Parameters<Parameters<typeof app.transaction>[0]>[0]) =>
-      approvals.agree(tx, { actorId: TOM, requestId: id, action: 'news.send_many', input: storedInput(null, m) });
+      approvals.agree(tx, {
+        actorId: TOM,
+        requestId: id,
+        action: 'news.send_many',
+        input: storedInput(null, m),
+        alsoNeeds: [],
+      });
     await newsConsole().create(MINA, m, agreed);
     expect((await storedNews()).map((b) => [b.created_by, b.agreed])).toEqual([[MINA, true]]);
   });
@@ -745,7 +761,13 @@ describe('a decision racing a change to the team', () => {
     const held = Promise.withResolvers<void>();
     const afterAgree = Promise.withResolvers<void>();
     const agreement = workspaces.changeStatus({ operatorId: TOM, ...suspension() }, async (tx) => {
-      await approvals.agree(tx, { actorId: THEO, requestId: id, action: 'workspaces.suspend', input: suspension() });
+      await approvals.agree(tx, {
+        actorId: THEO,
+        requestId: id,
+        action: 'workspaces.suspend',
+        input: suspension(),
+        alsoNeeds: [],
+      });
       afterAgree.resolve();
       await held.promise;
     });
@@ -774,7 +796,7 @@ describe('publishing master data through the same agreement', () => {
     expect(await version()).toBe(before);
     const publish = () =>
       editor.live.saveDraftRegion(user(14), region(before), (tx) =>
-        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'master_data.publish', input }),
+        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'master_data.publish', input, alsoNeeds: [] }),
       );
     await publish();
     expect(await version()).toBe(before + 1);
@@ -786,7 +808,7 @@ describe('publishing master data through the same agreement', () => {
     // The same request again publishes nothing.
     await expect(
       editor.live.saveDraftRegion(user(14), { ...region(before + 1), key: 'qatar', label: 'Qatar' }, (tx) =>
-        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'master_data.publish', input }),
+        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'master_data.publish', input, alsoNeeds: [] }),
       ),
     ).rejects.toSatisfy(refusal('not_usable'));
     expect(await version()).toBe(before + 1);
@@ -798,7 +820,7 @@ describe('publishing master data through the same agreement', () => {
     const { id } = await approvals.ask({ actorId: PIA, action: 'master_data.publish', input });
     await expect(
       editor.live.saveDraftRegion(PIA, region(before - 1), (tx) =>
-        approvals.agree(tx, { actorId: THEO, requestId: id, action: 'master_data.publish', input }),
+        approvals.agree(tx, { actorId: THEO, requestId: id, action: 'master_data.publish', input, alsoNeeds: [] }),
       ),
     ).rejects.toThrow();
     expect(await version()).toBe(before);

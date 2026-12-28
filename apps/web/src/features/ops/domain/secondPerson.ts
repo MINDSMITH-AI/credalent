@@ -116,10 +116,10 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
 
 /** A message as the second person reads it before agreeing: who it is for, how many that is now, and all its words. */
 export type MessagePreview = Omit<ComposeInput, 'problemId' | 'workspaceIds'> & {
-  /** The names of the workspaces chosen from the list (scope `chosen`), in order; empty for any other scope. */
-  workspaces: string[];
-  /** The known problem's title (scope `problem`); null when it is no longer listed, or for any other scope. */
-  problem: string | null;
+  /** The workspaces chosen from the list (scope `chosen`), by name; the id only keys the row. Empty for another scope. */
+  workspaces: { id: string; name: string }[];
+  /** The known problem (scope `problem`), fixed or not; null when it no longer exists, or for any other scope. */
+  problem: { title: string; fixed: boolean } | null;
   /** For a change: the planned message it replaces, as it is stored now. `held`: its time has passed and it waits. */
   replaces: { title: string; sendAt: Date; held: boolean } | null;
   /** The people it reaches, counted on the server when the preview opened (observed). */
@@ -133,13 +133,19 @@ export type MessagePreview = Omit<ComposeInput, 'problemId' | 'workspaceIds'> & 
  */
 export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean; message?: MessagePreview };
 
+/** The audience cannot be named: the known problem it was chosen by no longer exists. It can only be refused. */
+export const audienceUnnamed = (message: Pick<MessagePreview, 'scope' | 'problem'>) =>
+  message.scope === 'problem' && message.problem === null;
+
 /**
  * Whether Agree may be pressed: never before the second person can see what a master data save would change, or all of
- * a message and who it is for.
+ * a message and who it is for, by name.
  */
 export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') => {
   const shown = typeof preview === 'object' && !preview.refused ? preview : null;
-  if (MESSAGE_REQUESTS.some((kind) => kind === request.what)) return shown?.message !== undefined;
+  // A message to the workspaces a problem hit, whose problem no longer exists, has no audience anyone can name.
+  if (MESSAGE_REQUESTS.some((kind) => kind === request.what))
+    return shown?.message !== undefined && !audienceUnnamed(shown.message);
   return !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) || (shown !== null && shown.changes !== null);
 };
 

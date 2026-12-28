@@ -172,6 +172,9 @@ const SECOND_PERSON_BUILDERS: [RegExp, RegExp][] = [
     /\bcreateApprovals\b/,
     /[/\\]apps[/\\](?:web[/\\]src[/\\]server[/\\]operatorTeam|backend[/\\]worker[/\\]src[/\\]main)\.ts$/,
   ],
+  // The web app's handle on that contract: operatorTeam.ts makes it and only operator.ts, behind `platformOperator`
+  // and with the rights each request needs, uses it.
+  [/\bgetApprovals\b/, /[/\\]apps[/\\]web[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/],
 ];
 const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
@@ -493,7 +496,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'second-person-built-in-server',
           file: rel,
           detail:
-            'an app builds the message console (createMessageConsole) only in server/operator.ts, and the approvals contract (createApprovals) only in server/operatorTeam.ts and the worker: nothing else may hand a message its agreement, or decide a request (ADR-029 point 8)',
+            'an app builds the message console (createMessageConsole) only in server/operator.ts and the approvals contract (createApprovals) only in server/operatorTeam.ts and the worker, and only server/operator.ts uses the web handle on it (getApprovals): nothing else may hand a message its agreement, or decide a request (ADR-029 point 8)',
         });
 
       if (

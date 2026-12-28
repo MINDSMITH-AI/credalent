@@ -1336,7 +1336,10 @@ describe('a message to more than 500 people', () => {
       message: {
         ...words,
         count: 620,
-        workspaces: ['Demo Hiring Co', 'Gulf Talent Partners'],
+        workspaces: [
+          { id: DEMO, name: 'Demo Hiring Co' },
+          { id: GULF, name: 'Gulf Talent Partners' },
+        ],
         problem: null,
         replaces: null,
       },
@@ -1354,21 +1357,32 @@ describe('a message to more than 500 people', () => {
     const m = news620({ scope: 'problem', problemId: PROBLEM });
     approvals.waiting.mockResolvedValue([newsRequest(m)]);
     news.expected.mockResolvedValue(620);
-    supportConsole.listProblems.mockResolvedValue([
-      { id: '0190d4a2-0000-7000-8000-0000000019c2', title: 'Sign-in is slow' },
-      { id: PROBLEM, title: 'CV uploads fail' },
-    ]);
+    // Read by its id: the list of open problems would lose one that was fixed while the request waited.
+    supportConsole.listProblems.mockResolvedValue([]);
+    supportConsole.getProblem.mockResolvedValue({ problem: { id: PROBLEM, title: 'CV uploads fail', status: 'open' } });
     listSummaries.mockClear();
     session.mockResolvedValue(TOM);
     expect((await previewRequest(newsRequest(m).id)).message).toMatchObject({
       scope: 'problem',
-      problem: 'CV uploads fail',
+      problem: { title: 'CV uploads fail', fixed: false },
       workspaces: [],
     });
+    expect(supportConsole.getProblem).toHaveBeenCalledWith(PROBLEM);
     expect(listSummaries).not.toHaveBeenCalled();
-    // A problem that is no longer listed has no title to show.
-    supportConsole.listProblems.mockResolvedValue([]);
+    // SAFETY: mutation check: read the title from listProblems() again -> this test failed (no problem named)
+    // Fixed, with everyone told: no longer in the list of open problems, still named, and said to be fixed.
+    supportConsole.getProblem.mockResolvedValue({
+      problem: { id: PROBLEM, title: 'CV uploads fail', status: 'fixed' },
+    });
+    expect((await previewRequest(newsRequest(m).id)).message?.problem).toEqual({
+      title: 'CV uploads fail',
+      fixed: true,
+    });
+    // A problem that no longer exists names nothing, and the page then keeps Agree off; any other failure is not that.
+    supportConsole.getProblem.mockRejectedValue(new SupportError('not_found'));
     expect((await previewRequest(newsRequest(m).id)).message?.problem).toBeNull();
+    supportConsole.getProblem.mockRejectedValue(new Error('down'));
+    await expect(previewRequest(newsRequest(m).id)).rejects.toThrow('down');
   });
 
   it('a change shows the planned message it replaces, as it is stored now: its title and its time', async () => {

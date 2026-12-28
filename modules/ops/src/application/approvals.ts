@@ -51,8 +51,9 @@ export type AskInput = { actorId: string; action: OperatorAction; input: unknown
 /**
  * `alsoNeeds`: the rights what the request applies needs beyond its own action (AIV-P2-226: an "act now" message, one to
  * chosen workspaces). The caller reads them from the stored request; both people must hold them, as they must the action.
+ * Required, so every caller states them: an empty list where what the request applies needs none.
  */
-type Rights = { alsoNeeds?: readonly OperatorAction[] };
+type Rights = { alsoNeeds: readonly OperatorAction[] };
 export type AgreeInput = { actorId: string; requestId: string; action: OperatorAction; input: unknown } & Rights;
 export type RefuseInput = { actorId: string; requestId: string } & Rights;
 export type WithdrawInput = { actorId: string; requestId: string };
@@ -75,11 +76,7 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
    * The request, once the decider is a second person whose role may do its action now, and the asker's still may
    * (ADR-029 point 8). Both roles are read from the team, their rows locked, in the decision's own transaction.
    */
-  const decidable = async (
-    store: ApprovalStore,
-    { requestId, actorId, alsoNeeds = [] }: RefuseInput,
-    agreeing: boolean,
-  ) => {
+  const decidable = async (store: ApprovalStore, { requestId, actorId, alsoNeeds }: RefuseInput, agreeing: boolean) => {
     const request = await store.byId(requestId);
     if (!request) throw new ApprovalError('not_usable');
     if (request.askedBy === actorId) throw new ApprovalError('same_person');

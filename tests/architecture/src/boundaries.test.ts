@@ -160,7 +160,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: removed the second-person-built-in-server check -> this test failed
   // SAFETY: mutation check: dropped createMessageConsole from SECOND_PERSON_BUILDERS -> this test failed (newsElsewhere.ts, features/news missing); dropped createApprovals -> failed (approvalsElsewhere.ts missing)
   // SAFETY: mutation check: allowed every file to build both (the file patterns matched anything) -> this test failed (empty list)
-  it('createMessageConsole outside server/operator.ts, or createApprovals outside server/operatorTeam.ts and the worker, is reported', () => {
+  // SAFETY: mutation check: dropped getApprovals from SECOND_PERSON_BUILDERS -> this test failed (approvalsUser.ts missing)
+  it('createMessageConsole outside server/operator.ts, createApprovals outside server/operatorTeam.ts and the worker, or getApprovals outside those two server files, is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'second-person-built-in-server')
@@ -168,6 +169,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual([
       'apps/web/src/features/news/services/send.ts',
       'apps/web/src/server/approvalsElsewhere.ts',
+      'apps/web/src/server/approvalsUser.ts',
       'apps/web/src/server/newsElsewhere.ts',
     ]);
   });

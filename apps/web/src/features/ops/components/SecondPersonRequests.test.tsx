@@ -230,6 +230,10 @@ describe('Take back my own request', () => {
 
 const where = () => screen.getByRole('region', { name: 'The message' }).textContent;
 const first = () => within(screen.getByRole('region', { name: 'The message' })).getAllByRole('term')[0];
+const cells = () =>
+  within(screen.getByRole('table', { name: 'The chosen workspaces' }))
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
 const agree = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Agree' }) as HTMLButtonElement;
 
 // AIV-P2-226: the second person reads the whole message, and who it is for, before "Agree" can be pressed.
@@ -239,8 +243,8 @@ describe('Scenario: The second person reads all of it first (a message to more t
   const message = {
     roles: ['admin' as const, 'recruiter' as const],
     scope: 'all' as const,
-    workspaces: [] as string[],
-    problem: null,
+    workspaces: [] as { id: string; name: string }[],
+    problem: null as { title: string; fixed: boolean } | null,
     replaces: null,
     service: false,
     kind: 'good_to_know' as const,
@@ -299,7 +303,8 @@ describe('Scenario: The second person reads all of it first (a message to more t
   });
 
   it('a message that goes at once says so; chosen workspaces are listed by name, 10 a page', async () => {
-    const workspaces = Array.from({ length: 12 }, (_, i) => `Workspace ${String(i + 1).padStart(2, '0')}`);
+    const names12 = Array.from({ length: 12 }, (_, i) => `Workspace ${String(i + 1).padStart(2, '0')}`);
+    const workspaces = names12.map((name, i) => ({ id: `w${i}`, name }));
     const now = { ...message, at: null, scope: 'chosen' as const, workspaces, kind: 'act_now' as const };
     const { baseElement } = render(
       <List requests={[asked]} preview={{ changes: null, refused: false, message: now }} />,
@@ -314,22 +319,61 @@ describe('Scenario: The second person reads all of it first (a message to more t
       within(table)
         .getAllByRole('cell')
         .map((cell) => cell.textContent);
-    expect(names()).toEqual(workspaces.slice(0, 10));
+    expect(names()).toEqual(names12.slice(0, 10));
     expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next page' }));
     expect(names()).toEqual(['Workspace 11', 'Workspace 12']);
   });
 
-  it('a message to the workspaces a problem hit names the problem, or says that it is no longer listed', async () => {
-    const hit = { ...message, scope: 'problem' as const, problem: 'CV uploads fail' };
+  // SAFETY: mutation check: keyed the rows on the name (`getRowId={(row) => row.name}`) -> this test failed (React's duplicate-key error)
+  it('two chosen workspaces with the same name are both listed, on a page and across a page change', async () => {
+    const twin = 'Gulf Talent Partners';
+    const workspaces = [
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `w${i}`, name: `Aqaba Workspace ${i + 1}` })),
+      { id: 'g1', name: twin },
+      { id: 'g2', name: twin },
+      { id: 'g3', name: twin },
+    ];
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <List
+        requests={[asked]}
+        preview={{ changes: null, refused: false, message: { ...message, scope: 'chosen', workspaces } }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(cells().at(-1)).toBe(twin);
+    expect(cells()).toHaveLength(10);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next page' }));
+    expect(cells()).toEqual([twin, twin]);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Previous page' }));
+    expect(cells().filter((name) => name === twin)).toHaveLength(1);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes('same key'))).toEqual([]);
+    errors.mockRestore();
+  });
+
+  it('a message to the workspaces a problem hit names the problem, also when it is already fixed', async () => {
+    const hit = { ...message, scope: 'problem' as const, problem: { title: 'CV uploads fail', fixed: false } };
     const { rerender } = render(<List requests={[asked]} preview={{ changes: null, refused: false, message: hit }} />);
     await userEvent.click(screen.getByRole('button', { name: NAME }));
     expect(where()).toContain('Only workspaces hit by the problem “CV uploads fail”');
     expect(screen.queryByRole('table', { name: 'The chosen workspaces' })).toBeNull();
-    rerender(
-      <List requests={[asked]} preview={{ changes: null, refused: false, message: { ...hit, problem: null } }} />,
+    expect(agree().disabled).toBe(false);
+    const fixed = { ...hit, problem: { title: 'CV uploads fail', fixed: true } };
+    rerender(<List requests={[asked]} preview={{ changes: null, refused: false, message: fixed }} />);
+    expect(where()).toContain('Only workspaces hit by the problem “CV uploads fail”, which is already fixed');
+    expect(agree().disabled).toBe(false);
+  });
+
+  it('a problem that no longer exists names no audience: the preview says so and "Agree" cannot be pressed', async () => {
+    const gone = { ...message, scope: 'problem' as const, problem: null };
+    render(<List requests={[asked]} preview={{ changes: null, refused: false, message: gone }} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(where()).toContain('Only workspaces hit by a problem that no longer exists');
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      'The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.',
     );
-    expect(where()).toContain('Only workspaces hit by the problem “a problem no longer listed”');
+    expect(agree().disabled).toBe(true);
   });
 
   it('a change names the planned message it replaces and its time, before its new words', async () => {

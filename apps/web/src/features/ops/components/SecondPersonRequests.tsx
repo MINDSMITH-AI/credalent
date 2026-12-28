@@ -6,7 +6,13 @@ import { sendTime } from '@credalent/notifications';
 import { Hourglass } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { importCounts } from '../domain/catalogueImport.ts';
-import { mayAgree, type MessagePreview, type SecondPersonView, type WaitingRequest } from '../domain/secondPerson.ts';
+import {
+  audienceUnnamed,
+  mayAgree,
+  type MessagePreview,
+  type SecondPersonView,
+  type WaitingRequest,
+} from '../domain/secondPerson.ts';
 import { CatalogueDiff } from './CatalogueDiff.tsx';
 
 const PAGE_SIZE = 10;
@@ -53,7 +59,9 @@ function MessageInFull({ message }: { message: MessagePreview }) {
       message.scope === 'chosen'
         ? t('chosen', { count: names.length })
         : message.scope === 'problem'
-          ? t('problem', { title: message.problem ?? t('problemGone') })
+          ? message.problem
+            ? t(message.problem.fixed ? 'problemFixed' : 'problem', { title: message.problem.title })
+            : t('problemGone')
           : tm(`scope.${message.scope}`),
     ],
     [
@@ -89,9 +97,10 @@ function MessageInFull({ message }: { message: MessagePreview }) {
         <div className="mt-3">
           <DataTable
             caption={t('workspaces')}
-            columns={[{ id: 'name', header: t('workspace'), cell: (row: { name: string }) => row.name }]}
-            rows={listed.map((name) => ({ name }))}
-            getRowId={(row) => row.name}
+            columns={[{ id: 'name', header: t('workspace'), cell: (row: (typeof listed)[number]) => row.name }]}
+            rows={listed}
+            // The id, never the name: two workspaces may share one.
+            getRowId={(row) => row.id}
             emptyMessage={t('noWorkspaces')}
             footer={
               <Pager
@@ -258,6 +267,11 @@ export function SecondPersonRequests(view: SecondPersonView) {
         )}
         {open && typeof view.preview === 'object' && view.preview.message && (
           <MessageInFull message={view.preview.message} />
+        )}
+        {open && typeof view.preview === 'object' && view.preview.message && audienceUnnamed(view.preview.message) && (
+          <p role="alert" className="mt-4 text-err-text">
+            {t('preview.problemGone')}
+          </p>
         )}
         {open && typeof view.preview === 'object' && view.preview.changes && (
           <section aria-label={t('preview.title')} className="mt-4 flex flex-col gap-3">

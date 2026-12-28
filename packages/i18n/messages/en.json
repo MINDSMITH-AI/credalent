@@ -2747,6 +2747,7 @@
         "loading": "Reading what will change…",
         "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
         "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "problemGone": "The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.",
         "messageRefused": "This message can no longer be sent as it was asked: its time has passed, nobody is left to tell, or the planned message it changes has gone. Refuse it, and the person can ask again.",
         "failed": "We could not load what this would change. Try again."
       },
@@ -2762,7 +2763,8 @@
         "where": "Workspaces",
         "chosen": "{count, plural, one {# workspace chosen from a list} other {# workspaces chosen from a list}}",
         "problem": "Only workspaces hit by the problem “{title}”",
-        "problemGone": "a problem no longer listed",
+        "problemFixed": "Only workspaces hit by the problem “{title}”, which is already fixed",
+        "problemGone": "Only workspaces hit by a problem that no longer exists",
         "workspaces": "The chosen workspaces",
         "workspace": "Workspace",
         "noWorkspaces": "None of the chosen workspaces exists any more.",
