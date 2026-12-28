@@ -64,6 +64,13 @@
       "when": 1798437466388,
       "tag": "0008_approval_withdrawn",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798454055737,
+      "tag": "0009_complete_nextwave",
+      "breakpoints": true
     }
   ]
 }
