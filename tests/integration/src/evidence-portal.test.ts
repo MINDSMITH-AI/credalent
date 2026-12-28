@@ -12,7 +12,7 @@ import type { EvidenceContract, EvidencePortal, PortalAnswer, RecordEvidenceInpu
 import { createEvidence, createEvidencePortal } from '@credalent/evidence/composition';
 import { createBlobStore, createPortalUploads } from '@credalent/files/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -86,7 +86,7 @@ const portal = (exchangeGitHubCode: typeof synthetic | null = synthetic): Eviden
     ],
     cleanPortalFile: (tx, workspaceId, requestId, fileId) =>
       uploads.isClean({ tx, workspaceId, userId: requestId }, fileId),
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: (tx, workspaceId, requestId) => uploads.deleteUploads({ tx, workspaceId, userId: requestId }),
     audit: createAudit(app),
     now: () => clock,
@@ -405,8 +405,8 @@ describe('Feature: Candidate evidence upload portal', () => {
     expect(row?.n).toBe(0);
   });
 
-  // SAFETY: mutation check: removed the workspaceActive check from the portal's scoped() -> this test failed
-  it("a suspended workspace's link opens nothing and takes nothing", async () => {
+  // SAFETY: mutation check: takesAnswersAsSystem answered for `active` only -> this test failed
+  it("AIV-P2-037: a suspended workspace's link still takes the candidate's answer; a rejected one opens nothing", async () => {
     clock = NOW;
     const w3 = (
       await workspaces.createWorkspace({
@@ -421,8 +421,10 @@ describe('Feature: Candidate evidence upload portal', () => {
     const { token } = await sent(w3, OMAR);
     expect(await portal().openPortal(token)).not.toBeNull();
     await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w3}`);
+    expect(await portal().openPortal(token)).not.toBeNull();
+    expect(await portal().saveAnswers(token, [answer(COST, { interview: true })], true)).toBe('sent');
+    await admin.execute(sql`update workspaces.workspace set status = 'rejected' where id = ${w3}`);
     expect(await portal().openPortal(token)).toBeNull();
-    expect(await portal().saveAnswers(token, [answer(COST, { interview: true })], true)).toBeNull();
   });
 });
 

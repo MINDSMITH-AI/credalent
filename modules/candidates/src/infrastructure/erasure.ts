@@ -243,6 +243,8 @@ export function createErasureHandlers({
     event: PersonErasureRequestedV1,
     inbox,
     consumer: `candidates.erasure.${participant.name}`,
+    // A candidate's right does not wait for the customer's state (AIV-P2-037).
+    whilePaused: async () => true,
     async run(steps, payload, envelope) {
       const { requestId, personId, workspaceId } = payload;
       if (workspaceId !== envelope.workspaceId) throw new PermanentFailure('workspace_mismatch');

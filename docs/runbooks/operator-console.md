@@ -136,7 +136,9 @@ While a workspace is suspended:
 - A candidate who applied reads "This job is paused" under the application on their own page.
 - Its public jobs are hidden from the candidate site (an old link reads "no longer open") and come back on reactivation.
 - Candidates, rankings and scores are untouched: nothing is deleted, hidden or reordered (AGENTS.md 1.5, 1.8).
-- Not built yet (AIV-P2-037, second part): the worker does not hold a suspended workspace's queued jobs, AI calls and emails, and the candidate upload portal still refuses its links.
+- The worker holds its queued work: emails, AI calls, reads and scoring wait in the database and run once after reactivation, a hundred a workspace a minute. Still sent or run meanwhile: erasure, a candidate's own codes, and Credalent's own emails (invoices, account and support notices).
+- A held email goes after reactivation if its application still stands, including one a recruiter had scheduled for a day that has passed. An evidence reminder that fell due more than a day ago is not sent: the request reads Quiet. Link and reply-by dates are not extended.
+- A candidate's evidence link still takes their answer and files; files are scanned at once, nothing is read or scored until reactivation, and no member can see them before it.
 
 ## Changing a plan or seats, and extending a trial
 

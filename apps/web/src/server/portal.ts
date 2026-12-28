@@ -6,7 +6,7 @@ import { createEvidencePortal } from '@credalent/evidence/composition';
 import { createPortalUploads } from '@credalent/files/composition';
 import { createApprovedRubricReads, readJobTitleAsSystem } from '@credalent/jobs/composition';
 import { createAnswerNotice } from '@credalent/notifications/composition';
-import { recruitsAsSystem, workspaceActiveAsSystem, workspaceNameAsSystem } from '@credalent/workspaces/composition';
+import { recruitsAsSystem, takesAnswersAsSystem, workspaceNameAsSystem } from '@credalent/workspaces/composition';
 import { getIdentity } from './auth';
 import { exchangeGitHubCode, githubSettings } from './githubProof';
 import { getDb } from './db';
@@ -38,7 +38,7 @@ export const getPortal = (): EvidencePortal =>
       (await createApprovedRubricReads().approvedRubric(tx, workspaceId, jobId))?.competencies ?? [],
     cleanPortalFile: async (tx, workspaceId, requestId, fileId) =>
       (await getPortalUploads()?.isClean({ tx, workspaceId, userId: requestId }, fileId)) ?? false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     // With no storage account nothing could be uploaded, so there is nothing to delete.
     deletePortalFiles: async (tx, workspaceId, requestId) =>
       (await getPortalUploads()?.deleteUploads({ tx, workspaceId, userId: requestId })) ?? 0,

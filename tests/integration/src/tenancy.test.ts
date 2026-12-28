@@ -495,6 +495,11 @@ async function seed(
     workspaceId,
     reason: 'Synthetic support case.',
   });
+  // A message held for a suspended workspace (workspaces.held_message, AIV-P2-037).
+  await withWorkspace(app, workspaceId, (tx) =>
+    tx.execute(sql`insert into workspaces.held_message (queue, message_id, workspace_id, envelope, held_at)
+      values ('assessment', gen_random_uuid(), ${workspaceId}, '{}', now())`),
+  );
   // An indexed chunk (search.chunk, AIV-P0-030), written as indexDocument does after embedding.
   await withWorkspace(app, workspaceId, (tx) =>
     tx.execute(sql`insert into search.chunk (id, workspace_id, owner_module, owner_id, chunk_index, start_offset,

@@ -27,7 +27,7 @@ import {
 import { EmailNotDeliveredV1 } from '@credalent/notifications';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
 import { createNotifications } from '@credalent/notifications/composition';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedJobRow } from './jobRow.ts';
@@ -864,7 +864,7 @@ const portal = (): EvidencePortal =>
     readJobTitle: async () => 'Senior AI Engineer',
     readCompetencies: async () => [{ id: COST, name: 'Cost and reliability' }],
     cleanPortalFile: async () => false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit: createAudit(app),
     now: () => NOW,

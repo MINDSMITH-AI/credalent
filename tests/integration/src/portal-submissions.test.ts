@@ -36,8 +36,18 @@ import {
   createPortalUploads,
   type BlobStore,
 } from '@credalent/files/composition';
-import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createAiTokenBudget, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import {
+  ForbiddenError,
+  WorkspacePausedError,
+  type WorkspaceContext,
+  type WorkspacesContract,
+} from '@credalent/workspaces';
+import {
+  createAiTokenBudget,
+  createHeldMessages,
+  createWorkspaces,
+  takesAnswersAsSystem,
+} from '@credalent/workspaces/composition';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { MockEmbeddingModelV4 } from 'ai/test';
 import { sql } from 'drizzle-orm';
@@ -258,6 +268,7 @@ let files: FilesContract;
 let uploads: ReturnType<typeof createPortalUploads>;
 let portal: EvidencePortal;
 let consumer: ReturnType<typeof createConsumer>;
+let handlers: Handler<unknown>[];
 let w1: string;
 let w2: string;
 let assessment: Pick<AssessmentContract, 'listRanking'>;
@@ -348,7 +359,7 @@ async function upload(token: string): Promise<string> {
 }
 
 /** Relays the evidence and files outboxes and delivers each envelope to the worker's handlers, until none is left. */
-async function pump() {
+async function pump(to = consumer) {
   const handled = new Set<string>();
   for (let pass = 0; pass < 10; pass++) {
     const batch: Envelope[] = [];
@@ -369,7 +380,7 @@ async function pump() {
         abandon: async () => void settled.push('abandon'),
         deadLetter: async (reason) => void settled.push(reason),
       };
-      await consumer.handle(delivery);
+      await to.handle(delivery);
       // Events nothing here handles (sent, opened) are dead-lettered as unknown; every other one must complete.
       if (settled[0] !== 'unknown event type') {
         expect(settled, envelope.type).toEqual(['complete']);
@@ -445,7 +456,7 @@ beforeAll(async () => {
     readCompetencies: async () => competencies,
     cleanPortalFile: (tx, workspaceId, requestId, fileId) =>
       uploads.isClean({ tx, workspaceId, userId: requestId }, fileId),
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: (tx, workspaceId, requestId) => uploads.deleteUploads({ tx, workspaceId, userId: requestId }),
     audit,
     now: () => NOW,
@@ -456,7 +467,7 @@ beforeAll(async () => {
     submittedToClient: async () => false,
   };
   const scheduler = { schedule: async () => '1', cancel: async () => undefined };
-  const handlers: Handler<unknown>[] = [
+  handlers = [
     createRequestAnsweredHandler({ now: () => NOW, readPerson: readPersonAsSystem }) as Handler<unknown>,
     createLinkReadHandler({
       fetchPage: async (url) =>
@@ -2373,5 +2384,60 @@ describe('Feature: A request that asks only questions or practical facts is coun
     expect((await desk()).map((r) => r.requestId)).toContain(request.requestId);
     expect(await portal.deleteSubmission(request.token)).toBe('deleted');
     expect((await desk()).map((r) => r.requestId)).not.toContain(request.requestId);
+  });
+});
+
+const setW1Status = (value: 'active' | 'suspended') =>
+  admin.execute(sql`update workspaces.workspace set status = ${value} where id = ${w1}`);
+
+// Last of all: it suspends w1.
+describe('Feature: Suspend a workspace, an answer sent meanwhile (AIV-P2-037)', () => {
+  // SAFETY: mutation check: the consumer ran a non-exempt handler while paused -> this test failed
+  it('the file is taken and scanned, nothing of it is read until reactivation, and no member can open it', async () => {
+    const fatima = await as(w1, async (ctx) => {
+      const created = await candidates.findOrCreatePerson(ctx, {
+        displayName: 'Fatima Al Hammadi',
+        identifiers: [{ type: 'email', value: 'fatima.al.hammadi@example.com' }],
+        synthetic: true,
+      });
+      return created.personId;
+    });
+    await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(fatima)));
+    await pump();
+    const { requestId, token } = await sent(fatima);
+    const held = createHeldMessages(app, () => NOW);
+    const paused = createConsumer({
+      slots: limiter(3),
+      db: app,
+      queue: 'worker',
+      handlers,
+      now: () => NOW,
+      pause: held,
+    });
+    await setW1Status('suspended');
+    const file = await upload(token);
+    const sending = [
+      { competencyId: COST, link: null, fileId: file, interview: false },
+      { competencyId: ARABIC, link: null, fileId: null, interview: true },
+    ];
+    expect(await portal.saveAnswers(token, sending, true)).toBe('sent');
+    await pump(paused);
+    expect(await portalSources(fatima)).toEqual([]);
+    await expect(as(w1, (ctx) => evidence.getRequest(ctx, requestId))).rejects.toThrow(WorkspacePausedError);
+
+    await setW1Status('active');
+    const released: Envelope[] = [];
+    await held.release(w1, async (_queue, envelope) => void released.push(envelope), 100);
+    expect(released.length).toBeGreaterThan(0);
+    for (const envelope of released)
+      await paused.handle({
+        body: envelope,
+        deliveryCount: 1,
+        complete: async () => undefined,
+        abandon: async () => undefined,
+        deadLetter: async () => undefined,
+      });
+    await pump(paused);
+    expect(await portalSources(fatima)).toHaveLength(1);
   });
 });

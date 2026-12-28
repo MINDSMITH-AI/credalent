@@ -196,6 +196,7 @@ const {
   createSupportAccessSweep,
   createTeamImportPurge,
   createTeamInvitationHandler,
+  createHeldMessages,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
@@ -266,6 +267,7 @@ const {
   createScheduler,
   DECISIONS_QUEUE,
   openReceiver,
+  releaseSender,
   subscribe,
   systemConsumer,
   UNHANDLED_QUEUE,
@@ -544,6 +546,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         records: personRecordsAsSystem,
         requestWaits: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
+        requestAsks: async (tx, workspaceId, requestId) =>
+          ['sent', 'opened'].includes((await readRequestAsSystem(tx, workspaceId, requestId))?.status ?? ''),
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         supportAccessWaits: (tx, workspaceId, accessId, userId) =>
           accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, now()),
@@ -1027,8 +1031,10 @@ if (decisionsQueue === DECISIONS_QUEUE)
     (h) => QUEUES[h.event.type] === DECISIONS_QUEUE,
   );
 
+// A suspended workspace's messages wait in the database (AIV-P2-037). On the side pool, as a delivery already holds one.
+const held = createHeldMessages(sideDb, now);
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
-  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots });
+  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots, pause: held });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
@@ -1289,6 +1295,23 @@ const sendMessages = systemConsumer(
     },
   }),
 );
+// Held work goes back after reactivation (AIV-P2-037), a hundred messages a workspace a minute so a long suspension does
+// not flood the queues.
+const releaseHeld = systemConsumer(
+  "put a reactivated workspace's held messages back on their queues: each active workspace in its own transaction, under its RLS",
+  async () =>
+    held.releaseAll(
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      releaseSender(scheduler, now),
+      100,
+      // The opaque id and the error's name only (AGENTS.md 1.2).
+      (workspaceId, error) =>
+        log.warn(
+          { 'workspace.id': workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'held message release failed',
+        ),
+    ),
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1430,6 +1453,13 @@ while (!stop.signal.aborted) {
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
     notifiedAt = now().getTime();
+    try {
+      const released = await releaseHeld();
+      // A count only.
+      if (released) log.info({ 'credalent.messages.sent': released }, 'held messages released');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'held message release failed');
+    }
     try {
       const swept = await sendMessages();
       // Counts only, never a message's words or who got it.

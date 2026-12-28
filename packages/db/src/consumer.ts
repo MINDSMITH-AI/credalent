@@ -85,6 +85,12 @@ export type Handler<P> = {
    * of the worker's `slots` first (AIV-P1-552). Not needed once it makes its calls between `steps`.
    */
   holdsWhileCalling?: true;
+  /**
+   * Runs for a suspended workspace too (AIV-P2-037): erasure, and what Credalent or a candidate is owed whatever the
+   * customer's state, answering true for a message that must go. Every other handler's message is held until
+   * reactivation. A method, so a handler of one payload stays a `Handler<unknown>`, as `handle` and `run` do.
+   */
+  whilePaused?(tx: Tx, payload: P): Promise<boolean>;
 } & (
   | {
       /**
@@ -207,8 +213,16 @@ export function createConsumer(opts: {
   scheduler?: Scheduler | undefined;
   /** Shared by every consumer on `db`; required when a handler is marked `holdsWhileCalling`. */
   slots?: ReturnType<typeof limiter>;
+  /**
+   * Suspended workspaces (AIV-P2-037): `hold` keeps the message in the database, never on the queue, whose 14-day time
+   * to live a suspension may outlast.
+   */
+  pause?: {
+    paused(workspaceId: string): Promise<boolean>;
+    hold(queue: string, envelope: Envelope): Promise<void>;
+  };
 }) {
-  const { db, queue, now, scheduler, slots } = opts;
+  const { db, queue, now, scheduler, slots, pause } = opts;
   const unlimited = opts.handlers.find((h) => h.holdsWhileCalling && !slots);
   if (unlimited) throw new Error(`${unlimited.consumer} holds a connection while it calls outside: pass \`slots\``);
   // Every handler of a type runs, each once per message id (AIV-P2-024: intake's stage job and the insights read model
@@ -297,7 +311,17 @@ export function createConsumer(opts: {
           let failed = false;
           let failure: unknown;
           let starved = false;
+          let held = false;
+          const paused = !!pause && (await pause.paused(message.workspaceId));
+          const runsWhilePaused = async (each: Handler<unknown>) =>
+            !!each.whilePaused &&
+            withWorkspace(db, message.workspaceId, async (tx) => !!(await each.whilePaused?.(tx, payload.data)));
           for (const each of forType) {
+            // SAFETY: a suspended workspace's work sends no email and makes no AI call (AIV-P2-037).
+            if (paused && !(await runsWhilePaused(each))) {
+              held = true;
+              continue;
+            }
             const work = () => handleOne(each, payload.data, message, isLast(delivery));
             await (each.holdsWhileCalling && slots ? slots(work) : work()).catch((error: unknown) => {
               if (error instanceof AlreadyHandled)
@@ -310,6 +334,18 @@ export function createConsumer(opts: {
             if (starved) break;
           }
           if (failed) throw failure;
+          // Kept last, so the message is completed only once every handler ran or it is safely held.
+          if (held) {
+            await pause?.hold(queue, message);
+            log.info(
+              {
+                'outbox.event_id': message.id,
+                'workspace.id': message.workspaceId,
+                'credalent.worker.outcome': 'workspace_suspended',
+              },
+              'message held',
+            );
+          }
           return 'handled';
         } catch (error) {
           span.setStatus({ code: SpanStatusCode.ERROR });
