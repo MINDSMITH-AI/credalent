@@ -16,6 +16,8 @@ const workspaces = {
   listJobGrants: vi.fn(async () => (read('grants'), [])),
   listMembers: vi.fn(async () => (read('members'), [{ userId: 'ayesha', role: 'admin', status: 'active' }])),
   listInvitations: vi.fn(async () => (read('invitations'), [])),
+  listGroups: vi.fn(async () => (read('groups'), [])),
+  ledGroups: vi.fn(async () => (read('own groups'), [])),
   getHandOver: vi.fn(async () => (read('hand-over'), {})),
 };
 vi.mock('@/server/workspace', () => ({
@@ -67,6 +69,6 @@ describe('the roles page’s loader', () => {
       invited: null,
       usesPlace: true,
     });
-    expect(read.mock.calls.map(([what]) => what)).toEqual(['members']);
+    expect(read.mock.calls.map(([what]) => what)).toEqual(['members', 'own groups']);
   });
 });

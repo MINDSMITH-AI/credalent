@@ -1,6 +1,8 @@
 // The feature master (AIV-P5-039): the one list of what Credalent can do. Plans, subscriptions and the app's checks read
 // it; paying never changes ranking, so assessment and ranking never import it (AGENTS.md 1.8).
 
+import { PRINTABLE, printed } from './billingDetails.ts';
+
 export const FEATURE_GROUPS = ['core', 'intake', 'evidence', 'interviews', 'branding', 'security', 'platform'] as const;
 export type FeatureGroup = (typeof FEATURE_GROUPS)[number];
 
@@ -16,6 +18,7 @@ export type FeatureErrorCode =
   | 'key_invalid'
   | 'key_taken'
   | 'label_required'
+  | 'label_unprintable'
   | 'type_invalid'
   | 'group_invalid'
   | 'routes_required'
@@ -47,8 +50,10 @@ export type FeatureFields = Omit<Feature, 'key'>;
 
 /** Trims and checks the fields; throws `FeatureError`. The key is checked apart, only when a feature is added. */
 export function checkFields(fields: FeatureFields): FeatureFields {
-  const label = fields.label.trim();
+  const label = printed(fields.label);
   if (!label) throw new FeatureError('label_required');
+  // An invoice prints an add-on's label (ADR-032).
+  if (!PRINTABLE.test(label)) throw new FeatureError('label_unprintable');
   if (!FEATURE_GROUPS.includes(fields.group)) throw new FeatureError('group_invalid');
   if (!FEATURE_TYPES.includes(fields.type)) throw new FeatureError('type_invalid');
   const routes = [...new Set(fields.routes.map((route) => route.trim()).filter(Boolean))];

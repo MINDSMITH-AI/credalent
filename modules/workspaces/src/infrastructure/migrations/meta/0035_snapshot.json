@@ -1,5 +1,5 @@
 {
-  "id": "2e29b6d9-ed68-486d-a0fe-bdea8764ec9c",
+  "id": "e75b7861-775b-4291-bf93-d9cdddb3926c",
   "prevId": "c1c66aa1-43b1-4cff-81dc-4225ad299841",
   "version": "7",
   "dialect": "postgresql",
@@ -682,9 +682,36 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "group_id": {
+          "name": "group_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
+        "invitation_group_idx": {
+          "name": "invitation_group_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "group_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "invitation_request_key": {
           "name": "invitation_request_key",
           "columns": [
@@ -727,6 +754,22 @@
             "id"
           ],
           "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invitation_group_fk": {
+          "name": "invitation_group_fk",
+          "tableFrom": "invitation",
+          "tableTo": "work_group",
+          "schemaTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id",
+            "group_id"
+          ],
+          "columnsTo": [
+            "workspace_id",
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },
@@ -2472,12 +2515,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "trial_seats": {
-          "name": "trial_seats",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "trial_ends_on": {
           "name": "trial_ends_on",
           "type": "date",
@@ -2520,10 +2557,6 @@
         "workspace_ai_daily_token_budget_check": {
           "name": "workspace_ai_daily_token_budget_check",
           "value": "\"workspaces\".\"workspace\".\"ai_daily_token_budget\" is null or \"workspaces\".\"workspace\".\"ai_daily_token_budget\" between 100000 and 10000000"
-        },
-        "workspace_trial_seats_check": {
-          "name": "workspace_trial_seats_check",
-          "value": "\"workspaces\".\"workspace\".\"trial_seats\" > 0"
         },
         "workspace_hiring_focus_other_check": {
           "name": "workspace_hiring_focus_other_check",

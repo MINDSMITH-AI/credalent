@@ -423,14 +423,14 @@ export function PlanForm(view: PlanFormView) {
             </FormFooter>
           </section>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" variant="primary">
-              {t('new.preview')}
-            </Button>
+          <FormFooter>
             <Link href="/ops/billing/plans" className={buttonClassName('ghost')}>
               {t('new.cancel')}
             </Link>
-          </div>
+            <Button type="submit" variant="primary">
+              {t('new.preview')}
+            </Button>
+          </FormFooter>
         )}
       </form>
     </>

@@ -13,13 +13,22 @@ import {
 } from '../domain/invitation.ts';
 import {
   ForbiddenError,
+  isAdmin,
   JOB_SCOPED_ROLES,
   recruits,
   WorkspacePausedError,
   type Action,
   type JobResource,
 } from '../domain/permissions.ts';
-import { grantReach, mayHold, reachCovers, recruiterReach, type Reach, type WorkKind } from '../domain/groups.ts';
+import {
+  grantReach,
+  LEADER_ADDS,
+  mayHold,
+  reachCovers,
+  recruiterReach,
+  type Reach,
+  type WorkKind,
+} from '../domain/groups.ts';
 import { withDefaults } from '../domain/settings.ts';
 import {
   assertCanChangeRole,
@@ -31,7 +40,7 @@ import {
 } from '../domain/workspace.ts';
 import type { GrantJobAccessInput } from './clients.ts';
 import { memberReach, type WorkspaceContext } from './context.ts';
-import { leaveGroups } from './groups.ts';
+import { assertLeads, leaveGroups } from './groups.ts';
 import { assertUndoKept, endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
@@ -44,6 +53,8 @@ export type InviteMemberInput = JobAccess & {
   name?: string | null;
   /** The inviter's own words to the invitee (AIV-P2-209). */
   words?: string | null;
+  /** The group they join as they accept (AIV-P2-216). */
+  groupId?: string | null;
 };
 /**
  * "Add people" (AIV-P2-209): one role and one set of jobs for up to `INVITATIONS_MAX` addresses, with the inviter's
@@ -220,6 +231,34 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     if (!(await ports.visibleJobs?.(ctx))?.some((job) => job.jobId === jobId)) throw new ForbiddenError();
   };
 
+  /**
+   * SAFETY: who may invite these people. The owner and admins: anyone, into a group of the workspace or none. A group's
+   * leader (AIV-P2-216): recruiters and interviewers, into the group they lead, an interviewer only for jobs that group
+   * holds. Mutation-checked in groups.test.ts.
+   */
+  const assertMayInvite = async (ctx: WorkspaceContext<Tx>, input: Omit<InviteMemberInput, 'email' | 'title'>) => {
+    const store = storeFor(ctx.tx);
+    if (isAdmin(ctx.role)) {
+      await authorize(ctx, 'member.invite');
+      if (input.groupId && !(await store.listGroups(ctx.workspaceId)).some((g) => g.id === input.groupId))
+        throw new WorkspaceError('group_not_found');
+      return;
+    }
+    await authorize(ctx, 'group.lead');
+    if (!input.groupId || !LEADER_ADDS.includes(input.role)) throw new ForbiddenError();
+    const group = await assertLeads(store, ctx, input.groupId);
+    if (!input.clientIds.every((id) => group.clientIds.includes(id))) throw new ForbiddenError();
+    if (input.jobIds.length === 0) return;
+    // A job an admin hid from this leader is not among the ones they see; one they only look at is not theirs to give.
+    const jobs = ((await ports.visibleJobs?.(ctx)) ?? []).filter(
+      (job) =>
+        !ctx.reach?.lookJobIds.includes(job.jobId) &&
+        (group.jobIds.includes(job.jobId) || (!!job.clientId && group.clientIds.includes(job.clientId))),
+    );
+    const inGroup = (id: string) => jobs.some((job) => job.jobId === id);
+    if (!input.jobIds.every(inGroup)) throw new ForbiddenError();
+  };
+
   type Alongside = (invitation: Invitation, token: string) => Promise<void>;
 
   /** Stores an invitation the caller has authorised and runs `alongside` (its email); `record` then audits it. */
@@ -241,6 +280,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       role: input.role,
       title: input.title?.trim() || null,
       ...access,
+      groupId: input.groupId ?? null,
       channel: alongside ? 'email' : 'link',
       words: input.words?.trim() || null,
       ...(requestKey && { requestKey }),
@@ -264,6 +304,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         channel: invitation.channel,
         jobs: invitation.jobIds.length,
         clients: invitation.clientIds.length,
+        ...(invitation.groupId && { groupId: invitation.groupId }),
         ...(owner && { jobId: owner.jobId }),
       },
     });
@@ -281,6 +322,9 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
   }
 
   return {
+    /** Refuses whoever `inviteMembers` refuses, writing nothing: for the preview of the invitation's email. */
+    assertMayInvite,
+
     /**
      * Admins. Stores the invitation with the hash of a new token, valid for the workspace's `invitationDays` (default 7), and runs `alongside` with the token
      * (the caller queues the invitation email there) before the audit write. Without `alongside` the admin sends the
@@ -296,7 +340,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     },
 
     /**
-     * Admins, "Add people" (AIV-P2-209): one invitation per address, all in the caller's transaction, so a failure of
+     * Admins, and a group's leader into that group (AIV-P2-216), "Add people" (AIV-P2-209): one invitation per address, all in the caller's transaction, so a failure of
      * any (its email included) stores none. `alongside` runs for each (the caller queues its email there); the audit
      * entries, one per invitation, are written after every invitation and email. `fresh` runs once the send is known
      * to be new, before anything is stored: the caller's own refusals (someone already on the team, the places).
@@ -311,8 +355,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       alongside?: Alongside,
       fresh?: () => Promise<void>,
     ): Promise<{ invitation: Invitation; token: string | null }[]> {
-      // SAFETY: only an admin adds people, checked before the key is read: a recruiter learns nothing from a replay.
-      await authorize(ctx, 'member.invite');
+      // SAFETY: checked before the key is read: whoever may not add people learns nothing from a replay.
+      await assertMayInvite(ctx, input);
       const emails = typed.map((email) => email.trim().toLowerCase());
       if (
         emails.length === 0 ||
@@ -324,7 +368,17 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       )
         throw new WorkspaceError('invitations_invalid');
       const sent = await storeFor(ctx.tx).claimInvitationRequest(ctx.workspaceId, requestKey);
-      if (sent.length > 0) return sent.map((invitation) => ({ invitation, token: null }));
+      if (sent.length > 0) {
+        // SAFETY: a leader is answered with their own send only, never a colleague's.
+        if (!isAdmin(ctx.role) && sent.some((i) => i.invitedBy !== ctx.userId)) throw new ForbiddenError();
+        return sent.map((invitation) => ({ invitation, token: null }));
+      }
+      if (!isAdmin(ctx.role)) {
+        // SAFETY: a leader replaced or removed since the check above invites nobody. The members before the places
+        // (`fresh`), as `changeRole` takes them.
+        await storeFor(ctx.tx).lockMembers(ctx.workspaceId);
+        await assertMayInvite(ctx, input);
+      }
       await fresh?.();
       const made = [];
       for (const email of emails) made.push(await place(ctx, { ...input, email }, alongside, requestKey));
@@ -531,6 +585,11 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return inWorkspace(workspaceId, async (store, tx) => {
         // SAFETY: first, as a yes to their request to join holds it: the second of the two finds the first's member.
         await store.lockPerson(workspaceId, user.userId);
+        // Into a group, the members first and then the invitation, as deleting that group takes them.
+        // shortcut: with a yes to their request to join and a role change at the same moment (person, members, places)
+        // the three can deadlock; PostgreSQL ends one, which changes nothing. Order all three if it is ever seen.
+        if ((await store.findInvitationByHash(workspaceId, hashToken(token), false))?.groupId)
+          await store.lockMembers(workspaceId);
         const invitation = await store.findInvitationByHash(workspaceId, hashToken(token), true);
         if (!invitation || invitationState(invitation, now()) !== 'open')
           throw new WorkspaceError('invitation_invalid');
@@ -549,6 +608,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const { title, jobIds, invitedBy } = invitation;
         const joining = { userId: user.userId, role, title, jobIds, clientIds };
         const grants = await admit(store, workspaceId, joining, invitedBy, newId);
+        // SAFETY: before anything runs as the new member, so their jobs are the group's from the first request.
+        if (invitation.groupId && (await store.addGroupMember(workspaceId, invitation.groupId, user.userId)))
+          await store.audit(workspaceId, invitedBy, {
+            action: 'group.member_added',
+            subject: { type: 'group', id: invitation.groupId },
+            after: { userId: user.userId },
+          });
         await store.closeInvitation(workspaceId, invitation.id, 'acceptedAt', now());
         await store.setActiveWorkspace(user.userId, workspaceId);
         if (alongside) {

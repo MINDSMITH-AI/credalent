@@ -3,14 +3,17 @@ import type { EmailPreviewState } from '@/features/decision-pack/domain/emailPre
 import { usePending } from '@/features/pending';
 import {
   ADD_MAX,
+  ADD_ROLES,
   addressProblems,
+  LEADER_ROLES,
   parseAddresses,
   placesAfter,
   type AddPeopleInput,
   type AddPeopleView,
   type AddRole,
+  type GroupChoice,
 } from '../domain/addPeople.ts';
-import { JOB_SCOPED, type Places } from '../domain/members.ts';
+import { JOB_SCOPED, type Option, type Places } from '../domain/members.ts';
 import { addPeople, previewInvitationEmail } from '../services/memberActions.ts';
 import { useCopyLink } from './useCopyLink.ts';
 
@@ -18,6 +21,13 @@ type Options = {
   /** The addresses of the active members; the server checks again. */
   onTeam: readonly string[];
   places: Places | null;
+  jobs: Option[];
+  clients: Option[] | null;
+  groups: GroupChoice[];
+  /** A group's leader, not an admin: whoever they add joins one of `groups`. */
+  leads: boolean;
+  /** The group the page was opened for ("Invite someone new" on its card). */
+  groupId?: string | undefined;
   /** Off, no email leaves: there is no email to preview, and each link is shown once to copy. */
   outbound: boolean;
 };
@@ -29,10 +39,22 @@ type Options = {
  * that reaches the server twice makes one invitation each, and a changed form is never answered as the first send's
  * replay; "Add more people" starts a new one.
  */
-export function useAddPeopleController({ onTeam, places, outbound }: Options): AddPeopleView {
+export function useAddPeopleController({
+  onTeam,
+  places,
+  outbound,
+  jobs,
+  clients,
+  groups,
+  leads,
+  groupId: opened,
+}: Options): AddPeopleView {
   const [emails, setEmails] = useState('');
   const [role, setRole] = useState<AddRole>('recruiter');
   const [access, setAccess] = useState<{ jobIds: string[]; clientIds: string[] }>({ jobIds: [], clientIds: [] });
+  const [groupId, setGroupId] = useState(
+    () => (groups.find((g) => g.value === opened) ?? (leads ? groups[0] : undefined))?.value ?? null,
+  );
   const [words, setWords] = useState('');
   const [checked, setChecked] = useState(false);
   const [tried, setTried] = useState(false);
@@ -51,6 +73,8 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
   const problems = addressProblems(typed, new Set([...onTeam, ...joined]));
   const addresses = [...new Set(typed)];
   const scoped = JOB_SCOPED.includes(role);
+  // An admin gives a hiring owner or interviewer their jobs, not a group; whoever a leader adds is always in theirs.
+  const group = role === 'recruiter' || leads ? (groups.find((g) => g.value === groupId) ?? null) : null;
   const jobsMissing = scoped && access.jobIds.length + access.clientIds.length === 0;
   const place = places ? placesAfter(role, addresses.length, places) : null;
   const full = !!place && !place.free && place.full;
@@ -60,6 +84,7 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
     role,
     jobIds: scoped ? access.jobIds : [],
     clientIds: scoped ? access.clientIds : [],
+    groupId: group?.value ?? null,
     words: words.trim(),
     requestKey,
   };
@@ -86,6 +111,18 @@ export function useAddPeopleController({ onTeam, places, outbound }: Options): A
       if (!JOB_SCOPED.includes(next)) setAccess({ jobIds: [], clientIds: [] });
       changed();
     },
+    roles: leads ? LEADER_ROLES : ADD_ROLES,
+    leads,
+    groups,
+    group,
+    onGroup: (next) => {
+      setGroupId(next);
+      // Another group holds other jobs.
+      if (leads) setAccess({ jobIds: [], clientIds: [] });
+      changed();
+    },
+    jobs: leads ? (group?.jobs ?? []) : jobs,
+    clients: leads ? (group?.clients ?? null) : clients,
     scoped,
     access,
     onAccess: (jobIds, clientIds) => {

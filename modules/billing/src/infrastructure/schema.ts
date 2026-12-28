@@ -5,9 +5,11 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   index,
   integer,
+  jsonb,
   pgSchema,
   primaryKey,
   text,
@@ -15,7 +17,9 @@ import {
   unique,
   uuid,
   uniqueIndex,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
+import type { IssuedAs } from '../domain/billingDetails.ts';
 import { FEATURE_GROUPS, FEATURE_TYPES, type FeatureGroup, type FeatureType } from '../domain/feature.ts';
 import { MAX_RATE_BP, VAT_TREATMENTS, type VatTreatmentKind } from '../domain/vat.ts';
 import {
@@ -33,6 +37,15 @@ import {
   type FeatureValue,
   type Plan,
 } from '../domain/plan.ts';
+import {
+  INVOICE_KINDS,
+  INVOICE_STATUSES,
+  LINE_KINDS,
+  type InvoiceKind,
+  type InvoiceStatus,
+  type InvoiceTerms,
+  type LineKind,
+} from '../domain/invoice.ts';
 import { LEAVE_REASONS, type LeaveReason } from '../domain/sales.ts';
 import { SUBSCRIPTION_STATUSES, type SubscriptionStatus } from '../domain/subscription.ts';
 import type { OverrideValue } from '../domain/subscriptionExtras.ts';
@@ -45,6 +58,12 @@ import {
 } from '../domain/workspaceSubscription.ts';
 
 export const billing = pgSchema('billing');
+
+// Drizzle has no bytea column; the driver reads and writes a Buffer.
+const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
+  dataType: () => 'bytea',
+  toDriver: (bytes) => Buffer.from(bytes),
+});
 
 export const inbox = inboxTable(billing);
 
@@ -524,3 +543,146 @@ export const plusMember = billing.table(
     check('plus_member_reason_check', sql`${t.leaveReason} is null or ${t.leaveReason} ${oneOf(LEAVE_REASONS)}`),
   ],
 );
+
+// Credalent's own legal and bank details, printed on every invoice (AIV-P5-046): one row, platform data an operator
+// types. No row until finance has filled it in.
+export const financeSettings = billing.table(
+  'finance_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+    legalName: text('legal_name').notNull(),
+    address: text('address').notNull(),
+    trn: text('trn').notNull(),
+    accountName: text('account_name').notNull(),
+    iban: text('iban').notNull(),
+    billingEmail: text('billing_email').notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('finance_settings_one_row_check', sql`${t.id} = 1`),
+    check('finance_settings_trn_check', sql`${t.trn} ~ '^[0-9]{15}$'`),
+  ],
+);
+
+// Who a workspace's invoices are made out to, and who gets them (AIV-P5-046): the customer's business contact, never a
+// candidate. Workspace-owned, with row-level security.
+export const billingDetails = billing
+  .table(
+    'billing_details',
+    {
+      workspaceId: uuid('workspace_id').primaryKey(),
+      legalName: text('legal_name').notNull(),
+      address: text('address').notNull(),
+      trn: text('trn'),
+      contactName: text('contact_name').notNull(),
+      contactEmail: text('contact_email').notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      check('billing_details_trn_check', sql`${t.trn} ~ '^[0-9]{15}$'`),
+      tenantPolicy('billing_details_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+// The last number given in each yearly series (ADR-032 point 4). Platform data: a series runs across workspaces. The row
+// stays locked until the invoice that took the number commits, so a number is never skipped or given twice.
+export const invoiceSeries = billing.table(
+  'invoice_series',
+  { series: text('series').primaryKey(), last: integer('last').notNull() },
+  (t) => [check('invoice_series_last_check', sql`${t.last} >= 1`)],
+);
+
+// Invoices and credit notes (AIV-P5-047, AIV-P5-069): workspace-owned, with row-level security. The triggers of the
+// invoice guards migration refuse any change to what an issued one says, for every role.
+export const invoice = billing
+  .table(
+    'invoice',
+    {
+      id: uuid('id').primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      kind: text('kind').$type<InvoiceKind>().notNull(),
+      status: text('status').$type<InvoiceStatus>().notNull().default('draft'),
+      /** Given when it is issued, never to a draft; one whose send was undone keeps its number. */
+      number: text('number'),
+      subscriptionId: uuid('subscription_id').references(() => workspaceSubscription.id),
+      /** The first day of the subscription month it bills: one invoice for each. */
+      subscriptionMonth: date('subscription_month', { mode: 'string' }),
+      periodFrom: date('period_from', { mode: 'string' }).notNull(),
+      periodTo: date('period_to', { mode: 'string' }).notNull(),
+      termsDays: integer('terms_days').$type<InvoiceTerms>().notNull(),
+      issuedOn: date('issued_on', { mode: 'string' }),
+      dueOn: date('due_on', { mode: 'string' }),
+      vatVersionId: uuid('vat_version_id')
+        .notNull()
+        .references(() => vatVersion.id),
+      vatRateBp: integer('vat_rate_bp').notNull(),
+      currency: text('currency').$type<typeof CURRENCY>().notNull().default(CURRENCY),
+      subtotalMinor: bigint('subtotal_minor', { mode: 'number' }).notNull(),
+      vatMinor: bigint('vat_minor', { mode: 'number' }).notNull(),
+      /** Who it was from and to when it was issued, so later settings never change it. */
+      issuedAs: jsonb('issued_as').$type<IssuedAs>(),
+      // shortcut: the issued PDF (about 5 KB) is kept in the row, so it commits or rolls back with the send and stays under
+      // row-level security; move it to Blob if PDFs grow past a few hundred KB.
+      pdf: bytea('pdf'),
+      sentAt: timestamp('sent_at', { withTimezone: true }),
+      paidOn: date('paid_on', { mode: 'string' }),
+      paidReference: text('paid_reference'),
+      remindedAt: timestamp('reminded_at', { withTimezone: true }),
+      /** The last confirmed action's key, so confirming twice does it once; also what its email was queued for. */
+      requestKey: uuid('request_key'),
+      creditsInvoiceId: uuid('credits_invoice_id').references((): AnyPgColumn => invoice.id),
+      createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+      updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      unique('invoice_number_key').on(t.number),
+      unique('invoice_request_key_key').on(t.requestKey),
+      unique('invoice_subscription_month_key').on(t.subscriptionId, t.subscriptionMonth),
+      index('invoice_workspace_idx').on(t.workspaceId, t.createdAt),
+      index('invoice_credits_idx').on(t.creditsInvoiceId),
+      check('invoice_kind_check', sql`${t.kind} ${oneOf(INVOICE_KINDS)}`),
+      check('invoice_status_check', sql`${t.status} ${oneOf(INVOICE_STATUSES)}`),
+      check('invoice_terms_check', sql`${t.termsDays} in (0, 14, 30)`),
+      check('invoice_period_check', sql`${t.periodTo} >= ${t.periodFrom}`),
+      check('invoice_currency_check', sql`${t.currency} = ${sql.raw(`'${CURRENCY}'`)}`),
+      check('invoice_amounts_check', sql`${t.subtotalMinor} >= 0 and ${t.vatMinor} >= 0`),
+      check('invoice_vat_check', sql`${t.vatRateBp} between 0 and ${sql.raw(String(MAX_RATE_BP))}`),
+      check(
+        'invoice_issued_check',
+        sql`${t.status} = 'draft' or (${t.number} is not null and ${t.issuedOn} is not null and ${t.dueOn} is not null and ${t.sentAt} is not null and ${t.issuedAs} is not null and ${t.pdf} is not null)`,
+      ),
+      check('invoice_paid_check', sql`(${t.status} = 'paid') = (${t.paidOn} is not null)`),
+      check('invoice_subscription_check', sql`(${t.subscriptionId} is null) = (${t.subscriptionMonth} is null)`),
+      check('invoice_credits_check', sql`(${t.kind} = 'credit_note') = (${t.creditsInvoiceId} is not null)`),
+      tenantPolicy('invoice_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
+export const invoiceLine = billing
+  .table(
+    'invoice_line',
+    {
+      id: uuid('id').primaryKey(),
+      workspaceId: uuid('workspace_id').notNull(),
+      invoiceId: uuid('invoice_id')
+        .notNull()
+        .references(() => invoice.id),
+      position: integer('position').notNull(),
+      kind: text('kind').$type<LineKind>().notNull(),
+      name: text('name'),
+      included: integer('included'),
+      quantity: integer('quantity').notNull(),
+      unitMinor: bigint('unit_minor', { mode: 'number' }).notNull(),
+      /** On a credit note: the invoice's line it takes back. */
+      creditsLineId: uuid('credits_line_id').references((): AnyPgColumn => invoiceLine.id),
+    },
+    (t) => [
+      unique('invoice_line_position_key').on(t.invoiceId, t.position),
+      check('invoice_line_kind_check', sql`${t.kind} ${oneOf(LINE_KINDS)}`),
+      check('invoice_line_amount_check', sql`${t.quantity} >= 1 and ${t.unitMinor} >= 0`),
+      tenantPolicy('invoice_line_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();

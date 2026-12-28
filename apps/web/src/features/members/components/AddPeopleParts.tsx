@@ -10,16 +10,20 @@ import { ADD_ROLES, roleGuide, type AddPeopleView, type AddRole } from '../domai
 
 /** Where Cancel and "Back to Team" go: the members list. */
 export const TEAM = '/app/settings/members' as Route;
+/** The same for a group's leader, who has no team list. */
+export const GROUPS = '/app/settings/groups' as Route;
 
-/** The four roles a person is added with or changed to, each with its one line. Never the owner. */
+/** The roles a person is added with or changed to, each with its one line: all four unless `roles`. Never the owner. */
 export function RoleCards({
   legend,
   value,
   onChange,
+  roles = ADD_ROLES,
 }: {
   legend: string;
   value: AddRole;
   onChange: (role: AddRole) => void;
+  roles?: readonly AddRole[];
 }) {
   const t = useTranslations('members');
   return (
@@ -27,8 +31,8 @@ export function RoleCards({
       legend={legend}
       className="[&>div]:sm:grid-cols-2"
       value={value}
-      onValueChange={(next) => onChange(ADD_ROLES.find((role) => role === next) ?? value)}
-      options={ADD_ROLES.map((role) => ({
+      onValueChange={(next) => onChange(roles.find((role) => role === next) ?? value)}
+      options={roles.map((role) => ({
         value: role,
         label: (
           <>
@@ -87,7 +91,7 @@ export function Sent({ view, outbound }: { view: AddPeopleView; outbound: boolea
   return (
     <div className="flex flex-col gap-4">
       <SuccessBanner>
-        {t(result.again ? 'add.again' : outbound ? 'add.sent' : 'add.made', { count })}
+        {t(result.again ? (view.leads ? 'add.againLead' : 'add.again') : outbound ? 'add.sent' : 'add.made', { count })}
         {!outbound &&
           !result.again &&
           ` ${t('add.linkOnce', { expiresAt: new Date(result.people[0]?.expiresAt ?? 0) })}`}
@@ -121,8 +125,8 @@ export function Sent({ view, outbound }: { view: AddPeopleView; outbound: boolea
         </ul>
       </Card>
       <div className="flex flex-wrap gap-3">
-        <Link href={TEAM} className={buttonClassName('primary')}>
-          {t('add.back')}
+        <Link href={view.leads ? GROUPS : TEAM} className={buttonClassName('primary')}>
+          {t(view.leads ? 'add.backGroups' : 'add.back')}
         </Link>
         <Button onClick={view.onAddMore}>{t('add.more')}</Button>
       </div>

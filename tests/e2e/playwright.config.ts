@@ -102,6 +102,7 @@ const shared = [
   'ops-create-workspace',
   'ops-business',
   'ops-features',
+  'ops-invoices',
   'ops-messages',
   'ops-plans',
   'ops-subscriptions',

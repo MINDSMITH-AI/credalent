@@ -105,6 +105,12 @@ export function formatMoney({ amountMinor, currency }: Money, locale: Locale) {
   return format.format(amountMinor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
 }
 
+/** As `formatMoney`, always with its minor units ("AED 1,450.00"): an invoice's column of amounts, where digits line up. */
+export function formatExactMoney({ amountMinor, currency }: Money, locale: Locale) {
+  const format = new Intl.NumberFormat(intlLocale(locale), { style: 'currency', currency });
+  return format.format(amountMinor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 2));
+}
+
 /** The amount alone, for the upper end of a range ("AED 35,000 to 48,000"): same digits as formatMoney, no currency. */
 export function formatAmount({ amountMinor, currency }: Money, locale: Locale) {
   const digits =

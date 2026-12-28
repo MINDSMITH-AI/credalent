@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { checkRows, isSending, listPlaces, listRole, SEND_STOPPED_MS, type ListedPerson } from './teamImport.ts';
+import {
+  checkRows,
+  isSending,
+  listGroup,
+  listPlaces,
+  listRole,
+  SEND_STOPPED_MS,
+  type ListedPerson,
+} from './teamImport.ts';
 
 const person = (changes: Partial<ListedPerson> = {}): ListedPerson => ({
   name: 'Hala M',
@@ -56,6 +64,15 @@ describe('the role a list can give', () => {
       null,
       null,
     ]);
+  });
+});
+
+describe('the group a row names (AIV-P2-216)', () => {
+  it('is the same name in any case first, then the one that differs only in its dashes and spaces', () => {
+    const groups = [{ name: 'Gulf-Banks' }, { name: 'Gulf Banks' }];
+    expect(listGroup(' gulf banks ', groups)).toBe(groups[1]);
+    expect(listGroup('gulf_banks', groups)).toBe(groups[0]);
+    expect(listGroup('', groups)).toBeNull();
   });
 });
 

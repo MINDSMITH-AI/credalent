@@ -88,6 +88,8 @@ export type RubricEditorView = {
   total: number;
   canSave: boolean;
   pending: boolean;
+  /** The edits differ from what is stored: "Unsaved changes". */
+  dirty: boolean;
   /** `saveFailed`, `saveForbidden`: the save threw; the edits stay (AIV-P2-064). */
   status: 'idle' | 'saved' | 'sent' | 'stale' | 'failed' | SaveFailure;
   onStart: () => void;

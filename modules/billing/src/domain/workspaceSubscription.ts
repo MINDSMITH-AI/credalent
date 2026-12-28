@@ -78,11 +78,11 @@ export function priceFor(plan: Plan, period: SubscriptionPeriod): Money | null {
   return plan.period === 'monthly_and_yearly' ? plan.yearlyPrice : null;
 }
 
-const addDays = (day: string, days: number) =>
+export const addDays = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 // Half up on whole minor units, in integers: no float ever holds an amount.
-const divRound = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
+export const divRound = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d));
 
 /** A reason for the audit note: at least 10 characters once trimmed, and no contact detail (see `holdsContact`). */
 export function checkReason(text: string): string {
@@ -193,7 +193,7 @@ const DATES = [
   /\b\d{1,2}[.-]\d{1,2}[.-]\d{4}\b/g, // 01.12.2026, 01-12-2026
   /\b(?:19|20)\d{2}\s?[-\u2013/]\s?(?:19|20)\d{2}\b/g, // 2026-2027, 2026/2027
 ];
-const holdsContact = (text: string): boolean => {
+export const holdsContact = (text: string): boolean => {
   const plain = text.normalize('NFKC');
   if (plain.includes('@')) return true;
   const rest = DATES.reduce((left, date) => left.replaceAll(date, ' '), plain);

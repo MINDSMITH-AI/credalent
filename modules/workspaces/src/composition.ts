@@ -120,7 +120,7 @@ export function createWorkspaces(
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
-    ...groupsUseCases({ storeFor, newId, authorize: context.authorize }),
+    ...groupsUseCases({ storeFor, newId, now, authorize: context.authorize }),
     ...context,
     ...clients,
     ...invitationsUseCases({

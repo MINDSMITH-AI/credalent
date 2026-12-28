@@ -140,11 +140,18 @@ export function joinUseCases<Tx>({ storeFor, inWorkspace, openTo, newId, now, au
         throw new WorkspaceError('join_request_invalid');
       const grants = await admit(store, ctx.workspaceId, { userId, role, title: null, ...access }, ctx.userId, newId);
       const email = (await emailOf(userId))?.trim().toLowerCase();
-      for (const invitation of await store.listInvitations(ctx.workspaceId))
-        if (
-          invitation.email === email &&
-          (await store.closeInvitation(ctx.workspaceId, invitation.id, 'revokedAt', at))
-        )
+      const own = (await store.listInvitations(ctx.workspaceId)).filter((i) => i.email === email);
+      // SAFETY: a group they were invited into still narrows them: without it a recruiter would join seeing every job
+      // (AIV-P2-216). Before the invitations are closed: deleting a group takes the group first, then its invitations.
+      for (const { groupId } of own)
+        if (groupId && (await store.addGroupMember(ctx.workspaceId, groupId, userId)))
+          await store.audit(ctx.workspaceId, ctx.userId, {
+            action: 'group.member_added',
+            subject: { type: 'group', id: groupId },
+            after: { userId },
+          });
+      for (const invitation of own)
+        if (await store.closeInvitation(ctx.workspaceId, invitation.id, 'revokedAt', at))
           await store.audit(ctx.workspaceId, ctx.userId, {
             action: 'invitation.revoked',
             subject: { type: 'invitation', id: invitation.id },

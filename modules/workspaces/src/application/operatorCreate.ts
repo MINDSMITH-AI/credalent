@@ -70,6 +70,7 @@ export function operatorCreateUseCases<Tx>({ inWorkspace, nameTaken, newId, now 
             title: null,
             jobIds: [],
             clientIds: [],
+            groupId: null,
             channel: alongside ? 'email' : 'link',
             words: null,
             invitedBy: operatorId,

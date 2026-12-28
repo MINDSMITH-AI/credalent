@@ -15,6 +15,7 @@ const ctx = { userId: 'admin', workspaceId: 'w1', role: 'admin', status: 'active
 const h = vi.hoisted(() => ({ work: [] as unknown[], granted: false, hold: null as Error | null }));
 
 vi.mock('server-only', () => ({}));
+vi.mock('./teamRules.ts', () => ({ groupCovers: () => false }));
 vi.mock('./openWork.ts', () => ({ openWorkOf: async () => h.work }));
 vi.mock('@/features/interviews/index.ts', () => ({
   queueInterviewerEmail: async (_ctx: unknown, id: string) => void calls.push(`email ${id}`),
