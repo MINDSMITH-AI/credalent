@@ -1050,7 +1050,7 @@ export function applicationUseCases({
       await authorize(ctx, 'file.download', JOBS_IN_REACH);
       const files = await storeFor(ctx.tx).filesOfPerson(ctx.workspaceId, personId);
       const seen = await reachJobIds(ctx);
-      return seen ? files.filter((file) => seen.includes(file.jobId)) : files;
+      return seen ? files.filter((f) => seen.includes(f.jobId)) : files;
     },
 
     async listNewApplications(ctx: WorkspaceContext, jobId: string): Promise<NewApplication[]> {

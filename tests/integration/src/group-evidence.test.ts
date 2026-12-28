@@ -822,7 +822,9 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
   it('the files a person on both groups’ jobs applied with are hers only for the job she sees', async () => {
     const [hers, theirs] = [await arrived(tarek, f1), await arrived(tarek, d1)];
     const of = async (userId: string) =>
-      (await as(userId, (ctx) => intake.filesOfPerson(ctx, tarek))).filter((f) => [hers, theirs].includes(f.fileId));
+      (await as(userId, (ctx) => intake.filesOfPerson(ctx, tarek))).filter(
+        (f) => f.fileId === hers || f.fileId === theirs,
+      );
     expect(await of(LAYLA)).toEqual([{ fileId: hers, jobId: f1 }]);
     expect((await of(RANA)).map((f) => f.jobId).toSorted()).toEqual([f1, d1].toSorted());
   });

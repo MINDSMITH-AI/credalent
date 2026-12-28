@@ -14,7 +14,6 @@ import type {
   CvStatusView,
   RequestCvParseInput,
   RereadLinks,
-  RereadTarget,
 } from '../application/cvParse.ts';
 import type { ListedProfile, WorkLinkRead } from '../application/profileExpansion.ts';
 import type { DocumentReadView, RequestDocumentReadInput } from '../application/documentRead.ts';
@@ -140,7 +139,6 @@ export type {
   CvStatusView,
   RequestCvParseInput,
   RereadLinks,
-  RereadTarget,
 } from '../application/cvParse.ts';
 export type { ListedProfile, ListedProfileClaim, WorkLinkRead } from '../application/profileExpansion.ts';
 export { CV_PARSE_STATUSES, NOTE_REASONS } from '../domain/cv.ts';
@@ -621,7 +619,10 @@ export interface EvidenceContract {
    * read, pending or kept already. Run the answer after the transaction ends: it reads the file. Null when only the
    * worker can read this file. Access and errors as `rereadCv`. Writes nothing.
    */
-  planReread(ctx: WorkspaceContext, target: RereadTarget): Promise<() => Promise<RereadLinks | null>>;
+  planReread(
+    ctx: WorkspaceContext,
+    target: { candidateId: string; jobId: string; sourceId?: string | undefined },
+  ): Promise<() => Promise<RereadLinks | null>>;
   /**
    * "Re-read CV and links" (AIV-P1-703): the named CV, or the candidate's newest, goes back to pending and
    * `CvParseRequested.v1` is written for the same source; the worker reads the file again and queues its repository,
@@ -634,7 +635,7 @@ export interface EvidenceContract {
    */
   rereadCv(
     ctx: WorkspaceContext,
-    target: RereadTarget,
+    target: { candidateId: string; jobId: string; sourceId?: string | undefined },
     planned?: RereadLinks | null,
   ): Promise<{ askedAt: Date } | null>;
   /**
