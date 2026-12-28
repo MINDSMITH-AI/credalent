@@ -48,4 +48,22 @@ describe('every AI handler goes through the shared reschedule helper', () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !/\bscheduler\b/.test(call))).toEqual([]);
   });
+
+  // SAFETY: mutation check: `pause: held` dropped from createConsumer -> this test failed
+  // SAFETY: mutation check: the `releaseHeld()` call dropped, commented out or made dead -> this test failed
+  // SAFETY: mutation check: `pause: undefined` in createConsumer -> this test failed
+  it("the worker's every consumer holds a suspended workspace's messages, and puts them back (AIV-P2-037)", () => {
+    // Comments stripped, so a commented-out line counts for nothing.
+    const main = code(source('apps/backend/worker/src/main.ts'));
+    const calls = main.match(/createConsumer\(\{[^}]*\}/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => !/\bpause: held\b/.test(call))).toEqual([]);
+    expect(main).toMatch(/const held = createHeldMessages\(sideDb, now\);/);
+    // Each release under a message id of its own.
+    expect(main).toMatch(/held\.releaseAll\([^;]*releaseSender\(scheduler, now\),/);
+    // The release is the first thing the minute's pass does, with nothing between that could skip it.
+    expect(main).toMatch(
+      /if \(now\(\)\.getTime\(\) - notifiedAt >= NOTIFY_EVERY_MS\) \{\s*notifiedAt = now\(\)\.getTime\(\);\s*try \{\s*const released = await releaseHeld\(\);/,
+    );
+  });
 });

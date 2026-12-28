@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Tx } from '@credalent/db';
 import { stepsOver, type Steps } from '@credalent/db/consumer';
 import { LISTED } from '@credalent/observability';
-import { EmailError, TEMPLATES } from '../domain/email.ts';
+import { EmailError, SENT_WHILE_PAUSED, TEMPLATES } from '../domain/email.ts';
 import { EmailNotDeliveredV1 } from '../contracts/index.ts';
 import {
   cancelScheduled,
@@ -490,6 +490,7 @@ const reads = (
     member: vi.fn(async () => true),
     records: vi.fn(async () => []),
     requestWaits: vi.fn(async () => true),
+    requestAsks: vi.fn(async () => true),
     supportAccessWaits: vi.fn(async () => true),
   } satisfies RecheckReads;
 };
@@ -531,6 +532,35 @@ describe('stillDue: the send-time check (AIV-P2-075)', () => {
     const r = reads({ decision: null, stage: 'assessing' });
     expect(await stillDue(r, ctx.tx, scheduled(SARA, 'application-received'))).toBe(true);
     expect(r.decision).not.toHaveBeenCalled();
+  });
+
+  it('a reminder is due only while its request still asks, whoever it names (AIV-P2-037)', async () => {
+    const row: MessageRow = { ...original, status: 'queued', template: 'evidence-request-reminder' };
+    expect(await stillDue(reads({}), ctx.tx, row)).toBe(true);
+    const asked = reads({});
+    asked.requestAsks.mockResolvedValue(false);
+    expect(await stillDue(asked, ctx.tx, row)).toBe(false);
+  });
+
+  // Dropping one would hold mail a suspended customer is still owed; adding one sends from a suspended workspace.
+  // SAFETY: mutation check: 'invoice' dropped from SENT_WHILE_PAUSED -> this test failed
+  it('only these emails are sent from a suspended workspace (AIV-P2-037)', () => {
+    expect([...SENT_WHILE_PAUSED].toSorted()).toEqual(
+      [
+        'deletion-code',
+        'invoice',
+        'link-code',
+        'listing-moderated',
+        'operator-invitation',
+        'operator-role-changed',
+        'operator-summary',
+        'operator-waiting',
+        'plus-payment-failed',
+        'support-access-request',
+        'workspace-approved',
+        'workspace-rejected',
+      ].toSorted(),
+    );
   });
 
   it('an email about no application is due without reading anything', async () => {

@@ -57,6 +57,7 @@ import {
 import {
   CREDALENT_OWN,
   credalentSender,
+  SENT_WHILE_PAUSED,
   TEAM_EMAILS_PER_HOUR,
   type NeedsYouData,
   type OperatorBellData,
@@ -751,6 +752,12 @@ export function createEmailHandler(config: {
     event: EmailQueuedV1,
     inbox,
     consumer: 'notifications.send',
+    // AIV-P2-037: of a suspended workspace's emails, only the listed ones go; the rest wait.
+    whilePaused: async (tx, { messageId }) => {
+      const [row] = await tx.select({ template: message.template }).from(message).where(eq(message.id, messageId));
+      // No row: there is nothing to send, or to hold.
+      return !row || SENT_WHILE_PAUSED.has(row.template);
+    },
     run: (steps, { messageId }) =>
       sendQueued(
         {

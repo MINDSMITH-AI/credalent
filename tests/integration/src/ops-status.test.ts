@@ -149,7 +149,16 @@ describe('Feature: Suspend and reactivate a workspace', () => {
 
   it('Scenario: A suspension is applied and audited, in both logs, as the operator', async () => {
     before = await ranking();
+    // Nothing is emailed or queued to anyone, a candidate included (#293).
+    const queued = async () =>
+      (
+        await admin.execute<{ n: number }>(sql`select ((select count(*) from notifications.message)
+          + (select count(*) from notifications.outbox) + (select count(*) from jobs.outbox)
+          + (select count(*) from workspaces.outbox))::int as n`)
+      )[0]?.n;
+    const queuedBefore = await queued();
     await change('suspend', 'Pilot ended on 30 Nov 2026');
+    expect(await queued()).toBe(queuedBefore);
     expect(await status()).toBe('suspended');
     expect(await operatorEntries()).toEqual([
       expect.objectContaining({

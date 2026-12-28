@@ -66,7 +66,7 @@ import {
 import {
   createCandidateSite,
   createWorkspaces,
-  workspaceActiveAsSystem,
+  takesAnswersAsSystem,
   workspaceSuspendedAsSystem,
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -271,7 +271,7 @@ const portal = () =>
     readCompetencies: async (tx, workspaceId, jobId) =>
       (await createApprovedRubricReads().approvedRubric(tx, workspaceId, jobId))?.competencies ?? [],
     cleanPortalFile: async () => false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit: createAudit(app, () => NOW),
     now: () => NOW,

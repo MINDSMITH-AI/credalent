@@ -457,6 +457,8 @@ export type RecheckReads = {
   records(tx: Tx, workspaceId: string, candidateId: string): Promise<string[]>;
   /** Whether the request's answer still waits to be reviewed (the evidence module). */
   requestWaits(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
+  /** Whether the request still asks: sent or opened, not answered, quiet or closed (the evidence module). */
+  requestAsks(tx: Tx, workspaceId: string, requestId: string): Promise<boolean>;
   /** Whether a support access request still waits and that member is still an admin (the workspaces module). */
   supportAccessWaits(tx: Tx, workspaceId: string, accessId: string, userId: string): Promise<boolean>;
   /** The candidate an evidence request asks (the evidence module): its reminder's row names nobody. */
@@ -502,6 +504,9 @@ export async function turnedOff(
 // survivor); follow the merge (candidates' survivingPersonAsSystem) if a pilot recruiter meets it.
 export async function stillDue(reads: RecheckReads, tx: Tx, row: MessageRow): Promise<boolean> {
   const { workspaceId, candidateId, jobId } = row;
+  // SAFETY: a reminder names nobody and may wait out a suspension: it goes only while its request still asks
+  // (AIV-P2-037), so a candidate who answered is never asked again.
+  if (row.template === 'evidence-request-reminder') return reads.requestAsks(tx, workspaceId, row.causedBy);
   if (!candidateId || !jobId) return true;
   if (!(await reads.person(tx, workspaceId, candidateId))) return false;
   const stage = await reads.stage(tx, workspaceId, candidateId, jobId);

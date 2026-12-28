@@ -136,7 +136,9 @@ While a workspace is suspended:
 - A candidate who applied reads "This job is paused" under the application on their own page.
 - Its public jobs are hidden from the candidate site (an old link reads "no longer open") and come back on reactivation.
 - Candidates, rankings and scores are untouched: nothing is deleted, hidden or reordered (AGENTS.md 1.5, 1.8).
-- Not built yet (AIV-P2-037, second part): the worker does not hold a suspended workspace's queued jobs, AI calls and emails, and the candidate upload portal still refuses its links.
+- The worker holds its queued work: emails, AI calls, reads and scoring wait in the database and run once after reactivation, a hundred a workspace a minute. Still sent or run meanwhile: erasure, a candidate's own codes, and Credalent's own emails (invoices, account and support notices).
+- A held email goes after reactivation if its application still stands, including one a recruiter had scheduled for a day that has passed. An evidence reminder that fell due more than a day ago is not sent: the request reads Quiet. Link and reply-by dates are not extended.
+- A candidate's evidence link still takes their answer and files; files are scanned at once, nothing is read or scored until reactivation, and no member can see them before it.
 
 ## Changing a plan or seats, and extending a trial
 
@@ -185,6 +187,10 @@ With the pilot off, the web app enforces plans at once, but the worker reads `PI
 - shortlist reminders can still go out for client links that read as locked;
 - at the evidence quota, rows read "Not inspected yet" while the worker is in fact running them;
 - checks the worker counts carry no overage.
+
+## The search box
+
+The box in the top bar finds workspaces by name, and, for a role that opens their pages, privacy requests (by workspace name, or the last 3 to 6 characters of the request id: the queue's "Candidate · …abc") and flagged listings (by workspace name). Type at least 2 characters. Five of each at most, open requests first; it says when there are more. An account deletion that reaches several workspaces is one result, found by any of their names, and names none. It does not list candidate accounts: each is readable only as itself (row-level security), and the console never bypasses that. An email address or a phone number is looked up nowhere, and what you type is never put in an address or a log. Marketing has no box (AIV-P5-063).
 
 ## The bell and its emails
 
