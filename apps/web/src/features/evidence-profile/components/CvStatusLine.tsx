@@ -18,6 +18,7 @@ const WORDS = {
   unreadable: 'unreadable',
   refused: 'refused',
   failed: 'failed',
+  stuck: 'stuck',
   assessing: 'assessing',
   couldNotAssess: 'couldNotAssess',
   notAssessedRefused: 'notAssessedRefused',
@@ -40,6 +41,7 @@ const BADGE: Record<CvState, StatusBadgeStatus> = {
   unreadable: 'needsValidation',
   refused: 'needsValidation',
   failed: 'needsValidation',
+  stuck: 'needsValidation',
   couldNotAssess: 'needsValidation',
   notAssessedRefused: 'needsValidation',
   nothingFound: 'needsValidation',
@@ -52,19 +54,23 @@ export function CvStatusLine({
   cv,
   name,
   retry,
+  readingLabel,
 }: {
   cv: CvView;
   /** Who the CV is: names "Try again" for a screen reader, among many rows. */
   name: string;
   /** Only for admins and recruiters, who may retry. */
   retry?: CvRetryView | undefined;
+  /** The words for a CV being read, or about to be, where a list says "Reading CV…" (AIV-P1-705). */
+  readingLabel?: string;
 }) {
   const t = useTranslations('evidence.cvStatus');
   const target = cv.retry;
+  const reading = cv.state === 'reading' || cv.state === 'received' ? readingLabel : undefined;
   const problem = target && retry?.problemFor(target);
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
-      <StatusBadge status={BADGE[cv.state]} label={t(WORDS[cv.state])} />
+      <StatusBadge status={BADGE[cv.state]} label={reading ?? t(WORDS[cv.state])} />
       {target && retry && (
         <IconButton
           icon={<RefreshCw className="size-4" aria-hidden="true" />}

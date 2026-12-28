@@ -492,7 +492,11 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
       beforeClose: uploadCv,
       act: async ({ w, staff, sara }) => {
         cvText += '\nhttps://sara.credalent.example/cost-dashboard\n';
-        await as(w, (ctx) => evidence.rereadCv(ctx, sara, staff));
+        // Parsed by an older reader: links today's reader has read already are not asked for again (AIV-P1-703).
+        await as(w, (ctx) =>
+          ctx.tx.execute(sql`update evidence.cv_parse set links_version = null where candidate_id = ${sara}`),
+        );
+        expect(await as(w, (ctx) => evidence.rereadCv(ctx, { candidateId: sara, jobId: staff }))).not.toBeNull();
       },
     },
     {

@@ -989,6 +989,10 @@ export const cvParse = evidence
       linksNotRead: integer('links_not_read').notNull().default(0),
       // A person asked for the parsed CV to be read again (AIV-P1-703): only its links are read, claims and score stay.
       reread: boolean('reread').notNull().default(false),
+      // The reader version that queued the CV's links, and how many of them were new (AIV-P1-703): null until a read ends,
+      // and `links_queued` again from the moment a person asks for a re-read, so a re-read that failed leaves it null.
+      linksVersion: text('links_version'),
+      linksQueued: integer('links_queued'),
       // The finished read, for the same file uploaded again (AIV-P1-754): the reader version and the file's SHA-256, and
       // the CV's text, layout and extraction. Personal data: never log it. `json`, as jsonb refuses a NUL in a CV's text.
       readKey: text('read_key'),

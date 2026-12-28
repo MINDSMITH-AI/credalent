@@ -457,6 +457,7 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
     await readOrKeep(ports, tx, workspaceId, { kind: 'repository', input }, async () => {
       const read = await queueRepositoryRead(ports, tx, workspaceId, input);
       ports.logQueued('repository', { sourceId: read.sourceId, candidateId, queued: read.queued });
+      return read;
     });
   }
   // A link too long to keep is left on the application only, so it cannot fail the arrival's other reads.
@@ -468,6 +469,7 @@ export async function queueArrivalReads(ports: ArrivalPorts, tx: Tx, workspaceId
     await readOrKeep(ports, tx, workspaceId, { kind: 'link', input }, async () => {
       const read = await queueLinkRead(ports, tx, workspaceId, input);
       ports.logQueued('link', { sourceId: read.sourceId, candidateId, queued: read.queued });
+      return read;
     });
   }
   for (const fileId of new Set(arrival.fileIds)) {
