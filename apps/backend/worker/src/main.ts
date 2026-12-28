@@ -1143,21 +1143,19 @@ const sweepSupportAccess = systemConsumer(
 
 // The month's invoice drafts (AIV-P5-047) on the same pass: a person sends each. None while the pilot runs, which bills
 // nobody (ADR-023 point 1).
-const draftInvoices =
-  env.PILOT_MODE === 'on'
-    ? null
-    : systemConsumer(
-        "draft each workspace's invoice for the month in progress: every workspace in its own transaction, under its RLS",
-        createInvoiceRun({
-          db: appDb,
-          audit: createAudit(appDb, now),
-          workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
-          // The opaque id and the refusal's code: what the operator has to look at, never who.
-          onFailed: (workspaceId, code) =>
-            log.warn({ 'workspace.id': workspaceId, 'error.type': code }, 'invoice draft failed'),
-          now,
-        }),
-      );
+const draftInvoices = systemConsumer(
+  "draft each workspace's invoice for the month in progress: every workspace in its own transaction, under its RLS",
+  createInvoiceRun({
+    pilot: env.PILOT_MODE === 'on',
+    db: appDb,
+    audit: createAudit(appDb, now),
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    // The opaque id and the refusal's code: what the operator has to look at, never who.
+    onFailed: (workspaceId, code) =>
+      log.warn({ 'workspace.id': workspaceId, 'error.type': code }, 'invoice draft failed'),
+    now,
+  }),
+);
 
 // Overdue scorecards (AIV-P2-008) on the same 10-minute pass: each interviewer whose scorecard is still open a day or more
 // after the interview is reminded once a day, up to the workspace's scorecardReminderMax. Only interviews whose booking
@@ -1396,8 +1394,8 @@ while (!stop.signal.aborted) {
     }
     try {
       // Counts only, never a customer.
-      const swept = await draftInvoices?.();
-      if (swept?.failed) log.warn({ 'credalent.billing.drafts_failed': swept.failed }, 'invoice drafts failed');
+      const swept = await draftInvoices();
+      if (swept.failed) log.warn({ 'credalent.billing.drafts_failed': swept.failed }, 'invoice drafts failed');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'invoice draft sweep failed');
     }
