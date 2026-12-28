@@ -63,7 +63,12 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { createCandidateSite, createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import {
+  createCandidateSite,
+  createWorkspaces,
+  workspaceActiveAsSystem,
+  workspaceSuspendedAsSystem,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recheckReads } from './recheckReads.ts';
@@ -280,6 +285,7 @@ const listPorts = (): MyApplicationsPorts => ({
   interviews: (tx, workspaceId, application) => readInterviewStatesAsSystem(tx, workspaceId, application, NOW),
   request: (...args) => portal().requestFor(...args),
   listing: readListingAsSystem,
+  paused: workspaceSuspendedAsSystem,
 });
 const mine = (accountId: string) => listMyApplications(listPorts(), accountId);
 const setStage = (applicationId: string, stage: string) =>
@@ -707,6 +713,7 @@ describe('Feature: My applications', () => {
       stage: 'round_complete',
       round: 1,
       request: null,
+      paused: false,
     });
     expect(list).toContainEqual(
       expect.objectContaining({ title: 'QA Automation Engineer', stage: 'evidence_reviewed', round: null }),
@@ -723,6 +730,7 @@ describe('Feature: My applications', () => {
       'slug',
       'stage',
       'round',
+      'paused',
       'request',
     ]);
     const scored = {
@@ -1612,6 +1620,24 @@ describe('Feature: A free account to apply', () => {
     expect(read).not.toHaveBeenCalled();
     expect(await written()).toEqual(before);
     web.pilot = 'off';
+  });
+
+  // SAFETY: mutation check: `paused` in server/candidateApplications.ts made to answer false -> this test failed
+  it('AIV-P2-037: while their workspace is suspended their applications read as paused, as apps/web wires the list', async () => {
+    // Loaded by path, so this package's typecheck does not follow apps/web's "@/" imports.
+    const { getMyApplications } = (await import(
+      join(import.meta.dirname, '../../../apps/web/src/server/candidateApplications.ts')
+    )) as { getMyApplications: (userId: string) => Promise<{ paused?: boolean }[]> };
+    const paused = async () => [
+      ...new Set((await getMyApplications('0190d4a2-0000-7000-8000-00000000c601')).map((a) => a.paused)),
+    ];
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${w1}`);
+    try {
+      expect(await paused()).toEqual([true]);
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
+    }
+    expect(await paused()).toEqual([false]);
   });
 });
 

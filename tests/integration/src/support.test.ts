@@ -10,7 +10,7 @@ import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { log } from '@credalent/observability';
 import { SupportError, type SupportConsole, type SupportContract, type TeamReply } from '@credalent/support';
 import { createSupport, createSupportConsole, createSupportPurge } from '@credalent/support/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { WorkspacePausedError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { activeMemberAsSystem, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -169,10 +169,11 @@ describe('Scenario: A request is created once', () => {
     expect(new Set(made.map((r) => r.number)).size).toBe(12);
   });
 
-  it('a workspace member of any role may ask, also while the workspace is paused', async () => {
+  it('a workspace member of any role may ask, but nobody from a suspended workspace (AIV-P2-037)', async () => {
+    await expect(ask(HUDA)).resolves.toMatchObject({ askerUserId: HUDA });
     await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${gulf}`);
     try {
-      await expect(ask(HUDA)).resolves.toMatchObject({ askerUserId: HUDA });
+      await expect(ask(HUDA)).rejects.toBeInstanceOf(WorkspacePausedError);
     } finally {
       await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
     }

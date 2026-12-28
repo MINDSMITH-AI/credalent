@@ -109,7 +109,9 @@ export function MyApplications({ firstName, applications, withdraw, alreadyPlus 
                 <div className="min-w-0 flex-1 basis-52">
                   <p className="font-normal">{t(`myApplications.stage.${a.stage}`, { round: a.round ?? 0 })}</p>
                   <p className="text-meta text-text-2">
-                    {t(`myApplications.next.${a.stage}`, { round: a.round ?? 0, next: (a.round ?? 0) + 1 })}
+                    {a.paused && inProgress(a.stage)
+                      ? t('myApplications.pausedJob')
+                      : t(`myApplications.next.${a.stage}`, { round: a.round ?? 0, next: (a.round ?? 0) + 1 })}
                   </p>
                   {a.request?.state === 'sent' && <p className="text-meta">{t('myApplications.evidenceSent')}</p>}
                 </div>

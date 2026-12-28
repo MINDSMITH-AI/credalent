@@ -29,6 +29,8 @@ export type MyApplicationsPorts = {
     workspaceId: string,
     application: { id: string; jobId: string },
   ) => Promise<{ interviews: InterviewState[]; rounds: number }>;
+  /** True while the workspace is suspended (AIV-P2-037). */
+  paused: (tx: Tx, workspaceId: string) => Promise<boolean>;
   /** The evidence portal's `requestFor`: the request waiting for the candidate, or the one they sent. */
   request: Read<MyApplication['request']>;
   listing: (
@@ -74,7 +76,8 @@ export async function readLinkedApplications(
       const { interviews, rounds } = await ports.interviews(tx, workspaceId, { id: application.id, jobId });
       const stage = candidateStage(application.stage, interviews, rounds, request?.state === 'waiting');
       // Strict: a field the contract does not name is refused, never sent on.
-      const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, request });
+      const paused = await ports.paused(tx, workspaceId);
+      const view = myApplicationSchema.parse({ id: application.id, ...listing, ...stage, request, paused });
       // Only a person's decision dates it: a stage a scoring run moved never does.
       const decided = ['not_advanced', 'round2_shortlist', 'removed'].includes(application.stage);
       const decidedAt = decided

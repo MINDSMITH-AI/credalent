@@ -610,8 +610,6 @@ export function AppShell({
           {/* The workspace's notices. In a box of their own, so the styles know when one sits above the page's header
               (its sticky rule then leaves the notice alone); no box while there is none. */}
           <div data-page-notices className="flex flex-col gap-6 empty:hidden">
-            {/* AIV-P2-037: the operator's reason is never shown to members; the server refuses new work on its own. */}
-            {member?.workspace.status === 'suspended' && <Note className="max-w-none">{t('paused')}</Note>}
             {supportAccess && lapsed !== accessEnds && (
               <Note tone="warn" lead={t('supportAccess.lead')} className="max-w-none">
                 {t('supportAccess.body', { until: supportAccess.until, zone })}{' '}

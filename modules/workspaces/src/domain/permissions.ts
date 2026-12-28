@@ -2,7 +2,8 @@ import type { JobGrant, Role, WorkspaceStatus } from './workspace.ts';
 
 // Which roles may take each action (AIV-P0-010). A job-scoped action also needs, for a hiring owner or interviewer, a
 // job grant covering the record's job (ADR-005 point 6). Screen tickets add their actions here. `reads: true` marks an
-// action that changes nothing, so it stays open while the workspace is not active; every other action is refused then.
+// action that changes nothing, so it stays open while the workspace waits for approval or was not approved; a suspended
+// workspace refuses every action, reads too.
 export const PERMISSIONS = {
   'job.create': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Listing is workspace-wide; the jobs repository and row-level security narrow it to granted jobs (AIV-P1-005).
@@ -115,16 +116,17 @@ export const PERMISSIONS = {
   'assistant.ask': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   // Reading one's own name, role and workspace from a connected assistant (AIV-P1-226, the MCP tool `whoami`), and
   // listing and disconnecting one's own connected apps (AIV-P1-228). Disconnect writes (a revocation and its audit
-  // entry) yet stays open while the workspace is paused on purpose: it only takes access away.
+  // entry) yet stays open while the workspace waits for approval on purpose: it only takes access away.
   // The workspace library (AIV-P1-559): its own competencies, skills, role templates and evidence policy. It spans every
   // job, so never the job-scoped roles (ADR-005 point 6): a hiring owner granted one job cannot read it. Recruiters read
   // it and start jobs from its templates; only an admin changes it (which also needs a second factor, AIV-P1-396).
   'library.read': { reads: true, scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   'library.manage': { scope: 'workspace', roles: ['owner', 'admin'] },
   // Asking the Credalent team for help and following the answer (AIV-P2-184): every member; the support module narrows a
-  // request to its asker and admins. It stays open while the workspace is paused on purpose, when help is needed most.
+  // request to its asker and admins. Like every action it is refused while the workspace is suspended (AIV-P2-037).
   // Support access (AIV-P5-060, ADR-030): the owner and admins only, so each also needs a fresh second factor. Approving is a write.
-  // Refusing, ending and reading stay open while the workspace is not active: access must always be stoppable.
+  // Refusing, ending and reading stay open while the workspace waits for approval. While it is suspended nobody reaches
+  // them, and an operator's grant reads nothing (supportAccess.ts `readUnderGrant`).
   'support_access.approve': { scope: 'workspace', roles: ['owner', 'admin'] },
   'support_access.stop': { reads: true, scope: 'workspace', roles: ['owner', 'admin'] },
   'support.request': {
@@ -133,7 +135,7 @@ export const PERMISSIONS = {
     roles: ['owner', 'admin', 'recruiter', 'hiring_owner', 'interviewer'],
   },
   // ADR-029 points 9 and 10: the plan and payments, and asking an admin to take the workspace over, are the owner's
-  // alone. The plan page is a read, so a paused workspace's owner can still open it.
+  // alone. The plan page is a read.
   'workspace.plan': { reads: true, scope: 'workspace', roles: ['owner'] },
   'owner.hand_over': { scope: 'workspace', roles: ['owner'] },
   // Saying yes or no to a hand-over, and undoing one: the use case lets only the person the request names do it.
@@ -221,8 +223,8 @@ export class ForbiddenError extends Error {
 }
 
 /**
- * Refused because the workspace is not active (suspended by an operator, AIV-P2-037): reads stay open, new work does
- * not. A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
+ * Refused because the workspace is not active (AIV-P2-037, AIV-P2-039): a suspended one is refused everything, one
+ * waiting for approval or not approved all but reads. A `ForbiddenError`, so every caller that maps a refusal to HTTP 403 maps this one too.
  */
 export class WorkspacePausedError extends ForbiddenError {
   readonly status: WorkspaceStatus;
@@ -247,6 +249,9 @@ export class SecondFactorRequiredError extends ForbiddenError {
  */
 export const adminOnly = (action: Action): boolean => (PERMISSIONS[action].roles as readonly Role[]).every(isAdmin);
 
-/** Whether `action` may run in a workspace with `status`: anything in an active one, only reads otherwise. */
+/**
+ * Whether `action` may run in a workspace with `status`: anything in an active one, nothing in a suspended one (owner,
+ * 17 Dec 2026, AIV-P2-037), only reads while it waits for approval or was not approved.
+ */
 export const allowedWhile = (status: WorkspaceStatus, action: Action) =>
-  status === 'active' || 'reads' in PERMISSIONS[action];
+  status === 'active' || (status !== 'suspended' && 'reads' in PERMISSIONS[action]);
