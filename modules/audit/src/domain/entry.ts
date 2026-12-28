@@ -74,6 +74,7 @@ export const ACTIONS = [
   'evidence_request.link_reissued',
   // AIV-P1-205: an invitation's link was replaced; the old one opens nothing. Never the token or the email.
   'invitation.link_reissued',
+  'invitation.address_changed',
   // AIV-P1-206: a job closed or reopened, with the stages before and after; the reason is the note.
   'job.closed',
   'job.reopened',
@@ -496,6 +497,7 @@ export const PLATFORM_ACTIONS = [
   'ops.workspace_people_viewed',
   'member.sign_in_help_sent',
   'invitation.link_reissued',
+  'invitation.address_changed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
