@@ -1,11 +1,12 @@
 import { getTranslations } from '@credalent/i18n';
-import { ForbiddenError, JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
+import { ForbiddenError, JOB_SCOPED_ROLES, LEADER_ADDS, type WorkspaceContext } from '@credalent/workspaces';
 import { createWorkspaces } from '@credalent/workspaces/composition';
 import { describe, expect, it } from 'vitest';
 import {
   ADD_ROLES,
   addPeopleSchema,
   addressProblems,
+  LEADER_ROLES,
   parseAddresses,
   placesAfter,
   ROLE_CANNOT,
@@ -86,6 +87,12 @@ describe('what the form sends', () => {
     expect(addPeopleSchema.safeParse({ ...input, role: 'hiring_owner', jobIds: [QA_JOB] }).success).toBe(true);
     expect(addPeopleSchema.safeParse({ ...input, role: 'interviewer', clientIds: [QA_JOB] }).success).toBe(true);
     expect(refused({ role: 'recruiter', jobIds: [QA_JOB] })).toBe('jobIds');
+  });
+});
+
+describe("a group's leader (AIV-P2-216)", () => {
+  it('is offered exactly the roles the workspaces module lets them add', () => {
+    expect([...LEADER_ROLES]).toEqual([...LEADER_ADDS]);
   });
 });
 

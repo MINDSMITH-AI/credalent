@@ -1,4 +1,7 @@
 // Builds the billing module for an app (ADR-002: only apps import this).
+import { InvoiceError } from './domain/invoice.ts';
+import { VatError } from './domain/vat.ts';
+import { SubscriptionError } from './domain/workspaceSubscription.ts';
 import type { AuditContract } from '@credalent/audit';
 import type { Db, Tx } from '@credalent/db/client';
 import { sql } from 'drizzle-orm';
@@ -13,6 +16,7 @@ import { featureUseCases } from './application/features.ts';
 import type {
   BillingContract,
   FeatureMasterContract,
+  Invoices,
   PlanContract,
   PlusPayments,
   SubscriptionConsole,
@@ -23,12 +27,14 @@ import type {
   FeatureKey,
   WorkspaceEntitlementsContract,
 } from './contracts/index.ts';
+import { draftMonthAsSystem, invoiceUseCases, type InvoicePorts } from './application/invoices.ts';
 import { planUseCases } from './application/plans.ts';
 import { subscriptionReadUseCases, subscriptionUseCases, type Ports } from './application/subscriptions.ts';
 import { usageUseCases, type UsagePorts } from './application/usage.ts';
 import { vatUseCases } from './application/vat.ts';
 import { insertExamplePlusMembers } from './infrastructure/exampleSeed.ts';
 import { featureStore, listFeatures } from './infrastructure/featureStore.ts';
+import { invoiceStore } from './infrastructure/invoiceStore.ts';
 import { findDefaultPlan, findPlan, planStore } from './infrastructure/planStore.ts';
 import { plusPaymentStore } from './infrastructure/plusPaymentStore.ts';
 import { subscriptionStore } from './infrastructure/repository.ts';
@@ -129,6 +135,60 @@ export function createSubscriptions(
 /** What every customer pays and since when (AIV-P2-222), for the operator console only. Platform data, so no scope. */
 export function createSalesReads(db: Pick<Db, 'transaction'>): SalesReads {
   return { companies: () => db.transaction(readCompanySales), plusMembers: () => db.transaction(readPlusSales) };
+}
+
+/**
+ * Invoices and credit notes (AIV-P5-046 to 051, 069), for the operator console and the worker's monthly run. `app` draws
+ * the PDF and queues or takes back the email in the action's own transaction. `now` is the injected clock.
+ */
+export function createInvoices(
+  db: Db,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  app: Pick<InvoicePorts, 'render' | 'queueEmail' | 'cancelEmail'>,
+  now: () => Date = () => new Date(),
+): Invoices {
+  return invoiceUseCases({
+    inWorkspace: (workspaceId, work) =>
+      withWorkspace(db, workspaceId, (tx) => work(invoiceStore(tx, audit, workspaceId))),
+    ...app,
+    newId: () => uuidv7(),
+    now,
+  });
+}
+
+/**
+ * The worker's monthly run (AIV-P5-047): each workspace in its own transaction, under its row-level security, drafts the
+ * month in progress when it has none. Drafts only: a person sends each. One that fails is counted, and tried again on
+ * the next pass; `onFailed` gets the workspace's opaque id and the refusal's code, never a customer.
+ */
+export function createInvoiceRun({
+  db,
+  audit,
+  workspaceIds,
+  onFailed,
+  now,
+}: {
+  db: Db;
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
+  workspaceIds: () => Promise<string[]>;
+  onFailed: (workspaceId: string, code: string) => void;
+  now: () => Date;
+}): () => Promise<{ drafted: number; failed: number }> {
+  return async () => {
+    const swept = { drafted: 0, failed: 0 };
+    for (const id of await workspaceIds())
+      try {
+        const made = await withWorkspace(db, id, (tx) =>
+          draftMonthAsSystem(invoiceStore(tx, audit, id), { newId: () => uuidv7(), now }),
+        );
+        if (made) swept.drafted += 1;
+      } catch (error) {
+        swept.failed += 1;
+        const known = error instanceof InvoiceError || error instanceof SubscriptionError || error instanceof VatError;
+        onFailed(id, known ? error.code : error instanceof Error ? error.name : 'unknown');
+      }
+    return swept;
+  };
 }
 
 /** A workspace's add-ons and live overrides, keyed on the request context's workspace id (ADR-012 point 6, #1356). */

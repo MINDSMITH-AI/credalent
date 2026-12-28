@@ -75,6 +75,7 @@ export const CREDALENT_OWN: ReadonlySet<TemplateName> = new Set<TemplateName>([
   'operator-role-changed',
   'operator-waiting',
   'operator-summary',
+  'invoice',
 ]);
 
 /**
@@ -248,15 +249,25 @@ export type ScorecardOverdueData = z.infer<typeof scorecardOverdueData>;
 /** The most an attachment may hold, in bytes (AIV-P2-091). */
 export const ATTACHMENT_MAX_BYTES = 64 * 1024;
 
+/** An invoice's PDF, in base64: ours is about 5 KB, so 256 KB is a fault and not a long invoice. */
+const pdfContent = z
+  .base64()
+  .min(1)
+  .max(256 * 1024);
+
 /**
- * A file a template renders beside its bodies, sealed on the row with them. Only calendar files (AIV-P2-091): any other
- * type, or more than 64 KB, is refused before anything is written.
+ * A file a template renders beside its bodies, sealed on the row with them. Only calendar files as text, 64 KB at most
+ * (AIV-P2-091), and an invoice's PDF as base64 (AIV-P5-051): anything else is refused before anything is written.
  */
-export const attachmentSchema = z.strictObject({
-  name: z.string().regex(/^[\w.-]{1,64}$/),
-  contentType: z.enum(['text/calendar']),
-  content: z.string().refine((text) => new TextEncoder().encode(text).length <= ATTACHMENT_MAX_BYTES),
-});
+const attachmentName = z.string().regex(/^[\w.-]{1,64}$/);
+export const attachmentSchema = z.discriminatedUnion('contentType', [
+  z.strictObject({
+    name: attachmentName,
+    contentType: z.literal('text/calendar'),
+    content: z.string().refine((text) => new TextEncoder().encode(text).length <= ATTACHMENT_MAX_BYTES),
+  }),
+  z.strictObject({ name: attachmentName, contentType: z.literal('application/pdf'), content: pdfContent }),
+]);
 export type Attachment = z.infer<typeof attachmentSchema>;
 
 /**
@@ -481,6 +492,27 @@ export type QuestionAnsweredData = z.infer<typeof questionAnsweredData>;
 export const plusPaymentFailedData = z.strictObject({ link: z.url({ protocol: /^https?$/ }) });
 export type PlusPaymentFailedData = z.infer<typeof plusPaymentFailedData>;
 
+/**
+ * An invoice, a payment reminder or a credit note to a workspace's billing contact (AIV-P5-051, AIV-P5-069), with the PDF.
+ * The number, the total, the days and Credalent's own bank details only: nothing about a candidate or a job. No link:
+ * payment is by bank transfer, and a page to pay on is a phishing pattern we do not start.
+ */
+export const invoiceData = z.strictObject({
+  kind: z.enum(['invoice', 'reminder', 'credit_note']),
+  number: z.string().regex(/^[\w-]{1,40}$/),
+  /** On a credit note: the invoice it takes from. */
+  against: z.string().min(1).nullable(),
+  customer: z.string().min(1),
+  total: z.strictObject({ amountMinor: z.int().min(0), currency: z.string().length(3) }),
+  /** On a reminder: what credit notes took off already; `total` is what is left. */
+  creditedMinor: z.int().min(0),
+  dueOn: z.iso.date(),
+  accountName: z.string().min(1),
+  iban: z.string().min(1),
+  pdf: pdfContent,
+});
+export type InvoiceData = z.infer<typeof invoiceData>;
+
 /** Credalent asks a workspace admin for support access (AIV-P5-060): the operator's reason and the page to answer on. */
 export const supportAccessRequestData = z.strictObject({
   reason: z.string().trim().min(1).max(500),
@@ -596,6 +628,7 @@ export const TEMPLATES = {
   'operator-role-changed': operatorRoleChangedData,
   'operator-waiting': operatorBellData,
   'operator-summary': operatorBellData,
+  invoice: invoiceData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };

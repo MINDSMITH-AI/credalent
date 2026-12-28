@@ -108,6 +108,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       // AIV-P2-208: the people are on the Team pages; Settings links to the ones this member may open.
       team: await allows(ctx, 'member.invite'),
       roles: await allows(ctx, 'team.roles'),
+      leads: (await workspaces.ledGroups(ctx)).length > 0,
       clients: clients?.map((c) => ({
         id: c.id,
         name: c.name,
@@ -117,8 +118,21 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
     };
   });
   if (!result) notFound();
-  const { name, type, settings, branding, canEdit, team, roles, clients, apiKeys, brandLock, connectorLock, apiLock } =
-    result.value;
+  const {
+    name,
+    type,
+    settings,
+    branding,
+    canEdit,
+    team,
+    roles,
+    leads,
+    clients,
+    apiKeys,
+    brandLock,
+    connectorLock,
+    apiLock,
+  } = result.value;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   const tArea = (id: string) => t(`settings.areas.${id}.title` as 'settings.areas.workspace.title');
   const icon = 'size-5';
@@ -156,7 +170,7 @@ export default async function SettingsPage({ searchParams }: PageProps<'/app/set
       meta: t('settings.areas.people.meta'),
       children: (
         <>
-          <MembersClient settings={settings} canEdit={canEdit} team={team} roles={roles} />
+          <MembersClient settings={settings} canEdit={canEdit} team={team} roles={roles} groups={team || leads} />
           {clients && <ClientsClient rows={clients} />}
         </>
       ),

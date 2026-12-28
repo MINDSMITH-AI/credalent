@@ -4,6 +4,7 @@
 // component spec says (docs/01-design/credalent-blue/components/Calendar): the next interview in brand, today on
 // brand-subtle, the now line in err-text. Day, Week and Month (and List) are the header's segments (ShowControl).
 // Deviations, besides those at the top of UpNext, SelectedInterview and ToSchedule:
+// - "Schedule" is in the page's bottom bar, not in the header (DESIGN.md "List pages", AIV-P1-765).
 // - the artboard's static five-day strip (.cr-cal) is the interactive calendar: the spec keeps .cr-cal for emails;
 // - "Selected" stands beside the calendar above "Waiting on you": the spec opens a chosen interview in a side panel;
 // - no "Redesign: calendar" tag, and no "What changed" and "How this maps onto FullCalendar" panels (owner; notes);

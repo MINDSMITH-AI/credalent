@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   })),
   signOut: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
   pause: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
+  choices: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
   remove: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -27,6 +28,7 @@ vi.mock('@/features/members/services/personActions.ts', () => ({
   pausePerson: actions.pause,
   signOutPerson: actions.signOut,
   removeFromTeam: actions.remove,
+  setJobChoices: actions.choices,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
@@ -59,6 +61,7 @@ const olivia = (over: Partial<PersonFacts> = {}): PersonFacts => ({
     { value: 'vp', label: 'VP of Product' },
   ],
   clients: null,
+  inGroups: null,
   work: [],
   askedToOwn: false,
   lately: [],
@@ -415,5 +418,64 @@ describe('Scenario: Hand over and remove', () => {
     await press('Removing…', preview);
     expect(actions.remove).toHaveBeenCalledOnce();
     sent.resolve({ ok: true });
+  });
+});
+
+const rows = (count: number) =>
+  Array.from({ length: count }, (_, n) => ({
+    id: `j${n}`,
+    title: `Job ${n}`,
+    client: n === 0 ? 'Falcon Pay' : null,
+    choice: n === 0 ? ('work' as const) : ('hidden' as const),
+  }));
+const choice = (job: string, name: string) =>
+  within(screen.getByRole('radiogroup', { name: `${job}: what they do` })).getByRole('radio', { name });
+
+describe('Scenario: Choose what a recruiter in a group does on one job (AIV-P2-216)', () => {
+  it('names the group, and saves every changed job together after a preview, by keyboard', async () => {
+    const { container } = show(olivia({ inGroups: { names: ['Dubai technology'], rows: rows(3) } }));
+    expect(screen.getByText('Group: Dubai technology')).toBeTruthy();
+    expect((choice('Job 0', 'Works on it') as HTMLInputElement).checked).toBe(true);
+    expect((choice('Job 1', 'Not on it') as HTMLInputElement).checked).toBe(true);
+    const save = screen.getByRole('button', { name: 'Save jobs' }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    choice('Job 0', 'Works on it').focus();
+    // Every arrow press picks: nothing opens and nothing is sent until "Save jobs".
+    await userEvent.keyboard('{ArrowLeft}');
+    await userEvent.click(choice('Job 1', 'Works on it'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await press('Save jobs');
+    const preview = dialog('Change the jobs of Olivia Thompson?');
+    expect(
+      within(preview)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Job 0: Can look', 'Job 1: Works on it']);
+    expect(actions.choices).not.toHaveBeenCalled();
+    await press('Save jobs', preview);
+    expect(actions.choices).toHaveBeenCalledWith({
+      userId: 'olivia',
+      choices: [
+        { jobId: 'j0', choice: 'look' },
+        { jobId: 'j1', choice: 'work' },
+      ],
+    });
+  });
+
+  it('10 jobs a page, and a pick on one page is still saved from another', async () => {
+    show(olivia({ inGroups: { names: ['Dubai technology', 'Sharjah'], rows: rows(12) } }));
+    expect(screen.getByText('Groups: Dubai technology, Sharjah')).toBeTruthy();
+    expect(screen.getAllByRole('radiogroup', { name: /what they do$/ })).toHaveLength(10);
+    await userEvent.click(choice('Job 1', 'Can look'));
+    await press('Next page');
+    expect(screen.getAllByRole('radiogroup', { name: /what they do$/ })).toHaveLength(2);
+    await press('Save jobs');
+    expect(dialog('Change the jobs of Olivia Thompson?').textContent).toContain('Job 1: Can look');
+  });
+
+  it('a recruiter in no group has no such card: the choice would do nothing', () => {
+    show();
+    expect(screen.queryByRole('heading', { name: 'Their jobs' })).toBeNull();
   });
 });

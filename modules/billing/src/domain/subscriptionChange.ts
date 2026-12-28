@@ -10,17 +10,22 @@ export type Terms = { planId: string; members: number };
 /** `recordedOn` is the UTC day it was recorded on. */
 export type Change = Terms & { effectiveOn: string; recordedOn: string };
 
+/** `months` whole months after a UTC day, clamped to a shorter month's last day (31 January, then 28 February). */
+export function addMonths(day: string, months: number): string {
+  const [year = 0, month = 0, date = 0] = day.split('-').map(Number);
+  const last = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last))).toISOString().slice(0, 10);
+}
+
 /**
- * The first renewal after `today`, a UTC day: whole periods counted from the start day, clamped to a shorter month's last
- * day (31 January, then 28 February, then 31 March). A subscription that has not started renews first on its start day.
+ * The first renewal after `today`, a UTC day: whole periods counted from the start day, so 31 January renews on
+ * 28 February, then 31 March. A subscription that has not started renews first on its start day.
  */
 export function renewalAfter(startsOn: string, period: SubscriptionPeriod, today: string): string {
   if (startsOn > today) return startsOn;
-  const [year = 0, month = 0, day = 0] = startsOn.split('-').map(Number);
   const step = period === 'yearly' ? 12 : 1;
   for (let months = step; ; months += step) {
-    const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
-    const next = new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10);
+    const next = addMonths(startsOn, months);
     if (next > today) return next;
   }
 }

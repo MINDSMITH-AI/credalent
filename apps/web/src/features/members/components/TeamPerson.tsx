@@ -9,6 +9,7 @@ import { JOB_SCOPED, possessive } from '../domain/members.ts';
 import { rolePreview, type PersonFacts, type PersonView, type WorkGroup } from '../domain/person.ts';
 import { RoleCards, RoleLists } from './AddPeopleParts.tsx';
 import { JobPicker } from './JobPicker.tsx';
+import { ChoiceLines, RecruiterJobs } from './RecruiterJobs.tsx';
 
 /** Whose page offers no change, and which line says why; the server refuses them too. */
 const lockedAs = ({ self, role }: PersonFacts) => (self ? 'you' : role === 'owner' ? 'owner' : null);
@@ -19,11 +20,11 @@ const lockedAs = ({ self, role }: PersonFacts) => (self ? 'you' : role === 'owne
  *   access".
  * - "Signed in on" lists no device and no city: the app stores neither (ADR-029 Consequences). The card keeps "Sign out
  *   everywhere" and says that it ends their sessions in every workspace.
- * - "Her jobs" is for a hiring owner or interviewer, who work on named jobs: the shared job picker with its own Save. A
- *   recruiter has no such card: the choice "Not on it, Can look, Works on it" and the group's name belong to the groups
- *   screens (AIV-P2-216).
- * - "Save the change", "Save jobs", "Pause access", "Sign out everywhere" and "Remove from team" each open the
- *   shared preview card first; the artboard saves from the note and opens the hand-over in place.
+ * - "Her jobs" is, for a hiring owner or interviewer, the shared job picker with its own Save; for a recruiter in a
+ *   group, the drawn table with "Not on it, Can look, Works on it" and one Save for all of it (AIV-P2-216), 10 jobs a
+ *   page, as wide as the page so a row stays one line. A recruiter in no group sees every job, so has no such card: the choice would do nothing (ADR-029 point 11).
+ * - "Save the change", "Save jobs", "Pause access", "Sign out everywhere" and "Remove from team" each open the shared preview card first;
+ *   the artboard saves from the note and opens the hand-over in place.
  * - The hand-over has one choice for each kind of work, as drawn, or one for each item where nobody may hold them all. It
  *   also lists open support requests, which the artboard does not draw. "2 interviews", not "2 interviews next week":
  *   interviews with no time yet are handed over too.
@@ -123,6 +124,7 @@ export function TeamPerson({ view }: { view: PersonView }) {
           <Lately lately={person.lately} />
         </div>
       </div>
+      {!locked && person.inGroups && <RecruiterJobs view={view} inGroups={person.inGroups} />}
       <PersonPreview view={view} />
     </div>
   );
@@ -200,6 +202,7 @@ function PersonPreview({ view }: { view: PersonView }) {
         </p>
       )}
       {kind === 'pause' && <PauseKeeps person={person} />}
+      {kind === 'choices' && <ChoiceLines view={view} />}
       {kind === 'remove' && (
         <div className="flex flex-col gap-4">
           {work.map((group) => (

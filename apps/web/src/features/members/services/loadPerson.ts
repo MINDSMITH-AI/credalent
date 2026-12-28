@@ -8,6 +8,7 @@ import { getJobs } from '@/server/jobs';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, workspaceTimeZone } from '@/server/workspace';
 import { workGroups, type PersonFacts } from '../domain/person.ts';
+import { groupCovers } from './teamRules.ts';
 import { openWorkOf } from './openWork.ts';
 
 const LATELY = 5;
@@ -26,6 +27,14 @@ export async function loadPerson(ctx: WorkspaceContext, userId: string): Promise
   const self = userId === ctx.userId;
   const grants = (await workspaces.listJobGrants(ctx)).filter((g) => g.userId === userId);
   const jobs = await getJobs().listJobs(ctx);
+  const clients = workspace.type === 'agency' ? await workspaces.listClients(ctx) : [];
+  const groups =
+    member.role === 'recruiter'
+      ? (await workspaces.listGroups(ctx)).filter((group) => group.memberUserIds.includes(userId))
+      : [];
+  const chosen = new Map(
+    (groups.length > 0 ? await workspaces.listJobChoices(ctx, userId) : []).map((c) => [c.jobId, c.choice]),
+  );
   const others = (await workspaces.listMembers(ctx)).filter((m) => m.status === 'active' && m.userId !== userId);
   const users = await getIdentity().getUsers([userId, ...others.map((m) => m.userId)], ctx);
   const nameOf = (id: string) => {
@@ -53,8 +62,22 @@ export async function loadPerson(ctx: WorkspaceContext, userId: string): Promise
     jobs: jobs.map((j) => ({ value: j.id, label: j.title })),
     clients:
       workspace.type === 'agency'
-        ? (await workspaces.listClients(ctx)).filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
+        ? clients.filter((c) => !c.archivedAt).map((c) => ({ value: c.id, label: c.name }))
         : null,
+    inGroups:
+      groups.length === 0
+        ? null
+        : {
+            names: groups.map((group) => group.name),
+            rows: jobs
+              .filter((j) => j.stage !== 'closed')
+              .map((j) => ({
+                id: j.id,
+                title: j.title,
+                client: clients.find((c) => c.id === j.clientId)?.name ?? null,
+                choice: chosen.get(j.id) ?? (groupCovers(groups, j) ? 'work' : 'hidden'),
+              })),
+          },
     work: workGroups(
       work,
       others.map((m) => ({ value: m.userId, label: nameOf(m.userId) })),

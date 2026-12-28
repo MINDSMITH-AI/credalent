@@ -78,6 +78,7 @@ export const fieldOf = (code: FeatureErrorCode): FormField | null =>
       key_invalid: 'key',
       key_taken: 'key',
       label_required: 'label',
+      label_unprintable: 'label',
       type_invalid: 'type',
       group_invalid: 'group',
       routes_required: 'routes',

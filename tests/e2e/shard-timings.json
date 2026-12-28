@@ -1,5 +1,6 @@
 {
   "help.spec.ts": 10,
+  "groups.spec.ts": 12,
   "access.spec.ts": 24,
   "account.spec.ts": 4,
   "add-cvs-check.spec.ts": 13,
@@ -79,6 +80,7 @@
   "ops-business.spec.ts": 8,
   "ops-catalogue-publish.spec.ts": 90,
   "ops-features.spec.ts": 3,
+  "ops-invoices.spec.ts": 13,
   "ops-messages.spec.ts": 20,
   "ops-moderation.spec.ts": 11,
   "ops-plans.spec.ts": 13,
