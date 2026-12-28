@@ -6,7 +6,6 @@ import { VIEWS } from './interviews.ts';
 // AIV-P1-710: where a scorecard or live page (and, from the Inbox, a candidate profile) was opened from. A typed allowlist, never a return URL: opaque ids and
 // fixed keys only, so a name, search text or an address cannot ride in it (AGENTS.md 1.2). It lives in the URL as
 // `?from=`, so every tab has its own, and the server checks it against the interview it opens (resolveOrigin).
-// shortcut: the job tab's summary tab and the list's job, round and status filters are not in it yet, so "Save and close" restores view, week and date only; AIV-P1-713 adds them as ids and enums.
 const id = z.uuid();
 const Origin = z.discriminatedUnion('kind', [
   z.strictObject({
@@ -14,6 +13,8 @@ const Origin = z.discriminatedUnion('kind', [
     jobId: id,
     view: z.enum(VIEWS).optional(),
     tab: z.enum(JOB_TABS).optional(),
+    // Its filters, ids and fixed values only; the job is `jobId`, so it has no job filter.
+    ...FiltersSchema.omit({ job: true }).shape,
   }),
   z.strictObject({
     kind: z.literal('interviews'),
@@ -92,7 +93,10 @@ function keepValid(base: Record<string, unknown>, values: Record<string, unknown
 }
 
 function viewOf(jobId: string, params: { get(name: string): string | null }): Origin | null {
-  return keepValid({ kind: 'job', jobId }, clean({ view: params.get('view'), tab: params.get('tab') }));
+  return keepValid(
+    { kind: 'job', jobId },
+    { ...clean({ view: params.get('view'), tab: params.get('tab') }), ...parseFilters(params) },
+  );
 }
 
 /** The scorecard or live path with its origin; the path unchanged with none. */
@@ -122,6 +126,8 @@ export type Trail = {
 };
 
 const INTERVIEWS = '/app/interviews';
+/** Interviews with "That job is no longer available to you.": where a scorecard whose job the member lost closes to. */
+export const JOB_GONE = `${INTERVIEWS}?gone=job`;
 export const PLAIN_TRAIL: Trail = {
   steps: [{ label: 'interviews', href: INTERVIEWS }],
   back: INTERVIEWS,
@@ -152,7 +158,8 @@ export function resolveOrigin(
   }
   if (origin.kind === 'job') {
     if (origin.jobId !== interview.jobId) return { ...PLAIN_TRAIL, fallback: true };
-    const back = `/app/jobs/${origin.jobId}/interviews${query({ view: origin.view, tab: origin.tab })}`;
+    const { view, tab, interviewer, round, status } = origin;
+    const back = `/app/jobs/${origin.jobId}/interviews${query({ view, tab, interviewer, round: round?.toString(), status })}`;
     return {
       steps: [
         { label: 'jobs', href: '/app/jobs' },

@@ -106,6 +106,7 @@ import {
   STATUS_CHANGES,
   type AiBudgetConsole,
   type AiTokenUse,
+  type CompanyPeopleConsole,
   type DirectorySearch,
   type ExtendTrialInput,
   type StatusChange,
@@ -115,6 +116,7 @@ import {
 import {
   activeMemberAsSystem,
   createAiBudgetConsole,
+  createCompanyPeople,
   createWorkspaceDirectory,
   supportClientsAsSystem,
   supportInvitationsAsSystem,
@@ -122,7 +124,13 @@ import {
   supportSettingsAsSystem,
   membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
-import { SupportAccessError, trialDaysLeft, type SupportSection, type WorkspaceType } from '@credalent/workspaces';
+import {
+  SupportAccessError,
+  WorkspaceError,
+  trialDaysLeft,
+  type SupportSection,
+  type WorkspaceType,
+} from '@credalent/workspaces';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
@@ -152,6 +160,7 @@ import {
 import {
   createMessageConsole,
   queueOperatorEmail,
+  queueSignInHelp,
   storeNotification,
   supportDeliveriesAsSystem,
   type BroadcastReads,
@@ -203,8 +212,12 @@ import { getInvoices, getVatMaster } from './invoices';
 import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
+import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/companyPeople.ts';
+import { uuidv7 } from '@credalent/db/uuidv7';
+import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getRoleRequests } from './roleRequests';
 import { getWorkspaces } from './workspace';
+import { membersLock } from './features';
 
 // The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
 // the people who run Credalent, each with one role: the Owners named in PLATFORM_OPERATOR_EMAILS and the team in
@@ -395,8 +408,8 @@ export async function createWorkspaceForCustomer(input: {
             .then(() => undefined)
       : undefined,
   );
-  // shortcut: the link is given once and the console cannot send or copy it again (the workspace has no member who
-  // could); add an operator "send again" before real customers are set up this way.
+  // shortcut: where no email is sent the link is given once and nothing gives it again ("Send again" on the company's
+  // people page only emails, AIV-P2-204); add an operator copy of a new link before real customers are set up there.
   return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null, emailed: !!outbound };
 }
 
@@ -1647,7 +1660,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   // A company's admin answers and ends support access (AIV-P5-060): their name is for the roles that may see a
   // company's people (ADR-029 point 7). Everyone else reads who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
-    !operatorMay(role, 'company.people') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
+    !operatorMay(role, 'company.people_view') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;
@@ -1661,7 +1674,7 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   };
   const [page, actorIds] = await Promise.all([getAudit().listPlatformEntries(query), scanOperators()]);
   // A role that may not see a company's people gets no name for an id it only typed into the address.
-  if (query.actorId && operatorMay(role, 'company.people')) actorIds.add(query.actorId);
+  if (query.actorId && operatorMay(role, 'company.people_view')) actorIds.add(query.actorId);
   for (const entry of page.entries) if (!customerStep(entry)) actorIds.add(entry.actorId);
   const names = new Map(
     await Promise.all(
@@ -2588,4 +2601,169 @@ export async function issueCreditNote(
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });
+}
+
+// A company's people (AIV-P2-204, ADR-029 point 7): who is in a customer company, "Help to sign in" and an invitation's
+// "Send again". Read inside that workspace's own scoped transaction; no job, grant, client or candidate.
+let people: CompanyPeopleConsole | undefined;
+const companyPeopleConsole = (): CompanyPeopleConsole => (people ??= createCompanyPeople(getDb(), getAudit(), clock));
+
+/**
+ * The people page of one workspace, or null when there is none. The opening is recorded before anything of a person is
+ * read (ADR-012 point 8), by the workspace's id only. Checks the policy itself too.
+ */
+export async function companyPeople(workspaceId: string): Promise<{
+  workspace: { id: string; name: string };
+  rows: CompanyPersonRow[];
+  now: Date;
+  help: CompanyPeopleView['help'];
+} | null> {
+  const { userId, role } = await platformOperator('company.people_view');
+  const summary = await opsReads().workspaces.getSummary(workspaceId);
+  if (!summary) return null;
+  await getAudit().recordPlatform({
+    actorId: userId,
+    action: 'ops.workspace_people_viewed',
+    subject: { type: 'workspace', id: workspaceId },
+  });
+  const found = await companyPeopleConsole().listPeople(workspaceId);
+  if (!found) return null;
+  const { members, invitations } = found;
+  const ids = [...new Set([...members.map((m) => m.userId), ...invitations.map((i) => i.invitedBy)])];
+  const [users, active] = await Promise.all([
+    // shortcut: one read per person, as elsewhere in this file (`getUsers` needs an open request context, and this
+    // page has none); read them in one query when a company's team passes a few hundred.
+    Promise.all(ids.map(async (id) => [id, await getIdentity().getUser(id)] as const)),
+    getIdentity().lastActive(members.map((m) => m.userId)),
+  ]);
+  const userOf = new Map(users);
+  const rows: CompanyPersonRow[] = [
+    ...members.flatMap(({ userId: member, role: memberRole, paused, usesPlace }) => {
+      const user = userOf.get(member);
+      const place = usesPlace ? ('used' as const) : ('free' as const);
+      return user
+        ? [
+            {
+              key: member,
+              name: memberName(user),
+              email: user.email,
+              role: memberRole,
+              lastActiveAt: active.get(member) ?? null,
+              place,
+              paused,
+            },
+          ]
+        : [];
+    }),
+    ...invitations.map(({ id, email, role: invitedRole, invitedBy, sentAt, expired }) => ({
+      key: id,
+      name: null,
+      email,
+      role: invitedRole,
+      lastActiveAt: null,
+      place: 'not_yet' as const,
+      paused: false,
+      invited: { by: memberName(userOf.get(invitedBy) ?? null), at: sentAt, expired },
+    })),
+  ];
+  // Nobody signs in to, or joins, a workspace that is not active: the sends are refused there, and the page says so.
+  const help = !operatorMay(role, 'company.people')
+    ? null
+    : !getNotifications()
+      ? 'off'
+      : summary.status !== 'active'
+        ? 'not_active'
+        : 'on';
+  return { workspace: { id: summary.id, name: summary.name }, rows, now: clock(), help };
+}
+
+/** What a send from a company's people page answers when it sent nothing; `sent` otherwise. */
+type PeopleSend = 'sent' | 'off' | 'not_active';
+
+/**
+ * "Help to sign in": one email to the member with the sign-in page's address, from the operator, at most one an hour
+ * per person. `off` where no email is sent; `not_active` for a workspace that is suspended, not approved or waiting.
+ * Throws `WorkspaceError('not_found')` unless the person is an active member of that workspace. Checks the policy
+ * itself too.
+ */
+export async function sendSignInHelp(workspaceId: string, memberUserId: string): Promise<PeopleSend | 'limited'> {
+  const operator = await platformOperator('company.people');
+  const outbound = getNotifications();
+  if (!outbound) return 'off';
+  return companyPeopleConsole().helpToSignIn(
+    { operatorId: operator.userId, workspaceId, userId: memberUserId },
+    async (tx) => {
+      // Read only once the person is known to be a member of this workspace: the use case checked it in this transaction.
+      const user = await getIdentity().getUser(memberUserId, { tx });
+      if (!user) throw new WorkspaceError('not_found');
+      return queueSignInHelp(outbound.notifications, tx, {
+        workspaceId,
+        userId: memberUserId,
+        to: user.email,
+        // The operator's confirmed press is the action that causes it (AGENTS.md 1.5).
+        causedBy: uuidv7(),
+        sender: teamSender(operator),
+        data: { link: `${outbound.origin}/sign-in` },
+        now: clock(),
+      });
+    },
+  );
+}
+
+/**
+ * An invitation's "Send again": its new link goes to the invited address by email and to nobody else: only a word comes
+ * back. From the person who invited while they are still an active member, with their words; otherwise from the
+ * workspace, with no reply address and without them. `off` where no email is sent; `not_active` for a workspace that is
+ * not active; `places_full` when the link had ended, its role uses a place and the company has none free (the company's
+ * own limit, claimed in the same transaction; nothing is limited in the pilot). Throws
+ * `WorkspaceError('invitation_invalid')` for an invitation that is not a pending one of that workspace. Checks the
+ * policy itself too.
+ */
+export async function resendCompanyInvitation(
+  workspaceId: string,
+  invitationId: string,
+): Promise<PeopleSend | 'places_full'> {
+  const { userId: operatorId } = await platformOperator('company.people');
+  const outbound = getNotifications();
+  if (!outbound) return 'off';
+  const summary = await opsReads().workspaces.getSummary(workspaceId);
+  if (!summary) throw new WorkspaceError('invitation_invalid');
+  const t = await getTranslations(defaultLocale, defaultTimeZone);
+  return companyPeopleConsole().resendInvitation(
+    { operatorId, workspaceId, invitationId },
+    async (tx, invitation, token, inviterActive) => {
+      const inviter = inviterActive ? await getIdentity().getUser(invitation.invitedBy, { tx }) : null;
+      const name = memberName(inviter) ?? summary.name;
+      // An operator reads no job and no group (ADR-012 point 7), so the email does not name them as the first one did.
+      const scope =
+        invitation.jobIds.length + invitation.clientIds.length > 0
+          ? t('emails.memberInvitation.givenJobs')
+          : invitation.groupId
+            ? t('emails.memberInvitation.givenGroup')
+            : null;
+      await outbound.notifications.queueEmail(
+        { tx, workspaceId },
+        {
+          template: 'member-invitation',
+          to: invitation.email,
+          causedBy: invitation.id,
+          sender: {
+            name,
+            shortName: name.split(' ')[0] ?? name,
+            email: inviter?.email ?? null,
+            workspace: summary.name,
+          },
+          data: {
+            role: invitation.role,
+            scope,
+            expiresAt: invitation.expiresAt,
+            link: `${outbound.origin}/invite?${new URLSearchParams({ token })}`,
+            // SAFETY: the email signs the words with its sender, so they go only while the inviter is that sender.
+            ...(invitation.words && inviter && { words: invitation.words }),
+          },
+        },
+      );
+    },
+    async (tx) => (await membersLock({ tx, workspaceId })) !== null,
+  );
 }

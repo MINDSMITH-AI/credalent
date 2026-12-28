@@ -18,6 +18,8 @@ const SHOWN = new Set([
   'needs-you',
   'support-access-request',
   'invoice',
+  // AIV-P2-204: an operator's help to a member, queued in the company's tenant; it says nothing about a candidate.
+  'sign-in-help',
 ] as const satisfies readonly TemplateName[]);
 export type SupportTemplate = (typeof SHOWN extends Set<infer T> ? T : never) | 'candidate-email';
 const shownAs = (template: string) =>

@@ -1,6 +1,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { InterviewError } from '@credalent/interviews';
+import { InterviewError, JobOutOfReachError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadScorecard, seesInterview } from './loadScorecard.ts';
@@ -393,6 +393,24 @@ describe('saveScorecardDraft', () => {
     ])
       await expect(saveScorecardDraft(input)).rejects.toThrow('NOT_FOUND');
     expect(fake.workspace).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: saveScorecardDraft answered 'gone' for any ForbiddenError -> this test failed (the replaced
+  // interviewer got 'gone', not the 403)
+  it("answers 'gone' when the interviewer no longer reaches the job (AIV-P1-710); any other refusal keeps the 403", async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => {
+      try {
+        return { value: await fn(ctx) };
+      } catch (error) {
+        if (error instanceof ForbiddenError) fake.forbidden();
+        throw error;
+      }
+    });
+    fake.save.mockRejectedValueOnce(new JobOutOfReachError());
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('gone');
+    // A replaced interviewer who still has the job: it is not the job that is gone.
+    fake.save.mockRejectedValueOnce(new ForbiddenError());
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
   });
 
   it('a refusal is the 403 page, with no workspace too; a closed interview or a failure answers false', async () => {

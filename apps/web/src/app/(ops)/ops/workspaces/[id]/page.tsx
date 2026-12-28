@@ -1,5 +1,5 @@
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
@@ -88,6 +88,9 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
       <WorkspaceDetail
         workspace={workspace}
         history={history}
+        {...(operatorMay(role, 'company.people_view') && {
+          peopleHref: `/ops/workspaces/${workspace.id}/people` as Route,
+        })}
         accountActions={
           account && (
             <>
