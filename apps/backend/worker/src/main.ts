@@ -1301,6 +1301,8 @@ const releaseHeld = systemConsumer(
   async () =>
     held.releaseAll(
       (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      // shortcut: sent again under the event's own message id; give it one of its own before the queues turn on duplicate
+      // detection (Standard tier, the pilot), which would drop it.
       (queue, envelope) => scheduler.schedule(queue, envelope, now()),
       100,
       // The opaque id and the error's name only (AGENTS.md 1.2).

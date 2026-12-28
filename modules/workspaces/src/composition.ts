@@ -6,7 +6,7 @@ import { AlreadyHandled, type Handler } from '@credalent/db/consumer';
 import { enqueue, envelopeSchema, type Envelope } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
 import { companyPeopleUseCases } from './application/companyPeople.ts';
@@ -530,7 +530,8 @@ export function createHeldMessages(db: Db, now: () => Date) {
    * Puts up to `limit` of an active workspace's held messages back on their queues, oldest event first (message ids are
    * time-ordered). No transaction or lock is open while sending: the worker has one side connection, and an operator
    * may be suspending. A message is deleted only once sent, so a crash between the two sends it again and its inbox row
-   * skips it.
+   * skips it. And only if its row is as it was read: a suspension landing in between makes the consumer `hold` the
+   * message again, which writes the row anew (a new `xmin`, however close in time), so the delete leaves it.
    */
   const release = async (
     workspaceId: string,
@@ -540,12 +541,12 @@ export function createHeldMessages(db: Db, now: () => Date) {
     const rows = await withWorkspace(db, workspaceId, async (tx) =>
       (await workspaceActiveAsSystem(tx, workspaceId))
         ? tx
-            .select()
+            .select({ ...getTableColumns(heldMessage), version: sql<string>`xmin::text` })
             .from(heldMessage)
             .where(eq(heldMessage.workspaceId, workspaceId))
             .orderBy(heldMessage.messageId)
             .limit(limit)
-        : ([] as (typeof heldMessage.$inferSelect)[]),
+        : ([] as (typeof heldMessage.$inferSelect & { version: string })[]),
     );
     const sent: typeof rows = [];
     try {
@@ -559,7 +560,13 @@ export function createHeldMessages(db: Db, now: () => Date) {
           for (const row of sent)
             await tx
               .delete(heldMessage)
-              .where(and(eq(heldMessage.queue, row.queue), eq(heldMessage.messageId, row.messageId)));
+              .where(
+                and(
+                  eq(heldMessage.queue, row.queue),
+                  eq(heldMessage.messageId, row.messageId),
+                  sql`xmin::text = ${row.version}`,
+                ),
+              );
         });
     }
     return sent.length;
@@ -572,7 +579,8 @@ export function createHeldMessages(db: Db, now: () => Date) {
         await tx
           .insert(heldMessage)
           .values({ queue, messageId: envelope.id, workspaceId: envelope.workspaceId, envelope, heldAt: now() })
-          .onConflictDoNothing();
+          // Never DoNothing: a release may be about to delete the row, and only a written row survives that.
+          .onConflictDoUpdate({ target: [heldMessage.queue, heldMessage.messageId], set: { heldAt: now() } });
       }),
     release,
     /** `release` for each workspace; one that fails is reported and does not stop the others. */

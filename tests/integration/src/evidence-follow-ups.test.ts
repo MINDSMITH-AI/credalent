@@ -29,6 +29,7 @@ import { inboxTable } from '@credalent/db/outbox';
 import { log } from '@credalent/observability';
 import { pgSchema } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recheckReads } from './recheckReads.ts';
@@ -669,21 +670,23 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
     await status('active');
     ai.mockClear();
     // The message reaches the queue, then the worker dies before the held row is deleted.
+    // As the worker's side pool: one connection, which sending must not be holding.
+    const single = createDb(urlFor('aivera_app'), { max: 1 });
     await expect(
-      held.release(
+      createHeldMessages(single, now).release(
         w1,
         async (queue, envelope) => {
-          // Nothing is open while sending: an operator can suspend meanwhile.
-          await admin.transaction(async (tx) => {
-            await tx.execute(sql`set local lock_timeout = '1s'`);
-            await tx.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
-          });
+          await Promise.race([
+            single.execute(sql`select 1`),
+            sleep(2_000).then(() => Promise.reject(new Error('the only connection is taken'))),
+          ]);
           await to(queue, envelope);
           throw new Error('the worker stopped');
         },
         100,
       ),
     ).rejects.toThrow('the worker stopped');
+    await single.$client.end();
     expect(await heldIn(w1)).toBe(1);
 
     await held.hold('assessment', { ...asked, id: crypto.randomUUID(), workspaceId: other });
@@ -701,6 +704,35 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
     expect(released).toBe(1);
     expect(await heldIn(w1)).toBe(0);
     expect(await heldIn(other)).toBe(1);
+    expect(ai).toHaveBeenCalledTimes(1);
+  });
+
+  // SAFETY: mutation check: `hold` back to onConflictDoNothing -> this test failed (no row left)
+  // SAFETY: mutation check: `release` deleted without comparing `xmin` -> this test failed
+  it('a suspension landing between the send and the delete keeps the work, and it runs once later', async () => {
+    const asked = newEnvelope(AiAsked, {
+      workspaceId: w1,
+      payload: { requestId: crypto.randomUUID() },
+      occurredAt: clock,
+    });
+    await status('suspended');
+    await to('assessment', asked);
+    await status('active');
+    ai.mockClear();
+    await held.release(
+      w1,
+      async (queue, envelope) => {
+        await status('suspended');
+        // The same instant as the first hold: the row must still read as changed.
+        await to(queue, envelope);
+      },
+      100,
+    );
+    expect(await heldIn(w1)).toBe(1);
+    expect(ai).not.toHaveBeenCalled();
+    await status('active');
+    for (const { queue, envelope } of await release()) await to(queue, envelope);
+    expect(await heldIn(w1)).toBe(0);
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
