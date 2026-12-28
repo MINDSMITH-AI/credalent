@@ -196,6 +196,7 @@ const {
   createSupportAccessSweep,
   createTeamImportPurge,
   createTeamInvitationHandler,
+  createHeldMessages,
   accessRequestWaitsAsSystem,
   createWorkspaceDirectory,
   createWorkspaces,
@@ -1027,8 +1028,10 @@ if (decisionsQueue === DECISIONS_QUEUE)
     (h) => QUEUES[h.event.type] === DECISIONS_QUEUE,
   );
 
+// A suspended workspace's messages wait in the database (AIV-P2-037). On the side pool, as a delivery already holds one.
+const held = createHeldMessages(sideDb, now);
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
-  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots });
+  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots, pause: held });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
@@ -1289,6 +1292,18 @@ const sendMessages = systemConsumer(
     },
   }),
 );
+// Held work goes back after reactivation (AIV-P2-037), a hundred messages a workspace a minute so a long suspension does
+// not flood the queues.
+const releaseHeld = systemConsumer(
+  "put a reactivated workspace's held messages back on their queues: each active workspace in its own transaction, under its RLS",
+  async () => {
+    let released = 0;
+    for (const { id, status } of await createWorkspaceDirectory(appDb).listStatuses())
+      if (status === 'active')
+        released += await held.release(id, (queue, envelope) => scheduler.schedule(queue, envelope, now()), 100);
+    return released;
+  },
+);
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;
 
@@ -1430,6 +1445,13 @@ while (!stop.signal.aborted) {
   }
   if (now().getTime() - notifiedAt >= NOTIFY_EVERY_MS) {
     notifiedAt = now().getTime();
+    try {
+      const released = await releaseHeld();
+      // A count only.
+      if (released) log.info({ 'credalent.messages.sent': released }, 'held messages released');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'held message release failed');
+    }
     try {
       const swept = await sendMessages();
       // Counts only, never a message's words or who got it.

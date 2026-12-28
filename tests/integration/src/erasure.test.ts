@@ -31,7 +31,11 @@ import { personErasure as notifications } from '@credalent/notifications/composi
 import { personErasure as support } from '@credalent/support/composition';
 import { seedDemo } from '@credalent/seed';
 import { ForbiddenError } from '@credalent/workspaces';
-import { createWorkspaces, personErasure as workspaceConfirmations } from '@credalent/workspaces/composition';
+import {
+  createHeldMessages,
+  createWorkspaces,
+  personErasure as workspaceConfirmations,
+} from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -100,7 +104,8 @@ async function deliver(body: Envelope, deliveryCount = 1) {
     abandon: async () => void settled.push('abandon'),
     deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
   };
-  await createConsumer({ db: app, queue: 'assessment', handlers: handlers(), now: () => NOW }).handle(delivery);
+  const pause = createHeldMessages(app, () => NOW);
+  await createConsumer({ db: app, queue: 'assessment', handlers: handlers(), now: () => NOW, pause }).handle(delivery);
   return settled;
 }
 
@@ -140,9 +145,9 @@ const outboxOf = (type: string) =>
   admin.execute<{ id: string; workspace_id: string; payload: Record<string, unknown>; occurred_at: Date }>(
     sql`select id, workspace_id, payload, occurred_at from candidates.outbox where type = ${type} order by occurred_at`,
   );
-const envelopeOf = async (): Promise<Envelope> => {
-  // Cara's: a later test approves another person's request.
-  const row = (await outboxOf(PersonErasureRequestedV1.type)).find((r) => r.payload['personId'] === cara);
+/** Cara's unless asked for another: a later test approves another person's request. */
+const envelopeOf = async (personId = cara): Promise<Envelope> => {
+  const row = (await outboxOf(PersonErasureRequestedV1.type)).find((r) => r.payload['personId'] === personId);
   if (!row) throw new Error('no PersonErasureRequested.v1 written');
   return {
     id: row.id,
@@ -465,6 +470,22 @@ describe('Feature: Erasure across modules (AIV-P1-406)', () => {
       sql`select person_ids from candidates.deletion_request where candidate_id = ${away}`,
     );
     expect(request?.person_ids.toSorted()).toEqual([away, sibling, survivor].toSorted());
+  });
+
+  // SAFETY: mutation check: `whilePaused` removed from the erasure handler -> this test failed
+  it('AIV-P2-037: an approved erasure runs while the workspace is suspended: nothing of it is held', async () => {
+    const [{ id: away }] = (await admin.execute<{ id: string }>(sql`select candidate_id::text as id
+      from candidates.deletion_request where erased_at is null and approved_at is not null and candidate_id <> ${cara}
+      limit 1`)) as unknown as [{ id: string }];
+    const left = () => admin.execute(sql`select id from candidates.person where id = ${away}`);
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${ws}`);
+    try {
+      expect(await deliver(await envelopeOf(away))).toEqual(['complete']);
+      expect([...(await admin.execute(sql`select 1 from workspaces.held_message`))]).toEqual([]);
+      expect([...(await left())]).toEqual([]);
+    } finally {
+      await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${ws}`);
+    }
   });
 
   it('a later copy of the event (another message id) is idempotent on the request: nothing runs again', async () => {

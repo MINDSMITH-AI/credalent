@@ -18,7 +18,7 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import {
   createWorkspaces,
   recruitsAsSystem,
-  workspaceActiveAsSystem,
+  takesAnswersAsSystem,
   workspaceNameAsSystem,
 } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
@@ -91,7 +91,7 @@ const portal = (onAnswered = notice()): EvidencePortal =>
     readJobTitle: async () => 'Senior AI Engineer',
     readCompetencies: async () => [{ id: COST, name: 'Cost and reliability' }],
     cleanPortalFile: async () => false,
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit,
     onAnswered,

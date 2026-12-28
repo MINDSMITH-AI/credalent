@@ -128,7 +128,7 @@ const answered = async () => {
         readJobTitle: async () => null,
         readCompetencies: async () => [],
         cleanPortalFile: async () => false,
-        workspaceActive: async () => true,
+        takesAnswers: async () => true,
         deletePortalFiles: async () => 0,
         audit: createAudit(db),
       })

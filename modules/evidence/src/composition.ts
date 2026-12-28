@@ -664,6 +664,7 @@ export function createFollowUpHandlers(config: {
   const { scheduler, now } = config;
   const ports: FollowUpPorts = {
     ...outcomePorts(now),
+    now,
     schedule: async (workspaceId, requestId, slot, at) =>
       void (await scheduler.schedule(
         EVIDENCE_QUEUE,
@@ -734,7 +735,7 @@ export function createEvidencePortal(config: {
     jobId: string,
   ) => Promise<{ id: string; name: string; type?: 'mandatory' | 'desirable'; weightPercent?: number }[]>;
   cleanPortalFile: PortalPorts['cleanPortalFile'];
-  workspaceActive: PortalPorts['workspaceActive'];
+  takesAnswers: PortalPorts['takesAnswers'];
   /** The files module's deletion of the request's own uploads (`createPortalUploads().deleteUploads`), AIV-P1-042. */
   deletePortalFiles: PortalPorts['deletePortalFiles'];
   audit: Pick<AuditContract, 'record'>;
@@ -748,8 +749,7 @@ export function createEvidencePortal(config: {
   ) => Promise<void>;
   now?: () => Date;
 }) {
-  const { db, readPerson, readJobTitle, readCompetencies, cleanPortalFile, workspaceActive, deletePortalFiles } =
-    config;
+  const { db, readPerson, readJobTitle, readCompetencies, cleanPortalFile, takesAnswers, deletePortalFiles } = config;
   const now = config.now ?? (() => new Date());
   const outcomes = outcomePorts(now);
   return portalUseCases({
@@ -806,7 +806,7 @@ export function createEvidencePortal(config: {
     answerStoreFor: answerStore,
     requestQuestionStoreFor: requestQuestionStore,
     cleanPortalFile,
-    workspaceActive,
+    takesAnswers,
     deletePortalFiles,
     submissionStoreFor: portalSubmissionStore,
     publishMappingRequested,

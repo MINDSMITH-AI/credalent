@@ -641,6 +641,25 @@ export const TEMPLATES = {
   'sign-in-help': signInHelpData,
 } as const;
 export type TemplateName = keyof typeof TEMPLATES;
+
+/**
+ * What is still sent for a suspended workspace (AIV-P2-037): a candidate's own account emails, and Credalent's own
+ * messages to the customer and its operators. Every other email waits for reactivation.
+ */
+export const SENT_WHILE_PAUSED: ReadonlySet<string> = new Set<TemplateName>([
+  'deletion-code',
+  'link-code',
+  'plus-payment-failed',
+  'invoice',
+  'workspace-approved',
+  'workspace-rejected',
+  'support-access-request',
+  'listing-moderated',
+  'operator-invitation',
+  'operator-role-changed',
+  'operator-waiting',
+  'operator-summary',
+]);
 export type TemplateData = { [T in TemplateName]: z.infer<(typeof TEMPLATES)[T]> };
 
 /**

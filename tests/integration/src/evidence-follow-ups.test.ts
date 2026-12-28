@@ -16,11 +16,21 @@ import {
   type SentRequest,
 } from '@credalent/evidence';
 import { createEvidence, createFollowUpHandlers, createRequestOutcomeRecorder } from '@credalent/evidence/composition';
-import { createNotifications, createReminderQueue, emailsForCandidate } from '@credalent/notifications/composition';
+import { EmailQueuedV1 } from '@credalent/notifications';
+import {
+  createEmailHandler,
+  createNotifications,
+  createReminderQueue,
+  emailsForCandidate,
+} from '@credalent/notifications/composition';
 import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces } from '@credalent/workspaces/composition';
+import { createHeldMessages, createWorkspaces } from '@credalent/workspaces/composition';
+import { inboxTable } from '@credalent/db/outbox';
+import { log } from '@credalent/observability';
+import { pgSchema } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P1-040 against real PostgreSQL as aivera_app, with a fake clock and an in-memory Service Bus scheduler: the
 // follow-up consumer on the evidence queue, through the same createConsumer the worker runs. Synthetic cast only.
@@ -475,5 +485,182 @@ describe('Feature: Automatic follow-ups and quiet candidates (AIV-P1-040)', () =
       deliveryFailure: 'bounced',
     });
     expect((await actions(id)).map(([action]) => action)).not.toContain('evidence_request.quiet');
+  });
+});
+
+const status = (value: 'active' | 'suspended') =>
+  admin.execute(sql`update workspaces.workspace set status = ${value} where id = ${w1}`);
+const emailQueued = async (requestId: string) => {
+  const [row] = await withWorkspace(app, w1, (tx) =>
+    tx.execute<{ messageId: string }>(
+      sql`select id::text as "messageId" from notifications.message where caused_by = ${requestId} and status = 'queued' order by created_at limit 1`,
+    ),
+  );
+  return newEnvelope(EmailQueuedV1, {
+    workspaceId: w1,
+    payload: { messageId: row?.messageId ?? '' },
+    occurredAt: clock,
+  });
+};
+const heldIn = async (workspaceId: string) =>
+  (
+    await withWorkspace(app, workspaceId, (tx) =>
+      tx.execute<{ n: number }>(sql`select count(*)::int as n from workspaces.held_message`),
+    )
+  )[0]?.n;
+
+describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
+  const [TAREK, MAYA, IMRAN] = [1, 2, 3].map((n) => `0190d4a2-0000-7000-8000-00000000c10${n}`) as [
+    string,
+    string,
+    string,
+  ];
+  const AiAsked = { type: 'AssessmentProbe.v1', payload: z.strictObject({ requestId: z.uuid() }) };
+  const ai = vi.fn<() => Promise<void>>(async () => undefined);
+  const acs = vi.fn<typeof fetch>(async () => new Response('{}', { status: 202 }));
+  let held: ReturnType<typeof createHeldMessages>;
+  let workers: Record<string, ReturnType<typeof createConsumer>>;
+
+  beforeAll(() => {
+    held = createHeldMessages(app, now);
+    const worker = (queue: string, handlers: Parameters<typeof createConsumer>[0]['handlers']) =>
+      createConsumer({ db: app, queue, handlers, now, pause: held });
+    workers = {
+      evidence: worker(
+        'evidence',
+        createFollowUpHandlers({
+          scheduler: {
+            schedule: async (queue, envelope, at) => String(scheduled.push({ queue, envelope, at })),
+            cancel: async () => undefined,
+          },
+          ...createReminderQueue({ encryptionKey, now }),
+          audit,
+          now,
+        }),
+      ),
+      notifications: worker('notifications', [
+        createEmailHandler({
+          encryptionKey,
+          now,
+          acs: {
+            endpoint: 'https://acs.example',
+            senderAddress: 'no-reply@example.com',
+            token: async () => 't',
+            fetch: acs,
+          },
+          recheck: {
+            requestCandidate: async () => null,
+            decision: async () => null,
+            stage: async () => null,
+            person: async () => true,
+            records: async (_tx, _workspaceId, personId) => [personId],
+            requestWaits: async () => true,
+            jobStage: async () => null,
+            supportAccessWaits: async () => true,
+            member: async () => true,
+          },
+        }),
+      ]),
+      assessment: worker('assessment', [
+        { event: AiAsked, inbox: inboxTable(pgSchema('assessment')), consumer: 'assessment.probe', run: ai },
+      ]),
+    };
+  });
+
+  /** Delivers to a queue's consumer; a held message is completed, so it uses no delivery and never dead-letters. */
+  const to = async (queue: string, envelope: Envelope) => {
+    const settled: string[] = [];
+    await workers[queue]?.handle({
+      body: envelope,
+      deliveryCount: 1,
+      complete: async () => void settled.push('complete'),
+      abandon: async () => void settled.push('abandon'),
+      deadLetter: async (reason) => void settled.push(`deadLetter: ${reason}`),
+    });
+    expect(settled).toEqual(['complete']);
+  };
+  const release = async () => {
+    const released: { queue: string; envelope: Envelope }[] = [];
+    await held.release(w1, async (queue, envelope) => void released.push({ queue, envelope }), 100);
+    return released;
+  };
+  // SAFETY: mutation check: the consumer ran a non-exempt handler while paused -> this test failed
+  // SAFETY: mutation check: `release` no longer checked the workspace is active -> this test failed
+  // SAFETY: mutation check: followUpDue's day-late rule removed -> this test failed (a reminder went)
+  // SAFETY: mutation check: held_message's policy made `USING (true)` (migration 0039) -> this test failed
+  it('Scenario: Worker jobs stop for a suspended workspace, and each held piece runs once after reactivation', async () => {
+    clock = SENT_ON;
+    const id = await send(TAREK, { followUp: true });
+    await to('evidence', sentEvent(id, TAREK));
+    const asked = newEnvelope(AiAsked, { workspaceId: w1, payload: { requestId: id }, occurredAt: clock });
+    const email = await emailQueued(id);
+    const [first] = slotsOf(id);
+    await status('suspended');
+    const logged = vi.spyOn(log, 'info');
+    clock = first?.at ?? clock;
+    await to('evidence', first?.envelope as Envelope);
+    await to('notifications', email);
+    await to('assessment', asked);
+    // A second copy of a held message is held once.
+    await to('assessment', asked);
+    expect(acs).not.toHaveBeenCalled();
+    expect(ai).not.toHaveBeenCalled();
+    expect(await reminders(id)).toBe(0);
+    expect(await heldIn(w1)).toBe(3);
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({ 'credalent.worker.outcome': 'workspace_suspended' }),
+      'message held',
+    );
+    logged.mockRestore();
+    // Another workspace's transaction reads none of it (row-level security, with no filter).
+    expect(await heldIn(HUDA)).toBe(0);
+    // Past the queue's 14-day time to live it is all still there, and nothing goes back while suspended.
+    clock = new Date(SENT_ON.getTime() + 21 * DAY);
+    expect(await release()).toEqual([]);
+    expect(await heldIn(w1)).toBe(3);
+
+    await status('active');
+    const released = await release();
+    expect(released.map((r) => r.queue).toSorted()).toEqual(['assessment', 'evidence', 'notifications']);
+    expect(await heldIn(w1)).toBe(0);
+    for (const { queue, envelope } of [...released, ...released]) await to(queue, envelope);
+    expect(ai).toHaveBeenCalledTimes(1);
+    // The request's own email goes; the reminder that fell due weeks ago does not, and no further one follows.
+    expect(acs).toHaveBeenCalledTimes(1);
+    expect(await reminders(id)).toBe(0);
+    expect(slotsOf(id)).toHaveLength(1);
+    expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'quiet', followUpsSent: 0 });
+  });
+
+  it('a request closed while its reminder was held gets nothing after reactivation', async () => {
+    clock = SENT_ON;
+    const id = await send(MAYA, { followUp: true });
+    await to('evidence', sentEvent(id, MAYA));
+    await status('suspended');
+    clock = new Date(SENT_ON.getTime() + 2 * DAY);
+    await to('evidence', slotsOf(id)[0]?.envelope as Envelope);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.request set status = 'closed' where id = ${id}`),
+    );
+    await status('active');
+    for (const { queue, envelope } of await release()) await to(queue, envelope);
+    expect(await reminders(id)).toBe(0);
+    expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'closed' });
+  });
+
+  // SAFETY: mutation check: the email handler ignored SENT_WHILE_PAUSED -> this test failed
+  it("a candidate's own deletion code is still sent while the workspace is suspended", async () => {
+    clock = SENT_ON;
+    const id = await send(IMRAN, { followUp: false });
+    const email = await emailQueued(id);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update notifications.message set template = 'deletion-code' where caused_by = ${id}`),
+    );
+    await status('suspended');
+    acs.mockClear();
+    await to('notifications', email);
+    expect(acs).toHaveBeenCalledTimes(1);
+    expect(await heldIn(w1)).toBe(0);
+    await status('active');
   });
 });
