@@ -622,6 +622,10 @@ async function seed(
     // The owner's request to hand the workspace over (workspaces.hand_over, AIV-P2-206), as stored.
     await ctx.tx.execute(sql`insert into workspaces.hand_over (workspace_id, from_user_id, to_user_id, status)
       values (${workspaceId}, ${ctx.userId}, ${ctx.userId}, 'asked')`);
+    // A change of owner two operators agreed to (workspaces.owner_change, AIV-P2-205), as stored.
+    await ctx.tx
+      .execute(sql`insert into workspaces.owner_change (workspace_id, from_user_id, to_user_id, asked_by, agreed_by, apply_at)
+      values (${workspaceId}, ${ctx.userId}, ${ctx.userId}, gen_random_uuid(), gen_random_uuid(), now())`);
     // A group with its leader, a member and a client (workspaces.work_group, .work_group_member and
     // .work_group_client, AIV-P2-214); an agency's group takes no job, so a job row and a recruiter's choice for one job
     // (.work_group_job and .recruiter_job, AIV-P2-215) as stored.

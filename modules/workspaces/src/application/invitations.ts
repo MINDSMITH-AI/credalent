@@ -41,7 +41,7 @@ import {
 import type { GrantJobAccessInput } from './clients.ts';
 import { memberReach, type WorkspaceContext } from './context.ts';
 import { assertLeads, leaveGroups } from './groups.ts';
-import { assertUndoKept, endRequestTo } from './handOver.ts';
+import { assertUndoKept, endOwnerChange, endRequestTo } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 /** Job ids are opaque jobs-module ids; the caller checks them against the jobs the workspace has. */
@@ -694,6 +694,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await store.updateMemberStatus(ctx.workspaceId, userId, 'removed');
       await store.clearActiveWorkspace(userId, ctx.workspaceId);
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endOwnerChange(store, ctx.workspaceId, 'people_changed', userId);
       await endJoinRequests(store, ctx.workspaceId, ctx.userId, now(), userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.removed',
@@ -717,6 +718,7 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       await assertUndoKept(store, ctx.workspaceId, members, userId, now());
       await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
       await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await endOwnerChange(store, ctx.workspaceId, 'people_changed', userId);
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'member.paused',
         subject: { type: 'member', id: userId },

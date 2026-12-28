@@ -1,7 +1,8 @@
-import type { NewEntry, PlatformAction } from '@credalent/audit';
+import type { NewEntry, NewPlatformEntry, PlatformAction } from '@credalent/audit';
 import type { Branding } from '../domain/branding.ts';
 import type { Reach } from '../domain/groups.ts';
 import type { HandOver } from '../domain/handOver.ts';
+import type { OwnerChange } from '../domain/ownerChange.ts';
 import type { Invitation } from '../domain/invitation.ts';
 import { JOB_SCOPED_ROLES, recruits } from '../domain/permissions.ts';
 import {
@@ -19,7 +20,7 @@ import {
 import type { WorkspaceContext } from './context.ts';
 import type { GroupStore } from './groups.ts';
 import type { JoinStore } from './join.ts';
-import { assertUndoKept, endRequestTo } from './handOver.ts';
+import { assertUndoKept, endOwnerChange, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
@@ -169,6 +170,11 @@ export type WorkspaceStore = {
   /** Stores the request, in place of the one the workspace had. */
   writeHandOver(workspaceId: string, handOver: HandOver): Promise<void>;
   deleteHandOver(workspaceId: string): Promise<void>;
+  /** The change of owner two operators agreed to and that waits for its days (AIV-P2-205); null when there is none. */
+  readOwnerChange(workspaceId: string): Promise<OwnerChange | null>;
+  writeOwnerChange(workspaceId: string, change: OwnerChange): Promise<void>;
+  /** True when a row was there to delete. */
+  deleteOwnerChange(workspaceId: string): Promise<boolean>;
   /**
    * Sets app.job_scope, app.job_ids, app.client_ids and app.job_hidden_ids for this transaction only (ADR-005 point
    * 6): `granted` with the reach's jobs and clients, or `all` for null. `people` also sets `app.person_scope` to
@@ -184,6 +190,8 @@ export type WorkspaceStore = {
     entry: NewEntry & { action: PlatformAction },
     inWorkspaceOnly?: Record<string, boolean>,
   ): Promise<void>;
+  /** Appends to the platform log alone, in this transaction: a member's step that ends what operators began. */
+  platformAudit(entry: NewPlatformEntry): Promise<void>;
 } & GroupStore &
   JoinStore;
 
@@ -264,7 +272,10 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
             await takesPlace({ userId: actorUserId, workspaceId, role: actor, status: workspace.status, tx });
         }
         await store.updateRole(workspaceId, targetUserId, role);
-        if (role !== 'admin') await endRequestTo(store, workspaceId, actorUserId, targetUserId);
+        if (role !== 'admin') {
+          await endRequestTo(store, workspaceId, actorUserId, targetUserId);
+          await endOwnerChange(store, workspaceId, 'people_changed', targetUserId);
+        }
         // Admins and recruiters see every job, so their grants go; a job-scoped role starts with none.
         const revoked = JOB_SCOPED_ROLES.includes(role) ? [] : await store.deleteGrantsOf(workspaceId, targetUserId);
         for (const grant of revoked)

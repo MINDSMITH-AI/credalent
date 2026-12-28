@@ -109,6 +109,9 @@ const FIELD_OF: Record<SubscriptionErrorCode, FormField | null> = {
   seats_in_use: null,
   unchanged: null,
   changed: null,
+  // More places (AIV-P2-205) are given on the company's people page.
+  places_not_more: null,
+  change_pending: null,
 };
 
 /** The field a refusal belongs to (an override's own row when it names a feature); null for one about the whole change. */

@@ -3,12 +3,17 @@ import CompanyPeopleLayout from './layout.tsx';
 import CompanyPeoplePage, { generateMetadata } from './page.tsx';
 
 // AIV-P2-204: a company's people page is for the roles that may see them; anyone else gets a 403 before anything is read.
-const operator = vi.fn(async (_action: string) => ({ userId: 'rania' }));
+const operator = vi.fn(async (_action: string): Promise<{ userId: string; role?: string }> => ({ userId: 'rania' }));
 const companyPeople = vi.fn(async (_workspaceId: string): Promise<unknown> => null);
+// AIV-P2-205: the two cards' reads; each checks its own action on the server (server/operator.test.ts).
+const companyPlaces = vi.fn(async (_workspaceId: string): Promise<unknown> => ({ used: 4, places: 10 }));
+const companyOwnerCard = vi.fn(async (_workspaceId: string): Promise<unknown> => ({ admins: [] }));
 
 vi.mock('@/server/operator', () => ({
   platformOperator: (action: string) => operator(action),
   companyPeople: (workspaceId: string) => companyPeople(workspaceId),
+  companyPlaces: (workspaceId: string) => companyPlaces(workspaceId),
+  companyOwnerCard: (workspaceId: string) => companyOwnerCard(workspaceId),
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -54,5 +59,43 @@ describe('the page is opened by an opaque workspace id only', () => {
   it('a workspace that does not exist is a 404', async () => {
     await expect(CompanyPeoplePage(page(ID))).rejects.toThrow('404');
     expect(companyPeople).toHaveBeenCalledWith(ID);
+  });
+});
+
+/** What the page hands its client for a viewer with this role. */
+const cardsFor = async (role: string) => {
+  operator.mockResolvedValue({ userId: 'rania', role });
+  companyPeople.mockResolvedValue({
+    workspace: { id: ID, name: 'Meridian Talent' },
+    rows: [],
+    now: new Date(0),
+    help: 'on',
+  });
+  const tree = (await CompanyPeoplePage(page(ID))) as { props: { children: { props: Record<string, unknown> }[] } };
+  const { places, owner } = tree.props.children[1]?.props ?? {};
+  return { places, owner };
+};
+
+// AIV-P2-205: "Places" is for a role that may give places, "Change the owner" for one that may change a company's owner.
+describe('which role gets which card', () => {
+  // SAFETY: mutation check: dropped the `operatorMay(role, 'company.owner')` condition from the page -> this test
+  // failed (an Admin was given the "Change the owner" card's data)
+  it('an Owner gets both, an Admin the places alone, and Support and Sales neither: nothing is read for them', async () => {
+    expect(await cardsFor('owner')).toEqual({ places: { used: 4, places: 10 }, owner: { admins: [] } });
+    expect(companyPlaces).toHaveBeenCalledExactlyOnceWith(ID);
+    expect(companyOwnerCard).toHaveBeenCalledExactlyOnceWith(ID);
+    vi.clearAllMocks();
+    expect(await cardsFor('admin')).toEqual({ places: { used: 4, places: 10 }, owner: undefined });
+    expect(companyOwnerCard).not.toHaveBeenCalled();
+    vi.clearAllMocks();
+    for (const role of ['support', 'sales'])
+      expect(await cardsFor(role)).toEqual({ places: undefined, owner: undefined });
+    expect(companyPlaces).not.toHaveBeenCalled();
+    expect(companyOwnerCard).not.toHaveBeenCalled();
+  });
+
+  it('a workspace with no subscription, or in the pilot, gives the Places card nothing to show but "Not available"', async () => {
+    companyPlaces.mockResolvedValueOnce(null);
+    expect((await cardsFor('admin')).places).toBeNull();
   });
 });

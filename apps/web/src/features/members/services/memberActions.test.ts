@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceError } from '@credalent/workspaces';
 import type { ZodType } from 'zod';
 import { initialManageState } from '../domain/members.ts';
-import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, manageMember } from './memberActions.ts';
+import { copyInviteLinkAgain, handOverWorkspace, inviteToJob, manageMember, stopOwnerChange } from './memberActions.ts';
 
 // The members' and invitations' actions. A person's removal and sign-out are removeMember.test.ts; the database side is
 // tests/integration/src/team-person.test.ts and workspaces.test.ts. Synthetic cast.
@@ -34,6 +34,12 @@ const workspaces = {
   endHandOver: vi.fn(async () => void calls.push('end')),
   acceptHandOver: vi.fn(async () => void calls.push('accept')),
   undoHandOver: vi.fn(async () => void calls.push('undo')),
+  // As the module: `told` runs in the stop's transaction with the two operators' ids, before its audit entries.
+  stopOwnerChange: vi.fn(async (_ctx: unknown, told?: (change: object) => Promise<void>) => {
+    calls.push('stop');
+    await told?.({ askedBy: 'pia', agreedBy: 'theo' });
+  }),
+  getWorkspace: vi.fn(async () => ({ name: 'Meridian Talent' })),
   inviteToJob: vi.fn(async (_ctx: unknown, input: { jobId: string }, alongside?: unknown) => {
     calls.push(`invite owner ${input.jobId} ${alongside ? 'with email' : 'link only'}`);
     if (alongside) await (alongside as (sent: unknown, token: string) => Promise<void>)({}, TOKEN);
@@ -98,6 +104,17 @@ vi.mock('@/server/notifications', () => ({
   outboundOn: () => outbound,
   senderFor: async () => null,
 }));
+// The two operators' work addresses, by their ids (AIV-P2-205); `gone` has no account any more.
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({
+    getUser: async (id: string) => (id === 'gone' ? null : { id, email: `${id}.platform@example.com` }),
+  }),
+}));
+const operatorEmails: { tx: unknown; email: { template: string; to: string; data: object } }[] = [];
+vi.mock('@credalent/notifications/composition', () => ({
+  queueOperatorEmail: async (_notifications: unknown, tx: unknown, email: (typeof operatorEmails)[number]['email']) =>
+    void operatorEmails.push({ tx, email }),
+}));
 vi.mock('@/server/oauth', () => ({
   getOAuth: () => ({
     revokeGrantsOf: async (userId: string) => {
@@ -133,6 +150,7 @@ beforeEach(() => {
   takesPlaceAsked = false;
   notifications = null;
   queued.length = 0;
+  operatorEmails.length = 0;
 });
 
 // AIV-P1-205: with outbound email off a new link is returned once ("Add people" is addPeople.test.ts).
@@ -454,5 +472,51 @@ describe('a new link for an expired invitation takes a place again (AIV-P5-070)'
     expect(await copyInviteLinkAgain({ jobId: QA, invitationId: HEAD })).toMatchObject({ ok: true });
     expect(calls).toEqual(['authorize job.invite', `reissue ${HEAD} for ${QA}`]);
     expect(featureLock).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-205: the owner whom two operators agreed to replace stops the change. Who may is the module's rule, under its
+// lock (tests/integration/src/company-owner-change.test.ts).
+describe('Scenario: The owner stops it', () => {
+  it('"Stop this change" stops it and tells both operators in the same transaction, naming only the workspace', async () => {
+    notifications = { notifications: {}, origin: 'https://app.credalent.example' };
+    expect(await stopOwnerChange()).toEqual({ ok: true });
+    expect(calls).toEqual(['authorize owner.hand_over', 'stop']);
+    expect(operatorEmails).toEqual(
+      ['pia', 'theo'].map((id) => ({
+        tx: ctx.tx,
+        email: {
+          template: 'owner-change-stopped',
+          to: `${id}.platform@example.com`,
+          causedBy: 'w1',
+          sender: { name: 'Credalent', shortName: 'Credalent', email: null, workspace: 'Meridian Talent' },
+          data: { link: 'https://app.credalent.example/ops/workspaces/w1/people' },
+        },
+      })),
+    );
+  });
+
+  it('where no email leaves, or an operator has left, the stop still stands', async () => {
+    expect(await stopOwnerChange()).toEqual({ ok: true });
+    expect(operatorEmails).toEqual([]);
+    notifications = { notifications: {}, origin: 'https://app.credalent.example' };
+    workspaces.stopOwnerChange.mockImplementationOnce(async (_ctx, told) =>
+      told?.({ askedBy: 'gone', agreedBy: 'theo' }),
+    );
+    expect(await stopOwnerChange()).toEqual({ ok: true });
+    expect(operatorEmails.map((e) => e.email.to)).toEqual(['theo.platform@example.com']);
+  });
+
+  // SAFETY: mutation check: removed `refusedToNoAccess(error)` from stopOwnerChange -> this test failed (the refusal
+  // was answered `{ ok: false }`, a save that failed, where the 403 page was expected)
+  it('someone the module refuses is sent to /no-access, and nobody is written to', async () => {
+    notifications = { notifications: {}, origin: 'https://app.credalent.example' };
+    workspaces.stopOwnerChange.mockRejectedValueOnce(
+      Object.assign(new Error('NEXT_HTTP_ERROR_FALLBACK;403'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;403' }),
+    );
+    await expect(stopOwnerChange()).rejects.toMatchObject({
+      digest: expect.stringContaining('NEXT_REDIRECT;replace;/no-access'),
+    });
+    expect(operatorEmails).toEqual([]);
   });
 });

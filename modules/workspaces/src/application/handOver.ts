@@ -51,8 +51,33 @@ export async function endRequestTo(store: WorkspaceStore, workspaceId: string, a
   });
 }
 
+/**
+ * SAFETY: ends the workspace's waiting change of owner for good (AIV-P2-205): the workspace stops being active (the
+ * owner could not stop it there, so its days must not run out meanwhile), or one of its two people stops being who
+ * they were (`onlyFor`: only when the change names this person as the admin chosen). Making them an admin again, or
+ * reactivating the workspace, brings nothing back. Called under the lock its caller holds (the workspace row for a
+ * status change, the members for the rest), before the caller's own audit entry; audited in both logs as the operator
+ * who asked.
+ */
+export async function endOwnerChange(
+  store: WorkspaceStore,
+  workspaceId: string,
+  ended: 'workspace_not_active' | 'people_changed',
+  onlyFor?: string,
+) {
+  const change = await store.readOwnerChange(workspaceId);
+  if (!change || (onlyFor !== undefined && change.toUserId !== onlyFor)) return;
+  // Two endings at once (a suspension and the person's demotion): the one that finds nothing left records nothing.
+  if (!(await store.deleteOwnerChange(workspaceId))) return;
+  await store.operatorAudit(workspaceId, change.askedBy, {
+    action: 'owner.change_cancelled',
+    subject: { type: 'workspace', id: workspaceId },
+    after: { ownerChangeEnded: ended },
+  });
+}
+
 /** The two swap roles: the owner first becomes an admin, as the workspace never holds two owners (`member_one_owner`). */
-const swap = async (store: WorkspaceStore, workspaceId: string, owner: string, next: string) => {
+export const swap = async (store: WorkspaceStore, workspaceId: string, owner: string, next: string) => {
   await store.updateRole(workspaceId, owner, 'admin');
   await store.updateRole(workspaceId, next, 'owner');
 };
@@ -141,6 +166,8 @@ export function handOverUseCases<Tx>({ storeFor, now, authorize }: HandOverPorts
       if (!canAccept(handOver, members, ctx.userId)) throw new ForbiddenError();
       await swap(store, ctx.workspaceId, handOver.fromUserId, ctx.userId);
       await store.writeHandOver(ctx.workspaceId, { ...handOver, status: 'accepted', acceptedAt: now() });
+      // The company chose its own owner: a change operators agreed to names an owner who no longer is one (AIV-P2-205).
+      await endOwnerChange(store, ctx.workspaceId, 'people_changed');
       await store.audit(ctx.workspaceId, ctx.userId, {
         action: 'owner.handed_over',
         subject: { type: 'workspace', id: ctx.workspaceId },

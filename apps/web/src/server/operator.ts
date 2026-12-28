@@ -9,6 +9,7 @@ import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/c
 import { listParked, requeueParked, WORKSPACE_OUTBOXES } from '@credalent/db/retention';
 import type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -126,12 +127,20 @@ import {
   membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
 import {
+  MIN_REASON_LENGTH,
+  OWNER_CHANGE_WAIT_DAYS,
+  ownerChangeRefusal,
   SupportAccessError,
   WorkspaceError,
   trialDaysLeft,
+  type OwnerChangeFacts,
+  type OwnerReplacement,
   type SupportSection,
   type WorkspaceType,
 } from '@credalent/workspaces';
+import type { CompanyOwnerCard, CompanyPlaces, OwnerInput, PlacesPreview } from '@/features/ops/domain/company.ts';
+import { SubscriptionError } from '@credalent/billing';
+import { personLabel } from '@credalent/identity';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
@@ -603,6 +612,10 @@ const CHANGES = {
     changeRoleAs(by, input, { ...(agreed && { agreed }) }),
   teamRemove: (by: Asker, input: { operatorId: string; toUserId: string | null }, agreed?: Agreed) =>
     teamConsole().remove({ actorId: by.userId, ...input }, { ...(agreed && { agreed }) }),
+  // A company's places and its owner (AIV-P2-205). The billing and workspaces modules check their own rules under
+  // their locks: never fewer places or another plan, and a new owner who is an active admin of that workspace.
+  places: (by: Asker, input: PlacesInput, agreed?: Agreed) => givePlacesAs(by, input, agreed),
+  companyOwner: (by: Asker, input: OwnerInput, agreed?: Agreed) => replaceOwnerAs(by, input, agreed),
   // A hand-written message (AIV-P2-226), new or, with `id`, a planned one changed. The module refuses one for more than
   // 500 people unless `agreed` runs in its transaction, so `sendMessage` may apply a smaller one with no second person.
   message: async (by: Asker, input: { id: string | null; message: ComposeInput }, agreed?: Agreed) => {
@@ -657,6 +670,28 @@ const TEAM_CHECKS: {
 };
 const isTeamKind = (kind: Kind): kind is keyof typeof TEAM_CHECKS => kind in TEAM_CHECKS;
 
+/**
+ * A change to a company checked before a second person is asked (AIV-P2-205), from the rules its module applies again
+ * under its lock: one they refuse (fewer places, a subscription that moved on, a new owner who is not an active admin,
+ * an owner who could not be told) is refused to the form and never waits. Nothing is written.
+ */
+const COMPANY_CHECKS: { [K in 'places' | 'companyOwner']: (input: InputOf<K>) => Promise<void> } = {
+  // Every refusal the change itself has, the reason's and a missing VAT rule too: a request nobody could agree to,
+  // or one that keeps an address in its reason, is never stored.
+  places: async ({ requestKey: _key, ...input }) => {
+    if (pilotMode()) notFound();
+    await subscriptionConsole().checkPlaces(input);
+  },
+  companyOwner: async ({ workspaceId, toUserId, reason }) => {
+    if (reason.trim().length < MIN_REASON_LENGTH) throw new WorkspaceError('reason_required');
+    const facts = await getWorkspaces().ownerChangeFacts(workspaceId);
+    if (!facts) throw new WorkspaceError('not_found');
+    const refusal = ownerChangeRefusal(facts, toUserId, getNotifications() !== null);
+    if (refusal) throw new WorkspaceError(refusal);
+  },
+};
+const isCompanyKind = (kind: Kind): kind is keyof typeof COMPANY_CHECKS => kind in COMPANY_CHECKS;
+
 /** The change was not applied: it waits for a second person to agree (AIV-P2-200). */
 export type Waiting = 'waiting';
 
@@ -680,7 +715,12 @@ async function guarded<K extends Kind>(
   if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
   // Only a change that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
   if (isTeamKind(kind)) await (TEAM_CHECKS[kind] as (by: Asker, input: unknown) => Promise<unknown>)(operator, input);
-  else await wouldChange(kind, operator.userId, input);
+  else if (isCompanyKind(kind)) {
+    // One request of a kind per company: a places request carries its own key, so two saves would not be the same
+    // request to the approvals' hash; a second one stores nothing more and answers as the first did.
+    if (await companyRequest(kind, (input as { workspaceId: string }).workspaceId)) return 'waiting';
+    await (COMPANY_CHECKS[kind] as (input: unknown) => Promise<void>)(input);
+  } else await wouldChange(kind, operator.userId, input);
   await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
   return 'waiting';
 }
@@ -700,6 +740,16 @@ const alsoNeeds = (change: { kind: Kind; input: unknown } | null): OperatorPermi
   change?.kind === 'message' ? messageRights((change.input as InputOf<'message'>).message) : [];
 
 const KINDS = Object.keys(CHANGES) as Kind[];
+
+/** The input of the company's request of this kind that waits for a second person (AIV-P2-205), if one does. */
+async function companyRequest<K extends 'places' | 'companyOwner'>(kind: K, workspaceId: string) {
+  for (const request of await getApprovals().waiting()) {
+    const change = storedChange(request.input);
+    const input = change?.kind === kind ? (change.input as InputOf<K>) : null;
+    if (input?.workspaceId === workspaceId) return input;
+  }
+  return null;
+}
 /** What a request stores: the kind of change and its input, as it was validated when asked. */
 const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null => {
   const { kind, input } = (stored ?? {}) as { kind?: unknown; input?: unknown };
@@ -754,6 +804,7 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
   const change = request && storedChange(request.input);
   if (!request || !change) throw new ApprovalError('not_usable');
   await platformOperator(request.action);
+  if (isCompanyKind(change.kind)) return companyPreview(change.kind, change.input as never);
   if (change.kind === 'message') {
     for (const right of alsoNeeds(change)) await platformOperator(right);
     const { id, message } = change.input as InputOf<'message'>;
@@ -1798,6 +1849,231 @@ export async function changeWorkspacePlan(input: Omit<ChangePlanInput, 'operator
   await subscriptionConsole().changePlan({ ...input, operatorId: userId });
 }
 
+/** "Give more places" as the card sends it: the key is made when the card opens, `basedOn` is the preview's. */
+type PlacesInput = Omit<GivePlacesInput, 'operatorId'>;
+
+const seatsUsed = (workspaceId: string) =>
+  withWorkspace(getDb(), workspaceId, (tx) => getWorkspaces().seatsUsed({ tx, workspaceId }));
+
+/**
+ * A member as the console names them: the name they gave, else their sign-in email (ADR-029 point 7). `label` is for
+ * an email to someone else: the name, or the address masked, never a colleague's whole address.
+ */
+const personOf = async (userId: string | null) => {
+  const user = userId ? await getIdentity().getUser(userId) : null;
+  return (
+    user && {
+      id: user.id,
+      name: user.displayName?.trim() || user.email,
+      label: personLabel(user),
+      email: user.email,
+    }
+  );
+};
+
+const teamPage = (origin: string) => `${origin}/app/settings/members/roles`;
+
+/**
+ * The Places card of a company's people page (AIV-P2-205): places used and places it has, for a role that may give
+ * places; 403 for any other, so the page asks only for those. Null while the pilot runs (it shows no plan or limit,
+ * ADR-023 point 1), and for a workspace with no running subscription or with a change of plan still to come: the card
+ * then reads "Not available for this workspace."
+ */
+export async function companyPlaces(workspaceId: string): Promise<CompanyPlaces | null> {
+  const { role } = await platformOperator('places.give');
+  if (pilotMode()) return null;
+  const subscription = await subscriptionConsole().subscriptionOf(workspaceId);
+  if (!subscription || subscription.endsOn || subscription.pending) return null;
+  return {
+    used: await seatsUsed(workspaceId),
+    places: subscription.members,
+    alone: !needsSecondPerson(role, 'places.give'),
+    // As `placesEmail`: the owner is written to where email leaves and the workspace has an owner.
+    tells: getNotifications() !== null && !!(await getWorkspaces().ownerChangeFacts(workspaceId))?.ownerUserId,
+    waiting: (await companyRequest('places', workspaceId))?.members ?? null,
+  };
+}
+
+/**
+ * What giving a company this many places would do, computed on the server. The next invoice's amounts are for the roles
+ * that see plans and prices (ADR-029 point 6); an Admin reads the places only. Writes nothing. Not found in the pilot.
+ * Throws `SubscriptionError`.
+ */
+export async function previewMorePlaces(workspaceId: string, members: number): Promise<PlacesPreview> {
+  const { role } = await platformOperator('places.give');
+  if (pilotMode()) notFound();
+  const [preview, used] = await Promise.all([
+    subscriptionConsole().previewPlaces(workspaceId, members),
+    seatsUsed(workspaceId),
+  ]);
+  return {
+    used,
+    from: preview.from.members,
+    to: preview.to.members,
+    basedOn: preview.basedOn,
+    amounts: operatorMay(role, 'plans.manage')
+      ? { currentNext: preview.currentNext, next: preview.next, renewsOn: preview.renewsOn }
+      : null,
+  };
+}
+
+/** The owner's "your workspace has more places", queued in the change's transaction; undefined where sending is off. */
+async function placesEmail(by: Asker, { workspaceId, members, requestKey }: PlacesInput) {
+  const email = getNotifications();
+  if (!email) return undefined;
+  const [facts, summary, subscription] = await Promise.all([
+    getWorkspaces().ownerChangeFacts(workspaceId),
+    opsReads().workspaces.getSummary(workspaceId),
+    subscriptionConsole().subscriptionOf(workspaceId),
+  ]);
+  const owner = await personOf(facts?.ownerUserId ?? null);
+  // A workspace with no owner yet (ADR-029 point 10) has nobody whose plan it is: nobody is written to.
+  if (!owner || !summary || !subscription) return undefined;
+  return async (tx: Tx) => {
+    await email.notifications.queueEmail(
+      { tx, workspaceId },
+      {
+        template: 'places-given',
+        to: owner.email,
+        causedBy: requestKey,
+        sender: { ...teamSender(by), workspace: summary.name },
+        data: { from: subscription.members, to: members, link: teamPage(email.origin) },
+      },
+    );
+  };
+}
+
+async function givePlacesAs(by: Asker, input: PlacesInput, agreed?: Agreed): Promise<void> {
+  // The pilot bills nobody (ADR-023 point 1): no places are given there, also not by a request asked before it began.
+  if (pilotMode()) notFound();
+  const told = await placesEmail(by, input);
+  await subscriptionConsole().givePlaces(
+    { ...input, operatorId: by.userId },
+    // The agreement and the email in the change's own transaction, before its audit entries.
+    agreed || told ? async (tx) => (await agreed?.(tx), await told?.(tx)) : undefined,
+  );
+}
+
+/**
+ * "Give more places" (AIV-P2-205, ADR-029 point 6): more places on the plan the company has, from today, once per
+ * `requestKey`, with `changeWorkspacePlan`'s prices, VAT and audit entries; the company's owner is told by email. An
+ * operator Owner does it alone; an Admin only asks (`'waiting'`) and nothing changes until a second person agrees.
+ * Never fewer places or another plan. Not found in the pilot. Throws `SubscriptionError`.
+ */
+export async function giveMorePlaces(input: PlacesInput) {
+  await billingConsole('places.give');
+  return guarded('places.give', 'places', input);
+}
+
+/** The owner's email about a change of owner, with the day until which they can stop it, queued in its transaction. */
+async function ownerChangeEmail(by: Asker, workspaceId: string, toUserId: string, facts: OwnerChangeFacts | null) {
+  const email = getNotifications();
+  const summary = await opsReads().workspaces.getSummary(workspaceId);
+  if (!email || !facts || !summary) return undefined;
+  const [owner, next] = await Promise.all([personOf(facts.ownerUserId), personOf(toUserId)]);
+  return async (tx: Tx, { fromUserId, applyAt }: OwnerReplacement) => {
+    // SAFETY: the people were read before the lock: an owner who changed since then is not the one this email was
+    // written for, and a change the owner is not told of is not stored.
+    if (!owner || !next || fromUserId !== owner.id) throw new WorkspaceError('status_conflict');
+    await email.notifications.queueEmail(
+      { tx, workspaceId },
+      {
+        template: 'owner-change',
+        to: owner.email,
+        causedBy: workspaceId,
+        sender: { ...teamSender(by), workspace: summary.name },
+        data: { person: next.label, applyAt, link: teamPage(email.origin) },
+      },
+    );
+  };
+}
+
+async function replaceOwnerAs(by: Asker, input: OwnerInput, agreed?: Agreed): Promise<void> {
+  // SAFETY: `company.owner` is nobody's alone (ADR-029 point 6): this runs only once a second person agreed, and that
+  // person is the one signed in. The module refuses the same person twice too.
+  const second = await platformOperator('company.owner');
+  if (!agreed) forbidden();
+  const facts = await getWorkspaces().ownerChangeFacts(input.workspaceId);
+  const tell = await ownerChangeEmail(by, input.workspaceId, input.toUserId, facts);
+  await getWorkspaces().replaceOwner(
+    { ...input, askedBy: by.userId, agreedBy: second.userId, ownerCanBeTold: tell !== undefined },
+    async (tx, replacement) => (await agreed(tx), await tell?.(tx, replacement)),
+  );
+}
+
+/**
+ * "Change the owner" of a company whose owner has left (AIV-P2-205, ADR-029 points 6 and 10): always only asked
+ * (`'waiting'`), and refused to the form when the workspace's own rules refuse it. Once a second person agrees, the
+ * owner is told by email and can stop it for 3 days; then the worker makes the chosen admin the owner. 403 for every
+ * role but an operator Owner. Throws `WorkspaceError`.
+ */
+export const changeCompanyOwner = (input: OwnerInput) => guarded('company.owner', 'companyOwner', input);
+
+/**
+ * The "Change the owner" card of a company's people page: the owner, the admins who could become it, a change that
+ * waits, and why none can be asked for now. Names of the owner and admins only (ADR-029 point 7). For a role that may
+ * change a company's owner; 403 for any other, so the page asks only for those. Null for no such workspace.
+ */
+export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwnerCard | null> {
+  await platformOperator('company.owner');
+  const facts = await getWorkspaces().ownerChangeFacts(workspaceId);
+  if (!facts) return null;
+  const admins = (await Promise.all(facts.adminIds.map(personOf))).flatMap((p) =>
+    p ? [{ id: p.id, name: p.name }] : [],
+  );
+  const first = facts.adminIds[0];
+  const asked = await companyRequest('companyOwner', workspaceId);
+  return {
+    admins,
+    waiting: facts.waiting && {
+      to: (await personOf(facts.waiting.toUserId))?.name ?? null,
+      applyAt: facts.waiting.applyAt,
+    },
+    // Asked of any admin: what refuses every choice (no owner, a change waiting, no email) shows before one is made.
+    unavailable: ownerChangeRefusal(facts, first ?? '', getNotifications() !== null),
+    waitDays: OWNER_CHANGE_WAIT_DAYS,
+    asked: asked !== null,
+    askedFor: admins.find((a) => a.id === asked?.toUserId)?.name ?? null,
+  };
+}
+
+/**
+ * What agreeing to a change of a company would do, for the second person (AIV-P2-205), read now: the places before and
+ * after with what the next invoice becomes, or who the owner is, when they were last active and who would replace
+ * them. `refused` when the change would no longer go through.
+ */
+async function companyPreview<K extends 'places' | 'companyOwner'>(
+  kind: K,
+  input: InputOf<K>,
+): Promise<RequestPreview> {
+  const none = { changes: null, refused: false };
+  try {
+    if (kind === 'places') {
+      const { workspaceId, members, basedOn } = input as PlacesInput;
+      // The pilot gives no places (ADR-023 point 1): a request from before it began would no longer go through.
+      if (pilotMode()) return { ...none, refused: true };
+      const places = await previewMorePlaces(workspaceId, members);
+      return places.basedOn === basedOn ? { ...none, places } : { ...none, refused: true };
+    }
+    const { workspaceId, toUserId } = input as OwnerInput;
+    const facts = await getWorkspaces().ownerChangeFacts(workspaceId);
+    if (!facts || ownerChangeRefusal(facts, toUserId, getNotifications() !== null)) return { ...none, refused: true };
+    const [owner, next] = await Promise.all([personOf(facts.ownerUserId), personOf(toUserId)]);
+    const active = owner ? await getIdentity().lastActive([owner.id]) : null;
+    return {
+      ...none,
+      owner: {
+        current: owner && { name: owner.name, lastActiveAt: active?.get(owner.id) ?? null },
+        next: next?.name ?? null,
+        waitDays: OWNER_CHANGE_WAIT_DAYS,
+      },
+    };
+  } catch (error) {
+    if (!(error instanceof SubscriptionError)) throw error;
+    return { ...none, refused: true };
+  }
+}
+
 /** Extends a workspace's trial as the signed-in operator, audited in both logs. Not found while the pilot runs. */
 export async function extendWorkspaceTrial(input: Omit<ExtendTrialInput, 'operatorId'>): Promise<void> {
   const { userId } = await billingConsole('trial.extend');
@@ -1836,10 +2112,12 @@ export async function listPlatformAudit(query: PlatformEntryQuery): Promise<{
   const { role } = await platformOperator('audit.read');
   // Prices are for the roles that see plans and prices (ADR-029 point 6), as in the pilot: others see who, what and when.
   const withhold = pilotMode() || !operatorMay(role, 'plans.manage');
-  // A company's admin answers and ends support access (AIV-P5-060): their name is for the roles that may see a
-  // company's people (ADR-029 point 7). Everyone else reads who did what from the action.
+  // A company's admin answers and ends support access (AIV-P5-060), and its owner stops a change of owner
+  // (AIV-P2-205): their name is for the roles that may see a company's people (ADR-029 point 7). Everyone else reads
+  // who did what from the action.
   const customerStep = (entry: PlatformEntry) =>
-    !operatorMay(role, 'company.people_view') && /^support_access\.(?:approved|refused|ended)$/.test(entry.action);
+    !operatorMay(role, 'company.people_view') &&
+    /^(?:support_access\.(?:approved|refused|ended)|owner\.change_stopped)$/.test(entry.action);
   const scanOperators = async () => {
     const ids = new Set<string>();
     let cursor: string | null = null;

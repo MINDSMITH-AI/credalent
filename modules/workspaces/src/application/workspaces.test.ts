@@ -13,6 +13,7 @@ const storeWith = (list: Member[]) => ({
   updateRole: vi.fn(async () => {}),
   deleteGrantsOf: vi.fn(async () => []),
   readHandOver: async () => null,
+  readOwnerChange: async () => null,
   shareWorkspace: async () => ({ status: 'active' }),
   audit: vi.fn(async () => {}),
 });

@@ -21,6 +21,12 @@ vi.mock('@/features/ops/services/companyPeople.ts', () => ({
   helpToSignInAction: actions.help,
   resendCompanyInvitationAction: actions.again,
 }));
+// The two cards' actions (AIV-P2-205) are never called here: the cards are features/ops/components/CompanyCards.test.tsx.
+vi.mock('@/features/ops/services/company.ts', () => ({
+  previewPlacesAction: vi.fn(),
+  givePlacesAction: vi.fn(),
+  askOwnerChangeAction: vi.fn(),
+}));
 
 let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
@@ -329,5 +335,64 @@ describe('Scenario: States', () => {
     show(<People rows={[member('Ayesha Perera', 'owner')]} />);
     expect(screen.getAllByRole('row')).toHaveLength(2);
     expect(cellsOf('Ayesha Perera')[0]).toBe('APAyesha Perera');
+  });
+});
+
+// AIV-P2-205: the cards beside the list, for the roles that may use them.
+describe('the "Places" and "Change the owner" cards beside the list', () => {
+  const places = { used: 4, places: 10, alone: true, tells: true, waiting: null };
+  const owner = {
+    admins: [{ id: 'yara', name: 'Yara R' }],
+    waiting: null,
+    unavailable: null,
+    waitDays: 3,
+    asked: false,
+    askedFor: null,
+  };
+  const Page = (cards: {
+    places?: typeof places | null;
+    owner?: typeof owner | null;
+    help?: CompanyPeopleView['help'];
+  }) => <CompanyPeopleClient workspaceId={WORKSPACE} rows={people} now={NOW} help={cards.help ?? 'on'} {...cards} />;
+
+  it('an operator Owner sees both, "Give more places" under "You can", and "Change owner" on the owner’s row', async () => {
+    const { container } = show(<Page places={places} owner={owner} />);
+    expect(screen.getByRole('heading', { name: 'Places' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Change the owner' })).toBeTruthy();
+    expect(screen.getByText('Give more places')).toBeTruthy();
+    const link = within(rowOf('^Ayesha Perera')).getByRole('link', { name: 'Change owner: Ayesha Perera' });
+    expect(link.getAttribute('href')).toBe('#owner');
+    expect(container.querySelector('#owner')?.textContent).toContain('Change the owner');
+    // The owner can still be helped to sign in, and nobody else's row has the link.
+    expect(
+      within(rowOf('^Ayesha Perera')).getByRole('button', { name: 'Help to sign in: Ayesha Perera' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /^Change owner/ })).toHaveLength(1);
+    expect((await axe.run(container, { rules: { region: { enabled: false } } })).violations).toEqual([]);
+  });
+
+  it('an operator Admin sees the places alone', () => {
+    show(<Page places={places} />);
+    expect(screen.getByRole('heading', { name: 'Places' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Change the owner' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Change owner/ })).toBeNull();
+  });
+
+  it('Support and Sales see neither card, and "You can" does not offer more places', () => {
+    show(<Page />);
+    expect(screen.queryByRole('heading', { name: 'Places' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Change the owner' })).toBeNull();
+    expect(screen.queryByText('Give more places')).toBeNull();
+    expect(screen.queryByText(/of 10 used/)).toBeNull();
+  });
+
+  it('where no email is sent the owner’s row still leads to the card, which says why it is unavailable', () => {
+    show(<Page help="off" places={null} owner={{ ...owner, unavailable: 'owner_not_told' as never }} />);
+    expect(within(rowOf('^Ayesha Perera')).getByRole('link', { name: 'Change owner: Ayesha Perera' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Help to sign in/ })).toBeNull();
+    expect(screen.getByText('Not available for this workspace.')).toBeTruthy();
+    expect(
+      screen.getByText('No email is sent from here, so the owner could not be told. The owner cannot be changed.'),
+    ).toBeTruthy();
   });
 });

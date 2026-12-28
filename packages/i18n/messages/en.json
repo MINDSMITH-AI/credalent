@@ -2741,6 +2741,8 @@
         "teamInvite": "Invite {subject} to the team as an owner",
         "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
         "teamRemove": "Remove the owner {subject} from the team",
+        "places": "Give the workspace {subject} {to} places",
+        "companyOwner": "Change the owner of the workspace {subject}",
         "message": "Send the message “{subject}” to more than 500 people",
         "messageChange": "Change the planned message to “{subject}”, for more than 500 people",
         "pack": "Publish master data: industry kit {subject}",
@@ -2759,10 +2761,24 @@
         "title": "What will change",
         "loading": "Reading what will change…",
         "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
-        "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "refused": "This can no longer be applied as it was asked: what it changes has moved on since. Refuse it, and the person can ask again.",
         "problemGone": "The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.",
         "messageRefused": "This message can no longer be sent as it was asked: its time has passed, nobody is left to tell, or the planned message it changes has gone. Refuse it, and the person can ask again.",
-        "failed": "We could not load what this would change. Try again."
+        "failed": "We could not load what this would change. Try again.",
+        "places": {
+          "places": "Places",
+          "fromTo": "{from, number} now, {to, number} after",
+          "used": "In use",
+          "nextInvoice": "Next invoice before VAT, {date, date, fullDate}",
+          "amounts": "{next} instead of {current}"
+        },
+        "owner": {
+          "current": "Owner now",
+          "lastActive": "Last active",
+          "never": "Never signed in",
+          "next": "New owner",
+          "then": "The owner gets an email and can stop it for {days, number} days. After that the new owner takes over and the old one becomes an admin."
+        }
       },
       "errors": {
         "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
@@ -2867,9 +2883,96 @@
         "can": "You can",
         "see": "See names, roles and last visit",
         "helpSignIn": "Help someone sign in",
+        "givePlaces": "Give more places",
         "cannot": "You cannot",
         "candidates": "See their candidates or scores",
         "access": "Give yourself access"
+      },
+      "changeOwner": "Change owner",
+      "changeOwnerOf": "Change owner: {name}",
+      "places": {
+        "title": "Places",
+        "unavailable": "Not available for this workspace.",
+        "used": "<b>{used, number}</b> of {places, number} used",
+        "canHave": "They can have",
+        "less": "One place less",
+        "more": "One place more",
+        "reason": "Reason",
+        "reasonHelp": "At least 10 characters. Kept in the audit log. Leave contact details out.",
+        "save": "Save {count, number} places",
+        "reading": "Reading…",
+        "previewTitle": "Preview: give this workspace {count, number} places",
+        "confirm": "Give {count, number} places",
+        "ask": "Ask a second person",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "consequence": "The workspace has these places from today.",
+        "consequenceTold": "The workspace has these places from today. Its owner is told by email.",
+        "consequenceAsk": "A second person must agree first. Until then the places stay as they are.",
+        "saved": "Saved.",
+        "ownerTold": "Its owner is told by email.",
+        "ownerNotTold": "Nobody is told by email here.",
+        "waitingLead": "A second person must agree.",
+        "waiting": "The places stay as they are until then. The request is on the console home.",
+        "waitingFor": "A request for {count, number} places is on the console home. The places stay as they are until then.",
+        "preview": {
+          "places": "Places",
+          "fromTo": "{from, number} now, {to, number} after",
+          "used": "In use",
+          "nextInvoice": "Next invoice before VAT, {date, date, fullDate}",
+          "amounts": "{next} instead of {current}"
+        },
+        "errors": {
+          "reason_required": "Give a reason of at least 10 characters.",
+          "reason_has_contact": "Leave contact details out of the reason.",
+          "places_not_more": "Choose more places than the workspace has now.",
+          "change_pending": "A change of plan is still to come. Change the subscription on the workspace’s page instead.",
+          "changed": "The subscription has changed. Save again to read the new preview.",
+          "seats_in_use": "Choose at least as many places as are in use.",
+          "no_subscription": "This workspace has no subscription.",
+          "already_ended": "This subscription has an end day, so its places no longer change.",
+          "members_invalid": "This plan cannot take that number of places.",
+          "vat_missing": "No VAT rule is in force today.",
+          "failed": "That did not go through. Nothing was changed. Try again."
+        }
+      },
+      "owner": {
+        "title": "Change the owner",
+        "lead": "Only when the owner has left and nobody can hand over.",
+        "newOwner": "New owner",
+        "option": "{name}, admin",
+        "someone": "an admin",
+        "reason": "Reason",
+        "reasonHelp": "At least 10 characters. The second person reads it, and it is kept in the audit log. Leave contact details out.",
+        "ask": "Ask a second person",
+        "asking": "Asking…",
+        "askedLead": "A second person must agree.",
+        "askedFor": "The request that waits would make {name} the owner.",
+        "asked": "Once they do, the owner gets an email and can stop it for {days, number} days. The request is on the console home.",
+        "waitingLead": "A change is waiting.",
+        "waiting": "{name} becomes the owner on {date, date, fullDate}, unless the owner stops it before then.",
+        "unavailableLead": "Not available.",
+        "unavailable": {
+          "owner_not_told": "No email is sent from here, so the owner could not be told. The owner cannot be changed.",
+          "not_admin": "There is no active admin who could become the owner.",
+          "no_owner": "This workspace has no owner to replace.",
+          "status_conflict": "This workspace is not active.",
+          "undo_open": "The last owner handed over less than 7 days ago and can still undo it.",
+          "owner_change_waiting": "A change of owner is already waiting.",
+          "reason_required": "Give a reason of at least 10 characters."
+        },
+        "errors": {
+          "reason_required": "Give a reason of at least 10 characters.",
+          "owner_not_told": "No email is sent from here, so the owner could not be told. Nothing was asked.",
+          "not_admin": "That person is no longer an active admin of this workspace. Nothing was asked.",
+          "no_owner": "This workspace has no owner to replace. Nothing was asked.",
+          "status_conflict": "This workspace is not active. Nothing was asked.",
+          "undo_open": "The last owner handed over less than 7 days ago and can still undo it. Nothing was asked.",
+          "owner_change_waiting": "A change of owner is already waiting. Nothing was asked.",
+          "not_found": "This workspace was not found. Nothing was asked.",
+          "failed": "That did not go through. Nothing was asked. Try again."
+        }
       }
     },
     "team": {
@@ -4624,6 +4727,12 @@
         },
         "outbox": {
           "event_requeued": "Parked event sent again"
+        },
+        "owner": {
+          "change_waiting": "Change of a company’s owner agreed, waiting 3 days",
+          "change_stopped": "Change of a company’s owner stopped by the owner",
+          "change_cancelled": "Change of a company’s owner cancelled",
+          "changed": "Company’s owner changed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -5159,7 +5268,9 @@
         "already_ended": "This subscription already has an end day.",
         "seats_in_use": "Choose at least as many seats as are in use.",
         "unchanged": "This is already the plan and seats.",
-        "changed": "The subscription has changed. Preview again."
+        "changed": "The subscription has changed. Preview again.",
+        "places_not_more": "Choose more places than the workspace has now.",
+        "change_pending": "A change of plan is still to come. Change the subscription instead."
       },
       "extras": {
         "title": "What they get",
@@ -8277,6 +8388,33 @@
       "password": "Forgot your password? You set a new one on the page where you enter it.",
       "safe": "This email holds no password and no link that signs you in. Nobody at Credalent will ask for your password.",
       "button": "Open the sign-in page"
+    },
+    "companyChange": {
+      "sentBy": "Sent by Credalent"
+    },
+    "ownerChange": {
+      "subject": "The owner of your workspace is about to change",
+      "preheader": "If you are still here, you can stop this change.",
+      "heading": "Credalent will change the owner of {workspace}",
+      "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
+      "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
+      "stop": "<hl>Still here? Sign in, open the workspace {workspace} and choose “Stop this change” on its team page before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "otherWorkspace": "The button below opens the workspace you used last. If that is another one, switch to {workspace} first: “Stop this change” shows only there.",
+      "button": "Open your team page"
+    },
+    "ownerChangeStopped": {
+      "subject": "A change of owner was stopped",
+      "preheader": "The owner signed in and stopped it. Nothing changed.",
+      "heading": "The owner of {workspace} stopped the change",
+      "body": "The owner signed in and chose “Stop this change”. Nothing changed, and this change will not be made. To change the owner after all, ask again with a second person.",
+      "button": "Open the workspace"
+    },
+    "placesGiven": {
+      "subject": "Your workspace has more places",
+      "preheader": "Credalent added places to your workspace.",
+      "heading": "{workspace} now has {places, number} places",
+      "body": "Credalent raised the places for owners, admins and recruiters from {from, number} to {to, number}. It applies from today, on the plan you have.",
+      "button": "Open your team page"
     }
   },
   "members": {
@@ -8398,6 +8536,17 @@
       "giveUp": "I do not need to undo",
       "waitUndo": "{name} handed the workspace over to you and can undo it until {date, date, fullDate}. You can choose a new owner after that.",
       "failed": "That did not go through. Nothing was changed. Try again."
+    },
+    "ownerChange": {
+      "title": "Credalent is about to change the owner",
+      "lead": "We were told that you have left and that nobody can hand the workspace over. Two people at Credalent agreed to make {name} the owner. You would then be an admin.",
+      "someone": "an admin",
+      "until": "Still here? Stop it before {date, date, fullDate}. Nothing changes before that day.",
+      "stop": "Stop this change",
+      "stopping": "Stopping…",
+      "stoppedLead": "You stopped the change.",
+      "stopped": "You stay the owner. Nothing changes.",
+      "failed": "That did not go through. The change still waits. Try again."
     },
     "team": {
       "breadcrumb": "Breadcrumb",
@@ -8989,7 +9138,11 @@
           "hand_over_asked": "Asked an admin to become the owner",
           "hand_over_ended": "Ended a request to become the owner",
           "handed_over": "Became the owner",
-          "hand_over_undone": "Undid the hand-over"
+          "hand_over_undone": "Undid the hand-over",
+          "change_waiting": "Credalent agreed to change the owner",
+          "change_stopped": "Stopped Credalent’s change of owner",
+          "change_cancelled": "Credalent’s change of owner was cancelled",
+          "changed": "Credalent changed the owner"
         },
         "group": {
           "created": "Created a group",

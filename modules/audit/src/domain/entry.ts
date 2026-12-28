@@ -297,6 +297,12 @@ export const ACTIONS = [
   'owner.hand_over_ended',
   'owner.handed_over',
   'owner.hand_over_undone',
+  // AIV-P2-205: an operator replaces an owner who has left (ADR-029 points 6 and 10). User ids and roles only; the
+  // operators' reason is the note of `owner.change_waiting`.
+  'owner.change_waiting',
+  'owner.change_stopped',
+  'owner.change_cancelled',
+  'owner.changed',
   // AIV-P2-214: groups of people, clients and jobs (ADR-029 point 11). The group is the subject; user, client and job
   // ids only, never a name.
   'group.created',
@@ -503,6 +509,12 @@ export const PLATFORM_ACTIONS = [
   'member.sign_in_help_sent',
   'invitation.link_reissued',
   'invitation.address_changed',
+  // AIV-P2-205: an operator's change of a company's owner, agreed by a second one: waiting for the owner's 3 days,
+  // stopped by the owner, cancelled or applied by the worker. The workspace is the subject; user ids only.
+  'owner.change_waiting',
+  'owner.change_stopped',
+  'owner.change_cancelled',
+  'owner.changed',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 
@@ -638,6 +650,13 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'invoiceStatus',
   'invoiceTotalMinor',
   'creditNoteId',
+  // AIV-P2-205: a company's owner before and after by opaque user id, the role the old owner got, the operator who
+  // agreed, whether a hand-over request ended with it, and why a waiting change ended (a code).
+  'ownerUserId',
+  'previousOwnerRole',
+  'agreedBy',
+  'handOverEnded',
+  'ownerChangeEnded',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */
@@ -655,6 +674,7 @@ export const NOTE_REQUIRED: readonly Action[] = [
   'workspace.connector_enabled',
   'workspace.connector_disabled',
   'rubric.approved',
+  'owner.change_waiting',
 ];
 
 /** `operator` is a Credalent operator acting on a workspace from the console, by identity user id (ADR-012 point 8). */

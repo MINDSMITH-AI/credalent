@@ -1306,7 +1306,9 @@ export async function queueAccountEmail(
  * role changed", from the operator who caused it. In the caller's transaction, so none is sent unless the change
  * commits, and in the reserved Credalent tenant, which no workspace can read. Never to a candidate or a customer.
  */
-export async function queueOperatorEmail<T extends 'operator-invitation' | 'operator-role-changed'>(
+export async function queueOperatorEmail<
+  T extends 'operator-invitation' | 'operator-role-changed' | 'owner-change-stopped',
+>(
   notifications: Pick<NotificationsContract, 'queueEmail'>,
   tx: Tx,
   input: Pick<QueueEmailInput<T>, 'template' | 'to' | 'causedBy' | 'sender' | 'data'>,

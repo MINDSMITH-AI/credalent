@@ -12,10 +12,14 @@ import {
   type Invitation,
   type WorkspaceContext,
 } from '@credalent/workspaces';
+import { credalentSender } from '@credalent/notifications';
+import { queueOperatorEmail } from '@credalent/notifications/composition';
 import { revalidatePath } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
+import { z } from 'zod';
 import type { FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { NO_ACCESS } from '@/features/shell/domain/saveFailure.ts';
+import { getIdentity } from '@/server/auth';
 import { getJobs } from '@/server/jobs';
 import { getEmailPreview, getNotifications, outboundOn, senderFor } from '@/server/notifications';
 import { refusedToNoAccess } from '@/server/noAccess';
@@ -292,6 +296,49 @@ export async function handOverWorkspace(input: HandOverInput): Promise<{ ok: boo
     refusedToNoAccess(error);
     unstable_rethrow(error);
     logFailure('members-hand-over', error);
+    return { ok: false };
+  }
+  revalidatePath(MEMBERS, 'layout');
+  return { ok: true };
+}
+
+const stopChange = workspaceAction(
+  'owner.hand_over',
+  async (ctx) => {
+    // SAFETY: the use case lets only the owner the change would replace stop it, under the members lock.
+    await getWorkspaces().stopOwnerChange(ctx, async ({ askedBy, agreedBy }) => {
+      const outbound = getNotifications();
+      // Where no email leaves, the two operators read the stop in the audit log: a stop is never held back for an email.
+      if (!outbound) return;
+      const workspace = await getWorkspaces().getWorkspace(ctx);
+      for (const operatorId of [askedBy, agreedBy]) {
+        const operator = await getIdentity().getUser(operatorId);
+        if (operator && workspace)
+          await queueOperatorEmail(outbound.notifications, ctx.tx, {
+            template: 'owner-change-stopped',
+            to: operator.email,
+            causedBy: ctx.workspaceId,
+            sender: credalentSender(workspace.name),
+            data: { link: `${outbound.origin}/ops/workspaces/${ctx.workspaceId}/people` },
+          });
+      }
+    });
+    return true;
+  },
+  { input: z.object({}) },
+);
+
+/**
+ * "Stop this change" (AIV-P2-205): the owner whom two operators agreed to replace ends the change; it is then never
+ * applied, and both operators are told. Anyone else gets the 403 page. Audited in the module, in both logs.
+ */
+export async function stopOwnerChange(): Promise<{ ok: boolean }> {
+  try {
+    await stopChange({});
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    logFailure('members-stop-owner-change', error);
     return { ok: false };
   }
   revalidatePath(MEMBERS, 'layout');

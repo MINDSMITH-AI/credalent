@@ -1,9 +1,11 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
+import type { Tx } from '@credalent/db/client';
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -60,6 +62,7 @@ export { CHANGE_WHEN, renewalAfter } from '../domain/subscriptionChange.ts';
 export type { ChangeWhen } from '../domain/subscriptionChange.ts';
 export type {
   ChangePlanInput,
+  GivePlacesInput,
   EndSubscriptionFields,
   EndSubscriptionInput,
   EndSubscriptionPreview,
@@ -273,6 +276,19 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /**
+   * Whether `givePlaces` would go through now, throwing its refusal if not (the reason's too, and `vat_missing`), so
+   * that only a change that would succeed is asked of a second person (AIV-P2-205). Writes nothing.
+   */
+  checkPlaces(input: Omit<GivePlacesInput, 'operatorId' | 'requestKey'>): Promise<void>;
+  /** What giving the workspace this many places would do (AIV-P2-205): today's plan, from today. Writes nothing. */
+  previewPlaces(workspaceId: string, members: number): Promise<PlanChangePreview>;
+  /**
+   * "Give more places" (AIV-P2-205, ADR-029 point 6): `changePlan` limited to more members on today's plan from today,
+   * with its prices, VAT, request key and audit entries. Never fewer places (`places_not_more`), never another plan, and
+   * not while another change waits (`change_pending`). `alongside` runs in the same transaction, before the entries.
+   */
+  givePlaces(input: GivePlacesInput, alongside?: (tx: Tx) => Promise<void>): Promise<void>;
   /** What ending the subscription on a day would do (AIV-P5-079): the plan read from then and what locks. Writes nothing. */
   previewEndSubscription(fields: EndSubscriptionFields): Promise<EndSubscriptionPreview>;
   /**

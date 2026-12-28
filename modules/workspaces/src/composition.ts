@@ -14,6 +14,7 @@ import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
+import { ownerChangeUseCases } from './application/ownerChange.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { operatorCreateUseCases } from './application/operatorCreate.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
@@ -123,6 +124,7 @@ export function createWorkspaces(
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
+    ...ownerChangeUseCases({ inWorkspace, storeFor, now, authorize: context.authorize }),
     ...groupsUseCases({ storeFor, newId, now, authorize: context.authorize }),
     ...context,
     ...clients,
@@ -235,6 +237,35 @@ export async function accessRequestWaitsAsSystem(
   if (found?.status !== 'requested' || !isOpen(found, now)) return false;
   const { role } = await readAccess(tx, workspaceId, userId);
   return role !== null && isAdmin(role);
+}
+
+/**
+ * The worker's pass (AIV-P2-205): each workspace in its own transaction, so a change of owner whose 3 days have passed
+ * is applied, or cancelled, once. Counts only, and for a failure the kind of error (its name), never its text.
+ */
+export function createOwnerChangeSweep(config: {
+  db: Db;
+  audit: AuditContract;
+  workspaceIds(): Promise<string[]>;
+  now?: () => Date;
+}) {
+  const workspaces = createWorkspaces(config.db, config.audit, config.now);
+  return async () => {
+    const swept: { applied: number; cancelled: number; failed: number; errorType?: string } = {
+      applied: 0,
+      cancelled: 0,
+      failed: 0,
+    };
+    for (const workspaceId of await config.workspaceIds())
+      await workspaces.applyOwnerChange(workspaceId).then(
+        (outcome) => outcome !== 'none' && swept[outcome]++,
+        (error: unknown) => {
+          swept.failed++;
+          swept.errorType = error instanceof Error ? error.name : 'unknown';
+        },
+      );
+    return swept;
+  };
 }
 
 export type TeamImportContract = ReturnType<typeof teamImportUseCases>;
