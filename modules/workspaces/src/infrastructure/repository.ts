@@ -66,6 +66,7 @@ const invitationColumns = {
   title: invitation.title,
   jobIds: invitation.jobIds,
   clientIds: invitation.clientIds,
+  groupId: invitation.groupId,
   channel: invitation.channel,
   words: invitation.words,
   invitedBy: invitation.invitedBy,

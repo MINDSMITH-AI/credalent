@@ -22,10 +22,10 @@ export default async function TeamRolesPage() {
   if (await settingsLocked()) return null;
   const result = await inActiveWorkspace(loadRoles);
   if (!result) notFound();
-  const { cards, table, manages, handOver } = result.value;
+  const { cards, table, manages, leads, handOver } = result.value;
   return (
     <>
-      <TeamHeader current="roles" manages={manages} />
+      <TeamHeader current="roles" manages={manages} leads={leads} />
       <TeamRoles cards={cards} table={table} />
       {handOver && <HandOverClient card={handOver} />}
     </>

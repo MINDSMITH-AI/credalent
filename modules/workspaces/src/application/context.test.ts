@@ -148,6 +148,7 @@ const MATRIX: Record<Action, [string, string, string, string, string]> = {
   'team.roles': ['YYY', 'YYY', 'YYY', '---', '---'],
   'group.view': ['YYY', 'YYY', '---', '---', '---'],
   'group.manage': ['YYY', 'YYY', '---', '---', '---'],
+  'group.lead': ['YYY', 'YYY', 'YYY', '---', '---'],
 };
 
 describe('authorize: the permission map', () => {
