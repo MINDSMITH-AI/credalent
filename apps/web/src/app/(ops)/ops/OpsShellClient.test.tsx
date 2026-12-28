@@ -12,7 +12,13 @@ let pathname = '/ops';
 vi.mock('next/navigation', () => ({ usePathname: () => pathname, useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/features/shell/services/theme.ts', () => ({ setTheme: async () => {} }));
 const signOut = vi.fn(async () => {});
-vi.mock('@/features/ops/services/searchConsole.ts', () => ({ searchConsole: vi.fn() }));
+vi.mock('@/features/ops/services/searchConsole.ts', () => ({
+  searchConsole: async () => ({
+    workspaces: [{ id: 'w1', name: 'Gulf Talent Partners', type: 'agency' }],
+    requests: [],
+    more: false,
+  }),
+}));
 vi.mock('@/features/sign-in/services/signOut.ts', () => ({ signOut: () => signOut() }));
 beforeEach(() => {
   // jsdom has no matchMedia; the theme switch reads it.
@@ -157,7 +163,16 @@ describe('The console shell', () => {
 
   it('has the search box only for a role that may find something (AIV-P5-063)', () => {
     show('/ops', false, ALL, null, true);
-    expect(screen.getByRole('searchbox', { name: 'Search workspaces, people and requests' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search workspaces and requests' })).toBeTruthy();
+  });
+
+  // AIV-P5-063: on a phone the opened menu would otherwise cover the page the result leads to.
+  it('closes the opened menu when a search result is chosen', async () => {
+    show('/ops', false, ALL, null, true);
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    await userEvent.type(screen.getByRole('searchbox'), 'gulf');
+    await userEvent.click(await screen.findByRole('option'));
+    expect(screen.getByRole('button', { name: 'Open menu' }).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('has no workspace switcher, search without it or recruiter links, and a labelled Menu button for a phone', () => {

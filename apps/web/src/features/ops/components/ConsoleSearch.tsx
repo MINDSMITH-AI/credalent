@@ -4,12 +4,14 @@ import { useTranslations } from '@credalent/i18n/react';
 import { Input } from '@credalent/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { CONSOLE_TERM_MAX, type ConsoleRequestResult, type ConsoleSearchView } from '../domain/consoleSearch.ts';
 
 // AIV-P5-063: the search box every admin artboard draws in the console's top bar (AAudit, APrivacy: label "Search
 // workspaces, people and requests"). No artboard draws the results. Deviations:
-// - no "People" group: the console has no read of candidate accounts that keeps their row-level security (the PR);
+// - no "People" group: the console has no read of candidate accounts (#1382 stays open), so the label, placeholder and
+//   refusal say only what is searched;
+// - under 768 px the box shows with the opened menu, on its own row;
 // - no magnifier inside the field: the shared Input has no adornment.
 // The results are a listbox of links: arrows move the real focus between them, Enter follows one, Escape closes.
 
@@ -17,11 +19,12 @@ const option =
   'flex min-h-11 flex-col justify-center rounded-control px-3 py-1.5 text-body text-text hover:bg-surface-subtle ' +
   'focus-visible:bg-surface-subtle';
 
-export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
+export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onChoose: () => void }) {
   const t = useTranslations('ops.search');
   const tType = useTranslations('ops.workspaces.type');
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState<string | null>(null);
   const { workspaces, requests } = view.results;
   const found = workspaces.length + requests.length;
   const options = () => [...(box.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
@@ -37,6 +40,8 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
     }
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
     if (!step) return;
+    // Closed by Escape or a chosen result: an arrow brings the results back.
+    if (!view.open) return view.onOpenChange(true);
     const all = options();
     if (all.length === 0) return;
     event.preventDefault();
@@ -56,7 +61,7 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
           ? t('error')
           : view.status === 'done'
             ? found > 0
-              ? t('found', { count: found })
+              ? t(view.results.more ? 'foundMore' : 'found', { count: found })
               : t('nothing', { term: view.term.trim() })
             : '';
 
@@ -67,9 +72,16 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
       href={href as Route}
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <option> cannot be a link
       role="option"
-      aria-selected={false}
+      aria-selected={focused === key}
+      onFocus={() => setFocused(key)}
+      onBlur={() => setFocused(null)}
       className={option}
-      onClick={() => view.onOpenChange(false)}
+      onClick={() => {
+        view.onOpenChange(false);
+        onChoose();
+        // The result is hidden now: the page takes the focus, also when the result is the page in view.
+        document.getElementById('content')?.focus({ preventScroll: true });
+      }}
     >
       <span className="truncate font-bold">{main}</span>
       {sub && <span className="truncate text-meta text-text-2">{sub}</span>}
@@ -110,6 +122,7 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
         autoComplete="off"
         maxLength={CONSOLE_TERM_MAX}
         placeholder={t('placeholder')}
+        aria-controls={view.open && found > 0 ? `${id}-results` : undefined}
         value={view.term}
         onChange={(event) => view.onTermChange(event.target.value)}
       />
@@ -126,8 +139,14 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
         </output>
         {view.open && found > 0 && (
           // A press keeps the focus where it is: Safari gives a clicked link none, and the panel would close first.
-          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <select> cannot hold grouped links
-          <div role="listbox" tabIndex={-1} aria-label={t('results')} onMouseDown={(event) => event.preventDefault()}>
+          <div
+            id={`${id}-results`}
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <select> cannot hold grouped links
+            role="listbox"
+            tabIndex={-1}
+            aria-label={t('results')}
+            onMouseDown={(event) => event.preventDefault()}
+          >
             {group(
               'workspaces',
               workspaces.map((w) =>

@@ -2531,7 +2531,13 @@ const asRole = (role: OperatorRole) => roles.set('rania.k@example.com', role);
 describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
   const gulf = { ...summary, id: 'w-gulf', name: 'Gulf Talent Partners', type: 'agency' };
-  const person = '0190d4a2-0000-7000-8000-000000000204';
+  const person = '0190d4a2-0000-7000-8000-000000000777';
+  const asked = (end: string, status = 'open', day = 0) => ({
+    requestId: `0190d4a2-0000-7000-8000-000000000${end}`,
+    personId: person,
+    requestedAt: new Date(day * 86_400_000),
+    status,
+  });
   const all = [summary, gulf];
   beforeEach(() => {
     users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
@@ -2542,7 +2548,7 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
       return { total: found.length, summaries: found };
     });
     deletions.listDeletionRequests.mockImplementation(async (...args: unknown[]) =>
-      args[0] === DEMO ? [{ requestId: 'r1', personId: person, requestedAt: new Date(0), status: 'open' }] : [],
+      args[0] === DEMO ? [asked('204'), asked('9ab', 'open', 1)] : [],
     );
     listFlagged.mockImplementation(async (workspaceId) =>
       workspaceId === 'w-gulf' ? [{ jobId: 'j1', title: 'Accountant', postedAt: new Date(0), flags: [] }] : [],
@@ -2559,17 +2565,57 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
     expect(await operatorModule.consoleSearch('gulf')).toEqual({
       workspaces: [{ id: 'w-gulf', name: 'Gulf Talent Partners', type: 'agency' }],
       requests: [{ kind: 'listing', id: 'j1', workspaceName: 'Gulf Talent Partners', title: 'Accountant' }],
+      more: false,
     });
   });
 
-  it('finds a deletion request by the end of a candidate record id, showing that end and no more', async () => {
+  // SAFETY: mutation check: matched and showed personId's end again -> this test failed
+  it('finds a deletion request by the end the queue shows, one of two, and never by the person id', async () => {
     asRole('admin');
-    const results = await operatorModule.consoleSearch('…204');
-    expect(results).toEqual({
-      workspaces: [],
-      requests: [{ kind: 'privacy', id: 'r1', workspaceName: 'Demo Hiring Co', ending: '204' }],
-    });
-    expect(JSON.stringify(results)).not.toContain(person);
+    for (const end of ['204', '9ab']) {
+      expect((await operatorModule.consoleSearch(`…${end}`)).requests).toEqual([
+        { kind: 'privacy', id: asked(end).requestId, workspaceName: 'Demo Hiring Co', ending: end },
+      ]);
+    }
+    expect(await operatorModule.consoleSearch('777')).toEqual({ workspaces: [], requests: [], more: false });
+    expect(JSON.stringify(await operatorModule.consoleSearch('204'))).not.toContain(person);
+  });
+
+  it('puts waiting requests first, keeps a flagged listing a place, and says there are more', async () => {
+    asRole('admin');
+    const done = ['d01', 'd02', 'd03', 'd04', 'd05'].map((end) => asked(end, 'done'));
+    deletions.listDeletionRequests.mockImplementation(async () => [...done, asked('a01', 'open', 9)]);
+    listFlagged.mockImplementation(async () => [{ jobId: 'j1', title: 'Accountant', postedAt: new Date(0) }]);
+    listSummaries.mockImplementation(async () => ({ total: 1, summaries: [gulf] }));
+    const first = await operatorModule.consoleSearch('gulf');
+    expect(first.requests.map((r) => (r.kind === 'privacy' ? r.ending : r.kind))).toEqual([
+      'a01',
+      'listing',
+      'd01',
+      'd02',
+      'd03',
+    ]);
+    expect(first.more).toBe(true);
+
+    const open = ['a01', 'a02', 'a03', 'a04', 'a05', 'a06'].map((end) => asked(end));
+    deletions.listDeletionRequests.mockImplementation(async () => open);
+    expect((await operatorModule.consoleSearch('gulf')).requests.map((r) => r.kind)).toEqual([
+      'privacy',
+      'privacy',
+      'privacy',
+      'privacy',
+      'listing',
+    ]);
+  });
+
+  it('reads the workspaces once a search, and nothing for one character', async () => {
+    asRole('owner');
+    listSummaries.mockClear();
+    await operatorModule.consoleSearch('204');
+    expect(listSummaries).toHaveBeenCalledOnce();
+    listSummaries.mockClear();
+    expect(await operatorModule.consoleSearch('g')).toEqual({ workspaces: [], requests: [], more: false });
+    expect(listSummaries).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: removed the operatorMay guard on each source -> this test failed
@@ -2586,14 +2632,14 @@ describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
 
   it('a role that opens none of the pages reads nothing', async () => {
     asRole('marketing');
-    expect(await operatorModule.consoleSearch('gulf')).toEqual({ workspaces: [], requests: [] });
+    expect(await operatorModule.consoleSearch('gulf')).toEqual({ workspaces: [], requests: [], more: false });
     expect(listSummaries).not.toHaveBeenCalled();
   });
 
   it('looks an email address or a phone number up nowhere', async () => {
     asRole('owner');
     for (const term of ['candidate.one@example.com', '+971 50 000 0000'])
-      expect(await operatorModule.consoleSearch(term)).toEqual({ workspaces: [], requests: [] });
+      expect(await operatorModule.consoleSearch(term)).toEqual({ workspaces: [], requests: [], more: false });
     expect(listSummaries).not.toHaveBeenCalled();
     expect(deletions.listDeletionRequests).not.toHaveBeenCalled();
   });

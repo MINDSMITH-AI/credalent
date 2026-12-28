@@ -16,7 +16,7 @@ import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, Chip, DataTable, Empty, type DataTableColumn } from '@credalent/ui';
 import { AlertTriangle, Check, CircleDot, Clock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { DeletionRow } from '../domain/privacy.ts';
+import { requestEnding, type DeletionRow } from '../domain/privacy.ts';
 
 export type PrivacyRow = DeletionRow & { handledByName: string | null };
 
@@ -26,7 +26,7 @@ const STATUS_LOOK = {
   done: { tone: 'ok', Icon: Check },
 } as const;
 
-const ending = (row: PrivacyRow) => row.requestId.slice(-3);
+const ending = (row: PrivacyRow) => requestEnding(row.requestId);
 
 function RequestCell({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');

@@ -58,3 +58,6 @@ export type DeletionStatusView = {
   /** `false` keeps the card open on the refusal. */
   onConfirm: () => Promise<void | false>;
 };
+
+/** What tells a request apart on screen: "Candidate · …abc" in the queue (AIV-P1-404) and the console's search. */
+export const requestEnding = (requestId: string) => requestId.slice(-3);

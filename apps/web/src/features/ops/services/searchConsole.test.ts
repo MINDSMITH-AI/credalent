@@ -14,7 +14,7 @@ vi.mock('@credalent/observability', () => ({ log }));
 beforeEach(() => {
   vi.clearAllMocks();
   operator.mockResolvedValue({ userId: 'u1' });
-  reads.mockResolvedValue({ workspaces: [], requests: [] });
+  reads.mockResolvedValue({ workspaces: [], requests: [], more: false });
 });
 
 describe('the console search action (AIV-P5-063)', () => {
@@ -29,7 +29,7 @@ describe('the console search action (AIV-P5-063)', () => {
     await searchConsole('gulf');
     expect(reads).toHaveBeenCalledWith('gulf');
     reads.mockClear();
-    await expect(searchConsole('a'.repeat(81))).resolves.toEqual({ workspaces: [], requests: [] });
+    await expect(searchConsole('a'.repeat(81))).resolves.toEqual({ workspaces: [], requests: [], more: false });
     expect(reads).not.toHaveBeenCalled();
   });
 

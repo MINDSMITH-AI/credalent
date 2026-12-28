@@ -66,7 +66,7 @@ export function OpsShellClient({
       screens={[]}
       counts={{}}
       workspaces={null}
-      search={canSearch ? <ConsoleSearch view={search} /> : null}
+      search={canSearch ? <ConsoleSearch view={search} onChoose={controller.onCloseNav} /> : null}
       bell={<OperatorBell view={bell} />}
       signOutAction={signOut}
       operator={{

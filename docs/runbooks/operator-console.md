@@ -174,7 +174,7 @@ With the pilot off, the web app enforces plans at once, but the worker reads `PI
 
 ## The search box
 
-The box in the top bar finds workspaces by name, and, for a role that opens their pages, privacy requests (by workspace name or the last 3 to 6 characters of a candidate record id) and flagged listings (by workspace name). Five of each at most. It does not list candidate accounts: each is readable only as itself (row-level security), and the console never bypasses that. An email address or a phone number is looked up nowhere, and what you type is never put in an address or a log. Marketing has no box (AIV-P5-063).
+The box in the top bar finds workspaces by name, and, for a role that opens their pages, privacy requests (by workspace name, or the last 3 to 6 characters of the request id: the queue's "Candidate · …abc") and flagged listings (by workspace name). Type at least 2 characters. Five of each at most, open requests first; it says when there are more. It does not list candidate accounts: each is readable only as itself (row-level security), and the console never bypasses that. An email address or a phone number is looked up nowhere, and what you type is never put in an address or a log. Marketing has no box (AIV-P5-063).
 
 ## The bell and its emails
 
