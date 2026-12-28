@@ -402,6 +402,12 @@ vi.mock('./subscriptions', () => ({
     return subscriptionContract;
   },
 }));
+// Invoices (AIV-P5-046 onward), behind their contract: every call is recorded.
+const invoiceCall = vi.hoisted(() => vi.fn(async (_name: string, _input?: unknown): Promise<unknown> => []));
+vi.mock('./invoices', () => ({
+  getInvoices: () => new Proxy({}, { get: (_, name: string) => (input?: unknown) => invoiceCall(name, input) }),
+  getVatMaster: () => ({ vatTreatmentFor: (...input: unknown[]) => invoiceCall('vat', input) }),
+}));
 vi.mock('./flags', () => ({ pilotMode: () => pilot.on }));
 const listOperatorEntries = vi.fn();
 const listPlatformEntries = vi.fn();
@@ -632,6 +638,27 @@ describe('each operator role reaches only its own part of the console', () => {
     ['endWorkspaceSubscription', 'subscription.change', () => m.endWorkspaceSubscription(any)],
     ['changeWorkspacePlan', 'subscription.change', () => m.changeWorkspacePlan(any)],
     ['giveComplimentaryPlus', 'subscription.change', () => m.giveComplimentaryPlus(any)],
+    // AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069.
+    ['billingToday', 'subscription.change', () => m.billingToday()],
+    ['getBillingDetails', 'subscription.change', () => m.getBillingDetails(DEMO)],
+    ['getFinanceSettings', 'subscription.change', () => m.getFinanceSettings()],
+    ['getInvoice', 'subscription.change', () => m.getInvoice(any)],
+    ['getInvoicePdf', 'subscription.change', () => m.getInvoicePdf(any)],
+    ['invoiceCustomers', 'subscription.change', () => m.invoiceCustomers()],
+    ['invoiceEmailsOn', 'subscription.change', () => m.invoiceEmailsOn()],
+    ['issueCreditNote', 'subscription.change', () => m.issueCreditNote(any)],
+    ['listInvoices', 'subscription.change', () => m.listInvoices()],
+    ['markInvoicePaid', 'subscription.change', () => m.markInvoicePaid(any)],
+    ['previewCreditNote', 'subscription.change', () => m.previewCreditNote(any)],
+    ['remindInvoice', 'subscription.change', () => m.remindInvoice(any)],
+    ['saveBillingDetails', 'subscription.change', () => m.saveBillingDetails(any)],
+    ['saveFinanceSettings', 'subscription.change', () => m.saveFinanceSettings(any)],
+    ['saveInvoice', 'subscription.change', () => m.saveInvoice(any)],
+    ['sendInvoice', 'subscription.change', () => m.sendInvoice(any)],
+    ['startInvoice', 'subscription.change', () => m.startInvoice(DEMO)],
+    ['undoInvoiceSend', 'subscription.change', () => m.undoInvoiceSend(any)],
+    ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
+    ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
@@ -669,6 +696,34 @@ describe('each operator role reaches only its own part of the console', () => {
     expect([...new Set(ENTRIES.map(([name]) => name)), ...POLICY].toSorted()).toEqual(
       Object.keys(operatorModule).toSorted(),
     );
+  });
+
+  // SAFETY: mutation check: `invoiceConsole` made `platformOperator`, without the pilot check -> this test failed
+  it('invoices are not there while the pilot runs: every read and write is not found, and none reaches billing', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    const all = ENTRIES.slice(
+      ENTRIES.findIndex(([name]) => name === 'billingToday'),
+      ENTRIES.findIndex(([name]) => name === 'workspaceSubscriptions') + 1,
+    );
+    expect(all).toHaveLength(20);
+    pilot.on = true;
+    try {
+      for (const [name, , call] of all) await expect(call(), name).rejects.toThrow('404');
+    } finally {
+      pilot.on = false;
+    }
+    expect(invoiceCall).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: `...input` put after `operatorId` in sendInvoice -> this test failed
+  it('an invoice action carries the signed-in operator, and billing details need a workspace that exists', async () => {
+    roles.set('rania.k@example.com', 'owner');
+    const ref = { workspaceId: DEMO, id: 'i', requestKey: 'k', version: 'v' };
+    await m.sendInvoice({ ...ref, operatorId: PIA } as never);
+    expect(invoiceCall).toHaveBeenLastCalledWith('send', { ...ref, operatorId: RANIA });
+    invoiceCall.mockClear();
+    await expect(m.saveBillingDetails({ workspaceId: 'none', details: any, reason: 'r' })).rejects.toThrow('not found');
+    expect(invoiceCall).not.toHaveBeenCalled();
   });
 
   // SAFETY: mutation check: returned `month` whole for every role from businessBook -> this test failed

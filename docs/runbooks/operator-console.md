@@ -191,3 +191,15 @@ Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A del
 ## Job requests from the website (`/ops/requests`)
 
 What a visitor sends with "Tell us the role you need" is emailed to the team inbox and listed here. An Owner, Admin or Sales operator marks it handled, or declines it with a note that is kept in the audit log. A request is deleted 180 days after it arrived, by the worker's daily pass, whatever its state: 180 days is the ticket's proposal and awaits the owner's confirmation. The team email's own record is not deleted by it. Where sending is off the website's form fails and nothing is listed.
+
+## Invoices
+
+Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [ADR-032](../adr/ADR-032-workspace-tax-invoices.md)). Not found while `PILOT_MODE` is on.
+
+1. **Once:** fill in **Finance settings** (`/ops/billing/settings`): legal name, address, TRN, bank account and the email customers ask at. Nothing can be sent before. Real values are typed there only, never in the repository.
+2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their TRN and who gets the email.
+3. **Each month** the worker makes a draft when a month of the subscription starts. A month that was missed is not caught up: use **Create an invoice** and type its lines.
+4. **Check the draft and send it.** It gets its number then. **Undo** works for 30 seconds. After that, correct it with a **credit note**.
+5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.
+
+Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself. When a draft fails, the worker logs `credalent.billing.drafts_failed` with a count and tries again on its next pass; look first for a plan with no price or a missing VAT rate.
