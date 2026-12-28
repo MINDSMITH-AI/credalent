@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // AIV-P2-206 (ADR-029 point 10), release 1: migration 0028 allows the `owner` role and one active owner per workspace,
 // and makes nobody an owner (ADR-004 point 3: the previous image must run on it unchanged). The members are stored on
 // the migrations before it, as the non-superuser aivera_migrator, for whom row-level security is forced like for
-// everyone; then 0028 runs on them. Release 2: migration 0035 then makes each workspace's earliest active admin its
+// everyone; then 0028 runs on them. Release 2: migration 0036 then makes each workspace's earliest active admin its
 // owner, and leaves a workspace that already has one. Synthetic ids only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const migrations = join(
@@ -135,12 +135,12 @@ describe('Migration 0028 is expand-only: it allows an owner and makes none', () 
   });
 });
 
-describe('Scenario: Existing workspaces get an owner (migration 0035)', () => {
-  // SAFETY: mutation check: removed `PERFORM set_config('app.workspace_id', target::text, true);` from 0035 -> this test
+describe('Scenario: Existing workspaces get an owner (migration 0036)', () => {
+  // SAFETY: mutation check: removed `PERFORM set_config('app.workspace_id', target::text, true);` from 0036 -> this test
   // failed (row-level security hid every member from the update, so no workspace got an owner)
-  // SAFETY: mutation check: removed `AND "status" = 'active'` from 0035's first subquery -> this test failed (the removed
+  // SAFETY: mutation check: removed `AND "status" = 'active'` from 0036's first subquery -> this test failed (the removed
   // admin was picked, so Gulf got no active owner)
-  // SAFETY: mutation check: removed the NOT EXISTS clause from 0035 -> this test failed (the migration stopped on
+  // SAFETY: mutation check: removed the NOT EXISTS clause from 0036 -> this test failed (the migration stopped on
   // member_one_owner, trying to make Tariq a second owner of Harbour)
   it("makes each workspace's earliest active admin its owner, from its own members only, and changes nobody else", async () => {
     // While release 1 was live, Sana became Harbour's owner by a hand-over.
@@ -171,7 +171,7 @@ describe('Scenario: Existing workspaces get an owner (migration 0035)', () => {
   });
 
   it('run a second time, it changes nothing', async () => {
-    const backfill = readFileSync(join(migrations, '0035_owner_backfill.sql'), 'utf8');
+    const backfill = readFileSync(join(migrations, '0036_owner_backfill.sql'), 'utf8');
     await migrator.$client.unsafe(backfill);
     expect(await roles(GULF)).toMatchObject({ [OMAR]: 'owner active', [YARA]: 'admin active' });
     expect(await roles(HARBOUR)).toEqual({ [TARIQ]: 'admin active', [SANA]: 'owner active' });
@@ -179,7 +179,7 @@ describe('Scenario: Existing workspaces get an owner (migration 0035)', () => {
 
   // N2 of the review: PostgreSQL re-checks only the outer WHERE after waiting for a row lock, never the subquery that
   // chose the admin, so the outer WHERE must say "an active admin" too.
-  // SAFETY: mutation check: removed `AND "role" = 'admin' AND "status" = 'active'` from 0035's outer WHERE -> both rows
+  // SAFETY: mutation check: removed `AND "role" = 'admin' AND "status" = 'active'` from 0036's outer WHERE -> both rows
   // failed (the person just demoted, or removed, became the owner)
   it.each([
     ['demoted to recruiter', sql`role = 'recruiter'`, 'recruiter active'],
@@ -196,7 +196,7 @@ describe('Scenario: Existing workspaces get an owner (migration 0035)', () => {
         await tx.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status, created_at) values
         (${workspace}, ${first}, 'admin', 'active', '2026-01-01'), (${workspace}, ${later}, 'admin', 'active', '2026-02-01')`);
       });
-      const backfill = readFileSync(join(migrations, '0035_owner_backfill.sql'), 'utf8');
+      const backfill = readFileSync(join(migrations, '0036_owner_backfill.sql'), 'utf8');
       const other = createDb(
         `postgres://aivera_migrator:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`,
         { max: 1 },

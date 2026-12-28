@@ -44,8 +44,15 @@ import { assertOwnJobs, placeLock } from './teamRules.ts';
 // Settings and the team pages under it (AIV-P2-208): read again as a layout, so the list and the roles page follow.
 const MEMBERS = '/app/settings';
 
-/** The jobs and clients an invitation names, as its email says them; null for the whole workspace. */
-async function invitationScope(ctx: WorkspaceContext, access: { jobIds: string[]; clientIds: string[] }) {
+/**
+ * The jobs and clients an invitation names, or for a recruiter the group they join (AIV-P2-216), as its email says
+ * them; null for the whole workspace.
+ */
+async function invitationScope(
+  ctx: WorkspaceContext,
+  access: Pick<Invitation, 'role' | 'jobIds' | 'clientIds' | 'groupId'>,
+) {
+  const groups = access.role === 'recruiter' && access.groupId ? await getWorkspaces().listGroups(ctx) : [];
   const [jobs, clients, t] = [
     await getJobs().listJobs(ctx),
     access.clientIds.length ? await getWorkspaces().listClients(ctx) : [],
@@ -57,6 +64,9 @@ async function invitationScope(ctx: WorkspaceContext, access: { jobIds: string[]
       ...clients
         .filter((c) => access.clientIds.includes(c.id))
         .map((c) => t('emails.memberInvitation.allOfClient', { client: possessive(c.name) })),
+      ...groups
+        .filter((g) => g.id === access.groupId)
+        .map((g) => t('emails.memberInvitation.ofGroup', { group: g.name })),
     ].join(', ') || null
   );
 }
@@ -319,8 +329,8 @@ async function assertRoomFor(ctx: WorkspaceContext, { emails, role }: Pick<AddPe
 
 /**
  * "Send N invitations" (AIV-P2-209), only from the person's confirm in the preview. Validates the input (AGENTS.md
- * 3.7), then, as the owner or an admin of the active workspace (`member.invite`; anyone else gets the 403 page), in one
- * transaction: every invitation, its email where email leaves, and one audit entry each, or none of them. A job of
+ * 3.7), then, as the owner or an admin of the active workspace, or a group's leader for that group (`assertMayInvite`;
+ * anyone else gets the 403 page), in one transaction: every invitation, its email where email leaves, and one audit entry each, or none of them. A job of
  * another workspace, an address already in the team and too few places each refuse the whole send. With outbound email
  * off each single-use link is returned once to copy. A second send with the same key makes and sends nothing.
  */
@@ -333,7 +343,7 @@ export async function addPeople(raw: AddPeopleInput): Promise<AddPeopleResult> {
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      await getWorkspaces().authorize(ctx, 'member.invite');
+      await getWorkspaces().assertMayInvite(ctx, input);
       // SAFETY: only the workspace's own jobs are named; another workspace's job stores nothing.
       await assertOwnJobs(ctx, input.jobIds);
       return getWorkspaces().inviteMembers(
@@ -369,17 +379,17 @@ export async function addPeople(raw: AddPeopleInput): Promise<AddPeopleResult> {
 /**
  * "See the email" (AIV-P2-209): the invitation email as the first person would get it, from the same template, with
  * the inviter, the role, the jobs and the words. Rendered only: nothing is stored, queued or signed, and its link opens
- * nothing. Null where no email leaves, or when it cannot be rendered. The owner and admins only.
+ * nothing. Null where no email leaves, or when it cannot be rendered. For whoever may send it (`assertMayInvite`).
  */
 export async function previewInvitationEmail(raw: AddPeopleInput): Promise<RenderedEmail | null> {
   const parsed = addPeopleSchema.safeParse(raw);
   const preview = outboundOn() ? getEmailPreview() : null;
   if (!parsed.success || !preview) return null;
-  const { role, jobIds, clientIds, words } = parsed.data;
+  const { role, jobIds, clientIds, groupId, words } = parsed.data;
   let result;
   try {
     result = await inActiveWorkspace(async (ctx) => {
-      await getWorkspaces().authorize(ctx, 'member.invite');
+      await getWorkspaces().assertMayInvite(ctx, { role, jobIds, clientIds, groupId });
       await assertOwnJobs(ctx, jobIds);
       const { invitationDays } = await getWorkspaces().getSettings(ctx);
       return preview.previewEmail(
@@ -387,7 +397,7 @@ export async function previewInvitationEmail(raw: AddPeopleInput): Promise<Rende
         'member-invitation',
         {
           role,
-          scope: await invitationScope(ctx, { jobIds, clientIds }),
+          scope: await invitationScope(ctx, { role, jobIds, clientIds, groupId }),
           expiresAt: new Date(clock().getTime() + invitationDays * 86_400_000),
           link: `${preview.origin}/invite`,
           ...(words && { words }),

@@ -94,7 +94,6 @@ const addMember = (workspaceId: string, userId: string, role: AssignableRole) =>
       sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${workspaceId}, ${userId}, ${role}, 'active')`,
     ),
   );
-/** Makes `userId` the workspace's owner, as the release that gives each workspace its owner will (ADR-029 point 10). */
 /** As a workspace still without an owner (ADR-029 point 10): its creator is an admin. */
 const withoutOwner = (workspaceId: string) =>
   admin.execute(

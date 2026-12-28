@@ -18,6 +18,8 @@ export type RolesData = {
   table: RoleTableRow[];
   /** Whether the viewer may open the team list and add people (`member.invite`): the People tab and "Add people". */
   manages: boolean;
+  /** Whether the viewer leads a group (AIV-P2-216): the Groups tab. */
+  leads: boolean;
   /** "Hand over the workspace", for the owner and admins; null for a recruiter, and while there is no owner. */
   handOver: HandOverCard | null;
 };
@@ -51,6 +53,7 @@ export async function loadRoles(ctx: WorkspaceContext): Promise<RolesData> {
     })),
     table: roleTable(PERMISSIONS, JOB_SCOPED_ROLES),
     manages,
+    leads: (await workspaces.ledGroups(ctx)).length > 0,
     handOver: manages ? await loadHandOver(ctx) : null,
   };
 }

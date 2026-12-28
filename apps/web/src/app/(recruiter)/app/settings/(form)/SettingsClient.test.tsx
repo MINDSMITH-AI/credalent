@@ -230,7 +230,7 @@ describe('the work week and time zone choices', () => {
 });
 
 // AIV-P2-208: the people moved to the Team pages; Settings links to the ones this member may open.
-const People = (props: { team: boolean; roles: boolean }) => (
+const People = (props: { team: boolean; roles: boolean; groups: boolean }) => (
   <IntlProvider {...intl}>
     <MembersClient settings={DEFAULT_SETTINGS} canEdit={props.team} {...props} />
   </IntlProvider>
@@ -238,10 +238,11 @@ const People = (props: { team: boolean; roles: boolean }) => (
 const links = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
 
 describe('Members and roles in Settings links to the team pages', () => {
-  it('the owner and admins get "Team" and "What each role can do", and no members table here', () => {
-    render(<People team roles />);
+  it('the owner and admins get "Team", "Groups" and "What each role can do", and no members table here', () => {
+    render(<People team roles groups />);
     expect(links()).toEqual([
       ['Team', '/app/settings/members'],
+      ['Groups', '/app/settings/groups'],
       ['What each role can do', '/app/settings/members/roles'],
     ]);
     expect(screen.queryByRole('table')).toBeNull();
@@ -250,7 +251,15 @@ describe('Members and roles in Settings links to the team pages', () => {
 
   // SAFETY: mutation check: drew the "Team" link whatever `team` said -> this test failed
   it('a recruiter gets only "What each role can do": the list would answer 403', () => {
-    render(<People team={false} roles />);
+    render(<People team={false} roles groups={false} />);
     expect(links()).toEqual([['What each role can do', '/app/settings/members/roles']]);
+  });
+
+  it("a group's leader gets their groups too, and no team list (AIV-P2-216)", () => {
+    render(<People team={false} roles groups />);
+    expect(links()).toEqual([
+      ['Groups', '/app/settings/groups'],
+      ['What each role can do', '/app/settings/members/roles'],
+    ]);
   });
 });

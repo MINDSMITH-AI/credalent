@@ -17,7 +17,6 @@ import { TEAM_ROLES, type RoleCard, type RoleMark, type RoleTableRow } from '../
  * - With no owner yet (ADR-029 point 10: a workspace made before the owner role) the Owner card says "Nobody yet".
  * - A recruiter, who may not list invitations, sees how many people hold a role but not how many are invited, and no
  *   "People" tab, "Add people" or hand-over card.
- * - No "Groups" tab (AIV-P2-216).
  * - "Add CVs and request evidence" and "See scores and evidence", where the artboard says "ask for proof" and "proof":
  *   the copy lint keeps one wording for each.
  * - The Owner card has no blue border: the shared Card has no such tone, and nothing here is selected.

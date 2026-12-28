@@ -7457,7 +7457,7 @@
       "youCannot": "You cannot:",
       "can": {
         "admin": "manage members and workspace settings, and see every job and every candidate in the workspace.",
-        "recruiter": "create jobs, draft scoring guides, and assess candidates on every job in the workspace.",
+        "recruiter": "create jobs, draft scoring guides, and assess candidates on the jobs you see.",
         "hiring_owner": "approve the scoring guide for {scope}, review its shortlist, and record the hiring decision.",
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
       },
@@ -7471,7 +7471,8 @@
       "button": "Accept invitation",
       "wordsFrom": "From {inviter}",
       "quoted": "“{words}”",
-      "allOfClient": "all of {client} jobs"
+      "allOfClient": "all of {client} jobs",
+      "ofGroup": "the group {group}"
     },
     "rubricApproval": {
       "subject": "Scoring guide waiting for your approval: {jobTitle}",
@@ -8106,7 +8107,9 @@
         "consequence": "{count, plural, one {They get one email with their own link.} other {Each person gets one email with their own link.}}",
         "consequenceLink": "No email is sent here: you get {count, plural, one {a link} other {# links}} to send yourself, shown once.",
         "sending": "Sending…",
-        "noEmail": "We could not load the email preview. Try again."
+        "noEmail": "We could not load the email preview. Try again.",
+        "group": "They join {group} and will see only this group’s work.",
+        "groupInterviewer": "They join {group}."
       },
       "errors": {
         "input": "Check the addresses. Nobody was invited.",
@@ -8121,7 +8124,17 @@
       "linkOnce": "Each link is shown only now. Send it yourself. It works until {expiresAt, date, fullDate}.",
       "invited": "People invited",
       "back": "Back to Team",
-      "more": "Add more people"
+      "more": "Add more people",
+      "every": "Every job",
+      "aGroup": "A group",
+      "group": "Group",
+      "groupOption": "{group}, {count, plural, one {# job} other {# jobs}}",
+      "groupHelp": "New jobs in the group appear by themselves.",
+      "leadGroup": "They join your group, {group}, and see its work only.",
+      "leadInterviewer": "They join your group, {group}, and see the jobs you choose.",
+      "backGroups": "Back to Groups",
+      "againLead": "{count, plural, one {This invitation was} other {These invitations were}} already made. Nothing was sent again. For a new link, ask an admin.",
+      "emailHelpLead": "Several people? Put a comma between them."
     },
     "person": {
       "title": "Team member",
@@ -8214,6 +8227,11 @@
           "title": "Remove {person} from the team?",
           "button": "Remove from team",
           "consequence": "They lose access to this workspace from the next page they open."
+        },
+        "choices": {
+          "title": "Change the jobs of {person}?",
+          "button": "Save jobs",
+          "consequence": "It applies from the next page they open."
         }
       },
       "errors": {
@@ -8528,7 +8546,20 @@
           "declined": "Said no to a person asking to join",
           "ended": "Ended a request to join"
         }
-      }
+      },
+      "inGroups": "{count, plural, one {Group} other {Groups}}: {names}",
+      "choicesHelp": "New jobs in the group appear by themselves. Your choice here comes first.",
+      "choices": {
+        "hidden": "Not on it",
+        "look": "Can look",
+        "work": "Works on it"
+      },
+      "choicesFor": "{job}: what they do",
+      "choiceLine": "{job}: {choice}",
+      "jobColumn": "Job",
+      "clientColumn": "Client",
+      "workColumn": "What they do",
+      "noOpenJobs": "There are no open jobs."
     },
     "import": {
       "title": "Add many at once",
@@ -8685,7 +8716,7 @@
       "addTitle": "Add {person} to the team?",
       "what": "What will they do?",
       "add": "Yes, add them",
-      "addConsequence": "They get access from the next page they open. Any open invitation to them here is taken back.",
+      "addConsequence": "They get access from the next page they open. Any open invitation to them here is taken back. If it was into a group, they join that group.",
       "saving": "Saving…",
       "cancel": "Cancel",
       "close": "Close",
@@ -8710,6 +8741,92 @@
       "errors": {
         "tooMany": "You asked several times in the last hour. Try again later.",
         "failed": "That did not go through. Try again."
+      }
+    },
+    "groups": {
+      "title": "Groups",
+      "tab": "Groups",
+      "subtitle": "For bigger organisations: split work by office, team or client.",
+      "loading": "Loading the groups…",
+      "error": "We could not load the groups. Try again.",
+      "retry": "Try again",
+      "notLost": "Nothing was lost.",
+      "list": "Groups",
+      "new": "New group",
+      "empty": "No groups yet.",
+      "emptyWhy": "Everyone sees what their role allows.",
+      "saved": "Saved.",
+      "ledBy": "Led by {name}",
+      "noLeader": "No leader yet. Choose one under Edit.",
+      "edit": "Edit",
+      "editNamed": "Edit {group}",
+      "add": "Add someone",
+      "addNamed": "Add someone to {group}",
+      "people": "<b>{count}</b> {count, plural, one {person} other {people}}",
+      "clients": "Clients",
+      "openJobs": "{count, plural, =0 {No open jobs.} one {# open job.} other {# open jobs.}}",
+      "jobsMore": "{jobs} and {more} more",
+      "name": "Name",
+      "nameExample": "For example: Banking clients",
+      "nameMissing": "Give the group a name.",
+      "leader": "Who leads it?",
+      "leaderMissing": "Choose who leads it.",
+      "choose": "Choose a person",
+      "peopleIn": "Who is in it?",
+      "whichClients": "Which clients?",
+      "whichJobs": "Which jobs?",
+      "noFreeClients": "Every client is in a group already.",
+      "noFreeJobs": "Every open job is in a group already.",
+      "make": "Make the group",
+      "save": "Save group",
+      "delete": "Delete group",
+      "saving": "Saving…",
+      "colleague": "Someone on your team",
+      "colleagueHelp": "People who are not in this group yet.",
+      "invite": "Invite someone new",
+      "addSave": "Add to the group",
+      "confirm": {
+        "new": "Make the group {group}?",
+        "edit": "Save the changes to {group}?",
+        "add": "Add someone to {group}?",
+        "delete": "Delete {group}?"
+      },
+      "whoSees": "Who will see what",
+      "effects": {
+        "narrows": "sees every job now, and will then see only this group’s work.",
+        "also": "will also see this group’s work.",
+        "widens": "will be in no group, and will then see every job.",
+        "less": "will no longer see this group’s work, only that of their other groups.",
+        "everything": "still sees everything, as an owner or admin does.",
+        "ownJobs": "still sees only the jobs they are given.",
+        "ownAccess": "has their access paused, and sees nothing until it is resumed."
+      },
+      "addedClients": "The group will also see the jobs of: {names}.",
+      "removedClients": "The group will no longer see the jobs of: {names}.",
+      "addedJobs": "The group will also see: {names}.",
+      "removedJobs": "The group will no longer see: {names}.",
+      "nothingHeld": "The group has no work yet. Recruiters in it will see no job until you add some.",
+      "consequence": "It applies from the next page they open.",
+      "deleteConsequence": "The people, clients and jobs stay. Open invitations into this group stop working.",
+      "errors": {
+        "nameTaken": "Another group has this name. Nothing was changed.",
+        "taken": "One of these is in another group already. Nothing was changed.",
+        "changed": "Something changed since you opened this page. Nothing was changed. Load the page again.",
+        "failed": "That did not go through. Nothing was changed. Try again."
+      },
+      "notes": {
+        "own": {
+          "title": "They see their own work",
+          "body": "People see jobs and candidates of their group, not of others."
+        },
+        "leader": {
+          "title": "The leader can add people",
+          "body": "Into this group only. Admins still see everything."
+        },
+        "record": {
+          "title": "One candidate, one record",
+          "body": "If a person applies in two groups, both work from the same evidence."
+        }
       }
     }
   },
