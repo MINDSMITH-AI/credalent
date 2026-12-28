@@ -43,6 +43,13 @@ const queue = (rows: PrivacyRow[]) =>
     </IntlProvider>,
   );
 
+const completedOn = (requestId: string, day: number) => ({
+  ...request,
+  requestId,
+  status: 'done' as const,
+  completedAt: new Date(Date.UTC(2026, 11, day, 9)),
+});
+
 describe('the deletion request queue', () => {
   it('shows the request, workspace, age and status, by opaque id and three characters only', async () => {
     queue([request]);
@@ -89,6 +96,13 @@ describe('the deletion request queue', () => {
     expect(completed.textContent).toContain('Candidate · …771');
     expect(completed.textContent).toContain('15 December 2026');
     expect(completed.textContent).not.toContain('…204');
+  });
+
+  it('lists the newest completed first', () => {
+    queue([completedOn('request-111', 1), completedOn('request-222', 20), completedOn('request-333', 10)]);
+    const table = within(screen.getByRole('region', { name: 'Completed' }));
+    const endings = table.getAllByRole('row').map((r) => /…(\d{3})/.exec(r.textContent ?? '')?.[1]);
+    expect(endings.slice(1)).toEqual(['222', '333', '111']);
   });
 
   it('pages a list 10 rows at a time', async () => {

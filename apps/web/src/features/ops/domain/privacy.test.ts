@@ -46,10 +46,10 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
     status: 'in_progress',
     handledBy: null,
     completedAt: null,
-    erased: false,
+    approved: false,
     ...more,
   });
-  const done = { status: 'done' as const, completedAt: ago(5), erased: true };
+  const done = { status: 'done' as const, completedAt: ago(5), approved: true };
 
   it('one row per request, oldest first, with its age and workspaces done', () => {
     const rows = deletionRows(
@@ -71,12 +71,29 @@ describe('the queue (AIV-P5-018): age, Due soon and progress', () => {
     expect(rows[1]).toMatchObject({ workspaceName: 'Northwind Talent', changeable: true });
   });
 
+  it('counts workspaces, not records: two records in one workspace are one, done when both are', () => {
+    const twoRecords = [item('a', 9, { accountRequestId: 'g', ...done }), item('b', 9, { accountRequestId: 'g' })];
+    expect(deletionRows(twoRecords, now)[0]).toMatchObject({
+      done: 0,
+      total: 1,
+      status: 'in_progress',
+      workspaceName: 'Northwind Talent',
+      changeable: false,
+    });
+    const mix = [...twoRecords, item('c', 9, { accountRequestId: 'g', workspaceId: 'w2', ...done })];
+    expect(deletionRows(mix, now)[0]).toMatchObject({ done: 1, total: 2, status: 'in_progress', workspaceName: null });
+  });
+
+  it('an approved request has no status to change', () => {
+    expect(deletionRows([item('a', 3, { approved: true })], now)[0]?.changeable).toBe(false);
+  });
+
   it('Due soon starts at 25 days', () => {
     const [before, at] = deletionRows([item('a', 25), item('b', 24.9)], now);
     expect([before?.dueSoon, at?.dueSoon]).toEqual([true, false]);
   });
 
-  it('completed once every workspace is done, on the last one’s date; an erased request cannot be changed', () => {
+  it('completed once every workspace is done, on the last one’s date', () => {
     const [row] = deletionRows(
       [
         item('a', 9, { accountRequestId: 'g', ...done }),

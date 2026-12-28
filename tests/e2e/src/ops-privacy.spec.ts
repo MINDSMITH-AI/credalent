@@ -50,7 +50,7 @@ test('Feature: an operator works the deletion request queue and sends a parked e
 
   await signIn(page, { email: PIA });
   await page.goto('/ops/privacy');
-  const row = page.getByRole('row').filter({ hasText: name });
+  const row = page.getByRole('row').filter({ hasText: name }).filter({ hasText: 'Candidate ·' });
   await expect(row).toContainText('Due in 30 days');
   await expect(row).toContainText('Open');
   await row.getByRole('button', { name: /^Show details/ }).click();
@@ -65,7 +65,7 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Done');
   await expect(
-    page.getByRole('region', { name: 'Completed' }).getByRole('row').filter({ hasText: name }),
+    page.getByRole('region', { name: 'Completed' }).getByRole('row').filter({ hasText: name }).first(),
   ).toBeVisible();
   expect(await audited('candidate.deletion_request_marked')).toEqual([{ actor_type: 'operator' }]);
 

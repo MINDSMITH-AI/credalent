@@ -2,6 +2,7 @@
 
 // The deletion request queue (AIV-P1-404, #1219; AIV-P5-018, #299), ported from APrivacy.dc.html: Request, From, Data
 // held by, Status and Due, with Age. Not ported, each for a reason:
+// - The "Request" column: every request is a deletion, which the subtitle says once (AGENTS.md 4).
 // - The "From" email: every row reads "Candidate · …" and three characters of the request id (ADR-012 point 7).
 // - "Export my data" and "Correct my data" requests, "Identity verified", "Waiting for identity check" and "With the
 //   workspace": AIV-P5-061 (#1371).
@@ -32,6 +33,7 @@ function Details({ row }: { row: PrivacyRow }) {
   const format = useFormatter();
   return (
     <div className="flex flex-col gap-1 text-body wrap-anywhere text-text">
+      {row.workspaceName && <p>{t('heldByName', { name: row.workspaceName })}</p>}
       <p>{t('requestId', { id: row.requestId })}</p>
       <p>{t('asked', { date: format.dateTime(row.requestedAt, 'fullDate') })}</p>
       <p>{t('due', { date: format.dateTime(row.dueAt, 'fullDate') })}</p>
@@ -84,7 +86,14 @@ function DueCell({ row }: { row: PrivacyRow }) {
 
 function HeldByCell({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');
-  return row.workspaceName ?? t('progress', { done: row.done, total: row.total });
+  // One line whatever the name's length: cut short here, whole behind the arrow.
+  return row.workspaceName ? (
+    <span className="block max-w-24 truncate xl:max-w-56" title={row.workspaceName}>
+      {row.workspaceName}
+    </span>
+  ) : (
+    t('progress', { done: row.done, total: row.total })
+  );
 }
 
 function AgeCell({ row }: { row: PrivacyRow }) {
@@ -97,7 +106,7 @@ function CompletedCell({ row }: { row: PrivacyRow }) {
 }
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const heldByColumn = { id: 'heldBy', cell: (row: PrivacyRow) => <HeldByCell row={row} /> };
+const heldByColumn = { id: 'heldBy', nowrap: true, cell: (row: PrivacyRow) => <HeldByCell row={row} /> };
 const ageColumn = { id: 'age', nowrap: true, cell: (row: PrivacyRow) => <AgeCell row={row} /> };
 const statusColumn = { id: 'status', cell: (row: PrivacyRow) => <StatusCell row={row} /> };
 const dueColumn = { id: 'due', nowrap: true, cell: (row: PrivacyRow) => <DueCell row={row} /> };
@@ -178,7 +187,6 @@ export function PrivacyQueue({
       </Card>
     );
   const shared: DataTableColumn<PrivacyRow>[] = [
-    { id: 'request', header: t('columns.request'), nowrap: true, cell: () => t('deleteData') },
     { id: 'from', header: t('columns.from'), nowrap: true, cell: (row) => t('from', { ending: ending(row) }) },
     { ...heldByColumn, header: t('columns.heldBy') },
     { ...statusColumn, header: t('columns.status') },
@@ -189,7 +197,10 @@ export function PrivacyQueue({
     actions: true,
     cell: (row) => row.changeable && renderAction(row, t('from', { ending: ending(row) })),
   };
-  const completed = rows.filter((r) => r.status === 'done');
+  // Newest first: what was just completed is on the first page.
+  const completed = rows
+    .filter((r) => r.status === 'done')
+    .toSorted((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
   return (
     <>
       <RequestTable

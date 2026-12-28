@@ -103,7 +103,7 @@ describe('Feature: Deletion request queue', () => {
       status: 'open',
       handledBy: null,
       completedAt: null,
-      erased: false,
+      approved: false,
     });
   });
 
@@ -136,7 +136,7 @@ describe('Feature: Deletion request queue', () => {
     const { requestId } = await only();
     const reason = 'Workspace admin deleted the person';
     await queue.markDeletionRequest({ operatorId: PIA, workspaceId: northwind, requestId, status: 'done', reason });
-    expect(await only()).toMatchObject({ status: 'done', handledBy: PIA, completedAt: NOW, erased: false });
+    expect(await only()).toMatchObject({ status: 'done', handledBy: PIA, completedAt: NOW, approved: false });
     expect(await entries(requestId)).toEqual({
       // The operator's words stay out of the append-only platform log (ADR-025).
       // SAFETY: mutation check: gave the platform entry the reason as note -> this test failed

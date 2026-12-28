@@ -47,8 +47,9 @@ export async function deleteMyAccount(
   const skipped: { linkId: string; workspaceId: string }[] = [];
   // One link per application, so a person can repeat: the request is one per person in a workspace, so a repeat
   // starts nothing more.
-  // shortcut: a retry after the first linked workspace has already erased the person skips it and starts a new id, so the
-  // operator queue shows two rows; store the id on the account if that is ever seen.
+  // shortcut: in a retry after an erasure has run, a link to a merged-away record leads to that record again (its merge
+  // went with the person), so a second, empty request is recorded for it; if that link comes first it also starts a new
+  // id and the operator queue shows two rows. Store the id on the account if that is ever seen.
   let accountRequestId: string | undefined;
   for (const { id, workspaceId, workspaceCandidateId, createdAt } of links)
     await ports.inWorkspace(workspaceId, async (tx) => {

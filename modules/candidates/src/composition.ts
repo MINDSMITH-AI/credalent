@@ -373,9 +373,9 @@ export async function recordDeletionRequest(
 }
 
 /**
- * Marks the person's deletion request as one of an account deletion's (AIV-P5-018), in the transaction that records it
- * and before its audit entry, so the operator queue counts the workspaces together. A request already marked keeps its
- * id, which is returned, so a retried deletion joins the same one.
+ * Marks the person's deletion request as one of an account deletion's (AIV-P5-018), so the operator queue counts its
+ * workspaces together. Call it in the transaction that records the request, after `recordDeletionRequest` and before
+ * `approveErasure`, whose audit entry stays last. A request already marked keeps its id, which is returned.
  */
 export async function groupDeletionRequest(
   tx: Tx,
@@ -444,7 +444,8 @@ export type QueuedDeletion = {
   handledBy: string | null;
   /** When the erasure finished, or an operator marked it done. */
   completedAt: Date | null;
-  erased: boolean;
+  /** A person approved its erasure (AIV-P1-406): an operator can no longer mark it. */
+  approved: boolean;
 };
 
 const markDeletionSchema = z.strictObject({
@@ -489,7 +490,7 @@ export function createDeletionQueue(
             ...row,
             status,
             completedAt: erasedAt ?? (status === 'done' ? handledAt : null),
-            erased: erasedAt !== null,
+            approved: approvedAt !== null,
           };
         });
       }),

@@ -24,8 +24,8 @@ export type DeletionItem = {
   handledBy: string | null;
   /** When the erasure finished, or an operator marked it done; null until then. */
   completedAt: Date | null;
-  /** Its data is erased: nothing is left to say about it. */
-  erased: boolean;
+  /** A person approved its erasure: it can no longer be marked by hand. */
+  approved: boolean;
 };
 
 export type DeletionRow = {
@@ -36,7 +36,7 @@ export type DeletionRow = {
   requestId: string;
   requestedAt: Date;
   ageDays: number;
-  /** Workspaces done, out of the workspaces the request reaches. */
+  /** Workspaces done, out of the workspaces the request reaches. A workspace is done when all its records are. */
   done: number;
   total: number;
   dueAt: Date;
@@ -47,7 +47,7 @@ export type DeletionRow = {
   status: DeletionStatus;
   handledBy: string | null;
   completedAt: Date | null;
-  /** One workspace's request that is not erased: an operator records where it stands. */
+  /** One record's request that nobody approved: an operator records where it stands. */
   changeable: boolean;
 };
 
@@ -73,26 +73,24 @@ export function deletionRows(items: readonly DeletionItem[], now: Date): Deletio
       const [first] = parts.toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
       if (!first) return [];
       const single = parts.length === 1;
-      const done = parts.filter((p) => p.status === 'done').length;
+      // One account can hold two person records in one workspace, so count workspaces, not records.
+      const workspaces = [...Map.groupBy(parts, (p) => p.workspaceId).values()];
+      const done = workspaces.filter((w) => w.every((p) => p.status === 'done')).length;
       const status: DeletionStatus =
-        done === parts.length
-          ? 'done'
-          : done > 0 || parts.some((p) => p.status === 'in_progress')
-            ? 'in_progress'
-            : 'open';
+        done === workspaces.length ? 'done' : parts.some((p) => p.status !== 'open') ? 'in_progress' : 'open';
       return [
         {
           workspaceId: first.workspaceId,
-          workspaceName: single ? first.workspaceName : null,
+          workspaceName: workspaces.length === 1 ? first.workspaceName : null,
           requestId: single ? first.requestId : groupId,
           requestedAt: first.requestedAt,
           done,
-          total: parts.length,
+          total: workspaces.length,
           status,
           handledBy: single ? first.handledBy : null,
           completedAt:
             status === 'done' ? new Date(Math.max(...parts.map((p) => p.completedAt?.getTime() ?? 0))) : null,
-          changeable: single && !first.erased,
+          changeable: single && !first.approved,
           ...deletionDue(first.requestedAt, status, now),
         },
       ];

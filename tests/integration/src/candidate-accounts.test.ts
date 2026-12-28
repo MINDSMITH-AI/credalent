@@ -308,6 +308,8 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       { name: 'billing.outbox.candidate_account_id' },
       { name: 'billing.stripe_events.candidate_account_id' },
       { name: 'billing.subscription.candidate_account_id' },
+      // AIV-P5-018: a random id one account deletion's requests share, never the account's (candidate-erasure.test.ts).
+      { name: 'candidates.deletion_request.account_request_id' },
       // GitHub's account id, not a Credalent account: the workspace's proof of control (AIV-P2-111).
       { name: 'evidence.github_proof.account_id' },
       { name: 'files.file.candidate_account_id' },
