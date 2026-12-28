@@ -1009,6 +1009,7 @@
       "unreadable": "This CV could not be read.",
       "refused": "Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.",
       "failed": "We could not read this CV. Try again.",
+      "stuck": "CV not read yet",
       "waiting": "Waiting for tomorrow’s AI allowance",
       "assessing": "Assessing the evidence…",
       "couldNotAssess": "We could not assess this CV. Try again.",
@@ -2137,6 +2138,7 @@
     "cv": {
       "reading": "Reading CV…",
       "needs_look": "CV needs a look",
+      "not_read": "CV not read yet",
       "basis": "Score: not yet available",
       "retry": "Try again",
       "retryFor": "Try again to read the CV of {name}",
@@ -10234,19 +10236,6 @@
     "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
-    "reread": {
-      "action": "Re-read CV and links",
-      "actionFor": "Re-read {name}’s CV and links",
-      "preview": "Re-read {name}’s CV and its links",
-      "body": "The CV is read again from the stored file, and any repository, profile or work link it lists that has not been read yet is queued. The earlier score is kept until new evidence is cited.",
-      "confirm": "Re-read",
-      "pending": "Asking…",
-      "cancel": "Cancel",
-      "consequence": "The earlier score is kept until new evidence is cited.",
-      "refused": "This CV cannot be read again now. It may already be being read.",
-      "queued": "CV read again. Any new links are queued as it finishes.",
-      "failed": "Credalent could not read this CV. Try again later."
-    },
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
@@ -11781,6 +11770,14 @@
   },
   "jobEvidence": {
     "caption": "Evidence by candidate, biggest gap first",
+    "waiting": {
+      "title": "{count, plural, one {# CV not read yet} other {# CVs not read yet}}",
+      "caption": "Applicants whose CV is not read yet",
+      "applicant": "Applicant",
+      "cv": "CV",
+      "basis": "Score: not yet available",
+      "reading": "Reading CV…"
+    },
     "unnamed": "Unnamed applicant",
     "requestStatus": {
       "notRequested": "Not sent",
@@ -11998,9 +11995,30 @@
     "ask": "Ask {firstName} to sign in with GitHub",
     "askUnnamed": "Ask the candidate to sign in with GitHub"
   },
+  "rereadCv": {
+    "action": "Re-read CV and links",
+    "actionFor": "Re-read {name}’s CV and links",
+    "preview": "Re-read {name}’s CV and its links",
+    "counting": "Counting the links in this CV…",
+    "nothing_new": "Credalent has already read this CV and its links. There is nothing new to read.",
+    "body": "The CV will be read again and {count, plural, =0 {no new links} one {# link} other {# links}} will be {held, select, yes {kept until you assess this person fully} other {queued}}.",
+    "breakdown": "{repositories, plural, one {# repository} other {# repositories}}, {profiles, plural, one {# GitHub profile} other {# GitHub profiles}}, {links, plural, one {# work link} other {# work links}}",
+    "unknown": "The CV will be read again and any new link will be {held, select, yes {kept until you assess this person fully} other {queued}}. The number shows once it is read.",
+    "consequence": "The earlier score is kept until new evidence is cited.",
+    "confirm": "Re-read",
+    "pending": "Asking…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "running": "Reading the CV again…",
+    "waiting": "Today’s AI allowance is used up. Credalent reads this CV tomorrow.",
+    "queued": "{count, plural, =0 {No new links found.} one {CV read again. # link {held, select, yes {kept until you assess this person fully} other {queued}}.} other {CV read again. # links {held, select, yes {kept until you assess this person fully} other {queued}}.}}",
+    "refused": "This CV cannot be read again now. It may already be being read.",
+    "failed": "Credalent could not read this CV. Try again later."
+  },
   "cvCard": {
     "title": "CV",
-    "cameIn": "Came in {date}",
+    "cameIn": "{known, select, yes {Came in {date} for {job}} other {Came in {date}}}",
+    "rereadFor": "Re-read CV and links that came in {date}",
     "download": "Download CV",
     "downloadFor": "Download CV that came in {date}",
     "waiting": "CV not available to download yet",

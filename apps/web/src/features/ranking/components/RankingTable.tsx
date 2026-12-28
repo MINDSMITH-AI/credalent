@@ -56,6 +56,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
+import type { RereadView } from '@/features/evidence-profile/domain/reread.ts';
 import { ASSESS_MAX, type AssessFullyView } from '../domain/assessFully.ts';
 import { AssessAll, AssessRow } from './AssessFully.tsx';
 import { jobPageHref } from '@/features/job-header/domain/jobHeader.ts';
@@ -229,12 +230,14 @@ const actionsCell =
     onRequest: RowAct,
     remove?: RemoveRowView,
     onAddToPack?: RowAct,
+    reread?: RereadView,
   ) =>
   (row: CandidateRow) => (
     <RowMenu
       row={row}
       jobId={jobId}
       retry={retry}
+      rereadView={reread}
       onInvite={onInvite && (() => onInvite(row))}
       onRequest={onRequest && (() => onRequest(row))}
       onRestore={remove && (() => remove.onRestore(row))}
@@ -259,6 +262,7 @@ export function RankingTable({
   pack,
   request,
   retry,
+  reread,
   remove,
   assess,
 }: {
@@ -269,6 +273,8 @@ export function RankingTable({
   request?: RequestEvidenceView | undefined;
   /** "Try again" on a CV that could not be read or assessed (AIV-P1-134); a row offers it only when the server allows. */
   retry?: CvRetryView | undefined;
+  /** "Re-read CV and links" in a row's menu (AIV-P1-703); a row offers it only when the server allows. */
+  reread?: RereadView | undefined;
   /** "Remove from job" and "Restore to job" (AIV-P1-465), for admins and recruiters; the app renders the preview. */
   remove?: RemoveRowView | undefined;
   /** "Assess fully" for those not assessed (AIV-P2-161), for admins and recruiters; the app renders the preview. */
@@ -317,6 +323,7 @@ export function RankingTable({
             request && ((row) => openPreview('request', [row.id])),
             remove,
             pack && ((row) => openPreview('pack', [row.id])),
+            reread,
           ),
         }),
       // A row assessed with nothing found says so with its "Re-assess" (AIV-P1-468).
