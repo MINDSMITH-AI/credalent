@@ -63,7 +63,10 @@ let identity: IdentityContract;
 let workspaces: WorkspacesContract;
 const PEOPLE = ['ayesha', 'yara', 'olivia', 'karim', 'maya', 'jonas', 'dana', 'zaid'] as const;
 const id = {} as Record<(typeof PEOPLE)[number], string>;
-/** A fresh company each test: Ayesha and Yara its admins, no owner (ADR-029 point 10, release 1) unless one is made. */
+/**
+ * A fresh company each test, still without an owner (ADR-029 point 10: one made before the owner role): Ayesha and Yara
+ * its admins, unless a test makes one the owner.
+ */
 let ws = '';
 let qa = '';
 let vp = '';
@@ -248,6 +251,7 @@ beforeEach(async () => {
       creatorUserId: id.ayesha,
     })
   ).id;
+  await admin.execute(sql`update workspaces.member set role = 'admin' where workspace_id = ${ws} and role = 'owner'`);
   await addMember(ws, id.yara, 'admin');
   await addMember(ws, id.olivia, 'recruiter');
   await addMember(ws, id.karim, 'recruiter');

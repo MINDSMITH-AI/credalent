@@ -13,7 +13,6 @@ import {
   SettingsError,
   WorkspaceError,
   WorkspacePausedError,
-  type AssignableRole,
   type Client,
   type MemberStatus,
   type Role,
@@ -93,9 +92,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(40);
+    expect(await applied()).toBe(41);
     dbMigrate();
-    expect(await applied()).toBe(40);
+    expect(await applied()).toBe(41);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -180,8 +179,9 @@ describe('Scenario: What I hire for, when it is "Something else", is stored with
   });
 });
 
-describe('Scenario: Creating a workspace makes the creator its admin', () => {
-  it('"Alex Recruiter" creates "Demo Hiring Co" and is a member with role admin', async () => {
+// AIV-P2-206 (ADR-029 point 10): the creator is the workspace's owner.
+describe('Scenario: Creating a workspace makes the creator its owner', () => {
+  it('"Alex Recruiter" creates "Demo Hiring Co" and is a member with role owner', async () => {
     const created = await newWorkspace('Demo Hiring Co');
     expect(created).toMatchObject({ name: 'Demo Hiring Co', hiringFocus: 'AI and LLM engineering', synthetic: true });
 
@@ -192,7 +192,7 @@ describe('Scenario: Creating a workspace makes the creator its admin', () => {
     expect(await workspaces.getMembership(ALEX, created.id)).toEqual({
       userId: ALEX,
       workspaceId: created.id,
-      role: 'admin',
+      role: 'owner',
       status: 'active',
       title: null,
     });
@@ -350,67 +350,25 @@ describe('Scenario: The application role cannot switch RLS off', () => {
   });
 });
 
-describe('Scenario: The last admin cannot be removed', () => {
-  // SAFETY: mutation check: removed the last-admin check in assertCanChangeRole -> this test failed (the change was applied)
-  it('the only admin changing their own role to recruiter is refused and nothing changes', async () => {
-    const { id } = await newWorkspace('One admin');
-    await addMember(id, user(31), 'recruiter');
+// AIV-P2-206 (ADR-029 point 10): the owner replaces the last-admin rule. The hand-over, its refusals and the lock that
+// keeps a role change and an accepted hand-over apart are in company-owner.test.ts.
+describe('Scenario: The owner cannot be demoted', () => {
+  // SAFETY: mutation check: removed `target.role === 'owner' ||` from assertCanChangeRole -> this test failed (the change was applied)
+  it('the owner changing their own role to recruiter is refused and nothing changes', async () => {
+    const { id } = await newWorkspace('One owner');
+    await addMember(id, user(31), 'admin');
     await expect(
       workspaces.changeRole({ workspaceId: id, actorUserId: ALEX, targetUserId: ALEX, role: 'recruiter' }),
-    ).rejects.toThrow(new WorkspaceError('last_admin'));
-    await expect(
-      workspaces.changeRole({ workspaceId: id, actorUserId: ALEX, targetUserId: ALEX, role: 'recruiter' }),
-    ).rejects.toThrow('A workspace needs at least one admin');
-    expect((await workspaces.getMembership(ALEX, id))?.role).toBe('admin');
-  });
-});
-
-const lockWaits = async () =>
-  Number(
-    (
-      await admin.execute<{ n: string }>(
-        sql`select count(*) as n from pg_stat_activity where usename = 'aivera_app' and wait_event_type = 'Lock'`,
-      )
-    )[0]?.n,
-  );
-
-describe('The last-admin rule holds under concurrency', () => {
-  let other: Db;
-  afterAll(() => other?.$client.end());
-
-  // SAFETY: mutation check: removed .for('update') from lockMembers -> this test failed (both demotions applied, no admin left)
-  it('while one admin demotes themselves uncommitted, the other admin stepping down waits and is then refused', async () => {
-    const { id } = await newWorkspace('Two admins');
-    const sam = user(61);
-    await addMember(id, sam, 'admin');
-    other = createDb(urlFor('aivera_app'), { max: 1 });
-
-    let change: Promise<void> | undefined;
-    await withWorkspace(other, id, async (tx) => {
-      // What a concurrent changeRole does: lock every member row, then demote Alex, not yet committed.
-      await tx.execute(
-        sql`select user_id from workspaces.member where workspace_id = ${id} order by user_id for update`,
-      );
-      await tx.execute(
-        sql`update workspaces.member set role = 'recruiter' where workspace_id = ${id} and user_id = ${ALEX}`,
-      );
-      change = workspaces.changeRole({ workspaceId: id, actorUserId: sam, targetUserId: sam, role: 'recruiter' });
-      change.catch(() => {}); // awaited below; avoids an unhandled rejection while this transaction is open
-      for (let i = 0; (await lockWaits()) === 0; i++) {
-        if (i > 200) throw new Error('changeRole never waited on the lock');
-        await sleep(25);
-      }
-    });
-
-    await expect(change).rejects.toThrow(new WorkspaceError('last_admin'));
-    expect((await workspaces.getMembership(sam, id))?.role).toBe('admin');
+    ).rejects.toThrow(new WorkspaceError('forbidden'));
+    expect((await workspaces.getMembership(ALEX, id))?.role).toBe('owner');
   });
 });
 
 describe('Scenario Outline: Only admins change roles', () => {
   let id: string;
-  const actors: Record<AssignableRole, string> = {
-    admin: ALEX,
+  const actors: Record<Role, string> = {
+    owner: ALEX,
+    admin: user(40),
     recruiter: user(41),
     hiring_owner: user(42),
     interviewer: user(43),
@@ -418,12 +376,14 @@ describe('Scenario Outline: Only admins change roles', () => {
 
   beforeAll(async () => {
     id = (await newWorkspace('Roles')).id;
-    for (const role of ['recruiter', 'hiring_owner', 'interviewer'] as const) await addMember(id, actors[role], role);
+    for (const role of ['admin', 'recruiter', 'hiring_owner', 'interviewer'] as const)
+      await addMember(id, actors[role], role);
   });
 
   // Each row gets its own target so the admin row's change cannot affect the others.
   // SAFETY: mutation check: removed the actor-is-admin check in assertCanChangeRole -> the three 403 rows failed (the change was applied)
-  it.each<[AssignableRole, 'changed' | '403', number]>([
+  it.each<[Role, 'changed' | '403', number]>([
+    ['owner', 'changed', 50],
     ['admin', 'changed', 51],
     ['recruiter', '403', 52],
     ['hiring_owner', '403', 53],
@@ -448,7 +408,7 @@ describe('Scenario Outline: Only admins change roles', () => {
         ? [
             expect.objectContaining({
               action: 'member.role_changed',
-              actor: { type: 'user', id: ALEX },
+              actor: { type: 'user', id: actors[role] },
               before: { role: 'interviewer' },
               after: { role: 'recruiter' },
             }),
@@ -516,7 +476,7 @@ describe('Scenario: Switching workspace re-checks membership', () => {
 
 // AIV-P1-055: the switcher's list, through the same named read of a person's own memberships.
 describe('Scenario: The switcher lists my workspaces', () => {
-  it('"Nadia Freelance" sees her own workspace as admin and "Gulf Talent Partners" as recruiter, oldest first', async () => {
+  it('"Nadia Freelance" sees her own workspace as owner and "Gulf Talent Partners" as recruiter, oldest first', async () => {
     const nadia = user(5551);
     const own = (await newWorkspace('Nadia Freelance P1-055', nadia)).id;
     const gulf = (await newWorkspace('Gulf Talent Partners P1-055')).id;
@@ -527,7 +487,7 @@ describe('Scenario: The switcher lists my workspaces', () => {
         name: 'Nadia Freelance P1-055',
         type: 'in_house',
         status: 'active',
-        role: 'admin',
+        role: 'owner',
         connectorEnabled: false,
         synthetic: true,
       },
@@ -1493,7 +1453,7 @@ describe('AIV-P1-003: invitations to the workspace and to its jobs', () => {
     const own = (await newWorkspace('Nadia Freelance', NADIA)).id;
     const { token } = await invite('nadia@example.com', 'recruiter');
     await workspaces.acceptInvitation({ userId: NADIA, email: 'nadia@example.com' }, token);
-    expect(await workspaces.getMembership(NADIA, own)).toMatchObject({ role: 'admin' });
+    expect(await workspaces.getMembership(NADIA, own)).toMatchObject({ role: 'owner' });
     expect(await workspaces.getMembership(NADIA, gulf)).toMatchObject({ role: 'recruiter' });
   });
 
@@ -1586,10 +1546,11 @@ describe('AIV-P1-003: invitations to the workspace and to its jobs', () => {
     await asOmar((ctx) => workspaces.revokeInvitation(ctx, invitation.id));
   });
 
-  // SAFETY: mutation check: removed assertCanChangeRole from removeMember -> this test failed (the last admin was removed)
-  it('Scenario: The last admin cannot be removed', async () => {
-    await expect(asOmar((ctx) => workspaces.removeMember(ctx, OMAR))).rejects.toThrow(new WorkspaceError('last_admin'));
-    expect(await workspaces.getMembership(OMAR, gulf)).toMatchObject({ role: 'admin' });
+  // AIV-P2-206: the owner replaces the last admin as the member nobody removes (company-owner.test.ts has an admin trying).
+  // SAFETY: mutation check: removed assertCanChangeRole from removeMember -> this test failed (the owner was removed)
+  it('Scenario: The owner cannot be removed', async () => {
+    await expect(asOmar((ctx) => workspaces.removeMember(ctx, OMAR))).rejects.toThrow(new WorkspaceError('forbidden'));
+    expect(await workspaces.getMembership(OMAR, gulf)).toMatchObject({ role: 'owner' });
   });
 
   it('removing a member ends their access and their grants, audited', async () => {

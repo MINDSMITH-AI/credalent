@@ -202,6 +202,8 @@ export const deletionRequest = candidates
       // every record merged into that one, through chains. Fixed then, so a participant retried after the person rows
       // went still erases them all.
       personIds: uuid('person_ids').array(),
+      // AIV-P5-018: shared by the requests one account deletion recorded, one per workspace. Random: it names nobody.
+      accountRequestId: uuid('account_request_id'),
       erasedAt: timestamp('erased_at', { withTimezone: true }),
       // AIV-P1-404: where the operator says the request stands, who said so last and why. Once `erased_at` is set the
       // request reads as done whatever this says.

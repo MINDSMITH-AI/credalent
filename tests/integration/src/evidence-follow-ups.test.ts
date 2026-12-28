@@ -587,7 +587,7 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
   // SAFETY: mutation check: the consumer ran a non-exempt handler while paused -> this test failed
   // SAFETY: mutation check: `release` no longer checked the workspace is active -> this test failed
   // SAFETY: mutation check: followUpDue's day-late rule removed -> this test failed (a reminder went)
-  // SAFETY: mutation check: held_message's policy made `USING (true)` (migration 0039) -> this test failed
+  // SAFETY: mutation check: held_message's policy made `USING (true)` (migration 0040) -> this test failed
   it('Scenario: Worker jobs stop for a suspended workspace, and each held piece runs once after reactivation', async () => {
     clock = SENT_ON;
     const id = await send(TAREK, { followUp: true });

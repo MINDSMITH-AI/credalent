@@ -9,7 +9,7 @@ import {
   type ReviewRating,
 } from '../domain/credentials.ts';
 import { EvidenceError, type Strength } from '../domain/evidence.ts';
-import type { PortalSubmissionStore } from './portalSubmissions.ts';
+import type { AnsweredRequest, PortalSubmissionStore } from './portalSubmissions.ts';
 import {
   factAsksSchema,
   questionsSchema,
@@ -27,6 +27,12 @@ import { requestAccess, type RequestPorts } from './requests.ts';
  * facts-not-ranking), so an answer is never a source, never mapped and never sent to a model.
  */
 export type RequestQuestionStore = {
+  /**
+   * Answered requests `requestedBy` sent, processed, with no read of theirs still to run and something she sent left to
+   * look at: an answer to an item or a question (none after a deletion), or, for a request with no item, the
+   * "Practical facts" it asked for, which intake holds (AIV-P2-229); newest first.
+   */
+  answered(workspaceId: string, requestedBy: string): Promise<AnsweredRequest[]>;
   /** The request's questions in the order the candidate sees them. */
   list(workspaceId: string, requestId: string): Promise<RequestQuestion[]>;
   /** Replaces every question of the request with `questions`, in their order. */
@@ -319,6 +325,22 @@ export function questionUseCases(p: QuestionPorts) {
         subject: { type: 'evidence_request', id: requestId },
         after: { status: 'draft', items: group.competencyIds.join(','), asksFor: parsed.data ?? 'any' },
       });
+    },
+
+    /**
+     * My desk's "answered your evidence request" items (AIV-P1-042): the member's own answered requests whose answers
+     * have been read. Admins and recruiters, as every request is. Here because it reads whether a question was answered
+     * (AIV-P2-229), which the ingest's own file never names.
+     */
+    async listAnsweredRequests(ctx: WorkspaceContext): Promise<AnsweredRequest[]> {
+      // A recruiter in a group reads those on the jobs they see (ADR-029 point 11), not a refusal: My desk asks this
+      // for everyone, as `listUndeliveredRequests` is asked.
+      const mine = await p.jobsInReach(ctx);
+      if (!mine) await p.authorize(ctx, 'candidate.create');
+      // A read, so also on a job they only look at.
+      for (const job of mine ?? []) await p.authorize(ctx, 'evidence_request.view', job);
+      const rows = await p.requestQuestionStoreFor(ctx.tx).answered(ctx.workspaceId, ctx.userId);
+      return mine ? rows.filter((r) => mine.some((j) => j.jobId === r.jobId)) : rows;
     },
   };
 }

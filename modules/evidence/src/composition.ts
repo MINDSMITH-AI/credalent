@@ -363,7 +363,7 @@ export function createEvidence(
     }),
     ...mappingUseCases({ ...ports, mappingStoreFor: mappingStore }),
     ...codeReadingUseCases({ ...ports, storeFor: codeReadingStore, readStoreFor: repositoryReadStore }),
-    ...portalSubmissionUseCases({ ...ports, jobsInReach, submissionStoreFor: portalSubmissionStore }),
+    ...portalSubmissionUseCases({ ...ports, submissionStoreFor: portalSubmissionStore }),
     ...questionUseCases({
       ...ports,
       jobsInReach,

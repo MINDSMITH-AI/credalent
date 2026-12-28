@@ -82,6 +82,66 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
     expect(row?.textContent).toContain('Waiting for a second person');
     expect(screen.queryByRole('button', { name: /Agree|Refuse/ })).toBeNull();
   });
+});
+
+// AIV-P2-227: the person who asked, and nobody else, takes their own request back.
+describe('Take back my own request', () => {
+  const NAME = 'Take back: Suspend the workspace Gulf Talent Partners';
+
+  it('Scenario: Only the person who asked sees it: another person has "Agree" and "Refuse" and no "Take back"', () => {
+    render(<List requests={[request()]} />);
+    expect(screen.getAllByRole('button', { name: /^(Agree|Refuse)/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /Take back/ })).toBeNull();
+  });
+
+  it('Scenario: Take it back: the preview names the change, nothing is sent until Confirm, by keyboard, no axe violation', async () => {
+    const onConfirm = vi.fn(async () => true);
+    const { baseElement } = render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} />);
+    screen.getByRole('button', { name: NAME }).focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: `${NAME}?` });
+    expect(dialog.textContent).toContain('Nothing changes, and nobody can agree to it after this. You can ask again.');
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Take back' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('Scenario: Cancel keeps it waiting: nothing is sent and the row is as it was', async () => {
+    const onConfirm = vi.fn(async () => true);
+    render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(screen.getByRole('table').textContent).toContain('Waiting for a second person');
+  });
+
+  const FAILURES: [string, () => Promise<boolean>, 'failed' | null][] = [
+    ['the server answers that it failed', async () => false, 'failed'],
+    ['the request never reaches the server', () => Promise.reject(new Error('network')), null],
+  ];
+  it.each(FAILURES)(
+    'Scenario: Taking back fails (%s): the card stays open and says that nothing changed',
+    async (_, onConfirm, error) => {
+      render(<List requests={[request({ mine: true })]} onConfirm={onConfirm} error={error} />);
+      await userEvent.click(screen.getByRole('button', { name: NAME }));
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take back' }));
+      expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+        'That did not go through. Nothing changed, and the request still waits. Try again.',
+      );
+    },
+  );
+
+  it('Scenario Outline: a request that is already closed reads that it can no longer be used', async () => {
+    render(<List requests={[request({ mine: true })]} onConfirm={async () => false} error="not_usable" />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take back' }));
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
+      'This request can no longer be used',
+    );
+  });
 
   it('a second person reads the preview first: nothing is sent until they confirm, by keyboard, with no axe violation', async () => {
     const onConfirm = vi.fn(async () => true);
@@ -179,5 +239,170 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
     expect(screen.getByText('1–10 of 12')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
+  });
+});
+
+const where = () => screen.getByRole('region', { name: 'The message' }).textContent;
+const first = () => within(screen.getByRole('region', { name: 'The message' })).getAllByRole('term')[0];
+const cells = () =>
+  within(screen.getByRole('table', { name: 'The chosen workspaces' }))
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent);
+const agree = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Agree' }) as HTMLButtonElement;
+
+// AIV-P2-226: the second person reads the whole message, and who it is for, before "Agree" can be pressed.
+describe('Scenario: The second person reads all of it first (a message to more than 500 people)', () => {
+  const asked = request({ what: 'message', subject: 'Planned maintenance on Friday', reason: null });
+  const NAME = 'Agree: Send the message “Planned maintenance on Friday” to more than 500 people';
+  const message = {
+    roles: ['admin' as const, 'recruiter' as const],
+    scope: 'all' as const,
+    workspaces: [] as { id: string; name: string }[],
+    problem: null as { title: string; fixed: boolean } | null,
+    replaces: null,
+    service: false,
+    kind: 'good_to_know' as const,
+    title: 'Planned maintenance on Friday',
+    body: 'Credalent is read-only on Friday from 22:00 to 23:00 Gulf time.',
+    button: 'Read more',
+    target: 'help' as const,
+    at: { day: '2026-12-28', time: '09:00' },
+    count: 620,
+  };
+
+  it('while it is loading, or when it failed, "Agree" cannot be pressed', async () => {
+    const { rerender } = render(<List requests={[asked]} preview="loading" />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(within(screen.getByRole('dialog')).getByRole('status').textContent).toBe('Reading what will change…');
+    expect(agree().disabled).toBe(true);
+    rerender(<List requests={[asked]} preview="failed" />);
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      'We could not load what this would change. Try again.',
+    );
+    expect(agree().disabled).toBe(true);
+    // Read, but it could no longer be sent: it can only be refused.
+    rerender(<List requests={[asked]} preview={{ changes: null, refused: true }} />);
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
+      'This message can no longer be sent as it was asked',
+    );
+    expect(agree().disabled).toBe(true);
+  });
+
+  it('loaded, it shows the audience, the count as observed, the kind, the time and every word; then "Agree" works, with no axe violation', async () => {
+    const onConfirm = vi.fn(async () => true);
+    const { baseElement } = render(
+      <List requests={[asked]} onConfirm={onConfirm} preview={{ changes: null, refused: false, message }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    const shown = within(screen.getByRole('dialog')).getByRole('region', { name: 'The message' });
+    const rows = within(shown)
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+    expect(rows).toEqual([
+      ['To', 'Workspace admins, Recruiters'],
+      ['Workspaces', 'All workspaces'],
+      ['People', '620 peopleObserved'],
+      ['How important', 'Good to know · Bell only'],
+      ['When', '28 December 2026, 09:00 Gulf time'],
+      ['Title', 'Planned maintenance on Friday'],
+      ['Text', 'Credalent is read-only on Friday from 22:00 to 23:00 Gulf time.'],
+      ['Button', 'Read more'],
+      ['Opens', 'Help and support'],
+    ]);
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(agree().disabled).toBe(false);
+    agree().focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('a message that goes at once says so; chosen workspaces are listed by name, 10 a page', async () => {
+    const names12 = Array.from({ length: 12 }, (_, i) => `Workspace ${String(i + 1).padStart(2, '0')}`);
+    const workspaces = names12.map((name, i) => ({ id: `w${i}`, name }));
+    const now = { ...message, at: null, scope: 'chosen' as const, workspaces, kind: 'act_now' as const };
+    const { baseElement } = render(
+      <List requests={[asked]} preview={{ changes: null, refused: false, message: now }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    const text = screen.getByRole('region', { name: 'The message' }).textContent;
+    expect(text).toContain('As soon as you agree');
+    expect(text).toContain('12 workspaces chosen from a list');
+    expect(text).toContain('Act now · Bell, banner, email');
+    const table = within(screen.getByRole('dialog')).getByRole('table', { name: 'The chosen workspaces' });
+    const names = () =>
+      within(table)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(names()).toEqual(names12.slice(0, 10));
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next page' }));
+    expect(names()).toEqual(['Workspace 11', 'Workspace 12']);
+  });
+
+  // SAFETY: mutation check: keyed the rows on the name (`getRowId={(row) => row.name}`) -> this test failed (React's duplicate-key error)
+  it('two chosen workspaces with the same name are both listed, on a page and across a page change', async () => {
+    const twin = 'Gulf Talent Partners';
+    const workspaces = [
+      ...Array.from({ length: 9 }, (_, i) => ({ id: `w${i}`, name: `Aqaba Workspace ${i + 1}` })),
+      { id: 'g1', name: twin },
+      { id: 'g2', name: twin },
+      { id: 'g3', name: twin },
+    ];
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <List
+        requests={[asked]}
+        preview={{ changes: null, refused: false, message: { ...message, scope: 'chosen', workspaces } }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(cells().at(-1)).toBe(twin);
+    expect(cells()).toHaveLength(10);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next page' }));
+    expect(cells()).toEqual([twin, twin]);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Previous page' }));
+    expect(cells().filter((name) => name === twin)).toHaveLength(1);
+    expect(errors.mock.calls.filter(([text]) => String(text).includes('same key'))).toEqual([]);
+    errors.mockRestore();
+  });
+
+  it('a message to the workspaces a problem hit names the problem, also when it is already fixed', async () => {
+    const hit = { ...message, scope: 'problem' as const, problem: { title: 'CV uploads fail', fixed: false } };
+    const { rerender } = render(<List requests={[asked]} preview={{ changes: null, refused: false, message: hit }} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(where()).toContain('Only workspaces hit by the problem “CV uploads fail”');
+    expect(screen.queryByRole('table', { name: 'The chosen workspaces' })).toBeNull();
+    expect(agree().disabled).toBe(false);
+    const fixed = { ...hit, problem: { title: 'CV uploads fail', fixed: true } };
+    rerender(<List requests={[asked]} preview={{ changes: null, refused: false, message: fixed }} />);
+    expect(where()).toContain('Only workspaces hit by the problem “CV uploads fail”, which is already fixed');
+    expect(agree().disabled).toBe(false);
+  });
+
+  it('a problem that no longer exists names no audience: the preview says so and "Agree" cannot be pressed', async () => {
+    const gone = { ...message, scope: 'problem' as const, problem: null };
+    render(<List requests={[asked]} preview={{ changes: null, refused: false, message: gone }} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(where()).toContain('Only workspaces hit by a problem that no longer exists');
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      'The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.',
+    );
+    expect(agree().disabled).toBe(true);
+  });
+
+  it('a change names the planned message it replaces and its time, before its new words', async () => {
+    const change = request({ what: 'messageChange', subject: 'Maintenance moves to Saturday', reason: null });
+    const replaces = { title: 'Planned maintenance on Friday', sendAt: new Date('2026-12-28T05:00:00Z'), held: false };
+    const { rerender } = render(
+      <List requests={[change]} preview={{ changes: null, refused: false, message: { ...message, replaces } }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Agree: Change the planned message/ }));
+    expect([first()?.textContent, first()?.nextElementSibling?.textContent]).toEqual([
+      'Replaces',
+      '“Planned maintenance on Friday”, planned for 28 December 2026, 09:00 Gulf time',
+    ]);
+    const held = { ...message, replaces: { ...replaces, held: true } };
+    rerender(<List requests={[change]} preview={{ changes: null, refused: false, message: held }} />);
+    expect(first()?.nextElementSibling?.textContent).toBe('“Planned maintenance on Friday”, held: its time has passed');
   });
 });

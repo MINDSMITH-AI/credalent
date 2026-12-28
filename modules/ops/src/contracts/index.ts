@@ -1,6 +1,6 @@
 // The only public surface of @credalent/ops (ADR-002, ADR-012 point 9). No ranking module may import it (AGENTS.md 1.8).
 import type { Tx } from '@credalent/db/client';
-import type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
+import type { AgreeInput, AskInput, RefuseInput, WithdrawInput } from '../application/approvals.ts';
 import type { ApprovalRequest } from '../domain/approvals.ts';
 import type {
   AddOperatorInput,
@@ -10,11 +10,14 @@ import type {
 } from '../application/operators.ts';
 import type { bellUseCases } from '../application/bell.ts';
 import type { businessUseCases } from '../application/business.ts';
+import type { modelChangeUseCases } from '../application/modelChanges.ts';
 import type { roleRequestUseCases } from '../application/roleRequests.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { teamUseCases } from '../application/team.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
+export { MODEL_REASON_MIN, MODEL_SENTENCE_MAX, MODEL_VERSION_FORM, ModelChangeError } from '../domain/modelChanges.ts';
+export type { ModelChange, ModelChangeRefusal, NewModelChange } from '../domain/modelChanges.ts';
 export {
   DECLINE_NOTE_MIN,
   ROLE_REQUEST_RETENTION_DAYS,
@@ -27,7 +30,7 @@ export type { OpsErrorCode } from '../domain/settings.ts';
 export type { SetApprovalRequiredInput } from '../application/settings.ts';
 export { ApprovalError } from '../domain/approvals.ts';
 export type { ApprovalErrorCode, ApprovalRequest } from '../domain/approvals.ts';
-export type { AgreeInput, AskInput, RefuseInput } from '../application/approvals.ts';
+export type { AgreeInput, AskInput, RefuseInput, WithdrawInput } from '../application/approvals.ts';
 export { OperatorError, operatorEmailsOf } from '../domain/operators.ts';
 export type { OperatorErrorCode } from '../domain/operators.ts';
 export {
@@ -102,6 +105,13 @@ export type BellSettingsContract = ReturnType<typeof bellUseCases>;
  */
 export type RoleRequestsContract = ReturnType<typeof roleRequestUseCases>;
 
+/**
+ * The scoring model change log (AIV-P5-073). Callers check the platformOperator policy first: `list` for 'quality.view',
+ * the rest for 'quality.run'. `add` and `correct` are audited last (`model_change.added`, `model_change.corrected` with
+ * the reason as note and the earlier and new sentence); `preview` writes nothing. They throw `ModelChangeError`.
+ */
+export type ModelChangesContract = ReturnType<typeof modelChangeUseCases>;
+
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {
   /** Whether a new sign-up's workspace waits for approval; on until an operator turns it off. */
@@ -172,7 +182,8 @@ export interface ApprovalsContract {
    * The agreement, on the transaction of the change it allows (`tx`), before that change's own writes: one guarded
    * update marks the request agreed and used only while it is undecided, unexpired and for exactly `action` and `input`,
    * then `approval.agreed` names the decider. Throws `ApprovalError`, so the caller's transaction rolls back and nothing
-   * changes: `same_person` (the asker), `role_refused` (the decider's role may not do the action now), `asker_gone`
+   * changes: `same_person` (the asker), `role_refused` (the decider's role may not do the action now, or lacks one of
+   * `alsoNeeds`, the further rights what the request applies needs; the asker must hold those too), `asker_gone`
    * (the asker is paused, removed, past their last day, or their role no longer may), `not_usable` (unknown, expired,
    * refused, already used, or for another action or input).
    */
@@ -182,4 +193,10 @@ export interface ApprovalsContract {
    * `asker_gone`: a request whose asker has left can still be refused.
    */
   refuse(input: RefuseInput): Promise<void>;
+  /**
+   * "Take back" (AIV-P2-227): the person who asked closes their own waiting request as `withdrawn`, audited
+   * `approval.withdrawn` last; it can never be agreed after, and the same change can be asked again at once. Throws
+   * `ApprovalError`: `not_asker` (anyone else), `not_usable` (unknown, decided, expired or already taken back).
+   */
+  withdraw(input: WithdrawInput): Promise<void>;
 }

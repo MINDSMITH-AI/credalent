@@ -90,7 +90,12 @@ describe("a role's lists on the add-people form and a person's page", () => {
     expect(sales.yes).not.toContain('support.answer');
     expect(sales.second_person).toEqual([]);
     expect(sales.no).toContain('support.answer');
-    expect(roleCan('owner').second_person).toEqual(['workspaces.suspend', 'master_data.publish', 'team.owner']);
+    expect(roleCan('owner').second_person).toEqual([
+      'workspaces.suspend',
+      'news.send_many',
+      'master_data.publish',
+      'team.owner',
+    ]);
     expect(roleCan('owner').no).toEqual([]);
     for (const role of OPERATOR_ROLES)
       for (const [cell, actions] of Object.entries(roleCan(role)))

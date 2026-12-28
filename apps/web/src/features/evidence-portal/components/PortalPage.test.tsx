@@ -2,6 +2,8 @@
 import type { PortalView } from '@credalent/evidence';
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
+import { tap } from '@credalent/ui/testing';
+import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ACCENTS, type BrandingView } from '@/features/branding/domain/branding.ts';
@@ -231,6 +233,44 @@ describe('Scenario: Deletion on request (AIV-P1-042): a link already answered', 
     expect(m.onConfirm).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Keep it' }));
     expect(m.onCancel).toHaveBeenCalled();
+  });
+
+  // AIV-P1-767: "Delete it" opens at once, just under the button pressed, and there is no way back.
+  // SAFETY: mutation check: `onePress` taken off "Delete it" -> both cases failed
+  it.each([
+    [
+      'double click',
+      (ask: HTMLElement, yes: () => HTMLElement) => {
+        fireEvent.click(ask, { detail: 1 });
+        fireEvent.click(yes(), { detail: 2 });
+      },
+    ],
+    [
+      'double tap',
+      async (ask: HTMLElement, yes: () => HTMLElement) => {
+        await tap(ask);
+        await tap(yes());
+      },
+    ],
+  ])('a %s on "Delete what I sent" deletes nothing', async (_, gesture) => {
+    const onConfirm = vi.fn();
+    function Asking() {
+      const [phase, setPhase] = useState<SentModel['phase']>('idle');
+      return (
+        <IntlProvider {...intl}>
+          <PortalSent
+            page={sent}
+            model={sentModel({ phase, onConfirm, onAsk: () => setPhase('confirming') })}
+            branding={null}
+          />
+        </IntlProvider>
+      );
+    }
+    render(<Asking />);
+    await gesture(screen.getByRole('button', { name: 'Delete what I sent' }), () =>
+      screen.getByRole('button', { name: 'Delete it' }),
+    );
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it('once deleted, says so and offers nothing more; so does a link whose answers were deleted before', () => {

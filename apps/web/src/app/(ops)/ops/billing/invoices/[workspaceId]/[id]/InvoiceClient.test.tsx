@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import type { ComponentProps } from 'react';
@@ -119,7 +119,10 @@ describe('a draft', () => {
       'AED 1,932.00 goes to Maya Haddad at finance@gulftalent.example.com with the PDF attached, due 10 January 2027.',
     );
     expect(call).not.toHaveBeenCalled();
-    await user.dblClick(inDialog().getByRole('button', { name: 'Send' }));
+    // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
+    const sendButton = inDialog().getByRole('button', { name: 'Send' });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
     expect(call).toHaveBeenCalledExactlyOnceWith('send', { ...ref, version: '2026-12-11T08:00:00.000Z', requestKey });
     resolve({ ok: true, value: undefined });
     expect(await screen.findByText(/^Sent with the PDF attached/)).toBeTruthy();

@@ -84,9 +84,18 @@ const addMember = (workspaceId: string, userId: string, role: AssignableRole) =>
       sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${workspaceId}, ${userId}, ${role}, 'active')`,
     ),
   );
-const created = async (name: string, creatorUserId = OMAR) =>
-  (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'several', synthetic: true, creatorUserId }))
-    .id;
+/** A workspace still without an owner (ADR-029 point 10: one made before the owner role): its creator is an admin. */
+const created = async (name: string, creatorUserId = OMAR) => {
+  const { id } = await workspaces.createWorkspace({
+    name,
+    company: name,
+    hiringFocus: 'several',
+    synthetic: true,
+    creatorUserId,
+  });
+  await admin.execute(sql`update workspaces.member set role = 'admin' where workspace_id = ${id} and role = 'owner'`);
+  return id;
+};
 const newJob = (workspaceId: string, userId: string, title: string, clientId?: string) =>
   as(userId, workspaceId, (ctx) =>
     jobs.createJob(ctx, {

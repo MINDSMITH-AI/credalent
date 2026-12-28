@@ -22,7 +22,7 @@ import {
   personErasure,
   personFileIds,
 } from '@credalent/evidence/composition';
-import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces';
+import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
@@ -490,6 +490,37 @@ describe('Feature: One evidence request form: the recruiter questions and the wo
       const owner = await as(w1, (ctx) => evidence.getQuestionAnswers(ctx, SARA, JOB), HASSAN);
       expect(owner?.rows[dialects]?.answer?.text).toBe(ANSWER);
       expect(owner?.rows.every((r) => r.answer?.fileId === null && r.answer.link === null)).toBe(true);
+    });
+
+    // SAFETY: mutation check: returned the answers unstripped to an interviewer (`!opens && ctx.role !== 'interviewer'`
+    // in getQuestionAnswers) -> this test failed (Rami Panel got the file id and the link)
+    it('Scenario: An interviewer granted the job reads the text answers, never a file or link (AIV-P2-229)', async () => {
+      // A link answer, as a link question stores one.
+      const LINK = 'https://work.credalent.example/sara/eval-report';
+      await admin.execute(sql`update evidence.request_question_answer set link = ${LINK}
+        where request_id = ${requestId} and question_id = ${questions[report]?.id ?? ''}`);
+      const mine = await as(w1, (ctx) => evidence.getQuestionAnswers(ctx, SARA, JOB));
+      expect(mine?.rows[report]?.answer).toMatchObject({ fileId: QUESTION_FILE, link: LINK });
+
+      const rami = await as(w1, (ctx) => evidence.getQuestionAnswers(ctx, SARA, JOB), RAMI);
+      expect(rami?.rows.map((r) => r.answer?.text ?? r.answer?.yes ?? r.answer?.declined)).toEqual([
+        ANSWER,
+        true,
+        true,
+        false,
+      ]);
+      expect(rami?.rows.every((r) => r.answer?.fileId === null && r.answer.link === null)).toBe(true);
+      // No file or link is anywhere in what the server returns to him.
+      expect(JSON.stringify(rami)).not.toContain(QUESTION_FILE);
+      expect(JSON.stringify(rami)).not.toContain(LINK);
+
+      // Noor Panel, an interviewer not granted the job, gets none of her answers.
+      const NOOR = '0190d4a2-0000-7000-8000-00000000a1e5';
+      await admin.execute(sql`insert into workspaces.member (workspace_id, user_id, role, status)
+        values (${w1}, ${NOOR}, 'interviewer', 'active')`);
+      await expect(as(w1, (ctx) => evidence.getQuestionAnswers(ctx, SARA, JOB), NOOR)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
     });
 
     it('Scenario: Delete what I sent covers the question answers, audited with counts only', async () => {

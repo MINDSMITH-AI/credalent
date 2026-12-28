@@ -20,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // role: one owner per company, the hand-over and its 7 days to undo, and who uses a place. Synthetic cast only.
 const rolesSql = readFileSync(createRequire(import.meta.url).resolve('@credalent/db/sql/roles.sql'), 'utf8');
 const user = (n: number) => `0190d4a2-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const [AYESHA, YARA, OMAR, RANA, HUDA] = [user(1), user(2), user(3), user(4), user(5)];
+const [AYESHA, YARA, OMAR, RANA, HUDA, LINA] = [user(1), user(2), user(3), user(4), user(5), user(6)];
 const DAY = 86_400_000;
 
 let container: StartedPostgreSqlContainer;
@@ -70,15 +70,15 @@ const created = async (name: string) =>
       creatorUserId: AYESHA,
     })
   ).id;
-/** Makes `userId` the workspace's owner, as the release that gives each workspace its owner will (ADR-029 point 10). */
-const makeOwner = (workspaceId: string, userId = AYESHA) =>
-  admin.execute(
-    sql`update workspaces.member set role = 'owner' where workspace_id = ${workspaceId} and user_id = ${userId}`,
-  );
+/** A workspace as one made before the owner role, or while release 2 deployed: its creator is an admin, nobody the owner. */
+const ownerless = async (name: string) => {
+  const id = await created(name);
+  await admin.execute(sql`update workspaces.member set role = 'admin' where workspace_id = ${id}`);
+  return id;
+};
 /** "Gulf Talent Partners": Ayesha the owner, Yara and Omar admins, Rana a recruiter. */
 const company = async (name: string) => {
   const id = await created(name);
-  await makeOwner(id);
   await addMember(id, YARA, 'admin');
   await addMember(id, OMAR, 'admin');
   await addMember(id, RANA, 'recruiter');
@@ -113,7 +113,7 @@ const undo = (workspaceId: string, userId = AYESHA) => as(userId, workspaceId, (
 const view = (workspaceId: string, userId: string) => as(userId, workspaceId, (ctx) => workspaces.getHandOver(ctx));
 
 describe('Scenario: The owner keeps admin rights and second factor', () => {
-  it('the owner can do what an admin does', async () => {
+  it('a new workspace has its creator as owner, who can do what an admin does', async () => {
     const id = await company('Owner rights');
     await as(AYESHA, id, async (ctx) => {
       expect(ctx.role).toBe('owner');
@@ -406,11 +406,11 @@ describe('Scenario: The admin asked is gone', () => {
   });
 });
 
-// Release 1 (ADR-029 point 10): no workspace has an owner until the release that gives each its own, so a workspace
-// without one must behave exactly as before the owner role.
+// ADR-029 point 10: a workspace can still be without an owner (one made by the release-1 image while release 2
+// deployed). It must behave exactly as before the owner role.
 describe('A workspace with no owner behaves as before', () => {
-  it('its creator is an admin, and nothing asks for an owner', async () => {
-    const id = await created('No owner');
+  it('its admin does what an admin does, and nothing asks for an owner', async () => {
+    const id = await ownerless('No owner');
     expect(await roles(id)).toEqual({ [AYESHA]: 'admin' });
     await as(AYESHA, id, async (ctx) => {
       for (const action of ['member.invite', 'workspace.settings', 'job.create'] as const)
@@ -432,7 +432,7 @@ describe('A workspace with no owner behaves as before', () => {
   // SAFETY: mutation check: removed the last-admin check from assertCanChangeRole -> this test failed (the last admin
   // became a recruiter, then was removed)
   it('its last admin cannot stop being one or be removed; with a second admin, that one may change them', async () => {
-    const id = await created('No owner, one admin');
+    const id = await ownerless('No owner, one admin');
     await addMember(id, RANA, 'recruiter');
     await expect(
       workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: AYESHA, role: 'recruiter' }),
@@ -447,6 +447,90 @@ describe('A workspace with no owner behaves as before', () => {
       new WorkspaceError('last_admin'),
     );
     expect(await roles(id)).toEqual({ [AYESHA]: 'recruiter', [RANA]: 'recruiter', [YARA]: 'admin' });
+  });
+});
+
+const inviteAdmin = (id: string, email: string) =>
+  as(AYESHA, id, (ctx) =>
+    workspaces.inviteMember(ctx, { email, role: 'admin', title: null, jobIds: [], clientIds: [] }),
+  );
+/** As a workspace the data step found with no active admin: nobody is the owner or an admin. */
+const noAdmins = (id: string) =>
+  admin.execute(sql`update workspaces.member set role = 'recruiter' where workspace_id = ${id}`);
+
+describe('A workspace with no owner and no active admin gives it to the first admin who joins', () => {
+  it('the first invited admin to accept becomes the owner; the next one an admin', async () => {
+    const id = await company('No owner yet');
+    const [first, second] = [await inviteAdmin(id, 'lina@example.com'), await inviteAdmin(id, 'huda@example.com')];
+    await noAdmins(id);
+    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, first.token);
+    await workspaces.acceptInvitation({ userId: HUDA, email: 'huda@example.com' }, second.token);
+    expect(await roles(id)).toMatchObject({ [LINA]: 'owner', [HUDA]: 'admin' });
+    const [accepted] = await admin.execute<{ after: unknown }>(
+      sql`select after from audit.entry where workspace_id = ${id} and action = 'invitation.accepted' order by seq limit 1`,
+    );
+    expect(accepted?.after).toMatchObject({ userId: LINA, role: 'owner' });
+  });
+
+  // SAFETY: mutation check: removed `store.lockWorkspace` from acceptInvitation -> this test failed (both found no
+  // owner, and the second accept was refused by member_one_owner instead of joining as an admin)
+  it('two invited admins accepting at the same time: one owner, one admin, both joined', async () => {
+    const id = await company('Two first admins');
+    const [first, second] = [await inviteAdmin(id, 'lina@example.com'), await inviteAdmin(id, 'huda@example.com')];
+    await noAdmins(id);
+    const results = await Promise.allSettled([
+      workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, first.token),
+      workspaces.acceptInvitation({ userId: HUDA, email: 'huda@example.com' }, second.token),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+    const joined = await roles(id);
+    expect([joined[LINA], joined[HUDA]].toSorted()).toEqual(['admin', 'owner']);
+  });
+
+  // SAFETY: mutation check: gave the role whenever there is no owner (dropped the "no admin" half) -> this test failed
+  // (the joiner became the owner over the admin who made the workspace)
+  it('a workspace that has an admin and no owner keeps them: a joining admin is an admin', async () => {
+    const id = await ownerless('No owner, an admin');
+    const { token } = await inviteAdmin(id, 'lina@example.com');
+    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
+    expect(await roles(id)).toEqual({ [AYESHA]: 'admin', [LINA]: 'admin' });
+  });
+
+  // Pause is real (AIV-P2-212): "no active admin" is the data step's rule and this one's (ADR-029 point 10), so a
+  // workspace whose only admin is paused is not left without anyone who can act; the paused admin comes back as an admin.
+  // SAFETY: mutation check: counted a paused admin too (`onTeam(m)` for `m.status === 'active'`) -> this test failed
+  // (the joiner stayed an admin and the workspace had no owner and nobody active above them)
+  it('a workspace whose only admin is paused has no active admin: a joining admin becomes the owner', async () => {
+    const id = await ownerless('No owner, a paused admin');
+    const { token } = await inviteAdmin(id, 'lina@example.com');
+    await admin.execute(sql`update workspaces.member set status = 'paused' where workspace_id = ${id}`);
+    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
+    expect(
+      [
+        ...(await admin.execute<{ user_id: string; role: string; status: string }>(
+          sql`select user_id, role, status from workspaces.member where workspace_id = ${id} order by role, status`,
+        )),
+      ].map((m) => [m.user_id, m.role, m.status]),
+    ).toEqual([
+      [AYESHA, 'admin', 'paused'],
+      [LINA, 'owner', 'active'],
+    ]);
+  });
+
+  it('an invited recruiter does not become the owner', async () => {
+    const id = await company('No owner, recruiter joins');
+    const { token } = await as(AYESHA, id, (ctx) =>
+      workspaces.inviteMember(ctx, {
+        email: 'lina@example.com',
+        role: 'recruiter',
+        title: null,
+        jobIds: [],
+        clientIds: [],
+      }),
+    );
+    await noAdmins(id);
+    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
+    expect((await roles(id))[LINA]).toBe('recruiter');
   });
 });
 
@@ -585,7 +669,6 @@ describe('Scenario: What counts, and only the workspace’s own people count', (
   // SAFETY: mutation check: removed `&& recruits(m.role)` from seatsUsed -> this test failed (9 places, not 5)
   it('the owner, 1 admin, 2 recruiters, 2 hiring owners, 2 interviewers, an invited recruiter and an invited interviewer use 5 places', async () => {
     const id = await created('Places');
-    await makeOwner(id);
     const team: AssignableRole[] = [
       'admin',
       'recruiter',

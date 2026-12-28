@@ -2,7 +2,7 @@
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { resultsText, type PackResultsData } from '@credalent/notifications';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailResults, SentResults } from '@/features/decision-pack/components/EmailResults.tsx';
@@ -113,7 +113,11 @@ describe('Scenario: Preview, confirm, send', () => {
   it('a double click sends once: the digest, the send id and the people, never the report', async () => {
     fake.sendResults.mockResolvedValue({ status: 'sent' });
     const dialog = await open();
-    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Send email' }));
+    // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
+    const sendButton = within(dialog).getByRole('button', { name: 'Send email' });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
+    await act(async () => {});
     expect(fake.sendResults).toHaveBeenCalledExactlyOnceWith({
       ...ids,
       digest: 'a'.repeat(64),
@@ -149,6 +153,18 @@ describe('Scenario Outline: Nothing is sent', () => {
     expect(fake.sendResults).toHaveBeenLastCalledWith(
       expect.objectContaining({ digest: 'b'.repeat(64), sendId: id(6) }),
     );
+  });
+
+  // AIV-P1-767: the pack changed and the new preview loads before the second click: it is read before anything goes.
+  // SAFETY: mutation check: the card took a double click's second press -> this test failed (the changed pack was sent)
+  it('a double click on "Send email" for a changed pack shows the new preview and sends nothing more', async () => {
+    const dialog = await open();
+    fake.sendResults.mockResolvedValueOnce({ status: 'error', error: 'changed' });
+    fake.previewResults.mockResolvedValue(ready({ report: report(81), digest: 'b'.repeat(64), sendId: id(6) }));
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Send email' }));
+    expect(dialog.textContent).toContain('81 of 100 backed by evidence');
+    expect(fake.sendResults).toHaveBeenCalledTimes(1);
   });
 
   it('an address listed twice is named on its row, and a failed send keeps the dialog with what was typed', async () => {

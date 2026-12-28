@@ -42,6 +42,12 @@ describe('a hand-written message', () => {
     expect(() => assertSendable(0)).toThrow('no_audience');
     expect(() => assertSendable(500)).not.toThrow();
     expect(() => assertSendable(501)).toThrow('needs_second_person');
+    // AIV-P2-226: more than 500 only with a second person's agreement; nobody is still nobody.
+    expect(() => assertSendable(501, true)).not.toThrow();
+    expect(() => assertSendable(100_000, true)).not.toThrow();
+    expect(() => assertSendable(500, true)).not.toThrow();
+    expect(() => assertSendable(0, true)).toThrow('no_audience');
+    expect(() => assertSendable(501, false)).toThrow('needs_second_person');
   });
 });
 

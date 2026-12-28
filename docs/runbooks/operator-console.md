@@ -115,12 +115,13 @@ On the master data pages, a role that may only read (Admin, View only) is offere
 
 Some actions are never done by one person (ADR-029 points 6 and 8): suspending a workspace, publishing master data, which today is every master data save, and making or removing an Owner of the operator team (an Owner invitation, a role change to or from Owner, removing an Owner). For a role the table marks "2", the action's own button only **asks**: nothing changes, and the request waits for 24 hours.
 
-- The console home lists "Waiting for a second person": what will happen, who asked and until when it is open. Each operator sees only the requests their role may do. The person who asked sees "Waiting for a second person" on their own request and cannot decide it.
+- The console home lists "Waiting for a second person": what will happen, who asked and until when it is open. Each operator sees only the requests their role may do. The person who asked sees "Waiting for a second person" on their own request and cannot agree to it or refuse it. They alone can **Take back** a request asked by mistake: it opens a preview naming the change, and on Confirm the request leaves the list for everyone, nothing changes, nobody can agree to it any more, and the same change can be asked again at once.
 - A master data save is checked before it is asked: it is run and rolled back, so a duplicate, a taken key, a stale version or a fairness rule is refused on the form as before, and only a save that would go through waits. Its button still reads "Save", and the bottom bar says "A second person approves before this goes live." (the suspend dialog's button reads "Ask a second person to agree"). Asking again for a change that is already waiting adds nothing.
 - "Agree" and "Refuse" each open a preview: what will happen, who asked, when, the reason and, for master data, every entry added, changed or archived with its old and new values, read from the stored request when the preview opens. Agree stays off until that is shown. Agreeing applies exactly what was asked, at once, in the name of the person who asked. Refusing changes nothing; the person can ask again.
-- A request cannot be used when it is older than 24 hours, already used or refused, when the person who asked has since been paused, removed or moved to a role that may not do it, or when what it changes has moved on (the workspace is already suspended; master data was published by someone else in between, so its version is stale). The preview then says nothing changed: refuse it and ask again. Refusing works also when the person who asked has left.
+- A request cannot be used when it is older than 24 hours, already used, refused or taken back, when the person who asked has since been paused, removed or moved to a role that may not do it, or when what it changes has moved on (the workspace is already suspended; master data was published by someone else in between, so its version is stale). The preview then says nothing changed: refuse it and ask again. Refusing works also when the person who asked has left.
 - While a master data change waits, every master data page says how many are waiting. The change is not live until someone agrees.
-- The platform audit log holds `approval.asked`, `approval.agreed` or `approval.refused` with the request's id, and the change's own entry names the person who asked, with their reason. No email carries a request.
+- The platform audit log holds `approval.asked`, `approval.agreed`, `approval.refused` or `approval.withdrawn` (taken back) with the request's id, and the change's own entry names the person who asked, with their reason. No email carries a request.
+- **A message to more than 500 people** (`/ops/notifications/new`) is counted on the server. Up to 500 people it is sent or planned at once. Above that the button reads "Ask a second person to send": nothing is stored, planned or sent, every page under Notifications says that a message waits, and the request is listed on the console home by the message's title. The second person's preview shows who it is for (every chosen workspace by name, 10 a page, or the known problem's title, with a note when that problem is already fixed; if the problem no longer exists nobody can say who the message would reach, so it can only be refused), how many people that is now (observed), how important it is, when it goes, its full title, text, button and target and, for a change, the title and time of the planned message it replaces; Agree stays off until that is shown. Agreeing sends or plans it at once in the name of the person who asked. The second person needs the rights the message itself needs: an "act now" message is agreed, or refused, by an Owner or Admin, never by Marketing, and so is one to workspaces chosen from a list. The person who asked keeps their own request in the list, with "Take back", even after moving to another role. The agreement covers the audience as chosen: if more people have joined by the time it goes, it still goes to all of them. Changing an agreed, planned message so that it still reaches more than 500 people asks again, and until someone agrees the planned message keeps the words that were agreed. A message sent without a second person that has grown past 500 by its time is held as before; "Edit" then asks a second person. A request whose time has passed, whose audience is empty or whose planned message has gone cannot be agreed: refuse it and ask again.
 - With only two people able to agree (for example two Owners and nobody else with the role), a request waits until the other one is back. Nothing in the console goes around it.
 
 ## Suspending and reactivating a workspace
@@ -200,16 +201,34 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 ## Deletion requests
 
-**Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. Check the queue every working day.
+**Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. From 25 days it reads "Due soon". Each row shows its age and how many of its workspaces are done; a "Delete my account and data" request that reaches several records is one row. A request whose erasure is approved reads "In progress" and has no status to change. Finished requests are listed under **Completed**. Check the queue every working day.
 
-1. Open the request and set **In progress** with a reason. A reason is written to the platform audit log and the workspace's: say what is being done, with no name, email or phone.
-2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. **Done** is refused while the erasure runs. There is nothing to do unless it stays open (check the dead-lettered `PersonErasureRequested.v1` messages).
-3. Any other request waits for a person. **The product has no "Delete this person" screen yet**, so a workspace admin cannot run it: send the owner the workspace's name and the **Person** id from the row (never a name, in any ticket or chat). The owner deletes the person's rows and Blob files as below, and tells the workspace admin.
+1. For a request that has a **Change status** button, set **In progress** with a reason. A reason is written to the platform audit log and the workspace's: say what is being done, with no name, email or phone.
+2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. There is nothing to do unless it stays "In progress": then check the dead-lettered `PersonErasureRequested.v1` messages, finding the request's ids as below.
+3. Any other request waits for a person. **The product has no "Delete this person" screen yet**, so a workspace admin cannot run it: send the owner the workspace's name and the **Request** id from the row's details (never a name, in any ticket or chat). The owner deletes the person's rows and Blob files as below, and tells the workspace admin.
 4. Set **Done** with the reason, for example "Owner deleted the person's records by hand".
+
+### Finding a request's records (owner)
+
+The **Request** id in a row's details is the request's own `id`, or, for a row that covers several records, the `account_request_id` they share. Each record is one row of `candidates.deletion_request`, in its workspace; its own `id` is the `requestId` of its `PersonErasureRequested.v1` message. The table forces row-level security, so a query sees nothing until `app.workspace_id` is set, for the table's owner too. Run this as the app or migrator role with the id in place of `<id>`; it prints opaque ids only:
+
+```sql
+do $$
+declare w uuid; r record;
+begin
+  for w in select workspace_id from workspaces.directory loop
+    perform set_config('app.workspace_id', w::text, true);
+    for r in select id, candidate_id from candidates.deletion_request
+             where id = '<id>' or account_request_id = '<id>' loop
+      raise notice 'workspace % request % person %', w, r.id, r.candidate_id;
+    end loop;
+  end loop;
+end $$;
+```
 
 ### Deleting a real person's data by hand on dev (owner)
 
-Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. Find the person by the opaque candidate id on that row, never by name in a ticket or chat. Carrying the erasure out is the operator queue (AIV-P5-018, not built yet): until it ships, the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the AIV-P5-018 ticket by opaque id only (the request row has no field for it, and the hand erasure is not audited until AIV-P5-018 ships; shortcut: upgrade then). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
+Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. The console shows the request id only: read the person's opaque id with the query above, never by name in a ticket or chat. The operator queue erases nothing: the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the ticket by opaque id only (shortcut: the hand erasure is not audited; upgrade with a "Delete this person" screen). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
 
 ## Job requests from the website (`/ops/requests`)
 
@@ -230,3 +249,7 @@ Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [A
 5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.
 
 Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself. When a draft fails, the worker logs `credalent.billing.drafts_failed` with a count and tries again on its next pass; look first for a plan with no price or a missing VAT rate.
+
+## Model change log (`/ops/quality`)
+
+When a release changes how scoring behaves, an operator who may run quality work writes one entry under "Add a change": the version (`YYYY.MM`), the release day, one plain sentence for everyone and, if useful, the prompt versions it covers. "Correct" replaces a sentence with a reason; the audit log keeps the earlier one. Entries are never deleted and change no score.
