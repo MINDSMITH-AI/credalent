@@ -307,7 +307,7 @@ export const TeamInvitationRequestedV1 = {
 
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
-  /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
+  /** Creates the workspace, makes the creator its owner (ADR-029 point 10) and their active workspace, in one transaction. */
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;
   /** The user's active membership of the workspace; null when they are not a member, or are invited or removed. */
   getMembership(userId: string, workspaceId: string): Promise<Member | null>;
@@ -601,6 +601,7 @@ export interface WorkspacesContract {
   findInvitation(token: string): Promise<InvitationView | null>;
   /**
    * The signed-in user, whose verified email must be the invited one (`invitation_email`), joins with the invited role
+   * (the first admin of a workspace with no owner and no active admin joins as its owner)
    * and job grants (each audited; an archived client's is skipped) and lands in the workspace, in one transaction.
    * Throws `invitation_invalid`, `already_member`, or `WorkspacePausedError` while the workspace is not active.
    */

@@ -92,6 +92,7 @@ describe("a role's lists on the add-people form and a person's page", () => {
     expect(sales.no).toContain('support.answer');
     expect(roleCan('owner').second_person).toEqual([
       'workspaces.suspend',
+      'news.send_many',
       'master_data.publish',
       'team.owner',
       'company.owner',

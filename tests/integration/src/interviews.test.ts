@@ -10,6 +10,7 @@ import type { IntakeContract } from '@credalent/intake';
 import { createIntake, findApplication } from '@credalent/intake/composition';
 import {
   InterviewError,
+  JobOutOfReachError,
   scorecardDueDays,
   toInterviewNoteEvidence,
   type InterviewsContract,
@@ -628,7 +629,7 @@ describe('Who interviews and who sees interviews', () => {
   });
 
   // The jobs module's job-scope row-level security hides an ungranted job, so its interviews drop out (not a 403).
-  // SAFETY: mutation check: made the interviews jobResource port return every job ({ jobId, clientId: null }) -> this test failed (Staff Backend interview listed)
+  // SAFETY: mutation check: dropped policy interview_job_scope and made the interviews jobResource port return every job ({ jobId, clientId: null }) -> this test failed (a Forbidden from getInterview, which found the other job's interview); with the policy in place, the port alone still passed
   it('a hiring owner granted Senior AI Engineer lists only its interviews, reads none of another job, starts none they do not hold', async () => {
     await withWorkspace(app, w1, (tx) =>
       tx.execute(
@@ -656,6 +657,75 @@ describe('Who interviews and who sees interviews', () => {
     await expect(as(FAISAL, w1, (ctx) => interviews.startInterview(ctx, ayeshas?.id ?? ''))).rejects.toThrow(
       'Forbidden',
     );
+  });
+
+  // AIV-P1-710 scenario G: the scorecard's way back names a job only from what these reads answer. The web action
+  // answers 'gone' for the JobOutOfReachError below (features/scorecard/services/saveDraft.ts).
+  // SAFETY: mutation check: dropped policy interview_job_scope and made the interviews jobResource port return every job ({ jobId, clientId: null }) -> this test failed (getScorecard found the interview and threw Forbidden instead of answering null); with the policy in place, the port alone still passed
+  it('a revoked interviewer and an ungranted hiring owner get no scorecard, no interview and no job title', async () => {
+    const [REVOKED, UNGRANTED] = ['0190d4a2-0000-7000-8000-0000000710a1', '0190d4a2-0000-7000-8000-0000000710a2'];
+    const jobId = await newJob(w1, 'Data Platform Engineer');
+    const v = await approvedVersion(w1, jobId, [competency('Data modelling', 100)]);
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(
+        sql`insert into workspaces.member (workspace_id, user_id, role, status) values
+          (${w1}, ${REVOKED}, 'interviewer', 'active'), (${w1}, ${UNGRANTED}, 'hiring_owner', 'active')`,
+      ),
+    );
+    await as(AYESHA, w1, (ctx) => workspaces.grantJobAccess(ctx, { userId: REVOKED, jobId }));
+    const applicationId = await apply(w1, jobId, 'Omar Rahman');
+    const { interviewId } = await as(AYESHA, w1, (ctx) =>
+      interviews.createInterview(ctx, {
+        applicationId,
+        round: ROUND1,
+        interviewerUserId: REVOKED,
+        scheduledAt: TODAY_1400,
+        competencyIds: [...v.values()],
+      }),
+    );
+    const seen = (userId: string) =>
+      as(userId, w1, async (ctx) => ({
+        scorecard: (await interviews.getScorecard(ctx, interviewId)) !== null,
+        interview: (await interviews.getInterview(ctx, interviewId)) !== null,
+        listed: (await interviews.listInterviews(ctx, 'ongoing')).some((i) => i.id === interviewId),
+        titles: (await jobs.listJobs(ctx)).map((j) => j.title),
+      }));
+    const nothing = { scorecard: false, interview: false, listed: false, titles: [] };
+    expect(await seen(REVOKED)).toEqual({
+      scorecard: true,
+      interview: true,
+      listed: true,
+      titles: ['Data Platform Engineer'],
+    });
+    expect(await seen(UNGRANTED)).toEqual(nothing);
+
+    const [grant] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ id: string }>(
+        sql`select id from workspaces.job_grant where user_id = ${REVOKED} and job_id = ${jobId}`,
+      ),
+    );
+    await as(AYESHA, w1, (ctx) => workspaces.revokeJobAccess(ctx, grant?.id ?? ''));
+    expect(await seen(REVOKED)).toEqual(nothing);
+    await expect(
+      as(REVOKED, w1, (ctx) =>
+        interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
+      ),
+    ).rejects.toThrow(JobOutOfReachError);
+    // Whose scorecard it is not learns only that they are refused.
+    // SAFETY: mutation check: removed `shownTo === ctx.userId` from scorecardHolder -> this test failed (the hiring owner got JobOutOfReachError)
+    const refused = await as(UNGRANTED, w1, (ctx) =>
+      interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
+    ).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(ForbiddenError);
+    expect(refused).not.toBeInstanceOf(JobOutOfReachError);
+    // Claiming a scorecard as one's own says nothing either: a hidden interview and an id that names nothing are alike.
+    for (const id of [interviewId, '0190d4a2-0000-7000-8000-0000000710ff'])
+      await expect(
+        as(UNGRANTED, w1, (ctx) =>
+          interviews.saveScorecardDraft(ctx, id, { competencies: [], recommendation: null }, UNGRANTED),
+        ),
+        id,
+      ).rejects.toThrow(JobOutOfReachError);
   });
 });
 
@@ -741,7 +811,7 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
 
   // Huda is an interviewer with no grant on Senior AI Engineer. The contract never makes her an interviewer of it
   // (interviewer_not_on_job), so the row is written past it: the grant is checked again when the draft is saved.
-  // SAFETY: mutation check: removed the job-grant check from scorecardHolder (the jobResource read, `if (!job) throw new ForbiddenError()` and the authorize call) -> this test failed (the promise resolved: Huda's draft was stored)
+  // SAFETY: mutation check: dropped policy interview_job_scope and removed the job-grant check from scorecardHolder (the jobResource read, `if (!job) throw new ForbiddenError()` and the authorize call) -> this test failed (the promise resolved: Huda's draft was stored); with the policy in place, it still passed. The application check alone is proven in modules/interviews/src/application/interviews.test.ts ('the interviewer with no grant on the job ...')
   it('Scenario Outline: an interviewer with no grant on Senior AI Engineer is refused, and nothing is stored', async () => {
     const { interviewId } = await as(AYESHA, w1, (ctx) =>
       interviews.createInterview(ctx, {
@@ -1495,7 +1565,7 @@ describe('AIV-P1-486: a guest on a round before accepting', () => {
     expect(await waiting()).toBe(before - 1);
   });
 
-  // SAFETY: mutation check: jobResource returned the job without the member's grant in the visibility check -> this test failed (the guest read another job's interview)
+  // SAFETY: mutation check: dropped policy interview_job_scope and made jobResource return every job -> this test failed (a Forbidden: the other job's interview was found); with the policy in place, the port alone still passed
   it("a guest opens an interview on another job of the workspace: nothing (the page's 404), though they joined this one", async () => {
     const other = await newJob(w1, 'Product Manager, Payments');
     const versions = await approvedVersion(w1, other, [competency('Roadmap ownership', 100)]);

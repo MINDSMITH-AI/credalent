@@ -58,6 +58,8 @@ export type RoundPlanView = Omit<RoundPlanData, 'rounds'> & {
   outcome: SaveOutcome | SaveFailure | null;
   /** The rounds differ from the stored ones: "Unsaved changes". */
   dirty: boolean;
+  /** "Leave without saving?" while there are unsaved edits. */
+  guard: { asking: boolean; onKeepEditing: () => void; onDiscard: () => void };
   onAdd: () => void;
   onRemove: (index: number) => void;
   onMove: (index: number, to: number) => void;

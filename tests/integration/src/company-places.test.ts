@@ -331,7 +331,7 @@ describe('Scenario: An Admin needs a second person', () => {
   /** As the console's agree action does it: the change as the asker, the agreement in its transaction. */
   const agree = (requestId: string, decider: string, asker = LINA) =>
     give(12, { operatorId: asker }, (tx) =>
-      approvals.agree(tx, { actorId: decider, requestId, action: 'places.give', input: input() }),
+      approvals.agree(tx, { actorId: decider, requestId, action: 'places.give', input: input(), alsoNeeds: [] }),
     );
 
   // SAFETY: mutation check: removed `await alongside?.(store.tx)` from record (application/subscriptions.ts), so the
@@ -358,10 +358,22 @@ describe('Scenario: An Admin needs a second person', () => {
     // The agreement is used: it gives no further places under another key.
     await expect(
       give(14, { operatorId: LINA, requestKey: key(4), basedOn: 1 }, (tx) =>
-        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'places.give', input: input() }),
+        approvals.agree(tx, { actorId: PIA, requestId: id, action: 'places.give', input: input(), alsoNeeds: [] }),
       ),
     ).rejects.toSatisfy((e) => e instanceof ApprovalError && e.code === 'not_usable');
     expect(await places()).toBe(12);
+  });
+
+  // AIV-P2-227: the asker takes their own request back like any other; it then gives nothing and no longer waits.
+  it('Lina takes her request back: it can no longer be agreed to, and she can ask again', async () => {
+    const { id } = await approvals.ask({ actorId: LINA, action: 'places.give', input: input() });
+    await approvals.withdraw({ actorId: LINA, requestId: id });
+    expect(await approvals.waiting()).toEqual([]);
+    await expect(agree(id, PIA)).rejects.toSatisfy((e) => e instanceof ApprovalError && e.code === 'not_usable');
+    expect(await places()).toBe(10);
+    const again = await approvals.ask({ actorId: LINA, action: 'places.give', input: input() });
+    expect(again).toMatchObject({ alreadyWaiting: false });
+    expect(again.id).not.toBe(id);
   });
 
   it('an agreement to 12 places does not give 20: the request binds its exact input', async () => {
@@ -373,6 +385,7 @@ describe('Scenario: An Admin needs a second person', () => {
           requestId: id,
           action: 'places.give',
           input: { ...input(), members: 20 },
+          alsoNeeds: [],
         }),
       ),
     ).rejects.toSatisfy((e) => e instanceof ApprovalError && e.code === 'not_usable');
@@ -387,7 +400,7 @@ describe('Scenario: Change the owner needs a second person', () => {
   /** As the console's agree action does it: the asker and the signed-in second person, the agreement in the transaction. */
   const agree = (requestId: string, decider: string) =>
     workspaces.replaceOwner({ ...input(), askedBy: PIA, agreedBy: decider, ownerCanBeTold: true }, async (tx) =>
-      approvals.agree(tx, { actorId: decider, requestId, action: 'company.owner', input: input() }),
+      approvals.agree(tx, { actorId: decider, requestId, action: 'company.owner', input: input(), alsoNeeds: [] }),
     );
 
   beforeEach(async () => {

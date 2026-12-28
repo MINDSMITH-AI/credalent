@@ -3,16 +3,18 @@ import { intlConfig } from '@credalent/i18n';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeOrigin } from '@/features/interviews/domain/origin.ts';
 import { canOpen, inMenu, navigation } from '@/features/shell/domain/navigation.ts';
 import type { Member, SwitcherOption } from '@/features/shell/domain/shell.ts';
 import { RecruiterShell } from './RecruiterShell.tsx';
 
 let pathname = '/app';
+let fromQuery = '';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   usePathname: () => pathname,
   useRouter: () => ({ push }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(fromQuery),
 }));
 // AIV-P1-049, AIV-P1-162: the search actions, faked; their reads and logging are tested in features/search/services.
 const search = vi.fn();
@@ -47,6 +49,7 @@ vi.mock('@/features/shell/services/switchWorkspace.ts', () => ({
 
 beforeEach(() => {
   pathname = '/app';
+  fromQuery = '';
   searchEvidence.mockResolvedValue({ evidence: [], unavailable: false });
   // jsdom has no matchMedia; the assistant drawer reads it to sit beside the page (wide) or over it.
   vi.stubGlobal('matchMedia', (media: string) => ({
@@ -109,6 +112,21 @@ const sectionNames = () =>
   within(sidebar())
     .getAllByRole('link')
     .map((link) => link.textContent);
+
+describe('Scenario: The sidebar keeps the section a scorecard was opened from (AIV-P1-710)', () => {
+  const ID = '0190d4a2-0000-7000-9000-000000000060';
+  it.each([
+    ['Jobs', encodeOrigin({ kind: 'job', jobId: ID }), ''],
+    ['Jobs', encodeOrigin({ kind: 'job', jobId: ID }), '/live'],
+    ['Candidates', encodeOrigin({ kind: 'candidate', personId: ID }), ''],
+    ['Interviews 5', 'https://evil.example', ''],
+  ])('lights %s', (section, from, live) => {
+    pathname = `/app/interviews/${ID}${live}`;
+    fromQuery = `from=${from}`;
+    renderShell();
+    expect([...sidebar().querySelectorAll('[aria-current="page"]')].map((a) => a.textContent)).toEqual([section]);
+  });
+});
 
 describe('Recruiter app shell', () => {
   // SAFETY: mutation check: aria-current compared against undefined -> this test failed
