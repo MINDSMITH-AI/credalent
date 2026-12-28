@@ -121,7 +121,8 @@ test('AIV-P2-163 Scenario: Practical details on the apply page: optional, saying
   await send(page).click();
   await expect(page.getByText('Application sent for Senior AI Engineer.')).toBeVisible();
   // Stored with the application as hers; what she left empty is not given. Nothing of it is in the address.
-  expect(page.url()).not.toMatch(/60|sponsorship/);
+  // The path holds a random id that can contain these digits or letters.
+  expect(new URL(page.url()).search + new URL(page.url()).hash).not.toMatch(/60|sponsorship/);
   const stored = await asAp(async (ctx) => {
     const [row] = await ctx.tx.execute<{
       notice_days: number;
