@@ -15,7 +15,7 @@ import {
 import { setTimeout as sleep } from 'node:timers/promises';
 import { docx as wordFile, pdf } from '@credalent/documents/fixtures';
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
-import { createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
+import { MODEL_RETRY_MS, createConsumer, MAX_DELIVERIES, type Delivery, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
 import { CvParseRequestedV1, type EvidenceContract } from '@credalent/evidence';
 import { createFileReadHandlers, createEvidence, EVIDENCE_QUEUE, personErasure } from '@credalent/evidence/composition';
@@ -720,7 +720,7 @@ describe('Feature: Accept a photo of a CV (AIV-P1-757)', () => {
 
 describe('Scenario: A model outage while a CV is parsed (AIV-P1-424)', () => {
   // SAFETY: mutation check: removed the waitingForModel call from the CV parse handler -> this test failed
-  it('counts the wait from the latest try, so the CV is not shown as failed while retries go on', async () => {
+  it('counts the wait from the next try, so the CV is not shown as failed while retries go on', async () => {
     const { sourceId, settled } = await parse('Omar Haddad', [['Omar Haddad', OUTAGE_LINE]], answer({}));
     expect(settled).toContain('abandon');
     await admin.execute(
@@ -731,7 +731,30 @@ describe('Scenario: A model outage while a CV is parsed (AIV-P1-424)', () => {
       sql`select status, requested_at from evidence.cv_parse where source_id = ${sourceId}`,
     );
     expect(row?.status).toBe('pending');
-    expect(new Date(row?.requested_at as string)).toEqual(NOW);
+    expect(new Date(row?.requested_at as string)).toEqual(new Date(NOW.getTime() + MODEL_RETRY_MS));
+  });
+
+  // SAFETY: mutation check: waitingForModel stamped now() again -> this test failed (stuck)
+  it('does not read as stuck before the next try, however short the limit, and queues no second parse', async () => {
+    const { candidateId, sourceId } = await parse('Omar Haddad', [['Omar Haddad', OUTAGE_LINE]], answer({}));
+    // The last minute before the retry, with the web's limit of 10 minutes (AIV-P1-705).
+    const later = createEvidence(
+      workspaces,
+      createAudit(app),
+      () => new Date(NOW.getTime() + MODEL_RETRY_MS - 60_000),
+      async (_ctx, _candidateId, jobId) => ({ jobId }),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { stuckMs: 10 * 60_000 },
+    );
+    const [status] = await as(w1, (ctx) => later.listCvStatuses(ctx, JOB, [candidateId]));
+    expect(status?.cv).toMatchObject({ status: 'pending' });
+    expect(status?.cv?.stuck).toBeUndefined();
+    await expect(as(w1, (ctx) => later.retryCvParse(ctx, sourceId, JOB))).rejects.toMatchObject({
+      code: 'not_retryable',
+    });
   });
 });
 
@@ -2052,6 +2075,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
   });
 
   // SAFETY: mutation check: queueLinks stored READ_VERSION when the link reader failed -> this test failed (no re-read)
+  // SAFETY: mutation check: parseCv stored listed.notRead without the link table -> this test failed (0, not 3)
   it('Scenario: links that could not be read are never taken for read: the CV can be read again, and then they are', async () => {
     const lines = [['Hessa Al Mazrouei', 'Built a bot.', 'Portfolio']];
     // The file's link table is damaged, so the first parse and the first re-read both fail to read it.
@@ -2059,12 +2083,18 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       pdf: new TextEncoder().encode('1 0 obj << /Annots [ broken'),
     });
     expect(hessa.view?.status).toBe('parsed');
+    // An earlier read's count of links past the cap stays while the link table cannot be read.
+    await admin.execute(sql`update evidence.cv_parse set links_not_read = 3 where source_id = ${hessa.sourceId}`);
     for (let again = 0; again < 2; again++) {
       expect(await reread(hessa.candidateId)).toEqual({ askedAt: NOW });
       await relayAndConsume(answer({}));
       // Not "0 new links": nobody knows.
       expect(await linksQueued(hessa.candidateId)).toBeNull();
     }
+    const [kept] = await admin.execute(
+      sql`select links_not_read from evidence.cv_parse where source_id = ${hessa.sourceId}`,
+    );
+    expect(kept?.links_not_read).toBe(3);
     // The reader works again.
     const at = [...stored.keys()].find((path) => path.endsWith(hessa.fileId) && !path.includes('quarantine')) ?? '';
     const marker = [...layouts.keys()].at(-1) ?? '';

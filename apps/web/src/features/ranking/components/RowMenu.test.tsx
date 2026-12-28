@@ -41,4 +41,26 @@ describe('RowMenu: Re-read CV and links (AIV-P1-703)', () => {
     expect(view.onConfirm).not.toHaveBeenCalled();
     expect(screen.getByText('CV read again. 2 links queued.')).toBeTruthy();
   });
+
+  // SAFETY: mutation check: the item ignored reread.running -> this test failed (opened the preview)
+  it('Scenario: a CV being read cannot be asked for again', async () => {
+    const view: RereadView = {
+      pending: false,
+      planFor: () => undefined,
+      outcomeFor: () => null,
+      onOpen: vi.fn(),
+      onClose: vi.fn(),
+      onConfirm: vi.fn(async () => undefined),
+    };
+    render(
+      <IntlProvider {...intl}>
+        <RowMenu row={{ ...row, reread: { ...reread, running: true } }} jobId="j1" rereadView={view} />
+      </IntlProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /more actions for fatima/i }));
+    const item = await screen.findByRole('menuitem', { name: /re-read fatima al hammadi/i });
+    await user.click(item);
+    expect(view.onOpen).not.toHaveBeenCalled();
+  });
 });

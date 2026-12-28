@@ -80,6 +80,7 @@ export type CvParse = {
   /** Which read is kept on the row (AIV-P1-754), and the reader version that queued the CV's links (AIV-P1-703). */
   readKey: string | null;
   linksVersion: string | null;
+  linksNotRead: number;
 };
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
@@ -111,7 +112,7 @@ export type CvParseStore = {
   ): Promise<void>;
   /** The words of every item stored for the source. */
   excerpts(workspaceId: string, sourceId: string): Promise<string[]>;
-  /** A pending parse waiting out a model outage was last asked for at `at` (AIV-P1-424). */
+  /** A pending parse waiting out a model outage counts as asked for at `at`, its next try (AIV-P1-424). */
   waitingForModel(workspaceId: string, sourceId: string, at: Date): Promise<void>;
   /**
    * Sets a `failed` parse, or one still `pending` from before `staleBefore`, back to pending as asked for `at`; null when
@@ -744,7 +745,8 @@ export async function parseCv(
     for (const login of listed.profiles)
       queued.push(await queueProfile(tx, workspaceId, { candidateId, login, synthetic }));
     await cvStoreFor(tx).setLinks(workspaceId, sourceId, {
-      linksNotRead: listed.notRead,
+      // Without the link table this count is of the text's links only, so it never lowers an earlier read's.
+      linksNotRead: behind ? listed.notRead : Math.max(listed.notRead, found.parse.linksNotRead),
       // SAFETY: links that could not be read are never "read" or "none new", so a person can ask for them again.
       linksQueued: queued.filter(Boolean).length || (behind ? 0 : null),
       // shortcut: a file whose link table can never be read offers a re-read for ever, each confirm one audit entry and at

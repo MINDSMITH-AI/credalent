@@ -29,7 +29,14 @@ import {
   type Identifiers,
 } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
-import { isModelOutage, PermanentFailure, type Handler, type Scheduler, type Steps } from '@credalent/db/consumer';
+import {
+  isModelOutage,
+  MODEL_RETRY_MS,
+  PermanentFailure,
+  type Handler,
+  type Scheduler,
+  type Steps,
+} from '@credalent/db/consumer';
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, enqueueOnce, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -1933,9 +1940,12 @@ export function createFileReadHandlers(config: {
       sourceId,
       async () => {
         const result = await parseCv(ports, steps, workspaceId, sourceId).catch(async (error: unknown) => {
-          // Tried again in 15 minutes (AIV-P1-424): asked again as of now, so it never reads as failed meanwhile.
+          // Tried again in 15 minutes (AIV-P1-424): asked again as of then, so it never reads as stuck or failed meanwhile,
+          // whatever the limit, and "Try again" queues no second parse (AIV-P1-705).
           if (isModelOutage(error) && !last)
-            await steps.read((tx) => cvParseStore(tx).waitingForModel(workspaceId, sourceId, now()));
+            await steps.read((tx) =>
+              cvParseStore(tx).waitingForModel(workspaceId, sourceId, new Date(now().getTime() + MODEL_RETRY_MS)),
+            );
           throw error;
         });
         if (result?.status === 'waiting')

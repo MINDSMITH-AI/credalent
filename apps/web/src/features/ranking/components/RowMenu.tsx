@@ -107,7 +107,8 @@ export function RowMenu({
             label: tReread('action'),
             name: tReread('actionFor', { name }),
             icon: <FileSearch className={icon} />,
-            disabled: rereadView.pending,
+            // A read already going is not asked for twice.
+            disabled: rereadView.pending || reread.running,
             onSelect: () => rereadView.onOpen(reread.target),
           },
         ]
