@@ -1,6 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { windowLimiter } from '@/server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // Anyone can ask whether an address has an account (AIV-P1-531), so each caller address gets 10 asks a minute.
 const allowChecks = windowLimiter(10, 60_000);
@@ -12,6 +13,5 @@ const allowChecks = windowLimiter(10, 60_000);
  * if the app is ever served without a trusted proxy.
  */
 export async function emailCheckAllowed(): Promise<boolean> {
-  const forwarded = (await headers()).get('x-forwarded-for');
-  return allowChecks(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now());
+  return allowChecks(addressOf(await headers()), Date.now());
 }

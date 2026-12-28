@@ -37,6 +37,8 @@ export const opsNavIcons: Record<OpsSection | BillingSection | 'home', ReactNode
     </>
   ),
   moderation: <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1zM4 22v-7" />,
+  privacy: <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4" />,
+  events: <path d="M21 12a9 9 0 1 1-3-6.7M21 3v5h-5M12 8v5M12 16v.5" />,
   'master-data': <path d="M12 5v15M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1z" />,
   audit: <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5M12 7v5l4 2" />,
   quality: (

@@ -105,6 +105,7 @@ const shared = [
   'ops-messages',
   'ops-plans',
   'ops-role-requests',
+  'ops-privacy',
   'ops-subscriptions',
   'ops-support',
   'ops-suspend',
@@ -148,7 +149,8 @@ export default defineConfig({
   reportSlowTests: { max: 5, threshold: 30_000 },
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
-  // One run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a chain.
+  // Locally one run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a
+  // chain. CI's full run splits them into four jobs (e2e.yml, AIV-P1-740).
   projects: [
     {
       name: 'gallery',

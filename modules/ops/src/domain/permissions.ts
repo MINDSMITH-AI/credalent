@@ -20,6 +20,8 @@ export const OPERATOR_PERMISSIONS = {
   'approval_mode.switch': { owner: Y, admin: Y },
   'listings.moderate': { owner: Y, admin: Y },
   'role_requests.answer': { owner: Y, admin: Y, sales: Y },
+  'privacy.handle': { owner: Y, admin: Y },
+  'events.requeue': { owner: Y, admin: Y },
   'news.write': { owner: Y, admin: Y, marketing: Y },
   'news.send_many': { owner: TWO, admin: TWO, marketing: TWO },
   'news.act_now': { owner: Y, admin: Y },

@@ -10,10 +10,12 @@ export const OPS_SECTIONS = [
   'notifications',
   'approvals',
   'moderation',
+  'privacy',
   'master-data',
   'audit',
   'quality',
   'team',
+  'events',
 ] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
@@ -28,6 +30,8 @@ const OPS_SECTION_PAGES: Record<
   | '/ops/master-data'
   | '/ops/approvals'
   | '/ops/moderation'
+  | '/ops/privacy'
+  | '/ops/events'
   | '/ops/audit'
   | '/ops/quality'
   | '/ops/team'
@@ -39,6 +43,8 @@ const OPS_SECTION_PAGES: Record<
   notifications: '/ops/notifications',
   approvals: '/ops/approvals',
   moderation: '/ops/moderation',
+  privacy: '/ops/privacy',
+  events: '/ops/events',
   'master-data': '/ops/master-data',
   audit: '/ops/audit',
   quality: '/ops/quality',
@@ -75,9 +81,9 @@ export const OPS_NAV_GROUPS = [
   { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
   { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features'] },
   { id: 'messages', items: ['support', 'notifications'] },
-  { id: 'trust', items: ['moderation'] },
+  { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
-  { id: 'administration', items: ['team', 'audit'] },
+  { id: 'administration', items: ['team', 'audit', 'events'] },
 ] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
@@ -89,6 +95,8 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   notifications: 'news.write',
   approvals: 'workspaces.approve',
   moderation: 'listings.moderate',
+  privacy: 'privacy.handle',
+  events: 'events.requeue',
   'master-data': 'master_data.view',
   audit: 'audit.read',
   quality: 'quality.view',

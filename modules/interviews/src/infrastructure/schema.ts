@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, parentScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -84,6 +84,7 @@ export const interview = interviews
       // Must match MEETING_URL_MAX (domain/meetingLink.ts).
       check('interview_meeting_url_check', sql`char_length(${t.meetingUrl}) <= 2000`),
       tenantPolicy('interview_tenant_isolation', t.workspaceId),
+      jobScopePolicy('interview_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -116,6 +117,7 @@ export const scorecardDrafts = interviews
         sql`${t.recommendation} in ('shortlist', 'more_evidence', 'not_recommended')`,
       ),
       tenantPolicy('scorecard_drafts_tenant_isolation', t.workspaceId),
+      parentScopePolicy('scorecard_drafts_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -150,6 +152,7 @@ export const guides = interviews
         sql`(${t.status} = 'ready') = (jsonb_array_length(${t.gaps}) > 0 and ${t.promptVersion} is not null)`,
       ),
       tenantPolicy('guides_tenant_isolation', t.workspaceId),
+      parentScopePolicy('guides_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -191,6 +194,7 @@ export const meetingSummaries = interviews
       check('meeting_summaries_text_check', sql`char_length(${t.text}) between 1 and 60000`),
       check('meeting_summaries_source_check', sql`(${t.text} is null) <> (${t.transcriptId} is null)`),
       tenantPolicy('meeting_summaries_tenant_isolation', t.workspaceId),
+      parentScopePolicy('meeting_summaries_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -239,6 +243,7 @@ export const summaryProposals = interviews
       // A finding about the summary cites its excerpt; one the summary does not cover has none.
       check('summary_proposals_excerpt_check', sql`(${t.finding} = 'not_mentioned') = (${t.excerpt} is null)`),
       tenantPolicy('summary_proposals_tenant_isolation', t.workspaceId),
+      parentScopePolicy('summary_proposals_job_scope', t.summaryId, meetingSummaries),
     ],
   )
   .enableRLS();
@@ -266,6 +271,7 @@ export const roundPlans = interviews
         sql`jsonb_typeof(${t.rounds}) = 'array' and jsonb_array_length(${t.rounds}) between 1 and ${sql.raw(String(MAX_ROUNDS))}`,
       ),
       tenantPolicy('round_plans_tenant_isolation', t.workspaceId),
+      jobScopePolicy('round_plans_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -297,6 +303,7 @@ export const pendingInterviewers = interviews
         foreignColumns: [interview.workspaceId, interview.id],
       }).onDelete('cascade'),
       tenantPolicy('pending_interviewers_tenant_isolation', t.workspaceId),
+      parentScopePolicy('pending_interviewers_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -324,6 +331,7 @@ export const candidateConsents = interviews
         foreignColumns: [interview.workspaceId, interview.id],
       }).onDelete('cascade'),
       tenantPolicy('candidate_consents_tenant_isolation', t.workspaceId),
+      parentScopePolicy('candidate_consents_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -369,6 +377,7 @@ export const candidateLinks = interviews
         sql`(${t.guidelinesReadAt} is null) = (${t.guidelinesVersion} is null)`,
       ),
       tenantPolicy('candidate_links_tenant_isolation', t.workspaceId),
+      parentScopePolicy('candidate_links_job_scope', t.interviewId, interview),
       // The page's one cross-workspace read, as the time offers': aivera_public finds a link's workspace by its hash
       // (grants.sql), only the row whose hash the transaction set.
       pgPolicy('candidate_links_public_read', {
@@ -414,6 +423,7 @@ export const transcripts = interviews
       }).onDelete('cascade'),
       check('transcripts_source_check', sql`${t.source} in ('upload', 'teams')`),
       tenantPolicy('transcripts_tenant_isolation', t.workspaceId),
+      parentScopePolicy('transcripts_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();
@@ -447,6 +457,7 @@ export const transcriptLines = interviews
       check('transcript_lines_text_check', sql`char_length(${t.text}) between 1 and ${sql.raw(String(LINE_TEXT_MAX))}`),
       check('transcript_lines_offsets_check', sql`${t.startMs} >= 0 and ${t.endMs} >= ${t.startMs}`),
       tenantPolicy('transcript_lines_tenant_isolation', t.workspaceId),
+      parentScopePolicy('transcript_lines_job_scope', t.transcriptId, transcripts),
     ],
   )
   .enableRLS();
@@ -488,6 +499,7 @@ export const timeOffers = interviews
       check('time_offers_channel_check', sql`${t.channel} in ('email', 'link')`),
       check('time_offers_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
       tenantPolicy('time_offers_tenant_isolation', t.workspaceId),
+      parentScopePolicy('time_offers_job_scope', t.interviewId, interview),
       // The pick page's one cross-workspace read, as the upload portal's: aivera_public finds a link's workspace by its
       // hash (grants.sql), only the row whose hash the transaction set, so the role can never list the links.
       pgPolicy('time_offers_public_read', {
@@ -596,6 +608,7 @@ export const liveTaskAttempt = interviews
       ),
       check('live_task_attempt_submitted_check', sql`${t.submittedAt} is null or ${t.openedAt} is not null`),
       tenantPolicy('live_task_attempt_tenant_isolation', t.workspaceId),
+      jobScopePolicy('live_task_attempt_job_scope', t.jobId),
       // The task page's one cross-workspace read, as the interview page's: aivera_public finds an attempt's workspace by
       // its hash (grants.sql), only the row whose hash the transaction set.
       pgPolicy('live_task_attempt_public_read', {
@@ -642,6 +655,7 @@ export const liveTaskPrompt = interviews
       check('live_task_prompt_prompt_check', sql`char_length(${t.prompt}) between 1 and 2000`),
       check('live_task_prompt_tokens_check', sql`${t.inputTokens} >= 0 and ${t.outputTokens} >= 0`),
       tenantPolicy('live_task_prompt_tenant_isolation', t.workspaceId),
+      parentScopePolicy('live_task_prompt_job_scope', t.attemptId, liveTaskAttempt),
     ],
   )
   .enableRLS();
@@ -670,6 +684,7 @@ export const teamsFetches = interviews
         sql`${t.status} in ('waiting', 'received', 'no_consent', 'not_allowed', 'no_transcript', 'access_removed', 'not_shared', 'expired', 'too_long', 'failed')`,
       ),
       tenantPolicy('teams_fetches_tenant_isolation', t.workspaceId),
+      parentScopePolicy('teams_fetches_job_scope', t.interviewId, interview),
     ],
   )
   .enableRLS();

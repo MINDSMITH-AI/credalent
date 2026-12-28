@@ -50,6 +50,8 @@ const MEMBER_ROLE_KEYS = new Set([
   'members.rolesPage.title',
   'members.rolesPage.link',
   'members.rolesPage.cardsLabel',
+  // The groups page with no group (AIV-P2-216): what a member's role allows.
+  'members.groups.emptyWhy',
   // "Add many at once" (AIV-P2-210, R-TeamImport artboard): the role a list gives each person.
   'members.import.hint',
   'members.import.columns.role',

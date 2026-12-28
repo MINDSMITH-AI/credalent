@@ -2,7 +2,15 @@ import { PostgresError } from 'postgres';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { PoolTimeoutError, type Db } from './client.ts';
-import { createConsumer, decide, limiter, MAX_DELIVERIES } from './consumer.ts';
+import {
+  createConsumer,
+  decide,
+  limiter,
+  MAX_DELIVERIES,
+  MODEL_RETRY_MS,
+  MODEL_RETRY_WINDOW_MS,
+  type Delivery,
+} from './consumer.ts';
 import { newEnvelope } from './outbox.ts';
 
 // AIV-P0-015: the retry and dead-letter decision table.
@@ -42,7 +50,6 @@ describe("Scenario: The worker's failure log names the database cause without an
       queue: 'evidence',
       handlers: [{ event, inbox: {} as never, consumer: 'evidence.search.index', handle: async () => {} }],
       now: () => new Date(0),
-      signal: AbortSignal.abort(),
     });
     const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     const abandon = vi.fn(async () => {});
@@ -85,7 +92,6 @@ describe('Scenario: A consumer that keeps failing is visible before a spec times
       queue: 'evidence',
       handlers: names.map((consumer) => ({ event, inbox: {} as never, consumer, handle: async () => {} })),
       now: () => new Date(0),
-      signal: AbortSignal.abort(),
     }).handle({
       body: newEnvelope(event, {
         workspaceId: '0190d4a2-0000-7000-8000-000000000001',
@@ -174,5 +180,89 @@ describe('limiter', () => {
     const opts = { db: {} as Db, queue: 'evidence', handlers: [marked], now: () => new Date(0) };
     expect(() => createConsumer(opts)).toThrow('evidence.link.read holds a connection while it calls outside');
     expect(() => createConsumer({ ...opts, slots: limiter(1) })).not.toThrow();
+  });
+});
+
+const outage = (transient = true) =>
+  Object.assign(new Error('AI task x unavailable'), { name: 'AiUnavailable', transient });
+
+// AIV-P1-424: a model outage delays a message, it never loses it, and nothing waits in a slot.
+describe('Scenario: A failing message never sleeps in its slot, and an outage uses no delivery', () => {
+  const event = { type: 'EvidenceRecorded.v1', payload: z.strictObject({}) };
+  const NOW = new Date('2026-12-27T09:00:00.000Z');
+  const later = (ms: number) => new Date(NOW.getTime() + ms);
+
+  async function deliver(error: Error, deliveryCount = 1, retry?: Delivery['retry'], scheduleFails = false) {
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const schedule = vi.fn(async () => {
+      if (scheduleFails) throw new Error('bus down');
+      return '1';
+    });
+    const outcomes: string[] = [];
+    const started = Date.now();
+    await createConsumer({
+      db: { transaction: async () => Promise.reject(error) } as unknown as Db,
+      queue: 'evidence',
+      handlers: [{ event, inbox: {} as never, consumer: 'evidence.mapping', handle: async () => {} }],
+      now: () => NOW,
+      scheduler: { schedule, cancel: async () => {} },
+    }).handle({
+      body: newEnvelope(event, {
+        workspaceId: '0190d4a2-0000-7000-8000-000000000001',
+        payload: {},
+        occurredAt: NOW,
+      }),
+      deliveryCount,
+      retry,
+      complete: async () => void outcomes.push('complete'),
+      abandon: async () => void outcomes.push('abandon'),
+      deadLetter: async (reason) => void outcomes.push(`deadLetter: ${reason}`),
+    });
+    stdout.mockRestore();
+    expect(Date.now() - started).toBeLessThan(1000);
+    return { settled: outcomes, schedule };
+  }
+
+  // SAFETY: mutation check: removed the outage branch from `settle` -> this test failed (a back-off, a delivery used)
+  it('schedules an outage 15 minutes later, with no delivery used', async () => {
+    const { settled: how, schedule } = await deliver(outage(), 1);
+    expect(how).toEqual(['complete']);
+    expect(schedule).toHaveBeenCalledWith('evidence', expect.anything(), later(MODEL_RETRY_MS), {
+      attempt: 0,
+      outageSince: NOW.toISOString(),
+    });
+  });
+
+  it('keeps the first outage time, and after 6 hours counts deliveries again', async () => {
+    const since = later(-MODEL_RETRY_WINDOW_MS).toISOString();
+    const { schedule } = await deliver(outage(), 1, { attempt: 2, outageSince: since });
+    expect(schedule).toHaveBeenCalledWith('evidence', expect.anything(), later(4000), {
+      attempt: 3,
+      outageSince: since,
+    });
+  });
+
+  it('reschedules another failure after its back-off, counting the delivery', async () => {
+    const { settled: how, schedule } = await deliver(new Error('deadlock'), 1, { attempt: 4 });
+    expect(how).toEqual(['complete']);
+    expect(schedule).toHaveBeenCalledWith('evidence', expect.anything(), later(16_000), {
+      attempt: 5,
+      outageSince: undefined,
+    });
+  });
+
+  it('does not treat a refusal no retry can change as an outage', async () => {
+    const { schedule } = await deliver(outage(false), 1);
+    expect(schedule).toHaveBeenCalledWith('evidence', expect.anything(), later(1000), expect.anything());
+  });
+
+  it('dead-letters once the deliveries of every copy reach the limit', async () => {
+    expect((await deliver(new Error('x'), 1, { attempt: MAX_DELIVERIES - 1 })).settled).toEqual([
+      'deadLetter: max deliveries',
+    ]);
+  });
+
+  it('abandons at once when the copy cannot be scheduled', async () => {
+    expect((await deliver(outage(), 1, undefined, true)).settled).toEqual(['abandon']);
   });
 });

@@ -55,6 +55,9 @@ function setup(over: Partial<Ports> = {}, rows: Interview[] = [stored()]) {
     moveStatus: vi.fn<InterviewStore['moveStatus']>(async () => true),
     schedule: vi.fn<InterviewStore['schedule']>(async () => true),
     list: vi.fn<InterviewStore['list']>(async () => rows),
+    bookings: vi.fn<InterviewStore['bookings']>(async (_workspaceId, interviewerUserId) =>
+      rows.filter((r) => !interviewerUserId || r.interviewerUserId === interviewerUserId),
+    ),
     findDraft: vi.fn<InterviewStore['findDraft']>(async () => DRAFT),
     listDrafts: vi.fn<InterviewStore['listDrafts']>(async () => new Map()),
     saveDraft: vi.fn<InterviewStore['saveDraft']>(async () => undefined),
@@ -119,7 +122,7 @@ describe('scheduleInterview (AIV-P2-007)', () => {
 
   it('gives a "to_schedule" interview its time and interviewer, and announces it without contacting anyone', async () => {
     const { useCases, store, ports } = setup({}, [unscheduled]);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     expect(await useCases.scheduleInterview(ctxAs('recruiter'), input())).toEqual({ status: 'scheduled' });
     expect(ports.authorize).toHaveBeenCalledWith(ctxAs('recruiter'), 'interview.schedule', JOB);
     expect(store.schedule).toHaveBeenCalledWith('w1', unscheduled.id, 'to_schedule', at, LINA);
@@ -133,7 +136,7 @@ describe('scheduleInterview (AIV-P2-007)', () => {
   it('audits the booking last with its job and candidate, so the job’s audit trail finds it (AIV-P1-476)', async () => {
     const auditScheduled = vi.fn(async () => undefined);
     const { useCases, store } = setup({ auditScheduled }, [{ ...unscheduled, roundName: 'Round 1' }]);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     await useCases.scheduleInterview(ctxAs('recruiter'), input());
     expect(auditScheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
       interviewId: unscheduled.id,
@@ -157,7 +160,7 @@ describe('scheduleInterview (AIV-P2-007)', () => {
   it("warns of the interviewer's other interview within the hour, writes nothing, and keeps the time when asked", async () => {
     const other = stored({ id: id(62), scheduledAt: new Date(at.getTime() + 30 * 60_000) });
     const { useCases, store } = setup({}, [unscheduled]);
-    store.list.mockResolvedValue([other, unscheduled]);
+    store.bookings.mockResolvedValue([other, unscheduled]);
     expect(await useCases.scheduleInterview(ctxAs('recruiter'), input())).toEqual({
       status: 'clash',
       clashes: [{ interviewerUserId: LINA, clashAt: other.scheduledAt }],
@@ -171,7 +174,7 @@ describe('scheduleInterview (AIV-P2-007)', () => {
     ).toEqual({
       status: 'scheduled',
     });
-    expect(store.list).toHaveBeenCalledWith('w1', ['scheduled', 'in_progress'], LINA);
+    expect(store.bookings).toHaveBeenCalledWith('w1', LINA);
   });
 
   it('refuses an interviewer who cannot see the job, and an interview already held', async () => {
@@ -187,7 +190,7 @@ describe('scheduleInterview (AIV-P2-007)', () => {
   // SAFETY: mutation check: dropped the interviewer_has_draft check -> this test failed (Ayesha took Lina's draft)
   it("never hands the current interviewer's scorecard draft to a new interviewer", async () => {
     const { useCases, store } = setup({}, [unscheduled]);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     await expect(
       useCases.scheduleInterview(ctxAs('recruiter'), input({ interviewerUserId: AYESHA })),
     ).rejects.toMatchObject({ code: 'interviewer_has_draft' });
@@ -239,7 +242,7 @@ describe('rescheduleInterview (AIV-P1-310)', () => {
   it('moves the others when one of the round is "not taking part" (cancelled), who keeps the old time', async () => {
     const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA, status: 'cancelled' })];
     const { useCases, store, ports } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     expect(await useCases.rescheduleInterview(ctxAs('recruiter'), input)).toEqual({ status: 'scheduled' });
     expect(store.move.mock.calls).toEqual([['w1', id(60), from, to]]);
     expect(ports.auditRescheduled).toHaveBeenCalledWith(ctxAs('recruiter'), {
@@ -677,7 +680,7 @@ describe('meeting link (AIV-P1-197)', () => {
     const auditMeetingLink = audited();
     const unscheduled = stored({ scheduledAt: null, status: 'to_schedule' });
     const { useCases, store } = setup({ auditMeetingLink }, [unscheduled]);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     await useCases.scheduleInterview(ctxAs('recruiter'), {
       interviewId: unscheduled.id,
       scheduledAt: new Date('2026-11-21T07:00:00.000Z'),
@@ -795,9 +798,8 @@ describe('scorecard draft (AIV-P2-004)', () => {
     await expect(
       useCases.saveScorecardDraft(me, started.id, { ...DRAFT, overallScore: 4 } as ScorecardDraft, LINA),
     ).rejects.toThrow();
-    await expect(useCases.saveScorecardDraft(me, id(99), DRAFT, LINA)).rejects.toMatchObject({
-      code: 'interview_not_found',
-    });
+    // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
+    await expect(useCases.saveScorecardDraft(me, id(99), DRAFT, LINA)).rejects.toThrow(ForbiddenError);
     expect(store.saveDraft).not.toHaveBeenCalled();
   });
 
@@ -824,7 +826,7 @@ describe('the candidate page link closes when the interview ends or moves (AIV-P
     const to = new Date('2026-11-23T07:00:00.000Z');
     const rows = [stored(), stored({ id: id(62), interviewerUserId: AYESHA })];
     const { useCases, store } = setup({ auditRescheduled: vi.fn(async () => undefined) }, rows);
-    store.list.mockResolvedValue([]);
+    store.bookings.mockResolvedValue([]);
     await useCases.rescheduleInterview(ctxAs('recruiter'), { interviewId: id(60), from, scheduledAt: to });
     expect(store.closeLinks).toHaveBeenCalledExactlyOnceWith('w1', [id(60), id(62)], NOW);
     store.closeLinks.mockClear();

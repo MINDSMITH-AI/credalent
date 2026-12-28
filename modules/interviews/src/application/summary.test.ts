@@ -284,14 +284,14 @@ describe('Scenario Outline: Input limits and failures', () => {
 
   // SAFETY: mutation check: `shownStatus` returned the stored status (no bound) -> this test failed (still `analysing`
   // past the bound)
-  it('an analysis that never finished (dead-lettered) reads failed after 15 minutes, and a new summary may be pasted', async () => {
+  it('an analysis that never finished (dead-lettered) reads failed after 20 minutes, and a new summary may be pasted', async () => {
     const s = setup();
     const stalled = await s.submit();
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000);
     expect((await s.useCases.getMeetingSummary(ctxAs('interviewer', LINA), INTERVIEW.id))?.summary?.status).toBe(
       'analysing',
     );
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000 + 1);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000 + 1);
     expect((await s.useCases.getMeetingSummary(ctxAs('interviewer', LINA), INTERVIEW.id))?.summary?.status).toBe(
       'failed',
     );
@@ -309,7 +309,7 @@ describe('Scenario Outline: Input limits and failures', () => {
   it('a late analysis that lands while a new summary is pasted keeps its proposals, and the new summary waits', async () => {
     const s = setup();
     const late = await s.submit();
-    s.clock.now = new Date(NOW.getTime() + 15 * 60_000 + 1);
+    s.clock.now = new Date(NOW.getTime() + 20 * 60_000 + 1);
     const { latest } = s.store;
     // The submit reads the stalled summary; the late analysis commits its proposals before the submit ends it.
     s.store.latest = async (...args) => {
@@ -482,7 +482,8 @@ describe('Scenario Outline: Only who holds the scorecard pastes, fills or declin
     await expect(s.useCases.getMeetingSummary(ctxAs('admin'), id(999))).resolves.toBeNull();
     await expect(
       s.useCases.fillScorecardFromSummary(ctxAs('interviewer', LINA), id(998), [RETRIEVAL], LINA),
-    ).rejects.toMatchObject({ code: 'summary_not_found' });
+      // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
+    ).rejects.toThrow(ForbiddenError);
   });
 
   it('an interview still scheduled takes no summary, nor a cancelled one', async () => {
@@ -538,9 +539,8 @@ describe('previewScorecardRatings', () => {
   it('no assessment, a refusal by the assessment, another interview and malformed ratings are refused', async () => {
     const s = setup();
     const lina = ctxAs('interviewer', LINA);
-    await expect(s.useCases.previewScorecardRatings(lina, id(61), ratings)).rejects.toMatchObject({
-      code: 'interview_not_found',
-    });
+    // A scoped member's unknown id reads as a hidden record: 403, not "not found" (AIV-P1-410).
+    await expect(s.useCases.previewScorecardRatings(lina, id(61), ratings)).rejects.toThrow(ForbiddenError);
     s.decisions.latestAssessment.mockResolvedValueOnce(null);
     await expect(s.useCases.previewScorecardRatings(lina, INTERVIEW.id, ratings)).rejects.toMatchObject({
       code: 'not_assessed',

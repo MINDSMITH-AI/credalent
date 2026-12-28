@@ -1,13 +1,15 @@
 // Builds the candidates module for an app (ADR-002: only apps import this).
-import type { AuditContract } from '@credalent/audit';
-import type { Tx } from '@credalent/db';
-// Not the @credalent/db index: it also exports the migrator, which does not resolve inside a Next.js bundle.
-import { asWholeWorkspace } from '@credalent/db/with-workspace';
+import { auditReasonSchema, type AuditContract } from '@credalent/audit';
+// The subpath: the package's index also loads the migrator, which the web bundle cannot.
+import type { Db, Tx } from '@credalent/db';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
+import { asWholeWorkspace, withWorkspace } from '@credalent/db/with-workspace';
 import type { PeopleInReach } from './application/reach.ts';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
 import { mergeUseCases, type MergePorts } from './application/merge.ts';
@@ -103,7 +105,7 @@ export function createCandidates(
       now,
       ...(merges && {
         autoMerge: (ctx, survivorId, mergedId, reason) =>
-          merges.merge(ctx, survivorId, mergedId, { reason, automatic: true }),
+          asWholeWorkspace(ctx.tx, () => merges.merge(ctx, survivorId, mergedId, { reason, automatic: true })),
       }),
       ...(merging && {
         auditRestoredOnArrival: (ctx, personId) =>
@@ -134,8 +136,22 @@ export function createCandidates(
       : { previewArchive: notWired, archivePeople: notWired, restorePeople: notWired }),
     detectDuplicates: merges?.detectDuplicates ?? notWired,
     previewMerge: merges?.previewMerge ?? notWired,
-    mergePeople: merges?.mergePeople ?? notWired,
-    unmergePeople: merges?.unmergePeople ?? notWired,
+    // A merge and its undo move a person's records on every job (AIV-P1-410): under a narrowed job scope they would
+    // silently leave the other jobs' rows behind. A recruiter in a group is left narrowed: a merge that reaches a job
+    // they cannot see is refused (AIV-P2-219), which needs that job to stay unseen.
+    // SAFETY: mutation check: mergePeople without inWholeWorkspace -> job-scope.test.ts "a merge and its undo" failed
+    mergePeople: merges
+      ? (ctx, survivorId, mergedId, reason) => {
+          const merge = () => merges.mergePeople(ctx, survivorId, mergedId, reason);
+          return ctx.reach ? merge() : inWholeWorkspace(ctx.tx, merge);
+        }
+      : notWired,
+    unmergePeople: merges
+      ? (ctx, mergeId, reason) => {
+          const unmerge = () => merges.unmergePeople(ctx, mergeId, reason);
+          return ctx.reach ? unmerge() : inWholeWorkspace(ctx.tx, unmerge);
+        }
+      : notWired,
     correctName: merging
       ? correctNameUseCase({
           storeFor: candidateStore,
@@ -398,3 +414,94 @@ export async function confirmDeletion(
   await store.remove();
   return recordDeletionRequest(tx, workspaceId, candidateId, audit, now);
 }
+
+/** One deletion request for the operator queue (AIV-P1-404): opaque ids and times only, never a name or contact. */
+export type QueuedDeletion = {
+  requestId: string;
+  /** The person's opaque id, by which the workspace's records are found (runbook). */
+  personId: string;
+  requestedAt: Date;
+  status: (typeof deletionRequest.status.enumValues)[number];
+  handledBy: string | null;
+  handledAt: Date | null;
+};
+
+const markDeletionSchema = z.strictObject({
+  operatorId: z.uuid(),
+  workspaceId: z.uuid(),
+  requestId: z.uuid(),
+  status: z.enum(deletionRequest.status.enumValues),
+  reason: auditReasonSchema,
+});
+export type MarkDeletionInput = z.input<typeof markDeletionSchema>;
+
+/**
+ * The operator console's deletion request queue (AIV-P1-404), each workspace read and written in its own
+ * `withWorkspace(<it>)` as the app role (ADR-012 point 6). No member context and no role check: only
+ * server/operator.ts, behind platformOperator(), may call it.
+ */
+export function createDeletionQueue(
+  db: Db,
+  audit: Pick<AuditContract, 'record' | 'recordPlatform'>,
+  now: () => Date = () => new Date(),
+) {
+  return {
+    listDeletionRequests: (workspaceId: string): Promise<QueuedDeletion[]> =>
+      withWorkspace(db, workspaceId, async (tx) => {
+        const rows = await tx
+          .select({
+            requestId: deletionRequest.id,
+            personId: deletionRequest.candidateId,
+            requestedAt: deletionRequest.requestedAt,
+            status: deletionRequest.status,
+            handledBy: deletionRequest.handledBy,
+            handledAt: deletionRequest.handledAt,
+            erasedAt: deletionRequest.erasedAt,
+          })
+          .from(deletionRequest)
+          .where(eq(deletionRequest.workspaceId, workspaceId));
+        return rows.map(({ erasedAt, ...row }) => (erasedAt ? { ...row, status: 'done' as const } : row));
+      }),
+
+    /**
+     * Sets where a request stands, audited in both logs in the same transaction, the workspace's entry last. `erasing`,
+     * with nothing written: an approved request is done only when the erasure says so.
+     */
+    async markDeletionRequest(input: MarkDeletionInput): Promise<'marked' | 'erasing'> {
+      const { operatorId, workspaceId, requestId, status, reason } = markDeletionSchema.parse(input);
+      return withWorkspace(db, workspaceId, async (tx) => {
+        const one = and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.id, requestId));
+        const [request] = await tx.select().from(deletionRequest).where(one).for('update');
+        // Gone, or already erased: there is nothing left to say about it.
+        if (!request || request.erasedAt) throw new Error('deletion request not open to change');
+        if (request.approvedAt) return 'erasing';
+        await tx.update(deletionRequest).set({ status, handledBy: operatorId, handledAt: now(), reason }).where(one);
+        const action = 'candidate.deletion_request_marked';
+        const before = { status: request.status };
+        await audit.recordPlatform(
+          {
+            actorId: operatorId,
+            action,
+            subject: { type: 'deletion_request', id: requestId },
+            // No note: this log is append-only, and the operator's words can name the person (ADR-025).
+            before,
+            after: { status, workspaceId },
+          },
+          tx,
+        );
+        await audit.record(
+          { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+          {
+            action,
+            subject: { type: 'candidate', id: request.candidateId },
+            note: reason,
+            before,
+            after: { status, requestId },
+          },
+        );
+        return 'marked';
+      });
+    },
+  };
+}
+export type DeletionQueue = ReturnType<typeof createDeletionQueue>;

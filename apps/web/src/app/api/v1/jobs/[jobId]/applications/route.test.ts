@@ -96,6 +96,19 @@ describe('POST /api/v1/jobs/{jobId}/applications', () => {
     expect(fake.receive).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: dropped the fromEdge check in apiKeyEndpoint -> this test failed
+  it('refuses a call that did not pass Front Door with 403, before the key is read (AIV-P1-402)', async () => {
+    vi.stubEnv('FRONT_DOOR_ID', 'ours');
+    const request = new Request('https://app.credalent.example/api/v1/jobs/x/applications', {
+      method: 'POST',
+      headers: { authorization: 'Bearer synthetic-key' },
+    });
+    const response = await route.POST(request, { params: Promise.resolve({ jobId: JOB }) });
+    vi.unstubAllEnvs();
+    expect(response.status).toBe(403);
+    expect(fake.context).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['suspended', { status: 'suspended' }],
     ['not approved', { status: 'pending_approval' }],

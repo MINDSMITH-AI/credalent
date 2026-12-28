@@ -49,6 +49,8 @@ const env = z
     // it with the queue). Off, its requests stay unmapped in jobs.outbox, where an unmapped type fails alone: mapped to a
     // missing queue, every refused send would hold back the rest of the batch, RubricApproved.v1 included.
     CATALOGUE_EVAL: z.enum(['on', 'off']).default('off'),
+    // `on` only where the `decisions` queue exists, set by the Bicep that creates it (AIV-P1-424).
+    DECISIONS_QUEUE: z.enum(['on', 'off']).default('off'),
     AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https$/ }).optional(),
     // CV parsing and document reads (AIV-P1-025, AIV-P1-028): Document Intelligence on the AI resource, signed in with
     // AZURE_CLIENT_ID's identity. Set, with AZURE_STORAGE_BLOB_URL, the worker reads clean CVs and documents; the model
@@ -255,10 +257,18 @@ const {
 const { createDb, isReachable, POOLS, withWorkspace } = await import('@credalent/db');
 const { createConsumer, decide, limiter } = await import('@credalent/db/consumer');
 const { createRelay } = await import('@credalent/db/relay');
+const { pruneMessages, WORKSPACE_OUTBOXES } = await import('@credalent/db/retention');
 const { dbFields, log } = await import('@credalent/observability');
 const { answerFor, PlanChangedV1 } = await import('@credalent/billing');
-const { acknowledgeUnhandled, createScheduler, openReceiver, subscribe, systemConsumer, UNHANDLED_QUEUE } =
-  await import('./serviceBus.ts');
+const {
+  acknowledgeUnhandled,
+  createScheduler,
+  DECISIONS_QUEUE,
+  openReceiver,
+  subscribe,
+  systemConsumer,
+  UNHANDLED_QUEUE,
+} = await import('./serviceBus.ts');
 const { createLiveness } = await import('./liveness.ts');
 const { createOutboxBus } = await import('./outboxBus.ts');
 const { createRelayLoop } = await import('./relayLoop.ts');
@@ -281,6 +291,24 @@ const fileReading = Boolean(env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZUR
 // and insights) and InterviewCompleted.v1 (insights, AIV-P2-024).
 // `decisions` is relayed for PackReady.v1 and PackMembersAdded.v1, the pack summaries (AIV-P2-011), and for
 // DecisionsRecorded.v1, the stage change in intake (AIV-P2-012).
+// Where the daily pruning looks (AIV-P1-425): every workspace-scoped outbox and inbox. The candidate-account outboxes
+// are not pruned (packages/db accountOutboxTable).
+const MESSAGE_SCHEMAS = {
+  outboxes: WORKSPACE_OUTBOXES,
+  inboxes: [
+    'assessment',
+    'billing',
+    'candidates',
+    'decisions',
+    'evidence',
+    'insights',
+    'intake',
+    'interviews',
+    'jobs',
+    'notifications',
+    'workspaces',
+  ],
+};
 const OUTBOXES = [
   'candidates',
   'jobs',
@@ -305,13 +333,14 @@ const catalogueEval = model && env.CATALOGUE_EVAL === 'on';
 // provider stands in for locally and in tests.
 const aiService = aiServiceFromEnv(process.env);
 const codeReading = mapping && !!githubApp && (!!aiService || env.AI_PROVIDER === 'fake');
+// Set by the same apply that creates the queue (infra/modules/worker.bicep); without it they stay on the pack
+// summaries' queue, so a release before the apply stalls nothing.
+const decisionsQueue = env.DECISIONS_QUEUE === 'on' ? DECISIONS_QUEUE : PACK_SUMMARY_QUEUE;
 const QUEUES: Record<string, string> = {
   // Nothing handles a new person yet: completed on arrival by `acknowledgeUnhandled`, its row kept in candidates.outbox.
   [PersonCreatedV1.type]: UNHANDLED_QUEUE,
   // An approved deletion request (AIV-P1-406): every erasure participant erases the person. Always consumed.
-  // shortcut: on the pack summaries' queue, which every environment has, like DecisionsRecorded.v1 below; move it to a
-  // `candidates` queue (infra/modules/messaging.bicep) when erasures need their own throughput.
-  [PersonErasureRequestedV1.type]: PACK_SUMMARY_QUEUE,
+  [PersonErasureRequestedV1.type]: decisionsQueue,
   // One participant's report: the request's progress is stored with it, so nothing consumes this yet.
   [PersonErasedV1.type]: UNHANDLED_QUEUE,
   // shortcut: nothing consumes a withdrawn consent yet (a withdrawn application moves its stage directly, AIV-P3-014), so
@@ -341,17 +370,15 @@ const QUEUES: Record<string, string> = {
   [PackReadyV1.type]: PACK_SUMMARY_QUEUE,
   [PackMembersAddedV1.type]: PACK_SUMMARY_QUEUE,
   // A hiring owner's recorded decisions (AIV-P2-012): intake moves each decided candidate's stage. Always consumed.
-  // shortcut: on the pack summaries' queue, which every environment has; move both to a `decisions` queue
-  // (infra/modules/messaging.bicep) when the decision email drafts (AIV-P2-073) add a consumer of their own.
-  [DecisionsRecordedV1.type]: PACK_SUMMARY_QUEUE,
+  [DecisionsRecordedV1.type]: decisionsQueue,
   // A held candidate's final decision (AIV-P1-515): the insights read model only, so no stage moves.
-  [DecisionChangedV1.type]: PACK_SUMMARY_QUEUE,
-  // A recorded hire (AIV-P2-032): the insights read model counts it. Always consumed, on the same shared queue.
-  [HireCompletedV1.type]: PACK_SUMMARY_QUEUE,
+  [DecisionChangedV1.type]: decisionsQueue,
+  // A recorded hire (AIV-P2-032): the insights read model counts it. Always consumed.
+  [HireCompletedV1.type]: decisionsQueue,
   // A recruiter's sheet import (AIV-P1-103): read and its CV links fetched wherever there is Blob storage to read it from
   // and store the CVs in; otherwise its requests wait in intake.outbox.
-  // shortcut: on the pack summaries' queue like DecisionsRecorded.v1 above, which every environment has; move it to an
-  // `intake` queue (infra/modules/messaging.bicep) with the decisions one.
+  // shortcut: on the pack summaries' queue, which every environment has; move it to an `intake` queue
+  // (infra/modules/messaging.bicep) when imports need their own throughput.
   ...(env.AZURE_STORAGE_BLOB_URL && { [SheetImportRequestedV1.type]: PACK_SUMMARY_QUEUE }),
   // shortcut: nothing consumes these yet (applying from the candidate site is AIV-P3-008), so they are completed on
   // arrival like PersonCreated.v1 above; that ticket's consumer maps them to its own queue.
@@ -408,6 +435,26 @@ const QUEUES: Record<string, string> = {
   [EvidenceRequestOpenedV1.type]: UNHANDLED_QUEUE,
   [EvidenceRequestQuietV1.type]: UNHANDLED_QUEUE,
 };
+// Types a feature that is off here leaves unmapped: their rows wait in the outbox for it, never parked (AIV-P1-425).
+const waits = new Set(
+  [
+    EvidenceMappingRequestedV1,
+    SheetImportRequestedV1,
+    CatalogueEvalRequestedV1,
+    JobCodeReadingOnV1,
+    EvidenceCodeReadingRequestedV1,
+    RepositoryReadRequestedV1,
+    RepositoryRefreshRequestedV1,
+    GitHubProfileExpandRequestedV1,
+    CvParseRequestedV1,
+    DocumentReadRequestedV1,
+    LinkReadRequestedV1,
+    FileCleanV1,
+    FileRejectedV1,
+  ]
+    .map((event) => event.type)
+    .filter((type) => !QUEUES[type]),
+);
 
 const stop = new AbortController();
 for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => stop.abort());
@@ -445,6 +492,19 @@ const outboxBus = createOutboxBus(
   env.OUTBOX_UNHEALTHY_AFTER,
 );
 const appCredential = credentialFor(env.AZURE_CLIENT_ID);
+// One AI client for the process, so every handler feeds the same circuit breaker (AIV-P1-423). Built on first use: a
+// process with no model never needs a provider. The catalogue eval keeps its own, for its own budget.
+let shared: ReturnType<typeof createAiClient> | undefined;
+const sharedAi = () => {
+  if (shared) return shared;
+  const provider = providerFromEnv(process.env, appCredential);
+  shared = createAiClient({
+    provider,
+    budget: createAiTokenBudget(sideDb),
+    service: aiService ?? (env.AI_PROVIDER === 'fake' ? fakeService(provider) : undefined),
+  });
+  return shared;
+};
 const appBus = new ServiceBusClient(env.AZURE_SERVICE_BUS_NAMESPACE, appCredential);
 
 const { identifiersOf } = await import('./identifiers.ts');
@@ -462,6 +522,9 @@ const jobsForCandidate = async (...args: Parameters<ReturnType<typeof createAppl
 const jobOpen = async (...args: Parameters<typeof readJobAsSystem>) =>
   (await readJobAsSystem(...args))?.stage !== 'closed';
 
+// Rate-limited reads and AI work held back by the daily budget are scheduled with the relay's sender: the worker-only
+// identity holding Data Sender (infra/modules/messaging.bicep); the app identity, shared with the web app, stays receive-only.
+const scheduler = createScheduler(outboxBus.senderFor);
 // Each queue's handlers, exported by the consuming module's infrastructure. A consuming module's ticket adds its queue.
 // shortcut: nothing consumes `candidates` yet, so PersonCreated.v1 dead-letters after its 14-day TTL and raises the dead-letter alert; add its consumer or drop the mapping with the first candidates handler (duplicate merge, AIV-P1-018, runs in the request and needs none)
 const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']> = {
@@ -514,9 +577,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
     },
     jobOpen,
     released: ApplicationReleasedV1,
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    scheduler,
+    ai: model ? sharedAi() : undefined,
     identifiersOf,
     now,
   }),
@@ -546,9 +608,6 @@ if (catalogueEval)
   ];
 // The evidence handlers share the queue, each registered with its reader: an unknown event type is dead-lettered.
 const evidenceHandlers: NonNullable<(typeof CONSUMERS)[string]> = [];
-// Rate-limited reads and AI work held back by the daily budget are scheduled with the relay's sender: the worker-only
-// identity holding Data Sender (infra/modules/messaging.bicep); the app identity, shared with the web app, stays receive-only.
-const scheduler = createScheduler(outboxBus.senderFor);
 // This month's evidence checks (AIV-P5-045), for the guard's quota.
 const usage = createUsage(sideDb, {
   pilot: env.PILOT_MODE === 'on',
@@ -577,9 +636,7 @@ const gate = createFeatureGate({
 const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display names only' });
 (CONSUMERS[SUMMARY_QUEUE] ??= []).push(
   ...createSummaryHandlers({
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    ai: model ? sharedAi() : undefined,
     ...createApprovedRubricReads(),
     identifiersOf,
     memberName: async (userId) => (await identity.getUser(userId))?.displayName ?? null,
@@ -604,12 +661,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 (CONSUMERS[SUMMARY_QUEUE] ??= []).push(
   ...createGuideHandlers({
     draftGuide: createGuideDrafter({
-      ai: model
-        ? createAiClient({
-            provider: providerFromEnv(process.env, appCredential),
-            budget: createAiTokenBudget(sideDb),
-          })
-        : undefined,
+      ai: model ? sharedAi() : undefined,
       ...createApprovedRubricReads(),
       evidence: readEvidenceForJobAsSystem,
       changes: readEvidenceChangesAsSystem,
@@ -624,9 +676,7 @@ const identity = createIdentity(appDb, { trustedIssuer: 'worker: reads display n
 // when the member joins, never inside the page's request. It recommends only; it moves no stage.
 (CONSUMERS[PACK_SUMMARY_QUEUE] ??= []).push(
   ...createPackSummaryHandlers({
-    ai: model
-      ? createAiClient({ provider: providerFromEnv(process.env, appCredential), budget: createAiTokenBudget(sideDb) })
-      : undefined,
+    ai: model ? sharedAi() : undefined,
     ...createApprovedRubricReads(),
     snapshot: readAssessmentAsSystem,
     evidence: readEvidenceForJobAsSystem,
@@ -695,10 +745,7 @@ if (mapping)
     ...holdEvidenceChecks(
       gate,
       createEvidenceMappingHandlers({
-        ai: createAiClient({
-          provider: providerFromEnv(process.env, appCredential),
-          budget: createAiTokenBudget(sideDb),
-        }),
+        ai: sharedAi(),
         ...createApprovedRubricReads(),
         applications: createApplicationReads(),
         jobOpen,
@@ -712,6 +759,7 @@ if (mapping)
           );
           return spent >= limit * 0.75;
         },
+        matchWaiting: createMatchReads(now).waitingForModel,
         scheduler,
         now,
         // A new evidence check waits at the quota; nothing already assessed changes (ADR-023 point 5).
@@ -736,10 +784,7 @@ if (model)
   (mapping ? evidenceHandlers : (CONSUMERS[ASSESSMENT_QUEUE] ??= [])).push(
     createEvidenceSearchHandler({
       db: appDb,
-      ai: createAiClient({
-        provider: providerFromEnv(process.env, appCredential),
-        budget: createAiTokenBudget(sideDb),
-      }),
+      ai: sharedAi(),
       readPerson: readPersonAsSystem,
       now,
     }) as (typeof evidenceHandlers)[number],
@@ -774,14 +819,9 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
     createRepositoryRefreshHandler({ github, scheduler, now, ...testingReads }),
   );
   if (codeReading) {
-    const provider = providerFromEnv(process.env, appCredential);
     evidenceHandlers.push(
       ...createCodeReadingHandlers({
-        ai: createAiClient({
-          provider,
-          service: aiService ?? fakeService(provider),
-          budget: createAiTokenBudget(sideDb),
-        }),
+        ai: sharedAi(),
         github,
         readingOn: readCodeReadingOnAsSystem,
         ...createApprovedRubricReads(),
@@ -798,10 +838,7 @@ if (env.GITHUB_APP_ID && env.GITHUB_APP_PRIVATE_KEY && env.GITHUB_APP_INSTALLATI
 // outboxes until the owner provisions the app and its Key Vault secrets (AIV-P1-074).
 else log.warn('GitHub App not configured: repository reads are not consumed');
 if (fileReading && env.AZURE_DOCUMENT_INTELLIGENCE_ENDPOINT && env.AZURE_STORAGE_BLOB_URL) {
-  const ai = createAiClient({
-    provider: providerFromEnv(process.env, appCredential),
-    budget: createAiTokenBudget(sideDb),
-  });
+  const ai = sharedAi();
   const blobs = createBlobStore({ url: env.AZURE_STORAGE_BLOB_URL, credential: appCredential });
   evidenceHandlers.push(
     ...createFileReadHandlers({
@@ -984,8 +1021,15 @@ const unhandled = {
   ),
 };
 
+// The person-initiated events' handlers on their own queue, and still on the pack summaries' queue for events sent there
+// before the switch.
+if (decisionsQueue === DECISIONS_QUEUE)
+  CONSUMERS[DECISIONS_QUEUE] = (CONSUMERS[PACK_SUMMARY_QUEUE] ?? []).filter(
+    (h) => QUEUES[h.event.type] === DECISIONS_QUEUE,
+  );
+
 const consumers = Object.entries(CONSUMERS).map(([queue, handlers]) => {
-  const consumer = createConsumer({ db: appDb, queue, handlers, now, signal: stop.signal, slots });
+  const consumer = createConsumer({ db: appDb, queue, handlers, now, scheduler, slots });
   const receiver = openReceiver(appBus, queue);
   return { consumer, receiver, subscription: subscribe(receiver, consumer.handle) };
 });
@@ -1020,6 +1064,7 @@ const relayOnce = createRelay({
   db: relayDb,
   schemas: OUTBOXES,
   queueFor: (type) => QUEUES[type],
+  waits,
   send: (queue, envelope) => outboxBus.send(queue, envelope, stop.signal),
   now,
   signal: stop.signal,
@@ -1055,6 +1100,19 @@ const purgeRoleRequests = systemConsumer(
   () => createRoleRequests(appDb, createAudit(appDb, now), now).purge(),
 );
 const PURGE_EVERY_MS = 24 * 60 * 60_000;
+// Sent outbox rows and old inbox rows (AIV-P1-425). Unsent and parked rows are never deleted.
+const pruneOldMessages = systemConsumer(
+  'prune sent outbox rows and old inbox rows: every workspace in its own transaction, under its RLS',
+  async () => {
+    const removed = { outbox: 0, inbox: 0 };
+    for (const { id } of await createWorkspaceDirectory(appDb).listStatuses()) {
+      const pruned = await withWorkspace(appDb, id, (tx) => pruneMessages(tx, MESSAGE_SCHEMAS, now()));
+      removed.outbox += pruned.outbox;
+      removed.inbox += pruned.inbox;
+    }
+    return removed;
+  },
+);
 let purgedAt = 0;
 
 // The shortlist reminders after their answer-by day (AIV-P1-268), every 10 minutes on the worker's one replica. Only
@@ -1278,6 +1336,12 @@ while (!stop.signal.aborted) {
   const wait = await relayPass();
   // On start, then once a day. Idempotent, so a restart that runs it again purges nothing new.
   if (now().getTime() - purgedAt >= PURGE_EVERY_MS) {
+    try {
+      // Row counts only (AGENTS.md 1.2).
+      log.info(await pruneOldMessages(), 'sent messages pruned');
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'message pruning failed');
+    }
     purgedAt = now().getTime();
     try {
       // Counts only, never a transcript's text (AGENTS.md 1.2).

@@ -27,7 +27,7 @@ const show = (node: React.ReactNode) => render(<IntlProvider {...intl}>{node}</I
 const links = () => screen.getAllByRole('link').map((a) => [a.textContent, a.getAttribute('href')]);
 
 describe('the team pages’ header', () => {
-  it('People: the way back to Settings, "Team", whose team it is, the two ways to add people and the two tabs', async () => {
+  it('People: the way back to Settings, "Team", whose team it is, the two ways to add people and the three tabs', async () => {
     show(await TeamHeader({ current: 'people', workspace: 'Meridian Talent', manages: true }));
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Team');
     expect(screen.getByText('Everyone who works in Meridian Talent')).toBeTruthy();
@@ -36,11 +36,10 @@ describe('the team pages’ header', () => {
       ['Add many at once', '/app/settings/members/import'],
       ['Add people', '/app/settings/members/new'],
       ['People', '/app/settings/members'],
+      ['Groups', '/app/settings/groups'],
       ['Roles', '/app/settings/members/roles'],
     ]);
     expect(screen.getByRole('link', { name: 'People' }).getAttribute('aria-current')).toBe('page');
-    // Not built yet: the "Groups" tab (AIV-P2-216).
-    expect(screen.queryByText(/Groups/)).toBeNull();
   });
 
   it('Roles for a recruiter: no "People" tab and no "Add people", which would only answer 403', async () => {
@@ -48,6 +47,15 @@ describe('the team pages’ header', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Roles');
     expect(screen.getByText('What each person can do in your workspace')).toBeTruthy();
     expect(links()).toEqual([['Settings', '/app/settings']]);
+  });
+
+  it("Roles for a group's leader: the Groups and Roles tabs, and no team list (AIV-P2-216)", async () => {
+    show(await TeamHeader({ current: 'roles', leads: true }));
+    expect(links()).toEqual([
+      ['Settings', '/app/settings'],
+      ['Groups', '/app/settings/groups'],
+      ['Roles', '/app/settings/members/roles'],
+    ]);
   });
 });
 

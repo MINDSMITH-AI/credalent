@@ -10,6 +10,8 @@ beforeEach(() => {
   vi.stubEnv('AUTH_URL', 'https://app.credalent.example');
   vi.stubEnv('DATABASE_URL', 'postgres://aivera_app@db.example:5432/aivera');
   isReachable.mockReset();
+  // The readiness answer is cached for 5 s (maintenance.ts): each test starts cold.
+  vi.resetModules();
 });
 
 describe('GET /api/health', () => {

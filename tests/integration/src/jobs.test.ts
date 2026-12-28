@@ -224,6 +224,8 @@ describe('Migrations', () => {
       { table: 'job_source_file', name: 'job_source_file_job_scope', permissive: 'RESTRICTIVE' },
       { table: 'job_source_file', name: 'job_source_file_tenant_isolation', permissive: 'PERMISSIVE' },
       { table: 'library_definition', name: 'library_definition_tenant_isolation', permissive: 'PERMISSIVE' },
+      { table: 'outbox', name: 'outbox_app_requeue', permissive: 'RESTRICTIVE' },
+      { table: 'outbox', name: 'outbox_app_retention', permissive: 'RESTRICTIVE' },
       { table: 'outbox', name: 'outbox_relay_mark', permissive: 'PERMISSIVE' },
       { table: 'outbox', name: 'outbox_relay_read', permissive: 'PERMISSIVE' },
       { table: 'outbox', name: 'outbox_tenant_isolation', permissive: 'PERMISSIVE' },

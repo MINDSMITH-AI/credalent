@@ -1,7 +1,7 @@
 // One person in the team (AIV-P2-212, AIV-P2-213, R-TeamPerson artboard). Pure: no React, no I/O (ADR-003). Only types
 // come from the module packages: a value would pull the module into the page's script.
 import type { Action } from '@credalent/audit';
-import type { Role, WorkKind } from '@credalent/workspaces';
+import type { JobChoice, Role, WorkKind } from '@credalent/workspaces';
 import { z } from 'zod';
 import { JOB_SCOPED, type AddRole, type ManageError, type Option, type When } from './members.ts';
 
@@ -53,6 +53,28 @@ export const rolePreview = (from: Role, to: AddRole) => {
   return { will: to, place: free === freed ? null : freed ? ('free' as const) : ('used' as const) };
 };
 
+/** What a recruiter in a group does on one job (AIV-P2-215, AIV-P2-216); the module's own `JobChoice`. */
+export const JOB_CHOICES = ['hidden', 'look', 'work'] as const satisfies readonly JobChoice[];
+
+/** One open job on a grouped recruiter's page: `choice` is what holds now, from their groups or an admin's choice. */
+export type JobRow = { id: string; title: string; client: string | null; choice: JobChoice };
+
+/** The jobs whose choice was changed on the page, with the new one. */
+export const choicesChanged = (rows: readonly JobRow[], picked: Readonly<Record<string, JobChoice>>) =>
+  rows.flatMap((row) => {
+    const choice = picked[row.id];
+    return choice && choice !== row.choice ? [{ ...row, choice }] : [];
+  });
+
+export const jobChoicesSchema = z.strictObject({
+  userId: z.uuid(),
+  choices: z
+    .array(z.strictObject({ jobId: z.uuid(), choice: z.enum(JOB_CHOICES) }))
+    .min(1)
+    .max(500),
+});
+export type JobChoicesInput = z.infer<typeof jobChoicesSchema>;
+
 /** One person as their page shows them, for the owner and admins only. */
 export type PersonFacts = {
   id: string;
@@ -69,6 +91,8 @@ export type PersonFacts = {
   clientIds: string[];
   jobs: Option[];
   clients: Option[] | null;
+  /** A recruiter's groups (AIV-P2-216), with every open job; null for anyone else, and for a recruiter in no group. */
+  inGroups: { names: string[]; rows: JobRow[] } | null;
   work: WorkGroup[];
   /** Their last entries in this workspace's audit log, newest first: what and when, never a value or a name. */
   lately: { id: string; action: Action; when: When }[];
@@ -88,7 +112,8 @@ export type RemoveResult =
   | { ok: false; error: 'left'; left: { kind: WorkKind; label: string }[] }
   | { ok: false; error: 'receiver' | ManageError };
 
-export type PersonDialog = { kind: 'role' | 'signOut' | 'remove' } | { kind: 'jobs'; form: FormData; names: string[] };
+export type PersonDialog =
+  { kind: 'role' | 'signOut' | 'remove' | 'choices' } | { kind: 'jobs'; form: FormData; names: string[] };
 
 /** The page's view model: the person, the role picked, the open preview and what the last change answered. */
 export type PersonView = {
@@ -96,6 +121,9 @@ export type PersonView = {
   /** The role picked in the cards; null for the owner, whose role is not one a person is given. */
   role: AddRole | null;
   onRole: (role: AddRole) => void;
+  /** The choices picked in "Their jobs" and not saved yet, by job. */
+  picked: Readonly<Record<string, JobChoice>>;
+  onPick: (jobId: string, choice: JobChoice) => void;
   dialog: PersonDialog | null;
   onOpen: (dialog: PersonDialog) => void;
   onClose: () => void;

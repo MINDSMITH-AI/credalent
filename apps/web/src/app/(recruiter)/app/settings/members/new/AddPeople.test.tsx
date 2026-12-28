@@ -45,10 +45,24 @@ const JOBS = [
   { value: QA_JOB, label: 'QA Automation Engineer' },
   { value: '0190d4a2-0000-7000-8000-000000000901', label: 'VP of Product' },
 ];
-const show = ({ places = { used: 4, limit: 10 } as Places | null, outbound = true } = {}) =>
+const GROUPS = [
+  { value: 'dubai', label: 'Dubai technology', openJobs: 4, jobs: JOBS.slice(0, 1), clients: null },
+  { value: 'sharjah', label: 'Sharjah', openJobs: 1, jobs: JOBS.slice(1), clients: null },
+];
+type Shown = Partial<React.ComponentProps<typeof AddPeopleClient>>;
+const show = ({ places = { used: 4, limit: 10 } as Places | null, outbound = true, ...more }: Shown = {}) =>
   render(
     <IntlProvider {...intl}>
-      <AddPeopleClient jobs={JOBS} clients={null} places={places} onTeam={['omar@example.com']} outbound={outbound} />
+      <AddPeopleClient
+        groups={[]}
+        leads={false}
+        jobs={JOBS}
+        clients={null}
+        places={places}
+        onTeam={['omar@example.com']}
+        outbound={outbound}
+        {...more}
+      />
     </IntlProvider>,
   );
 const type = (text: string) => userEvent.type(screen.getByRole('textbox', { name: 'Work email' }), text);
@@ -105,6 +119,7 @@ describe('Scenario: Two recruiters', () => {
       role: 'recruiter',
       jobIds: [],
       clientIds: [],
+      groupId: null,
       words: '',
       requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/),
     });
@@ -359,5 +374,60 @@ describe('Scenario: Email off', () => {
     );
     expect(document.body.textContent).toContain('These invitations were already made. Nothing was sent again.');
     expect(screen.queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('"A group" in "What can they see?" (AIV-P2-216)', () => {
+  it('a recruiter is added to every job or to a group, and the preview says they will see only its work', async () => {
+    const { container } = show({ groups: GROUPS });
+    expect((screen.getByRole('radio', { name: 'Every job' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: 'A group' }));
+    expect(screen.getByText('New jobs in the group appear by themselves.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Dubai technology, 4 jobs',
+      'Sharjah, 1 job',
+    ]);
+    await userEvent.click(screen.getByRole('option', { name: 'Sharjah, 1 job' }));
+    await type('hana@example.com');
+    await noAxeViolations(container);
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('They join Sharjah and will see only this group’s work.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Send invitation' }));
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ role: 'recruiter', groupId: 'sharjah' });
+  });
+
+  it('no choice of group for the other roles, and none where the company has no group', async () => {
+    show({ groups: GROUPS, groupId: 'dubai' });
+    // Opened from the group's own card.
+    expect((screen.getByRole('radio', { name: 'A group' }) as HTMLInputElement).checked).toBe(true);
+    await userEvent.click(screen.getByRole('radio', { name: /^Workspace admin/ }));
+    expect(screen.queryByRole('radio', { name: 'A group' })).toBeNull();
+    await type('hana@example.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send invitation' }));
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ role: 'admin', groupId: null });
+    cleanup();
+    show();
+    expect(screen.queryByRole('radio', { name: 'A group' })).toBeNull();
+  });
+
+  it("a leader adds recruiters and interviewers to their own group, an interviewer to that group's jobs only", async () => {
+    const { container } = show({ groups: GROUPS.slice(0, 1), leads: true, onTeam: [] });
+    const roles = within(screen.getByRole('radiogroup', { name: 'What will they do?' })).getAllByRole('radio');
+    expect(roles).toHaveLength(2);
+    expect(screen.getByText('They join your group, Dubai technology, and see its work only.')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'add many at once' })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /^Interviewer/ }));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'QA Automation Engineer' }));
+    await type('hana@example.com');
+    await noAxeViolations(container);
+    send.mockResolvedValueOnce(invited());
+    await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send invitation' }));
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ role: 'interviewer', jobIds: [QA_JOB], groupId: 'dubai' });
+    expect(screen.getByRole('link', { name: 'Back to Groups' }).getAttribute('href')).toBe('/app/settings/groups');
   });
 });

@@ -10,12 +10,16 @@ import { refusedToNoAccess } from '@/server/noAccess';
 import { getAudit } from '@/server/operator';
 import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import {
+  jobChoicesSchema,
   removePersonSchema,
   signOutPersonSchema,
+  type JobChoicesInput,
   type RemovePersonInput,
   type RemoveResult,
 } from '../domain/person.ts';
+import { getJobs } from '@/server/jobs';
 import { RemovalRefused, removeMember } from './removeMember.ts';
+import { groupCovers } from './teamRules.ts';
 
 /** A refusal the 403 page answers: the owner, oneself, or someone who is not in this workspace. */
 const refused = (error: unknown) =>
@@ -85,4 +89,44 @@ export async function signOutPerson(raw: { userId: string }): Promise<{ ok: bool
   if (!result) redirect(NO_ACCESS);
   revalidatePath('/app/settings', 'layout');
   return { ok: true };
+}
+
+/**
+ * "Save jobs" for a recruiter in a group (AIV-P2-216): what they do on each job changed, all or none, each audited by the
+ * module. A choice that is what their groups give anyway is stored as none, so the group goes on deciding; every other
+ * one comes before the group. Only the workspace's own jobs. Who may: as `removeFromTeam`, asked by the module.
+ */
+export async function setJobChoices(raw: JobChoicesInput): Promise<{ ok: boolean }> {
+  const input = jobChoicesSchema.safeParse(raw);
+  if (!input.success) return { ok: false };
+  const { userId, choices } = input.data;
+  let result;
+  try {
+    result = await inActiveWorkspace(async (ctx) => {
+      const workspaces = getWorkspaces();
+      // SAFETY: before anything is read; `setJobChoice` asks again for each choice.
+      await workspaces.authorize(ctx, 'group.manage');
+      const jobs = new Map((await getJobs().listJobs(ctx)).map((job) => [job.id, job]));
+      const groups = (await workspaces.listGroups(ctx)).filter((group) => group.memberUserIds.includes(userId));
+      // Taken out of their last group since the page was read: they see every job, and a choice would do nothing.
+      if (groups.length === 0) return false;
+      for (const { jobId, choice } of choices) {
+        const job = jobs.get(jobId);
+        // SAFETY: the workspaces module cannot check a job id, so another workspace's is refused here.
+        if (!job) throw new WorkspaceError('jobs_required');
+        const byGroup = groupCovers(groups, job) ? 'work' : 'hidden';
+        await workspaces.setJobChoice(ctx, { userId, jobId, choice: choice === byGroup ? null : choice });
+      }
+      return true;
+    });
+  } catch (error) {
+    refusedToNoAccess(error);
+    unstable_rethrow(error);
+    if (refused(error)) redirect(NO_ACCESS);
+    logFailure('members-job-choices', error);
+    return { ok: false };
+  }
+  if (!result) redirect(NO_ACCESS);
+  revalidatePath('/app', 'layout');
+  return { ok: result.value };
 }
