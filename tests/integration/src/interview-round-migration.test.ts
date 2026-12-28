@@ -60,6 +60,9 @@ afterAll(async () => {
 describe('Migration 0007 (AIV-P2-095)', () => {
   // SAFETY: mutation check: swapped 2 and 3 in 0007's USING mapping -> this test failed (Round 2 read 3)
   it('turns Round 1, 2 and 3 of stored interviews into 1, 2 and 3, with no name or format', async () => {
+    // A later migration's job-scope policy reads jobs.job (AIV-P1-410), which migrates before this module.
+    await migrator.execute(sql`create schema if not exists jobs`);
+    await migrator.execute(sql`create table jobs.job (id uuid)`);
     await run(before);
     await migrator.transaction(async (tx) => {
       await tx.execute(sql`select set_config('app.workspace_id', ${W}, true)`);

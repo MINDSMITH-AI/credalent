@@ -69,5 +69,6 @@ test('J0: the console shows a trial that ended, the member is not paused, and th
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: 'Trial extended.' })).toBeVisible();
-  await expect(status).toHaveText('Active');
+  // A running trial says how long is left (AIV-P5-056).
+  await expect(status).toHaveText('Trial, 7 days left');
 });

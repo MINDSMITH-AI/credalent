@@ -4,6 +4,8 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
+import { listParked, requeueParked, WORKSPACE_OUTBOXES } from '@credalent/db/retention';
 import type {
   ChangePlanInput,
   EndSubscriptionFields,
@@ -80,6 +82,7 @@ import {
   type OperatorInvitation,
   type OperatorRole,
   resendNeedsAsking,
+  type RoleRequestStatus,
   teamRule,
   type SaveMonthInput,
   type SetDecisionInput,
@@ -121,7 +124,13 @@ import {
   supportSettingsAsSystem,
   membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
-import { SupportAccessError, WorkspaceError, type SupportSection } from '@credalent/workspaces';
+import {
+  SupportAccessError,
+  WorkspaceError,
+  trialDaysLeft,
+  type SupportSection,
+  type WorkspaceType,
+} from '@credalent/workspaces';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
@@ -158,6 +167,7 @@ import {
   type ListFilter,
 } from '@credalent/notifications/composition';
 import { firstOfEach } from '@/features/ops/domain/bell.ts';
+import { ROLE_REQUEST_PAGE_SIZE, type RoleRequestList } from '@/features/ops/domain/roleRequests.ts';
 import { accessPanelOf, type SupportAccessPanel } from '@/features/ops/domain/supportAccess.ts';
 import {
   byLoad,
@@ -176,6 +186,9 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
+import { deletionCounts, deletionDue, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
+import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
 import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
@@ -202,6 +215,7 @@ import { getPlatformSettings } from './platformSettings';
 import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/companyPeople.ts';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
+import { getRoleRequests } from './roleRequests';
 import { getWorkspaces } from './workspace';
 import { membersLock } from './features';
 
@@ -285,7 +299,11 @@ const opsReads = () =>
  * A workspace's platform facts with its job count and AI token use: metadata only, never a member or candidate
  * (ADR-012 point 7). `ai` is null when the usage store cannot be read ("Not yet available", AGENTS.md 1.7).
  */
-type WorkspaceFacts = WorkspaceSummary & { jobs: number; ai: AiTokenUse | null };
+type WorkspaceFacts = WorkspaceSummary & {
+  jobs: number;
+  ai: AiTokenUse | null;
+  trial?: { daysLeft: number; seats: number | null; used: number } | null;
+};
 
 // The UTC day on the server's clock, the same day the AI client charges (packages/ai client.ts).
 const utcToday = () => new Date().toISOString().slice(0, 10);
@@ -304,7 +322,14 @@ const withFacts = async (summary: WorkspaceSummary, aiDays: number): Promise<Wor
         return null;
       }),
   ]);
-  return { ...summary, jobs, ai };
+  // The pilot shows no plan or trial (ADR-023 point 1).
+  const running =
+    !pilotMode() && summary.status === 'active' && summary.trialEndsOn && trialDaysLeft(summary.trialEndsOn, clock());
+  const trial =
+    typeof running === 'number' && running >= 0
+      ? { daysLeft: running, seats: summary.trialSeats ?? null, used: summary.placeMembers ?? 0 }
+      : null;
+  return { ...summary, jobs, ai, trial };
 };
 
 /** One page of the workspaces list, with today's AI tokens. Checks the policy itself too, so no caller can skip it. */
@@ -328,6 +353,64 @@ export async function listWorkspaceFacts(
   }
   const { total, summaries } = await opsReads().workspaces.listSummaries(search);
   return { total, rows: await Promise.all(summaries.map((summary) => withFacts(summary, 1))) };
+}
+
+/** How many active workspaces are on a running trial, for the list's header (AIV-P5-056). A count only. */
+export async function countOnTrial(): Promise<number | null> {
+  await platformOperator('workspaces.view');
+  if (pilotMode()) return null;
+  const facts = await opsReads().workspaces.listForBell();
+  return facts.filter((w) => w.status === 'active' && w.trialEndsOn && trialDaysLeft(w.trialEndsOn, clock()) >= 0)
+    .length;
+}
+
+const inviteUrl = (origin: string, token: string) => `${origin}/invite?${new URLSearchParams({ token })}`;
+
+/** Whether another workspace has the name, for the create dialog's preview (AIV-P5-056). */
+export async function newWorkspaceNameTaken(name: string): Promise<boolean> {
+  await platformOperator('workspaces.set_up');
+  return getWorkspaces().workspaceNameTaken(name);
+}
+
+/**
+ * Creates a customer's workspace on trial and invites its first admin, as the signed-in operator, who becomes no member
+ * (AIV-P5-056). The invitation email is queued in the workspace's own transaction; where sending is off the link is
+ * given once to copy, never stored or logged.
+ */
+export async function createWorkspaceForCustomer(input: {
+  requestKey: string;
+  name: string;
+  type: WorkspaceType;
+  adminEmail: string;
+}): Promise<{ link: string | null; emailed: boolean }> {
+  const by = await platformOperator('workspaces.set_up');
+  const outbound = getNotifications();
+  const created = await getWorkspaces().createForCustomer(
+    { operatorId: by.userId, ...input },
+    outbound
+      ? ({ tx, invitation, token }) =>
+          outbound.notifications
+            .queueEmail(
+              { tx, workspaceId: input.requestKey },
+              {
+                template: 'member-invitation',
+                to: invitation.email,
+                causedBy: invitation.id,
+                sender: { ...teamSender(by), workspace: input.name },
+                data: {
+                  role: invitation.role,
+                  scope: null,
+                  expiresAt: invitation.expiresAt,
+                  link: inviteUrl(outbound.origin, token),
+                },
+              },
+            )
+            .then(() => undefined)
+      : undefined,
+  );
+  // shortcut: the link is given once and the console cannot send or copy it again (the workspace has no member who
+  // could); add an operator "send again" before real customers are set up this way.
+  return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null, emailed: !!outbound };
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */
@@ -355,6 +438,7 @@ type OperatorActionName =
   | 'ai_budget.changed'
   | 'workspace.plan_changed'
   | 'workspace.trial_extended'
+  | 'workspace.created_by_operator'
   | 'subscription.ended'
   | 'support_access.requested'
   | 'support_access.withdrawn';
@@ -363,6 +447,7 @@ const OPERATOR_ACTIONS: readonly string[] = [
   'ai_budget.changed',
   'workspace.plan_changed',
   'workspace.trial_extended',
+  'workspace.created_by_operator',
   'subscription.ended',
   'support_access.requested',
   'support_access.withdrawn',
@@ -701,7 +786,7 @@ export async function dashboardReads(): Promise<DashboardReads> {
   // A figure the role may not see is not read (AIV-P2-199): undefined, and its tile is not drawn.
   const statuses = operatorMay(role, 'workspaces.view') ? opsReads().workspaces.listStatuses() : undefined;
   const today = utcToday();
-  const [workspaces, ai, catalogue] = await Promise.all([
+  const [workspaces, ai, catalogue, privacy] = await Promise.all([
     statuses?.catch(failed('workspaces')),
     statuses?.then((all) => Promise.all(all.map(({ id }) => opsReads().ai.usage(id, today, 1)))).catch(failed('ai')),
     operatorMay(role, 'master_data.view')
@@ -710,8 +795,11 @@ export async function dashboardReads(): Promise<DashboardReads> {
           .then(({ published }) => ({ version: published.version }))
           .catch(failed('catalogue'))
       : undefined,
+    operatorMay(role, 'privacy.handle')
+      ? readDeletionRequests().then(deletionCounts).catch(failed('privacy'))
+      : undefined,
   ]);
-  return { workspaces, ai, catalogue };
+  return { workspaces, ai, catalogue, privacy };
 }
 
 /** Every workspace's summary, for the console reads that go through each workspace in turn. */
@@ -719,6 +807,87 @@ export async function dashboardReads(): Promise<DashboardReads> {
 // point 6), upgrade with aivera_ops.
 const allWorkspaces = async () =>
   (await opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
+
+let deletions: DeletionQueue | undefined;
+// The deletion request queue (AIV-P1-404): only this file builds it (the architecture rule lets no other candidates
+// import into the console).
+const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
+
+/** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
+async function readDeletionRequests() {
+  const now = new Date();
+  const lists = await Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) =>
+      (await deletionQueue().listDeletionRequests(id)).map((r) => ({
+        workspaceId: id,
+        workspaceName: name,
+        requestId: r.requestId,
+        personId: r.personId,
+        requestedAt: r.requestedAt,
+        status: r.status,
+        handledBy: r.handledBy,
+        ...deletionDue(r.requestedAt, r.status, now),
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+}
+
+/** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
+export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
+  await platformOperator('privacy.handle');
+  const rows = await readDeletionRequests();
+  const operators = [...new Set(rows.flatMap((r) => r.handledBy ?? []))];
+  const names = new Map(
+    await Promise.all(
+      operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
+    ),
+  );
+  return rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) }));
+}
+
+/** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
+export async function markDeletionRequest(input: MarkDeletionRequest): Promise<'marked' | 'erasing'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().markDeletionRequest({ operatorId: userId, ...input });
+}
+
+/** Every workspace's parked events (AIV-P1-425), oldest first: ids, type and reason only. Checks the policy too. */
+export async function parkedEvents(): Promise<ParkedRow[]> {
+  await platformOperator('events.requeue');
+  const lists = await Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) =>
+      (await withWorkspace(getDb(), id, (tx) => listParked(tx, WORKSPACE_OUTBOXES))).map((event) => ({
+        ...event,
+        workspaceId: id,
+        workspaceName: name,
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+}
+
+/**
+ * Sends a parked event again (AIV-P1-425), audited in both logs in the same transaction, the workspace's entry last,
+ * with the reason it was parked as the note. Nothing happens when it is no longer parked. Checks the policy too.
+ */
+export async function requeueParkedEvent(input: { workspaceId: string; schema: string; id: string }): Promise<void> {
+  const { userId } = await platformOperator('events.requeue');
+  const { workspaceId } = input;
+  await withWorkspace(getDb(), workspaceId, async (tx) => {
+    const event = (await listParked(tx, WORKSPACE_OUTBOXES)).find(
+      (e) => e.schema === input.schema && e.id === input.id,
+    );
+    if (!event || !(await requeueParked(tx, event.schema, event.id, clock()))) return;
+    const entry = {
+      action: 'outbox.event_requeued',
+      subject: { type: 'outbox_event', id: event.id },
+      note: event.reason,
+    } as const;
+    await getAudit().recordPlatform({ actorId: userId, ...entry, after: { workspaceId } }, tx);
+    await getAudit().record({ tx, workspaceId, actor: { type: 'operator', id: userId } }, entry);
+  });
+}
 
 /** Every customer's workspace by id and name, for the invoices (server/invoices.ts). Checks the policy itself too. */
 export async function invoiceCustomers(): Promise<{ id: string; name: string }[]> {
@@ -2274,6 +2443,28 @@ export async function saveBusinessMonth(input: Omit<SaveMonthInput, 'operatorId'
 export async function setBusinessDecisionDay(input: Omit<SetDecisionInput, 'operatorId'>): Promise<void> {
   const { userId } = await platformOperator('business.money');
   await getBusinessRecords().setDecisionOn({ ...input, operatorId: userId });
+}
+
+// The website's role requests (AIV-P5-016). The contract checks no role, so every function here checks the policy first.
+
+/** One page of the requests in a status, and how many each status holds; a page past the end is the last one. */
+export async function listRoleRequests(filter: RoleRequestStatus, page: number): Promise<RoleRequestList> {
+  await platformOperator('role_requests.answer');
+  const read = (at: number) => getRoleRequests().list(filter, at, ROLE_REQUEST_PAGE_SIZE);
+  const found = await read(page);
+  // The last request of the last page was just closed: show the page before it, not an empty one.
+  const last = Math.max(1, Math.ceil(found.counts[filter] / ROLE_REQUEST_PAGE_SIZE));
+  return page > last ? { filter, page: last, ...(await read(last)) } : { filter, page, ...found };
+}
+
+export async function handleRoleRequest(requestId: string): Promise<void> {
+  const { userId } = await platformOperator('role_requests.answer');
+  await getRoleRequests().markHandled(requestId, userId);
+}
+
+export async function refuseRoleRequest(requestId: string, note: string): Promise<void> {
+  const { userId } = await platformOperator('role_requests.answer');
+  await getRoleRequests().decline(requestId, userId, note);
 }
 
 // Invoices (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069): each function checks the policy and is not found while the

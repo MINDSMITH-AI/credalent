@@ -26,6 +26,7 @@ describe('parseWebEnv', () => {
       OUTBOUND: 'off',
       PILOT_MODE: 'on',
       MAINTENANCE: 'off',
+      TRUSTED_PROXY_HOPS: 0,
       auth: null,
       candidateAuth: null,
       platformOperators: new Set(),

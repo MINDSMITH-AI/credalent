@@ -4,6 +4,7 @@ import {
   boolean,
   check,
   date,
+  index,
   integer,
   jsonb,
   pgSchema,
@@ -15,6 +16,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { AUDIENCES, SOURCES, type MonthFields } from '../domain/business.ts';
 import { OPERATOR_ROLES } from '../domain/permissions.ts';
+import { ROLE_REQUEST_STATUSES } from '../domain/roleRequests.ts';
 
 export const ops = pgSchema('ops');
 
@@ -201,5 +203,36 @@ export const approvalRequest = ops.table(
     uniqueIndex('approval_request_open_idx')
       .on(t.action, t.inputHash)
       .where(sql`${t.decision} is null`),
+  ],
+);
+
+// A website visitor's "Tell us the role you need" (AIV-P5-016): platform data with no workspace
+// (tenancy.test.ts GLOBAL_TABLES). It holds a prospective recruiter's name, work email and words, never a candidate's,
+// and is deleted after 180 days. The email is lower-cased on the way in.
+export const roleRequest = ops.table(
+  'role_request',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    email: text().notNull(),
+    role: text().notNull(),
+    note: text(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull(),
+    status: text({ enum: ROLE_REQUEST_STATUSES }).notNull().default('open'),
+    // The operator's identity user id (opaque); null while open.
+    decidedBy: uuid('decided_by'),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (t) => [
+    check('role_request_status_check', sql`${t.status} in ${oneOf(ROLE_REQUEST_STATUSES)}`),
+    check(
+      'role_request_decided_whole',
+      sql`(${t.status} = 'open') = (${t.decidedBy} is null) and (${t.decidedBy} is null) = (${t.decidedAt} is null)`,
+    ),
+    // One open request per email, role and note: a retried send stores nothing more.
+    uniqueIndex('role_request_open_idx')
+      .on(sql`md5(${t.email} || chr(10) || ${t.role} || chr(10) || coalesce(${t.note}, ''))`)
+      .where(sql`${t.status} = 'open'`),
+    index('role_request_status_received_idx').on(t.status, t.receivedAt),
   ],
 );

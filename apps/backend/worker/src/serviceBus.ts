@@ -1,6 +1,6 @@
 // The Service Bus side of the worker host (AIV-P0-015): the message shape, scheduled enqueue, and the adapter from a
 // received message to the consumer's Delivery. The consumer logic itself is SDK-free (@credalent/db/consumer).
-import type { Delivery, Scheduler } from '@credalent/db/consumer';
+import type { Delivery, Retry, Scheduler } from '@credalent/db/consumer';
 import type { Envelope } from '@credalent/db';
 import { envelopeSchema } from '@credalent/db';
 import { log } from '@credalent/observability';
@@ -20,11 +20,32 @@ export const toMessage = (envelope: Envelope) => ({
   subject: envelope.type,
 });
 
+/**
+ * A copy the consumer scheduled: its own message id, so duplicate detection (a later tier) never drops it; the inbox
+ * still knows the envelope's.
+ */
+const retryMessage = (envelope: Envelope, at: Date, retry: Retry) => ({
+  ...toMessage(envelope),
+  messageId: `${envelope.id}:${at.getTime()}`,
+  applicationProperties: {
+    retryAttempt: retry.attempt,
+    ...(retry.outageSince && { outageSince: retry.outageSince }),
+  },
+});
+
+const retryOf = ({ applicationProperties: props }: ServiceBusReceivedMessage): Retry | undefined => {
+  const { retryAttempt, outageSince } = props ?? {};
+  if (typeof retryAttempt !== 'number') return undefined;
+  return { attempt: retryAttempt, outageSince: typeof outageSince === 'string' ? outageSince : undefined };
+};
+
 /** Scheduled enqueue: not delivered before `at`; the returned sequence number cancels it. */
 export function createScheduler(senderFor: (queue: string) => ServiceBusSender): Scheduler {
   return {
-    async schedule(queue, envelope, at) {
-      const [sequenceNumber] = await senderFor(queue).scheduleMessages(toMessage(envelopeSchema.parse(envelope)), at);
+    async schedule(queue, envelope, at, retry) {
+      const parsed = envelopeSchema.parse(envelope);
+      const message = retry ? retryMessage(parsed, at, retry) : toMessage(parsed);
+      const [sequenceNumber] = await senderFor(queue).scheduleMessages(message, at);
       if (!sequenceNumber) throw new Error('Service Bus returned no sequence number for the scheduled message');
       return sequenceNumber.toString();
     },
@@ -38,6 +59,7 @@ export const toDelivery = (receiver: ServiceBusReceiver, message: ServiceBusRece
   // AMQP counts earlier failed deliveries, so the first delivery reads 0.
   deliveryCount: (message.deliveryCount ?? 0) + 1,
   enqueuedAt: message.enqueuedTimeUtc,
+  retry: retryOf(message),
   complete: () => receiver.completeMessage(message),
   abandon: () => receiver.abandonMessage(message),
   // Both fields hold the fixed code, so nothing from the payload or an error message reaches the dead-letter metadata.
@@ -58,6 +80,9 @@ export function systemConsumer<T>(reason: string, handle: () => Promise<T>): () 
 export function systemConsumer<T>(_reason: string, handle: T): T {
   return handle;
 }
+
+/** The queue of what a person recorded or approved: no AI work waits ahead of it (AIV-P1-424). */
+export const DECISIONS_QUEUE = 'decisions';
 
 /** The queue of the events nothing handles yet (apps/backend/worker/src/main.ts, QUEUES). */
 export const UNHANDLED_QUEUE = 'candidates';

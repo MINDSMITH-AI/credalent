@@ -1499,6 +1499,8 @@
     "noWorkspaceTitle": "Create workspace",
     "noWorkspaceLead": "You are signed in and not in a workspace yet. A workspace is your company’s private space in Credalent: its jobs, candidates and team. Create yours to add your first job.",
     "noWorkspace": "Joining a team instead? Ask your workspace admin to add you to their workspace.",
+    "memberPausedTitle": "Your access is paused",
+    "memberPaused": "Your access to {workspace} is paused. Ask your workspace admin.",
     "pausedTitle": "This workspace is paused.",
     "paused": "You can read everything. New work is paused until Credalent reactivates the workspace.",
     "waitingTitle": "Waiting for approval",
@@ -2685,6 +2687,12 @@
         "live": "Version {version, number} live",
         "view": "Open master data",
         "error": "We could not load master data. Try again."
+      },
+      "privacy": {
+        "label": "Deletion requests open",
+        "overdue": "{count, plural, =0 {none overdue} other {# overdue}}",
+        "view": "View privacy requests",
+        "error": "We could not load deletion requests. Try again."
       }
     },
     "secondPerson": {
@@ -2983,6 +2991,15 @@
           "people_view": "See a company’s people",
           "people": "Help a company’s people sign in",
           "owner": "Change a company’s owner"
+        },
+        "role_requests": {
+          "answer": "Answer job requests from the website"
+        },
+        "privacy": {
+          "handle": "Handle deletion requests"
+        },
+        "events": {
+          "requeue": "Send parked events again"
         }
       },
       "breadcrumb": "Breadcrumb",
@@ -3197,7 +3214,10 @@
       "features": "Feature master",
       "support": "Support",
       "notifications": "Notifications",
-      "business": "Business"
+      "business": "Business",
+      "requests": "Job requests",
+      "privacy": "Privacy requests",
+      "events": "Parked events"
     },
     "workspaces": {
       "title": "Workspaces",
@@ -3253,7 +3273,8 @@
             "approved": "Approved",
             "rejected": "Not approved",
             "plan_changed": "Plan or seats changed",
-            "trial_extended": "Trial extended"
+            "trial_extended": "Trial extended",
+            "created_by_operator": "Created from the console"
           },
           "subscription": {
             "ended": "Subscription ended"
@@ -3424,7 +3445,39 @@
           "pending": "Saving…",
           "done": "Trial extended."
         }
-      }
+      },
+      "onTrial": "{count, number} on trial.",
+      "trialLeft": "{days, plural, =0 {Trial, last day} one {Trial, # day left} other {Trial, # days left}}",
+      "membersOf": "{count, number} of {seats, number}",
+      "create": {
+        "open": "Create workspace",
+        "title": "Create workspace",
+        "close": "Close",
+        "name": "Workspace name",
+        "kind": "Kind",
+        "adminEmail": "Workspace admin’s email",
+        "plan": "Plan",
+        "trial": "Trial",
+        "dataIn": "Data stored in",
+        "uae": "United Arab Emirates",
+        "preview": "Preview",
+        "checking": "Checking…",
+        "confirm": "Create workspace",
+        "creating": "Creating…",
+        "back": "Back to edit",
+        "cancel": "Cancel",
+        "summary": "Create {name}, a {days, number}-day trial with {seats, number} seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.",
+        "failed": "That did not go through. Try again: the workspace is created once.",
+        "done": "{name} is created. The invitation is on its way to the admin’s email.",
+        "doneLink": "{name} is created. Email is off here: copy this invitation link and send it to the admin.",
+        "errors": {
+          "name_required": "Enter the workspace name.",
+          "name_taken": "A workspace with this name already exists.",
+          "adminEmail": "Enter the admin’s email address."
+        },
+        "doneNoLink": "{name} is created. Email is off here and the invitation link was already given."
+      },
+      "intro": "Each workspace is a separate company or agency, and their data never mixes."
     },
     "catalogue": {
       "title": "Master data",
@@ -4345,7 +4398,8 @@
           "approved": "Approved",
           "rejected": "Not approved",
           "plan_changed": "Plan or seats changed",
-          "trial_extended": "Trial extended"
+          "trial_extended": "Trial extended",
+          "created_by_operator": "Created from the console"
         },
         "catalogue": {
           "draft_opened": "Master data draft opened",
@@ -4409,6 +4463,11 @@
           "month_saved": "Business month saved",
           "decision_day_set": "Decision day set"
         },
+        "role_request": {
+          "handled": "Job request marked handled",
+          "declined": "Job request declined",
+          "expired": "Old job request deleted"
+        },
         "invoice": {
           "drafted": "Invoice drafted",
           "saved": "Invoice draft changed",
@@ -4423,6 +4482,12 @@
         },
         "billing_details": {
           "changed": "Customer’s billing details changed"
+        },
+        "candidate": {
+          "deletion_request_marked": "Deletion request status set"
+        },
+        "outbox": {
+          "event_requeued": "Parked event sent again"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -6412,6 +6477,118 @@
         "access_refused": "Support access was refused",
         "access_ended": "Support access was ended"
       }
+    },
+    "requests": {
+      "title": "Job requests",
+      "caption": "Job requests from the website",
+      "filterLabel": "Filter job requests",
+      "filters": {
+        "open": "Open",
+        "handled": "Handled",
+        "declined": "Declined"
+      },
+      "columns": {
+        "role": "Job",
+        "email": "Email",
+        "received": "Received",
+        "details": "Details",
+        "actions": "Actions"
+      },
+      "received": "{at, date, day} {at, time, clock} {zone}",
+      "empty": {
+        "open": "No open requests.",
+        "handled": "No handled requests.",
+        "declined": "No declined requests."
+      },
+      "note": "Their note",
+      "noNote": "No note.",
+      "show": "Show details",
+      "hide": "Hide details",
+      "showFor": "Show details of the request for {role} from {email}",
+      "hideFor": "Hide details of the request for {role} from {email}",
+      "handle": "Mark handled",
+      "handleName": "Mark handled: {role} from {email}",
+      "handled": "Marked as handled.",
+      "declinedDone": "Declined.",
+      "failed": "That did not work. Reload the page and try again.",
+      "decline": {
+        "open": "Decline",
+        "openName": "Decline: {role} from {email}",
+        "title": "Decline the request for {role}?",
+        "body": "It moves to Declined. Nothing is sent to the visitor.",
+        "reason": "Note",
+        "hint": "At least {min, number} characters. Kept in the audit log: no names or contact details.",
+        "confirm": "Confirm",
+        "pending": "Declining…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "Nothing changed. Reload the page and try again."
+      },
+      "loading": "Loading job requests…",
+      "error": "We could not load requests. Try again."
+    },
+    "privacy": {
+      "title": "Privacy requests",
+      "loading": "Loading the requests…",
+      "retry": "Try again",
+      "error": "We could not load the requests. Try again.",
+      "empty": "No deletion requests. Requests appear here when a candidate asks.",
+      "columns": {
+        "request": "Request",
+        "from": "From",
+        "heldBy": "Data held by",
+        "status": "Status",
+        "due": "Due",
+        "action": "Change status"
+      },
+      "deleteData": "Delete my data",
+      "requestId": "Request {id}",
+      "personId": "Person {id}",
+      "asked": "Asked {date}",
+      "from": "Candidate · …{ending}",
+      "status": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "done": "Done"
+      },
+      "setBy": "Set by {name}",
+      "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
+      "overdue": "Overdue",
+      "change": {
+        "open": "Change status",
+        "openLabel": "Change status of {request}",
+        "title": "Change status of {request}",
+        "body": "This records where the request stands. It does not delete anything.",
+        "erasing": "This request was approved and the data is still being erased. It reads Done by itself when the erasure finishes.",
+        "status": "Status",
+        "reason": "Reason (required)",
+        "reasonHint": "Say what was done. No names, emails or phone numbers.",
+        "confirm": "Confirm",
+        "pending": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "That did not go through."
+      }
+    },
+    "events": {
+      "title": "Parked events",
+      "loading": "Loading parked events…",
+      "retry": "Try again",
+      "error": "We could not load parked events. Try again.",
+      "empty": "No parked events. An event appears here when sending it has failed too many times.",
+      "columns": {
+        "workspace": "Workspace",
+        "type": "Event type",
+        "reason": "Reason",
+        "time": "Happened",
+        "action": "Send again"
+      },
+      "sendAgain": "Send again",
+      "sendAgainLabel": "Send again: {type}",
+      "reasons": {
+        "sendRefused": "The message service refused it",
+        "noQueue": "No queue takes this event type"
+      }
     }
   },
   "branding": {
@@ -8250,6 +8427,11 @@
         "used": "They will use a place."
       },
       "assistantEnds": "Their ChatGPT or Claude connection ends.",
+      "placeKept": "Their place stays used.",
+      "otherWorkspaces": "Their other workspaces work as before.",
+      "assistantStops": "Their ChatGPT or Claude connection stops here too.",
+      "handOverEnds": "The request for them to take over the workspace ends.",
+      "pauseHolds": "They still hold: {work}. A pause hands nothing over.",
       "save": "Save the change",
       "saving": "Saving…",
       "jobs": "Their jobs",
@@ -8308,6 +8490,16 @@
           "button": "Save jobs",
           "consequence": "It applies from the next page they open."
         },
+        "pause": {
+          "title": "Pause access for {person}?",
+          "button": "Pause access",
+          "consequence": "They are refused here from the next page they open. Resuming gives back what they could do, with the same jobs."
+        },
+        "resume": {
+          "title": "Resume access for {person}?",
+          "button": "Resume access",
+          "consequence": "They can work here again from the next page they open, as this page shows it."
+        },
         "signOut": {
           "title": "Sign {person} out everywhere?",
           "button": "Sign out everywhere",
@@ -8327,11 +8519,14 @@
       "errors": {
         "undoOpen": "This person handed the workspace over and can still undo it. They give that up first, or it ends after 7 days. Nothing was changed.",
         "failed": "That did not go through. Nothing was changed. Try again.",
+        "changed": "Their access was already changed. Nothing was changed now. Close this to see it.",
         "receiver": "Someone you chose can no longer take the work. Nothing was changed. Choose again.",
         "left": "They still have open work. Nothing was changed. Choose who takes it:"
       },
       "done": {
         "saved": "Saved.",
+        "paused": "{person} is paused.",
+        "resumed": "{person} can work here again.",
         "signedOut": "{person} is signed out everywhere."
       },
       "did": {
@@ -8358,7 +8553,8 @@
           "email_cancelled": "Cancelled an email to a candidate",
           "erasure_approved": "Approved deleting a candidate’s data",
           "erased": "Deleted a candidate’s data",
-          "erasure_completed": "Finished deleting a candidate’s data"
+          "erasure_completed": "Finished deleting a candidate’s data",
+          "deletion_request_marked": "Changed where a deletion request stands"
         },
         "decision": {
           "recorded": "Recorded a decision"
@@ -8391,7 +8587,8 @@
           "switched": "Opened this workspace",
           "plan_changed": "Changed the plan",
           "trial_extended": "Extended the trial",
-          "teams_transcripts_allowed": "Allowed Teams transcripts"
+          "teams_transcripts_allowed": "Allowed Teams transcripts",
+          "created_by_operator": "Created the workspace"
         },
         "client": {
           "added": "Added a client",
@@ -8636,6 +8833,9 @@
           "accepted": "Said yes to a person asking to join",
           "declined": "Said no to a person asking to join",
           "ended": "Ended a request to join"
+        },
+        "outbox": {
+          "event_requeued": "Sent a parked event again"
         }
       },
       "inGroups": "{count, plural, one {Group} other {Groups}}: {names}",

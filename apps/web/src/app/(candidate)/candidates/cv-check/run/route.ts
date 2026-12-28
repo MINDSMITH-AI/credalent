@@ -7,6 +7,7 @@ import { candidateSite } from '@/server/flags';
 import { publicEntry } from '@/server/publicEntry';
 import { getPublicJobs } from '@/server/publicJobs';
 import { windowLimiter } from '@/server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // The free CV check (AIV-P3-010). A route, not a server action: the file is the whole body, so its size is capped here
 // and by the proxy's own 10 MB. Nothing is stored; the file, its name its text and what the check found reach no log
@@ -60,7 +61,7 @@ export const POST = publicEntry(
   async (request: Request): Promise<Response> => {
     // Closed while the recruiter pilot runs, before the body is read (AIV-P2-094).
     candidateSite();
-    const address = request.headers.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
+    const address = addressOf(request.headers);
     if (!allow(address, Date.now()) || reading >= MAX_AT_ONCE) return refuse('limited', 429);
     reading += 1;
     try {

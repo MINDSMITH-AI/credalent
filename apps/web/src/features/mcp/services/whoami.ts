@@ -1,7 +1,7 @@
 import 'server-only';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getIdentity } from '@/server/auth';
-import { mcpSessionTool, noAudit } from '@/server/mcp';
+import { mcpSessionTool, noAudit, stopIfPaused } from '@/server/mcp';
 import { getWorkspaces } from '@/server/workspace';
 import { whoamiInput, whoamiOutput } from '../domain/tools';
 
@@ -14,10 +14,12 @@ import { whoamiInput, whoamiOutput } from '../domain/tools';
  * answers before the first run is settled and while ChatGPT and Claude are off (ADR-021 point 2).
  */
 export const whoami = mcpSessionTool(
-  async ({ userId }) => {
+  async ({ userId, workspaceId: bound }) => {
     const user = await getIdentity().getUser(userId);
     const activeId = await getWorkspaces().activeWorkspace(userId);
-    const active = (await getWorkspaces().listMyWorkspaces(userId)).find((w) => w.id === activeId);
+    const mine = await getWorkspaces().listMyWorkspaces(userId);
+    await stopIfPaused(userId, bound, mine);
+    const active = mine.find((w) => w.id === activeId);
     const t = await getTranslations(defaultLocale, defaultTimeZone);
     return {
       name: user?.displayName ?? null,

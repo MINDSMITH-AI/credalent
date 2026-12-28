@@ -24,6 +24,7 @@ const view: DashboardView = {
   oldestWaitingDays: 3,
   ai: { tokens: 2_820_000, nearBudget: 1, atBudget: 1 },
   catalogue: { version: 1 },
+  privacy: { open: 3, overdue: 1 },
 };
 const show = (v: Partial<DashboardView> = {}, mayApprove = true) =>
   render(
@@ -45,7 +46,7 @@ describe('a figure the role may not see has no tile', () => {
   });
 
   it('Marketing: no tiles and no empty section', () => {
-    const { container } = show({ statuses: undefined, ai: undefined, catalogue: undefined }, false);
+    const { container } = show({ statuses: undefined, ai: undefined, catalogue: undefined, privacy: undefined }, false);
     expect(container.textContent).toBe('');
   });
 });
@@ -65,6 +66,17 @@ describe('Scenario: The dashboard shows observed counts with links', () => {
     expect(screen.getByRole('link', { name: 'View suspended workspaces' }).getAttribute('href')).toBe(
       '/ops/workspaces?status=suspended',
     );
+  });
+});
+
+// AIV-P1-404.
+describe('Scenario: Deletion requests open and overdue', () => {
+  it('shows the open count marked "Observed", how many are overdue, and links to the queue', () => {
+    show();
+    const requests = tile('Deletion requests open').textContent;
+    expect(requests).toContain('3Observed');
+    expect(requests).toContain('1 overdue');
+    expect(screen.getByRole('link', { name: 'View privacy requests' }).getAttribute('href')).toBe('/ops/privacy');
   });
 });
 

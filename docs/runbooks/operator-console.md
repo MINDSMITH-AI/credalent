@@ -143,7 +143,7 @@ On a workspace's detail page, the "Account actions" card (AIV-P5-057) shows the 
 - **Change plan or seats** (a workspace with a subscription): choose the plan, the seats and "At the next renewal" or "Now", then Preview. The preview shows what changes and the next renewal's invoice before VAT, worked out on the server. Give a reason of at least 10 characters with no contact details, then Confirm. Fewer seats than are in use are refused; no member is ever removed. "Now" applies from today, with no part-period charge or refund (no invoice is made yet). A later change replaces one still to come, and the preview says so; choosing today's plan and seats cancels it. An add-on a change ends stays ended if the workspace moves back.
 - **Extend trial** (a workspace with a trial end day): 7 or 14 days, at most 30 in all. The days are added to the end day, or to today if the trial has ended. Confirm with a reason.
 - **When a trial ends** (the day after its end day, UTC) nothing is paused, refused, hidden or deleted. The workspace reads the default plan, like any workspace with no subscription (that reading is the entitlement check's, AIV-P5-042), and the console shows it as "Trial ended": on its page, in the workspace list (`?status=trial_ended`) and on its own dashboard tile, not under Active. The workspace's admins, and no other role, see one notice on every recruiter page: "Your trial has ended. Contact Credalent.", with no price, lock or link. Extending or starting a subscription removes the state. None of this shows while the pilot runs.
-- **Not built yet:** no email goes to the workspace admin (there is no email artboard), so tell them yourself. Nothing in the app starts a trial yet (AIV-P5-056, #1364).
+- **Not built yet:** no email goes to the workspace admin (there is no email artboard), so tell them yourself. A trial starts when an operator chooses "Create workspace" on the Workspaces page (14 days, 3 places, an invitation to the first admin).
 
 ## Approving new workspaces
 
@@ -195,9 +195,26 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 **Audit log** (`/ops/audit`, AIV-P2-054) lists the platform log newest first, 10 a page with "Next page" (the browser's back button returns), through `audit.listPlatformEntries` only. Each row is one height (AIV-P1-728): the day and time in UTC, the operator's display name (never an email; "Name not set" when the identity user has none), the action as a chip with an icon, the target (a workspace by the start of its id, a link) and the change in one line ("— No change", the one change, or "6 fields"). The row's arrow opens its details: the reason, the whole record id (never a candidate account's) and the values before and after. Filters are a form whose values go in the URL: an action key, an operator's opaque user id, a target id and UTC days (`from` and `to`, both included), never a name or email; an empty or invalid value is dropped from the URL. The operator filter lists who acted in the newest 500 entries (a recorded shortcut). While the pilot runs, a plan, subscription or VAT entry shows who did what and when, and reads "Not shown during the pilot" for its reason and values (no price shows in the pilot, ADR-023 point 1); the log keeps them. Reading the log is not itself audited.
 
-## Deleting a real person's data on dev (owner)
+## Deletion requests
+
+**Privacy requests** (`/ops/privacy`, Owners and Admins, AIV-P1-404) lists every workspace's deletion requests: opaque ids and times only, never a name, email or phone. Each is due 30 days after it was asked; a request not done after that reads "Overdue", and the console home counts the open and overdue ones. Check the queue every working day.
+
+1. Open the request and set **In progress** with a reason. A reason is written to the platform audit log and the workspace's: say what is being done, with no name, email or phone.
+2. A request made with "Delete my account and data" is already approved: the erasure runs by itself and the request reads "Done" when every module has reported. **Done** is refused while the erasure runs. There is nothing to do unless it stays open (check the dead-lettered `PersonErasureRequested.v1` messages).
+3. Any other request waits for a person. **The product has no "Delete this person" screen yet**, so a workspace admin cannot run it: send the owner the workspace's name and the **Person** id from the row (never a name, in any ticket or chat). The owner deletes the person's rows and Blob files as below, and tells the workspace admin.
+4. Set **Done** with the reason, for example "Owner deleted the person's records by hand".
+
+### Deleting a real person's data by hand on dev (owner)
 
 Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. Find the person by the opaque candidate id on that row, never by name in a ticket or chat. Carrying the erasure out is the operator queue (AIV-P5-018, not built yet): until it ships, the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the AIV-P5-018 ticket by opaque id only (the request row has no field for it, and the hand erasure is not audited until AIV-P5-018 ships; shortcut: upgrade then). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
+
+## Job requests from the website (`/ops/requests`)
+
+What a visitor sends with "Tell us the role you need" is emailed to the team inbox and listed here. An Owner, Admin or Sales operator marks it handled, or declines it with a note that is kept in the audit log. A request is deleted 180 days after it arrived, by the worker's daily pass, whatever its state: 180 days is the ticket's proposal and awaits the owner's confirmation. The team email's own record is not deleted by it. Where sending is off the website's form fails and nothing is listed.
+
+## Parked events
+
+**Parked events** (`/ops/events`, Owners and Admins, AIV-P1-425) lists events the relay stopped trying to send: workspace, event type, reason and time, never a payload. Fix the cause first ("no queue for event type" needs the queue; "send refused" needs the Service Bus permission or message fixed), then **Send again**. Who sent it again is written to both audit logs with the parked reason.
 
 ## Invoices
 

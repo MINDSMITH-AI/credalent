@@ -212,8 +212,7 @@ describe("the role's lists come from the permission map", () => {
     const { container } = show();
     expect(sections()).toEqual(['Sales can', 'Cannot']);
     expect(screen.getByText('See workspaces and usage')).toBeTruthy();
-    // No page checks it yet, so no role is said to be able to do it.
-    expect(screen.queryByText('Set up a new workspace, start a trial')).toBeNull();
+    expect(screen.getByText('Set up a new workspace, start a trial')).toBeTruthy();
     await userEvent.click(screen.getByRole('radio', { name: /^Quality/ }));
     expect(sections()).toEqual(['Quality can', 'Only with a second person', 'Cannot']);
     expect(screen.getByText('Publish master data')).toBeTruthy();

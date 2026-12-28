@@ -364,8 +364,10 @@ describe('Scenario: Never two owners', () => {
 describe('Scenario: The admin asked is gone', () => {
   // SAFETY: mutation check: removed the endRequestTo call from removeMember -> the removed half failed (the request stayed "asked")
   // SAFETY: mutation check: removed the endRequestTo call from changeRole -> the demoted half failed
+  // SAFETY: mutation check: removed the endRequestTo call from pauseMember -> the paused half failed
   it.each<[string, (id: string) => Promise<unknown>]>([
     ['removed', (id) => as(AYESHA, id, (ctx) => workspaces.removeMember(ctx, YARA))],
+    ['paused', (id) => as(AYESHA, id, (ctx) => workspaces.pauseMember(ctx, YARA))],
     [
       'demoted',
       (id) => workspaces.changeRole({ workspaceId: id, actorUserId: OMAR, targetUserId: YARA, role: 'recruiter' }),
@@ -384,7 +386,7 @@ describe('Scenario: The admin asked is gone', () => {
     const [last] = await admin.execute<{ action: string }>(
       sql`select action from audit.entry where workspace_id = ${id} order by seq desc limit 1`,
     );
-    expect(last?.action).toBe(how === 'removed' ? 'member.removed' : 'member.role_changed');
+    expect(last?.action).toBe(how === 'demoted' ? 'member.role_changed' : `member.${how}`);
     // Made an admin again, Yara still cannot accept the request that ended.
     if (how === 'demoted') {
       await workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: YARA, role: 'admin' });
@@ -514,13 +516,15 @@ describe('The old owner keeps the undo for 7 days', () => {
 
   // SAFETY: mutation check: removed assertUndoKept from changeRole -> the demote half failed; from removeMember -> the
   // remove half failed (the old owner lost the role, and with it the undo)
-  it('nobody demotes or removes the old owner while it is open, not even themselves', async () => {
+  // SAFETY: mutation check: removed assertUndoKept from pauseMember -> this test failed (the old owner was paused)
+  it('nobody demotes, pauses or removes the old owner while it is open, not even themselves', async () => {
     const id = await handed('Undo kept from a demotion');
     for (const actor of [YARA, OMAR]) {
       await expect(
         workspaces.changeRole({ workspaceId: id, actorUserId: actor, targetUserId: AYESHA, role: 'recruiter' }),
       ).rejects.toThrow(undoOpenError);
       await expect(as(actor, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
+      await expect(as(actor, id, (ctx) => workspaces.pauseMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
     }
     // Nobody changes themselves at all (AIV-P2-212); she gives the undo up instead.
     await expect(

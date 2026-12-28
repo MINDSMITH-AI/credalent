@@ -144,7 +144,7 @@ export type TeamInbox = {
    */
   queueTestMessage(db: Db, input: { to: string; data: NeedsYouData }): Promise<void>;
   queueTeamEmail(
-    db: Db,
+    db: Pick<Db, 'transaction'>,
     input: { to: string; data: RoleFamilyRequestData },
   ): Promise<{ messageId: string; fromHash: string } | { limited: true; fromHash: string }>;
 };

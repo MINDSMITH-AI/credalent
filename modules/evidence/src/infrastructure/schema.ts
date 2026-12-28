@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, parentScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -142,6 +142,7 @@ export const mapping = evidence
       check('mapping_changes_check', sql`jsonb_array_length(${t.changes}) <= 100`),
       check('mapping_uncited_link_count_check', sql`${t.uncitedLinkCount} >= 0`),
       tenantPolicy('mapping_tenant_isolation', t.workspaceId),
+      jobScopePolicy('mapping_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -166,6 +167,7 @@ export const mappingFailure = evidence
       // Must list exactly MAPPING_FAILURE_REASONS (domain/mapping.ts); changing it needs a new migration.
       check('mapping_failure_reason_check', sql`${t.reason} in ('failed', 'refused', 'budget')`),
       tenantPolicy('mapping_failure_tenant_isolation', t.workspaceId),
+      jobScopePolicy('mapping_failure_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -265,6 +267,7 @@ export const competencyLink = evidence
       index('competency_link_job_idx').on(t.workspaceId, t.jobId),
       check('competency_link_level_check', sql`${t.level} between 0 and 5`),
       tenantPolicy('competency_link_tenant_isolation', t.workspaceId),
+      jobScopePolicy('competency_link_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -525,6 +528,7 @@ export const request = evidence
         sql`${t.factsAsked} <@ array['salary', 'notice', 'rightToWork', 'location', 'shifts']::text[]`,
       ),
       tenantPolicy('request_tenant_isolation', t.workspaceId),
+      jobScopePolicy('request_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -591,6 +595,7 @@ export const requestItem = evidence
         foreignColumns: [item.workspaceId, item.id],
       }),
       tenantPolicy('request_item_tenant_isolation', t.workspaceId),
+      parentScopePolicy('request_item_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -616,6 +621,7 @@ export const portalToken = evidence
       }).onDelete('cascade'),
       check('portal_token_hash_check', sql`${t.tokenHash} ~ '^[0-9a-f]{64}$'`),
       tenantPolicy('portal_token_tenant_isolation', t.workspaceId),
+      parentScopePolicy('portal_token_job_scope', t.requestId, request),
       // The portal's one cross-workspace read: aivera_public finds a token's workspace by its hash (grants.sql), and
       // everything else is read in that workspace's scoped transaction. Reads only, as that role only, and only the
       // row whose hash the transaction set in `app.portal_token_hash`: the role can never list the links.
@@ -661,6 +667,7 @@ export const requestAnswer = evidence
         sql`${t.note} is null or (length(${t.note}) between 1 and 2000 and ${t.note} = btrim(${t.note}))`,
       ),
       tenantPolicy('request_answer_tenant_isolation', t.workspaceId),
+      parentScopePolicy('request_answer_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -720,6 +727,7 @@ export const requestQuestion = evidence
         sql`(${t.type} = 'work_sample') = (${t.competencyId} is not null) and (${t.type} = 'work_sample') = (${t.task} is not null) and (${t.type} = 'work_sample') = (${t.minutes} is not null) and (${t.type} = 'work_sample') = (${t.aiPolicy} is not null) and (${t.task} is null or length(${t.task}) between 1 and 1500) and (${t.minutes} is null or ${t.minutes} in (15, 30, 45)) and (${t.aiPolicy} is null or ${t.aiPolicy} in ('allowed_with_disclosure', 'not_allowed'))`,
       ),
       tenantPolicy('request_question_tenant_isolation', t.workspaceId),
+      parentScopePolicy('request_question_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -781,6 +789,7 @@ export const requestQuestionAnswer = evidence
         sql`${t.declined} = (num_nonnulls(${t.text}, ${t.number}, ${t.yesNo}, ${t.choices}, ${t.fileId}, ${t.link}, ${t.aiUse}) = 0)`,
       ),
       tenantPolicy('request_question_answer_tenant_isolation', t.workspaceId),
+      parentScopePolicy('request_question_answer_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -818,6 +827,7 @@ export const requestProfileItem = evidence
         sql`${t.link} is null or (length(${t.link}) <= 2048 and ${t.link} ~ '^https?://')`,
       ),
       tenantPolicy('request_profile_item_tenant_isolation', t.workspaceId),
+      parentScopePolicy('request_profile_item_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -850,6 +860,7 @@ export const portalSubmission = evidence
         .onUpdate('cascade'),
       index('portal_submission_request_idx').on(t.workspaceId, t.requestId),
       tenantPolicy('portal_submission_tenant_isolation', t.workspaceId),
+      parentScopePolicy('portal_submission_job_scope', t.requestId, request),
     ],
   )
   .enableRLS();
@@ -1167,6 +1178,7 @@ export const comparison = evidence
           and (${t.resolvedAt} is not null or ${t.resolutionStandingSourceId} is null)`,
       ),
       tenantPolicy('comparison_tenant_isolation', t.workspaceId),
+      jobScopePolicy('comparison_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -1268,6 +1280,7 @@ export const referenceDetail = evidence
         sql`jsonb_typeof(${t.claims}) = 'array' and jsonb_array_length(${t.claims}) between 1 and 100`,
       ),
       tenantPolicy('reference_detail_tenant_isolation', t.workspaceId),
+      jobScopePolicy('reference_detail_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -1315,6 +1328,7 @@ export const codeReading = evidence
       ),
       check('code_reading_level_check', sql`${t.level} between 1 and 5`),
       tenantPolicy('code_reading_tenant_isolation', t.workspaceId),
+      jobScopePolicy('code_reading_job_scope', t.jobId),
     ],
   )
   .enableRLS();
