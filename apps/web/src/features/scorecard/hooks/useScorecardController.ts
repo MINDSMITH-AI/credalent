@@ -10,6 +10,7 @@ import {
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { JOB_GONE } from '@/features/interviews/domain/origin.ts';
 import { othersOf, unratedCount, type ScorecardData, type SubmitOutcome } from '../domain/scorecard.ts';
 import { saveScorecardDraft } from '../services/saveDraft.ts';
 import { submitScorecard } from '../services/submitScorecard.ts';
@@ -67,6 +68,9 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       setOutcome(saved === 'submitted' ? 'already' : 'closed');
       router.refresh();
     }
+    // Access to the job was lost while the page was open: no retry can work, and Interviews says what was not saved
+    // (AIV-P1-710). The same for "Save and close", an autosave and a submit.
+    if (saved === 'gone') router.push(JOB_GONE as Route);
     return saved;
   };
 

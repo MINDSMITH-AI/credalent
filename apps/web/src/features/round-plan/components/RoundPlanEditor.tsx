@@ -8,6 +8,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { ROUND_FORMATS, ROUND_NAME_MAX, type RoundFormat } from '@credalent/interviews';
 import { Button, Card, Checkbox, FormFooter, IconButton, Input, Label, RadioGroup, Select } from '@credalent/ui';
+import { LeaveDialog } from '@/features/forms';
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { fixed, roundControlId, testsOf, type RoundPlanView, type Tests } from '../domain/roundPlan.ts';
 
@@ -172,6 +173,7 @@ export function RoundPlanEditor({ view }: { view: RoundPlanView }) {
           </div>
         )}
       </section>
+      <LeaveDialog open={view.guard.asking} onKeepEditing={view.guard.onKeepEditing} onDiscard={view.guard.onDiscard} />
     </Card>
   );
 }

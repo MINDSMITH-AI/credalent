@@ -6,6 +6,8 @@ import { useRoundPlanController } from './useRoundPlanController.ts';
 
 // AIV-P2-096: the round plan editor's controller. The save action is replaced; synthetic competency names only.
 const save = vi.hoisted(() => vi.fn(async () => 'saved' as const));
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../services/saveRoundPlan.ts', () => ({ saveRoundPlan: save }));
 
 const data: RoundPlanData = {

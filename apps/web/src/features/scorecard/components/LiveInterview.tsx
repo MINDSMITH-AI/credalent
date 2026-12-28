@@ -118,7 +118,7 @@ export function LiveInterview({
                 candidate: name,
               }),
               <Link key="scorecard" href={scorecard}>
-                {t('scorecard.crumb', { name, round })}
+                {t('scorecard.crumb', { round })}
               </Link>,
               t('scorecard.live.crumb'),
             ]}
