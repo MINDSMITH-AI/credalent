@@ -99,4 +99,11 @@ it('a failed audit write saves no entry', async () => {
   );
   await expect(broken.add(NOV, PIA)).rejects.toThrow('audit down');
   expect(await changes.list()).toEqual([]);
+
+  await changes.add(NOV, PIA);
+  const [stored] = await changes.list();
+  await expect(
+    broken.correct(stored?.id ?? '', { sentence: 'Other words.', reason: 'Plainer words' }, PIA),
+  ).rejects.toThrow('audit down');
+  expect((await changes.list())[0]?.sentence).toBe(NOV.sentence);
 });

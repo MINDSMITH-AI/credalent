@@ -30,13 +30,15 @@ type Ports = {
 const URL_SHAPE = /(?:https?:\/\/|\bwww\.)\S|\b[\w-]+\.(?:com|net|org|io|ai|co|ae|sa|dev|app|example)\b/i;
 
 /** Text kept for good may name nobody's address: the AI platform's own redactor says what an email or phone is. */
-function refuseIdentifiers(text: string): void {
+// shortcut: emails, phone numbers and web addresses are refused, a person's name is not (the form asks not to write one);
+// add name detection only if the owner asks for it.
+function refuseIdentifiers(text: string, about?: 'reason'): void {
   const source = { id: 'S1', kind: 'job_description', text } as const;
   const [redacted] = redactSources([source], { names: [], emails: [], phones: [] }, false).sources;
   // A bare "@" too: the audit log refuses any value holding one.
-  if (redacted?.text.includes('[EMAIL_') || text.includes('@')) throw new ModelChangeError('email');
-  if (redacted?.text.includes('[PHONE_')) throw new ModelChangeError('phone');
-  if (URL_SHAPE.test(text)) throw new ModelChangeError('url');
+  if (redacted?.text.includes('[EMAIL_') || text.includes('@')) throw new ModelChangeError('email', about);
+  if (redacted?.text.includes('[PHONE_')) throw new ModelChangeError('phone', about);
+  if (URL_SHAPE.test(text)) throw new ModelChangeError('url', about);
 }
 
 function sentenceOf(value: string): string {
@@ -88,8 +90,8 @@ export function modelChangeUseCases({ inTransaction, now }: Ports) {
     async correct(id: string, input: { sentence: string; reason: string }, operatorId: string): Promise<void> {
       const sentence = sentenceOf(input.sentence);
       const reason = input.reason.trim();
-      if (reason.length < MODEL_REASON_MIN) throw new ModelChangeError('reason_required');
-      refuseIdentifiers(reason);
+      if (reason.length < MODEL_REASON_MIN) throw new ModelChangeError('reason_required', 'reason');
+      refuseIdentifiers(reason, 'reason');
       await inTransaction(async (store) => {
         const earlier = await store.lock(id);
         if (!earlier) throw new ModelChangeError('not_found');

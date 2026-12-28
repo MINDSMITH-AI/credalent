@@ -4200,19 +4200,19 @@
           "confirm": "Save correction",
           "pending": "Saving…",
           "reason": "Reason",
-          "reasonHelp": "At least 10 characters. Kept in the audit log.",
+          "reasonHelp": "At least 10 characters. Do not name a person. Kept in the audit log.",
           "done": "Correction saved."
         },
         "fields": {
           "version": "Version",
-          "versionHelp": "Year and month, such as 2026.11",
+          "versionHelp": "Year and month, such as {example}",
           "date": "Release date",
           "sentence": "What changed",
-          "sentenceHelp": "Write what changed for everyone, never about one candidate.",
+          "sentenceHelp": "Write what changed for everyone, never about one candidate. Do not name a person.",
           "templates": "Prompt versions it covers (optional)"
         },
         "refused": {
-          "version_form": "Use the form 2026.11",
+          "version_form": "Use the form {example}",
           "version_taken": "There is already an entry for this version",
           "date_required": "Choose the release date",
           "date_future": "The release date cannot be in the future",
@@ -4329,7 +4329,9 @@
         "subscriptionEffectiveOn": "Change starts on",
         "trialEndsOn": "Trial ends on",
         "messageId": "Message",
-        "assigneeUserId": "Who has it"
+        "assigneeUserId": "Who has it",
+        "modelVersion": "Model version",
+        "modelSentence": "What changed"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",

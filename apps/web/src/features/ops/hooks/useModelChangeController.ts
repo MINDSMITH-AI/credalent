@@ -1,5 +1,5 @@
 import type { ModelChangeRefusal, NewModelChange } from '@credalent/ops';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePending } from '@/features/pending';
 import { addModelChangeEntry, previewModelChangeEntry } from '../services/modelChanges.ts';
 
@@ -18,6 +18,9 @@ export function useModelChangeController() {
   const [added, setAdded] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const [previewing, run] = usePending();
+  const [confirming, runConfirm] = usePending();
+  // Which opening of the dialog a preview belongs to: one that answers after it closed is dropped.
+  const opening = useRef(0);
   return {
     open,
     values,
@@ -26,9 +29,12 @@ export function useModelChangeController() {
     failed,
     added,
     previewing,
+    confirming,
     page,
     onPage: setPage,
     onOpenChange: (next: boolean) => {
+      if (confirming) return;
+      opening.current += 1;
       setOpen(next);
       if (!next) return;
       setValues(EMPTY);
@@ -44,27 +50,34 @@ export function useModelChangeController() {
     onPreview: () =>
       void run(async () => {
         setFailed(false);
+        const asked = opening.current;
         try {
           const result = await previewModelChangeEntry(values);
+          if (asked !== opening.current) return;
           if (result.refused) setRefused(result.refused);
           else setPreview(result.change ?? null);
         } catch {
-          setFailed(true);
+          if (asked === opening.current) setFailed(true);
         }
       }),
     onEdit: () => setPreview(null),
+    // What is saved is the entry as it was previewed, not what the form holds now.
     onConfirm: async () => {
-      const result = await addModelChangeEntry(values);
-      if (result.refused) {
-        setRefused(result.refused);
-        setPreview(null);
-        return false;
-      }
-      setOpen(false);
-      setAdded(values.version);
-      // The new entry is newest or near it; the first page shows it.
-      setPage(0);
-      return true;
+      if (!preview) return false;
+      const saved = await runConfirm(async () => {
+        const result = await addModelChangeEntry(preview);
+        if (result.refused) {
+          setRefused(result.refused);
+          setPreview(null);
+          return false;
+        }
+        setOpen(false);
+        setAdded(preview.version);
+        // The new entry is newest or near it; the first page shows it.
+        setPage(0);
+        return true;
+      });
+      return saved ?? false;
     },
   };
 }

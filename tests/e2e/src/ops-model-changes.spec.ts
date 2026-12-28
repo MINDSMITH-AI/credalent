@@ -12,10 +12,19 @@ import { PIA } from './workspaces.ts';
 // operator.test.ts. Synthetic.
 
 test('Feature: Model change log: add a change after a preview', async ({ page }) => {
-  // A version no other run holds: the platform-wide log keeps earlier runs' entries and has one per version.
-  const stamp = Date.now();
-  const version = `20${String(10 + (stamp % 15)).padStart(2, '0')}.${String(1 + (stamp % 12)).padStart(2, '0')}`;
-  const sentence = `Interview scorecards now cite the question they answer (run ${String(stamp).slice(-4)}).`;
+  const db = createDb(databaseUrl, { max: 1 });
+  const stored = (version: string) =>
+    db.execute(sql`select sentence from ops.model_change_log where version = ${version}`);
+  // The month after the newest one stored (the log is platform-wide, one entry a version), released today, so it is
+  // listed first even after an earlier run.
+  const [newest] = await db.execute<{ version: string | null }>(
+    sql`select max(version) as version from ops.model_change_log`,
+  );
+  const [year = 2030, month = 0] = newest?.version?.split('.').map(Number) ?? [];
+  const version = month === 12 ? `${year + 1}.01` : `${year}.${String(month + 1).padStart(2, '0')}`;
+  const sentence = `Interview scorecards now cite the question they answer (${version}).`;
+  const corrected = `Interview scorecards cite their question (${version}).`;
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
 
   await signInOperator(page, PIA);
   await page.goto('/ops/quality');
@@ -25,19 +34,27 @@ test('Feature: Model change log: add a change after a preview', async ({ page })
   await add.click();
   const dialog = page.getByRole('dialog', { name: 'Add a change' });
   await dialog.getByLabel('Version').fill(version);
-  await dialog.getByLabel('Release date').fill('2026-10-07');
+  await dialog.getByLabel('Release date').fill(today);
   await dialog.getByLabel('What changed').fill(sentence);
   await dialog.getByRole('button', { name: 'Preview' }).press('Enter');
   await dialog.getByRole('button', { name: 'Add to the log' }).click();
   await expect(dialog).toBeHidden();
   await expect(log.getByText(`${version} added to the log.`)).toBeVisible();
-  await expect(log.getByRole('listitem').filter({ hasText: sentence })).toContainText(`${version} · 7 Oct`);
+  const first = log.getByRole('listitem').first();
+  await expect(first).toContainText(sentence);
+  await expect(first).toContainText(version);
   await expectAccessible(page);
 
-  const db = createDb(databaseUrl, { max: 1 });
+  await first.getByRole('button', { name: `Correct ${version}` }).click();
+  const card = page.getByRole('dialog', { name: `Correct ${version}` });
+  await card.getByLabel('What changed').fill(corrected);
+  await card.getByLabel('Reason').fill('Fewer words');
+  await card.getByRole('button', { name: 'Save correction' }).click();
+  await expect(card).toBeHidden();
+  await expect(first).toContainText(corrected);
+
   try {
-    const rows = await db.execute(sql`select sentence from ops.model_change_log where version = ${version}`);
-    expect([...rows]).toEqual([{ sentence }]);
+    expect([...(await stored(version))]).toEqual([{ sentence: corrected }]);
   } finally {
     await db.$client.end();
   }

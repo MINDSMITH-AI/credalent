@@ -2602,7 +2602,7 @@ export async function listModelChanges(): Promise<ModelChange[]> {
 
 /** A refusal is answered as its code; anything else is thrown. */
 const refusedAs = (error: unknown): ModelChangeResult => {
-  if (error instanceof ModelChangeError) return { refused: error.code };
+  if (error instanceof ModelChangeError) return { refused: error.code, about: error.about };
   throw error;
 };
 

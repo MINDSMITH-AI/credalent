@@ -15,8 +15,11 @@ export const correctionSchema = z.object({
 });
 
 export const MODEL_PAGE_SIZE = 10;
+/** A version as the form's help and refusal show it; a message may not hard-code a year. */
+export const MODEL_VERSION_EXAMPLE = '2026.11';
 
-export type ModelChangeResult = { refused: ModelChangeRefusal } | { refused?: undefined; change?: NewModelChange };
+export type ModelChangeResult =
+  { refused: ModelChangeRefusal; about?: 'reason' | undefined } | { refused?: undefined; change?: NewModelChange };
 
 /** The form field a refusal is about, so its message sits under it. */
 export const refusedField = (code: ModelChangeRefusal) =>
@@ -39,6 +42,8 @@ export type ModelChangeView = {
   refused: ModelChangeRefusal | null;
   failed: boolean;
   previewing: boolean;
+  /** Confirm is being sent: the dialog stays open until it settles. */
+  confirming: boolean;
   onPreview: () => void;
   onEdit: () => void;
   onConfirm: () => Promise<boolean>;
@@ -53,6 +58,8 @@ export type ModelCorrectionView = {
   reason: string;
   onReasonChange: (reason: string) => void;
   refused: ModelChangeRefusal | null;
+  /** The refusal is about the reason, so it shows under that field. */
+  refusedReason: boolean;
   done: boolean;
   canCorrect: boolean;
   onConfirm: () => Promise<boolean>;

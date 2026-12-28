@@ -61,12 +61,13 @@ describe('the model change log (AIV-P5-073)', () => {
   it('a correction needs a reason that names nobody, and a new sentence', async () => {
     const { store, cases } = setup();
     const reason = 'Wrong number of past assessments';
-    for (const [input, code] of [
-      [{ sentence: 'New words.', reason: 'short' }, 'reason_required'],
-      [{ sentence: 'New words.', reason: 'Asked by sara@example.com' }, 'email'],
-      [{ sentence: GOOD.sentence, reason }, 'unchanged'],
+    for (const [input, code, about] of [
+      [{ sentence: 'New words.', reason: 'short' }, 'reason_required', 'reason'],
+      [{ sentence: 'New words.', reason: 'Asked by sara@example.com' }, 'email', 'reason'],
+      [{ sentence: 'Ask sara@example.com.', reason }, 'email', undefined],
+      [{ sentence: GOOD.sentence, reason }, 'unchanged', undefined],
     ] as const)
-      await expect(cases.correct('e1', input, PIA)).rejects.toMatchObject({ code });
+      await expect(cases.correct('e1', input, PIA)).rejects.toMatchObject({ code, about });
     expect(store.setSentence).not.toHaveBeenCalled();
     await cases.correct('e1', { sentence: 'New words.', reason }, PIA);
     expect(store.recordPlatform).toHaveBeenCalledWith(

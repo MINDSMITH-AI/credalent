@@ -8,13 +8,14 @@ export function useModelCorrectionController({ id, sentence: current }: ModelCha
   const [open, setOpen] = useState(false);
   const [sentence, setSentence] = useState(current);
   const [reason, setReason] = useState('');
-  const [refused, setRefused] = useState<ModelChangeRefusal | null>(null);
+  const [refusal, setRefused] = useState<{ code: ModelChangeRefusal; reason: boolean } | null>(null);
   const [done, setDone] = useState(false);
   return {
     open,
     sentence,
     reason,
-    refused,
+    refused: refusal?.code ?? null,
+    refusedReason: refusal?.reason ?? false,
     done,
     canCorrect: sentence.trim() !== '' && sentence.trim() !== current && reason.trim().length >= MODEL_REASON_MIN,
     onOpenChange: (next: boolean) => {
@@ -36,7 +37,7 @@ export function useModelCorrectionController({ id, sentence: current }: ModelCha
     onConfirm: async () => {
       const result = await correctModelChangeEntry({ id, sentence, reason });
       if (result.refused) {
-        setRefused(result.refused);
+        setRefused({ code: result.refused, reason: result.about === 'reason' });
         return false;
       }
       setOpen(false);

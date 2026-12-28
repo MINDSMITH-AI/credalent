@@ -98,6 +98,70 @@ describe('the model change log (AIV-P5-073)', () => {
     expect(document.getElementById(control.getAttribute('aria-describedby') ?? '')?.textContent).toBe(message);
   });
 
+  it('says a prompt version was never released, on the list of versions', async () => {
+    vi.mocked(previewModelChangeEntry).mockResolvedValue({ refused: 'prompt_unreleased' });
+    show(<ModelChangeClient entries={[]} released={released} canWrite />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText('This prompt version was never released')).toBeTruthy();
+    const group = screen.getByRole('group', { name: 'Prompt versions it covers (optional)' });
+    expect(group.getAttribute('aria-describedby')).toBe('model-log-templates');
+  });
+
+  // SAFETY: mutation check: Confirm sent the form's values instead of the previewed entry -> this test failed
+  it('saves what was previewed, not what was typed while the preview loaded, and cannot close while saving', async () => {
+    const user = userEvent.setup();
+    const previewed = { version: '2026.12', releasedOn: '2026-12-09', sentence: 'As asked.', templateVersions: [] };
+    let answer!: (result: { change: typeof previewed }) => void;
+    let saved!: (result: object) => void;
+    vi.mocked(previewModelChangeEntry).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    vi.mocked(addModelChangeEntry).mockReturnValue(new Promise((resolve) => (saved = resolve)));
+    show(<ModelChangeClient entries={[]} released={released} canWrite />);
+    await user.click(screen.getByRole('button', { name: 'Add a change' }));
+    await user.type(screen.getByLabelText('What changed'), 'As asked.');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.type(screen.getByLabelText('What changed'), ' And more.');
+    answer({ change: previewed });
+    const region = await screen.findByRole('region', { name: '2026.12 · 9 Dec' });
+    expect(region.parentElement).toBe(document.activeElement);
+    await user.click(screen.getByRole('button', { name: 'Add to the log' }));
+    expect(addModelChangeEntry).toHaveBeenCalledWith(previewed);
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    saved({});
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('drops a preview that answers after the dialog closed', async () => {
+    const user = userEvent.setup();
+    let answer!: (result: object) => void;
+    vi.mocked(previewModelChangeEntry).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    show(<ModelChangeClient entries={[]} released={released} canWrite />);
+    await user.click(screen.getByRole('button', { name: 'Add a change' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Add a change' }));
+    answer({ change: { version: '2026.12', releasedOn: '2026-12-09', sentence: 'Old.', templateVersions: [] } });
+    await waitFor(() => expect(screen.getByLabelText('What changed')).toBeTruthy());
+    expect(screen.queryByRole('region', { name: /2026\.12/ })).toBeNull();
+  });
+
+  it.each([
+    [{ refused: 'email', about: 'reason' }, 'Reason', 'What changed'],
+    [{ refused: 'reason_required', about: 'reason' }, 'Reason', 'What changed'],
+    [{ refused: 'url' }, 'What changed', 'Reason'],
+  ] as const)('shows a correction refusal %j under the input it is about', async (result, field, other) => {
+    const user = userEvent.setup();
+    vi.mocked(correctModelChangeEntry).mockResolvedValue(result);
+    show(<ModelChangeClient entries={[entry(11)]} released={released} canWrite />);
+    await user.click(screen.getByRole('button', { name: 'Correct 2026.11' }));
+    await user.type(screen.getByLabelText('What changed'), ' More.');
+    await user.type(screen.getByLabelText('Reason'), 'Wrong number of assessments');
+    await user.click(screen.getByRole('button', { name: 'Save correction' }));
+    await waitFor(() => expect(screen.getByLabelText(field).getAttribute('aria-invalid')).toBe('true'));
+    expect(screen.getByLabelText(other).getAttribute('aria-invalid')).toBeNull();
+  });
+
   it('corrects a sentence with a reason', async () => {
     const user = userEvent.setup();
     vi.mocked(correctModelChangeEntry).mockResolvedValue({});

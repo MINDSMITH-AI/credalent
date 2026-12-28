@@ -26,9 +26,12 @@ export type ModelChangeRefusal =
 
 export class ModelChangeError extends Error {
   readonly code: ModelChangeRefusal;
-  constructor(code: ModelChangeRefusal) {
+  /** The refused input is the correction's reason, not the sentence. */
+  readonly about: 'reason' | undefined;
+  constructor(code: ModelChangeRefusal, about?: 'reason') {
     super(code);
     this.code = code;
+    this.about = about;
     this.name = 'ModelChangeError';
   }
 }
