@@ -631,9 +631,13 @@ function PreviewThenApply({ apply, banner }: { apply: () => unknown; banner?: bo
   );
 }
 
-const pointer = (type: 'pointerDown' | 'pointerCancel', target: Element, isPrimary = true) => {
+const pointer = (type: 'pointerDown' | 'pointerCancel', target: Element, isPrimary = true, pointerId = 1) => {
   const event = createEvent[type](target);
-  Object.defineProperties(event, { pointerType: { value: 'touch' }, isPrimary: { value: isPrimary } });
+  Object.defineProperties(event, {
+    pointerType: { value: 'touch' },
+    isPrimary: { value: isPrimary },
+    pointerId: { value: pointerId },
+  });
   fireEvent(target, event);
 };
 
@@ -678,6 +682,7 @@ describe('One gesture previews and applies nothing', () => {
   // SAFETY: mutation check: the touch window removed -> the WebKit double tap case failed
   // SAFETY: mutation check: mouse and keyboard presses timed like taps -> the deliberate later click and the failure retry cases failed
   // SAFETY: mutation check: `pointercancel` not undone -> the scroll case failed
+  // SAFETY: mutation check: any pointer's cancel undid the record -> the other pointer's cancel case failed
   // SAFETY: mutation check: a second finger recorded -> the second finger case failed
   // SAFETY: mutation check: the click's own tap not checked -> the click that no tap led to failed
   // SAFETY: mutation check: a pen counted as a mouse -> the pen case failed
@@ -765,6 +770,20 @@ describe('One gesture previews and applies nothing', () => {
     now += 100;
     await tap(screen.getByRole('button', { name: 'Confirm move' }));
     expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("another pointer's cancel forgets nothing: a palm lifted after the finger landed", async () => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 1000;
+    pointer('pointerDown', document.body);
+    pointer('pointerCancel', document.body, true, 2);
+    now += 100;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).not.toHaveBeenCalled();
   });
 
   it('a click that no tap led to is never held back', async () => {

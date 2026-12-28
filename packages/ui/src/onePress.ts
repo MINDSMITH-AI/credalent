@@ -9,14 +9,18 @@ const DOUBLE_TAP_MS = 500;
 let touched = false;
 let tappedAt = -Infinity;
 let tappedBefore = -Infinity;
-let undo = () => {};
+let undo = (_cancelled: number) => {};
 globalThis.window?.addEventListener(
   'pointerdown',
   (e) => {
     // A second finger is no tap.
     if (!e.isPrimary) return;
     const before = [touched, tappedAt, tappedBefore] as const;
-    undo = () => ([touched, tappedAt, tappedBefore] = before);
+    const { pointerId } = e;
+    undo = (cancelled) => {
+      // Only its own cancel: a palm taken away must not forget the tap made after it.
+      if (cancelled === pointerId) [touched, tappedAt, tappedBefore] = before;
+    };
     // A finger or a pen.
     touched = e.pointerType === 'touch' || e.pointerType === 'pen';
     if (touched) [tappedBefore, tappedAt] = [tappedAt, e.timeStamp];
@@ -24,7 +28,7 @@ globalThis.window?.addEventListener(
   true,
 );
 // A scroll or a pinch takes the pointer away: it was no tap.
-globalThis.window?.addEventListener('pointercancel', (e) => e.isPrimary && undo(), true);
+globalThis.window?.addEventListener('pointercancel', (e) => undo(e.pointerId), true);
 
 /**
  * One gesture, one step (AIV-P1-767). For a button that applies and can take the place of the one that showed its
