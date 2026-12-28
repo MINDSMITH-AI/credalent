@@ -60,6 +60,9 @@ const STATUS_KEY = {
   inProgress: 'jobHeader.status.inProgress',
 } as const;
 
+// The note is there when the page opens, so it takes the focus to be read out. Outside the component, so it runs once.
+const focusOnArrival = (note: HTMLElement | null) => note?.focus();
+
 /** Pages that draw their own step heading, so the header draws none (AIV-P1-453). */
 // 'candidates' is the Ranking page, which asks its own question as a heading (AIV-P1-530).
 const OWN_HEADING: readonly JobPage[] = ['import', 'candidates', 'calibrate', 'pack', 'evidence'];
@@ -78,7 +81,8 @@ export function AddCvsButton(props: ButtonProps) {
  * Every job page's header (AIV-P1-011): breadcrumb, title, where the job stands, and its stages as links. Deviations: the
  * Rubric artboard draws neither "Hiring owner: invited {name}, not yet accepted" (AIV-P1-280), nor an invite button (removed 18 Dec),
  * nor the application days' badge of a published job (AIV-P3-017: no artboard draws the dates), nor a closed job's line
- * "This job is closed. Reopen it to make changes." (AIV-P1-478: no artboard draws a closed job).
+ * "This job is closed. Reopen it to make changes." (AIV-P1-478: no artboard draws a closed job), nor the note under it that
+ * a scorecard's last changes were not saved (AIV-P1-766).
  */
 export function JobHeader({
   view,
@@ -91,11 +95,14 @@ export function JobHeader({
   switcher,
   notice = null,
   invitedOwner = null,
+  changesLost = false,
 }: {
   view: JobHeaderView;
   /** The invitee's name while the job has no hiring owner and an invitation is open (AIV-P1-280). */
   invitedOwner?: string | null;
   current: JobPage | null;
+  /** A scorecard change was refused because the job is closed: says it was not saved, beside the banner (AIV-P1-766). */
+  changesLost?: boolean;
   /** The job description page: its own heading and no step marked current (AIV-P1-337). */
   onDescription?: boolean;
   /** "Edit" beside the description heading: opens the same edit-details dialog as the header button. */
@@ -213,6 +220,15 @@ export function JobHeader({
         <output className="block">
           <Note className="max-w-none">{t('jobHeader.closedBanner')}</Note>
         </output>
+      )}
+      {view.closed && changesLost && (
+        <Note
+          tone="warn"
+          lead={t('scorecard.lastChangesLost')}
+          className="max-w-none"
+          tabIndex={-1}
+          ref={focusOnArrival}
+        />
       )}
       <nav aria-label={t('jobHeader.stagesLabel')}>
         {/* Deviation (AIV-P1-255, owner's word, 4 Dec 2026): each step is a short line, not the artboards' card with a status line. */}

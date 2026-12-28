@@ -28,9 +28,9 @@ export const BUTTON_MAX = 30;
 /** Above this many people a second operator must agree (ADR-029 point 8). */
 export const SECOND_PERSON_OVER = 500;
 
-// shortcut: candidates cannot be picked. Every account sees their news, so the 500 limit cannot be kept until a second
-// operator can agree (AIV-P2-200, #1950) and candidate accounts are counted truly; then turn this on, count them in the
-// fan-out's limit and check `rolesReached`, `candidateMessages` and the page's preview, which are built for it.
+// shortcut: candidates cannot be picked. Every account sees their news, so the 500 limit cannot be kept until candidate
+// accounts are counted truly; then turn this on, count them in the fan-out's limit and check `rolesReached`,
+// `candidateMessages` and the page's preview, which are built for it.
 export const CANDIDATES_OPEN: boolean = false;
 
 /** Fewer people than this and what they did would point at a person: no seen or pressed figure is shown. */
@@ -95,14 +95,15 @@ export function assertAudience(roles: readonly AudienceRole[], target: Target): 
   if (!targetsFor(roles).includes(target)) throw new BroadcastError('bad_target');
 }
 
-/** The one place that decides how big a send may be. */
-// shortcut: a send over 500 people is refused until a second operator can agree to it (AIV-P2-200, #1950); replace the
-// refusal with that approval, bound to the exact words and audience. Counted when it is confirmed, and again before the
-// first delivery: one that has grown past it is held.
-export function assertSendable(recipients: number): void {
+/**
+ * The one place that decides how big a send may be: more than 500 people only when a second operator agreed to these
+ * words and this audience (AIV-P2-226, ADR-029 point 8). Counted when it is confirmed, and again before the first
+ * delivery: one nobody agreed to that has grown past it is held.
+ */
+export function assertSendable(recipients: number, agreed = false): void {
   if (recipients === 0) throw new BroadcastError('no_audience');
   // SAFETY: mutation check: removed this refusal -> "refuses nobody and more than 500" failed
-  if (recipients > SECOND_PERSON_OVER) throw new BroadcastError('needs_second_person');
+  if (recipients > SECOND_PERSON_OVER && !agreed) throw new BroadcastError('needs_second_person');
 }
 
 export type BroadcastStatus = 'planned' | 'held' | 'sending' | 'sent' | 'ended' | 'gave_up';

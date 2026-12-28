@@ -1,5 +1,6 @@
 import { InterviewError } from '@credalent/interviews';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeOrigin } from '../domain/origin.ts';
 import { startInterview } from './startInterview.ts';
 
 // AIV-P1-165 §12: "Start interview". The interviews module is replaced; its roles, job scope and status moves are
@@ -33,6 +34,16 @@ describe('the "Start interview" action', () => {
   it('starts the interview and opens its scorecard', async () => {
     await expect(startInterview(INTERVIEW)).rejects.toThrow(`NEXT_REDIRECT;/app/interviews/${INTERVIEW}`);
     expect(interviews.startInterview).toHaveBeenCalledWith(ctx, INTERVIEW);
+  });
+
+  it('keeps a valid origin on the way to the scorecard and drops anything else (AIV-P1-710)', async () => {
+    const from = encodeOrigin({ kind: 'job', jobId: INTERVIEW, tab: 'upcoming' });
+    await expect(startInterview(INTERVIEW, from)).rejects.toThrow(
+      new Error(`NEXT_REDIRECT;/app/interviews/${INTERVIEW}?from=${from}`),
+    );
+    await expect(startInterview(INTERVIEW, 'https://evil.example')).rejects.toThrow(
+      new Error(`NEXT_REDIRECT;/app/interviews/${INTERVIEW}`),
+    );
   });
 
   it('an interview already started still opens its scorecard', async () => {

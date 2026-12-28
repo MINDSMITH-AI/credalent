@@ -1,5 +1,6 @@
 import type { PlanRound } from '@credalent/interviews';
 import { useEffect, useRef, useState, useTransition } from 'react';
+import { useLeaveGuard } from '@/features/forms';
 import {
   blankRound,
   canAdd,
@@ -45,6 +46,9 @@ export function useRoundPlanController(data: RoundPlanData): RoundPlanView {
     change(items.map((item, i) => (i === index ? { ...item, round: { ...item.round, ...patch } } : item)));
   const all = data.competencies?.map((c) => c.id) ?? [];
   const rounds = items.map((item) => item.round);
+  const dirty = JSON.stringify(rounds) !== stored;
+  // The job switcher's link, and every other, asks before the edits are dropped.
+  const guard = useLeaveGuard(dirty);
   return {
     ...data,
     rounds,
@@ -52,7 +56,8 @@ export function useRoundPlanController(data: RoundPlanData): RoundPlanView {
     canAdd: data.canEdit && canAdd(rounds),
     saving,
     outcome,
-    dirty: JSON.stringify(rounds) !== stored,
+    dirty,
+    guard,
     onAdd: () => change([...items, added(blankRound())]),
     onRemove: (index) => {
       focus.current = roundControlId('add');

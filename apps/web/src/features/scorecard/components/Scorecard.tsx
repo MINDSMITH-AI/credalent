@@ -4,6 +4,8 @@
 // video rounds), the rounds as one quiet line, and tabs: Interview guide, Meeting notes, Review and submit. On a wide
 // screen the guide is three zones (the competency list, the current competency, a sticky summary); under 1100 px it is
 // one column with tabs Interview guide, My questions, Notes and Review, and a competency dropdown. Deviations:
+// - the "Job not available to you" state (the scorecard stays open under a warning) is not drawn: someone who lost the
+//   job may not see its candidate (AGENTS.md 1.3), so the page closes to Interviews, which says so (AIV-P1-710);
 // - the artboard's question model (Credalent suggested vs Interviewer question, follow-up, "Ask my own question", the
 //   "Add your question" dialog, the library) is a proposal and not built here (AIV-P1-719, owner decision); questions
 //   are the guide's, each with its strong and weak answer in one fold;

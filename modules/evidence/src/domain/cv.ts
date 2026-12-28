@@ -467,6 +467,16 @@ export type CvExtraction = {
   statements: { text: string; citations: Cite[] }[];
 };
 
+/**
+ * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again.
+ * shortcut: compared by exact words, so a statement the model quotes a little longer or shorter is added beside the old
+ * one; compare their places in the CV when held people's profiles show near-repeats.
+ */
+export const newClaims = <T extends { excerpt: string }>(found: readonly T[], stored: readonly string[]): T[] => {
+  const held = new Set(stored.map((s) => s.toLowerCase()));
+  return found.filter((claim) => !held.has(claim.excerpt.toLowerCase()));
+};
+
 /** A finished read of a CV file (AIV-P1-754): its layout, and the checked extraction whose offsets index it. */
 export type KeptRead = { layout: CvLayout; extraction: CvExtraction };
 

@@ -7,6 +7,7 @@ import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/works
 import type { PreparedConfirmation } from '../application/confirmations.ts';
 import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
+import type { companyPeopleUseCases } from '../application/companyPeople.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { OperatorCreated, OperatorCreateInput } from '../application/operatorCreate.ts';
@@ -297,7 +298,7 @@ export const TeamInvitationRequestedV1 = {
 
 /** Workspace ids come from the request context, never from client input (ADR-005). */
 export interface WorkspacesContract {
-  /** Creates the workspace, makes the creator its active admin and their active workspace, in one transaction. */
+  /** Creates the workspace, makes the creator its owner (ADR-029 point 10) and their active workspace, in one transaction. */
   createWorkspace(input: CreateWorkspaceInput): Promise<Workspace>;
   /** The user's active membership of the workspace; null when they are not a member, or are invited or removed. */
   getMembership(userId: string, workspaceId: string): Promise<Member | null>;
@@ -556,6 +557,7 @@ export interface WorkspacesContract {
   findInvitation(token: string): Promise<InvitationView | null>;
   /**
    * The signed-in user, whose verified email must be the invited one (`invitation_email`), joins with the invited role
+   * (the first admin of a workspace with no owner and no active admin joins as its owner)
    * and job grants (each audited; an archived client's is skipped) and lands in the workspace, in one transaction.
    * Throws `invitation_invalid`, `already_member`, or `WorkspacePausedError` while the workspace is not active.
    */
@@ -680,3 +682,13 @@ export interface WorkspacesContract {
   /** The places of the workspace's running trial (AIV-P5-056); null with no trial running or none set. */
   trialSeatLimit(ctx: Pick<Context<Tx>, 'tx' | 'workspaceId'>): Promise<number | null>;
 }
+
+export type { CompanyPeople, ResendInvitationInput, SignInHelpInput } from '../application/companyPeople.ts';
+/**
+ * A company's people for the operator console (AIV-P2-204, ADR-029 point 7), for `/ops` only: active members' opaque
+ * user ids and workspace roles and the open invitations, "Help to sign in" and an invitation's "Send again". Each call
+ * runs inside withWorkspace(<that workspace>) as the app role, under the unchanged tenant policies; no job, grant,
+ * client or candidate is read. Callers check the platformOperator policy first and pass the operator's id from the
+ * session; both writes are audited last in the workspace's log (as `operator`) and the platform log.
+ */
+export type CompanyPeopleConsole = ReturnType<typeof companyPeopleUseCases<Tx>>;

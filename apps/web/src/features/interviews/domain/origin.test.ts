@@ -136,3 +136,33 @@ describe('navOf', () => {
     expect(navOf(null)).toBeNull();
   });
 });
+
+describe("a job tab's filters in the origin (AIV-P1-710)", () => {
+  it('carries the tab and the interviewer, round and status filters back to the same job tab, and no name or search', () => {
+    const params = new URLSearchParams({
+      tab: 'upcoming',
+      interviewer: OTHER,
+      round: '2',
+      status: 'scheduled',
+      search: 'Sara',
+      job: OTHER,
+    });
+    const origin = originOfPage(`/app/jobs/${JOB}/interviews`, params);
+    expect(origin).toEqual({
+      kind: 'job',
+      jobId: JOB,
+      tab: 'upcoming',
+      interviewer: OTHER,
+      round: 2,
+      status: 'scheduled',
+    });
+    expect(resolveOrigin(parseOrigin(encodeOrigin(origin as Origin)), interview).back).toBe(
+      `/app/jobs/${JOB}/interviews?tab=upcoming&interviewer=${OTHER}&round=2&status=scheduled`,
+    );
+  });
+  // SAFETY: mutation check: allowed any string for `interviewer` in FiltersSchema -> this test failed (the name was kept)
+  it('refuses a name as the interviewer and a second job', () => {
+    expect(parseOrigin(token({ kind: 'job', jobId: JOB, interviewer: 'Rashid Al Nuaimi' }))).toBeNull();
+    expect(parseOrigin(token({ kind: 'job', jobId: JOB, job: OTHER }))).toBeNull();
+  });
+});

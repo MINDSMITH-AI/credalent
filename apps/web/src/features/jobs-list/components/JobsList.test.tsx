@@ -160,6 +160,16 @@ describe('AIV-P1-670 Scenario: The Jobs list shows cards in three tabs', () => {
     show(ready([job({ stage: 'closed' })], { filter: 'closed' }));
     expect(card('Senior AI Engineer').getByText('Closed')).toBeTruthy();
   });
+
+  it('every status has an icon beside its word (AIV-P1-711)', () => {
+    show(ready([job({}), job({ ...draft }), job({ id: 'j4', title: 'Data Engineer', stage: 'closed' })]));
+    for (const [title, word] of [
+      ['Senior AI Engineer', 'Open'],
+      ['Product Manager, Payments', 'Draft'],
+      ['Data Engineer', 'Closed'],
+    ] as const)
+      expect(card(title).getByText(word).parentElement?.querySelector('svg'), word).toBeTruthy();
+  });
 });
 
 describe('AIV-P1-711: interview counts and the one next action', () => {

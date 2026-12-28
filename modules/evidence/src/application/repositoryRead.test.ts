@@ -59,7 +59,7 @@ async function queue(
     logQueued: (...args) => void logs.push(args),
     logRefused: (...args) => void logs.push(['refused', ...args]),
     personHeld: async () => false,
-    keptStoreFor: () => ({ keep: async () => undefined, take: async () => [] }),
+    keptStoreFor: () => ({ keep: async () => true, take: async () => [], addresses: async () => [] }),
     newId: () => `0190d4a2-0000-7000-8000-${String(++n).padStart(12, '0')}`,
     now: () => new Date('2026-11-20T09:00:00Z'),
   };

@@ -5,6 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startingDraft, type ScorecardCompetency, type ScorecardData } from '@/features/scorecard/domain/scorecard.ts';
+import { encodeOrigin, resolveOrigin } from '@/features/interviews/domain/origin.ts';
 import { AskAssistantProvider } from '@/features/assistant';
 import { LiveClient } from './LiveClient.tsx';
 
@@ -254,5 +255,25 @@ describe('Scenario: The live page lays out the scorecard for the call', () => {
         // Disabled through its fieldset, so the attribute sits on the group, not the radio.
         .matches(':disabled'),
     ).toBe(true);
+  });
+});
+
+describe('Scenario F: Round trip through the live interview (AIV-P1-710)', () => {
+  it('the breadcrumb link and "End interview and review" both go back to the scorecard with the same origin', async () => {
+    const d = data();
+    const origin = { kind: 'job', jobId: d.jobId, tab: 'upcoming' } as const;
+    const back = `/app/interviews/${d.interviewId}?from=${encodeOrigin(origin)}`;
+    render(
+      <IntlProvider {...intl}>
+        <LiveClient data={d} trail={resolveOrigin(origin, d)} from={encodeOrigin(origin)} />
+      </IntlProvider>,
+    );
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Round 1 scorecard' }).getAttribute('href')).toBe(back);
+    expect(crumbs.getByRole('link', { name: 'Interviews' }).getAttribute('href')).toBe(
+      `/app/jobs/${d.jobId}/interviews?tab=upcoming`,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'End interview and review' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith(back));
   });
 });

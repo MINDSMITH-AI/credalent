@@ -21,7 +21,7 @@ const adminOnly = { exempt: 'admins only: a recruiter is refused by role, in a g
 // next touched:
 // `PENDING_AT_MOST` below only goes down.
 const storedJob = { pending: "authorises the stored record's job; no case of its own yet" };
-const PENDING_AT_MOST = 30;
+const PENDING_AT_MOST = 29;
 
 /** The one place a person read's scope case, or its exemption, is written. Keyed `<module>.<method>`. */
 export const PERSON_READS: Record<string, Scope> = {
@@ -120,6 +120,10 @@ export const PERSON_READS: Record<string, Scope> = {
     title: 'Scenario: files on an application are read for a job she works on',
   },
   'intake.addLink': storedJob,
+  'intake.filesOfPerson': {
+    test: 'group-evidence.test.ts',
+    title: 'the files a person on both groups’ jobs applied with are hers only for the job she sees',
+  },
   'intake.listAddedLinks': storedJob,
   'intake.listApplicationsOfPeople': {
     test: 'group-candidates.test.ts',
@@ -187,11 +191,18 @@ export const PERSON_READS: Record<string, Scope> = {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
   },
+  'evidence.planReread': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
+  'evidence.rereadCv': {
+    test: 'group-evidence.test.ts',
+    title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
+  },
   'evidence.retryCvParse': {
     test: 'group-evidence.test.ts',
     title: 'Scenario Outline: Refused by id. A person who is only on a Dune Logistics job, and an unknown id alike',
   },
-  'evidence.rereadCv': storedJob,
   'evidence.retryMapping': storedJob,
   'evidence.reassess': storedJob,
   'evidence.runFirstPass': storedJob,

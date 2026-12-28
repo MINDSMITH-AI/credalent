@@ -33,6 +33,8 @@ export type ApprovalStore = {
   }): Promise<boolean>;
   /** Marks an undecided, unexpired request refused. False when it matched no row. */
   refuse(guard: { id: string; decidedBy: string; now: Date }): Promise<boolean>;
+  /** Marks an undecided, unexpired request taken back by the person who asked it. False when it matched no row. */
+  withdraw(guard: { id: string; askedBy: string; now: Date }): Promise<boolean>;
   /** The platform audit log, in this transaction. */
   recordPlatform(entry: NewPlatformEntry): Promise<void>;
 };
@@ -46,13 +48,20 @@ export type ApprovalPorts = {
 
 /** The operator's id comes from the session, never the form. */
 export type AskInput = { actorId: string; action: OperatorAction; input: unknown };
-export type AgreeInput = { actorId: string; requestId: string; action: OperatorAction; input: unknown };
-export type RefuseInput = { actorId: string; requestId: string };
+/**
+ * `alsoNeeds`: the rights what the request applies needs beyond its own action (AIV-P2-226: an "act now" message, one to
+ * chosen workspaces). The caller reads them from the stored request; both people must hold them, as they must the action.
+ * Required, so every caller states them: an empty list where what the request applies needs none.
+ */
+type Rights = { alsoNeeds: readonly OperatorAction[] };
+export type AgreeInput = { actorId: string; requestId: string; action: OperatorAction; input: unknown } & Rights;
+export type RefuseInput = { actorId: string; requestId: string } & Rights;
+export type WithdrawInput = { actorId: string; requestId: string };
 
 // Audit values: the action's name only. The input stays in the request (AGENTS.md 1.2: no email, no free text here).
 const entry = (
   actorId: string,
-  action: `approval.${'asked' | 'agreed' | 'refused'}`,
+  action: `approval.${'asked' | 'agreed' | 'refused' | 'withdrawn'}`,
   request: { id: string; action: OperatorAction },
 ) =>
   ({
@@ -67,7 +76,7 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
    * The request, once the decider is a second person whose role may do its action now, and the asker's still may
    * (ADR-029 point 8). Both roles are read from the team, their rows locked, in the decision's own transaction.
    */
-  const decidable = async (store: ApprovalStore, requestId: string, actorId: string, agreeing: boolean) => {
+  const decidable = async (store: ApprovalStore, { requestId, actorId, alsoNeeds }: RefuseInput, agreeing: boolean) => {
     const request = await store.byId(requestId);
     if (!request) throw new ApprovalError('not_usable');
     if (request.askedBy === actorId) throw new ApprovalError('same_person');
@@ -75,7 +84,8 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
     const may = (userId: string) => {
       const row = rows.find((each) => each.userId === userId);
       const role = row ? teamRole(row, configuredOwners(), now()) : null;
-      return role !== null && operatorMay(role, request.action);
+      // SAFETY: mutation check: checked `request.action` alone here -> "an Act now message: Marketing may neither agree nor refuse" and "an asker who lost act now" failed (ops-second-person.test.ts)
+      return role !== null && [request.action, ...alsoNeeds].every((right) => operatorMay(role, right));
     };
     if (!may(actorId)) throw new ApprovalError('role_refused');
     // Refusing changes nothing, so it stays possible when the asker has left: that is how such a request is cleared.
@@ -114,8 +124,9 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
      * Run inside the transaction of the change the request allows, with the action and input that change applies. Throws,
      * so that transaction rolls back, unless this is the one use of an undecided, unexpired request for exactly them.
      */
-    async agree(store: ApprovalStore, { actorId, requestId, action, input }: AgreeInput): Promise<void> {
-      const request = await decidable(store, requestId, actorId, true);
+    async agree(store: ApprovalStore, { action, input, ...who }: AgreeInput): Promise<void> {
+      const { actorId } = who;
+      const request = await decidable(store, who, true);
       const used = await store.agree({
         id: request.id,
         decidedBy: actorId,
@@ -127,12 +138,25 @@ export function approvalUseCases({ inTransaction, configuredOwners, now }: Appro
       await store.recordPlatform(entry(actorId, 'approval.agreed', request));
     },
 
-    async refuse({ actorId, requestId }: RefuseInput): Promise<void> {
+    async refuse(who: RefuseInput): Promise<void> {
+      const { actorId } = who;
       await inTransaction(async (store) => {
-        const request = await decidable(store, requestId, actorId, false);
+        const request = await decidable(store, who, false);
         if (!(await store.refuse({ id: request.id, decidedBy: actorId, now: now() })))
           throw new ApprovalError('not_usable');
         await store.recordPlatform(entry(actorId, 'approval.refused', request));
+      });
+    },
+
+    /** "Take back" (AIV-P2-227): the asker alone closes their own waiting request; nobody can agree to it after. */
+    async withdraw({ actorId, requestId }: WithdrawInput): Promise<void> {
+      await inTransaction(async (store) => {
+        const request = await store.byId(requestId);
+        if (!request) throw new ApprovalError('not_usable');
+        if (request.askedBy !== actorId) throw new ApprovalError('not_asker');
+        if (!(await store.withdraw({ id: request.id, askedBy: actorId, now: now() })))
+          throw new ApprovalError('not_usable');
+        await store.recordPlatform(entry(actorId, 'approval.withdrawn', request));
       });
     },
   };

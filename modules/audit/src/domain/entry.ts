@@ -328,6 +328,8 @@ export const ACTIONS = [
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
+  // AIV-P2-204: an operator emailed a member the way to sign in; the member's user id only, never the address.
+  'member.sign_in_help_sent',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -460,6 +462,8 @@ export const PLATFORM_ACTIONS = [
   'approval.asked',
   'approval.agreed',
   'approval.refused',
+  // AIV-P2-227: the person who asked took their own waiting request back.
+  'approval.withdrawn',
   // AIV-P2-222: an Owner saved a month's costs, cash or goals (the month only, never an amount), or the decision day.
   'business.month_saved',
   'business.decision_day_set',
@@ -489,6 +493,11 @@ export const PLATFORM_ACTIONS = [
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
   'outbox.event_requeued',
+  // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
+  // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
+  'ops.workspace_people_viewed',
+  'member.sign_in_help_sent',
+  'invitation.link_reissued',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

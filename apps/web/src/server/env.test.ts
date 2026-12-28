@@ -19,6 +19,7 @@ describe('parseWebEnv', () => {
     expect(parseWebEnv(valid)).toEqual({
       ...valid,
       MALWARE_SCANNING: 'on',
+      CV_PARSE_STUCK_MINUTES: 10,
       NEEDS_YOU_SUMMARY: 'off',
       ADMIN_SECOND_FACTOR: 'on',
       AZURE_STORAGE_EMULATOR: 'off',
@@ -42,6 +43,12 @@ describe('parseWebEnv', () => {
   it('names a malformed variable without echoing it', () => {
     expect(malformed).toThrow(/missing or invalid: (DATABASE_URL, APP_ENV|APP_ENV, DATABASE_URL)$/);
     expect(malformed).not.toThrow(/hunter2|staging/);
+  });
+
+  it('takes the minutes a CV may wait for its read, whole and at least one (AIV-P1-705)', () => {
+    expect(parseWebEnv({ ...valid, CV_PARSE_STUCK_MINUTES: '25' }).CV_PARSE_STUCK_MINUTES).toBe(25);
+    for (const bad of ['0', 'soon', '1.5'])
+      expect(() => parseWebEnv({ ...valid, CV_PARSE_STUCK_MINUTES: bad })).toThrow('CV_PARSE_STUCK_MINUTES');
   });
 
   it('requires COMMIT_SHA outside local and defaults it locally', () => {

@@ -2,6 +2,8 @@
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Card } from '@credalent/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { shortId, type OperatorActionRow, type WorkspaceRow } from '../domain/workspaces.ts';
 import { WorkspaceStatus } from './WorkspaceBadges.tsx';
@@ -16,22 +18,40 @@ export function WorkspaceDetail({
   workspace,
   history,
   accountActions,
+  peopleHref,
   children,
 }: {
   workspace: WorkspaceRow;
   history: OperatorActionRow[];
   /** The "Account actions" card (AIV-P5-057); absent while the pilot runs. */
   accountActions?: ReactNode;
+  /** "See everyone" (AIV-P2-204): the people page, for a role that may open it. */
+  peopleHref?: Route;
   children?: ReactNode;
 }) {
   const t = useTranslations('ops.workspaces');
+  const tp = useTranslations('ops.companyPeople');
   const timeZone = useTimeZone();
   const facts: [string, ReactNode][] = [
     // The same id the Workspaces list shows, as text: a tooltip is not there on touch (AIV-P1-765).
     [t('detail.id'), shortId(workspace.id)],
     [t('columns.type'), t(`type.${workspace.type}`)],
     [t('columns.created', { timeZone: zoneLabel(timeZone) }), t('createdOn', { value: workspace.createdAt })],
-    [t('columns.members'), t('count', { count: workspace.activeMembers })],
+    [
+      t('columns.members'),
+      <span key="members" className="inline-flex items-center gap-3">
+        {t('count', { count: workspace.activeMembers })}
+        {peopleHref && (
+          <Link
+            href={peopleHref}
+            aria-label={tp('seeEveryoneIn', { workspace: workspace.name })}
+            className="inline-flex min-h-11 items-center font-bold text-action-text underline"
+          >
+            {tp('seeEveryone')}
+          </Link>
+        )}
+      </span>,
+    ],
     [t('columns.jobs'), t('count', { count: workspace.jobs })],
     [t('columns.status'), <WorkspaceStatus key="status" workspace={workspace} />],
   ];

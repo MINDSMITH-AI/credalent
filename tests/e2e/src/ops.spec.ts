@@ -65,6 +65,23 @@ test('Scenario: An operator signs in and lands on the console', async ({ page, c
   await expect(invited).toContainText('Invited by pia.platform');
   await expect(invited).toContainText('Sales');
   await expect(invited).toContainText('Not joined yet');
+  // AIV-P2-204, one step: "See everyone" on a seeded workspace lists its people from the stored members and identity
+  // rows. Who may open it, what is read and the two sends are operator.test.ts and tests/integration company-people.
+  await nav.getByRole('link', { name: 'Workspaces' }).click();
+  const search = page.getByRole('searchbox', { name: 'Search by workspace name' });
+  await hydrated(search);
+  await search.fill('Draft Studio');
+  await search.press('Enter');
+  await page
+    .getByRole('row', { name: /Draft Studio/ })
+    .getByRole('link')
+    .click();
+  await page.getByRole('link', { name: 'See everyone in Draft Studio' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'People in Draft Studio' })).toBeVisible();
+  const mira = page.getByRole('row', { name: /mira@example\.com/ });
+  await expect(mira).toContainText('Owner');
+  await expect(mira).toContainText('Used');
+  await expect(mira.getByRole('button', { name: 'Help to sign in: mira' })).toBeVisible();
   expect(
     urls
       .filter((url) => new URL(url).origin !== TENANT_ORIGIN)

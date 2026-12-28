@@ -9,6 +9,7 @@ import { loadJobEvidence } from '@/features/job-evidence/services/loadJobEvidenc
 import { outboundOn } from '@/server/notifications';
 import { jobPageMetadata } from '../metadata.ts';
 import { JobEvidence } from './JobEvidence.tsx';
+import { WaitingCvsLive } from './WaitingCvsLive.tsx';
 
 export const generateMetadata = jobPageMetadata('evidence');
 
@@ -21,7 +22,14 @@ export default async function EvidencePage({ params }: PageProps<'/app/jobs/[job
   // No workspace: the recruiter layout shows the create-workspace page instead.
   if (!data) return null;
   if (data === 'notFound') notFound();
-  if (data.status === 'awaitingRubric') return <EvidenceAwaitingRubric />;
+  if (data.status === 'awaitingRubric')
+    return (
+      <>
+        <EvidenceAwaitingRubric />
+        <WaitingCvsLive rows={data.waiting} />
+      </>
+    );
+  const { waiting, ...evidence } = data;
   // Off (the pilot), one drafted request is created by copied link and a bulk send is refused (AIV-P1-204).
   // The authorship checks load apart (AIV-P1-106): a failure shows the panel's own retry, not an error page.
   const authorship = await loadAuthorshipChecks(
@@ -33,8 +41,9 @@ export default async function EvidencePage({ params }: PageProps<'/app/jobs/[job
   return (
     <>
       {used && <QuotaBanner />}
+      <WaitingCvsLive rows={waiting} />
       <JobEvidence
-        {...data}
+        {...evidence}
         authorship={authorship}
         canSendEvidence={outboundOn()}
         followUpPolicy={await loadFollowUpPolicy()}

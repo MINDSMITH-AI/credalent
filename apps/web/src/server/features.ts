@@ -71,6 +71,14 @@ export async function featureState(
 export const featureLock = async (ctx: WorkspaceContext, key: FeatureKey): Promise<FeatureLock | null> =>
   (await featureState(ctx, key, { claim: true })).lock;
 
+/**
+ * The members limit for a caller who is no member (an operator's "Send again" of a company's invitation, AIV-P2-204),
+ * in that workspace's own transaction: the same claim and count as `featureLock(ctx, 'core.members')`, which read only
+ * the transaction and the workspace of the context.
+ */
+export const membersLock = (scope: Pick<WorkspaceContext, 'tx' | 'workspaceId'>): Promise<FeatureLock | null> =>
+  featureLock(scope as WorkspaceContext, 'core.members');
+
 /** At the month's quota a first check waits (ADR-023 point 5), so a page stops saying one is running. */
 export const evidenceQuotaReached = async (ctx: WorkspaceContext) =>
   (await featureState(ctx, 'evidence.checks')).lock !== null;

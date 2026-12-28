@@ -55,6 +55,7 @@ import type { Recommendation, ScorecardDraft, ScorecardRatings } from '../domain
 export {
   effectiveStatus,
   InterviewError,
+  JobOutOfReachError,
   KEPT_CLASHES_MAX,
   submittedEarly,
   PANEL_MAX,
@@ -591,10 +592,12 @@ export interface InterviewsContract {
    * Stores the interview's scorecard draft, replacing the earlier one. It changes no score, stage or status: the
    * assessment changes only when the scorecard is submitted (AIV-P2-006). Only the interview's interviewer, on a job
    * they can reach, or a workspace admin: `ForbiddenError`, storing nothing, for anyone else, an interviewer or hiring
-   * owner with no grant on the job included. Throws `InterviewError` `interview_not_found`, `scorecard_submitted` (completed:
+   * owner with no grant on the job included; when `interviewerUserId` is the member and their jobs do not include it (or
+   * it does not exist: the same answer), that error is a `JobOutOfReachError` (AIV-P1-710). Throws `InterviewError` `interview_not_found`, `scorecard_submitted` (completed:
    * "Already submitted"), `scorecard_closed` (cancelled), `interviewer_changed` (`interviewerUserId`, whose scorecard the page showed, no
    * longer holds the interview, AIV-P2-213), `competency_not_in_interview` (a competency outside the interview's rubric version, or one listed twice; any competency of that version may be rated, AIV-P1-473); a zod
-   * error for a draft that is not `scorecardDraftSchema`.
+   * error for a draft that is not `scorecardDraftSchema`. A closed job takes no save, fill or submit: `JobClosedError`,
+   * the stored draft kept (AIV-P1-766).
    */
   saveScorecardDraft(
     ctx: WorkspaceContext,
@@ -625,6 +628,7 @@ export interface InterviewsContract {
    * double click), `scorecard_closed` (cancelled), `interviewer_changed` (as `saveScorecardDraft`), `interview_not_held` (scheduled ahead), `scorecard_incomplete` (a
    * competency neither rated nor marked as not tested, or rated with no note), `not_assessed`, `competency_not_in_rubric`
    * and `preview_changed` (the assessment is not the one previewed); `ForbiddenError`; a zod error for a malformed input.
+   * A closed job is refused as `saveScorecardDraft`; the job is held until commit, so a close waits for the submit.
    */
   submitScorecard(ctx: WorkspaceContext, interviewId: string, input: SubmitScorecardInput): Promise<SubmittedScorecard>;
   /**
@@ -666,8 +670,8 @@ export interface InterviewsContract {
    * draft is the interviewer's unsubmitted word). Who as `submitMeetingSummary`; a recruiter may not fill a competency
    * the interviewer has rated (`competency_rated`). Throws `InterviewError` `summary_not_found`, `summary_decided` (not
    * waiting for a decision), `proposal_not_found` (a competency the summary does not cover), `competency_rated`,
-   * `scorecard_submitted`, `scorecard_closed`, `interviewer_changed` (as `saveScorecardDraft`); anything thrown stores
-   * nothing.
+   * `scorecard_submitted`, `scorecard_closed`, `interviewer_changed` (as `saveScorecardDraft`), and `JobClosedError` for a
+   * closed job; anything thrown stores nothing.
    */
   fillScorecardFromSummary(
     ctx: WorkspaceContext,

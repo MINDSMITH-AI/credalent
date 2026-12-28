@@ -150,9 +150,9 @@ beforeAll(async () => {
   audit = createAudit(app, () => NOW);
   demo = await seedDemo(app, { appEnv: 'local', now: NOW });
   const [owner] = await admin.execute<{ id: string }>(
-    sql`select user_id as id from workspaces.member where workspace_id = ${demo} and role = 'admin' limit 1`,
+    sql`select user_id as id from workspaces.member where workspace_id = ${demo} and role = 'owner' limit 1`,
   );
-  if (!owner) throw new Error('the seed made an admin');
+  if (!owner) throw new Error('the seed made an owner');
   nadia = owner.id;
   // Sara is the seeded person with the most applications; Nadia's own application is another seeded person's.
   const people = await admin.execute<{ id: string; name: string; email: string }>(sql`

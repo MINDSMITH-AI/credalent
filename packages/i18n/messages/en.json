@@ -1009,6 +1009,7 @@
       "unreadable": "This CV could not be read.",
       "refused": "Not read automatically: the AI declined to read this CV. Open the CV and review it yourself.",
       "failed": "We could not read this CV. Try again.",
+      "stuck": "CV not read yet",
       "waiting": "Waiting for tomorrow’s AI allowance",
       "assessing": "Assessing the evidence…",
       "couldNotAssess": "We could not assess this CV. Try again.",
@@ -2137,6 +2138,7 @@
     "cv": {
       "reading": "Reading CV…",
       "needs_look": "CV needs a look",
+      "not_read": "CV not read yet",
       "basis": "Score: not yet available",
       "retry": "Try again",
       "retryFor": "Try again to read the CV of {name}",
@@ -2717,8 +2719,12 @@
       "refuse": "Refuse",
       "agreeLabel": "Agree: {what}",
       "refuseLabel": "Refuse: {what}",
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back: {what}",
       "agreeTitle": "Agree: {what}?",
       "refuseTitle": "Refuse: {what}?",
+      "withdrawTitle": "Take back: {what}?",
+      "withdrawConsequence": "Nothing changes, and nobody can agree to it after this. You can ask again.",
       "agreeConsequence": "This happens now, in the name of the person who asked. Both of you are named in the audit log.",
       "refuseConsequence": "Nothing changes. The person who asked can ask again.",
       "pending": "Saving…",
@@ -2732,6 +2738,8 @@
         "teamInvite": "Invite {subject} to the team as an owner",
         "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
         "teamRemove": "Remove the owner {subject} from the team",
+        "message": "Send the message “{subject}” to more than 500 people",
+        "messageChange": "Change the planned message to “{subject}”, for more than 500 people",
         "pack": "Publish master data: industry kit {subject}",
         "competency": "Publish master data: kit competency {subject}",
         "jobType": "Publish master data: job type {subject}",
@@ -2749,13 +2757,38 @@
         "loading": "Reading what will change…",
         "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
         "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "problemGone": "The problem this message was chosen by no longer exists, so nobody can say who it would reach. Refuse it, and the person can ask again.",
+        "messageRefused": "This message can no longer be sent as it was asked: its time has passed, nobody is left to tell, or the planned message it changes has gone. Refuse it, and the person can ask again.",
         "failed": "We could not load what this would change. Try again."
       },
       "errors": {
         "failed": "That did not go through. Nothing changed. If what it changes has moved on since it was asked, refuse it and ask again.",
-        "not_usable": "This request can no longer be used: it expired, or someone already agreed to it or refused it. Nothing changed.",
+        "not_usable": "This request can no longer be used: it expired, was taken back, or someone already agreed to it or refused it. Nothing changed.",
+        "takeBackFailed": "That did not go through. Nothing changed, and the request still waits. Try again.",
         "asker_gone": "The person who asked may no longer do this, so nothing changed. Refuse it, and someone else can ask again."
       },
+      "message": {
+        "title": "The message",
+        "to": "To",
+        "where": "Workspaces",
+        "chosen": "{count, plural, one {# workspace chosen from a list} other {# workspaces chosen from a list}}",
+        "problem": "Only workspaces hit by the problem “{title}”",
+        "problemFixed": "Only workspaces hit by the problem “{title}”, which is already fixed",
+        "problemGone": "Only workspaces hit by a problem that no longer exists",
+        "workspaces": "The chosen workspaces",
+        "workspace": "Workspace",
+        "noWorkspaces": "None of the chosen workspaces exists any more.",
+        "replaces": "Replaces",
+        "replacesPlanned": "“{title}”, planned for {at, date, fullDate}, {at, time, clock} {zone}",
+        "replacesHeld": "“{title}”, held: its time has passed",
+        "people": "People",
+        "importance": "How important",
+        "when": "When",
+        "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+        "onAgree": "As soon as you agree",
+        "text": "Text"
+      },
+      "messages": "{count, plural, one {# message waits} other {# messages wait}} for a second person. Nothing is sent until they agree.",
       "masterData": "{count, plural, one {# master data change was} other {# master data changes were}} sent to a second person. Nothing is live until they agree.",
       "ask": {
         "changeState": "Ask a second person to change the state",
@@ -2767,6 +2800,74 @@
         "note": "A second person approves before this goes live."
       },
       "see": "See what is waiting"
+    },
+    "companyPeople": {
+      "title": "People in {workspace}",
+      "metaTitle": "People in a company",
+      "breadcrumb": "People",
+      "subtitle": "They add and remove their own people. You step in only when they are stuck.",
+      "seeEveryone": "See everyone",
+      "seeEveryoneIn": "See everyone in {workspace}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "owner_admins": "Owner and admins",
+        "recruiters": "Recruiters",
+        "hiring_owners": "Hiring owners",
+        "interviewers": "Interviewers",
+        "invited": "Invited"
+      },
+      "caption": "The people in this company",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "role": "Role",
+        "lastActive": "Last active",
+        "place": "Place",
+        "help": "Help"
+      },
+      "place": {
+        "used": "Used",
+        "free": "Free",
+        "not_yet": "Not yet"
+      },
+      "linkEnded": "Link ended",
+      "help": "Help to sign in",
+      "helpFor": "Help to sign in: {name}",
+      "sent": "Email sent",
+      "sentTo": "Email sent: {name}",
+      "sendAgain": "Send again",
+      "sendAgainTo": "Send again: the invitation to {name}",
+      "helpTitle": "Help {name} sign in?",
+      "helpConsequence": "{name} gets one email with the sign-in page and how to set a new password. It holds no password and no link that signs anyone in.",
+      "confirmHelp": "Send the email",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "errors": {
+        "limited": "{name} got this email less than an hour ago. Nothing was sent.",
+        "gone": "{name} is no longer in this company, or the invitation was accepted or taken back. Nothing was sent.",
+        "off": "No email is sent in this environment. Nothing was sent.",
+        "not_active": "This workspace is not active, so nobody can sign in to it or join it. Nothing was sent.",
+        "places_full": "The invitation to {name} had ended and this company has no place free. It must free a place or get more places first. Nothing was sent.",
+        "busy": "Another email was still being sent, so this one was not. Try again.",
+        "failed": "That did not go through. Nothing was sent."
+      },
+      "noEmail": "No email is sent in this environment, so “Help to sign in” and “Send again” are not available here.",
+      "notActive": "This workspace is not active, so “Help to sign in” and “Send again” are not available.",
+      "empty": "Nobody is in this group.",
+      "emptyInvited": "Nobody is waiting to join.",
+      "loading": "Loading the people…",
+      "error": "We could not load the people. Try again.",
+      "retry": "Try again",
+      "limits": {
+        "can": "You can",
+        "see": "See names, roles and last visit",
+        "helpSignIn": "Help someone sign in",
+        "cannot": "You cannot",
+        "candidates": "See their candidates or scores",
+        "access": "Give yourself access"
+      }
     },
     "team": {
       "title": "Team",
@@ -2920,7 +3021,8 @@
           "extend": "Extend a trial"
         },
         "company": {
-          "people": "See a company’s people, help them sign in",
+          "people_view": "See a company’s people",
+          "people": "Help a company’s people sign in",
           "owner": "Change a company’s owner"
         },
         "role_requests": {
@@ -4296,7 +4398,8 @@
         "approval": {
           "asked": "Second person asked to agree",
           "agreed": "Second person agreed",
-          "refused": "Second person refused"
+          "refused": "Second person refused",
+          "withdrawn": "Request for a second person taken back"
         },
         "operator": {
           "added": "Person added to the platform team",
@@ -4311,7 +4414,14 @@
         "ops": {
           "console_opened": "Console opened",
           "workspace_viewed": "Workspace opened",
+          "workspace_people_viewed": "A company’s people opened",
           "approval_mode_changed": "Approval mode changed"
+        },
+        "member": {
+          "sign_in_help_sent": "Sign-in help emailed to a workspace member"
+        },
+        "invitation": {
+          "link_reissued": "Workspace invitation sent again"
         },
         "ai_budget": {
           "changed": "Daily AI budget changed"
@@ -5346,6 +5456,7 @@
         "needs-you": "Something needs you",
         "support-access-request": "Support access request",
         "invoice": "Invoice from Credalent",
+        "sign-in-help": "Help to sign in, sent by Credalent",
         "candidate-email": "Candidate email",
         "paused": "Paused"
       },
@@ -5497,7 +5608,7 @@
       },
       "errors": {
         "no_audience": "Choose who should know first.",
-        "needs_second_person": "More than 500 people. A second person must say yes, and that is not built yet, so it cannot be sent.",
+        "needs_second_person": "This now reaches more than 500 people, so a second person must agree. Send it again to ask them.",
         "past_time": "Choose a time in the future.",
         "not_planned": "This message has already gone, so it cannot be changed.",
         "not_found": "This message no longer exists.",
@@ -5548,7 +5659,10 @@
         "emailChoice": "The email goes only to people who have email for news switched on.",
         "people": "{count, plural, one {# person} other {# people}} · {where}",
         "chooseFirst": "Choose who should know first.",
-        "tooMany": "More than 500 people. A second person must say yes, and that is not built yet.",
+        "tooMany": "More than 500 people. Nothing is sent until a second person agrees.",
+        "askSecond": "Ask a second person to send",
+        "asking": "Asking",
+        "askConsequence": "Nothing is sent or planned yet. A second person has 24 hours to read it and agree.",
         "test": "Send me a test",
         "testSent": "The test email is on its way to you.",
         "testOff": "Email is off here, so no test can be sent.",
@@ -5562,7 +5676,7 @@
         "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
         "emailReason": "You get this because you use Credalent. Change what we send you.",
         "brand": "Credalent",
-        "candidatesReason": "A send to candidates cannot be counted or agreed by a second person until that is built."
+        "candidatesReason": "A send to candidates cannot be counted yet, so it is not offered."
       },
       "rules": {
         "title": "Automatic notifications",
@@ -7588,7 +7702,8 @@
       "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
       "reasonListing": "You are receiving this because you created this job on Credalent.",
       "reasonOperatorInvited": "You are receiving this because someone on the Credalent team invited this email address.",
-      "reasonOperator": "You are receiving this because you are on the Credalent team."
+      "reasonOperator": "You are receiving this because you are on the Credalent team.",
+      "reasonSignInHelp": "You are receiving this because the Credalent team was asked to help you sign in."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -7658,7 +7773,7 @@
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
       },
       "cannot": {
-        "admin": "remove the last admin. A workspace always keeps at least one.",
+        "admin": "change or remove the workspace’s owner, or its plan and payments. Those belong to the owner. The first admin of a new workspace becomes its owner.",
         "recruiter": "invite members, change workspace settings or a job’s hiring owner. Those belong to an admin.",
         "hiring_owner": "see other jobs or their candidates. Hiring owners see only the jobs they are given.",
         "interviewer": "see rankings, other interviewers’ scores, or other jobs. Interviewers see only the jobs they are given."
@@ -7668,7 +7783,9 @@
       "wordsFrom": "From {inviter}",
       "quoted": "“{words}”",
       "allOfClient": "all of {client} jobs",
-      "ofGroup": "the group {group}"
+      "ofGroup": "the group {group}",
+      "givenJobs": "the jobs you are given",
+      "givenGroup": "the group you are given"
     },
     "rubricApproval": {
       "subject": "Scoring guide waiting for your approval: {jobTitle}",
@@ -8030,6 +8147,16 @@
         "access_refused": "{count, plural, one {# company refused support access} other {# companies refused support access}}",
         "access_ended": "{count, plural, one {# company ended support access} other {# companies ended support access}}"
       }
+    },
+    "signInHelp": {
+      "subject": "How to sign in to Credalent",
+      "preheader": "The sign-in page, and where to set a new password.",
+      "heading": "How to sign in to Credalent",
+      "body": "{operator} on the Credalent team sent you this to help you sign in.",
+      "signIn": "Open the sign-in page and enter this email address.",
+      "password": "Forgot your password? You set a new one on the page where you enter it.",
+      "safe": "This email holds no password and no link that signs you in. Nobody at Credalent will ask for your password.",
+      "button": "Open the sign-in page"
     }
   },
   "members": {
@@ -8499,7 +8626,8 @@
           "display_name_changed": "Changed their own name",
           "signed_out": "Signed a person out everywhere",
           "paused": "Paused a person’s access",
-          "resumed": "Resumed a person’s access"
+          "resumed": "Resumed a person’s access",
+          "sign_in_help_sent": "Sent a person help to sign in"
         },
         "workspace": {
           "created": "Created the workspace",
@@ -10253,19 +10381,6 @@
     "noEvidence": "No evidence to score yet",
     "reassess": "Re-assess",
     "reassessFor": "Re-assess {name}’s evidence",
-    "reread": {
-      "action": "Re-read CV and links",
-      "actionFor": "Re-read {name}’s CV and links",
-      "preview": "Re-read {name}’s CV and its links",
-      "body": "The CV is read again from the stored file, and any repository, profile or work link it lists that has not been read yet is queued. The earlier score is kept until new evidence is cited.",
-      "confirm": "Re-read",
-      "pending": "Asking…",
-      "cancel": "Cancel",
-      "consequence": "The earlier score is kept until new evidence is cited.",
-      "refused": "This CV cannot be read again now. It may already be being read.",
-      "queued": "CV read again. Any new links are queued as it finishes.",
-      "failed": "Credalent could not read this CV. Try again later."
-    },
     "reassessQueued": "Assessing the evidence again… The score changes only if the evidence now shows something different.",
     "reassessProblem": {
       "refused": "This could not be re-assessed. Reload the page.",
@@ -11027,7 +11142,7 @@
     "observed": "Observed",
     "empty": "No interviews yet.",
     "openJobCalendar": "Open the calendar for this job",
-    "emptyJob": "No candidate is invited to interview yet.",
+    "emptyJob": "Choose candidates on Ranking to start Round 1.",
     "goToRanking": "Go to ranking",
     "emptyOngoing": "No ongoing interviews.",
     "emptyCompleted": "No completed interviews yet.",
@@ -11473,10 +11588,11 @@
   "scorecard": {
     "pageTitle": "Interview scorecard",
     "title": "{round} scorecard: {name}",
-    "crumb": "{name}, {round}",
+    "crumb": "{round} scorecard",
     "interviewer": "Interviewer: {name}",
     "interviewerYou": "Interviewer: You",
     "originGone": "That job is no longer available to you.",
+    "lastChangesLost": "Your last changes to the scorecard were not saved.",
     "saveAndClose": "Save and close",
     "rounds": "Interview rounds",
     "assessed": "Evidence assessed",
@@ -11799,6 +11915,14 @@
   },
   "jobEvidence": {
     "caption": "Evidence by candidate, biggest gap first",
+    "waiting": {
+      "title": "{count, plural, one {# CV not read yet} other {# CVs not read yet}}",
+      "caption": "Applicants whose CV is not read yet",
+      "applicant": "Applicant",
+      "cv": "CV",
+      "basis": "Score: not yet available",
+      "reading": "Reading CV…"
+    },
     "unnamed": "Unnamed applicant",
     "requestStatus": {
       "notRequested": "Not sent",
@@ -12016,9 +12140,30 @@
     "ask": "Ask {firstName} to sign in with GitHub",
     "askUnnamed": "Ask the candidate to sign in with GitHub"
   },
+  "rereadCv": {
+    "action": "Re-read CV and links",
+    "actionFor": "Re-read {name}’s CV and links",
+    "preview": "Re-read {name}’s CV and its links",
+    "counting": "Counting the links in this CV…",
+    "nothing_new": "Credalent has already read this CV and its links. There is nothing new to read.",
+    "body": "The CV will be read again and {count, plural, =0 {no new links} one {# link} other {# links}} will be {held, select, yes {kept until you assess this person fully} other {queued}}.",
+    "breakdown": "{repositories, plural, one {# repository} other {# repositories}}, {profiles, plural, one {# GitHub profile} other {# GitHub profiles}}, {links, plural, one {# work link} other {# work links}}",
+    "unknown": "The CV will be read again and any new link will be {held, select, yes {kept until you assess this person fully} other {queued}}. The number shows once it is read.",
+    "consequence": "The earlier score is kept until new evidence is cited.",
+    "confirm": "Re-read",
+    "pending": "Asking…",
+    "cancel": "Cancel",
+    "close": "Close",
+    "running": "Reading the CV again…",
+    "waiting": "Today’s AI allowance is used up. Credalent reads this CV tomorrow.",
+    "queued": "{count, plural, =0 {No new links found.} one {CV read again. # link {held, select, yes {kept until you assess this person fully} other {queued}}.} other {CV read again. # links {held, select, yes {kept until you assess this person fully} other {queued}}.}}",
+    "refused": "This CV cannot be read again now. It may already be being read.",
+    "failed": "Credalent could not read this CV. Try again later."
+  },
   "cvCard": {
     "title": "CV",
-    "cameIn": "Came in {date}",
+    "cameIn": "{known, select, yes {Came in {date} for {job}} other {Came in {date}}}",
+    "rereadFor": "Re-read CV and links that came in {date}",
     "download": "Download CV",
     "downloadFor": "Download CV that came in {date}",
     "waiting": "CV not available to download yet",

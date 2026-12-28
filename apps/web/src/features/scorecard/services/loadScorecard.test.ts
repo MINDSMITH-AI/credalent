@@ -1,8 +1,9 @@
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { InterviewError } from '@credalent/interviews';
+import { InterviewError, JobOutOfReachError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { loadScorecard, seesInterview } from './loadScorecard.ts';
 import { saveScorecardDraft } from './saveDraft.ts';
 import { submitScorecard } from './submitScorecard.ts';
@@ -36,12 +37,12 @@ vi.mock('next/navigation', () => ({
   forbidden: fake.forbidden,
   // As Next's: its own signals pass through, anything else is left to the caller.
   unstable_rethrow: (error: Error) => {
-    if (error.message === 'NOT_FOUND' || error.message === 'FORBIDDEN') throw error;
+    if (['NOT_FOUND', 'FORBIDDEN', 'NEXT_REDIRECT'].includes(error.message)) throw error;
   },
 }));
 vi.mock('@credalent/observability', () => ({ log: { warn: vi.fn() } }));
 vi.mock('@/server/workspace', () => ({
-  inActiveWorkspace: (fn: (c: typeof ctx) => Promise<unknown>) => fake.workspace(fn),
+  inActiveWorkspace: (...args: [(c: typeof ctx) => Promise<unknown>, string?]) => fake.workspace(...args),
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
@@ -383,6 +384,19 @@ describe('saveScorecardDraft', () => {
     expect(await submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).toBe('newInterviewer');
   });
 
+  it('a closed job sends a save and a submit to its page, which says so, not "try again" (AIV-P1-766)', async () => {
+    // As inActiveWorkspace answers a JobClosedError (workspace.test.ts).
+    fake.workspace.mockRejectedValue(new Error('NEXT_REDIRECT'));
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    await expect(submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    // The page that also says the changes were not saved.
+    expect(fake.workspace.mock.calls.map(([, page]) => page)).toEqual([SCORECARD_LOST, SCORECARD_LOST]);
+  });
+
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {
     for (const input of [
       { interviewId: ID, draft: { ...draft, overallScore: 4 }, interviewerUserId: ID },
@@ -393,6 +407,24 @@ describe('saveScorecardDraft', () => {
     ])
       await expect(saveScorecardDraft(input)).rejects.toThrow('NOT_FOUND');
     expect(fake.workspace).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: saveScorecardDraft answered 'gone' for any ForbiddenError -> this test failed (the replaced
+  // interviewer got 'gone', not the 403)
+  it("answers 'gone' when the interviewer no longer reaches the job (AIV-P1-710); any other refusal keeps the 403", async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => {
+      try {
+        return { value: await fn(ctx) };
+      } catch (error) {
+        if (error instanceof ForbiddenError) fake.forbidden();
+        throw error;
+      }
+    });
+    fake.save.mockRejectedValueOnce(new JobOutOfReachError());
+    expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('gone');
+    // A replaced interviewer who still has the job: it is not the job that is gone.
+    fake.save.mockRejectedValueOnce(new ForbiddenError());
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow('FORBIDDEN');
   });
 
   it('a refusal is the 403 page, with no workspace too; a closed interview or a failure answers false', async () => {
