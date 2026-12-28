@@ -69,6 +69,11 @@ describe('Scenario: Nothing is waiting', () => {
   });
 });
 
+const openAgree = async (over: Partial<WaitingRequest>) => {
+  render(<List requests={[request(over)]} />);
+  await userEvent.click(screen.getByRole('button', { name: /^Agree:/ }));
+};
+
 describe('Scenario: Ask, then agree (the list and the preview)', () => {
   it('the person who asked sees "Waiting for a second person" and no button to decide', () => {
     render(<List requests={[request({ mine: true })]} />);
@@ -159,6 +164,15 @@ describe('Take back my own request', () => {
     expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Agree' }));
     expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('a suspension whose reason members will see says so in its preview, and an older request does not', async () => {
+    const seen = 'The workspace’s members will see this reason.';
+    await openAgree({ membersSeeReason: true });
+    expect(screen.getByRole('dialog').textContent).toContain(seen);
+    cleanup();
+    await openAgree({});
+    expect(screen.getByRole('dialog').textContent).not.toContain(seen);
   });
 
   it('"Refuse" has its own preview, and Escape closes it with nothing sent', async () => {

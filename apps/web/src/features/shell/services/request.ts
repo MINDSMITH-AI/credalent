@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getSessionUserId } from '@/server/auth';
 import { enabledFlags } from '@/server/flags';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
-import { currentMembership, getWorkspaces, inActiveWorkspace, rejectionReason } from '@/server/workspace';
+import { currentMembership, getWorkspaces, inActiveWorkspace, operatorReason } from '@/server/workspace';
 import { canOpen, navigation, type ScreenId } from '../domain/navigation.ts';
 import {
   parseTheme,
@@ -83,8 +83,16 @@ export async function workspaceGate(): Promise<{ title: string; body: string } |
   const status = (await currentMembership().catch(() => null))?.status;
   if (!status || status === 'active') return null;
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  if (status === 'suspended') return { title: t('access.pausedTitle'), body: t('access.paused') };
+  // As the paused page says it: a page's own refusal (its title's read, or a page opened from one already open) shows
+  // this in place of the layout's.
+  if (status === 'suspended') {
+    const reason = await operatorReason().catch(() => null);
+    return {
+      title: t('access.memberSuspendedTitle'),
+      body: reason ? t('access.suspendedReason', { reason }) : t('access.suspended'),
+    };
+  }
   if (status === 'pending_approval') return { title: t('access.waitingTitle'), body: t('access.waiting') };
-  const reason = (await rejectionReason().catch(() => null)) ?? '';
+  const reason = (await operatorReason().catch(() => null)) ?? '';
   return { title: t('access.rejectedTitle'), body: t('access.rejected', { reason }) };
 }

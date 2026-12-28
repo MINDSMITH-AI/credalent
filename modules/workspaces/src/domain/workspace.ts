@@ -107,7 +107,7 @@ export const listedStatus = ({ status, trialEnded }: { status: WorkspaceStatus; 
 /**
  * The workspace a user works in (AIV-P2-060): the pointer while they are still an active member there, otherwise their
  * oldest active membership (`memberOf` is oldest first), or null when they have none. Workspace status is not weighed:
- * a suspended or pending workspace is still theirs, and the request context shows its banner or waiting page.
+ * a suspended or pending workspace is still theirs, and the web app shows its paused or waiting page.
  */
 export const pickActiveWorkspace = (current: string | null, memberOf: string[]): string | null =>
   current && memberOf.includes(current) ? current : (memberOf[0] ?? null);

@@ -468,8 +468,12 @@ export function workspaceStore(tx: Tx, audit: AuditContract): WorkspaceStore {
     async audit(workspaceId, actorUserId, values) {
       await audit.record({ tx, workspaceId, actor: { type: 'user', id: actorUserId } }, values);
     },
-    async operatorAudit(workspaceId, operatorId, values) {
-      await audit.record({ tx, workspaceId, actor: { type: 'operator', id: operatorId } }, values);
+    async operatorAudit(workspaceId, operatorId, values, inWorkspaceOnly) {
+      // The platform log takes only its listed value keys, so `inWorkspaceOnly` stays in the workspace's entry.
+      await audit.record(
+        { tx, workspaceId, actor: { type: 'operator', id: operatorId } },
+        inWorkspaceOnly ? { ...values, after: { ...values.after, ...inWorkspaceOnly } } : values,
+      );
       const { action, subject, note, before, after } = values;
       await audit.recordPlatform(
         {

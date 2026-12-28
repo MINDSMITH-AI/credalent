@@ -184,7 +184,12 @@ export type WorkspaceStore = {
   /** Appends an audit entry in this transaction, by a user of this workspace. */
   audit(workspaceId: string, actorUserId: string, entry: NewEntry): Promise<void>;
   /** Appends an operator's action in this transaction: to the workspace's log as `operator`, and to the platform log. */
-  operatorAudit(workspaceId: string, operatorId: string, entry: NewEntry & { action: PlatformAction }): Promise<void>;
+  operatorAudit(
+    workspaceId: string,
+    operatorId: string,
+    entry: NewEntry & { action: PlatformAction },
+    inWorkspaceOnly?: Record<string, boolean>,
+  ): Promise<void>;
   /** Appends to the platform log alone, in this transaction: a member's step that ends what operators began. */
   platformAudit(entry: NewPlatformEntry): Promise<void>;
 } & GroupStore &

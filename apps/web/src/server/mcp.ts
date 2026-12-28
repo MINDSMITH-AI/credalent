@@ -256,7 +256,7 @@ function toolCall<I extends z.ZodObject>(
           outcome = 'forbidden';
           return await refusal('access.memberPaused', { workspace: error.workspace });
         }
-        // A suspended workspace keeps its reads; `authorize` refuses its writes (AIV-P2-037).
+        // A suspended workspace refuses reads too; `authorize` refuses its writes (AIV-P2-037).
         if (error instanceof WorkspacePausedError) {
           outcome = 'paused';
           return await refusal('mcp.firstRun.paused');

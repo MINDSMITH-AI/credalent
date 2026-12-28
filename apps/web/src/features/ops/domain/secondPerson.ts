@@ -53,6 +53,8 @@ export type WaitingRequest = {
   inKit?: true;
   /** The reason the person who asked gave, when the change takes one. */
   reason: string | null;
+  /** The reason will be shown to the workspace's members once agreed (AIV-P2-037). */
+  membersSeeReason?: true;
   askedByName: string | null;
   askedAt: Date;
   expiresAt: Date;
@@ -78,7 +80,7 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 /** What a stored change says it does: its kind, the entry it names, the asker's reason, and the workspace it is about. */
 export function requestSummary(change: { kind: string; input: unknown } | null): Pick<
   WaitingRequest,
-  'what' | 'subject' | 'reason' | 'to' | 'inKit'
+  'what' | 'subject' | 'reason' | 'to' | 'inKit' | 'membersSeeReason'
 > & {
   workspaceId?: string;
   operatorId?: string;
@@ -88,7 +90,8 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
   if (change?.kind === 'status') {
     const what = REQUEST_KINDS.find((kind) => kind === input['change']) ?? 'unknown';
     const workspaceId = text(input['workspaceId']);
-    return { what, subject: null, reason, ...(workspaceId && { workspaceId }) };
+    const shown = input['reasonForMembers'] === true && { membersSeeReason: true as const };
+    return { what, subject: null, reason, ...shown, ...(workspaceId && { workspaceId }) };
   }
   // A message is named by its title: the operator's own words, shown only to roles that may send to many.
   if (change?.kind === 'message') {

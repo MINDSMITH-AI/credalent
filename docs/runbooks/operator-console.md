@@ -136,16 +136,17 @@ Some actions are never done by one person (ADR-029 points 6 and 8): suspending a
 
 ## Suspending and reactivating a workspace
 
-On a workspace's detail page, "Suspend workspace" opens the preview: members can still read everything; new work, AI calls and emails stop; nothing is deleted. Give a reason of at least 10 characters (it is recorded, and members never see it), then Confirm. "Reactivate" works the same way on a suspended workspace. The "Operator actions" card lists each change with its time and reason.
+On a workspace's detail page, "Suspend workspace" opens the preview: members cannot open the workspace; published jobs come off the candidate site; candidates who applied are told the job is paused; nothing is deleted. Give a reason of at least 10 characters. It is recorded in both audit logs and **shown to the workspace's members**, so write it for them, with no name, email or internal note. Nothing is emailed. "Reactivate" works the same way on a suspended workspace. The "Operator actions" card lists each change with its time and reason.
 
-Suspending needs a second person (AIV-P2-200, below): Confirm only asks, the page reads "Waiting for a second person" and the workspace stays active until another Owner or Admin agrees on the console home. Reactivating is done alone.
+Suspending needs a second person (AIV-P2-200, below): the button only asks, the page reads "Waiting for a second person" and the workspace stays active until another Owner or Admin agrees on the console home. Reactivating is done alone.
 
 While a workspace is suspended:
 
-- Its members see a banner on every recruiter page and can open everything they could before. Anything that would start new work (adding a job, publishing, approving a rubric, every later action) is refused on the server with 403 "This workspace is paused."
+- Its members can sign in, and see only "This workspace is paused by Credalent." with the reason, sign out, and their other workspaces if they have any. Every page, action, file, export, API key and ChatGPT or Claude tool is refused on the server (403 "This workspace is paused."), reads too, for every role (owner, 17 Dec 2026). A suspension recorded before reasons were shown to members shows no reason.
+- A candidate who applied reads "This job is paused" under the application on their own page.
 - Its public jobs are hidden from the candidate site (an old link reads "no longer open") and come back on reactivation.
 - Candidates, rankings and scores are untouched: nothing is deleted, hidden or reordered (AGENTS.md 1.5, 1.8).
-- Not built yet, so nothing to stop: the worker, AI calls, outbound email and candidate evidence uploads. When they land, they go through the same check (the module README says how).
+- Not built yet (AIV-P2-037, second part): the worker does not hold a suspended workspace's queued jobs, AI calls and emails, and the candidate upload portal still refuses its links.
 
 ## Changing a plan or seats, and extending a trial
 

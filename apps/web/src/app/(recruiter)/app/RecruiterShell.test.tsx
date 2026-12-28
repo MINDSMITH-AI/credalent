@@ -271,17 +271,11 @@ describe('Recruiter app shell', () => {
     expect(screen.queryByText('Synthetic demo data')).toBeNull();
   });
 
-  it('Scenario: Members of a suspended workspace can read but not start work: the banner, and never the reason', () => {
-    const banner = 'This workspace is paused by Credalent. You can read everything. New work is paused.';
-    renderShell({ status: 'suspended' });
-    expect(within(screen.getByRole('main')).getByText(banner)).toBeTruthy();
-    // AIV-P1-763: only the operator console is compact.
+  it('AIV-P1-763: only the operator console is compact', () => {
+    renderShell();
     expect(screen.getByRole('main').hasAttribute('data-compact')).toBe(false);
     expect(screen.getByRole('main').className).toContain('max-w-page');
     expect(screen.getByText('Page body')).toBeTruthy();
-    cleanup();
-    renderShell();
-    expect(screen.queryByText(banner)).toBeNull();
   });
 
   it('AIV-P5-057: a trial that ended is told with an icon and words, with no link and no lock', () => {

@@ -9,15 +9,23 @@ const PIA = '0190d4a2-0000-7000-8000-00000000a001';
 
 function setup(status: WorkspaceStatus | null) {
   const writes: string[] = [];
+  const flags: unknown[] = [];
   const store = {
     lockWorkspaceStatus: async () => status && ({ id: W1, status } as Workspace),
     readOwnerChange: async () => null,
     updateStatus: async (_w: string, to: WorkspaceStatus) => void writes.push(`status ${to}`),
-    operatorAudit: async (_w: string, operatorId: string, entry: { action: string; note?: string }) =>
-      void writes.push(`audit ${entry.action} by ${operatorId}: ${entry.note}`),
+    operatorAudit: async (
+      _w: string,
+      operatorId: string,
+      entry: { action: string; note?: string },
+      inWorkspaceOnly?: unknown,
+    ) => {
+      flags.push(inWorkspaceOnly);
+      writes.push(`audit ${entry.action} by ${operatorId}: ${entry.note}`);
+    },
   } as unknown as WorkspaceStore;
   const useCases = statusUseCases<'tx'>({ inWorkspace: (_id, work) => work(store, 'tx') });
-  return { writes, useCases };
+  return { writes, flags, useCases };
 }
 
 describe('changeStatus', () => {
@@ -32,6 +40,21 @@ describe('changeStatus', () => {
       'alongside tx',
       `audit workspace.suspended by ${PIA}: Pilot ended on 30 Nov 2026`,
     ]);
+  });
+
+  // SAFETY: mutation check: changeStatus stopped asking `input.reasonForMembers` -> this test failed
+  it('a suspension shows its reason to members only when it was asked for as one they will see', async () => {
+    for (const reasonForMembers of [true, undefined]) {
+      const { flags, useCases } = setup('active');
+      await useCases.changeStatus({
+        operatorId: PIA,
+        workspaceId: W1,
+        change: 'suspend',
+        reason: 'Pilot ended on 30 Nov 2026',
+        ...(reasonForMembers && { reasonForMembers }),
+      });
+      expect(flags).toEqual([reasonForMembers ? { reasonForMembers: true } : undefined]);
+    }
   });
 
   it('Scenario: Reactivating records workspace.reactivated', async () => {

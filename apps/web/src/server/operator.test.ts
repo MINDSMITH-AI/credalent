@@ -1152,7 +1152,10 @@ describe('applyStatusChange', () => {
     expect(approvals.ask).toHaveBeenCalledWith({
       actorId: PIA,
       action: 'workspaces.suspend',
-      input: { kind: 'status', input: { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' } },
+      input: {
+        kind: 'status',
+        input: { workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026', reasonForMembers: true },
+      },
     });
     expect(changeStatus).not.toHaveBeenCalled();
     expect(pausePublicListings).not.toHaveBeenCalled();
@@ -1191,8 +1194,15 @@ describe('agreeRequest', () => {
   it('Scenario: Ask, then agree: Theo agrees and the suspension is applied as Pia, the agreement first in its transaction', async () => {
     session.mockResolvedValue(THEO);
     await agreeRequest(suspension.id);
+    // Asked for before the reason was said to be shown to members: it is applied, and never shown to them.
     expect(changeStatus).toHaveBeenCalledWith(
-      { operatorId: PIA, workspaceId: GULF, change: 'suspend', reason: 'Pilot ended on 30 Nov 2026' },
+      {
+        operatorId: PIA,
+        workspaceId: GULF,
+        change: 'suspend',
+        reason: 'Pilot ended on 30 Nov 2026',
+        reasonForMembers: false,
+      },
       expect.any(Function),
     );
     expect(approvals.agree).toHaveBeenCalledWith('tx', {
