@@ -48,7 +48,7 @@ export function useNewWorkspaceController(): NewWorkspaceView {
     onBack: () => setRequestKey(null),
     onConfirm: async () => {
       if (!requestKey) {
-        // The card sends one call at a time, so this needs no pending flag of its own.
+        // `checking` holds the name field read-only while its check runs.
         await check(preview);
         return false;
       }
