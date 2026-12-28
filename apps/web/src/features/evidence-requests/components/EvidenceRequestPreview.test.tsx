@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PreviewPerson, RequestPreviewView } from '../domain/request.ts';
@@ -346,7 +346,9 @@ describe('Feature: Send evidence requests after the preview', () => {
     const v = view([person('Sara Al Qahtani', 'Hi Sara,')], { onSend: vi.fn(() => pending.promise) });
     show(v);
     const send = screen.getByRole('button', { name: 'Send request' });
-    await userEvent.dblClick(send);
+    // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
+    fireEvent.click(send);
+    fireEvent.click(send);
     expect(v.onSend).toHaveBeenCalledOnce();
     pending.resolve();
   });
