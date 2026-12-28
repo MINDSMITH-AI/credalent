@@ -4,7 +4,7 @@ import { ApprovalError } from '@credalent/ops';
 import { log } from '@credalent/observability';
 import { revalidatePath } from 'next/cache';
 import { forbidden, unstable_rethrow } from 'next/navigation';
-import { agreeRequest, platformOperator, previewRequest, refuseRequest } from '@/server/operator';
+import { agreeRequest, platformOperator, previewRequest, refuseRequest, withdrawRequest } from '@/server/operator';
 import { decideRequestSchema, type DecideResult, type RequestPreview } from '../domain/secondPerson.ts';
 
 // "Agree" and "Refuse" on a request waiting for a second person (AIV-P2-200, ADR-029 point 8). The person who asked, and
@@ -18,7 +18,7 @@ async function decide(input: unknown, decision: (requestId: string) => Promise<v
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof ApprovalError) {
-      if (error.code === 'same_person' || error.code === 'role_refused') forbidden();
+      if (error.code === 'same_person' || error.code === 'role_refused' || error.code === 'not_asker') forbidden();
       return { ok: false, error: error.code };
     }
     // The name only: an error can quote the request's input (AGENTS.md 1.2).
@@ -53,4 +53,10 @@ export async function agreeRequestAction(input: unknown): Promise<DecideResult> 
 export async function refuseRequestAction(input: unknown): Promise<DecideResult> {
   await platformOperator('console.open');
   return decide(input, refuseRequest);
+}
+
+/** "Take back" (AIV-P2-227): the person who asked closes their own request; anyone else gets a 403. */
+export async function withdrawRequestAction(input: unknown): Promise<DecideResult> {
+  await platformOperator('console.open');
+  return decide(input, withdrawRequest);
 }
