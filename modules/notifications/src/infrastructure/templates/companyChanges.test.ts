@@ -34,7 +34,7 @@ describe('owner-change template', () => {
         '',
         'The button below opens the workspace you used last. If that is another one, switch to Meridian Talent first: “Stop this change” shows only there.',
         '',
-        'Note: *Still here? Sign in, open the workspace Meridian Talent and choose “Stop this change” on its Roles page before 31 December 2026.* The change is then not made.',
+        'Note: *Still here? Sign in, open the workspace Meridian Talent and choose “Stop this change” on its team page before 31 December 2026.* The change is then not made.',
         '',
         'Open your team page:',
         link,

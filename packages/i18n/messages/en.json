@@ -8223,7 +8223,7 @@
       "heading": "Credalent will change the owner of {workspace}",
       "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
       "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
-      "stop": "<hl>Still here? Sign in, open the workspace {workspace} and choose “Stop this change” on its Roles page before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "stop": "<hl>Still here? Sign in, open the workspace {workspace} and choose “Stop this change” on its team page before {applyAt, date, fullDate}.</hl> The change is then not made.",
       "otherWorkspace": "The button below opens the workspace you used last. If that is another one, switch to {workspace} first: “Stop this change” shows only there.",
       "button": "Open your team page"
     },
