@@ -204,6 +204,12 @@ import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getRoleRequests } from './roleRequests';
+import {
+  classifyTerm,
+  CONSOLE_GROUP_MAX,
+  NO_RESULTS,
+  type ConsoleResults,
+} from '@/features/ops/domain/consoleSearch.ts';
 import { getWorkspaces } from './workspace';
 
 // The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
@@ -792,19 +798,19 @@ export async function dashboardReads(): Promise<DashboardReads> {
 /** Every workspace's summary, for the console reads that go through each workspace in turn. */
 // shortcut: reads every workspace, as the AI sort of the workspaces list does; fine up to a few hundred (ADR-012
 // point 6), upgrade with aivera_ops.
-const allWorkspaces = async () =>
-  (await opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
+const allWorkspaces = async (query = '') =>
+  (await opsReads().workspaces.listSummaries({ query, offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
 
 let deletions: DeletionQueue | undefined;
 // The deletion request queue (AIV-P1-404): only this file builds it (the architecture rule lets no other candidates
 // import into the console).
 const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
 
-/** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
-async function readDeletionRequests() {
+/** Each workspace's deletion requests, oldest first, read in its own withWorkspace(<it>): ids and times only. */
+async function readDeletionRequests(workspaces?: readonly { id: string; name: string }[]) {
   const now = new Date();
   const lists = await Promise.all(
-    (await allWorkspaces()).map(async ({ id, name }) =>
+    (workspaces ?? (await allWorkspaces())).map(async ({ id, name }) =>
       (await deletionQueue().listDeletionRequests(id)).map((r) => ({
         workspaceId: id,
         workspaceName: name,
@@ -2588,4 +2594,52 @@ export async function issueCreditNote(
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });
+}
+
+/**
+ * The console's top-bar search (AIV-P5-063). Each source only for a role that may open its page: workspaces by name
+ * (`workspaces.view`), deletion requests by workspace name or the end of a candidate record id (`privacy.handle`) and
+ * flagged listings by workspace name (`listings.moderate`). No candidate account is read, and an email address or a
+ * phone number reads nothing. At most CONSOLE_GROUP_MAX a group. Checks the policy itself too.
+ */
+export async function consoleSearch(input: string): Promise<ConsoleResults> {
+  const { role } = await platformOperator('console.open');
+  const term = classifyTerm(input);
+  if (term.kind !== 'search' || !operatorMay(role, 'workspaces.view')) return NO_RESULTS;
+  // shortcut: every source is read through each workspace in turn, per search; fine up to a few hundred (ADR-012
+  // point 6), upgrade with a platform index.
+  const named = await allWorkspaces(term.name);
+  const { idEnding } = term;
+  const [requests, listings] = await Promise.all([
+    operatorMay(role, 'privacy.handle')
+      ? readDeletionRequests(idEnding ? undefined : named).then((rows) => {
+          const matched = new Set(named.map((w) => w.id));
+          return rows.filter((r) => matched.has(r.workspaceId) || (idEnding && r.personId.endsWith(idEnding)));
+        })
+      : [],
+    operatorMay(role, 'listings.moderate')
+      ? Promise.all(
+          named.map(async ({ id, name }) =>
+            (await listingModeration().listFlagged(id)).map((listing) => ({ ...listing, workspaceName: name })),
+          ),
+        ).then((lists) => lists.flat())
+      : [],
+  ]);
+  return {
+    workspaces: named.slice(0, CONSOLE_GROUP_MAX).map(({ id, name, type }) => ({ id, name, type })),
+    requests: [
+      ...requests.map((r) => ({
+        kind: 'privacy' as const,
+        id: r.requestId,
+        workspaceName: r.workspaceName,
+        ending: r.personId.slice(-Math.max(3, idEnding?.length ?? 0)),
+      })),
+      ...listings.map((l) => ({
+        kind: 'listing' as const,
+        id: l.jobId,
+        workspaceName: l.workspaceName,
+        title: l.title,
+      })),
+    ].slice(0, CONSOLE_GROUP_MAX),
+  };
 }

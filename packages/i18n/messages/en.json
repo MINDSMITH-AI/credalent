@@ -6512,6 +6512,23 @@
         "sendRefused": "The message service refused it",
         "noQueue": "No queue takes this event type"
       }
+    },
+    "search": {
+      "label": "Search workspaces, people and requests",
+      "placeholder": "Search workspaces, people, requests",
+      "results": "Search results",
+      "groups": {
+        "workspaces": "Workspaces",
+        "requests": "Requests"
+      },
+      "workspace": "{name} · {type}",
+      "privacy": "Deletion request · candidate ending …{ending}",
+      "listing": "Flagged listing · {title}",
+      "searching": "Searching…",
+      "found": "{count, plural, one {# result} other {# results}}",
+      "nothing": "Nothing matches “{term}”.",
+      "error": "Search is not available right now. Try again.",
+      "refused": "Search by workspace name or the end of an account id. The console never looks people up by name or email."
     }
   },
   "branding": {

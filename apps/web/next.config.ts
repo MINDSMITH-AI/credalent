@@ -11,6 +11,8 @@ const config: NextConfig = {
   // Set only by the e2e configs (tests/e2e): the second `next dev` (no candidate sign-in) and the production build each need their own folder.
   distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
   poweredByHeader: false,
+  // `next dev` would print every server action's arguments, a search term or an email among them (AGENTS.md 1.2).
+  logging: { serverFunctions: false },
   // The framework's dev badge covers "Sign out" in dev builds, including the Azure dev environment (AIV-P1-384).
   devIndicators: false,
   typedRoutes: true,
