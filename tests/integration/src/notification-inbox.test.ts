@@ -1565,6 +1565,21 @@ const startedFor = (roles: string) =>
       '{}', true, ${clock.toISOString()}, ${PIA}, ${clock.toISOString()}, ${clock.toISOString()}, 0)
     returning id`);
 
+/** A stored message's facts for the 500 limit (AIV-P2-226). */
+const limitRow = async (id: string) => {
+  const b = await operator().messages.get(id);
+  return b && { title: b.title, expected: b.expectedCount, agreed: b.secondPersonAgreed, held: b.heldAt !== null };
+};
+const user6 = (i: number) => `0190d4a2-0000-7000-8000-6${String(i).padStart(11, '0')}`;
+const crowd = (n: number) => Array.from({ length: n }, (_, i) => ({ userId: user6(i), role: 'recruiter' as const }));
+const readsOf = (n: number) => ({ ...messageReads(), members: (async () => crowd(n)) as never });
+const consoleOf = (n: number) =>
+  createMessageConsole({ db: app, audit: createAudit(app, now), reads: readsOf(n), now });
+const agreedBySecond = async () => {};
+const unusable = async () => {
+  throw new Error('Synthetic: request not usable');
+};
+
 describe('operator messages', () => {
   // Earlier tests add people to the first workspace, so how many there are is read, not assumed. Ayesha made both
   // workspaces; a message for admins reaches a workspace's owner too (AIV-P2-206, ADR-029 point 9).
@@ -1905,6 +1920,95 @@ describe('operator messages', () => {
     // The same 500 in both workspaces are 500 people.
     many.pop();
     await crowded.messages.create(PIA, message());
+  });
+
+  // AIV-P2-226: more than 500 people only when a second person agreed; the agreement itself (who, once, 24 hours) is
+  // proven with the approvals contract in ops-second-person.test.ts. Here `agreed` stands for it.
+  describe('more than 500 people (AIV-P2-226)', () => {
+    const at = { day: '2026-11-16', time: '12:00' };
+
+    // SAFETY: mutation check: removed `&& !agreed` handling by passing `false` to assertSendable in `checked` -> this test failed (the agreed create was refused); removed the refusal in assertSendable -> "refuses more than 500 people, counted once each" and this test failed
+    it('Scenario: The module refuses a send with no agreement, and stores an agreed one as agreed', async () => {
+      await expect(consoleOf(501).messages.create(PIA, message())).rejects.toThrow('needs_second_person');
+      expect((await operator().messages.list()).total).toBe(0);
+      const id = await consoleOf(501).messages.create(PIA, message(), agreedBySecond);
+      expect(await limitRow(id)).toMatchObject({ expected: 501, agreed: true });
+      // 500 needs nobody, and is not marked.
+      const small = await consoleOf(500).messages.create(PIA, message({ title: 'Small' }));
+      expect(await limitRow(small)).toMatchObject({ expected: 500, agreed: false });
+    });
+
+    // SAFETY: mutation check: ran `agreed` after the transaction instead of first in it (create and change) -> this test failed (the message was stored, then changed)
+    it('an agreement that cannot be used stores nothing: it runs in the transaction of the send, before its writes', async () => {
+      await expect(consoleOf(620).messages.create(PIA, message(), unusable)).rejects.toThrow('Synthetic');
+      expect((await operator().messages.list()).total).toBe(0);
+      const id = await operator().messages.create(PIA, message({ at }));
+      await expect(
+        consoleOf(620).messages.change(PIA, id, message({ at, title: 'Other words' }), unusable),
+      ).rejects.toThrow('Synthetic');
+      expect((await limitRow(id))?.title).toBe('Interviews move to a new page');
+    });
+
+    // SAFETY: mutation check: dropped the constraint broadcast_over_limit_agreed in the test -> this test failed
+    it('Scenario: the database refuses a stored message to 501 people that is not marked as agreed', async () => {
+      const storeRow = (expected: number, isAgreed: boolean) =>
+        app.execute(sql`insert into notifications.broadcast (id, title, body, button, target, kind, roles, scope,
+            workspace_ids, service, send_at, created_by, created_at, expected_count, second_person_agreed)
+          values (gen_random_uuid(), 'News', 'Synthetic.', 'Open', 'notifications', 'good_to_know', '{admin}', 'all',
+            '{}', true, ${clock.toISOString()}, ${PIA}, ${clock.toISOString()}, ${expected}, ${isAgreed})`);
+      await expect(storeRow(501, false)).rejects.toThrow(/broadcast_over_limit_agreed/);
+      await storeRow(500, false);
+      await storeRow(501, true);
+      const [id] = await admin.execute<{ id: string }>(
+        sql`select id from notifications.broadcast where expected_count = 501`,
+      );
+      await expect(
+        app.execute(sql`update notifications.broadcast set second_person_agreed = false where id = ${id?.id}`),
+      ).rejects.toThrow(/broadcast_over_limit_agreed/);
+    });
+
+    // SAFETY: mutation check: removed `b.secondPersonAgreed ||` from heldBack -> this test failed (held, nobody told)
+    // SAFETY: mutation check: removed `!b.secondPersonAgreed &&` from deliver's hold -> this test failed (held in the first workspace)
+    it('Scenario: The worker sends an agreed message in full: 620 agreed, 635 when its time comes, each told once', async () => {
+      const id = await consoleOf(620).messages.create(PIA, message({ at }), agreedBySecond);
+      clock = new Date('2026-11-16T08:00:00.000Z');
+      expect(await fanOut(readsOf(635))).toEqual({ sent: 1, failed: 0 });
+      expect(await fanOut(readsOf(635))).toEqual({ sent: 0, failed: 0 });
+      expect([await told2(), await recipientCount()]).toEqual([635, 635]);
+      const sent = await operator().messages.get(id);
+      expect([sent?.sentCount, sent?.heldAt, sent?.finishedAt !== null]).toEqual([635, null, true]);
+    });
+
+    it('Scenario: A message nobody agreed to is still held: 480 sent alone, 510 at its time, nobody told', async () => {
+      const id = await consoleOf(480).messages.create(PIA, message({ at }));
+      clock = new Date('2026-11-16T08:00:00.000Z');
+      expect(await fanOut(readsOf(510))).toEqual({ sent: 0, failed: 0 });
+      expect(await told2()).toBe(0);
+      expect(await limitRow(id)).toMatchObject({ agreed: false, held: true });
+      // Sent again as it is, it needs the second person: alone it is refused and stays held.
+      await expect(consoleOf(510).messages.change(PIA, id, message())).rejects.toThrow('needs_second_person');
+      expect(await limitRow(id)).toMatchObject({ held: true });
+      await consoleOf(510).messages.change(PIA, id, message(), agreedBySecond);
+      expect(await limitRow(id)).toMatchObject({ expected: 510, agreed: true, held: false });
+      expect(await fanOut(readsOf(510))).toEqual({ sent: 1, failed: 0 });
+      expect(await told2()).toBe(510);
+    });
+
+    // SAFETY: mutation check: `change` kept the stored `secondPersonAgreed` (left it out of the update) -> this test failed (still marked agreed after the smaller change, and sent in full past 500)
+    it('Scenario: Changing an agreed message needs a new agreement, and a change never keeps an old one', async () => {
+      const id = await consoleOf(620).messages.create(PIA, message({ at }), agreedBySecond);
+      // Still for more than 500: refused alone, and the planned message keeps the words that were agreed.
+      await expect(consoleOf(620).messages.change(PIA, id, message({ at, title: 'Other words' }))).rejects.toThrow(
+        'needs_second_person',
+      );
+      expect(await limitRow(id)).toMatchObject({ title: 'Interviews move to a new page', expected: 620, agreed: true });
+      // Changed to 500 or fewer by one person: the agreement is gone with the audience it was for.
+      await consoleOf(300).messages.change(PIA, id, message({ at, title: 'For fewer' }));
+      expect(await limitRow(id)).toMatchObject({ title: 'For fewer', expected: 300, agreed: false });
+      clock = new Date('2026-11-16T08:00:00.000Z');
+      expect(await fanOut(readsOf(620))).toEqual({ sent: 0, failed: 0 });
+      expect([await told2(), (await limitRow(id))?.held]).toEqual([0, true]);
+    });
   });
 
   // Who is stored as candidate is decided at compose (rolesReached, proven in the module); no page offers it yet.

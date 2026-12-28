@@ -141,6 +141,7 @@ import { createSupportConsole } from '@credalent/support/composition';
 import {
   BroadcastError,
   composeSchema,
+  SECOND_PERSON_OVER,
   TARGETS,
   type ComposeInput,
   type RuleKey,
@@ -186,7 +187,7 @@ import { getDb } from './db';
 import { env } from './env';
 import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, getTestMessages, outboundOn } from './notifications';
-import { getApprovals, getOperatorTeam } from './operatorTeam';
+import { getApprovals, getOperatorTeam, operatorRoleOn } from './operatorTeam';
 import { getBusinessRecords, getSalesReads } from './business';
 import { supportAnswerEmail } from './supportAnswerEmail';
 import { getSupportAccess } from './supportAccess';
@@ -390,7 +391,8 @@ const live = () => catalogueEditor().live;
 /**
  * Every change that an operator role may need a second person for (AIV-P2-200, ADR-029 point 8), by the kind a request
  * stores. Nothing else in the console applies them: `guarded` (a role that may do it alone) and `agreeRequest` (a second
- * person agreed) are the only callers, so there is no route around the agreement.
+ * person agreed) are the only callers, so there is no route around the agreement. The one exception is a message for up
+ * to 500 people, which needs no second person and which `sendMessage` applies; its module refuses a bigger one there.
  */
 const CHANGES = {
   // Approve and reject touch no listing: a workspace waiting for approval could never publish one.
@@ -429,6 +431,13 @@ const CHANGES = {
     changeRoleAs(by, input, { ...(agreed && { agreed }) }),
   teamRemove: (by: Asker, input: { operatorId: string; toUserId: string | null }, agreed?: Agreed) =>
     teamConsole().remove({ actorId: by.userId, ...input }, { ...(agreed && { agreed }) }),
+  // A hand-written message (AIV-P2-226), new or, with `id`, a planned one changed. The module refuses one for more than
+  // 500 people unless `agreed` runs in its transaction, so `sendMessage` may apply a smaller one with no second person.
+  message: async (by: Asker, input: { id: string | null; message: ComposeInput }, agreed?: Agreed) => {
+    const { messages } = messageConsole();
+    if (input.id === null) await messages.create(by.userId, input.message, agreed);
+    else await messages.change(by.userId, input.id, input.message, agreed);
+  },
 };
 type Kind = keyof typeof CHANGES;
 type InputOf<K extends Kind> = Parameters<(typeof CHANGES)[K]>[1];
@@ -504,6 +513,20 @@ async function guarded<K extends Kind>(
   return 'waiting';
 }
 
+/** The rights a message itself needs beyond writing one: "act now", and naming workspaces (ADR-029 point 6). */
+const messageRights = ({ kind, scope }: Pick<ComposeInput, 'kind' | 'scope'>): OperatorPermission[] => [
+  ...(kind === 'act_now' ? (['news.act_now'] as const) : []),
+  ...(scope === 'chosen' ? (['workspaces.view'] as const) : []),
+];
+
+/**
+ * The rights a stored change needs beyond its request's own action, of the person who asked and of the one who agrees
+ * (AIV-P2-226): the approvals contract checks only the request's action, so a role that may send to many but not "act
+ * now" could otherwise agree to an "act now" message.
+ */
+const alsoNeeds = (change: { kind: Kind; input: unknown } | null): OperatorPermission[] =>
+  change?.kind === 'message' ? messageRights((change.input as InputOf<'message'>).message) : [];
+
 const KINDS = Object.keys(CHANGES) as Kind[];
 /** What a request stores: the kind of change and its input, as it was validated when asked. */
 const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null => {
@@ -531,13 +554,25 @@ export async function agreeRequest(requestId: string): Promise<void> {
     { userId: asker.id, name: asker.displayName?.trim() || asker.email, email: asker.email },
     // Validated when it was asked, and by the module that applies it; the agreement binds it by its hash.
     change.input as InputOf<Kind>,
-    (tx) =>
-      getApprovals().agree(tx, {
+    async (tx) => {
+      await getApprovals().agree(tx, {
         actorId: decider.userId,
         requestId,
         action: request.action,
         input: request.input,
-      }),
+      });
+      // Read after the agreement, which holds both people's team rows locked until this transaction ends: neither
+      // role can change under the check.
+      // SAFETY: mutation check: removed this loop -> "a Marketing operator cannot agree to an act now message" and "an asker who lost act now" failed (operator.test.ts)
+      for (const right of alsoNeeds(change)) {
+        const may = async (email: string) => {
+          const role = await operatorRoleOn(tx, email);
+          return role !== null && operatorMay(role, right);
+        };
+        if (!(await may(decider.email))) throw new ApprovalError('role_refused');
+        if (!(await may(asker.email))) throw new ApprovalError('asker_gone');
+      }
+    },
   );
 }
 
@@ -545,7 +580,9 @@ export async function agreeRequest(requestId: string): Promise<void> {
  * What agreeing to a waiting request would do, for its preview (AIV-P2-200): a master data save's changes against the
  * live version, field by field, computed now from the stored input by running the save and rolling it back; `refused`
  * when the save would no longer go through (the version moved on, the name was taken since). 403 for a role that may
- * not do the request's action. Platform master data only.
+ * not do the request's action. For a message to more than 500 people (AIV-P2-226): who it is for, how many people that
+ * is now, how important, when, and all of its words; `refused` when it could no longer be sent (its time has passed,
+ * nobody is left to tell, the planned message it changes has gone). Platform data only.
  */
 export async function previewRequest(requestId: string): Promise<RequestPreview> {
   await platformOperator('console.open');
@@ -553,6 +590,19 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
   const change = request && storedChange(request.input);
   if (!request || !change) throw new ApprovalError('not_usable');
   await platformOperator(request.action);
+  if (change.kind === 'message') {
+    for (const right of alsoNeeds(change)) await platformOperator(right);
+    const { id, message } = change.input as InputOf<'message'>;
+    try {
+      const count = await messageConsole().messages.expected(message, id);
+      const { problemId: _, workspaceIds, ...shown } = message;
+      return { changes: null, refused: false, message: { ...shown, workspaces: workspaceIds.length, count } };
+    } catch (error) {
+      if (!(error instanceof BroadcastError)) throw error;
+      log.warn({ area: 'ops', 'error.type': error.name }, 'request preview refused');
+      return { changes: null, refused: true };
+    }
+  }
   try {
     const changes = await wouldChange(change.kind, request.askedBy, change.input);
     return { changes: changes && [...changes], refused: false };
@@ -588,7 +638,12 @@ export async function withdrawRequest(requestId: string): Promise<void> {
 export async function waitingRequests(): Promise<WaitingRequest[] | null> {
   const { userId, role } = await platformOperator('console.open');
   const read = async () => {
-    const waiting = (await getApprovals().waiting()).filter((r) => operatorMay(role, r.action));
+    const waiting = (await getApprovals().waiting()).filter(
+      // The person who asked always sees their own, to take it back; anyone else only what their role could agree to.
+      (r) =>
+        operatorMay(role, r.action) &&
+        (r.askedBy === userId || alsoNeeds(storedChange(r.input)).every((right) => operatorMay(role, right))),
+    );
     return Promise.all(
       waiting.map(async ({ id, input, askedBy, askedAt, expiresAt }) => {
         const { workspaceId, operatorId, ...summary } = requestSummary(storedChange(input));
@@ -1677,7 +1732,9 @@ const bell = () =>
   readBell({
     sources: {
       workspaces: () => opsReads().workspaces.listForBell(),
-      requests: () => getApprovals().waiting(),
+      // With the rights a message itself needs, so nobody is told of a request they could not agree to (AIV-P2-226).
+      requests: async () =>
+        (await getApprovals().waiting()).map((r) => ({ ...r, alsoNeeds: alsoNeeds(storedChange(r.input)) })),
       support: () => openSupportRequests(getDb()),
       listings: () => listingModeration().flaggedEverywhere(),
       skills: async () => {
@@ -2135,20 +2192,29 @@ export async function composeFacts() {
 /** Writing needs `news.write`; "act now" and naming workspaces need their own rights too. */
 async function writer(input: ComposeInput): Promise<PlatformOperator> {
   const operator = await platformOperator('news.write');
-  if (input.kind === 'act_now') await platformOperator('news.act_now');
-  if (input.scope === 'chosen') await platformOperator('workspaces.view');
+  for (const right of messageRights(input)) await platformOperator(right);
   return operator;
 }
 
-export async function createMessage(input: ComposeInput): Promise<void> {
-  const { userId } = await writer(input);
-  await messageConsole().messages.create(userId, input);
+/**
+ * Sends or plans a message, or with `id` changes a planned one. The audience is counted here, on the server: up to 500
+ * people it is saved at once, as before; above that it goes through `guarded('news.send_many', …)`, which only asks
+ * (AIV-P2-226, ADR-029 point 6), answers `'waiting'`, and stores and sends nothing until a second person agrees. An
+ * input the module would refuse (a past time, a page a role cannot open, nobody to tell, a message that has gone) is
+ * refused here, to the form, and never becomes a request. A change to an agreed message needs a new agreement.
+ */
+async function sendMessage(id: string | null, raw: ComposeInput): Promise<void | Waiting> {
+  const operator = await writer(raw);
+  const message = composeSchema.parse(raw);
+  const people = await messageConsole().messages.expected(message, id);
+  // SAFETY: mutation check: applied every count here (`if (true)`) -> "a message to 501 people only asks" failed; on real PostgreSQL the module then refuses it (needs_second_person, notification-inbox.test.ts)
+  if (people <= SECOND_PERSON_OVER) return apply('message', operator, { id, message });
+  return guarded('news.send_many', 'message', { id, message });
 }
 
-export async function changeMessage(id: string, input: ComposeInput): Promise<void> {
-  const { userId } = await writer(input);
-  await messageConsole().messages.change(userId, id, input);
-}
+export const createMessage = (input: ComposeInput) => sendMessage(null, input);
+
+export const changeMessage = (id: string, input: ComposeInput) => sendMessage(id, input);
 
 export async function endMessage(id: string): Promise<void> {
   const { userId } = await platformOperator('news.write');

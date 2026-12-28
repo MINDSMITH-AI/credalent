@@ -8,6 +8,9 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb, type Db } from '@credalent/db';
 import type { CatalogueEditor } from '@credalent/jobs';
 import { createCatalogueEditor } from '@credalent/jobs/composition';
+import { withWorkspace } from '@credalent/db/with-workspace';
+import type { ComposeInput } from '@credalent/notifications';
+import { createMessageConsole, createMessageSweep } from '@credalent/notifications/composition';
 import { ApprovalError, type ApprovalsContract, type OperatorAction, type OperatorTeamContract } from '@credalent/ops';
 import { createApprovals, createOperatorTeam } from '@credalent/ops/composition';
 import type { WorkspacesContract } from '@credalent/workspaces';
@@ -330,7 +333,7 @@ describe('Take back my own request (AIV-P2-227)', () => {
     'Scenario: Only the person who asked may use it: %s is refused and the request still waits',
     async (_who, actor) => {
       const id = await askToSuspend();
-      await expectNothingChanged(approvals.withdraw({ actorId: actor, requestId: id }), 'not_asker');
+      await expectNothingChanged(() => approvals.withdraw({ actorId: actor, requestId: id }), 'not_asker');
       expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
       // Theo can still agree to it.
       await agreeToSuspend(id);
@@ -354,15 +357,15 @@ describe('Take back my own request (AIV-P2-227)', () => {
   });
 
   it('a request that does not exist cannot be taken back', async () => {
-    await expectNothingChanged(approvals.withdraw({ actorId: PIA, requestId: user(404) }), 'not_usable');
+    await expectNothingChanged(() => approvals.withdraw({ actorId: PIA, requestId: user(404) }), 'not_usable');
   });
 
   // SAFETY: mutation check: removed `isNull(approvalRequest.decision)` from the guarded update's `open` -> this test failed (the workspace was suspended)
   it('Scenario: A request taken back can never be used: Theo agreeing from an old page changes nothing', async () => {
     const id = await askToSuspend();
     await approvals.withdraw({ actorId: PIA, requestId: id });
-    await expectNothingChanged(agreeToSuspend(id), 'not_usable');
-    await expectNothingChanged(approvals.refuse({ actorId: THEO, requestId: id }), 'not_usable');
+    await expectNothingChanged(() => agreeToSuspend(id), 'not_usable');
+    await expectNothingChanged(() => approvals.refuse({ actorId: THEO, requestId: id }), 'not_usable');
     expect(await requests()).toEqual([{ decision: 'withdrawn', decided_by: PIA, used: false }]);
   });
 
@@ -428,6 +431,222 @@ describe('Take back my own request (AIV-P2-227)', () => {
     await expect(app.execute(sql`update ops.approval_request set used_at = now() where id = ${id}`)).rejects.toThrow(
       /approval_request_used_when_agreed/,
     );
+  });
+});
+
+// AIV-P2-226: a message to more than 500 people, through the same agreement. The notifications module is the real one;
+// who is in the workspace is made up (opaque ids), so 620 people need no 620 accounts.
+const MINA = user(15); // Marketing
+const crowdPerson = (i: number) => `0190d4a2-0000-7000-8000-7${String(i).padStart(11, '0')}`;
+let crowdSize = 620;
+const newsReads = () => ({
+  workspaceIds: async () => [gulf],
+  inWorkspace: <T>(workspaceId: string, work: Parameters<typeof withWorkspace<T>>[2]) =>
+    withWorkspace(app, workspaceId, work),
+  members: (async () =>
+    Array.from({ length: crowdSize }, (_, i) => ({ userId: crowdPerson(i), role: 'recruiter' }))) as never,
+  problemWorkspaces: async () => [],
+});
+const newsConsole = () => createMessageConsole({ db: app, audit, reads: newsReads(), now: () => now }).messages;
+const newsFanOut = () => createMessageSweep({ db: app, reads: newsReads(), now: () => now })();
+const newsMessage = (over: Partial<ComposeInput> = {}): ComposeInput => ({
+  roles: ['admin', 'recruiter'],
+  scope: 'all',
+  problemId: null,
+  workspaceIds: [],
+  service: false,
+  kind: 'good_to_know',
+  title: 'Planned maintenance on Friday',
+  body: 'Credalent is read-only on Friday from 22:00 to 23:00 Gulf time.',
+  button: 'Read more',
+  target: 'help',
+  at: null,
+  ...over,
+});
+/** What the console stores for the request: the kind and the validated message, with the planned one's id. */
+const storedInput = (id: string | null, m: ComposeInput) => ({ kind: 'message', input: { id, message: m } });
+const askNews = async (m: ComposeInput, id: string | null = null, actorId = PIA) =>
+  (await approvals.ask({ actorId, action: 'news.send_many', input: storedInput(id, m) })).id;
+/** As the console's agree action does it: the send as the asker, with the agreement first in its transaction. */
+const agreeNews = (requestId: string, m: ComposeInput, id: string | null = null, decider = THEO) => {
+  const agreed = (tx: Parameters<Parameters<typeof app.transaction>[0]>[0]) =>
+    approvals.agree(tx, { actorId: decider, requestId, action: 'news.send_many', input: storedInput(id, m) });
+  return id === null ? newsConsole().create(PIA, m, agreed) : newsConsole().change(PIA, id, m, agreed);
+};
+const storedNews = () =>
+  admin.execute<{ id: string; title: string; created_by: string; expected_count: number; agreed: boolean }>(
+    sql`select id, title, created_by, expected_count, second_person_agreed as agreed from notifications.broadcast
+        order by created_at, id`,
+  );
+const toldNews = async () =>
+  (
+    await admin.execute<{ people: number; rows: number }>(
+      sql`select count(distinct user_id)::int as people, count(*)::int as rows from notifications.notification
+          where subject = 'operator_message'`,
+    )
+  )[0];
+const stillUnused = async () => expect(await requests()).toEqual([{ decision: null, decided_by: null, used: false }]);
+
+describe('News to more than 500 people needs a second person (AIV-P2-226)', () => {
+  beforeEach(async () => {
+    crowdSize = 620;
+    await admin.execute(sql`delete from notifications.notification`);
+    await admin.execute(sql`delete from notifications.broadcast_recipient`);
+    await admin.execute(sql`delete from notifications.broadcast`);
+    await team.add({ actorId: PIA, email: 'mina.m@example.com', role: 'marketing', lastDay: null });
+    await team.signedIn({ email: 'mina.m@example.com', userId: MINA, mfaAt: now });
+    await markLog();
+  });
+
+  it('Scenario: Ask, then agree: nothing is stored or sent until Theo agrees; then one message, as Pia, to all 620 once each', async () => {
+    const m = newsMessage();
+    const id = await askNews(m);
+    expect(await storedNews()).toEqual([]);
+    expect(await newsFanOut()).toEqual({ sent: 0, failed: 0 });
+    expect(await toldNews()).toEqual({ people: 0, rows: 0 });
+
+    await agreeNews(id, m);
+    const [sent] = await storedNews();
+    expect(await storedNews()).toHaveLength(1);
+    expect(sent).toMatchObject({ created_by: PIA, expected_count: 620, agreed: true });
+    expect(await newsFanOut()).toEqual({ sent: 1, failed: 0 });
+    expect(await newsFanOut()).toEqual({ sent: 0, failed: 0 });
+    expect(await toldNews()).toEqual({ people: 620, rows: 620 });
+    const log = await platformLog();
+    expect(log.map((e) => [e.action, e.actor_id, e.subject_id])).toEqual([
+      ['approval.asked', PIA, id],
+      ['approval.agreed', THEO, id],
+      ['news.created', PIA, sent?.id],
+    ]);
+    // The words stay in the request and the message: no audit value holds a title, a text or an email.
+    for (const { row } of log) {
+      expect(row).not.toContain('maintenance');
+      expect(row).not.toContain('read-only');
+      expect(row).not.toContain('@example.com');
+    }
+    expect(await requests()).toEqual([{ decision: 'agreed', decided_by: THEO, used: true }]);
+  });
+
+  it('a Marketing operator may ask, and another role that may send to many agrees', async () => {
+    const m = newsMessage();
+    const id = await askNews(m, null, MINA);
+    const agreed = (tx: Parameters<Parameters<typeof app.transaction>[0]>[0]) =>
+      approvals.agree(tx, { actorId: TOM, requestId: id, action: 'news.send_many', input: storedInput(null, m) });
+    await newsConsole().create(MINA, m, agreed);
+    expect((await storedNews()).map((b) => [b.created_by, b.agreed])).toEqual([[MINA, true]]);
+  });
+
+  // SAFETY: mutation check: removed `if (request.askedBy === actorId) throw new ApprovalError('same_person')` from decidable -> the first case failed (a database error from approval_request_two_people instead); removed the `may(actorId)` check -> the second failed (a message was stored)
+  it.each([
+    ['Pia Platform, for her own request', PIA, 'same_person'],
+    ['Rania K, Support', RANIA, 'role_refused'],
+  ])(
+    'Scenario Outline: Nobody gets around the second person: %s is refused, nothing is stored or sent',
+    async (_who, decider, code) => {
+      const m = newsMessage();
+      const id = await askNews(m);
+      await expect(agreeNews(id, m, null, decider)).rejects.toSatisfy(refusal(code));
+      expect(await storedNews()).toEqual([]);
+      expect((await platformLog()).map((e) => e.action)).toEqual(['approval.asked']);
+      await stillUnused();
+    },
+  );
+
+  // SAFETY: mutation check: removed `eq(approvalRequest.inputHash, inputHash)` from the guarded update -> this test failed (other words were sent on Pia's request)
+  it('the agreement is for exactly the words and audience that were asked: any other message is refused', async () => {
+    const id = await askNews(newsMessage());
+    await expect(agreeNews(id, newsMessage({ title: 'Something else entirely' }))).rejects.toSatisfy(
+      refusal('not_usable'),
+    );
+    await expect(agreeNews(id, newsMessage({ kind: 'act_now' }))).rejects.toSatisfy(refusal('not_usable'));
+    expect(await storedNews()).toEqual([]);
+    await stillUnused();
+  });
+
+  // SAFETY: mutation check: ran `agreed` on a transaction of its own, before the send's (create and change) -> the second case failed (the request was used with no message changed); the first and third are refused before any transaction opens
+  it.each([
+    [
+      'the time planned for the message has passed',
+      async () => {
+        const m = newsMessage({ at: { day: '2026-12-26', time: '16:00' } });
+        const id = await askNews(m);
+        now = new Date('2026-12-26T12:00:00.000Z');
+        return () => agreeNews(id, m);
+      },
+      'past_time',
+    ],
+    [
+      'the planned message it changes has gone',
+      async () => {
+        crowdSize = 300;
+        const planned = await newsConsole().create(PIA, newsMessage({ at: { day: '2026-12-26', time: '16:00' } }));
+        crowdSize = 620;
+        const m = newsMessage({ at: { day: '2026-12-26', time: '16:00' }, title: 'Maintenance moves to Saturday' });
+        const id = await askNews(m, planned);
+        await newsConsole().end(PIA, planned);
+        await markLog();
+        return () => agreeNews(id, m, planned);
+      },
+      'not_planned',
+    ],
+    [
+      'nobody is left in the audience',
+      async () => {
+        const m = newsMessage();
+        const id = await askNews(m);
+        crowdSize = 0;
+        await markLog();
+        return () => agreeNews(id, m);
+      },
+      'no_audience',
+    ],
+  ])('Scenario Outline: What can no longer be sent changes nothing: %s', async (_state, given, code) => {
+    const attempt = await given();
+    const before = { log: await platformLog(), messages: await storedNews() };
+    await expect(attempt()).rejects.toThrow(code);
+    expect({ log: await platformLog(), messages: await storedNews() }).toEqual(before);
+    expect((await requests()).at(-1)).toEqual({ decision: null, decided_by: null, used: false });
+    expect(await toldNews()).toEqual({ people: 0, rows: 0 });
+  });
+
+  it('Scenario: Two agreements at once send once: one message, each person told once, one entry of each kind', async () => {
+    const m = newsMessage();
+    const id = await askNews(m);
+    const results = await Promise.allSettled([agreeNews(id, m), agreeNews(id, m, null, TOM)]);
+    expect(results.map((r) => r.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((r) => r.status === 'rejected')?.reason).toSatisfy(refusal('not_usable'));
+    expect(await storedNews()).toHaveLength(1);
+    await newsFanOut();
+    expect(await toldNews()).toEqual({ people: 620, rows: 620 });
+    expect((await platformLog()).map((e) => e.action)).toEqual(['approval.asked', 'approval.agreed', 'news.created']);
+  });
+
+  it('Scenario: Changing an agreed message needs a new agreement: the change waits, and the planned message keeps its words', async () => {
+    const at = { day: '2026-12-26', time: '16:00' };
+    const first = newsMessage({ at });
+    await agreeNews(await askNews(first), first);
+    const [planned] = await storedNews();
+    const changed = newsMessage({ at, body: 'Credalent is read-only on Saturday from 22:00 to 23:00 Gulf time.' });
+    // Alone it is refused by the module; asked, nothing changes until someone agrees.
+    await expect(newsConsole().change(PIA, planned?.id ?? '', changed)).rejects.toThrow('needs_second_person');
+    const id = await askNews(changed, planned?.id);
+    expect((await newsConsole().get(planned?.id ?? ''))?.body).toBe(first.body);
+    await agreeNews(id, changed, planned?.id, TOM);
+    const after = await newsConsole().get(planned?.id ?? '');
+    expect([after?.body, after?.secondPersonAgreed, after?.createdBy]).toEqual([changed.body, true, PIA]);
+    expect((await platformLog()).map((e) => [e.action, e.actor_id]).slice(-3)).toEqual([
+      ['approval.asked', PIA],
+      ['approval.agreed', TOM],
+      ['news.changed', PIA],
+    ]);
+  });
+
+  it('a request Pia took back (AIV-P2-227) sends nothing when Theo agrees from an old page', async () => {
+    const m = newsMessage();
+    const id = await askNews(m);
+    await approvals.withdraw({ actorId: PIA, requestId: id });
+    await expect(agreeNews(id, m)).rejects.toSatisfy(refusal('not_usable'));
+    expect(await storedNews()).toEqual([]);
   });
 });
 

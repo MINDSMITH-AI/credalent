@@ -1,11 +1,12 @@
 'use client';
 
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
-import { Button, Chip, DataTable, Pager, PreviewConfirmCard, type DataTableColumn } from '@credalent/ui';
+import { Button, Chip, DataTable, Pager, PreviewConfirmCard, ValueBasis, type DataTableColumn } from '@credalent/ui';
+import { sendTime } from '@credalent/notifications';
 import { Hourglass } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { importCounts } from '../domain/catalogueImport.ts';
-import { mayAgree, type SecondPersonView, type WaitingRequest } from '../domain/secondPerson.ts';
+import { mayAgree, type MessagePreview, type SecondPersonView, type WaitingRequest } from '../domain/secondPerson.ts';
 import { CatalogueDiff } from './CatalogueDiff.tsx';
 
 const PAGE_SIZE = 10;
@@ -18,6 +19,51 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'what' | 'askedBy' | 
   { id: 'expires', nowrap: true, cell: (row) => row.until },
   { id: 'decision', actions: true, cell: (row) => row.decide },
 ];
+
+/**
+ * A message to more than 500 people as the second person reads it before "Agree" (AIV-P2-226): who it is for, how many
+ * people that is now, how important, when, and every word it will show. A-NotifyNew draws only the asking side.
+ */
+function MessageInFull({ message }: { message: MessagePreview }) {
+  const t = useTranslations('ops.secondPerson.message');
+  const tm = useTranslations('ops.messages');
+  const rows: [string, ReactNode][] = [
+    [t('to'), message.roles.map((role) => tm(`role.${role}`)).join(', ')],
+    [
+      t('where'),
+      message.scope === 'chosen' ? t('chosen', { count: message.workspaces }) : tm(`scope.${message.scope}`),
+    ],
+    [
+      t('people'),
+      <span key="people" className="flex flex-wrap items-center gap-2">
+        {tm('people', { count: message.count })}
+        <ValueBasis basis="observed" label={tm('figures.observed')} />
+      </span>,
+    ],
+    [t('importance'), `${tm(`kind.${message.kind}`)} · ${tm(`where.${message.kind}`)}`],
+    [
+      t('when'),
+      // The form's day and time are Gulf time, as the write page shows them.
+      message.at ? t('at', { at: sendTime(message.at, new Date(0)), zone: zoneLabel('Asia/Dubai') }) : t('onAgree'),
+    ],
+    [tm('compose.titleLabel'), message.title],
+    [t('text'), message.body],
+    [tm('compose.button'), message.button],
+    [tm('compose.opens'), tm(`compose.target.${message.target}`)],
+  ];
+  return (
+    <section aria-label={t('title')} className="mt-4">
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+        {rows.map(([term, value]) => (
+          <div key={term} className="contents">
+            <dt className="text-text-2">{term}</dt>
+            <dd className="break-words text-text">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
 
 /*
  * The requests waiting for a second person, on the console home (AIV-P2-200, ADR-029 point 8). No artboard draws this
@@ -150,8 +196,17 @@ export function SecondPersonRequests(view: SecondPersonView) {
         )}
         {open && (view.preview === 'failed' || (typeof view.preview === 'object' && view.preview.refused)) && (
           <p role="alert" className="mt-4 text-err-text">
-            {t(view.preview === 'failed' ? 'preview.failed' : 'preview.refused')}
+            {t(
+              view.preview === 'failed'
+                ? 'preview.failed'
+                : open.request.what.startsWith('message')
+                  ? 'preview.messageRefused'
+                  : 'preview.refused',
+            )}
           </p>
+        )}
+        {open && typeof view.preview === 'object' && view.preview.message && (
+          <MessageInFull message={view.preview.message} />
         )}
         {open && typeof view.preview === 'object' && view.preview.changes && (
           <section aria-label={t('preview.title')} className="mt-4 flex flex-col gap-3">

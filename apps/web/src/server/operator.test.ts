@@ -60,6 +60,7 @@ import {
   supportSavedAnswers,
   supportWorkspaces,
 } from './operator';
+import { BroadcastError } from '@credalent/notifications';
 import * as operatorModule from './operator';
 
 // AIV-P2-035 (ADR-012): the platformOperator policy. Synthetic operators from docs/00-product/personas.md.
@@ -184,8 +185,20 @@ vi.mock('@credalent/interviews/composition', async (actual) => ({
   supportRoundsAsSystem: reads.supportRoundsAsSystem,
   supportTeamsAsSystem: reads.supportTeamsAsSystem,
 }));
+// AIV-P2-226: the hand-written messages, behind their console: the count, and the two writes.
+const news = vi.hoisted(() => ({
+  expected: vi.fn(async (_message: unknown, _id?: string | null) => 0),
+  create: vi.fn(async (_by: string, _message: unknown, agreed?: (tx: unknown) => Promise<void>) => {
+    await agreed?.('tx');
+    return 'b1';
+  }),
+  change: vi.fn(async (_by: string, _id: string, _message: unknown, agreed?: (tx: unknown) => Promise<void>) => {
+    await agreed?.('tx');
+  }),
+}));
 vi.mock('@credalent/notifications/composition', async (actual) => ({
   ...(await actual<object>()),
+  createMessageConsole: () => ({ messages: news }),
   supportDeliveriesAsSystem: reads.supportDeliveriesAsSystem,
   queueOperatorEmail,
 }));
@@ -316,6 +329,8 @@ vi.mock('./operatorTeam', async () => {
       list: () => teamMembers(),
     }),
     getApprovals: () => approvals,
+    operatorRoleOn: async (_tx: unknown, email: string) =>
+      parseOperatorEmails(config.list).has(email) ? 'owner' : (roles.get(email) ?? null),
   };
 });
 type Proof = { operator: boolean; mfaAt: number | null; google: boolean };
@@ -1150,6 +1165,166 @@ describe('agreeRequest', () => {
     approvals.waiting.mockRejectedValue(new Error('down'));
     session.mockResolvedValue(PIA);
     expect(await waitingRequests()).toBeNull();
+  });
+});
+
+const news620 = (over: object = {}) => ({
+  roles: ['admin', 'recruiter'],
+  scope: 'all',
+  problemId: null,
+  workspaceIds: [],
+  service: false,
+  kind: 'good_to_know',
+  title: 'Planned maintenance on Friday',
+  body: 'Credalent is read-only on Friday evening.',
+  button: 'Read more',
+  target: 'help',
+  at: null,
+  ...over,
+});
+const newsRequest = (m: object, id: string | null = null, askedBy = PIA) => ({
+  id: '0190d4a2-0000-7000-8000-0000000000e7',
+  action: 'news.send_many',
+  input: { kind: 'message', input: { id, message: m } },
+  askedBy,
+  askedAt: new Date('2026-12-26T09:00:00Z'),
+  expiresAt: new Date('2026-12-27T09:00:00Z'),
+});
+const saveNews = (m: object, id: string | null = null) =>
+  id === null ? operatorModule.createMessage(m as never) : operatorModule.changeMessage(id, m as never);
+
+// AIV-P2-226 (ADR-029 point 6): a message to more than 500 people only asks; a second person with the message's own
+// rights agrees. The agreement itself and the send are on real PostgreSQL in ops-second-person.test.ts.
+describe('a message to more than 500 people', () => {
+  const TOM = '0190d4a2-0000-7000-8000-00000000a006';
+  const PLANNED = '0190d4a2-0000-7000-8000-0000000019b1';
+
+  beforeEach(() => {
+    users[TOM] = { id: TOM, email: 'tom.b@example.com', displayName: 'Tom B', createdAt: new Date(0) };
+    roles.set('tom.b@example.com', 'marketing');
+    session.mockResolvedValue(PIA);
+  });
+
+  it('Scenario Outline: The limit is counted on the server: 500 people goes at once, with no second person', async () => {
+    news.expected.mockResolvedValue(500);
+    expect(await saveNews(news620())).toBeUndefined();
+    expect(news.create).toHaveBeenCalledWith(PIA, news620(), undefined);
+    expect(approvals.ask).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: applied every count in sendMessage (`if (true)`) -> this test failed (created, nothing asked)
+  it('Scenario Outline: 501 people only asks: nothing is stored or sent, also for a planned message that is changed', async () => {
+    news.expected.mockResolvedValue(501);
+    expect(await saveNews(news620())).toBe('waiting');
+    expect(approvals.ask).toHaveBeenLastCalledWith({
+      actorId: PIA,
+      action: 'news.send_many',
+      input: { kind: 'message', input: { id: null, message: news620() } },
+    });
+    expect(await saveNews(news620(), PLANNED)).toBe('waiting');
+    expect(news.expected).toHaveBeenLastCalledWith(news620(), PLANNED);
+    expect(approvals.ask).toHaveBeenLastCalledWith(
+      expect.objectContaining({ input: { kind: 'message', input: { id: PLANNED, message: news620() } } }),
+    );
+    expect(news.create).not.toHaveBeenCalled();
+    expect(news.change).not.toHaveBeenCalled();
+  });
+
+  it('Marketing asks too; Support (Tom B) gets 403 for the save, and an "act now" message is 403 for Marketing', async () => {
+    news.expected.mockResolvedValue(620);
+    session.mockResolvedValue(TOM);
+    expect(await saveNews(news620())).toBe('waiting');
+    await expect(saveNews(news620({ kind: 'act_now' }))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    roles.set('tom.b@example.com', 'support');
+    await expect(saveNews(news620())).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(approvals.ask).toHaveBeenCalledOnce();
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  it('what the module would refuse (a past time, nobody to tell, a message that has gone) never becomes a request', async () => {
+    news.expected.mockRejectedValue(new BroadcastError('past_time'));
+    await expect(saveNews(news620())).rejects.toMatchObject({ code: 'past_time' });
+    expect(approvals.ask).not.toHaveBeenCalled();
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  it('Scenario: Ask, then agree: Theo agreeing sends it as Pia, with the agreement run in the send', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620())]);
+    session.mockResolvedValue(THEO);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(news.create).toHaveBeenCalledWith(PIA, news620(), expect.any(Function));
+    expect(approvals.agree).toHaveBeenCalledWith('tx', {
+      actorId: THEO,
+      requestId: newsRequest(news620()).id,
+      action: 'news.send_many',
+      input: newsRequest(news620()).input,
+    });
+    // A change goes to the planned message it names.
+    approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED)]);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(news.change).toHaveBeenCalledWith(PIA, PLANNED, news620(), expect.any(Function));
+  });
+
+  it("Pia gets 403 for her own request, and Support for anyone's: nothing is sent", async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620())]);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(news.create).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: removed the `for (const right of alsoNeeds(change))` loop from agreeRequest's agreement -> the three refused cases failed (the message was sent)
+  it.each([
+    ['an "Act now" message', { kind: 'act_now' }],
+    ['a message to workspaces chosen from a list', { scope: 'chosen', workspaceIds: [GULF] }],
+  ])('Scenario Outline: a Marketing operator cannot agree to %s; an Admin can', async (_what, over) => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620(over))]);
+    session.mockResolvedValue(TOM);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toMatchObject({ code: 'role_refused' });
+    roles.set('tom.b@example.com', 'admin');
+    await agreeRequest(newsRequest(news620()).id);
+    expect(news.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('an asker who has since lost "act now" (moved to Marketing) no longer sends one: asker_gone', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }), null, TOM)]);
+    session.mockResolvedValue(THEO);
+    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toMatchObject({ code: 'asker_gone' });
+    // A plain message of theirs still goes.
+    approvals.waiting.mockResolvedValue([newsRequest(news620(), null, TOM)]);
+    await agreeRequest(newsRequest(news620()).id);
+  });
+
+  it('Scenario: The second person reads all of it first: the preview has the audience, the count read now and every word', async () => {
+    const m = news620({ scope: 'chosen', workspaceIds: [GULF], at: { day: '2026-12-28', time: '09:00' } });
+    approvals.waiting.mockResolvedValue([newsRequest(m)]);
+    news.expected.mockResolvedValue(620);
+    session.mockResolvedValue(THEO);
+    const { problemId: _, workspaceIds: __, ...words } = m as Record<string, unknown>;
+    expect(await previewRequest(newsRequest(m).id)).toEqual({
+      changes: null,
+      refused: false,
+      message: { ...words, workspaces: 1, count: 620 },
+    });
+    // What can no longer be sent reads as refused, so Agree stays off.
+    news.expected.mockRejectedValue(new BroadcastError('past_time'));
+    expect(await previewRequest(newsRequest(m).id)).toEqual({ changes: null, refused: true });
+    // Marketing may not name workspaces, so may not read or agree to this one.
+    session.mockResolvedValue(TOM);
+    await expect(previewRequest(newsRequest(m).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('the home lists a message by its title; Marketing sees no "act now" request of someone else\'s, and does see its own', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }))]);
+    session.mockResolvedValue(THEO);
+    expect(await waitingRequests()).toEqual([
+      expect.objectContaining({ what: 'message', subject: 'Planned maintenance on Friday', reason: null, mine: false }),
+    ]);
+    session.mockResolvedValue(TOM);
+    expect(await waitingRequests()).toEqual([]);
+    approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED, TOM)]);
+    expect(await waitingRequests()).toEqual([expect.objectContaining({ what: 'messageChange', mine: true })]);
   });
 });
 

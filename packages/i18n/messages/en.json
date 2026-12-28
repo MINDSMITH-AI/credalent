@@ -2728,6 +2728,8 @@
         "teamInvite": "Invite {subject} to the team as an owner",
         "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
         "teamRemove": "Remove the owner {subject} from the team",
+        "message": "Send the message “{subject}” to more than 500 people",
+        "messageChange": "Change the planned message to “{subject}”, for more than 500 people",
         "pack": "Publish master data: industry kit {subject}",
         "competency": "Publish master data: kit competency {subject}",
         "jobType": "Publish master data: job type {subject}",
@@ -2745,6 +2747,7 @@
         "loading": "Reading what will change…",
         "counts": "Against the live version: {added, number} added, {edited, number} changed, {retired, number} archived.",
         "refused": "This can no longer be applied as it was asked: master data has changed since. Refuse it, and the person can ask again.",
+        "messageRefused": "This message can no longer be sent as it was asked: its time has passed, nobody is left to tell, or the planned message it changes has gone. Refuse it, and the person can ask again.",
         "failed": "We could not load what this would change. Try again."
       },
       "errors": {
@@ -2753,6 +2756,19 @@
         "takeBackFailed": "That did not go through. Nothing changed, and the request still waits. Try again.",
         "asker_gone": "The person who asked may no longer do this, so nothing changed. Refuse it, and someone else can ask again."
       },
+      "message": {
+        "title": "The message",
+        "to": "To",
+        "where": "Workspaces",
+        "chosen": "{count, plural, one {# workspace chosen from a list} other {# workspaces chosen from a list}}",
+        "people": "People",
+        "importance": "How important",
+        "when": "When",
+        "at": "{at, date, fullDate}, {at, time, clock} {zone}",
+        "onAgree": "As soon as you agree",
+        "text": "Text"
+      },
+      "messages": "{count, plural, one {# message waits} other {# messages wait}} for a second person. Nothing is sent until they agree.",
       "masterData": "{count, plural, one {# master data change was} other {# master data changes were}} sent to a second person. Nothing is live until they agree.",
       "ask": {
         "changeState": "Ask a second person to change the state",
@@ -5438,7 +5454,7 @@
       },
       "errors": {
         "no_audience": "Choose who should know first.",
-        "needs_second_person": "More than 500 people. A second person must say yes, and that is not built yet, so it cannot be sent.",
+        "needs_second_person": "This now reaches more than 500 people, so a second person must agree. Send it again to ask them.",
         "past_time": "Choose a time in the future.",
         "not_planned": "This message has already gone, so it cannot be changed.",
         "not_found": "This message no longer exists.",
@@ -5489,7 +5505,10 @@
         "emailChoice": "The email goes only to people who have email for news switched on.",
         "people": "{count, plural, one {# person} other {# people}} · {where}",
         "chooseFirst": "Choose who should know first.",
-        "tooMany": "More than 500 people. A second person must say yes, and that is not built yet.",
+        "tooMany": "More than 500 people. Nothing is sent until a second person agrees.",
+        "askSecond": "Ask a second person to send",
+        "asking": "Asking",
+        "askConsequence": "Nothing is sent or planned yet. A second person has 24 hours to read it and agree.",
         "test": "Send me a test",
         "testSent": "The test email is on its way to you.",
         "testOff": "Email is off here, so no test can be sent.",
@@ -5503,7 +5522,7 @@
         "actNowIgnoresChoices": "Its email also goes to people who turned news, or its email, off.",
         "emailReason": "You get this because you use Credalent. Change what we send you.",
         "brand": "Credalent",
-        "candidatesReason": "A send to candidates cannot be counted or agreed by a second person until that is built."
+        "candidatesReason": "A send to candidates cannot be counted yet, so it is not offered."
       },
       "rules": {
         "title": "Automatic notifications",

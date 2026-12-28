@@ -227,3 +227,80 @@ describe('Take back my own request', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
   });
 });
+
+const agree = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Agree' }) as HTMLButtonElement;
+
+// AIV-P2-226: the second person reads the whole message, and who it is for, before "Agree" can be pressed.
+describe('Scenario: The second person reads all of it first (a message to more than 500 people)', () => {
+  const asked = request({ what: 'message', subject: 'Planned maintenance on Friday', reason: null });
+  const NAME = 'Agree: Send the message “Planned maintenance on Friday” to more than 500 people';
+  const message = {
+    roles: ['admin' as const, 'recruiter' as const],
+    scope: 'all' as const,
+    workspaces: 0,
+    service: false,
+    kind: 'good_to_know' as const,
+    title: 'Planned maintenance on Friday',
+    body: 'Credalent is read-only on Friday from 22:00 to 23:00 Gulf time.',
+    button: 'Read more',
+    target: 'help' as const,
+    at: { day: '2026-12-28', time: '09:00' },
+    count: 620,
+  };
+
+  it('while it is loading, or when it failed, "Agree" cannot be pressed', async () => {
+    const { rerender } = render(<List requests={[asked]} preview="loading" />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(within(screen.getByRole('dialog')).getByRole('status').textContent).toBe('Reading what will change…');
+    expect(agree().disabled).toBe(true);
+    rerender(<List requests={[asked]} preview="failed" />);
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe(
+      'We could not load what this would change. Try again.',
+    );
+    expect(agree().disabled).toBe(true);
+    // Read, but it could no longer be sent: it can only be refused.
+    rerender(<List requests={[asked]} preview={{ changes: null, refused: true }} />);
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain(
+      'This message can no longer be sent as it was asked',
+    );
+    expect(agree().disabled).toBe(true);
+  });
+
+  it('loaded, it shows the audience, the count as observed, the kind, the time and every word; then "Agree" works, with no axe violation', async () => {
+    const onConfirm = vi.fn(async () => true);
+    const { baseElement } = render(
+      <List requests={[asked]} onConfirm={onConfirm} preview={{ changes: null, refused: false, message }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    const shown = within(screen.getByRole('dialog')).getByRole('region', { name: 'The message' });
+    const rows = within(shown)
+      .getAllByRole('term')
+      .map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+    expect(rows).toEqual([
+      ['To', 'Workspace admins, Recruiters'],
+      ['Workspaces', 'All workspaces'],
+      ['People', '620 peopleObserved'],
+      ['How important', 'Good to know · Bell only'],
+      ['When', '28 December 2026, 09:00 Gulf time'],
+      ['Title', 'Planned maintenance on Friday'],
+      ['Text', 'Credalent is read-only on Friday from 22:00 to 23:00 Gulf time.'],
+      ['Button', 'Read more'],
+      ['Opens', 'Help and support'],
+    ]);
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(agree().disabled).toBe(false);
+    agree().focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('a message that goes at once says so, and one to chosen workspaces says how many', async () => {
+    const now = { ...message, at: null, scope: 'chosen' as const, workspaces: 3, kind: 'act_now' as const };
+    render(<List requests={[asked]} preview={{ changes: null, refused: false, message: now }} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    const text = screen.getByRole('region', { name: 'The message' }).textContent;
+    expect(text).toContain('As soon as you agree');
+    expect(text).toContain('3 workspaces chosen from a list');
+    expect(text).toContain('Act now · Bell, banner, email');
+  });
+});

@@ -67,6 +67,31 @@ describe('requestSummary', () => {
     expect(mayAgree({ what: 'suspend' }, 'loading')).toBe(true);
   });
 
+  // AIV-P2-226: a message to more than 500 people.
+  it('a message is named by its title: a new one, or a planned one changed', () => {
+    const message = { title: 'Planned maintenance on Friday', body: 'Synthetic.', kind: 'good_to_know' };
+    expect(requestSummary({ kind: 'message', input: { id: null, message } })).toEqual({
+      what: 'message',
+      subject: 'Planned maintenance on Friday',
+      reason: null,
+    });
+    expect(requestSummary({ kind: 'message', input: { id: 'b1', message } }).what).toBe('messageChange');
+    expect(requestSummary({ kind: 'message', input: {} })).toEqual({ what: 'message', subject: null, reason: null });
+  });
+
+  // SAFETY: mutation check: `mayAgree` answered true for a message whatever the preview -> this test failed
+  it('Agree waits until the whole message and who it is for are shown', () => {
+    const message = { title: 'T', count: 620 } as never;
+    for (const what of ['message', 'messageChange'] as const) {
+      expect(mayAgree({ what }, 'loading')).toBe(false);
+      expect(mayAgree({ what }, 'failed')).toBe(false);
+      expect(mayAgree({ what }, { changes: null, refused: true })).toBe(false);
+      expect(mayAgree({ what }, { changes: null, refused: false })).toBe(false);
+      expect(mayAgree({ what }, { changes: null, refused: true, message })).toBe(false);
+      expect(mayAgree({ what }, { changes: null, refused: false, message })).toBe(true);
+    }
+  });
+
   it('a request it cannot read is "unknown" with nothing named', () => {
     expect(requestSummary(null)).toEqual({ what: 'unknown', subject: null, reason: null });
     expect(requestSummary({ kind: 'status', input: { change: 'delete' } }).what).toBe('unknown');

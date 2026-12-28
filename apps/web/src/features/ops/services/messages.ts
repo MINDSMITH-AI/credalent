@@ -25,9 +25,10 @@ import type { MessageResult, RuleResult } from '../domain/messages.ts';
 
 const failed = () => ({ error: 'failed' as const });
 
-async function change(work: () => Promise<void>, revalidate = true): Promise<MessageResult> {
+async function change(work: () => Promise<unknown>, revalidate = true): Promise<MessageResult> {
+  let waiting = false;
   try {
-    await work();
+    waiting = (await work()) === 'waiting';
   } catch (error) {
     if (error instanceof BroadcastError) return { error: error.code };
     if (error instanceof z.ZodError) return { error: 'invalid' };
@@ -36,16 +37,20 @@ async function change(work: () => Promise<void>, revalidate = true): Promise<Mes
     log.warn({ area: 'ops', 'error.type': error instanceof Error ? error.name : 'unknown' }, 'message change failed');
     return failed();
   }
-  if (revalidate) revalidatePath('/ops/notifications', 'layout');
-  return {};
+  // 'layout' of the console when a second person was asked: its home lists the request.
+  if (revalidate) revalidatePath(waiting ? '/ops' : '/ops/notifications', 'layout');
+  return waiting ? { waiting } : {};
 }
 
-/** A new message, or with `id` a planned one changed. */
+/**
+ * A new message, or with `id` a planned one changed. For more than 500 people, counted on the server, it only asks a
+ * second person (`waiting`): nothing is stored or sent until they agree.
+ */
 export async function saveMessage(id: string | null, input: ComposeInput): Promise<MessageResult> {
   await platformOperator('news.write');
-  return change(async () => {
+  return change(() => {
     const values = composeSchema.parse(input);
-    await (id === null ? createMessage(values) : changeMessage(z.uuid().parse(id), values));
+    return id === null ? createMessage(values) : changeMessage(z.uuid().parse(id), values);
   });
 }
 
