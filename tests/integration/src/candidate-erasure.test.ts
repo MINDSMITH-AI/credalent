@@ -6,7 +6,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createCandidateAccounts } from '@credalent/candidate-accounts/composition';
 import { PersonErasureRequestedV1 } from '@credalent/candidates';
-import { createErasureHandlers } from '@credalent/candidates/composition';
+import { createDeletionQueue, createErasureHandlers } from '@credalent/candidates/composition';
 import { createConsumer, type Delivery, type Handler } from '@credalent/db/consumer';
 import { createDb, migrateModules, MODULES, type Db } from '@credalent/db';
 import type { Envelope } from '@credalent/db/outbox';
@@ -289,6 +289,23 @@ describe('Feature: Delete my account and data (AIV-P3-014)', () => {
     expect(await admin.execute(sql`select count(*)::int as n from audit.entry`)).toEqual(before);
   });
 
+  // SAFETY: mutation check: candidateApplications.ts did not call groupDeletionRequest -> this test failed
+  it('AIV-P5-018: the operator queue reads both workspaces’ requests as one, with each one’s progress', async () => {
+    const queue = createDeletionQueue(app, audit);
+    const rows = (await Promise.all([demo, GULF].map((id) => queue.listDeletionRequests(id)))).flat();
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((r) => r.accountRequestId)).size).toBe(1);
+    expect(rows[0]?.accountRequestId).toEqual(expect.any(String));
+    // Both erasures were delivered by the tests above.
+    expect(rows.map((r) => [r.status, r.completedAt?.toISOString(), r.approved])).toEqual([
+      ['done', NOW.toISOString(), true],
+      ['done', NOW.toISOString(), true],
+    ]);
+    expect(JSON.stringify(rows)).not.toContain(sara.id);
+    expect(JSON.stringify(rows)).not.toContain(saraGulf);
+    expect(JSON.stringify(rows)).not.toContain('@');
+  });
+
   it('Scenario: A person who is also a recruiter keeps their recruiter side', async () => {
     const memberships = () =>
       admin.execute(sql`select workspace_id, role from workspaces.member where user_id = ${nadia} order by 1`);
@@ -349,5 +366,17 @@ describe('Delete my account and data: the hard cases (AIV-P3-014)', () => {
         and payload ->> 'personId' in (${inDemo}, ${inGulf})`,
     );
     expect(started.map((r) => r.workspace_id).toSorted()).toEqual([demo, GULF].toSorted());
+    // AIV-P5-018: the retry joins the group the first try began, so the operator queue shows one request.
+    const groupsOf = (a: string, b: string) =>
+      admin.execute<{ id: string }>(sql`select distinct account_request_id as id from candidates.deletion_request
+        where candidate_id in (${a}, ${b})`);
+    const daniels = await groupsOf(inDemo, inGulf);
+    const saras = await groupsOf(sara.id, saraGulf);
+    expect([daniels.length, saras.length]).toEqual([1, 1]);
+    // The stored id is nobody's account (an account's id is its identity user id), and each deletion gets its own.
+    // SAFETY: mutation check: deleteMyAccount began the group with the account id -> this test failed
+    expect([SARA, DANIEL]).not.toContain(daniels[0]?.id);
+    expect([SARA, DANIEL]).not.toContain(saras[0]?.id);
+    expect(daniels[0]?.id).not.toBe(saras[0]?.id);
   });
 });

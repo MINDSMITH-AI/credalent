@@ -33,6 +33,7 @@ export {
   type Identifiers,
 } from './identifiers.ts';
 export { deploymentOf, modelOf, type EmbedTask, type GenerateTask } from './config.ts';
+export { RELEASED_TEMPLATE_VERSIONS } from './released.ts';
 export { detectUnusualContent, type UnusualContent } from './untrusted.ts';
 export { azureProvider, fakeProvider, providerFromEnv, type AiProvider } from './providers.ts';
 export { parseCvCountingProvider, type ParseCvCounts } from './answerCounts.ts';

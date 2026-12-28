@@ -1,21 +1,21 @@
 'use client';
 
-// The deletion request queue (AIV-P1-404, #1219), ported from APrivacy.dc.html: Request, From, Data held by, Status and
-// Due only. Not ported, each for a reason:
+// The deletion request queue (AIV-P1-404, #1219; AIV-P5-018, #299), ported from APrivacy.dc.html: Request, From, Data
+// held by, Status and Due, with Age. Not ported, each for a reason:
+// - The "Request" column: every request is a deletion, which the subtitle says once (AGENTS.md 4).
 // - The "From" email: every row reads "Candidate · …" and three characters of the request id (ADR-012 point 7).
 // - "Export my data" and "Correct my data" requests, "Identity verified", "Waiting for identity check" and "With the
 //   workspace": AIV-P5-061 (#1371).
 // - "Open" with its preview and "Delete across N workspaces": nothing is erased from here (AIV-P1-406); an operator
-//   only records where a request stands, as the runbook says.
-// - "Data held by" names the one workspace: a request belongs to one; age, "Due soon", progress and the Completed list
-//   are AIV-P5-018 (#299).
-// - The person's opaque id under the request is not drawn: the runbook needs it to find the records.
+//   only records where a one-workspace request stands, as the runbook says.
+// - "Data held by" names the workspace of a one-workspace request; a request in several reads "1 of 2 workspaces".
+// - The request id, the date asked, the due date and who set the status are behind the row's arrow (one-line rows).
 // - The sidebar item carries no count: only Support's does. No search box, "Synthetic demo data" chip or assistant
 //   panel: the console frame has none (AIV-P1-335).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
-import { Card, Chip, DataTable, Empty, type DataTableColumn } from '@credalent/ui';
-import { AlertTriangle, Check, CircleDot, Clock } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Card, Chip, DataTable, Empty, IconButton, Pager, type DataTableColumn } from '@credalent/ui';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleDot, Clock } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 import type { DeletionRow } from '../domain/privacy.ts';
 
 export type PrivacyRow = DeletionRow & { handledByName: string | null };
@@ -28,18 +28,32 @@ const STATUS_LOOK = {
 
 const ending = (row: PrivacyRow) => row.requestId.slice(-3);
 
-function RequestCell({ row }: { row: PrivacyRow }) {
+function Details({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');
   const format = useFormatter();
   return (
-    <span className="flex flex-col">
-      <span className="font-bold text-text">{t('deleteData')}</span>
-      <span className="text-meta text-text-2">{t('requestId', { id: row.requestId })}</span>
-      <span className="text-meta text-text-2">{t('personId', { id: row.personId })}</span>
-      <span className="text-meta text-text-2">
-        {t('asked', { date: format.dateTime(row.requestedAt, 'fullDate') })}
-      </span>
-    </span>
+    <div className="flex flex-col gap-1 text-body wrap-anywhere text-text">
+      {row.workspaceName && <p>{t('heldByName', { name: row.workspaceName })}</p>}
+      <p>{t('requestId', { id: row.requestId })}</p>
+      <p>{t('asked', { date: format.dateTime(row.requestedAt, 'fullDate') })}</p>
+      <p>{t('due', { date: format.dateTime(row.dueAt, 'fullDate') })}</p>
+      {row.handledByName && <p>{t('setBy', { name: row.handledByName })}</p>}
+    </div>
+  );
+}
+
+function DetailsArrow({ request, open, onPress }: { request: string; open: boolean; onPress: () => void }) {
+  const t = useTranslations('ops.privacy');
+  const Icon = open ? ChevronDown : ChevronRight;
+  return (
+    <IconButton
+      variant="ghost"
+      label={t(open ? 'hide' : 'show')}
+      aria-label={t(open ? 'hideFor' : 'showFor', { request })}
+      aria-expanded={open}
+      icon={<Icon aria-hidden="true" className="size-4 rtl:-scale-x-100" />}
+      onClick={onPress}
+    />
   );
 }
 
@@ -47,36 +61,116 @@ function StatusCell({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');
   const { tone, Icon } = STATUS_LOOK[row.status];
   return (
-    <span className="flex flex-col items-start gap-1">
-      <Chip tone={tone} icon={<Icon aria-hidden="true" />}>
-        {t(`status.${row.status}`)}
-      </Chip>
-      {row.handledByName && <span className="text-meta text-text-2">{t('setBy', { name: row.handledByName })}</span>}
-    </span>
+    <Chip tone={tone} icon={<Icon aria-hidden="true" />}>
+      {t(`status.${row.status}`)}
+    </Chip>
   );
 }
 
 function DueCell({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');
-  const format = useFormatter();
-  return (
-    <span className="flex flex-col items-start gap-1">
-      <span>{format.dateTime(row.dueAt, 'fullDate')}</span>
-      {row.overdue ? (
-        <Chip tone="err" icon={<AlertTriangle aria-hidden="true" />}>
-          {t('overdue')}
-        </Chip>
-      ) : (
-        row.status !== 'done' && <span className="text-meta text-text-2">{t('dueIn', { days: row.daysLeft })}</span>
-      )}
+  if (row.overdue)
+    return (
+      <Chip tone="err" icon={<AlertTriangle aria-hidden="true" />}>
+        {t('overdue')}
+      </Chip>
+    );
+  if (row.dueSoon)
+    return (
+      <Chip tone="warn" icon={<Clock aria-hidden="true" />}>
+        {t('dueSoon')}
+      </Chip>
+    );
+  return t('dueIn', { days: row.daysLeft });
+}
+
+function HeldByCell({ row }: { row: PrivacyRow }) {
+  const t = useTranslations('ops.privacy');
+  // One line whatever the name's length: cut short here, whole behind the arrow.
+  return row.workspaceName ? (
+    <span className="block max-w-24 truncate xl:max-w-56" title={row.workspaceName}>
+      {row.workspaceName}
     </span>
+  ) : (
+    t('progress', { done: row.done, total: row.total })
   );
 }
 
+function AgeCell({ row }: { row: PrivacyRow }) {
+  return useTranslations('ops.privacy')('age', { days: row.ageDays });
+}
+
+function CompletedCell({ row }: { row: PrivacyRow }) {
+  const format = useFormatter();
+  return row.completedAt && format.dateTime(row.completedAt, 'fullDate');
+}
+
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
-const requestColumn = { id: 'request', cell: (row: PrivacyRow) => <RequestCell row={row} /> };
+const heldByColumn = { id: 'heldBy', nowrap: true, cell: (row: PrivacyRow) => <HeldByCell row={row} /> };
+const ageColumn = { id: 'age', nowrap: true, cell: (row: PrivacyRow) => <AgeCell row={row} /> };
 const statusColumn = { id: 'status', cell: (row: PrivacyRow) => <StatusCell row={row} /> };
 const dueColumn = { id: 'due', nowrap: true, cell: (row: PrivacyRow) => <DueCell row={row} /> };
+const completedColumn = { id: 'completed', nowrap: true, cell: (row: PrivacyRow) => <CompletedCell row={row} /> };
+
+const PAGE_SIZE = 10;
+
+type Shown = PrivacyRow & { arrow: ReactNode };
+const arrowColumn = { id: 'details', actions: true, cell: (row: Shown) => row.arrow };
+
+/** One of the two lists, 10 rows a page. */
+function RequestTable({
+  caption,
+  columns,
+  rows,
+}: {
+  caption: string;
+  columns: DataTableColumn<PrivacyRow>[];
+  rows: PrivacyRow[];
+}) {
+  const t = useTranslations('ops.privacy');
+  const [wanted, setPage] = useState(0);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = Math.min(wanted, pages - 1);
+  const shown: Shown[] = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row) => ({
+    ...row,
+    arrow: (
+      <DetailsArrow
+        request={t('from', { ending: ending(row) })}
+        open={row.requestId === openId}
+        onPress={() => setOpenId(row.requestId === openId ? null : row.requestId)}
+      />
+    ),
+  }));
+  return (
+    <DataTable
+      caption={caption}
+      columns={[...columns, { ...arrowColumn, header: t('columns.details') }]}
+      renderDetails={(row) => row.requestId === openId && <Details row={row} />}
+      rows={shown}
+      getRowId={(row) => row.requestId}
+      emptyMessage={t('noneWaiting')}
+      footer={
+        pages > 1 && (
+          <Pager
+            page={page}
+            pages={pages}
+            onPage={setPage}
+            summary={t('pages.summary', {
+              from: page * PAGE_SIZE + 1,
+              to: page * PAGE_SIZE + shown.length,
+              total: rows.length,
+            })}
+            label={t('pages.label', { list: caption })}
+            previousLabel={t('pages.previous')}
+            nextLabel={t('pages.next')}
+            status={t('pages.status', { page: page + 1, pages })}
+          />
+        )
+      }
+    />
+  );
+}
 
 export function PrivacyQueue({
   rows,
@@ -92,27 +186,45 @@ export function PrivacyQueue({
         <Empty level={2} title={t('empty')} />
       </Card>
     );
-  const columns: DataTableColumn<PrivacyRow>[] = [
-    { ...requestColumn, header: t('columns.request') },
+  const shared: DataTableColumn<PrivacyRow>[] = [
     { id: 'from', header: t('columns.from'), nowrap: true, cell: (row) => t('from', { ending: ending(row) }) },
-    { id: 'heldBy', header: t('columns.heldBy'), cell: (row) => row.workspaceName },
+    { ...heldByColumn, header: t('columns.heldBy') },
     { ...statusColumn, header: t('columns.status') },
-    { ...dueColumn, header: t('columns.due') },
-    {
-      id: 'action',
-      header: t('columns.action'),
-      actions: true,
-      cell: (row) => renderAction(row, t('from', { ending: ending(row) })),
-    },
   ];
+  const action: DataTableColumn<PrivacyRow> = {
+    id: 'action',
+    header: t('columns.action'),
+    actions: true,
+    cell: (row) => row.changeable && renderAction(row, t('from', { ending: ending(row) })),
+  };
+  // Newest first: what was just completed is on the first page.
+  const completed = rows
+    .filter((r) => r.status === 'done')
+    .toSorted((a, b) => (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0));
   return (
-    // shortcut: the whole queue is listed; page it (shared Pager, 10) when it outgrows a screen.
-    <DataTable
-      caption={t('title')}
-      columns={columns}
-      rows={rows}
-      getRowId={(row) => row.requestId}
-      emptyMessage={t('empty')}
-    />
+    <>
+      <RequestTable
+        caption={t('title')}
+        columns={[
+          ...shared,
+          { ...ageColumn, header: t('columns.age') },
+          { ...dueColumn, header: t('columns.due') },
+          action,
+        ]}
+        rows={rows.filter((r) => r.status !== 'done')}
+      />
+      {completed.length > 0 && (
+        <section aria-labelledby="completed-requests" className="flex flex-col gap-3">
+          <h2 id="completed-requests" className="font-display text-section text-text">
+            {t('completed')}
+          </h2>
+          <RequestTable
+            caption={t('completed')}
+            columns={[...shared, { ...completedColumn, header: t('columns.completed') }, action]}
+            rows={completed}
+          />
+        </section>
+      )}
+    </>
   );
 }

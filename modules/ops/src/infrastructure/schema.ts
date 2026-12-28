@@ -78,6 +78,28 @@ export const operatorBell = ops.table('operator_bell', {
   email: boolean().notNull().default(true),
 });
 
+// The scoring model change log (AIV-P5-073): a person's sentence per released version. Platform data with no workspace
+// and nobody's personal data (tenancy.test.ts GLOBAL_TABLES). Never deleted; only the sentence is ever corrected.
+export const modelChangeLog = ops.table(
+  'model_change_log',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // YYYY.MM, one entry each.
+    version: text().notNull().unique(),
+    releasedOn: date('released_on', { mode: 'string' }).notNull(),
+    sentence: text().notNull(),
+    // Prompt template versions from @credalent/ai's released list; checked on the way in.
+    templateVersions: jsonb('template_versions').$type<string[]>().notNull(),
+    // The operator's identity user id (opaque, ADR-009).
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('model_change_log_version_check', sql`${t.version} ~ '^20[0-9]{2}\\.(0[1-9]|1[0-2])$'`),
+    check('model_change_log_sentence_check', sql`char_length(${t.sentence}) between 1 and 240`),
+  ],
+);
+
 const oneOf = (values: readonly string[]) => sql.raw(`(${values.map((v) => `'${v}'`).join(', ')})`);
 
 // The business dashboard (AIV-P2-222, ADR-031): platform data with no workspace and no personal data

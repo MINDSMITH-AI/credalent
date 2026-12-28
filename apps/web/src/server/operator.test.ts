@@ -8,7 +8,14 @@ import type {
 import type { User } from '@credalent/identity';
 import { CatalogueError } from '@credalent/jobs';
 import { SubscriptionError } from '@credalent/billing';
-import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
+import {
+  ApprovalError,
+  OPERATOR_ROLES,
+  operatorMay,
+  type OperatorAction,
+  type OperatorRole,
+  ModelChangeError,
+} from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -263,6 +270,14 @@ const warn = vi.hoisted(() => vi.fn());
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
+const modelChanges = vi.hoisted(() => ({
+  list: vi.fn(async () => []),
+  preview: vi.fn(async (input: unknown) => input),
+  add: vi.fn(async (_input: unknown, _by: string) => {}),
+  correct: vi.fn(async (_id: string, _input: unknown, _by: string) => {}),
+}));
+vi.mock('./modelChanges', () => ({ getModelChanges: () => modelChanges }));
+const MODEL_CHANGE = { version: '2026.12', releasedOn: '2026-12-09', sentence: 'x', templateVersions: [] };
 const summary = {
   id: DEMO,
   name: 'Demo Hiring Co',
@@ -666,6 +681,10 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['listModelChanges', 'quality.view', () => m.listModelChanges()],
+    ['previewModelChange', 'quality.run', () => m.previewModelChange(MODEL_CHANGE)],
+    ['addModelChange', 'quality.run', () => m.addModelChange(MODEL_CHANGE)],
+    ['correctModelChange', 'quality.run', () => m.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })],
     ['listRoleRequests', 'role_requests.answer', () => m.listRoleRequests('open', 1)],
     ['handleRoleRequest', 'role_requests.answer', () => m.handleRoleRequest(DEMO)],
     ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],
@@ -3502,6 +3521,35 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
         expect.any(Function),
       );
       expect(queueEmail).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('the scoring model change log (AIV-P5-073)', () => {
+  it('writes an entry and a correction as the signed-in operator', async () => {
+    session.mockResolvedValue(PIA);
+    await operatorModule.addModelChange(MODEL_CHANGE);
+    expect(modelChanges.add).toHaveBeenCalledWith(MODEL_CHANGE, PIA);
+    const words = { sentence: 'New words.', reason: 'Plainer words here' };
+    await operatorModule.correctModelChange(DEMO, words);
+    expect(modelChanges.correct).toHaveBeenCalledWith(DEMO, words, PIA);
+  });
+
+  // SAFETY: mutation check: made previewModelChange call the contract's add -> this test failed
+  it('a preview asks the contract for a preview alone', async () => {
+    session.mockResolvedValue(PIA);
+    await expect(operatorModule.previewModelChange(MODEL_CHANGE)).resolves.toEqual({ change: MODEL_CHANGE });
+    expect(modelChanges.preview).toHaveBeenCalledWith(MODEL_CHANGE);
+    expect(modelChanges.add).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped `about` in refusedAs -> this test failed
+  it('a refusal says when it is about the reason', async () => {
+    session.mockResolvedValue(PIA);
+    modelChanges.correct.mockRejectedValueOnce(new ModelChangeError('email', 'reason'));
+    await expect(operatorModule.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })).resolves.toEqual({
+      refused: 'email',
+      about: 'reason',
     });
   });
 });

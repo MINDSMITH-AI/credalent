@@ -196,7 +196,7 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
-import { deletionCounts, deletionDue, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import { deletionCounts, deletionRows, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
@@ -226,6 +226,9 @@ import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getRoleRequests } from './roleRequests';
+import { getModelChanges } from './modelChanges';
+import { ModelChangeError, type ModelChange, type NewModelChange } from '@credalent/ops';
+import type { ModelChangeResult } from '@/features/ops/domain/modelChanges.ts';
 import { getWorkspaces } from './workspace';
 import { membersLock } from './features';
 
@@ -966,22 +969,12 @@ const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit
 
 /** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
 async function readDeletionRequests() {
-  const now = new Date();
   const lists = await Promise.all(
     (await allWorkspaces()).map(async ({ id, name }) =>
-      (await deletionQueue().listDeletionRequests(id)).map((r) => ({
-        workspaceId: id,
-        workspaceName: name,
-        requestId: r.requestId,
-        personId: r.personId,
-        requestedAt: r.requestedAt,
-        status: r.status,
-        handledBy: r.handledBy,
-        ...deletionDue(r.requestedAt, r.status, now),
-      })),
+      (await deletionQueue().listDeletionRequests(id)).map((r) => ({ ...r, workspaceId: id, workspaceName: name })),
     ),
   );
-  return lists.flat().toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+  return deletionRows(lists.flat(), new Date());
 }
 
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
@@ -2990,6 +2983,43 @@ export async function issueCreditNote(
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });
+}
+
+// The scoring model change log (AIV-P5-073). The contract checks no role, so every function here checks the policy first.
+
+export async function listModelChanges(): Promise<ModelChange[]> {
+  await platformOperator('quality.view');
+  return getModelChanges().list();
+}
+
+/** A refusal is answered as its code; anything else is thrown. */
+const refusedAs = (error: unknown): ModelChangeResult => {
+  if (error instanceof ModelChangeError) return { refused: error.code, about: error.about };
+  throw error;
+};
+
+export async function previewModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  await platformOperator('quality.run');
+  return getModelChanges()
+    .preview(input)
+    .then((change) => ({ change }), refusedAs);
+}
+
+export async function addModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .add(input, userId)
+    .then(() => ({}), refusedAs);
+}
+
+export async function correctModelChange(
+  id: string,
+  input: { sentence: string; reason: string },
+): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .correct(id, input, userId)
+    .then(() => ({}), refusedAs);
 }
 
 // A company's people (AIV-P2-204, ADR-029 point 7): who is in a customer company, "Help to sign in" and an invitation's

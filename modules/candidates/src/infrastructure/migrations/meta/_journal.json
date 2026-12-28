@@ -141,6 +141,13 @@
       "when": 1798393728602,
       "tag": "0019_magenta_vampiro",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798436634788,
+      "tag": "0020_cold_moonstone",
+      "breakpoints": true
     }
   ]
 }
