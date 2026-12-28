@@ -94,6 +94,8 @@ export type PersonFacts = {
   /** A recruiter's groups (AIV-P2-216), with every open job; null for anyone else, and for a recruiter in no group. */
   inGroups: { names: string[]; rows: JobRow[] } | null;
   work: WorkGroup[];
+  /** The owner asked them to take the workspace over and waits for their answer: a pause ends that request. */
+  askedToOwn: boolean;
   /** Their last entries in this workspace's audit log, newest first: what and when, never a value or a name. */
   lately: { id: string; action: Action; when: When }[];
 };
@@ -105,6 +107,10 @@ export const removePersonSchema = z.strictObject({
 });
 export type RemovePersonInput = z.infer<typeof removePersonSchema>;
 export const signOutPersonSchema = z.strictObject({ userId: z.uuid() });
+export const pausePersonSchema = z.strictObject({ userId: z.uuid(), intent: z.enum(['pause', 'resume']) });
+export type PausePersonInput = z.infer<typeof pausePersonSchema>;
+/** `changed`: someone paused or resumed them since the page was read. */
+export type PauseResult = { ok: true } | { ok: false; error: 'changed' | ManageError };
 
 /** Nothing changed, and why: `left` lists the open work nobody was chosen for. */
 export type RemoveResult =
@@ -113,7 +119,8 @@ export type RemoveResult =
   | { ok: false; error: 'receiver' | ManageError };
 
 export type PersonDialog =
-  { kind: 'role' | 'signOut' | 'remove' | 'choices' } | { kind: 'jobs'; form: FormData; names: string[] };
+  | { kind: 'role' | 'signOut' | 'remove' | 'choices' | 'pause' | 'resume' }
+  | { kind: 'jobs'; form: FormData; names: string[] };
 
 /** The page's view model: the person, the role picked, the open preview and what the last change answered. */
 export type PersonView = {
@@ -132,8 +139,8 @@ export type PersonView = {
   onReceiver: (group: string, userId: string) => void;
   /** Resolves to `false` when the server refused: the preview then says why and stays open. */
   onConfirm: () => Promise<boolean>;
-  error: ManageError | 'limit' | 'receiver' | 'left' | null;
+  error: ManageError | 'limit' | 'receiver' | 'left' | 'changed' | null;
   /** The open work the last removal was refused for. */
   left: { kind: WorkKind; label: string }[];
-  done: 'saved' | 'signedOut' | null;
+  done: 'saved' | 'signedOut' | 'paused' | 'resumed' | null;
 };

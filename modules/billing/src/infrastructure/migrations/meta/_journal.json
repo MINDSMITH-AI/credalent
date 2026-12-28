@@ -204,6 +204,20 @@
       "when": 1798405411160,
       "tag": "0028_invoice_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798416294029,
+      "tag": "0029_moaning_psynapse",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798416294302,
+      "tag": "0030_outbox_retention_grants",
+      "breakpoints": true
     }
   ]
 }

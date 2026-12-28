@@ -1,3 +1,4 @@
+import { isModelOutage } from '@credalent/db/consumer';
 // Builds the interviews module for an app (ADR-002: only apps and test suites import this).
 import {
   AiUnavailable,
@@ -658,7 +659,8 @@ export function createGuideHandlers(config: {
       inbox,
       consumer: 'interviews.guide.generate',
       holdsWhileCalling: true,
-      handle: (tx, { interviewId }, envelope) => generateGuide(ports, tx, envelope.workspaceId, interviewId),
+      handle: (tx, { interviewId }, envelope, delivery) =>
+        generateGuide(ports, tx, envelope.workspaceId, interviewId, delivery?.last === false),
     } satisfies Handler<{ interviewId: string; applicationId: string }>,
   ];
 }
@@ -683,7 +685,8 @@ export function createSummaryHandlers(config: {
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
-  const ports: AnalysisPorts = {
+  /** `retryOutage`: a model outage is thrown, for the consumer to try later (AIV-P1-424), rather than stored. */
+  const portsFor = (retryOutage: boolean): AnalysisPorts => ({
     storeFor: interviewStore,
     summariesFor: summaryStore,
     transcriptsFor: transcriptStore,
@@ -716,7 +719,8 @@ export function createSummaryHandlers(config: {
       } catch (error) {
         if (error instanceof BudgetExceeded) return 'budget_exceeded';
         const refused = error instanceof ContentFiltered;
-        if (!refused && !REJECTED.some((kind) => error instanceof kind)) throw error;
+        if ((retryOutage && isModelOutage(error)) || (!refused && !REJECTED.some((kind) => error instanceof kind)))
+          throw error;
         // The error's name only: never the summary, the prompt or the answer (AGENTS.md 1.2).
         log.warn({ 'workspace.id': workspaceId, 'error.type': (error as Error).name }, 'meeting summary not analysed');
         return refused ? 'refused' : 'failed';
@@ -730,14 +734,15 @@ export function createSummaryHandlers(config: {
       );
       log.info({ 'workspace.id': workspaceId }, 'meeting summary analysis rescheduled after the daily token budget');
     },
-  };
+  });
   return [
     {
       event: MeetingSummarySubmittedV1,
       inbox,
       consumer: 'interviews.summary.analyse',
       holdsWhileCalling: true,
-      handle: (tx, { summaryId }, envelope) => analyseSummary(ports, tx, envelope.workspaceId, summaryId),
+      handle: (tx, { summaryId }, envelope, delivery) =>
+        analyseSummary(portsFor(delivery?.last === false), tx, envelope.workspaceId, summaryId),
     } satisfies Handler<{ summaryId: string; interviewId: string }>,
   ];
 }

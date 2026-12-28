@@ -364,8 +364,10 @@ describe('Scenario: Never two owners', () => {
 describe('Scenario: The admin asked is gone', () => {
   // SAFETY: mutation check: removed the endRequestTo call from removeMember -> the removed half failed (the request stayed "asked")
   // SAFETY: mutation check: removed the endRequestTo call from changeRole -> the demoted half failed
+  // SAFETY: mutation check: removed the endRequestTo call from pauseMember -> the paused half failed
   it.each<[string, (id: string) => Promise<unknown>]>([
     ['removed', (id) => as(AYESHA, id, (ctx) => workspaces.removeMember(ctx, YARA))],
+    ['paused', (id) => as(AYESHA, id, (ctx) => workspaces.pauseMember(ctx, YARA))],
     [
       'demoted',
       (id) => workspaces.changeRole({ workspaceId: id, actorUserId: OMAR, targetUserId: YARA, role: 'recruiter' }),
@@ -384,7 +386,7 @@ describe('Scenario: The admin asked is gone', () => {
     const [last] = await admin.execute<{ action: string }>(
       sql`select action from audit.entry where workspace_id = ${id} order by seq desc limit 1`,
     );
-    expect(last?.action).toBe(how === 'removed' ? 'member.removed' : 'member.role_changed');
+    expect(last?.action).toBe(how === 'demoted' ? 'member.role_changed' : `member.${how}`);
     // Made an admin again, Yara still cannot accept the request that ended.
     if (how === 'demoted') {
       await workspaces.changeRole({ workspaceId: id, actorUserId: AYESHA, targetUserId: YARA, role: 'admin' });
@@ -456,7 +458,7 @@ const inviteAdmin = (id: string, email: string) =>
 const noAdmins = (id: string) =>
   admin.execute(sql`update workspaces.member set role = 'recruiter' where workspace_id = ${id}`);
 
-describe('A workspace with no owner and no admin gives it to the first admin who joins', () => {
+describe('A workspace with no owner and no active admin gives it to the first admin who joins', () => {
   it('the first invited admin to accept becomes the owner; the next one an admin', async () => {
     const id = await company('No owner yet');
     const [first, second] = [await inviteAdmin(id, 'lina@example.com'), await inviteAdmin(id, 'huda@example.com')];
@@ -492,6 +494,27 @@ describe('A workspace with no owner and no admin gives it to the first admin who
     const { token } = await inviteAdmin(id, 'lina@example.com');
     await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
     expect(await roles(id)).toEqual({ [AYESHA]: 'admin', [LINA]: 'admin' });
+  });
+
+  // Pause is real (AIV-P2-212): "no active admin" is the data step's rule and this one's (ADR-029 point 10), so a
+  // workspace whose only admin is paused is not left without anyone who can act; the paused admin comes back as an admin.
+  // SAFETY: mutation check: counted a paused admin too (`onTeam(m)` for `m.status === 'active'`) -> this test failed
+  // (the joiner stayed an admin and the workspace had no owner and nobody active above them)
+  it('a workspace whose only admin is paused has no active admin: a joining admin becomes the owner', async () => {
+    const id = await ownerless('No owner, a paused admin');
+    const { token } = await inviteAdmin(id, 'lina@example.com');
+    await admin.execute(sql`update workspaces.member set status = 'paused' where workspace_id = ${id}`);
+    await workspaces.acceptInvitation({ userId: LINA, email: 'lina@example.com' }, token);
+    expect(
+      [
+        ...(await admin.execute<{ user_id: string; role: string; status: string }>(
+          sql`select user_id, role, status from workspaces.member where workspace_id = ${id} order by role, status`,
+        )),
+      ].map((m) => [m.user_id, m.role, m.status]),
+    ).toEqual([
+      [AYESHA, 'admin', 'paused'],
+      [LINA, 'owner', 'active'],
+    ]);
   });
 
   it('an invited recruiter does not become the owner', async () => {
@@ -577,13 +600,15 @@ describe('The old owner keeps the undo for 7 days', () => {
 
   // SAFETY: mutation check: removed assertUndoKept from changeRole -> the demote half failed; from removeMember -> the
   // remove half failed (the old owner lost the role, and with it the undo)
-  it('nobody demotes or removes the old owner while it is open, not even themselves', async () => {
+  // SAFETY: mutation check: removed assertUndoKept from pauseMember -> this test failed (the old owner was paused)
+  it('nobody demotes, pauses or removes the old owner while it is open, not even themselves', async () => {
     const id = await handed('Undo kept from a demotion');
     for (const actor of [YARA, OMAR]) {
       await expect(
         workspaces.changeRole({ workspaceId: id, actorUserId: actor, targetUserId: AYESHA, role: 'recruiter' }),
       ).rejects.toThrow(undoOpenError);
       await expect(as(actor, id, (ctx) => workspaces.removeMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
+      await expect(as(actor, id, (ctx) => workspaces.pauseMember(ctx, AYESHA))).rejects.toThrow(undoOpenError);
     }
     // Nobody changes themselves at all (AIV-P2-212); she gives the undo up instead.
     await expect(

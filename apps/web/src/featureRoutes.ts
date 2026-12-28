@@ -33,6 +33,8 @@ export const FEATURE_ROUTES: Record<FeatureKey, readonly FeatureRoute[]> = {
         // Shared by the invitations and "Yes" to a person asking to join (AIV-P2-218).
         web('features/members/services/teamRules.ts'),
         web('features/members/services/teamImport.ts'),
+        // An operator's "Send again" of a company's ended invitation claims the same limit (AIV-P2-204).
+        web('server/features.ts'),
       ],
     },
   ],

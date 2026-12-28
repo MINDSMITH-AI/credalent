@@ -99,6 +99,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
 
   // AIV-P2-037: the operator-only workspace changes are called from server/operator.ts and nowhere else in an app.
   // SAFETY: mutation check: removed the operator-only-writes check -> this test failed
+  // SAFETY: mutation check: dropped markDeletionRequest from OPERATOR_ONLY_CALL -> this test failed (features/privacy missing)
   // SAFETY: mutation check: dropped saveDraftCompetency from OPERATOR_ONLY_CALL -> this test failed (features/job-new missing)
   // SAFETY: mutation check: dropped requestEval from OPERATOR_ONLY_CALL -> this test failed (features/ops missing)
   // SAFETY: mutation check: dropped saveDraftHint from OPERATOR_ONLY_CALL -> this test failed (job-new/services/hint.ts missing)
@@ -114,6 +115,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped editDraftPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-edit/services/e.ts missing)
   // SAFETY: mutation check: dropped listRequests|openCounts|todayFigures|workspaceFacts from OPERATOR_ONLY_CALL -> this test failed (support-a to support-d missing)
   // SAFETY: mutation check: dropped setPaused|takeBackInvitation, then handOver|heldBy, from OPERATOR_ONLY_CALL -> this test failed (team-a, then team-b missing)
+  // SAFETY: mutation check: dropped listPeople from OPERATOR_ONLY_CALL -> this test failed (team-c missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
@@ -132,6 +134,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/plan-default/services/d.ts',
       'apps/web/src/features/plan-edit/services/e.ts',
       'apps/web/src/features/plans/services/p.ts',
+      'apps/web/src/features/privacy/services/m.ts',
       'apps/web/src/features/regions/services/r.ts',
       'apps/web/src/features/signup/services/y.ts',
       'apps/web/src/features/subscriptions/services/s.ts',
@@ -141,6 +144,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/support-d/services/d.ts',
       'apps/web/src/features/team-a/services/a.ts',
       'apps/web/src/features/team-b/services/b.ts',
+      'apps/web/src/features/team-c/services/c.ts',
     ]);
   });
 
@@ -148,12 +152,13 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // server/operator.ts only; their unchecked writes and the console's team changes reach nothing else.
   // SAFETY: mutation check: removed the operator-team-built-in-server check -> this test failed
   // SAFETY: mutation check: allowed every server file (TEAM_BUILDER_FILES matched any) -> this test failed (teamElsewhere.ts missing)
-  it('createOperatorTeam or createTeamConsole outside server/operatorTeam.ts and server/operator.ts is reported', () => {
+  // SAFETY: mutation check: took createCompanyPeople out of TEAM_BUILDER -> this test failed (peopleElsewhere.ts missing)
+  it('createOperatorTeam, createTeamConsole or createCompanyPeople outside server/operatorTeam.ts and server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'operator-team-built-in-server')
         .map((v) => v.file),
-    ).toEqual(['apps/web/src/server/teamElsewhere.ts']);
+    ).toEqual(['apps/web/src/server/peopleElsewhere.ts', 'apps/web/src/server/teamElsewhere.ts']);
   });
 
   // AIV-P3-008: the candidate site's recruiter-role context is used by candidate-site code only.
@@ -381,6 +386,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: added 'candidates' to OPS_CONTRACTS -> this test failed (features/ops/services/x.ts missing)
   // SAFETY: mutation check: allowed every app server file (only server/db refused) -> this test failed (@/server/workspace missing)
   // SAFETY: mutation check: removed the OPERATOR_NEVER check -> this test failed (server/operator.ts missing)
+  // SAFETY: mutation check: DELETION_QUEUE_IMPORT matched any named import holding createDeletionQueue -> this test failed (the createCandidates line missing)
   // SAFETY: mutation check: imported @credalent/candidates/composition in server/operator.ts -> 'the repository has no violations' failed
   it('console code importing a candidate-bearing module, a composition root, the pool or app server code other than operator.ts is reported', () => {
     expect(
@@ -394,6 +400,8 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/ops/services/x.ts @/server/workspace',
       'apps/web/src/features/ops/services/x.ts @credalent/candidates',
       'apps/web/src/server/operator.ts @credalent/candidates',
+      // AIV-P1-404: only the deletion queue's named import passes; the one with createCandidates beside it does not.
+      'apps/web/src/server/operator.ts @credalent/candidates/composition',
       'apps/web/src/server/opsReads.ts @credalent/db/client',
       'apps/web/src/server/opsReads.ts @credalent/workspaces/composition',
     ]);

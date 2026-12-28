@@ -21,6 +21,7 @@ export function OpsDashboard({
   oldestWaitingDays,
   ai,
   catalogue,
+  privacy,
   mayApprove,
 }: DashboardView & {
   /** Whether the role may open the approvals page; without it the waiting tile leads to the workspaces list. */
@@ -37,7 +38,7 @@ export function OpsDashboard({
       {t('home.retry')}
     </Link>
   );
-  if (statuses === undefined && ai === undefined && catalogue === undefined) return null;
+  if (statuses === undefined && ai === undefined && catalogue === undefined && privacy === undefined) return null;
   return (
     <section aria-labelledby="ops-tiles" className="flex flex-col gap-3">
       <h2 id="ops-tiles" className="font-display text-section text-text">
@@ -84,6 +85,24 @@ export function OpsDashboard({
               ) : (
                 <Link href={AI_SORTED_HREF} className={link}>
                   {t('home.ai.view')}
+                </Link>
+              )
+            }
+          />
+        )}
+        {privacy !== undefined && (
+          <Kpi
+            label={t('home.privacy.label')}
+            value={privacy && t('home.count', { count: privacy.open })}
+            {...basis}
+            {...(privacy === null && { error: t('home.privacy.error') })}
+            detail={privacy && t('home.privacy.overdue', { count: privacy.overdue })}
+            action={
+              privacy === null ? (
+                retry
+              ) : (
+                <Link href="/ops/privacy" className={link}>
+                  {t('home.privacy.view')}
                 </Link>
               )
             }

@@ -37,3 +37,4 @@ resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
 }
 
 output environmentName string = environment.name
+output defaultDomain string = environment.properties.defaultDomain

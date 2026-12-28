@@ -8,11 +8,13 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
+import { companyPeopleUseCases } from './application/companyPeople.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
 import { handOverUseCases } from './application/handOver.ts';
 import { settingsUseCases } from './application/settings.ts';
+import { operatorCreateUseCases } from './application/operatorCreate.ts';
 import { invitationsUseCases, type InvitationPorts } from './application/invitations.ts';
 import { joinUseCases } from './application/join.ts';
 import { statusUseCases } from './application/status.ts';
@@ -30,6 +32,7 @@ import {
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
+  type CompanyPeopleConsole,
   type WorkspaceContext,
   type WorkspaceDirectory,
   type WorkspacesContract,
@@ -101,7 +104,7 @@ export function createWorkspaces(
     active: {
       // Its own transaction: the user setting it makes must never reach a workspace-scoped one.
       resolve: (userId) => db.transaction((tx) => resolveActiveWorkspace(tx, userId)),
-      memberships: (userId) => db.transaction((tx) => listOwnMemberships(tx, userId)),
+      memberships: (userId, status) => db.transaction((tx) => listOwnMemberships(tx, userId, status)),
     },
   });
   const clients = clientsUseCases({
@@ -110,6 +113,12 @@ export function createWorkspaces(
     authorize: context.authorize,
     ...(visibleJobs && { visibleJobs }),
   });
+  // Platform facts only, the database function showing each in its own workspace's scope (ADR-012 point 6).
+  const nameTaken = async (name: string) => {
+    const wanted = name.toLocaleLowerCase('en');
+    const facts = await createWorkspaceDirectory(db).listForBell();
+    return facts.some((w) => w.name.toLocaleLowerCase('en') === wanted);
+  };
   return {
     ...workspacesUseCases({ inWorkspace, newId, now }),
     ...handOverUseCases({ storeFor, now, authorize: context.authorize }),
@@ -141,6 +150,8 @@ export function createWorkspaces(
     ...confirmationsUseCases({ storeFor, newId, now }),
     ...brandingUseCases({ storeFor, authorize: context.authorize }),
     ...statusUseCases({ inWorkspace, now }),
+    workspaceNameTaken: nameTaken,
+    ...operatorCreateUseCases({ inWorkspace, newId, now, nameTaken }),
   };
 }
 
@@ -487,3 +498,14 @@ export {
   supportMembersAsSystem,
   supportSettingsAsSystem,
 } from './infrastructure/supportReads.ts';
+
+/** A company's people for the operator console (AIV-P2-204): each call in that workspace's own scoped transaction. */
+export const createCompanyPeople = (
+  db: Db,
+  audit: AuditContract,
+  now: () => Date = () => new Date(),
+): CompanyPeopleConsole =>
+  companyPeopleUseCases({
+    inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx)),
+    now,
+  });

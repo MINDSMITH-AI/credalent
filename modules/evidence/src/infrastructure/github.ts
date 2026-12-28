@@ -64,6 +64,8 @@ async function call(
 ): Promise<Response | null> {
   const response = await fetch(url, {
     method,
+    // A hung call would pin the consumer's transaction and its connection (AIV-P1-423).
+    signal: AbortSignal.timeout(30_000),
     headers: {
       accept: 'application/vnd.github+json',
       authorization: `Bearer ${bearer}`,

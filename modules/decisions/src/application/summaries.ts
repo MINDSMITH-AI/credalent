@@ -1,3 +1,4 @@
+import { MODEL_RETRY_MS, MODEL_RETRY_WINDOW_MS } from '@credalent/db/consumer';
 import type { Identifiers } from '@credalent/ai';
 import type { StoredAssessment } from '@credalent/assessment';
 import type { Tx } from '@credalent/db';
@@ -63,10 +64,8 @@ export type SummaryPorts = {
   now(): Date;
 };
 
-/** How long a transient outage (timeouts, an open circuit) waits before the pack is asked again. */
-const MODEL_RETRY_MS = 15 * 60_000;
-/** How long after a member joined an outage is retried; past it the member is stored unavailable. */
-const MODEL_RETRY_WINDOW_MS = 6 * 60 * 60_000;
+// A transient outage is asked again every MODEL_RETRY_MS for MODEL_RETRY_WINDOW_MS after the member joined, the same
+// times every handler's outage gets; past it the member is stored unavailable.
 
 /** 00:05 UTC the next day: the daily AI token budget has reset by then (AIV-P1-089). */
 export const budgetResetAt = (now: Date): Date =>

@@ -13,8 +13,11 @@
 -- or removed would become the owner. With it that workspace is skipped and stays without an owner, which is safe.
 -- shortcut: a workspace is left with an admin and no owner when this skips it, when the release-1 image creates it
 -- while release 2 deploys, or after a rollback of release 2's image. It keeps its admin and the last-admin rule
--- meanwhile, so nothing breaks; upgrade by repeating this data step in a later migration ("AIV-P2-E12 follow-up: repeat
--- the owner data step") before anything uses `workspace.plan`, which a workspace without an owner could not open.
+-- meanwhile, so nothing breaks; upgrade by repeating this data step in a later migration (AIV-P2-234, #2073) before
+-- anything uses `workspace.plan`, which a workspace without an owner could not open.
+-- No audit entry is written: a module's migration never writes another module's tables (AGENTS.md 3.1). The change is
+-- recorded by this file and its release; a workspace's own log shows its first admin as the owner from this release
+-- on, with no entry of the change.
 DO $$
 DECLARE
   target uuid;

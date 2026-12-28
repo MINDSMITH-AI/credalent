@@ -4,6 +4,7 @@ import { answerFor, type FeatureKey, type Limit, type WorkspaceEntitlements } fr
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { featureLockSchema, lockStatus, type FeatureLock } from '@/features/shell/domain/featureLock.ts';
 import { getUsage, getWorkspaceEntitlements } from './entitlements';
+import { pilotMode } from './flags';
 import { getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -45,7 +46,12 @@ export async function featureState(
   key: FeatureKey,
   { claim = false } = {},
 ): Promise<FeatureState> {
-  const held = (await entitlementsOf(ctx))[key];
+  let held = (await entitlementsOf(ctx))[key];
+  // AIV-P5-056: a trial an operator started has its own places while it runs; the pilot has no limit.
+  if (key === 'core.members' && !pilotMode()) {
+    const value = await getWorkspaces().trialSeatLimit(ctx);
+    if (value !== null) held = { kind: 'limit', value, source: 'plan' };
+  }
   const limit = held && 'value' in held ? held.value : undefined;
   let used: number | undefined;
   // Nothing is counted for the pilot, a switch, or a limit nobody holds.
@@ -64,6 +70,14 @@ export async function featureState(
 /** The API guard: call it after authorising and before writing; non-null is the answer to return, writing nothing. */
 export const featureLock = async (ctx: WorkspaceContext, key: FeatureKey): Promise<FeatureLock | null> =>
   (await featureState(ctx, key, { claim: true })).lock;
+
+/**
+ * The members limit for a caller who is no member (an operator's "Send again" of a company's invitation, AIV-P2-204),
+ * in that workspace's own transaction: the same claim and count as `featureLock(ctx, 'core.members')`, which read only
+ * the transaction and the workspace of the context.
+ */
+export const membersLock = (scope: Pick<WorkspaceContext, 'tx' | 'workspaceId'>): Promise<FeatureLock | null> =>
+  featureLock(scope as WorkspaceContext, 'core.members');
 
 /** At the month's quota a first check waits (ADR-023 point 5), so a page stops saying one is running. */
 export const evidenceQuotaReached = async (ctx: WorkspaceContext) =>

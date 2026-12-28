@@ -99,11 +99,14 @@ const shared = [
   'ops-ai-budget',
   'ops-approvals',
   'ops-audit',
+  'ops-create-workspace',
   'ops-business',
   'ops-features',
   'ops-invoices',
   'ops-messages',
   'ops-plans',
+  'ops-role-requests',
+  'ops-privacy',
   'ops-subscriptions',
   'ops-support',
   'ops-suspend',
@@ -148,7 +151,7 @@ export default defineConfig({
   // The HTML report carries both, and CI uploads it when a test fails (AIV-P0-032).
   use: { baseURL: mainOrigin, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   // Locally one run, one database (AIV-P1-729): "gallery" and "shared" side by side, then the four small projects in a
-  // chain. CI's full run splits them into four jobs (e2e.yml, AIV-P1-740).
+  // chain. CI's full run splits them into six jobs (e2e.yml, AIV-P1-740).
   projects: [
     {
       name: 'gallery',

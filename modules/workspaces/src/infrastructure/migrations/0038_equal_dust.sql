@@ -1,0 +1,2 @@
+ALTER TABLE "workspaces"."workspace" ADD COLUMN "trial_seats" integer;--> statement-breakpoint
+ALTER TABLE "workspaces"."workspace" ADD CONSTRAINT "workspace_trial_seats_check" CHECK ("workspaces"."workspace"."trial_seats" > 0);

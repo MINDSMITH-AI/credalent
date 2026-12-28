@@ -16,6 +16,7 @@ import { headers } from 'next/headers';
 import { getDb } from './db';
 import { env } from './env';
 import { windowLimiter } from './rateLimit';
+import { addressOf } from '@/server/client';
 
 // Credalent's OAuth authorization server for MCP clients (AIV-P1-224, ADR-021 point 9), wired for the web app: its
 // issuer is the public origin, its one resource the MCP endpoint (AIV-P1-226).
@@ -49,13 +50,6 @@ const allowFetch = windowLimiter(20, 60_000);
 // when a host changes its document often enough to matter.
 const checked = new Map<string, number>();
 const FIVE_MINUTES = 5 * 60_000;
-
-/**
- * The caller's address, to rate-limit by: behind Azure Container Apps' ingress the last X-Forwarded-For entry is the
- * address the ingress saw; the earlier ones are the client's to write.
- */
-export const addressOf = (requestHeaders: Headers): string =>
-  requestHeaders.get('x-forwarded-for')?.split(',').at(-1)?.trim() || 'unknown';
 
 async function clientDocument(clientId: string, fetch: FetchDocument): Promise<unknown> {
   if (env().OAUTH_TEST_CLIENT === 'on' && clientId === TEST_CLIENT.id)

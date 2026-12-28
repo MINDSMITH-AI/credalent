@@ -6,26 +6,32 @@ export const OPS_SECTIONS = [
   'business',
   'workspaces',
   'support',
+  'requests',
   'notifications',
   'approvals',
   'moderation',
+  'privacy',
   'master-data',
   'audit',
   'quality',
   'team',
+  'events',
 ] as const;
 export type OpsSection = (typeof OPS_SECTIONS)[number];
 
-/** The sections that have a page (a typed route each). Requests, Subscriptions and Deletions return with their pages (AIV-P1-331). */
+/** The sections that have a page (a typed route each). Subscriptions and Deletions return with their pages (AIV-P1-331). */
 const OPS_SECTION_PAGES: Record<
   OpsSection,
   | '/ops/business'
   | '/ops/workspaces'
   | '/ops/support'
+  | '/ops/requests'
   | '/ops/notifications'
   | '/ops/master-data'
   | '/ops/approvals'
   | '/ops/moderation'
+  | '/ops/privacy'
+  | '/ops/events'
   | '/ops/audit'
   | '/ops/quality'
   | '/ops/team'
@@ -33,9 +39,12 @@ const OPS_SECTION_PAGES: Record<
   business: '/ops/business',
   workspaces: '/ops/workspaces',
   support: '/ops/support',
+  requests: '/ops/requests',
   notifications: '/ops/notifications',
   approvals: '/ops/approvals',
   moderation: '/ops/moderation',
+  privacy: '/ops/privacy',
+  events: '/ops/events',
   'master-data': '/ops/master-data',
   audit: '/ops/audit',
   quality: '/ops/quality',
@@ -69,12 +78,12 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
  */
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
-  { id: 'customers', items: ['workspaces', 'approvals'] },
+  { id: 'customers', items: ['workspaces', 'approvals', 'requests'] },
   { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features'] },
   { id: 'messages', items: ['support', 'notifications'] },
-  { id: 'trust', items: ['moderation'] },
+  { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
-  { id: 'administration', items: ['team', 'audit'] },
+  { id: 'administration', items: ['team', 'audit', 'events'] },
 ] as const satisfies readonly { id: string; items: readonly (OpsSection | BillingSection | 'home')[] }[];
 
 /** The operator action each section's page needs (ADR-029 point 6), as the page itself checks it. */
@@ -82,9 +91,12 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   business: 'business.view',
   workspaces: 'workspaces.view',
   support: 'support.answer',
+  requests: 'role_requests.answer',
   notifications: 'news.write',
   approvals: 'workspaces.approve',
   moderation: 'listings.moderate',
+  privacy: 'privacy.handle',
+  events: 'events.requeue',
   'master-data': 'master_data.view',
   audit: 'audit.read',
   quality: 'quality.view',

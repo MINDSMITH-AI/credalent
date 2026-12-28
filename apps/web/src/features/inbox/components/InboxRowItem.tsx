@@ -53,7 +53,7 @@ export function InboxRowItem({
 }) {
   const t = useTranslations('inbox');
   const ts = useTranslations('addApplicants.sources');
-  const name = row.name ?? t('bulk.unnamed');
+  const name = (row.cv && 'title' in row.cv && row.cv.title) || (row.name ?? t('bulk.unnamed'));
   return (
     <Accordion
       toggleLabel={t('showDetails', { name })}
@@ -80,7 +80,7 @@ export function InboxRowItem({
             })}
           </span>
           <span className="mt-2 flex min-h-7 flex-wrap items-center gap-x-6 gap-y-2">
-            <Bar row={row} retry={retry} />
+            <Bar row={row} name={name} retry={retry} />
             <Flags row={row} />
           </span>
         </>
@@ -92,10 +92,11 @@ export function InboxRowItem({
   );
 }
 
-function Bar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }) {
+type BarProps = { row: InboxRow; name: string; retry: CvRetryView | undefined };
+function Bar({ row, name, retry }: BarProps) {
   const t = useTranslations('inbox');
   const { firstPass } = row;
-  if (firstPass.status !== 'done') return <CvBar row={row} retry={retry} />;
+  if (firstPass.status !== 'done') return <CvBar row={row} name={name} retry={retry} />;
   const count = (status: string) => firstPass.mustHaves.filter((m) => m.status === status).length;
   const [backed, claim, unknown] = [count('backed'), count('claim'), count('none')];
   return (
@@ -112,7 +113,7 @@ function Bar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }) 
 }
 
 /** No first pass yet: what the CV says (AIV-P2-159), else why there is no first pass. */
-function CvBar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }) {
+function CvBar({ row, name, retry }: BarProps) {
   const t = useTranslations('inbox');
   const { cv, firstPass } = row;
   // AGENTS.md 1.7: a CV still being read or in need of a look has no number, and says why.
@@ -123,15 +124,15 @@ function CvBar({ row, retry }: { row: InboxRow; retry: CvRetryView | undefined }
         <ValueBasis basis="not-available" label={t('cv.basis')} />
       </>
     );
-  if (cv?.status === 'needs_look')
+  if (cv?.status === 'needs_look' || cv?.status === 'not_read')
     return (
       <>
         <Chip tone="warn" icon={<TriangleAlert aria-hidden="true" className="size-4" />}>
-          {t('cv.needs_look')}
+          {t(`cv.${cv.status}`)}
         </Chip>
         <ValueBasis basis="not-available" label={t('cv.basis')} />
         {cv.retrySourceId && retry && (
-          <CvRetry sourceId={cv.retrySourceId} jobId={row.jobId} name={row.name ?? t('bulk.unnamed')} retry={retry} />
+          <CvRetry sourceId={cv.retrySourceId} jobId={row.jobId} name={name} retry={retry} />
         )}
       </>
     );

@@ -145,6 +145,10 @@ const OPS_CONTRACTS = new Set(['workspaces', 'jobs', 'audit', 'billing', 'suppor
 const SUPPORT_READ = /\bsupport[A-Z]\w*AsSystem\b/;
 const OPERATOR_NEVER =
   /^(?:@credalent\/|\.\/|@\/server\/)(?:candidates|candidate-accounts|candidateAccounts|evidence|intake)(?:\/.*)?$/;
+// AIV-P1-404: the one exception, a named import of the deletion request queue, which returns opaque ids and times only.
+// Anything else from candidates in operator.ts, an alias or a second name included, is still reported.
+const DELETION_QUEUE_IMPORT =
+  /\bimport\s*\{(?:\s*(?:type\s+)?(?:createDeletionQueue|DeletionQueue)\b\s*,?)+\s*\}\s*from\s*['"]@credalent\/candidates\/composition['"];?/g;
 const RAW_DATABASE = /^(?:@credalent\/db(?:\/.*)?|drizzle-orm(?:\/.*)?|postgres|pg)$/;
 // `@/server/…` or a relative path resolved to src/server/: of the app's server code (the pool, the full workspaces and
 // jobs contracts), console code imports only operator.ts, which holds the policy and the metadata reads.
@@ -154,13 +158,14 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy|markDeletionRequest|workspaceNameTaken|helpToSignIn|listPeople)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P2-202, AIV-P2-203: the operator team's contracts hold writes that check no caller (`add`, `change`, `remove`) and
 // the console's team changes, so an app builds them in two files only: server/operatorTeam.ts, which hands out the reads,
 // the sign-in write and an invitation's two uses, and server/operator.ts, behind platformOperator(). Seeds and tests
-// build them too; they are not apps.
-const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole)\b/;
+// build them too; they are not apps. AIV-P2-204: a company's people (createCompanyPeople) check no caller either.
+// `listPeople` is also a candidates contract method, which no app calls: an app that needs it renames one of the two.
+const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole|createCompanyPeople)\b/;
 const TEAM_BUILDER_FILES = /[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/;
 const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
@@ -470,7 +475,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-team-built-in-server',
           file: rel,
           detail:
-            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
+            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole, createCompanyPeople) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
         });
 
       if (
@@ -483,7 +488,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-only-writes',
           file: rel,
           detail:
-            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
+            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) and a company’s people (listPeople, helpToSignIn and its resendInvitation) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
         });
 
       if (
@@ -648,7 +653,9 @@ export function findViolations(root: string): Violation[] {
       const opsCode =
         ((kind === 'apps' && OPS_READ_AREA.test(file)) || unit === 'modules/ops') && !/\.test\.tsx?$/.test(file);
 
-      for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const text = readFileSync(file, 'utf8');
+      const imports = OPERATOR_SERVER.test(file) ? text.replace(DELETION_QUEUE_IMPORT, '') : text;
+      for (const match of imports.matchAll(IMPORT)) {
         const spec = match[1] ?? match[2] ?? match[3] ?? '';
         const add = (rule: string, detail: string) =>
           violations.push({ rule, file: rel, detail: `${spec}: ${detail}` });

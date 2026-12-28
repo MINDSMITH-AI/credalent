@@ -55,6 +55,7 @@ import type { Recommendation, ScorecardDraft, ScorecardRatings } from '../domain
 export {
   effectiveStatus,
   InterviewError,
+  JobOutOfReachError,
   KEPT_CLASHES_MAX,
   submittedEarly,
   PANEL_MAX,
@@ -591,7 +592,8 @@ export interface InterviewsContract {
    * Stores the interview's scorecard draft, replacing the earlier one. It changes no score, stage or status: the
    * assessment changes only when the scorecard is submitted (AIV-P2-006). Only the interview's interviewer, on a job
    * they can reach, or a workspace admin: `ForbiddenError`, storing nothing, for anyone else, an interviewer or hiring
-   * owner with no grant on the job included. Throws `InterviewError` `interview_not_found`, `scorecard_submitted` (completed:
+   * owner with no grant on the job included; when `interviewerUserId` is the member and their jobs do not include it (or
+   * it does not exist: the same answer), that error is a `JobOutOfReachError` (AIV-P1-710). Throws `InterviewError` `interview_not_found`, `scorecard_submitted` (completed:
    * "Already submitted"), `scorecard_closed` (cancelled), `interviewer_changed` (`interviewerUserId`, whose scorecard the page showed, no
    * longer holds the interview, AIV-P2-213), `competency_not_in_interview` (a competency outside the interview's rubric version, or one listed twice; any competency of that version may be rated, AIV-P1-473); a zod
    * error for a draft that is not `scorecardDraftSchema`.

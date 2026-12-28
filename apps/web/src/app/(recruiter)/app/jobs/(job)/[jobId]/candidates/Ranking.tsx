@@ -11,7 +11,7 @@ import { useAskAssistant } from '@/features/assistant';
 import type { CalibrateCard } from '@/features/calibrate/domain/calibrate.ts';
 import { CalibrateButton, CalibrateWithAi } from '@/features/calibrate/components/CalibrateWithAi.tsx';
 import { useDraftController } from '@/features/calibrate/hooks/useDraftController.ts';
-import { useCvRetryController } from '@/features/evidence-profile';
+import { useCvRetryController, useRereadController } from '@/features/evidence-profile';
 import { EvidenceRequestPreview } from '@/features/evidence-requests/components/EvidenceRequestPreview.tsx';
 import { useEvidenceRequestController } from '@/features/evidence-requests/hooks/useEvidenceRequestController.ts';
 import { AssessPreview } from '@/features/ranking/components/AssessFully.tsx';
@@ -86,6 +86,7 @@ export function Ranking({
     (id) => liveRows(data.rows).some((row) => row.personId === id && row.score),
   );
   const retry = useCvRetryController(scoredAtOf(data.rows));
+  const reread = useRereadController(data.rows.flatMap((row) => row.reread ?? []));
   const removal = useRemoveFromJobController();
   const assess = useAssessFullyController();
   // Removed applications (AIV-P1-465) leave the summary and its counts; the table's Stage filter shows them.
@@ -213,6 +214,7 @@ export function Ranking({
         }
         // A row offers "Try again" only where the server put a retry on its CV (admins and recruiters).
         retry={retry}
+        reread={reread}
         assess={
           data.rows.some((row) => row.assess)
             ? {

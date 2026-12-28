@@ -28,6 +28,8 @@ const header = (title: string, approved: RubricVersion | null, latest: RubricVer
   }) as unknown as Header;
 const qa = header('QA Automation Engineer', version(1, 'approved'), version(1, 'approved'));
 
+const status = () => screen.queryAllByText(/^(Open|Closed)$/).map((badge) => badge.textContent);
+
 const show = (
   client: string | null,
   {
@@ -370,5 +372,18 @@ describe('ChangeHiringOwner', () => {
     cleanup();
     control([{ userId: 'u1', name: 'Huda Al Mansoori' }]);
     expect(screen.getByRole('button', { name: 'Assign one' })).toBeTruthy();
+  });
+});
+
+describe('Scenario: The header says whether the job is open or closed (AIV-P1-711)', () => {
+  it('reads Open on an approved job, Closed on a closed one, and only its scoring guide state on a draft', () => {
+    show(null);
+    expect(status()).toEqual(['Open']);
+    cleanup();
+    show(null, { h: { ...qa, job: { ...qa.job, stage: 'closed' } } });
+    expect(status()).toEqual(['Closed']);
+    cleanup();
+    show(null, { h: header('Senior Product Designer', null, version(1, 'awaiting_approval')) });
+    expect(status()).toEqual([]);
   });
 });

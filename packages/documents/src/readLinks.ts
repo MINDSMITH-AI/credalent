@@ -1,6 +1,6 @@
 // The links behind a CV's words (AIV-P1-704): PDF /URI link annotations and DOCX hyperlink relationships. Reads only
-// where each link points and where it sits; whether it may be followed is the caller's guarded logic. A file that
-// cannot be read yields no links (the text parse stands alone); no error carries the file's content.
+// where each link points and where it sits; whether it may be followed is the caller's guarded logic. A read that failed
+// is null, never "no links", so the caller can try again; no error carries the file's content.
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8, unzipSync } from 'fflate';
 import { Worker } from 'node:worker_threads';
@@ -116,20 +116,22 @@ function docxLinks(bytes: Uint8Array): DocumentLink[] {
     });
 }
 
-/** The links of `bytes`, in page (or document) order; none when the file cannot be read. Runs in the link worker. */
+/**
+ * The links of `bytes`, in page (or document) order; none for a kind that holds none (a picture). Throws when the file
+ * cannot be read; the link worker, where it runs, passes on that it failed and not the message, which can quote the file.
+ */
 export async function readLinksIn(bytes: Uint8Array): Promise<DocumentLink[]> {
-  try {
-    // shortcut: the kind is read from the first 1 KiB, as in readDocument; a PDF header after 1 KiB of junk reads as no links, move both together if one appears.
-    const head = strFromU8(bytes.subarray(0, 1024), true);
-    if (head.includes('%PDF-')) return (await pdfLinks(bytes)).slice(0, MAX_LINKS);
-    if (head.startsWith('PK\x03\x04')) return docxLinks(bytes).slice(0, MAX_LINKS);
-  } catch {
-    // A parser's message can quote the file: nothing of it leaves here.
-  }
+  // shortcut: the kind is read from the first 1 KiB, as in readDocument; a PDF header after 1 KiB of junk reads as no links, move both together if one appears.
+  const head = strFromU8(bytes.subarray(0, 1024), true);
+  if (head.includes('%PDF-')) return (await pdfLinks(bytes)).slice(0, MAX_LINKS);
+  if (head.startsWith('PK\x03\x04')) return docxLinks(bytes).slice(0, MAX_LINKS);
   return [];
 }
 
-/** `start` and `timeoutMs` are for the tests. Never throws: a timeout, too much memory or a crash gives no links. */
+/**
+ * `start` and `timeoutMs` are for the tests. Never throws: null when the file could not be read, on a timeout, too much
+ * memory or a crash, which is not a file with no links.
+ */
 export async function readDocumentLinks(
   bytes: Uint8Array,
   start: (bytes: Uint8Array) => Worker = (data) =>
@@ -138,10 +140,10 @@ export async function readDocumentLinks(
       resourceLimits: { maxOldGenerationSizeMb: THREAD_MAX_HEAP_MB },
     }),
   timeoutMs = THREAD_TIMEOUT_MS,
-): Promise<DocumentLink[]> {
+): Promise<DocumentLink[] | null> {
   try {
     return await inThread<DocumentLink[]>(start(bytes), timeoutMs);
   } catch {
-    return [];
+    return null;
   }
 }

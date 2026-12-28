@@ -3,11 +3,11 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
 import Link from 'next/link';
-import { PersonLine, PersonState, TeamPerson } from '@/features/members/components/TeamPerson.tsx';
+import { PauseAccess, PersonLine, PersonState, TeamPerson } from '@/features/members/components/TeamPerson.tsx';
 import type { PersonFacts } from '@/features/members/domain/person.ts';
 import { usePersonController } from '@/features/members/hooks/usePersonController.ts';
 
-/** A person's page: its header and, under it, their role, jobs, sessions, last entries and removal (AIV-P2-212). */
+/** A person's page: its header with the pause and, under it, role, jobs, sessions, last entries and removal (AIV-P2-212). */
 export function TeamPersonClient({ person }: { person: PersonFacts }) {
   const t = useTranslations('members');
   const tn = useTranslations('shell.nav');
@@ -30,7 +30,12 @@ export function TeamPersonClient({ person }: { person: PersonFacts }) {
         }
         title={person.self ? t('team.you', { name }) : name}
         description={<PersonLine person={person} />}
-        actions={<PersonState status={person.status} />}
+        actions={
+          <>
+            <PersonState status={person.status} />
+            <PauseAccess view={view} />
+          </>
+        }
       />
       <TeamPerson view={view} />
     </>

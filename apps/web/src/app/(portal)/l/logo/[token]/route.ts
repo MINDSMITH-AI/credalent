@@ -5,6 +5,7 @@ import { logoResponse } from '@/server/logoResponse';
 import { getLogoLinks } from '@/server/notifications';
 import { publicEntry } from '@/server/publicEntry';
 import { windowLimiter } from '@/server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // A mail client's image proxy shares its address across readers: 60 a minute, as a shared link's logo (AIV-P2-013).
 const allow = windowLimiter(60, 60_000);
@@ -19,9 +20,7 @@ export const GET = publicEntry(
   'the signed token is the only credential: it serves only the clean workspace logo it was signed for, in its workspace',
   async (request: Request, { params }: { params: Promise<{ token: string }> }): Promise<Response> => {
     const notFound = new Response(null, { status: 404 });
-    const forwarded = request.headers.get('x-forwarded-for');
-    if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now()))
-      return new Response(null, { status: 429 });
+    if (!allow(addressOf(request.headers), Date.now())) return new Response(null, { status: 429 });
     const read = getCleanFileReader();
     const ids = read && getLogoLinks()?.verify((await params).token);
     if (!ids) return notFound;

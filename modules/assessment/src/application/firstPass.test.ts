@@ -1,4 +1,4 @@
-import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
+import { createAiClient, fakeProvider, memoryTokenBudget, AiUnavailable } from '@credalent/ai';
 import type { EvidenceItemView, Provenance, SourceKind, Strength } from '@credalent/evidence';
 import type { Tx } from '@credalent/db';
 import { describe, expect, it, vi } from 'vitest';
@@ -132,6 +132,7 @@ function harness(ai?: FirstPassPorts['ai'], submitted = false) {
     firstPassFor: () => ({
       has: async (_w, resultId) => rows.has(resultId),
       put: async ({ workspaceId: _w, createdAt: _c, ...row }) => void rows.set(row.resultId, row),
+      remove: async (_w, resultId) => void rows.delete(resultId),
       latest: async () => null,
       latestOnVersions: async () => [],
     }),
@@ -146,7 +147,7 @@ function harness(ai?: FirstPassPorts['ai'], submitted = false) {
     await runFirstPass(ports, tx, 'w1', { result, rubric: r, evidence });
     return rows.get(result.id);
   };
-  return { run, rows };
+  return { run, rows, ports };
 }
 
 const aiWith = (completion: string, failures?: number[]) => {
@@ -246,4 +247,32 @@ describe('What it rests on', () => {
 
 it('Scenario: The first pass never rejects: no next step rejects, closes or advances anyone', () => {
   expect(NEXT_STEPS.filter((s) => /reject|close|advance|hire/.test(s))).toEqual([]);
+});
+
+describe('Scenario: A model outage keeps the score and asks for the line again (AIV-P1-424)', () => {
+  it('stores the pass with no line, says so, and a later try replaces it', async () => {
+    const down = {
+      generateStructured: async () => Promise.reject(new AiUnavailable('evidence.firstPass', 'timeout', true)),
+    };
+    const { rows, ports } = harness(down);
+    const onOutage = vi.fn(async () => {});
+    const { rubric: r, evidence } = APPLICANTS['Fatima Al Hammadi'] ?? { rubric: AI, evidence: [] };
+    const result = resultOf(r);
+    await runFirstPass({ ...ports, onOutage }, tx, 'w1', { result, rubric: r, evidence });
+    expect(rows.get(result.id)).toMatchObject({ backed: 3, restsOn: null });
+    expect(onOutage).toHaveBeenCalledWith(expect.any(AiUnavailable), {
+      workspaceId: 'w1',
+      candidateId: 'person',
+      jobId: 'job',
+    });
+
+    const line = "148 of 171 test cases in checkout-e2e are the candidate's.";
+    const { ai } = aiWith(
+      JSON.stringify({
+        restsOn: { text: line, citations: [{ sourceId: 'S1', quote: '148 of 171 test cases in checkout-e2e' }] },
+      }),
+    );
+    await runFirstPass({ ...ports, ai }, tx, 'w1', { result, rubric: r, evidence, replace: true });
+    expect(rows.get(result.id)?.restsOn).toMatchObject({ source: 'ai', text: line });
+  });
 });

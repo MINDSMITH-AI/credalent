@@ -6,6 +6,7 @@
  * these may appear in a reported route; any other segment is a value (an id, token or slug) and is never reported.
  */
 export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
+  'people',
   'business',
   'customers',
   'how-people-come',
@@ -91,6 +92,8 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'invited',
   'message',
   'moderation',
+  'privacy',
+  'events',
   'new',
   'no-access',
   'oauth',

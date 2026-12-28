@@ -3,6 +3,7 @@ import type { RequestState } from '@credalent/evidence';
 import type { Interview, InterviewStatus } from '@credalent/interviews';
 import type { ApplicationListItem, RemovalReason, Stage } from '@credalent/intake';
 import { inProgressCv, type CvView, type RetryTarget } from '@/features/evidence-profile/domain/cvStatus.ts';
+import type { RereadState } from '@/features/evidence-profile/domain/reread.ts';
 import type { RowDuplicates } from './duplicates.ts';
 import { glanceStatus, type Glance } from './glance.ts';
 import { suggestion, type Suggestion } from './simple.ts';
@@ -108,8 +109,8 @@ export type CandidateRow = {
   mentions?: { name: string; mention: 'mentioned' | 'not_mentioned' | 'cannot_tell' }[];
   /** Scored, for an admin or recruiter: what "Re-assess" re-runs (the server decides who gets it, AGENTS.md 1.3). */
   reassess?: RetryTarget;
-  /** The same people, for "Re-read CV and links" (AIV-P1-703): a scored row whose CV was parsed. */
-  reread?: RetryTarget;
+  /** The same people and those held, for "Re-read CV and links" (AIV-P1-703), when they have a CV. */
+  reread?: RereadState;
   /**
    * The uploaded CV's file name, while no name is read from it (admins and recruiters): shown on screen in place of
    * "Unnamed applicant" and nowhere else, never in a log, URL or browser storage (AGENTS.md 1.2).

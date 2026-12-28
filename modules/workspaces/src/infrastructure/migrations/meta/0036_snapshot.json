@@ -1,5 +1,5 @@
 {
-  "id": "6a608b1d-c1c3-442d-99fc-517c739aee72",
+  "id": "6002a2ce-c048-4422-a59b-18cee6353e27",
   "prevId": "e75b7861-775b-4291-bf93-d9cdddb3926c",
   "version": "7",
   "dialect": "postgresql",
@@ -33,16 +33,16 @@
         "active_workspace_workspace_id_workspace_id_fk": {
           "name": "active_workspace_workspace_id_workspace_id_fk",
           "tableFrom": "active_workspace",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -79,16 +79,16 @@
         "ai_token_usage_workspace_id_workspace_id_fk": {
           "name": "ai_token_usage_workspace_id_workspace_id_fk",
           "tableFrom": "ai_token_usage",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -168,16 +168,16 @@
         "branding_workspace_id_workspace_id_fk": {
           "name": "branding_workspace_id_workspace_id_fk",
           "tableFrom": "branding",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -254,42 +254,42 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "client_workspace_id_workspace_id_fk": {
           "name": "client_workspace_id_workspace_id_fk",
           "tableFrom": "client",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "client_workspace_id_key": {
           "name": "client_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -370,16 +370,16 @@
         "connector_confirmations_workspace_id_workspace_id_fk": {
           "name": "connector_confirmations_workspace_id_workspace_id_fk",
           "tableFrom": "connector_confirmations",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -421,16 +421,16 @@
         "directory_workspace_id_workspace_id_fk": {
           "name": "directory_workspace_id_workspace_id_fk",
           "tableFrom": "directory",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -479,16 +479,16 @@
         "hand_over_workspace_id_workspace_id_fk": {
           "name": "hand_over_workspace_id_workspace_id_fk",
           "tableFrom": "hand_over",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -708,9 +708,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "invitation_request_key": {
           "name": "invitation_request_key",
@@ -735,52 +735,52 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"invitation\".\"request_key\" is not null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "invitation_workspace_id_workspace_id_fk": {
           "name": "invitation_workspace_id_workspace_id_fk",
           "tableFrom": "invitation",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "invitation_group_fk": {
           "name": "invitation_group_fk",
           "tableFrom": "invitation",
+          "tableTo": "work_group",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "group_id"
           ],
-          "tableTo": "work_group",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "invitation_token_hash_unique": {
           "name": "invitation_token_hash_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token_hash"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -868,61 +868,61 @@
         "job_grant_workspace_id_workspace_id_fk": {
           "name": "job_grant_workspace_id_workspace_id_fk",
           "tableFrom": "job_grant",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "job_grant_workspace_id_user_id_member_workspace_id_user_id_fk": {
           "name": "job_grant_workspace_id_user_id_member_workspace_id_user_id_fk",
           "tableFrom": "job_grant",
+          "tableTo": "member",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "user_id"
           ],
-          "tableTo": "member",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "job_grant_workspace_id_client_id_client_workspace_id_id_fk": {
           "name": "job_grant_workspace_id_client_id_client_workspace_id_id_fk",
           "tableFrom": "job_grant",
+          "tableTo": "client",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "client_id"
           ],
-          "tableTo": "client",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "job_grant_member_target_key": {
           "name": "job_grant_member_target_key",
+          "nullsNotDistinct": true,
           "columns": [
             "workspace_id",
             "user_id",
             "job_id",
             "client_id"
-          ],
-          "nullsNotDistinct": true
+          ]
         }
       },
       "policies": {
@@ -987,25 +987,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "join_domain_workspace_id_workspace_id_fk": {
           "name": "join_domain_workspace_id_workspace_id_fk",
           "tableFrom": "join_domain",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1111,26 +1111,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"join_request\".\"status\" = 'open'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "join_request_workspace_id_workspace_id_fk": {
           "name": "join_request_workspace_id_workspace_id_fk",
           "tableFrom": "join_request",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1213,26 +1213,26 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"member\".\"role\" = 'owner' and \"workspaces\".\"member\".\"status\" = 'active'",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
         "member_workspace_id_workspace_id_fk": {
           "name": "member_workspace_id_workspace_id_fk",
           "tableFrom": "member",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1342,6 +1342,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "parked_reason": {
+          "name": "parked_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1356,10 +1362,10 @@
             }
           ],
           "isUnique": false,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"outbox\".\"sent_at\" is null",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
@@ -1367,11 +1373,11 @@
       "uniqueConstraints": {
         "outbox_workspace_dedupe_key": {
           "name": "outbox_workspace_dedupe_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "dedupe_key"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -1393,6 +1399,25 @@
           ],
           "using": "true",
           "withCheck": "true"
+        },
+        "outbox_app_requeue": {
+          "name": "outbox_app_requeue",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"workspaces\".\"outbox\".\"parked_reason\" is not null",
+          "withCheck": "true"
+        },
+        "outbox_app_retention": {
+          "name": "outbox_app_retention",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"workspaces\".\"outbox\".\"sent_at\" < now() - interval '14 days' and \"workspaces\".\"outbox\".\"dedupe_key\" not like 'mapping:method:%' and \"workspaces\".\"outbox\".\"dedupe_key\" not like 'repository-reread:%'"
         },
         "outbox_tenant_isolation": {
           "name": "outbox_tenant_isolation",
@@ -1455,32 +1480,32 @@
         "recruiter_job_workspace_id_workspace_id_fk": {
           "name": "recruiter_job_workspace_id_workspace_id_fk",
           "tableFrom": "recruiter_job",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "recruiter_job_workspace_id_user_id_member_workspace_id_user_id_fk": {
           "name": "recruiter_job_workspace_id_user_id_member_workspace_id_user_id_fk",
           "tableFrom": "recruiter_job",
+          "tableTo": "member",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "user_id"
           ],
-          "tableTo": "member",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1549,16 +1574,16 @@
         "settings_workspace_id_workspace_id_fk": {
           "name": "settings_workspace_id_workspace_id_fk",
           "tableFrom": "settings",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1672,10 +1697,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"support_access\".\"status\" in ('requested', 'approved')",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "support_access_workspace_idx": {
           "name": "support_access_workspace_idx",
@@ -1694,25 +1719,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "support_access_workspace_id_workspace_id_fk": {
           "name": "support_access_workspace_id_workspace_id_fk",
           "tableFrom": "support_access",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1817,16 +1842,16 @@
         "team_import_workspace_id_workspace_id_fk": {
           "name": "team_import_workspace_id_workspace_id_fk",
           "tableFrom": "team_import",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1929,25 +1954,25 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "team_import_row_workspace_id_team_import_workspace_id_fk": {
           "name": "team_import_row_workspace_id_team_import_workspace_id_fk",
           "tableFrom": "team_import_row",
+          "tableTo": "team_import",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "team_import",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2018,42 +2043,42 @@
             },
             {
               "expression": "lower(\"name\")",
-              "isExpression": true,
               "asc": true,
+              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": true,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "work_group_workspace_id_workspace_id_fk": {
           "name": "work_group_workspace_id_workspace_id_fk",
           "tableFrom": "work_group",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "work_group_workspace_id_key": {
           "name": "work_group_workspace_id_key",
+          "nullsNotDistinct": false,
           "columns": [
             "workspace_id",
             "id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
@@ -2117,57 +2142,57 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "work_group_client_workspace_id_workspace_id_fk": {
           "name": "work_group_client_workspace_id_workspace_id_fk",
           "tableFrom": "work_group_client",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "work_group_client_workspace_id_group_id_work_group_workspace_id_id_fk": {
           "name": "work_group_client_workspace_id_group_id_work_group_workspace_id_id_fk",
           "tableFrom": "work_group_client",
+          "tableTo": "work_group",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "group_id"
           ],
-          "tableTo": "work_group",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "work_group_client_workspace_id_client_id_client_workspace_id_id_fk": {
           "name": "work_group_client_workspace_id_client_id_client_workspace_id_id_fk",
           "tableFrom": "work_group_client",
+          "tableTo": "client",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "client_id"
           ],
-          "tableTo": "client",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2236,41 +2261,41 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "work_group_job_workspace_id_workspace_id_fk": {
           "name": "work_group_job_workspace_id_workspace_id_fk",
           "tableFrom": "work_group_job",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "work_group_job_workspace_id_group_id_work_group_workspace_id_id_fk": {
           "name": "work_group_job_workspace_id_group_id_work_group_workspace_id_id_fk",
           "tableFrom": "work_group_job",
+          "tableTo": "work_group",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "group_id"
           ],
-          "tableTo": "work_group",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2346,10 +2371,10 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
           "where": "\"workspaces\".\"work_group_member\".\"leader\"",
-          "concurrently": false
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         },
         "work_group_member_user_idx": {
           "name": "work_group_member_user_idx",
@@ -2368,57 +2393,57 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "work_group_member_workspace_id_workspace_id_fk": {
           "name": "work_group_member_workspace_id_workspace_id_fk",
           "tableFrom": "work_group_member",
+          "tableTo": "workspace",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id"
           ],
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "work_group_member_workspace_id_group_id_work_group_workspace_id_id_fk": {
           "name": "work_group_member_workspace_id_group_id_work_group_workspace_id_id_fk",
           "tableFrom": "work_group_member",
+          "tableTo": "work_group",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "group_id"
           ],
-          "tableTo": "work_group",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "work_group_member_workspace_id_user_id_member_workspace_id_user_id_fk": {
           "name": "work_group_member_workspace_id_user_id_member_workspace_id_user_id_fk",
           "tableFrom": "work_group_member",
+          "tableTo": "member",
+          "schemaTo": "workspaces",
           "columnsFrom": [
             "workspace_id",
             "user_id"
           ],
-          "tableTo": "member",
-          "schemaTo": "workspaces",
           "columnsTo": [
             "workspace_id",
             "user_id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2574,10 +2599,10 @@
   "schemas": {
     "workspaces": "workspaces"
   },
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},

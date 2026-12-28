@@ -5,6 +5,7 @@ import { approvalUseCases } from './application/approvals.ts';
 import { bellUseCases } from './application/bell.ts';
 import { businessUseCases } from './application/business.ts';
 import { operatorUseCases, type OperatorPorts } from './application/operators.ts';
+import { roleRequestUseCases } from './application/roleRequests.ts';
 import { settingsUseCases } from './application/settings.ts';
 import { teamUseCases } from './application/team.ts';
 import type {
@@ -13,6 +14,7 @@ import type {
   BusinessRecordsContract,
   OperatorTeamContract,
   OpsSettingsContract,
+  RoleRequestsContract,
   TeamConsoleContract,
 } from './contracts/index.ts';
 import {
@@ -21,7 +23,14 @@ import {
   type ExampleOperator,
   type ExampleVisitDay,
 } from './infrastructure/exampleSeed.ts';
-import { approvalStore, bellStore, businessStore, operatorStore, settingsStore } from './infrastructure/repository.ts';
+import {
+  approvalStore,
+  bellStore,
+  businessStore,
+  operatorStore,
+  roleRequestStore,
+  settingsStore,
+} from './infrastructure/repository.ts';
 
 /** The business seed's example rows (AIV-P2-225): each call is one transaction. Used by `tools/seed` only. */
 export function exampleOpsRecords(db: Pick<Db, 'transaction'>, audit: Pick<AuditContract, 'recordPlatform'>) {
@@ -40,6 +49,14 @@ export function exampleOpsRecords(db: Pick<Db, 'transaction'>, audit: Pick<Audit
 export function createOpsSettings(db: Db, audit: Pick<AuditContract, 'recordPlatform'>): OpsSettingsContract {
   return settingsUseCases({ inTransaction: (work) => db.transaction((tx) => work(settingsStore(tx, audit))) });
 }
+
+/** The website's role requests on the app's pool (AIV-P5-016): a platform table, so no workspace scope. */
+export const createRoleRequests = (
+  db: Pick<Db, 'transaction'>,
+  audit: Pick<AuditContract, 'recordPlatform'>,
+  now: () => Date,
+): RoleRequestsContract =>
+  roleRequestUseCases({ now, inTransaction: (work) => db.transaction((tx) => work(roleRequestStore(tx, audit))) });
 
 /** The operator team on the app's pool (AIV-P2-198): a platform table, so no workspace scope. */
 export function createOperatorTeam(

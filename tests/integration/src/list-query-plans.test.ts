@@ -809,6 +809,31 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(await triage()).toBe(before + 1);
     }, 120_000);
 
+    // AIV-P1-711: the cards and the sidebar count every due scorecard the viewer may see; My desk lists the
+    // viewer's own, which for anyone but an admin is the cards' `scorecardsToFill` (#1810).
+    // SAFETY: mutation check: counted only the viewer's own in interviewCounts' scorecardsDue -> this test failed (the
+    // sidebar read 98, the cards 13)
+    it("Scenario: the Jobs cards' scorecards due are the sidebar's and My desk's, and a hiring owner with no job granted has no card", async () => {
+      await half.admin.execute(sql`
+        update interviews.interview set status = 'scheduled', scheduled_at = '2026-12-15T08:00:00Z', interviewer_user_id = ${web.userId}
+        where id in (select distinct on (v.job_id) v.id from interviews.interview v join jobs.job j on j.id = v.job_id
+          where j.stage = 'collecting_evidence' and v.status = 'to_schedule'
+            and j.workspace_id = (select id from workspaces.workspace where name = 'Agency 0') order by v.job_id, v.id limit 3)`);
+      type Row = { interviews: { scorecardsDue: number; scorecardsToFill: number } | null };
+      const cards = (await load(jobsPage))['rows'] as Row[];
+      const total = (key: 'scorecardsDue' | 'scorecardsToFill') =>
+        cards.reduce((sum, row) => sum + (row.interviews?.[key] ?? 0), 0);
+      expect(total('scorecardsToFill')).toBeGreaterThanOrEqual(3);
+      expect((await load(layout)).interviewsDue).toBe(total('scorecardsDue'));
+      expect(kinds((await load(desk))['you'])['scorecard']).toBe(total('scorecardsToFill'));
+
+      // This seed grants the hiring owner nothing.
+      await signInAs(MEMBERS.hiring_owner);
+      const theirs = (await load(jobsPage))['rows'];
+      await signInAs(MEMBERS.recruiter);
+      expect(theirs).toEqual([]);
+    }, 120_000);
+
     // SAFETY: mutation check: listOpenRequests looked its one job up by the id as asked -> this test failed (4 still open)
     it('closing a job named by an upper-case id still closes its open evidence requests', async () => {
       const [job] = await half.admin.execute<{ id: string }>(

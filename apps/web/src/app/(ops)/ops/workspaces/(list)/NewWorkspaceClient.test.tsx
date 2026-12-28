@@ -1,0 +1,118 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NewWorkspaceClient } from './NewWorkspaceClient.tsx';
+
+// AIV-P5-056: the "Create workspace" dialog with its controller. Synthetic cast only.
+const actions = vi.hoisted(() => ({ preview: vi.fn(), create: vi.fn() }));
+vi.mock('@/features/ops/services/createWorkspace.ts', () => ({
+  previewNewWorkspace: actions.preview,
+  createNewWorkspace: actions.create,
+}));
+
+const open = async () => {
+  const user = userEvent.setup();
+  render(
+    <IntlProvider {...intl}>
+      <NewWorkspaceClient />
+    </IntlProvider>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Create workspace' }));
+  return user;
+};
+const fill = async (user: ReturnType<typeof userEvent.setup>, name: string, email: string) => {
+  if (name) await user.type(screen.getByLabelText('Workspace name'), name);
+  await user.type(screen.getByLabelText('Workspace admin’s email'), email);
+};
+const SUMMARY =
+  'Create Trial Agency (example), a 14-day trial with 3 seats, data stored in the United Arab Emirates. An invitation goes to the admin’s email.';
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+afterEach(cleanup);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  actions.preview.mockResolvedValue({ taken: false });
+  actions.create.mockResolvedValue({ ok: true, link: null, emailed: true });
+});
+
+describe('Feature: Create a workspace from the console', () => {
+  it('states the plan and region, shows no price, previews, and creates once', async () => {
+    const user = await open();
+    expect(screen.getByText('United Arab Emirates')).toBeTruthy();
+    expect(screen.getByText('Trial')).toBeTruthy();
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/AED|price/i);
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.click(screen.getByRole('radio', { name: 'Agency' }));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(SUMMARY)).toBeTruthy();
+    expect(actions.create).not.toHaveBeenCalled();
+
+    await user.dblClick(screen.getByRole('button', { name: 'Create workspace' }));
+    expect(actions.create).toHaveBeenCalledTimes(1);
+    expect(actions.create.mock.calls[0]?.[0]).toMatchObject({ type: 'agency', name: 'Trial Agency (example)' });
+    expect((await screen.findByRole('status')).textContent).toContain('Trial Agency (example) is created.');
+  });
+
+  it('"Back to edit" keeps what was typed and creates nothing', async () => {
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Back to edit' }));
+    expect(screen.getByLabelText('Workspace name')).toHaveProperty('value', 'Trial Agency (example)');
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+
+  it('shows the invitation link once where email is off', async () => {
+    actions.create.mockResolvedValue({
+      ok: true,
+      link: 'https://app.credalent.example/invite?token=synthetic',
+      emailed: false,
+    });
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Create workspace' }));
+    expect(await screen.findByText('https://app.credalent.example/invite?token=synthetic')).toBeTruthy();
+  });
+
+  it('a preview or a create that fails says so, and can be tried again', async () => {
+    actions.preview.mockRejectedValueOnce(new Error('network'));
+    actions.create.mockRejectedValueOnce(new Error('network'));
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('the workspace is created once');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Create workspace' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('the workspace is created once');
+    expect(screen.getByRole('button', { name: 'Create workspace' })).toBeTruthy();
+  });
+
+  it.each([
+    ['', 'omar.agency@example.com', 'Enter the workspace name.'],
+    ['Trial Agency (example)', 'not-an-email', 'Enter the admin’s email address.'],
+  ])('Scenario Outline: "%s" and "%s" show "%s" and preview nothing', async (name, email, message) => {
+    const user = await open();
+    await fill(user, name, email);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('alert').textContent).toContain(message);
+    expect(actions.preview).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Back to edit' })).toBeNull();
+  });
+
+  it('says a taken name is taken', async () => {
+    actions.preview.mockResolvedValue({ taken: true });
+    const user = await open();
+    await fill(user, 'Gulf Talent Partners', 'omar.agency@example.com');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('A workspace with this name already exists.');
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+});

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { whoami } from './whoami.ts';
 import { listWorkspaces, switchWorkspace } from './workspaces.ts';
 
 // AIV-P1-229: list_workspaces and switch_workspace through the real `mcpSessionTool` guard. The workspaces module is a
@@ -21,6 +22,7 @@ const caller = {
 const workspaces = vi.hoisted(() => ({
   activeWorkspace: vi.fn(),
   listMyWorkspaces: vi.fn(),
+  listMyPausedWorkspaces: vi.fn(),
   switchWorkspace: vi.fn(),
 }));
 vi.mock('@/server/workspace', () => ({ getWorkspaces: () => workspaces }));
@@ -30,10 +32,12 @@ vi.mock('@/server/oauth', () => ({
   getOAuth: () => oauth,
 }));
 vi.mock('@/server/env', () => ({ env: () => ({}) }));
+vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUser: async () => null }) }));
 
 beforeEach(() => {
   vi.clearAllMocks();
   workspaces.activeWorkspace.mockResolvedValue(MERIDIAN);
+  workspaces.listMyPausedWorkspaces.mockResolvedValue([]);
   workspaces.listMyWorkspaces.mockResolvedValue([
     {
       id: MERIDIAN,
@@ -118,6 +122,35 @@ describe('Scenario: A user with no workspace is sent to create one', () => {
     expect((result.content[0] as { text: string }).text).toContain('You are signed in and not in a workspace yet.');
     expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
     expect(oauth.bindWorkspace).not.toHaveBeenCalled();
+  });
+});
+
+// AIV-P2-212: a pause is told as a pause, never as "no workspace".
+describe('Scenario: Pause and resume: the connected assistant', () => {
+  const PAUSED = {
+    content: [{ type: 'text', text: 'Your access to Demo is paused. Ask your workspace admin.' }],
+    isError: true,
+  };
+  beforeEach(() => workspaces.listMyPausedWorkspaces.mockResolvedValue([{ id: DEMO, name: 'Demo' }]));
+
+  // SAFETY: mutation check: removed stopIfPaused from switch_workspace, then list_workspaces, then whoami -> both rows failed each time
+  it.each([
+    ['this connection is for the paused workspace, and she works in others', DEMO, true],
+    ['she has no other workspace', null, false],
+  ])('each session tool says so when %s; nothing switches', async (_when, bound, others) => {
+    if (!others) workspaces.listMyWorkspaces.mockResolvedValue([]);
+    const on = { ...caller, workspaceId: bound };
+    expect(await listWorkspaces.call(on, {})).toEqual(PAUSED);
+    expect(await switchWorkspace.call(on, { workspaceId: GULF })).toEqual(PAUSED);
+    expect(await whoami.call(on, {})).toEqual(PAUSED);
+    expect(workspaces.switchWorkspace).not.toHaveBeenCalled();
+    expect(oauth.bindWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('a connection for a workspace where she is active is not stopped by a pause elsewhere', async () => {
+    const result = await listWorkspaces.call({ ...caller, workspaceId: MERIDIAN }, {});
+    expect(result.isError).toBeUndefined();
+    expect(workspaces.listMyPausedWorkspaces).not.toHaveBeenCalled();
   });
 });
 

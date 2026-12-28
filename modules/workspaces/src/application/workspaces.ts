@@ -24,7 +24,9 @@ import { assertUndoKept, endRequestTo } from './handOver.ts';
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
   /** Also adds it to the platform directory (ADR-012 point 6). */
-  insertWorkspace(workspace: Omit<Workspace, 'createdAt' | 'trialEndsOn'>): Promise<Workspace>;
+  insertWorkspace(
+    workspace: Omit<Workspace, 'createdAt' | 'trialEndsOn'> & { trialEndsOn?: string },
+  ): Promise<Workspace>;
   /** False, with nothing written, when the user is already a member. */
   insertMember(member: Omit<Member, 'title'> & { title?: string | null }): Promise<boolean>;
   findWorkspace(workspaceId: string): Promise<Workspace | null>;

@@ -1,0 +1,3 @@
+ALTER TABLE "decisions"."outbox" ADD COLUMN "parked_reason" text;--> statement-breakpoint
+CREATE POLICY "outbox_app_requeue" ON "decisions"."outbox" AS RESTRICTIVE FOR UPDATE TO "aivera_app" USING ("decisions"."outbox"."parked_reason" is not null) WITH CHECK (true);--> statement-breakpoint
+CREATE POLICY "outbox_app_retention" ON "decisions"."outbox" AS RESTRICTIVE FOR DELETE TO "aivera_app" USING ("decisions"."outbox"."sent_at" < now() - interval '14 days' and "decisions"."outbox"."dedupe_key" not like 'mapping:method:%' and "decisions"."outbox"."dedupe_key" not like 'repository-reread:%');

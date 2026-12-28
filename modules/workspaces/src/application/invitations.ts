@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { trialEnded } from '../domain/trial.ts';
 import {
   assertAccessFitsRole,
   INVITATION_WORDS_MAX,
@@ -511,6 +512,13 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
       return { invitation, token };
     },
 
+    /** The places of the running trial an operator started (AIV-P5-056); null otherwise. Authorises nothing. */
+    async trialSeatLimit(ctx: Pick<WorkspaceContext<Tx>, 'tx' | 'workspaceId'>): Promise<number | null> {
+      const found = await storeFor(ctx.tx).findWorkspace(ctx.workspaceId);
+      if (!found?.trialSeats || !found.trialEndsOn || trialEnded(found.trialEndsOn, now())) return null;
+      return found.trialSeats;
+    },
+
     /**
      * Places taken, for the members limit (AIV-P5-070, ADR-029 point 12): the owner, admins and recruiters on the team,
      * paused ones included (AIV-P2-212), and the open invitations to those roles. Hiring owners and interviewers are free. A count only, so it authorises
@@ -559,7 +567,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     },
 
     /**
-     * The signed-in user accepts: in one transaction they become an active member with the invited role, get the
+     * The signed-in user accepts: in one transaction they become an active member with the invited role (an admin who
+     * is the first in a workspace with no owner and no active admin becomes its owner), get the
      * invitation's job grants, land in the workspace, and the acceptance is audited. `email` is the signed-in user's
      * verified email, from the identity module; it must be the invited one. Throws `invitation_invalid` (no such link,
      * expired, revoked or used), `invitation_email`, `already_member`, or `WorkspacePausedError` while the workspace
@@ -592,14 +601,15 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const already = await store.findMember(workspaceId, user.userId);
         // SAFETY: a paused person is a member already: an invitation never brings them back (AIV-P2-212).
         if (already && onTeam(already)) throw new WorkspaceError('already_member');
-        // A workspace with no owner and no admin (one the owner data step found without an admin) gives the owner role
-        // to the first admin who joins (ADR-029 point 10). One that has an admin keeps them: a joiner never passes the
-        // people already there. The workspace row is locked first, so two admins joining at once cannot both be first.
+        // A workspace with no owner and no active admin (one the owner data step found without one) gives the owner role
+        // to the first admin who joins (ADR-029 point 10), as the data step would: a paused admin is not counted by
+        // either, and comes back as an admin. One that has an active admin keeps them: a joiner never passes them. The
+        // workspace row is locked first, so two admins joining at once cannot both be first.
         let role: Role = invitation.role;
         if (role === 'admin') {
           await store.lockWorkspace(workspaceId);
           const members = await store.listMembers(workspaceId);
-          if (!members.some((m) => onTeam(m) && isAdmin(m.role))) role = 'owner';
+          if (!members.some((m) => m.status === 'active' && isAdmin(m.role))) role = 'owner';
         }
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
@@ -687,6 +697,42 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         action: 'member.removed',
         subject: { type: 'member', id: userId },
         before: { role: members.find((m) => m.userId === userId)?.role ?? null },
+      });
+    },
+
+    /**
+     * Admins (AIV-P2-212). The person is refused here from their next request and keeps their role, grants, groups,
+     * place and connections for `resumeMember`. Whoever pauses is another active admin or the owner, asked under the
+     * members lock, so a workspace without an owner always keeps an active admin.
+     */
+    async pauseMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'active'))
+        throw new WorkspaceError('access_changed');
+      await assertUndoKept(store, ctx.workspaceId, members, userId, now());
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'paused');
+      await endRequestTo(store, ctx.workspaceId, ctx.userId, userId);
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.paused',
+        subject: { type: 'member', id: userId },
+      });
+    },
+
+    /** Admins (AIV-P2-212). A paused person works here again, as their stored role, grants and groups say. */
+    async resumeMember(ctx: WorkspaceContext<Tx>, userId: string): Promise<void> {
+      await authorize(ctx, 'member.invite');
+      const store = storeFor(ctx.tx);
+      const members = await store.lockMembers(ctx.workspaceId);
+      assertMayManage(members, ctx.userId, userId);
+      if (!members.some((m) => m.userId === userId && m.status === 'paused'))
+        throw new WorkspaceError('access_changed');
+      await store.updateMemberStatus(ctx.workspaceId, userId, 'active');
+      await store.audit(ctx.workspaceId, ctx.userId, {
+        action: 'member.resumed',
+        subject: { type: 'member', id: userId },
       });
     },
   };
