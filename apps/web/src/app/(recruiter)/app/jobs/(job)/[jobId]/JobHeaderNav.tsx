@@ -12,6 +12,7 @@ import { AddCvsButton, JobHeader } from '@/features/job-header/components/JobHea
 import { JobSwitcher } from '@/features/job-header/components/JobSwitcher.tsx';
 import { listingOf } from '@/features/job-header/domain/applyLink.ts';
 import { type InvitedOwner, type JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
+import { scorecardLost } from '@/features/job-header/domain/scorecardLost.ts';
 import { lockedStep, type SwitchJob } from '@/features/job-header/domain/switcher.ts';
 import { useApplyLinkController } from '@/features/job-header/hooks/useApplyLinkController.ts';
 import { useChangeOwnerController } from '@/features/job-header/hooks/useChangeOwnerController.ts';
@@ -78,7 +79,8 @@ export function JobHeaderNav({
   const onDescription = useOnDescriptionPage();
   const switcher = useJobSwitcherController(view.jobId, switcherJobs);
   // A switch that fell back says why once; only for a job whose guide is really not approved, whatever the address says.
-  const locked = lockedStep(useSearchParams().get('locked'));
+  const params = useSearchParams();
+  const locked = lockedStep(params.get('locked'));
   const changeOwner = open && view.ownerChange && (
     <ChangeHiringOwner
       view={owner}
@@ -91,6 +93,7 @@ export function JobHeaderNav({
     <JobHeader
       view={view}
       current={current}
+      changesLost={scorecardLost(params)}
       onDescription={onDescription}
       {...(open && { onEditDescription: () => details.onOpenChange(true) })}
       invitedOwner={invitedOwner?.name ?? null}

@@ -758,6 +758,9 @@ describe('Feature: Nothing changes a closed job’s scorecards until it is reope
     await expect(act(d.interviewId, previewId)).rejects.toThrow(
       expect.objectContaining({ name: 'JobClosedError', message: 'This job is closed. Reopen it to make changes.' }),
     );
+    // Who may not hold the scorecard is told only that, never that the job is closed.
+    // SAFETY: mutation check: held the job before scorecardHolder in submitScorecard -> all three rows failed (JobClosedError)
+    await expect(submit(d.interviewId, previewId, NOOR)).rejects.toMatchObject({ name: 'ForbiddenError' });
     expect(await stored(d.candidateId, d.interviewId)).toEqual(before);
     // The refusal sends her to the job's page: she can open it, and it reads as closed, which is its banner.
     const page = await as(LINA, w1, async (ctx) => ({

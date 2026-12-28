@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { InterviewError, JobOutOfReachError } from '@credalent/interviews';
 import { ForbiddenError } from '@credalent/workspaces';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { loadScorecard, seesInterview } from './loadScorecard.ts';
 import { saveScorecardDraft } from './saveDraft.ts';
 import { submitScorecard } from './submitScorecard.ts';
@@ -41,7 +42,7 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('@credalent/observability', () => ({ log: { warn: vi.fn() } }));
 vi.mock('@/server/workspace', () => ({
-  inActiveWorkspace: (fn: (c: typeof ctx) => Promise<unknown>) => fake.workspace(fn),
+  inActiveWorkspace: (...args: [(c: typeof ctx) => Promise<unknown>, string?]) => fake.workspace(...args),
 }));
 vi.mock('@/server/interviews', () => ({
   getInterviews: () => ({
@@ -392,6 +393,8 @@ describe('saveScorecardDraft', () => {
     await expect(submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).rejects.toThrow(
       'NEXT_REDIRECT',
     );
+    // The page that also says the changes were not saved.
+    expect(fake.workspace.mock.calls.map(([, page]) => page)).toEqual([SCORECARD_LOST, SCORECARD_LOST]);
   });
 
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {
