@@ -817,7 +817,8 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
   });
 
   // AIV-P1-707: the profile's CV card names the job each CV came in on.
-  // SAFETY: mutation check: `reachJobIds` not asked in filesOfPerson -> this test failed (Layla was told of the Dune job)
+  // SAFETY: mutation check: `reachJobIds` not asked in filesOfPerson and the policy application_job_scope set to true ->
+  // this test failed (Layla was told of the Dune job); with either one of the two in place it passes
   it('the files a person on both groups’ jobs applied with are hers only for the job she sees', async () => {
     const [hers, theirs] = [await arrived(tarek, f1), await arrived(tarek, d1)];
     const of = async (userId: string) =>
