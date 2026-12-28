@@ -137,9 +137,41 @@ describe('write a message', () => {
     expect(await violations(container)).toEqual([]);
   });
 
-  it('cannot be sent to more than 500 people', () => {
-    show(<ComposeMessage facts={facts} view={compose({ count: 501 })} />);
-    expect(screen.getByRole('button', { name: 'Send now' })).toHaveProperty('disabled', true);
+  // AIV-P2-226: a button that only asks says so.
+  it('Scenario Outline: 500 people is "Send now"; 501 reads "Ask a second person to send", also for a planned one', async () => {
+    const { rerender } = show(<ComposeMessage facts={facts} view={compose({ count: 500 })} />);
+    expect(screen.getByRole('button', { name: 'Send now' })).toHaveProperty('disabled', false);
+    expect(screen.queryByText(/second person/)).toBeNull();
+    const view = compose({ count: 501 });
+    rerender(
+      <IntlProvider {...intl}>
+        <ComposeMessage facts={facts} view={view} />
+      </IntlProvider>,
+    );
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
+    expect(screen.getByText('More than 500 people. Nothing is sent until a second person agrees.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: 'Ask a second person to send' }));
+    expect(view.onReview).toHaveBeenCalled();
+    const planned = compose({ count: 501, form: { ...view.form, when: 'later', day: '2026-12-28', time: '09:00' } });
+    rerender(
+      <IntlProvider {...intl}>
+        <ComposeMessage facts={facts} view={planned} />
+      </IntlProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Ask a second person to send' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Plan it' })).toBeNull();
+  });
+
+  it('the preview of a message to more than 500 says that it only asks, with no axe violation', async () => {
+    const view = compose({ count: 620, confirming: true });
+    const { baseElement } = show(<ComposeMessage facts={facts} view={view} />);
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain(
+      'Nothing is sent or planned yet. A second person has 24 hours to read it and agree.',
+    );
+    expect(await violations(baseElement)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Ask a second person to send' }));
+    expect(view.onConfirm).toHaveBeenCalled();
   });
 });
 

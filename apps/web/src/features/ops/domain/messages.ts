@@ -171,7 +171,8 @@ export function formFrom(
 export const needsSecondPerson = (count: number) => count > SECOND_PERSON_OVER;
 
 export type MessageError = BroadcastErrorCode | 'invalid' | 'failed';
-export type MessageResult = { error?: MessageError };
+/** `waiting`: nothing was stored or sent; a second person was asked to agree (AIV-P2-226). */
+export type MessageResult = { error?: MessageError; waiting?: true };
 
 export type RuleRowView = { key: RuleKey; enabled: boolean; words: string | null };
 export type RuleResult = { error?: RuleErrorCode | 'failed' };
