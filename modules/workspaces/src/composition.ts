@@ -102,7 +102,7 @@ export function createWorkspaces(
     active: {
       // Its own transaction: the user setting it makes must never reach a workspace-scoped one.
       resolve: (userId) => db.transaction((tx) => resolveActiveWorkspace(tx, userId)),
-      memberships: (userId) => db.transaction((tx) => listOwnMemberships(tx, userId)),
+      memberships: (userId, status) => db.transaction((tx) => listOwnMemberships(tx, userId, status)),
     },
   });
   const clients = clientsUseCases({
