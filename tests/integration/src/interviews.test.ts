@@ -707,7 +707,7 @@ describe('Who interviews and who sees interviews', () => {
     expect(await seen(REVOKED)).toEqual(nothing);
     await expect(
       as(REVOKED, w1, (ctx) =>
-        interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }),
+        interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
       ),
     ).rejects.toThrow('Forbidden');
   });
