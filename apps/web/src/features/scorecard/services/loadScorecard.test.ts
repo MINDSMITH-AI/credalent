@@ -395,6 +395,8 @@ describe('saveScorecardDraft', () => {
     expect(fake.workspace).not.toHaveBeenCalled();
   });
 
+  // SAFETY: mutation check: saveScorecardDraft answered 'gone' for any ForbiddenError -> this test failed (the replaced
+  // interviewer got 'gone', not the 403)
   it("answers 'gone' when the interviewer no longer reaches the job (AIV-P1-710); any other refusal keeps the 403", async () => {
     fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => {
       try {

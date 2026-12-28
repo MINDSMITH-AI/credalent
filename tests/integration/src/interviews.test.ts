@@ -712,11 +712,12 @@ describe('Who interviews and who sees interviews', () => {
       ),
     ).rejects.toThrow(JobOutOfReachError);
     // Whose scorecard it is not learns only that they are refused.
-    await expect(
-      as(UNGRANTED, w1, (ctx) =>
-        interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
-      ),
-    ).rejects.not.toBeInstanceOf(JobOutOfReachError);
+    // SAFETY: mutation check: scorecardHolder threw JobOutOfReachError to who does not hold the scorecard -> this test failed (the hiring owner got it)
+    const refused = await as(UNGRANTED, w1, (ctx) =>
+      interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
+    ).catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(ForbiddenError);
+    expect(refused).not.toBeInstanceOf(JobOutOfReachError);
   });
 });
 
@@ -802,7 +803,7 @@ describe('Scorecard drafts (AIV-P2-004)', () => {
 
   // Huda is an interviewer with no grant on Senior AI Engineer. The contract never makes her an interviewer of it
   // (interviewer_not_on_job), so the row is written past it: the grant is checked again when the draft is saved.
-  // SAFETY: mutation check: removed the job-grant check from scorecardHolder (the jobResource read, `if (!job) throw new ForbiddenError()` and the authorize call) -> this test failed (the promise resolved: Huda's draft was stored)
+  // SAFETY: mutation check: removed the job-grant check from scorecardHolder (the jobResource read, the `if (!job) throw ...` refusal and the authorize call) -> this test failed (the promise resolved: Huda's draft was stored)
   it('Scenario Outline: an interviewer with no grant on Senior AI Engineer is refused, and nothing is stored', async () => {
     const { interviewId } = await as(AYESHA, w1, (ctx) =>
       interviews.createInterview(ctx, {
