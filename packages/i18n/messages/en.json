@@ -2770,6 +2770,74 @@
       },
       "see": "See what is waiting"
     },
+    "companyPeople": {
+      "title": "People in {workspace}",
+      "metaTitle": "People in a company",
+      "breadcrumb": "People",
+      "subtitle": "They add and remove their own people. You step in only when they are stuck.",
+      "seeEveryone": "See everyone",
+      "seeEveryoneIn": "See everyone in {workspace}",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "owner_admins": "Owner and admins",
+        "recruiters": "Recruiters",
+        "hiring_owners": "Hiring owners",
+        "interviewers": "Interviewers",
+        "invited": "Invited"
+      },
+      "caption": "The people in this company",
+      "columns": {
+        "person": "Person",
+        "email": "Email",
+        "role": "Role",
+        "lastActive": "Last active",
+        "place": "Place",
+        "help": "Help"
+      },
+      "place": {
+        "used": "Used",
+        "free": "Free",
+        "not_yet": "Not yet"
+      },
+      "linkEnded": "Link ended",
+      "help": "Help to sign in",
+      "helpFor": "Help to sign in: {name}",
+      "sent": "Email sent",
+      "sentTo": "Email sent: {name}",
+      "sendAgain": "Send again",
+      "sendAgainTo": "Send again: the invitation to {name}",
+      "helpTitle": "Help {name} sign in?",
+      "helpConsequence": "{name} gets one email with the sign-in page and how to set a new password. It holds no password and no link that signs anyone in.",
+      "confirmHelp": "Send the email",
+      "sending": "Sending…",
+      "cancel": "Cancel",
+      "close": "Close",
+      "errors": {
+        "limited": "{name} got this email less than an hour ago. Nothing was sent.",
+        "gone": "{name} is no longer in this company, or the invitation was accepted or taken back. Nothing was sent.",
+        "off": "No email is sent in this environment. Nothing was sent.",
+        "not_active": "This workspace is not active, so nobody can sign in to it or join it. Nothing was sent.",
+        "places_full": "The invitation to {name} had ended and this company has no place free. It must free a place or get more places first. Nothing was sent.",
+        "busy": "Another email was still being sent, so this one was not. Try again.",
+        "failed": "That did not go through. Nothing was sent."
+      },
+      "noEmail": "No email is sent in this environment, so “Help to sign in” and “Send again” are not available here.",
+      "notActive": "This workspace is not active, so “Help to sign in” and “Send again” are not available.",
+      "empty": "Nobody is in this group.",
+      "emptyInvited": "Nobody is waiting to join.",
+      "loading": "Loading the people…",
+      "error": "We could not load the people. Try again.",
+      "retry": "Try again",
+      "limits": {
+        "can": "You can",
+        "see": "See names, roles and last visit",
+        "helpSignIn": "Help someone sign in",
+        "cannot": "You cannot",
+        "candidates": "See their candidates or scores",
+        "access": "Give yourself access"
+      }
+    },
     "team": {
       "title": "Team",
       "tabsLabel": "Team pages",
@@ -2922,7 +2990,8 @@
           "extend": "Extend a trial"
         },
         "company": {
-          "people": "See a company’s people, help them sign in",
+          "people_view": "See a company’s people",
+          "people": "Help a company’s people sign in",
           "owner": "Change a company’s owner"
         },
         "role_requests": {
@@ -4313,7 +4382,14 @@
         "ops": {
           "console_opened": "Console opened",
           "workspace_viewed": "Workspace opened",
+          "workspace_people_viewed": "A company’s people opened",
           "approval_mode_changed": "Approval mode changed"
+        },
+        "member": {
+          "sign_in_help_sent": "Sign-in help emailed to a workspace member"
+        },
+        "invitation": {
+          "link_reissued": "Workspace invitation sent again"
         },
         "ai_budget": {
           "changed": "Daily AI budget changed"
@@ -5348,6 +5424,7 @@
         "needs-you": "Something needs you",
         "support-access-request": "Support access request",
         "invoice": "Invoice from Credalent",
+        "sign-in-help": "Help to sign in, sent by Credalent",
         "candidate-email": "Candidate email",
         "paused": "Paused"
       },
@@ -7571,7 +7648,8 @@
       "reasonTeam": "You are receiving this because a visitor wrote to the Credalent team from the website.",
       "reasonListing": "You are receiving this because you created this job on Credalent.",
       "reasonOperatorInvited": "You are receiving this because someone on the Credalent team invited this email address.",
-      "reasonOperator": "You are receiving this because you are on the Credalent team."
+      "reasonOperator": "You are receiving this because you are on the Credalent team.",
+      "reasonSignInHelp": "You are receiving this because the Credalent team was asked to help you sign in."
     },
     "evidenceRequest": {
       "subject": "A request about your application: {jobTitle}",
@@ -7651,7 +7729,9 @@
       "wordsFrom": "From {inviter}",
       "quoted": "“{words}”",
       "allOfClient": "all of {client} jobs",
-      "ofGroup": "the group {group}"
+      "ofGroup": "the group {group}",
+      "givenJobs": "the jobs you are given",
+      "givenGroup": "the group you are given"
     },
     "rubricApproval": {
       "subject": "Scoring guide waiting for your approval: {jobTitle}",
@@ -8013,6 +8093,16 @@
         "access_refused": "{count, plural, one {# company refused support access} other {# companies refused support access}}",
         "access_ended": "{count, plural, one {# company ended support access} other {# companies ended support access}}"
       }
+    },
+    "signInHelp": {
+      "subject": "How to sign in to Credalent",
+      "preheader": "The sign-in page, and where to set a new password.",
+      "heading": "How to sign in to Credalent",
+      "body": "{operator} on the Credalent team sent you this to help you sign in.",
+      "signIn": "Open the sign-in page and enter this email address.",
+      "password": "Forgot your password? You set a new one on the page where you enter it.",
+      "safe": "This email holds no password and no link that signs you in. Nobody at Credalent will ask for your password.",
+      "button": "Open the sign-in page"
     }
   },
   "members": {
@@ -8482,7 +8572,8 @@
           "display_name_changed": "Changed their own name",
           "signed_out": "Signed a person out everywhere",
           "paused": "Paused a person’s access",
-          "resumed": "Resumed a person’s access"
+          "resumed": "Resumed a person’s access",
+          "sign_in_help_sent": "Sent a person help to sign in"
         },
         "workspace": {
           "created": "Created the workspace",

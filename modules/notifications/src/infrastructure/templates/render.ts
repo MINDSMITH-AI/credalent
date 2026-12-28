@@ -37,6 +37,7 @@ import { renderNeedsYou } from './needsYou.ts';
 import { renderOperatorBell } from './operatorBell.ts';
 import { workspaceApproved, workspaceRejected } from './WorkspaceDecision.tsx';
 import { operatorInvitation, operatorRoleChanged } from './OperatorTeam.tsx';
+import { signInHelp } from './SignInHelp.tsx';
 
 // Renders a template to subject, HTML and plain text with React Email, every string from packages/i18n.
 // Loaded only where an email is queued (the web app); the worker sends what was rendered and never imports JSX.
@@ -119,6 +120,7 @@ const TEMPLATES: {
   'operator-invitation': operatorInvitation,
   'operator-role-changed': operatorRoleChanged,
   invoice,
+  'sign-in-help': signInHelp,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
@@ -158,6 +160,7 @@ const REASONS = {
   'operator-invitation': 'emails.layout.reasonOperatorInvited',
   'operator-role-changed': 'emails.layout.reasonOperator',
   invoice: 'emails.layout.reasonInvoice',
+  'sign-in-help': 'emails.layout.reasonSignInHelp',
 } as const satisfies Record<Exclude<TemplateName, PlainTemplate>, string>;
 
 export async function renderEmail<T extends TemplateName>(
