@@ -6,8 +6,14 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
+import { createConsumer, type Handler } from '@credalent/db/consumer';
 import type { QueueEmailInput, TemplateName } from '@credalent/notifications';
-import { createNotifications, queueSignInHelp } from '@credalent/notifications/composition';
+import {
+  createEmailHandler,
+  createNotifications,
+  NOTIFICATIONS_QUEUE,
+  queueSignInHelp,
+} from '@credalent/notifications/composition';
 import {
   WorkspaceError,
   type CompanyPeopleConsole,
@@ -17,6 +23,7 @@ import {
 import { createCompanyPeople, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P2-204 (ADR-029 point 7, ADR-012 points 6 to 8): what an operator reads of a company's people, "Help to sign in"
 // and an invitation's "Send again", against real PostgreSQL as the non-owner aivera_app role under the tenant policies.
@@ -32,7 +39,6 @@ const PAUSED = '0190d4a2-0000-7000-8000-00000000c0a6'; // paused in Gulf Talent 
 const GONE = '0190d4a2-0000-7000-8000-00000000c0a5'; // removed from Gulf Talent Partners
 const TARIQ = '0190d4a2-0000-7000-8000-00000000c0b1'; // Tariq Agency, admin of Harbour Talent
 const RANIA = '0190d4a2-0000-7000-8000-00000000c0f3'; // Rania K, on Credalent support
-const CREDALENT = '00000000-0000-0000-0000-000000000000';
 const SOFIA = 'sofia@example.com';
 
 const START = new Date('2026-12-27T06:00:00Z');
@@ -55,9 +61,10 @@ const urlFor = (role: string) =>
 const rows = async (query: ReturnType<typeof sql>) => [...(await admin.execute<Record<string, unknown>>(query))];
 
 /** The emails as they were queued: the sealed row cannot be read back, so the real module is wrapped. */
+const KEY = Buffer.alloc(32, 7).toString('base64');
 const queued: QueueEmailInput<TemplateName>[] = [];
 const real = createNotifications({
-  encryptionKey: Buffer.alloc(32, 7).toString('base64'),
+  encryptionKey: KEY,
   origin: 'https://credalent.example',
   synthetic: true,
   now: clock,
@@ -74,6 +81,7 @@ const rania = { name: 'Rania K', shortName: 'Rania', email: 'rania.k@example.com
 const help = (userId: string, workspaceId = gulf, to = 'olivia.thompson@example.com') =>
   people.helpToSignIn({ operatorId: RANIA, workspaceId, userId }, (tx) =>
     queueSignInHelp(notifications, tx, {
+      workspaceId,
       userId,
       to,
       causedBy: crypto.randomUUID(),
@@ -244,11 +252,61 @@ describe('Scenario: The people of one company', () => {
   });
 });
 
+/** Delivers the queued "how to sign in" emails to the worker's handler, with the membership read the worker uses. */
+async function deliver() {
+  const events = await admin.execute<{ id: string; type: string; payload: unknown; workspace_id: string }>(sql`
+    select o.id, o.type, o.payload, o.workspace_id from notifications.outbox o
+    join notifications.message m on m.id = (o.payload->>'messageId')::uuid
+    where m.template = 'sign-in-help' and m.status = 'queued'`);
+  const bodies: { recipients: { to: { address: string }[] } }[] = [];
+  const consumer = createConsumer({
+    db: app,
+    queue: NOTIFICATIONS_QUEUE,
+    now: clock,
+    handlers: [
+      createEmailHandler({
+        encryptionKey: KEY,
+        recheck: recheckReads,
+        now: clock,
+        acs: {
+          endpoint: 'https://acs.credalent.example',
+          senderAddress: 'DoNotReply@credalent.example',
+          token: async () => 'test-token',
+          fetch: async (_url, init) => {
+            bodies.push(JSON.parse(String(init?.body)) as (typeof bodies)[number]);
+            return Response.json({ id: `acs-${bodies.length}` }, { status: 202 });
+          },
+        },
+      }) as Handler<unknown>,
+    ],
+  });
+  for (const event of events)
+    await consumer.handle({
+      body: {
+        id: event.id,
+        type: event.type,
+        payload: event.payload,
+        workspaceId: event.workspace_id,
+        occurredAt: now.toISOString(),
+        correlationId: null,
+      },
+      deliveryCount: 1,
+      complete: async () => {},
+      abandon: async () => {},
+      deadLetter: async () => {},
+    });
+  return bodies.flatMap((b) => b.recipients.to.map((to) => to.address));
+}
+const setStatus = (userId: string, status: string) =>
+  admin.execute(
+    sql`update workspaces.member set status = ${status} where workspace_id = ${gulf} and user_id = ${userId}`,
+  );
+
 describe('Scenario: Help someone sign in', () => {
-  it('one email in Credalent’s own tenant with the sign-in page, audited last in both logs by ids only', async () => {
+  it('one email, kept with the company the person was helped in, audited last in both logs by ids only', async () => {
     const before = (await gulfLog('member.sign_in_help_sent')).length;
     expect(await help(LAYLA)).toBe('sent');
-    expect(await helpEmails()).toEqual([{ workspace_id: CREDALENT, member_id: LAYLA, status: 'queued' }]);
+    expect(await helpEmails()).toEqual([{ workspace_id: gulf, member_id: LAYLA, status: 'queued' }]);
     expect(queued).toEqual([
       expect.objectContaining({
         template: 'sign-in-help',
@@ -280,8 +338,8 @@ describe('Scenario: Help someone sign in', () => {
     // No address or name in the stored email row or either log (AGENTS.md 1.2).
     const stored = await rows(sql`select m::text as row from notifications.message m`);
     expect(JSON.stringify([stored, platform])).not.toMatch(/example\.com|Olivia|Rania/);
-    // The company's own scope reads none of Credalent's emails, and the pool is left with no scope.
-    expect(await withWorkspace(app, gulf, (tx) => tx.execute(sql`select 1 from notifications.message`))).toEqual([]);
+    // Another company's scope reads none of it, and the pool is left with no scope.
+    expect(await withWorkspace(app, harbour, (tx) => tx.execute(sql`select 1 from notifications.message`))).toEqual([]);
     expect(await app.execute(sql`select current_setting('app.workspace_id', true) as scope`)).toEqual([{ scope: '' }]);
   });
 
@@ -299,6 +357,48 @@ describe('Scenario: Help someone sign in', () => {
     expect((await helpEmails()).filter((m) => m['member_id'] === LAYLA)).toHaveLength(2);
   });
 
+  // SAFETY: mutation check: queued the row in the reserved Credalent tenant (workspaceId 000…0, as first built) in
+  // helpToSignIn's send -> this test failed (the worker found no such member and cancelled it; nothing reached ACS)
+  it('the worker sends it: the queued email passes the membership re-check and reaches the member', async () => {
+    expect(await help(LAYLA)).toBe('sent');
+    expect(await deliver()).toEqual(['olivia.thompson@example.com']);
+    expect(await helpEmails()).toEqual([{ workspace_id: gulf, member_id: LAYLA, status: 'sent' }]);
+  });
+
+  // SAFETY: mutation check: left `memberId` off the row in queueSignInHelp -> this test failed (the removed person was emailed)
+  // SAFETY: mutation check: removed `notInArray(message.status, ['cancelled', 'failed'])` -> this test failed (the next help was "limited")
+  it('someone removed between the press and the send gets nothing, and that email does not count against the hour', async () => {
+    expect(await help(LAYLA)).toBe('sent');
+    await setStatus(LAYLA, 'removed');
+    try {
+      expect(await deliver()).toEqual([]);
+      expect(await helpEmails()).toEqual([{ workspace_id: gulf, member_id: LAYLA, status: 'cancelled' }]);
+    } finally {
+      await setStatus(LAYLA, 'active');
+    }
+    // Back in the company within the hour: the cancelled email holds nobody back.
+    expect(await help(LAYLA)).toBe('sent');
+    expect(await deliver()).toEqual(['olivia.thompson@example.com']);
+    // One the provider refused does not count either; one that was sent does.
+    await admin.execute(sql`update notifications.message set status = 'failed' where status = 'sent'`);
+    expect(await help(LAYLA)).toBe('sent');
+    expect(await help(LAYLA)).toBe('limited');
+  });
+
+  // SAFETY: mutation check: removed the status check from helpToSignIn -> this test failed (a suspended company's member was emailed)
+  it('a workspace that is suspended, or still waiting, is refused: nobody signs in to it', async () => {
+    for (const status of ['suspended', 'pending_approval', 'rejected']) {
+      await admin.execute(sql`update workspaces.workspace set status = ${status} where id = ${gulf}`);
+      try {
+        expect(await help(LAYLA)).toBe('not_active');
+      } finally {
+        await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
+      }
+    }
+    expect(await helpEmails()).toEqual([]);
+    expect(await platformLog()).toEqual([]);
+  });
+
   // SAFETY: mutation check: removed the pg_advisory_xact_lock from queueSignInHelp -> this test failed (both presses sent)
   it('two presses at once send one email', async () => {
     const results = await Promise.all(Array.from({ length: 4 }, () => help(LAYLA)));
@@ -308,8 +408,9 @@ describe('Scenario: Help someone sign in', () => {
   });
 
   // SAFETY: mutation check: removed the `findMember` check from helpToSignIn -> this test failed (Tariq was emailed through Gulf)
-  it('Scenario: One workspace only: a member of another workspace, or one who was removed, is not found', async () => {
-    for (const userId of [TARIQ, GONE, crypto.randomUUID()])
+  it('Scenario: One workspace only: a member of another workspace, or one removed or paused, is not found', async () => {
+    // Paused too: they are refused on sign-in until the company resumes them, and the worker would send them nothing.
+    for (const userId of [TARIQ, GONE, PAUSED, crypto.randomUUID()])
       await expect(help(userId)).rejects.toEqual(new WorkspaceError('not_found'));
     await expect(help(LAYLA, harbour)).rejects.toEqual(new WorkspaceError('not_found'));
     expect(await helpEmails()).toEqual([]);
@@ -324,34 +425,45 @@ describe('Scenario: Help someone sign in', () => {
   });
 });
 
-/** "Send again" as the console wires it: the new token goes to the email only; `sent` is what the test saw of it. */
-const resend = (invitationId: string, workspaceId = gulf) => {
-  const sent: { to: string; token: string }[] = [];
+/**
+ * "Send again" as the console wires it: the new token goes to the email only. `sent` is what the test saw of it;
+ * `claims` counts how often the members limit was claimed, and `full` is what that claim answers.
+ */
+const resend = (invitationId: string, workspaceId = gulf, full = false) => {
+  const sent: { to: string; token: string; inviterActive: boolean }[] = [];
+  let claims = 0;
   return people
-    .resendInvitation({ operatorId: RANIA, workspaceId, invitationId }, async (tx, invitation, token) => {
-      sent.push({ to: invitation.email, token });
-      await notifications.queueEmail(
-        { tx, workspaceId },
-        {
-          template: 'member-invitation',
-          to: invitation.email,
-          causedBy: invitation.id,
-          sender: {
-            name: 'Omar Agency',
-            shortName: 'Omar',
-            email: 'omar@example.com',
-            workspace: 'Gulf Talent Partners',
+    .resendInvitation(
+      { operatorId: RANIA, workspaceId, invitationId },
+      async (tx, invitation, token, inviterActive) => {
+        sent.push({ to: invitation.email, token, inviterActive });
+        await notifications.queueEmail(
+          { tx, workspaceId },
+          {
+            template: 'member-invitation',
+            to: invitation.email,
+            causedBy: invitation.id,
+            sender: {
+              name: 'Omar Agency',
+              shortName: 'Omar',
+              email: 'omar@example.com',
+              workspace: 'Gulf Talent Partners',
+            },
+            data: {
+              role: invitation.role,
+              scope: null,
+              expiresAt: invitation.expiresAt,
+              link: `https://credalent.example/invite?token=${token}`,
+            },
           },
-          data: {
-            role: invitation.role,
-            scope: null,
-            expiresAt: invitation.expiresAt,
-            link: `https://credalent.example/invite?token=${token}`,
-          },
-        },
-      );
-    })
-    .then((result) => ({ result, sent }));
+        );
+      },
+      async () => {
+        claims += 1;
+        return full;
+      },
+    )
+    .then((result) => ({ result, sent, claims }));
 };
 
 describe('Scenario: Send an invitation again', () => {
@@ -364,7 +476,8 @@ describe('Scenario: Send an invitation again', () => {
 
     const { result, sent } = await resend(invitation.id);
 
-    expect(result).toBeUndefined();
+    // A word, never the link.
+    expect(result).toBe('sent');
     expect(sent).toHaveLength(1);
     expect(sent[0]?.to).toBe(SOFIA);
     expect(await workspaces.findInvitation(old)).toBeNull();
@@ -402,6 +515,64 @@ describe('Scenario: Send an invitation again', () => {
     expect(logs).not.toContain(sent[0]?.token.split('.')[1]);
   });
 
+  // SAFETY: mutation check: removed the `placesFull` claim from resendInvitation -> this test failed (the ended recruiter invitation was sent at the limit)
+  it('an invitation whose link ended claims a place again when its role uses one, and is refused when there is none', async () => {
+    const { invitation } = await invite(SOFIA, 'recruiter');
+    const { invitation: guest } = await asOmar((ctx) =>
+      workspaces.inviteMember(ctx, {
+        email: 'dana@example.com',
+        role: 'interviewer',
+        title: null,
+        jobIds: [crypto.randomUUID()],
+        clientIds: [],
+      }),
+    );
+    // Still open: it holds its place already, so nothing is claimed.
+    expect(await resend(invitation.id, gulf, true)).toMatchObject({ result: 'sent', claims: 0 });
+    now = new Date(START.getTime() + 8 * DAY);
+    const stored = () =>
+      rows(sql`select token_hash, expires_at from workspaces.invitation where id = ${invitation.id}`);
+    const [before, entries, emails] = [await stored(), (await platformLog()).length, queued.length];
+    expect(await resend(invitation.id, gulf, true)).toEqual({ result: 'places_full', sent: [], claims: 1 });
+    // Nothing was written: the same link, still ended, no email and no entry.
+    expect(await stored()).toEqual(before);
+    expect(queued).toHaveLength(emails);
+    expect(await platformLog()).toHaveLength(entries);
+    // An interviewer uses no place: sent at the limit, with no claim.
+    expect(await resend(guest.id, gulf, true)).toMatchObject({ result: 'sent', claims: 0 });
+    // With a place free the ended invitation is sent, after one claim.
+    expect(await resend(invitation.id, gulf, false)).toMatchObject({ result: 'sent', claims: 1 });
+  });
+
+  // SAFETY: mutation check: removed the status check from resendInvitation -> this test failed (a suspended company's invitee was emailed)
+  it('a workspace that is not active sends nothing: its invitee could not join anyway', async () => {
+    const { invitation, token } = await invite(SOFIA);
+    for (const status of ['suspended', 'pending_approval', 'rejected']) {
+      await admin.execute(sql`update workspaces.workspace set status = ${status} where id = ${gulf}`);
+      try {
+        expect(await resend(invitation.id)).toEqual({ result: 'not_active', sent: [], claims: 0 });
+      } finally {
+        await admin.execute(sql`update workspaces.workspace set status = 'active' where id = ${gulf}`);
+      }
+    }
+    expect((await workspaces.findInvitation(token))?.state).toBe('open');
+    expect(await platformLog()).toEqual([]);
+  });
+
+  // SAFETY: mutation check: passed `true` for inviterActive whatever the inviter's status -> this test failed
+  it('says whether the inviter is still an active member, so no email is signed by someone who left', async () => {
+    const { invitation } = await invite(SOFIA, 'recruiter', gulf, OMAR);
+    expect((await resend(invitation.id)).sent[0]?.inviterActive).toBe(true);
+    for (const status of ['paused', 'removed']) {
+      await setStatus(OMAR, status);
+      try {
+        expect((await resend(invitation.id)).sent[0]?.inviterActive).toBe(false);
+      } finally {
+        await setStatus(OMAR, 'active');
+      }
+    }
+  });
+
   it('the invited person joins with the new link', async () => {
     const { invitation } = await invite(SOFIA);
     const { sent } = await resend(invitation.id);
@@ -435,9 +606,13 @@ describe('Scenario: Send an invitation again', () => {
   it('an email that cannot be queued leaves the old link working', async () => {
     const { invitation, token } = await invite(SOFIA);
     await expect(
-      people.resendInvitation({ operatorId: RANIA, workspaceId: gulf, invitationId: invitation.id }, async () => {
-        throw new Error('email is not configured');
-      }),
+      people.resendInvitation(
+        { operatorId: RANIA, workspaceId: gulf, invitationId: invitation.id },
+        async () => {
+          throw new Error('email is not configured');
+        },
+        async () => false,
+      ),
     ).rejects.toThrow('email is not configured');
     expect((await workspaces.findInvitation(token))?.state).toBe('open');
     expect(await platformLog()).toEqual([]);

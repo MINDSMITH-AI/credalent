@@ -161,11 +161,20 @@ const companyPeopleConsole = vi.hoisted(() => ({
     calls.push('listPeople');
     return { members: [], invitations: [] };
   }),
-  helpToSignIn: vi.fn(async (_input: unknown, send: (tx: string) => Promise<boolean>) =>
+  helpToSignIn: vi.fn(async (_input: unknown, send: (tx: string) => Promise<boolean>): Promise<string> =>
     (await send('tx')) ? 'sent' : 'limited',
   ),
-  resendInvitation: vi.fn(async (_input: unknown, _send: (...args: never[]) => Promise<void>): Promise<void> => {}),
+  resendInvitation: vi.fn(
+    async (
+      _input: unknown,
+      _send: (...args: never[]) => Promise<void>,
+      _placesFull: (tx: never) => Promise<boolean>,
+    ): Promise<string> => 'sent',
+  ),
 }));
+// The members limit an operator's "Send again" claims: the web app's own guard, behind its module.
+const membersLock = vi.hoisted(() => vi.fn(async (_scope: unknown): Promise<unknown> => null));
+vi.mock('./features', () => ({ membersLock }));
 const recordPlatform = vi.hoisted(() =>
   vi.fn(async (_entry: unknown) => {
     calls.push('recordPlatform');
@@ -2379,6 +2388,9 @@ describe('The operator bell', () => {
 // AIV-P2-204: a company's people. The workspaces module is replaced: what it reads under the tenant policy, the hourly
 // limit and the audit entries are tests/integration/src/company-people.test.ts; here, which permission each entry asks
 // for, that the opening is recorded before a person is read, and what the two emails carry.
+/** The last email queued, as the people tests read it. */
+const emailed = () => (queueEmail.mock.calls.at(-1)?.[1] ?? {}) as { sender: object; data: { scope: unknown } };
+
 describe("a company's people (AIV-P2-204)", () => {
   const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
   const INVITATION = '0190d4a2-0000-7000-8000-00000000b001';
@@ -2488,6 +2500,7 @@ describe("a company's people (AIV-P2-204)", () => {
     });
     expect(queueSignInHelp).toHaveBeenCalledTimes(1);
     expect(queueSignInHelp.mock.calls[0]?.[2]).toMatchObject({
+      workspaceId: DEMO,
       userId: ALEX,
       to: 'alex@example.com',
       sender: { name: 'Rania K', email: 'rania.k@example.com', workspace: 'Credalent' },
@@ -2497,19 +2510,25 @@ describe("a company's people (AIV-P2-204)", () => {
     expect(await operatorModule.sendSignInHelp(DEMO, ALEX)).toBe('limited');
   });
 
+  const token = `${DEMO}.c3ludGhldGlj`;
+  /** The module's "Send again", sending for `invitation` with the inviter still active or not. */
+  const sending = (invitation: object, inviterActive: boolean) =>
+    companyPeopleConsole.resendInvitation.mockImplementationOnce(async (_input, send) => {
+      await send('tx' as never, invitation as never, token as never, inviterActive as never);
+      return 'sent';
+    });
+  const invitation = {
+    ...people.invitations[0],
+    jobIds: ['j1'],
+    clientIds: [],
+    groupId: null,
+    expiresAt: new Date(sentAt),
+    words: 'Welcome, Sofia.',
+  };
+
   // SAFETY: mutation check: returned the token from resendCompanyInvitation -> this test failed
   it('Scenario: Send an invitation again: the new link goes to the invited address, and Rania is shown none', async () => {
-    const token = `${DEMO}.c3ludGhldGlj`;
-    companyPeopleConsole.resendInvitation.mockImplementationOnce(async (_input, send) => {
-      const invitation = {
-        ...people.invitations[0],
-        jobIds: ['j1'],
-        clientIds: [],
-        expiresAt: new Date(sentAt),
-        words: 'Welcome, Sofia.',
-      };
-      await send('tx' as never, invitation as never, token as never);
-    });
+    sending(invitation, true);
     const result = await operatorModule.resendCompanyInvitation(DEMO, INVITATION);
     expect(result).toBe('sent');
     expect(JSON.stringify(result)).not.toContain('c3ludGhldGlj');
@@ -2531,6 +2550,61 @@ describe("a company's people (AIV-P2-204)", () => {
         },
       ],
     ]);
+  });
+
+  // SAFETY: mutation check: read the inviter whatever `inviterActive` said -> this test failed (signed by, replying to and quoting someone who left)
+  it('an inviter who left signs nothing: the email is from the workspace, with no reply address and without their words', async () => {
+    sending(invitation, false);
+    await operatorModule.resendCompanyInvitation(DEMO, INVITATION);
+    expect(emailed().sender).toEqual({
+      name: 'Demo Hiring Co',
+      shortName: 'Demo',
+      email: null,
+      workspace: 'Demo Hiring Co',
+    });
+    expect(emailed().data).not.toHaveProperty('words');
+    expect(getUser).not.toHaveBeenCalledWith(ALEX, expect.anything());
+  });
+
+  it('a recruiter invited into a group reads "the group you are given": an operator reads no group', async () => {
+    sending({ ...invitation, role: 'recruiter', jobIds: [], groupId: 'g1' }, true);
+    await operatorModule.resendCompanyInvitation(DEMO, INVITATION);
+    expect(emailed().data.scope).toBe('the group you are given');
+    sending({ ...invitation, role: 'recruiter', jobIds: [] }, true);
+    await operatorModule.resendCompanyInvitation(DEMO, INVITATION);
+    expect(emailed().data.scope).toBeNull();
+  });
+
+  // SAFETY: mutation check: passed `async () => false` as the claim in resendCompanyInvitation -> this test failed
+  it('the place an ended invitation needs is claimed from the company’s own limit, in its transaction', async () => {
+    let full: boolean[] = [];
+    companyPeopleConsole.resendInvitation.mockImplementation(async (_input, _send, placesFull) => {
+      full = [await placesFull('tx' as never)];
+      return full[0] ? 'places_full' : 'sent';
+    });
+    try {
+      expect(await operatorModule.resendCompanyInvitation(DEMO, INVITATION)).toBe('sent');
+      expect(membersLock).toHaveBeenCalledWith({ tx: 'tx', workspaceId: DEMO });
+      membersLock.mockResolvedValueOnce({ error: 'quota_reached', feature: 'core.members' });
+      expect(await operatorModule.resendCompanyInvitation(DEMO, INVITATION)).toBe('places_full');
+      expect(full).toEqual([true]);
+    } finally {
+      companyPeopleConsole.resendInvitation.mockImplementation(async () => 'sent');
+    }
+  });
+
+  it('a workspace that is not active: the page offers no send and says why, and both sends pass the refusal on', async () => {
+    const status = summary.status;
+    summary.status = 'suspended';
+    try {
+      expect((await operatorModule.companyPeople(DEMO))?.help).toBe('not_active');
+    } finally {
+      summary.status = status;
+    }
+    companyPeopleConsole.helpToSignIn.mockResolvedValueOnce('not_active');
+    expect(await operatorModule.sendSignInHelp(DEMO, ALEX)).toBe('not_active');
+    companyPeopleConsole.resendInvitation.mockResolvedValueOnce('not_active');
+    expect(await operatorModule.resendCompanyInvitation(DEMO, INVITATION)).toBe('not_active');
   });
 
   it('where no email is sent, both answer "off" and nothing is changed', async () => {

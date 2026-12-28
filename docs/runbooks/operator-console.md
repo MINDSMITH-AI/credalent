@@ -68,10 +68,10 @@ The console shows platform facts and counts only, never a member, a candidate or
 
 Owner, Admin and Support can also send two emails from it, where email is sent (`OUTBOUND=on`); elsewhere the page says they are not available:
 
-- **Help to sign in:** after a preview, the member gets one email with the address of the sign-in page and where to set a new password. It holds no password and no link that signs anyone in. One per person an hour: a second press inside the hour sends nothing and the page says so.
-- **Send again** on an invitation: a new link replaces the old one, which stops working, and is emailed to the invited address from the person who invited. You are never shown the link. A hiring owner's or interviewer's email says "the jobs you are given" in place of the job names, because the console reads no job.
+- **Help to sign in:** after a preview, an active member gets one email with the address of the sign-in page and where to set a new password. It holds no password and no link that signs anyone in. One per person an hour: a second press inside the hour sends nothing and the page says so. The worker sends it only while the person is still an active member of that company. A paused person has no button.
+- **Send again** on an invitation: a new link replaces the old one, which stops working, and is emailed to the invited address, from the person who invited while they are still an active member, otherwise from the workspace. You are never shown the link. If the link had ended and the role uses a place (admin, recruiter), the company needs a place free: with none the page says "no place free" and nothing is sent, until the company frees one or gets more. The email says "the jobs you are given" or "the group you are given" in place of their names, because the console reads no job and no group.
 
-Both are written to the platform audit log and to the company's own log, with you as `operator` (`member.sign_in_help_sent`, `invitation.link_reissued`), by ids only. More places and changing a company's owner are not built yet (AIV-P2-205).
+Neither is offered for a workspace that is suspended, not approved or still waiting; the page says so. Both are written to the platform audit log and to the company's own log, with you as `operator` (`member.sign_in_help_sent`, `invitation.link_reissued`), by ids only. More places and changing a company's owner are not built yet (AIV-P2-205).
 
 ## The team and its roles
 

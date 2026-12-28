@@ -50,10 +50,13 @@ export const signInHelpSchema = z.strictObject({ workspaceId: z.uuid(), userId: 
 export const resendInvitationSchema = z.strictObject({ workspaceId: z.uuid(), invitationId: z.uuid() });
 
 /**
- * What a send answers. `limited`: the person had this email within the hour, so none was sent. `gone`: no such member
- * or open invitation in this workspace. `off`: no email is sent in this environment.
+ * Why a send sent nothing. `limited`: the person had this email within the hour. `gone`: no such active member or
+ * pending invitation in this workspace. `off`: no email is sent in this environment. `not_active`: the workspace is
+ * suspended, not approved or waiting. `places_full`: the invitation's link had ended and the company has no place free.
+ * `busy`: another send from this page was still on its way.
  */
-export type PeopleSendResult = { ok: true } | { ok: false; error: 'limited' | 'gone' | 'off' | 'failed' };
+export type PeopleSendError = 'limited' | 'gone' | 'off' | 'not_active' | 'places_full' | 'busy' | 'failed';
+export type PeopleSendResult = { ok: true } | { ok: false; error: PeopleSendError };
 
 /** The list's view model: the filter with its counts, the page of rows, and the two sends. */
 export type CompanyPeopleView = {
@@ -67,12 +70,15 @@ export type CompanyPeopleView = {
   onPage: (page: number) => void;
   /** The server's time when the page was made, so "today" is the same on the server and in the browser. */
   now: Date;
-  /** Whether the viewer's role may send, and emails go out here; null: the role may not, and nothing is offered. */
-  help: 'on' | 'off' | null;
+  /**
+   * `on`: the viewer's role may send. `off`: no email is sent here. `not_active`: the workspace is not active, so
+   * nobody signs in to it or joins it. Null: the role may not send. Only `on` offers the buttons.
+   */
+  help: 'on' | 'off' | 'not_active' | null;
   /** The member "Help to sign in" is being confirmed for. */
   helping: CompanyPersonRow | null;
   onHelp: (row: CompanyPersonRow | null) => void;
-  /** Resolves to `false` when nothing was sent: the card then says so and stays open. */
+  /** Sends and closes the card; when nothing was sent, the line above the list says why. */
   onConfirmHelp: () => Promise<boolean>;
   onSendAgain: (row: CompanyPersonRow) => void;
   /** The rows whose email went in this visit: their button reads "Email sent". */
@@ -80,5 +86,5 @@ export type CompanyPeopleView = {
   /** The row whose request is being sent. */
   pending: string | null;
   /** Why the last send sent nothing, for the line above the list. */
-  failed: { row: CompanyPersonRow; error: 'limited' | 'gone' | 'off' | 'failed' } | null;
+  failed: { row: CompanyPersonRow; error: PeopleSendError } | null;
 };

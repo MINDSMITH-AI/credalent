@@ -2792,11 +2792,11 @@
       },
       "linkEnded": "Link ended",
       "help": "Help to sign in",
-      "helpFor": "Help {name} sign in",
+      "helpFor": "Help to sign in: {name}",
       "sent": "Email sent",
-      "sentTo": "Email sent to {name}",
+      "sentTo": "Email sent: {name}",
       "sendAgain": "Send again",
-      "sendAgainTo": "Send the invitation to {name} again",
+      "sendAgainTo": "Send again: the invitation to {name}",
       "helpTitle": "Help {name} sign in?",
       "helpConsequence": "{name} gets one email with the sign-in page and how to set a new password. It holds no password and no link that signs anyone in.",
       "confirmHelp": "Send the email",
@@ -2807,9 +2807,13 @@
         "limited": "{name} got this email less than an hour ago. Nothing was sent.",
         "gone": "{name} is no longer in this company, or the invitation was accepted or taken back. Nothing was sent.",
         "off": "No email is sent in this environment. Nothing was sent.",
+        "not_active": "This workspace is not active, so nobody can sign in to it or join it. Nothing was sent.",
+        "places_full": "The invitation to {name} had ended and this company has no place free. It must free a place or get more places first. Nothing was sent.",
+        "busy": "Another email was still being sent, so this one was not. Try again.",
         "failed": "That did not go through. Nothing was sent."
       },
       "noEmail": "No email is sent in this environment, so “Help to sign in” and “Send again” are not available here.",
+      "notActive": "This workspace is not active, so “Help to sign in” and “Send again” are not available.",
       "empty": "Nobody is in this group.",
       "emptyInvited": "Nobody is waiting to join.",
       "loading": "Loading the people…",
@@ -7546,7 +7550,8 @@
       "quoted": "“{words}”",
       "allOfClient": "all of {client} jobs",
       "ofGroup": "the group {group}",
-      "givenJobs": "the jobs you are given"
+      "givenJobs": "the jobs you are given",
+      "givenGroup": "the group you are given"
     },
     "rubricApproval": {
       "subject": "Scoring guide waiting for your approval: {jobTitle}",

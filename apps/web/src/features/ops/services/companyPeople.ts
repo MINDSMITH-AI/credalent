@@ -4,13 +4,20 @@ import { log } from '@credalent/observability';
 import { WorkspaceError } from '@credalent/workspaces';
 import { unstable_rethrow } from 'next/navigation';
 import { platformOperator, resendCompanyInvitation, sendSignInHelp } from '@/server/operator';
-import { resendInvitationSchema, signInHelpSchema, type PeopleSendResult } from '../domain/companyPeople.ts';
+import {
+  resendInvitationSchema,
+  signInHelpSchema,
+  type PeopleSendError,
+  type PeopleSendResult,
+} from '../domain/companyPeople.ts';
 
 // A company's people: the two sends (AIV-P2-204). Each checks the policy (Owner, Admin, Support; a 403 for anyone
 // else), validates its input and calls server/operator, which checks it again. The member or invitation is looked for
 // in the workspace the page is of, under that workspace's tenant policy: one of another workspace is not found.
 
-async function sendOf(send: () => Promise<'sent' | 'limited' | 'off'>): Promise<PeopleSendResult> {
+async function sendOf(
+  send: () => Promise<'sent' | Exclude<PeopleSendError, 'gone' | 'busy' | 'failed'>>,
+): Promise<PeopleSendResult> {
   try {
     const result = await send();
     return result === 'sent' ? { ok: true } : { ok: false, error: result };

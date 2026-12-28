@@ -31,7 +31,7 @@ export function useCompanyPeopleController(
   const shown = inPeopleFilter(all, filter);
   const pages = Math.max(1, Math.ceil(shown.length / PEOPLE_PAGE_SIZE));
   const current = Math.min(page, pages - 1);
-  /** Sends one row's email and says what happened; false when none was sent. */
+  /** Sends one row's email and says what happened; undefined when another send was still running and this one was dropped. */
   const send = (row: CompanyPersonRow, action: () => Promise<PeopleSendResult>) =>
     run(async () => {
       setSending(row.key);
@@ -41,7 +41,7 @@ export function useCompanyPeopleController(
       // The person already has the email from within the hour: the button says so too.
       if (result.ok || result.error === 'limited') setSent((before) => new Set(before).add(row.key));
       if (!result.ok) setFailed({ row, error: result.error });
-      return result.ok;
+      return true;
     });
   return {
     filter,
@@ -63,7 +63,9 @@ export function useCompanyPeopleController(
     onHelp: setHelping,
     onConfirmHelp: async () => {
       if (!helping) return false;
-      await send(helping, () => helpToSignInAction({ workspaceId, userId: helping.key }));
+      const ran = await send(helping, () => helpToSignInAction({ workspaceId, userId: helping.key }));
+      // Dropped because another send was still on its way (usePending): say so, never close as if it had gone.
+      if (!ran) setFailed({ row: helping, error: 'busy' });
       // Sent or not, the card closes: the line above the list says why nothing went.
       setHelping(null);
       return true;

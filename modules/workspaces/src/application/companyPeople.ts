@@ -61,17 +61,20 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
     },
 
     /**
-     * "Help to sign in": `send` queues the email in this transaction and answers false when it sent none (the person
-     * had one within the hour); then nothing is audited. Audited last, in the workspace's log as the operator and in
-     * the platform log. Throws `WorkspaceError('not_found')` unless the person is on this workspace's team.
+     * "Help to sign in", for an active member of an active workspace: `send` queues the email in this transaction and
+     * answers false when it sent none (the person had one within the hour); then nothing is audited. Audited last, in
+     * the workspace's log as the operator and in the platform log. `not_active`: the workspace is suspended, not
+     * approved or still waiting, so nobody signs in to it. Throws `WorkspaceError('not_found')` for anyone who is not an
+     * active member here: a paused or removed person is refused on sign-in, and the worker sends them no email.
      */
     helpToSignIn(
       { operatorId, workspaceId, userId }: SignInHelpInput,
       send: (tx: Tx) => Promise<boolean>,
-    ): Promise<'sent' | 'limited'> {
+    ): Promise<'sent' | 'limited' | 'not_active'> {
       return inWorkspace(workspaceId, async (store, tx) => {
-        const member = await store.findMember(workspaceId, userId);
-        if (!member || !onTeam(member)) throw new WorkspaceError('not_found');
+        // Held to commit like every request context, so a suspension waits.
+        if ((await store.shareWorkspace(workspaceId))?.status !== 'active') return 'not_active';
+        if ((await store.findMember(workspaceId, userId))?.status !== 'active') throw new WorkspaceError('not_found');
         if (!(await send(tx))) return 'limited';
         await store.operatorAudit(workspaceId, operatorId, {
           action: 'member.sign_in_help_sent',
@@ -83,16 +86,26 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
     },
 
     /**
-     * "Send again": a new link replaces the invitation's (the old one opens nothing), its days restart, and `send`
-     * queues the email with the new token in this transaction. The token goes to `send` and nowhere else: nothing is
-     * returned. Audited last in both logs. Throws `invitation_invalid` for an unknown, accepted or taken-back
-     * invitation, or one of another workspace.
+     * "Send again", in an active workspace: a new link replaces the invitation's (the old one opens nothing), its days
+     * restart, and `send` queues the email with the new token in this transaction. The token goes to `send` and
+     * nowhere else. An invitation whose link ended takes a place again when its role uses one (ADR-029 point 12), as the
+     * company's own "Send again" does: `placesFull` claims the members limit in this transaction, before anything is
+     * written, and `places_full` answers when there is none. `inviterActive` tells `send` whether the inviter is still
+     * an active member, so an email is not signed by someone who left. Audited last in both logs. Throws
+     * `invitation_invalid` for an unknown, accepted or taken-back invitation, or one of another workspace.
      */
     resendInvitation(
       { operatorId, workspaceId, invitationId }: ResendInvitationInput,
-      send: (tx: Tx, invitation: Invitation, token: string) => Promise<void>,
-    ): Promise<void> {
+      send: (tx: Tx, invitation: Invitation, token: string, inviterActive: boolean) => Promise<void>,
+      placesFull: (tx: Tx) => Promise<boolean>,
+    ): Promise<'sent' | 'places_full' | 'not_active'> {
       return inWorkspace(workspaceId, async (store, tx) => {
+        if ((await store.shareWorkspace(workspaceId))?.status !== 'active') return 'not_active';
+        const before = (await store.listInvitations(workspaceId)).find((i) => i.id === invitationId);
+        if (!before) throw new WorkspaceError('invitation_invalid');
+        // SAFETY: an open invitation holds its place already; an expired one is counted again, so it is claimed first.
+        if (invitationState(before, now()) !== 'open' && recruits(before.role) && (await placesFull(tx)))
+          return 'places_full';
         const token = newToken(workspaceId);
         const days = withDefaults(await store.readSettings(workspaceId)).invitationDays;
         const invitation = await store.replaceInvitationToken(
@@ -103,12 +116,14 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
           'email',
         );
         if (!invitation) throw new WorkspaceError('invitation_invalid');
-        await send(tx, invitation, token);
+        const inviter = await store.findMember(workspaceId, invitation.invitedBy);
+        await send(tx, invitation, token, inviter?.status === 'active');
         await store.operatorAudit(workspaceId, operatorId, {
           action: 'invitation.link_reissued',
           subject: { type: 'invitation', id: invitationId },
           after: { workspaceId },
         });
+        return 'sent';
       });
     },
   };

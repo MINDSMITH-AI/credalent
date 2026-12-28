@@ -37,10 +37,15 @@ import { dayWord } from '../domain/team.ts';
  *   sent there, or "Link ended" with its icon.
  * - "Help to sign in" is confirmed in the shared preview card first (the ticket: "after a preview"); the artboard sends
  *   at once. "Send again" is sent at once: it renews what was already sent.
- * - The Help column is left out for a role that may not send (Sales), and where no email is sent (OUTBOUND off), which
- *   is said once above the list instead of on every row (AGENTS.md 4).
+ * - The Help column is left out for a role that may not send (Sales), where no email is sent (OUTBOUND off) and for a
+ *   workspace that is not active; the last two are said once above the list, not on every row (AGENTS.md 4). "You
+ *   can: Help someone sign in" is shown only where the buttons are. A paused person has no button.
+ * - A button's accessible name starts with its visible words ("Help to sign in: Olivia Thompson"), where the
+ *   artboard names it "Help Olivia Thompson sign in" (WCAG 2.5.3).
  * - The filter is the shared underlined tab row with its counts, not the segmented control: six choices do not fit one.
  * - A paused person shows "Paused" with its icon beside the role; the artboard draws nobody paused.
+ * - The "You can" card sits beside the list only from 1536 px; below that it is under it, so the six columns are
+ *   not cut off in their panel (AGENTS.md 4). The artboard draws it beside the list at 1440 px, with five columns.
  */
 
 type Row = CompanyPersonRow & { view: CompanyPeopleView };
@@ -73,9 +78,10 @@ export function CompanyPeople({
     .filter((column) => column.id !== 'help' || view?.help === 'on')
     .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-4">
         {view?.help === 'off' && <p className="text-body text-text-2">{t('noEmail')}</p>}
+        {view?.help === 'not_active' && <p className="text-body text-text-2">{t('notActive')}</p>}
         {view?.failed && (
           <p role="alert" className="text-body text-err-text">
             {t(`errors.${view.failed.error}`, { name: name(view.failed.row) })}
@@ -135,7 +141,7 @@ export function CompanyPeople({
       </div>
       <Card title={t('limits.can')} level={2} contentClassName="flex flex-col gap-2">
         <ul className="flex flex-col gap-2 text-body text-text">
-          {(['see', 'helpSignIn'] as const).map((line) => (
+          {(view?.help === 'on' ? (['see', 'helpSignIn'] as const) : (['see'] as const)).map((line) => (
             <li key={line} className="flex items-start gap-2">
               <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
               {t(`limits.${line}`)}
@@ -231,10 +237,12 @@ function HelpCell({ row }: { row: Row }) {
         {t('sent')}
       </Button>
     );
+  // A paused person is refused on sign-in until the company resumes them: no email would help.
+  if (row.paused) return null;
   return row.invited ? (
     <Button
       size="compact"
-      disabled={view.pending === row.key}
+      disabled={view.pending !== null}
       aria-label={t('sendAgainTo', { name: who })}
       onClick={() => view.onSendAgain(row)}
     >

@@ -15,7 +15,7 @@ import {
   type WorkspaceContext,
   type WorkspacesContract,
 } from '@credalent/workspaces';
-import { and, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gt, gte, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 import {
   cancelScheduled,
   prepareEmail,
@@ -1385,41 +1385,41 @@ export function createOperatorBellMail({
 }
 
 /**
- * "How to sign in" from an operator to a workspace member (AIV-P2-204), in the caller's transaction and the reserved
- * Credalent tenant, with the person's opaque user id on the row. At most one an hour per person, whichever workspace
- * they were helped in: false, queuing nothing, when one was queued in the hour before `now`. Two sends at once wait for
- * each other on the person's lock, so one is queued (AGENTS.md 3.5).
+ * "How to sign in" from an operator to a member of `workspaceId` (AIV-P2-204), in the caller's transaction, which is
+ * that workspace's own, with the person's opaque user id on the row: the worker sends it only while they are still an
+ * active member there (`memberStillWants`), so someone removed between the press and the send gets nothing. At most one
+ * an hour per person in a workspace: false, queuing nothing, when one was queued in the hour before `now` and was not
+ * cancelled or refused. Two sends at once wait for each other on the person's lock, so one is queued (AGENTS.md 3.5).
  */
 export async function queueSignInHelp(
   notifications: Pick<NotificationsContract, 'queueEmail'>,
   tx: Tx,
-  input: Pick<QueueEmailInput<'sign-in-help'>, 'to' | 'causedBy' | 'sender' | 'data'> & { userId: string; now: Date },
+  input: Pick<QueueEmailInput<'sign-in-help'>, 'to' | 'causedBy' | 'sender' | 'data'> & {
+    workspaceId: string;
+    userId: string;
+    now: Date;
+  },
 ): Promise<boolean> {
-  const { userId, now, ...email } = input;
-  let queued = false;
-  await inCredalentTenant(tx, async () => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.sign-in-help:${userId}`}, 0))`);
-    // SAFETY: the limit is read from the stored emails, under the lock: never from memory, which a second server lacks.
-    const [recent] = await tx
-      .select({ id: message.id })
-      .from(message)
-      .where(
-        and(
-          eq(message.workspaceId, CREDALENT_TENANT),
-          eq(message.template, 'sign-in-help'),
-          eq(message.memberId, userId),
-          gt(message.createdAt, new Date(now.getTime() - HOUR_MS)),
-        ),
-      )
-      .limit(1);
-    if (recent) return;
-    await notifications.queueEmail(
-      { tx, workspaceId: CREDALENT_TENANT },
-      { ...email, template: 'sign-in-help', memberId: userId },
-    );
-    queued = true;
-  });
-  return queued;
+  const { workspaceId, userId, now, ...email } = input;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.sign-in-help:${userId}`}, 0))`);
+  // SAFETY: the limit is read from the stored emails, under the lock: never from memory, which a second server lacks.
+  const [recent] = await tx
+    .select({ id: message.id })
+    .from(message)
+    .where(
+      and(
+        eq(message.workspaceId, workspaceId),
+        eq(message.template, 'sign-in-help'),
+        eq(message.memberId, userId),
+        gt(message.createdAt, new Date(now.getTime() - HOUR_MS)),
+        // One that never left (the person was no longer a member, or the provider refused it) holds nobody back.
+        notInArray(message.status, ['cancelled', 'failed']),
+      ),
+    )
+    .limit(1);
+  if (recent) return false;
+  await notifications.queueEmail({ tx, workspaceId }, { ...email, template: 'sign-in-help', memberId: userId });
+  return true;
 }
 
 /** Deletes the emails `queueAccountEmail` queued for an account. */

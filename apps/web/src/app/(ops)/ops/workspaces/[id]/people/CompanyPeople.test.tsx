@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -172,7 +172,7 @@ describe('Scenario: The people of one company', () => {
 describe('Scenario: Help someone sign in', () => {
   it('previews first, sends on confirm for that member of that workspace, and the button reads "Email sent"', async () => {
     show(<People />);
-    await userEvent.click(screen.getByRole('button', { name: 'Help Olivia Thompson sign in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Help to sign in: Olivia Thompson' }));
     expect(actions.help).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Help Olivia Thompson sign in?' });
     expect(dialog.textContent).toContain(
@@ -181,14 +181,14 @@ describe('Scenario: Help someone sign in', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send the email' }));
     expect(actions.help.mock.calls).toEqual([[{ workspaceId: WORKSPACE, userId: 'Olivia Thompson' }]]);
     expect(screen.queryByRole('dialog')).toBeNull();
-    const sent = within(rowOf('Olivia Thompson')).getByRole('button', { name: 'Email sent to Olivia Thompson' });
+    const sent = within(rowOf('Olivia Thompson')).getByRole('button', { name: 'Email sent: Olivia Thompson' });
     expect(sent.textContent).toBe('Email sent');
     expect((sent as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('by keyboard: Enter opens the preview, Escape closes it and nothing is sent', async () => {
     show(<People />);
-    screen.getByRole('button', { name: 'Help Yara R sign in' }).focus();
+    screen.getByRole('button', { name: 'Help to sign in: Yara R' }).focus();
     await userEvent.keyboard('{Enter}');
     expect(screen.getByRole('dialog', { name: 'Help Yara R sign in?' })).toBeTruthy();
     await userEvent.keyboard('{Escape}');
@@ -200,7 +200,7 @@ describe('Scenario: Help someone sign in', () => {
   it('within the hour: says that nothing was sent, and the button still reads "Email sent"', async () => {
     actions.help.mockResolvedValueOnce({ ok: false, error: 'limited' });
     show(<People />);
-    await userEvent.click(screen.getByRole('button', { name: 'Help Olivia Thompson sign in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Help to sign in: Olivia Thompson' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send the email' }));
     expect(screen.getByRole('alert').textContent).toBe(
       'Olivia Thompson got this email less than an hour ago. Nothing was sent.',
@@ -211,7 +211,7 @@ describe('Scenario: Help someone sign in', () => {
   it('a person who is no longer in the company: says so, and the button is as it was', async () => {
     actions.help.mockResolvedValueOnce({ ok: false, error: 'gone' });
     show(<People />);
-    await userEvent.click(screen.getByRole('button', { name: 'Help Olivia Thompson sign in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Help to sign in: Olivia Thompson' }));
     await userEvent.click(screen.getByRole('button', { name: 'Send the email' }));
     expect(screen.getByRole('alert').textContent).toContain('Nothing was sent.');
     expect(within(rowOf('Olivia Thompson')).getByRole('button').textContent).toBe('Help to sign in');
@@ -221,17 +221,42 @@ describe('Scenario: Help someone sign in', () => {
 describe('Scenario: Send an invitation again', () => {
   it('sends at once for that invitation, the button reads "Email sent", and no link is shown', async () => {
     const { container } = show(<People />);
-    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to sofia@example.com again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send again: the invitation to sofia@example.com' }));
     expect(actions.again.mock.calls).toEqual([[{ workspaceId: WORKSPACE, invitationId: 'sofia@example.com' }]]);
     expect(within(rowOf('sofia@example.com')).getByRole('button').textContent).toBe('Email sent');
     expect(container.textContent).not.toMatch(/https?:|token/);
     expect(container.querySelector('input')?.getAttribute('type')).not.toBe('text');
   });
 
+  it('no place free: says the company must free a place or get more, and the button is offered again', async () => {
+    actions.again.mockResolvedValueOnce({ ok: false, error: 'places_full' });
+    show(<People />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send again: the invitation to sofia@example.com' }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'The invitation to sofia@example.com had ended and this company has no place free. It must free a place or get more places first. Nothing was sent.',
+    );
+    expect(within(rowOf('sofia@example.com')).getByRole('button').textContent).toBe('Send again');
+  });
+
+  it('a help confirmed while another email is still on its way is not sent, and the page says so', async () => {
+    const waiting = Promise.withResolvers<unknown>();
+    actions.again.mockImplementationOnce(() => waiting.promise);
+    show(<People />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send again: the invitation to hana@example.com' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Help to sign in: Olivia Thompson' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send the email' }));
+    expect(actions.help).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Another email was still being sent, so this one was not. Try again.',
+    );
+    expect(within(rowOf('Olivia Thompson')).getByRole('button').textContent).toBe('Help to sign in');
+    await act(async () => waiting.resolve({ ok: true }));
+  });
+
   it('a failed send says so and offers the button again', async () => {
     actions.again.mockRejectedValueOnce(new Error('network'));
     show(<People />);
-    await userEvent.click(screen.getByRole('button', { name: 'Send the invitation to hana@example.com again' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send again: the invitation to hana@example.com' }));
     expect(screen.getByRole('alert').textContent).toBe('That did not go through. Nothing was sent.');
     expect(within(rowOf('hana@example.com')).getByRole('button').textContent).toBe('Send again');
   });
@@ -241,7 +266,37 @@ describe('who is offered the sends', () => {
   it('a role that may not send (Sales) sees the list with no Help column and no button', () => {
     show(<People help={null} />);
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).not.toContain('Help');
-    expect(screen.queryByRole('button', { name: /Help .* sign in|Send the invitation/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Help to sign in|^Send again/ })).toBeNull();
+  });
+
+  it('"You can: Help someone sign in" is said only to someone who is offered the buttons', () => {
+    show(<People help={null} />);
+    expect(screen.getByText('See names, roles and last visit')).toBeTruthy();
+    expect(screen.queryByText('Help someone sign in')).toBeNull();
+    cleanup();
+    show(<People />);
+    expect(screen.getByText('Help someone sign in')).toBeTruthy();
+  });
+
+  it('a button’s accessible name starts with the words it shows (WCAG 2.5.3)', () => {
+    show(<People />);
+    for (const button of within(screen.getByRole('table')).getAllByRole('button'))
+      expect(button.getAttribute('aria-label')?.startsWith(button.textContent ?? '')).toBe(true);
+  });
+
+  it('a workspace that is not active: said once, and neither send is offered', () => {
+    show(<People help="not_active" />);
+    expect(
+      screen.getByText('This workspace is not active, so “Help to sign in” and “Send again” are not available.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Help to sign in|^Send again/ })).toBeNull();
+    expect(screen.queryByText('Help someone sign in')).toBeNull();
+  });
+
+  it('a paused person has no button: they are refused on sign-in until the company resumes them', () => {
+    show(<People rows={[{ ...member('Karim M', 'recruiter'), paused: true }, member('Yara R', 'admin')]} />);
+    expect(within(rowOf('Karim M')).queryByRole('button')).toBeNull();
+    expect(within(rowOf('Yara R')).getByRole('button', { name: 'Help to sign in: Yara R' })).toBeTruthy();
   });
 
   it('where no email is sent, both are said to be not available, once, and neither is offered', () => {
@@ -251,7 +306,7 @@ describe('who is offered the sends', () => {
         'No email is sent in this environment, so “Help to sign in” and “Send again” are not available here.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Help .* sign in|Send the invitation/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Help to sign in|^Send again/ })).toBeNull();
   });
 });
 

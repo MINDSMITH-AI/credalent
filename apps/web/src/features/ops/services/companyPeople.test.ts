@@ -76,6 +76,12 @@ it('says when the person had the email within the hour, and when no email is sen
   expect(await help()).toEqual({ ok: false, error: 'limited' });
   server.resendCompanyInvitation.mockResolvedValueOnce('off');
   expect(await again()).toEqual({ ok: false, error: 'off' });
+  for (const refused of ['not_active', 'places_full'] as const) {
+    server.resendCompanyInvitation.mockResolvedValueOnce(refused);
+    expect(await again()).toEqual({ ok: false, error: refused });
+  }
+  server.sendSignInHelp.mockResolvedValueOnce('not_active');
+  expect(await help()).toEqual({ ok: false, error: 'not_active' });
 });
 
 it('an unexpected error logs its type only, never an address', async () => {

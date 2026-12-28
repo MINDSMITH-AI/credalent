@@ -199,10 +199,11 @@ import { getInvoices, getVatMaster } from './invoices';
 import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
-import type { CompanyPersonRow } from '@/features/ops/domain/companyPeople.ts';
+import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/companyPeople.ts';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getWorkspaces } from './workspace';
+import { membersLock } from './features';
 
 // The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
 // the people who run Credalent, each with one role: the Owners named in PLATFORM_OPERATOR_EMAILS and the team in
@@ -2424,7 +2425,7 @@ export async function companyPeople(workspaceId: string): Promise<{
   workspace: { id: string; name: string };
   rows: CompanyPersonRow[];
   now: Date;
-  help: 'on' | 'off' | null;
+  help: CompanyPeopleView['help'];
 } | null> {
   const { userId, role } = await platformOperator('company.people_view');
   const summary = await opsReads().workspaces.getSummary(workspaceId);
@@ -2472,16 +2473,27 @@ export async function companyPeople(workspaceId: string): Promise<{
       invited: { by: memberName(userOf.get(invitedBy) ?? null), at: sentAt, expired },
     })),
   ];
-  const help = !operatorMay(role, 'company.people') ? null : getNotifications() ? 'on' : 'off';
+  // Nobody signs in to, or joins, a workspace that is not active: the sends are refused there, and the page says so.
+  const help = !operatorMay(role, 'company.people')
+    ? null
+    : !getNotifications()
+      ? 'off'
+      : summary.status !== 'active'
+        ? 'not_active'
+        : 'on';
   return { workspace: { id: summary.id, name: summary.name }, rows, now: clock(), help };
 }
 
+/** What a send from a company's people page answers when it sent nothing; `sent` otherwise. */
+type PeopleSend = 'sent' | 'off' | 'not_active';
+
 /**
  * "Help to sign in": one email to the member with the sign-in page's address, from the operator, at most one an hour
- * per person. `off` where no email is sent. Throws `WorkspaceError('not_found')` unless the person is on that workspace's
- * team. Checks the policy itself too.
+ * per person. `off` where no email is sent; `not_active` for a workspace that is suspended, not approved or waiting.
+ * Throws `WorkspaceError('not_found')` unless the person is an active member of that workspace. Checks the policy
+ * itself too.
  */
-export async function sendSignInHelp(workspaceId: string, memberUserId: string): Promise<'sent' | 'limited' | 'off'> {
+export async function sendSignInHelp(workspaceId: string, memberUserId: string): Promise<PeopleSend | 'limited'> {
   const operator = await platformOperator('company.people');
   const outbound = getNotifications();
   if (!outbound) return 'off';
@@ -2492,6 +2504,7 @@ export async function sendSignInHelp(workspaceId: string, memberUserId: string):
       const user = await getIdentity().getUser(memberUserId, { tx });
       if (!user) throw new WorkspaceError('not_found');
       return queueSignInHelp(outbound.notifications, tx, {
+        workspaceId,
         userId: memberUserId,
         to: user.email,
         // The operator's confirmed press is the action that causes it (AGENTS.md 1.5).
@@ -2505,22 +2518,36 @@ export async function sendSignInHelp(workspaceId: string, memberUserId: string):
 }
 
 /**
- * An invitation's "Send again": its new link goes to the invited address by email, from the person who invited, and to
- * nobody else: nothing is returned. `off` where no email is sent. Throws `WorkspaceError('invitation_invalid')` for an
- * invitation that is not an open one of that workspace. Checks the policy itself too.
+ * An invitation's "Send again": its new link goes to the invited address by email and to nobody else: only a word comes
+ * back. From the person who invited while they are still an active member, with their words; otherwise from the
+ * workspace, with no reply address and without them. `off` where no email is sent; `not_active` for a workspace that is
+ * not active; `places_full` when the link had ended, its role uses a place and the company has none free (the company's
+ * own limit, claimed in the same transaction; nothing is limited in the pilot). Throws
+ * `WorkspaceError('invitation_invalid')` for an invitation that is not a pending one of that workspace. Checks the
+ * policy itself too.
  */
-export async function resendCompanyInvitation(workspaceId: string, invitationId: string): Promise<'sent' | 'off'> {
+export async function resendCompanyInvitation(
+  workspaceId: string,
+  invitationId: string,
+): Promise<PeopleSend | 'places_full'> {
   const { userId: operatorId } = await platformOperator('company.people');
   const outbound = getNotifications();
   if (!outbound) return 'off';
   const summary = await opsReads().workspaces.getSummary(workspaceId);
   if (!summary) throw new WorkspaceError('invitation_invalid');
   const t = await getTranslations(defaultLocale, defaultTimeZone);
-  await companyPeopleConsole().resendInvitation(
+  return companyPeopleConsole().resendInvitation(
     { operatorId, workspaceId, invitationId },
-    async (tx, invitation, token) => {
-      const inviter = await getIdentity().getUser(invitation.invitedBy, { tx });
+    async (tx, invitation, token, inviterActive) => {
+      const inviter = inviterActive ? await getIdentity().getUser(invitation.invitedBy, { tx }) : null;
       const name = memberName(inviter) ?? summary.name;
+      // An operator reads no job and no group (ADR-012 point 7), so the email does not name them as the first one did.
+      const scope =
+        invitation.jobIds.length + invitation.clientIds.length > 0
+          ? t('emails.memberInvitation.givenJobs')
+          : invitation.groupId
+            ? t('emails.memberInvitation.givenGroup')
+            : null;
       await outbound.notifications.queueEmail(
         { tx, workspaceId },
         {
@@ -2535,19 +2562,15 @@ export async function resendCompanyInvitation(workspaceId: string, invitationId:
           },
           data: {
             role: invitation.role,
-            // An operator reads no job (ADR-012 point 7), so the email does not name them as the first one did.
-            scope:
-              invitation.jobIds.length + invitation.clientIds.length > 0
-                ? t('emails.memberInvitation.givenJobs')
-                : null,
+            scope,
             expiresAt: invitation.expiresAt,
             link: `${outbound.origin}/invite?${new URLSearchParams({ token })}`,
-            // The inviter's own words go again, as in the first email; the operator is never shown them.
-            ...(invitation.words && { words: invitation.words }),
+            // SAFETY: the email signs the words with its sender, so they go only while the inviter is that sender.
+            ...(invitation.words && inviter && { words: invitation.words }),
           },
         },
       );
     },
+    async (tx) => (await membersLock({ tx, workspaceId })) !== null,
   );
-  return 'sent';
 }
