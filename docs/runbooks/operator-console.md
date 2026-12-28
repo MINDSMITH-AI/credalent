@@ -246,3 +246,7 @@ Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [A
 5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.
 
 Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself. When a draft fails, the worker logs `credalent.billing.drafts_failed` with a count and tries again on its next pass; look first for a plan with no price or a missing VAT rate.
+
+## Model change log (`/ops/quality`)
+
+When a release changes how scoring behaves, an operator who may run quality work writes one entry under "Add a change": the version (`YYYY.MM`), the release day, one plain sentence for everyone and, if useful, the prompt versions it covers. "Correct" replaces a sentence with a reason; the audit log keeps the earlier one. Entries are never deleted and change no score.

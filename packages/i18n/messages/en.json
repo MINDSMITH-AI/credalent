@@ -4277,7 +4277,64 @@
         }
       },
       "reasonCount": "{reason}: {count}",
-      "noReasons": "None"
+      "noReasons": "None",
+      "modelLog": {
+        "title": "Model change log",
+        "empty": "No model changes recorded yet.",
+        "heading": "{version} · {date}",
+        "added": "{version} added to the log.",
+        "failed": "That did not go through. Nothing was changed.",
+        "add": {
+          "open": "Add a change",
+          "title": "Add a change",
+          "close": "Close",
+          "cancel": "Cancel",
+          "preview": "Preview",
+          "edit": "Edit",
+          "confirm": "Add to the log",
+          "pending": "Adding…"
+        },
+        "correct": {
+          "open": "Correct",
+          "openName": "Correct {version}",
+          "title": "Correct {version}",
+          "body": "The new sentence replaces the one shown. The earlier one stays in the audit log with your reason.",
+          "confirm": "Save correction",
+          "pending": "Saving…",
+          "reason": "Reason",
+          "reasonHelp": "At least 10 characters. Do not name a person. Kept in the audit log.",
+          "done": "Correction saved."
+        },
+        "fields": {
+          "version": "Version",
+          "versionHelp": "Year and month, such as {example}",
+          "date": "Release date",
+          "sentence": "What changed",
+          "sentenceHelp": "Write what changed for everyone, never about one candidate. Do not name a person.",
+          "templates": "Prompt versions it covers (optional)"
+        },
+        "refused": {
+          "version_form": "Use the form {example}",
+          "version_taken": "There is already an entry for this version",
+          "date_required": "Choose the release date",
+          "date_future": "The release date cannot be in the future",
+          "sentence_required": "Write what changed",
+          "sentence_long": "Use at most 240 characters",
+          "email": "Remove the email address. Write for everyone, never about one candidate.",
+          "phone": "Remove the phone number. Write for everyone, never about one candidate.",
+          "url": "Remove the web address. Write for everyone, never about one candidate.",
+          "prompt_unreleased": "This prompt version was never released",
+          "reason_required": "Give a reason of at least 10 characters",
+          "unchanged": "The sentence is the same as before",
+          "not_found": "This entry is no longer there"
+        },
+        "pager": {
+          "label": "Pages of the model change log",
+          "previous": "Previous",
+          "next": "Next",
+          "status": "Page {page} of {pages}"
+        }
+      }
     },
     "audit": {
       "title": "Audit log",
@@ -4374,7 +4431,9 @@
         "subscriptionEffectiveOn": "Change starts on",
         "trialEndsOn": "Trial ends on",
         "messageId": "Message",
-        "assigneeUserId": "Who has it"
+        "assigneeUserId": "Who has it",
+        "modelVersion": "Model version",
+        "modelSentence": "What changed"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -4501,6 +4560,10 @@
           "handled": "Job request marked handled",
           "declined": "Job request declined",
           "expired": "Old job request deleted"
+        },
+        "model_change": {
+          "added": "Model change added",
+          "corrected": "Model change corrected"
         },
         "invoice": {
           "drafted": "Invoice drafted",
