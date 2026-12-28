@@ -133,7 +133,6 @@ export type PortalPorts = OutcomePorts & {
   requestQuestionStoreFor(tx: Tx): RequestQuestionStore;
   /** True only for a clean `portal` file uploaded through this request's link. */
   cleanPortalFile(tx: Tx, workspaceId: string, requestId: string, fileId: string): Promise<boolean>;
-  /** False for a workspace that takes no new work (suspended, pending, rejected), read as the system in `tx`. */
   /** Whether the workspace's requests may be answered: also while it is suspended (AIV-P2-037). */
   takesAnswers(tx: Tx, workspaceId: string): Promise<boolean>;
   /** The job's title, the candidate's name and the job's competency names, read as the system in `tx`. */
@@ -464,8 +463,8 @@ export function portalUseCases(p: PortalPorts) {
 
     /**
      * The candidate's request on this job for their own list (AIV-P3-013), in the workspace's scoped transaction `tx`:
-     * waiting for them, or sent. Null for none, a draft, a closed one, one whose link has expired, or a workspace that
-     * takes no new work. Not authorised itself: the caller reached the candidate through the account's own link.
+     * waiting for them, or sent. Null for none, a draft, a closed one, one whose link has expired, or a workspace whose
+     * requests may not be answered (pending or rejected). Not authorised itself: the caller reached the candidate through the account's own link.
      */
     async requestFor(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<MyRequest | null> {
       const store = p.requestStoreFor(tx);

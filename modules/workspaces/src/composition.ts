@@ -526,6 +526,44 @@ export const createCompanyPeople = (
 
 /** The worker's hold on a suspended workspace's messages (AIV-P2-037, packages/db `createConsumer`'s `pause`). */
 export function createHeldMessages(db: Db, now: () => Date) {
+  /**
+   * Puts up to `limit` of an active workspace's held messages back on their queues, oldest event first (message ids are
+   * time-ordered). No transaction or lock is open while sending: the worker has one side connection, and an operator
+   * may be suspending. A message is deleted only once sent, so a crash between the two sends it again and its inbox row
+   * skips it.
+   */
+  const release = async (
+    workspaceId: string,
+    send: (queue: string, envelope: Envelope) => Promise<unknown>,
+    limit: number,
+  ) => {
+    const rows = await withWorkspace(db, workspaceId, async (tx) =>
+      (await workspaceActiveAsSystem(tx, workspaceId))
+        ? tx
+            .select()
+            .from(heldMessage)
+            .where(eq(heldMessage.workspaceId, workspaceId))
+            .orderBy(heldMessage.messageId)
+            .limit(limit)
+        : ([] as (typeof heldMessage.$inferSelect)[]),
+    );
+    const sent: typeof rows = [];
+    try {
+      for (const row of rows) {
+        await send(row.queue, envelopeSchema.parse(row.envelope));
+        sent.push(row);
+      }
+    } finally {
+      if (sent.length)
+        await withWorkspace(db, workspaceId, async (tx) => {
+          for (const row of sent)
+            await tx
+              .delete(heldMessage)
+              .where(and(eq(heldMessage.queue, row.queue), eq(heldMessage.messageId, row.messageId)));
+        });
+    }
+    return sent.length;
+  };
   return {
     paused: (workspaceId: string) =>
       withWorkspace(db, workspaceId, (tx) => workspaceSuspendedAsSystem(tx, workspaceId)),
@@ -536,27 +574,22 @@ export function createHeldMessages(db: Db, now: () => Date) {
           .values({ queue, messageId: envelope.id, workspaceId: envelope.workspaceId, envelope, heldAt: now() })
           .onConflictDoNothing();
       }),
-    /**
-     * Puts up to `limit` of an active workspace's held messages back on their queues, oldest event first (message ids
-     * are time-ordered). A failure keeps them all for the next pass; one sent twice is skipped by its inbox row.
-     */
-    release: (workspaceId: string, send: (queue: string, envelope: Envelope) => Promise<unknown>, limit: number) =>
-      withWorkspace(db, workspaceId, async (tx) => {
-        if (!(await workspaceActiveAsSystem(tx, workspaceId))) return 0;
-        const rows = await tx
-          .select()
-          .from(heldMessage)
-          .where(eq(heldMessage.workspaceId, workspaceId))
-          .orderBy(heldMessage.messageId)
-          .limit(limit)
-          .for('update', { skipLocked: true });
-        for (const row of rows) {
-          await send(row.queue, envelopeSchema.parse(row.envelope));
-          await tx
-            .delete(heldMessage)
-            .where(and(eq(heldMessage.queue, row.queue), eq(heldMessage.messageId, row.messageId)));
+    release,
+    /** `release` for each workspace; one that fails is reported and does not stop the others. */
+    async releaseAll(
+      workspaceIds: string[],
+      send: (queue: string, envelope: Envelope) => Promise<unknown>,
+      limit: number,
+      onFailed: (workspaceId: string, error: unknown) => void,
+    ): Promise<number> {
+      let released = 0;
+      for (const workspaceId of workspaceIds)
+        try {
+          released += await release(workspaceId, send, limit);
+        } catch (error) {
+          onFailed(workspaceId, error);
         }
-        return rows.length;
-      }),
+      return released;
+    },
   };
 }

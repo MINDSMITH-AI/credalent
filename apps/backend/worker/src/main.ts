@@ -545,6 +545,8 @@ const CONSUMERS: Record<string, Parameters<typeof createConsumer>[0]['handlers']
         records: personRecordsAsSystem,
         requestWaits: async (tx, workspaceId, requestId) =>
           (await readRequestAsSystem(tx, workspaceId, requestId))?.status === 'answered',
+        requestAsks: async (tx, workspaceId, requestId) =>
+          ['sent', 'opened'].includes((await readRequestAsSystem(tx, workspaceId, requestId))?.status ?? ''),
         jobStage: async (tx, workspaceId, jobId) => (await readJobAsSystem(tx, workspaceId, jobId))?.stage ?? null,
         supportAccessWaits: (tx, workspaceId, accessId, userId) =>
           accessRequestWaitsAsSystem(tx, workspaceId, accessId, userId, now()),
@@ -1296,13 +1298,18 @@ const sendMessages = systemConsumer(
 // not flood the queues.
 const releaseHeld = systemConsumer(
   "put a reactivated workspace's held messages back on their queues: each active workspace in its own transaction, under its RLS",
-  async () => {
-    let released = 0;
-    for (const { id, status } of await createWorkspaceDirectory(appDb).listStatuses())
-      if (status === 'active')
-        released += await held.release(id, (queue, envelope) => scheduler.schedule(queue, envelope, now()), 100);
-    return released;
-  },
+  async () =>
+    held.releaseAll(
+      (await createWorkspaceDirectory(appDb).listStatuses()).filter((w) => w.status === 'active').map((w) => w.id),
+      (queue, envelope) => scheduler.schedule(queue, envelope, now()),
+      100,
+      // The opaque id and the error's name only (AGENTS.md 1.2).
+      (workspaceId, error) =>
+        log.warn(
+          { 'workspace.id': workspaceId, 'error.type': error instanceof Error ? error.name : 'unknown' },
+          'held message release failed',
+        ),
+    ),
 );
 const NOTIFY_EVERY_MS = 60_000;
 let notifiedAt = 0;

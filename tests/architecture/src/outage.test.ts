@@ -48,4 +48,14 @@ describe('every AI handler goes through the shared reschedule helper', () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !/\bscheduler\b/.test(call))).toEqual([]);
   });
+
+  // SAFETY: mutation check: `pause: held` dropped from createConsumer -> this test failed
+  // SAFETY: mutation check: the `releaseHeld()` call dropped from the worker's loop -> this test failed
+  it("the worker's every consumer holds a suspended workspace's messages, and puts them back (AIV-P2-037)", () => {
+    const main = source('apps/backend/worker/src/main.ts');
+    const calls = main.match(/createConsumer\(\{[^}]*\}/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((call) => !/\bpause\b/.test(call))).toEqual([]);
+    expect(main).toContain('await releaseHeld()');
+  });
 });

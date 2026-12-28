@@ -31,6 +31,7 @@ import { pgSchema } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { recheckReads } from './recheckReads.ts';
 
 // AIV-P1-040 against real PostgreSQL as aivera_app, with a fake clock and an in-memory Service Bus scheduler: the
 // follow-up consumer on the evidence queue, through the same createConsumer the worker runs. Synthetic cast only.
@@ -510,7 +511,9 @@ const heldIn = async (workspaceId: string) =>
   )[0]?.n;
 
 describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
-  const [TAREK, MAYA, IMRAN] = [1, 2, 3].map((n) => `0190d4a2-0000-7000-8000-00000000c10${n}`) as [
+  const [TAREK, MAYA, IMRAN, RANA, SARAH] = [1, 2, 3, 4, 5].map((n) => `0190d4a2-0000-7000-8000-00000000c10${n}`) as [
+    string,
+    string,
     string,
     string,
     string,
@@ -549,15 +552,11 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
             fetch: acs,
           },
           recheck: {
-            requestCandidate: async () => null,
-            decision: async () => null,
-            stage: async () => null,
+            ...recheckReads,
             person: async () => true,
             records: async (_tx, _workspaceId, personId) => [personId],
-            requestWaits: async () => true,
+            stage: async () => null,
             jobStage: async () => null,
-            supportAccessWaits: async () => true,
-            member: async () => true,
           },
         }),
       ]),
@@ -646,6 +645,92 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
     for (const { queue, envelope } of await release()) await to(queue, envelope);
     expect(await reminders(id)).toBe(0);
     expect(await as((ctx) => evidence.getRequest(ctx, id))).toMatchObject({ status: 'closed' });
+  });
+
+  // SAFETY: mutation check: `release` counted a row sent before sending it -> this test failed
+  // SAFETY: mutation check: `releaseAll` rethrew a workspace's failure -> this test failed
+  it('sends held work with nothing open, sends it again after a crash and runs it once, and one failure stops no other', async () => {
+    const other = (
+      await workspaces.createWorkspace({
+        name: 'Gulf hiring team',
+        company: 'Gulf hiring team',
+        hiringFocus: 'AI',
+        synthetic: true,
+        creatorUserId: crypto.randomUUID(),
+      })
+    ).id;
+    const asked = newEnvelope(AiAsked, {
+      workspaceId: w1,
+      payload: { requestId: crypto.randomUUID() },
+      occurredAt: clock,
+    });
+    await status('suspended');
+    await to('assessment', asked);
+    await status('active');
+    ai.mockClear();
+    // The message reaches the queue, then the worker dies before the held row is deleted.
+    await expect(
+      held.release(
+        w1,
+        async (queue, envelope) => {
+          // Nothing is open while sending: an operator can suspend meanwhile.
+          await admin.transaction(async (tx) => {
+            await tx.execute(sql`set local lock_timeout = '1s'`);
+            await tx.execute(sql`update workspaces.workspace set status = 'active' where id = ${w1}`);
+          });
+          await to(queue, envelope);
+          throw new Error('the worker stopped');
+        },
+        100,
+      ),
+    ).rejects.toThrow('the worker stopped');
+    expect(await heldIn(w1)).toBe(1);
+
+    await held.hold('assessment', { ...asked, id: crypto.randomUUID(), workspaceId: other });
+    const failed: string[] = [];
+    const released = await held.releaseAll(
+      [other, w1],
+      async (queue, envelope) => {
+        if (envelope.workspaceId === other) throw new Error('bus refused');
+        await to(queue, envelope);
+      },
+      100,
+      (workspaceId) => failed.push(workspaceId),
+    );
+    expect(failed).toEqual([other]);
+    expect(released).toBe(1);
+    expect(await heldIn(w1)).toBe(0);
+    expect(await heldIn(other)).toBe(1);
+    expect(ai).toHaveBeenCalledTimes(1);
+  });
+
+  // SAFETY: mutation check: stillDue no longer asked `requestAsks` for a reminder -> both cases failed
+  it.each(['answered', 'closed'])('a reminder held in the queue is not sent once its request is %s', async (after) => {
+    clock = SENT_ON;
+    const id = await send(after === 'answered' ? RANA : SARAH, { followUp: true });
+    await to('evidence', sentEvent(id, after === 'answered' ? RANA : SARAH));
+    clock = slotsOf(id)[0]?.at ?? clock;
+    await to('evidence', slotsOf(id)[0]?.envelope as Envelope);
+    const [row] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ messageId: string }>(sql`select id::text as "messageId" from notifications.message
+        where caused_by = ${id} and template = 'evidence-request-reminder' and status = 'queued'`),
+    );
+    await status('suspended');
+    await to(
+      'notifications',
+      newEnvelope(EmailQueuedV1, { workspaceId: w1, payload: { messageId: row?.messageId ?? '' }, occurredAt: clock }),
+    );
+    await withWorkspace(app, w1, (tx) =>
+      tx.execute(sql`update evidence.request set status = ${after} where id = ${id}`),
+    );
+    await status('active');
+    acs.mockClear();
+    for (const { queue, envelope } of await release()) await to(queue, envelope);
+    expect(acs).not.toHaveBeenCalled();
+    const [sent] = await withWorkspace(app, w1, (tx) =>
+      tx.execute<{ status: string }>(sql`select status from notifications.message where id = ${row?.messageId}`),
+    );
+    expect(sent?.status).toBe('cancelled');
   });
 
   // SAFETY: mutation check: the email handler ignored SENT_WHILE_PAUSED -> this test failed

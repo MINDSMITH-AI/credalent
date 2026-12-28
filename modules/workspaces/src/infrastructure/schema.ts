@@ -663,7 +663,6 @@ export const teamImportRow = workspaces
   )
   .enableRLS();
 
-// The module's events (TeamInvitationRequested.v1) and its handled messages (packages/db outboxTable, inboxTable).
 /**
  * The worker's messages for a suspended workspace (AIV-P2-037), kept until reactivation: here and not on the queue,
  * which drops a message after 14 days. Opaque ids only, as every envelope.
@@ -686,5 +685,6 @@ export const heldMessage = workspaces
   )
   .enableRLS();
 
+// The module's events (TeamInvitationRequested.v1) and its handled messages (packages/db outboxTable, inboxTable).
 export const outbox = outboxTable(workspaces);
 export const inbox = inboxTable(workspaces);
