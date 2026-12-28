@@ -68,7 +68,7 @@ const addMember = (workspaceId: string, userId: string, role: AssignableRole) =>
       sql`insert into workspaces.member (workspace_id, user_id, role, status) values (${workspaceId}, ${userId}, ${role}, 'active')`,
     ),
   );
-/** A workspace as `createWorkspace` makes it today: Ayesha its admin, and no owner (ADR-029 point 10, release 1). */
+/** A workspace still without an owner (ADR-029 point 10: one made before the owner role): Ayesha its admin. */
 const company = async (name: string) => {
   const { id } = await workspaces.createWorkspace({
     name,
@@ -77,6 +77,7 @@ const company = async (name: string) => {
     synthetic: true,
     creatorUserId: AYESHA,
   });
+  await admin.execute(sql`update workspaces.member set role = 'admin' where workspace_id = ${id} and role = 'owner'`);
   await addMember(id, RANA, 'recruiter');
   await addMember(id, HUDA, 'hiring_owner');
   await addMember(id, LINA, 'interviewer');

@@ -46,9 +46,16 @@ const show = () =>
     </IntlProvider>,
   );
 const box = () => screen.getByRole('searchbox', { name: 'Search workspaces and requests' });
-const said = () => screen.getByRole('status').textContent;
+// The region announces; it is not a `status`, so a page's own status stays the only one (the console's e2e reads it).
+const said = () => document.querySelector('[aria-live="polite"]')?.textContent;
 
 describe('The console search box', () => {
+  it('holds an empty live region, and no status, before anything is typed', () => {
+    show();
+    expect(said()).toBe('');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('lists the groups, moves the focus with the arrows and closes on Escape', async () => {
     search.mockResolvedValue(FOUND);
     const { container } = show();

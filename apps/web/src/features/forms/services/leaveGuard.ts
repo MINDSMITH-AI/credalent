@@ -2,7 +2,7 @@
 // typed, and `onLink` for a click on a link to another page of the app (the sidebar, the breadcrumb), which never
 // unloads the page. Returns the cleanup.
 // shortcut: the browser's Back within the app is not intercepted (the App Router offers no way to); the draft is kept in
-// this tab (draftStorage.ts), so coming back restores it; a master-data form has no kept draft, so Back leaves it. Intercept Back if
+// this tab (draftStorage.ts), so coming back restores it; a master-data form and a job's interview rounds have no kept draft, so Back leaves them. Intercept Back if
 // Next.js adds a navigation guard.
 const beforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 

@@ -133,10 +133,11 @@ export function ConsoleSearch({ view, onChoose }: { view: ConsoleSearchView; onC
             : 'sr-only'
         }
       >
-        {/* In the page from the start, so a change in it is announced. */}
-        <output aria-live="polite" className="block px-3 py-1 text-meta text-text-2">
-          {view.open ? message : ''}
-        </output>
+        {/* In the page from the start, so a change in it is announced. Not `role="status"`: this bar is on every
+            console page, and an empty status there stands beside the page's own. */}
+        <div aria-live="polite" aria-atomic="true">
+          {view.open && message && <p className="px-3 py-1 text-meta text-text-2">{message}</p>}
+        </div>
         {view.open && found > 0 && (
           // A press keeps the focus where it is: Safari gives a clicked link none, and the panel would close first.
           <div

@@ -31,7 +31,8 @@ export function classifyTerm(input: string): ConsoleTerm {
 
 export type ConsoleWorkspaceResult = { id: string; name: string; type: WorkspaceType };
 export type ConsoleRequestResult =
-  | { kind: 'privacy'; id: string; workspaceName: string; ending: string }
+  /** `workspaceName` is null when the request reaches several workspaces (AIV-P5-018). */
+  | { kind: 'privacy'; id: string; workspaceName: string | null; ending: string }
   | { kind: 'listing'; id: string; workspaceName: string; title: string };
 export type ConsoleResults = {
   workspaces: ConsoleWorkspaceResult[];

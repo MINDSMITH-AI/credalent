@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { chooseOption, listedOptions } from '@credalent/ui/testing';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { CvRetryView } from '@/features/evidence-profile/domain/cvStatus.ts';
@@ -225,6 +226,17 @@ describe('Inbox', () => {
     const link = within(rowOf('Lukas Schmidt')).getByRole('link', { name: 'Answered your request: review the answer' });
     expect(link.getAttribute('href')).toBe(`/app/candidates/p-lukas?job=j-qa&from=${FROM_INBOX}#answers`);
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
+  });
+
+  // AIV-P2-229: status never by colour alone (DESIGN.md): the chip is its icon and the word.
+  it('Scenario Outline: An answered request shows its chip on the candidate\'s row: "Answered" with its icon', () => {
+    const cvOnly = { source: 'cv_only' } as const;
+    const sara = { ...row('p-sara', 'Sara Al Qahtani', done(0, cvOnly)), answered: true, request: 'answered' as const };
+    show(<Inbox view={ready({ rows: [sara, row('p-paolo', 'Paolo Garcia', done(0, cvOnly))] })} />);
+    const chip = within(rowOf('Sara Al Qahtani')).getByText('Answered');
+    // The icon is decorative: the word carries the meaning.
+    expect(chip.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(within(rowOf('Paolo Garcia')).queryByText('Answered')).toBeNull();
   });
 
   it('AIV-P1-692: a page of rows with its range, and a pager in place of Show more', async () => {
@@ -532,6 +544,28 @@ describe('Inbox CV mentions', () => {
       jobId: failed('Anna Schmidt')[0]?.jobId,
     });
     expect(within(rowOf('Anna Schmidt')).getByText('Score: not yet available')).toBeTruthy();
+  });
+
+  // AIV-P1-705: a CV with no result for too long is named, and can be asked for again.
+  it('says a stuck CV is not read yet, with "Try again" and no number, titled by what its file says of the job', async () => {
+    const retry = retryView();
+    const stuck = [
+      unassessed('p-new', 'Unnamed applicant', { status: 'not_read', retrySourceId: 'src-9', title: 'QA Engineer CV' }),
+      unassessed('p-other', 'Unnamed applicant', { status: 'reading' }),
+    ];
+    const { container } = show(
+      <Inbox view={ready({ data: { rows: stuck, worth: [] }, rows: stuck, total: 2 })} retry={retry} />,
+    );
+    const stuckRow = within(rowOf('QA Engineer CV'));
+    expect(stuckRow.getByText('CV not read yet')).toBeTruthy();
+    expect(stuckRow.getByText('Score: not yet available')).toBeTruthy();
+    expect(stuckRow.queryByRole('img')).toBeNull();
+    await userEvent.click(stuckRow.getByRole('button', { name: 'Try again to read the CV of QA Engineer CV' }));
+    expect(retry.onRetry).toHaveBeenCalledWith({ kind: 'cv', sourceId: 'src-9', jobId: stuck[0]?.jobId });
+    const reading = within(rowOf('Unnamed applicant'));
+    expect(reading.getByText('Reading CV…')).toBeTruthy();
+    expect(reading.queryByRole('button', { name: /Try again/ })).toBeNull();
+    expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
   it('disables "Try again" while a retry runs and says when it did not work', () => {

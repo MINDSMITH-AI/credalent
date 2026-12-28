@@ -5,6 +5,7 @@ import { Button } from './Button.tsx';
 import { Chip } from './Chip.tsx';
 import { cx } from './cx.ts';
 import { Dialog, DialogFooter, type DialogProps } from './Dialog.tsx';
+import { onePress } from './onePress.ts';
 
 // AGENTS.md 1.5: every proposed change is shown first and applied only by Confirm. The card never performs the
 // action; it emits onConfirm, onEdit and onCancel. All labels come from i18n through props.
@@ -96,7 +97,7 @@ function PreviewBody({ cancelRef, pinned, ...p }: BodyProps) {
       variant="primary"
       aria-busy={p.pending || undefined}
       disabled={!p.pending && p.confirmDisabled}
-      onClick={p.confirm}
+      {...onePress(p.confirm)}
     >
       {p.pending ? p.pendingLabel : p.confirmLabel}
     </Button>

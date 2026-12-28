@@ -14,3 +14,6 @@ REVOKE DELETE, TRUNCATE ON ops.operator_bell FROM aivera_app;
 -- A website role request (AIV-P5-016): only its status is ever written after it is stored; the daily job deletes it.
 REVOKE UPDATE, TRUNCATE ON ops.role_request FROM aivera_app;
 GRANT UPDATE (status, decided_by, decided_at) ON ops.role_request TO aivera_app;
+-- The scoring model change log (AIV-P5-073): entries are never deleted, and a correction writes the sentence only.
+REVOKE UPDATE, DELETE, TRUNCATE ON ops.model_change_log FROM aivera_app;
+GRANT UPDATE (sentence) ON ops.model_change_log TO aivera_app;

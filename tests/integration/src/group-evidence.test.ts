@@ -288,6 +288,8 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   resolveContradiction: (ctx) => evidence.resolveContradiction(ctx, of.comparisonId, resolution),
   requestCvParse: (ctx) => evidence.requestCvParse(ctx, { candidateId, fileId: of.cvFileId, synthetic: true }),
   retryCvParse: (ctx) => evidence.retryCvParse(ctx, of.cvSourceId, jobId),
+  planReread: (ctx) => evidence.planReread(ctx, { candidateId, jobId }),
+  rereadCv: (ctx) => evidence.rereadCv(ctx, { candidateId, jobId }),
   requestDocumentRead: (ctx) =>
     evidence.requestDocumentRead(ctx, { candidateId, fileId: of.fileId, label: 'Document', synthetic: true }),
   requestLinkRead: (ctx) =>
@@ -580,6 +582,8 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       resolveContradiction: 'done',
       requestCvParse: 'done',
       retryCvParse: 'evidence:not_retryable',
+      planReread: 'done',
+      rereadCv: 'evidence:not_retryable',
       requestRepositoryRefresh: 'done',
       createDraftRequests: 'done',
       listCandidateCvs: 'done',
@@ -812,8 +816,22 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await linkFor(RANA, theirs)).toBe('issued');
   });
 
-  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests -> this test failed (her answered
-  // request on the Dune Logistics job was listed)
+  // AIV-P1-707: the profile's CV card names the job each CV came in on.
+  // SAFETY: mutation check: `reachJobIds` not asked in filesOfPerson and the policy application_job_scope set to true ->
+  // this test failed (Layla was told of the Dune job); with either one of the two in place it passes
+  it('the files a person on both groups’ jobs applied with are hers only for the job she sees', async () => {
+    const [hers, theirs] = [await arrived(tarek, f1), await arrived(tarek, d1)];
+    const of = async (userId: string) =>
+      (await as(userId, (ctx) => intake.filesOfPerson(ctx, tarek))).filter(
+        (f) => f.fileId === hers || f.fileId === theirs,
+      );
+    expect(await of(LAYLA)).toEqual([{ fileId: hers, jobId: f1 }]);
+    expect((await of(RANA)).map((f) => f.jobId).toSorted()).toEqual([f1, d1].toSorted());
+  });
+
+  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests and `app.job_scope` set to 'all' around
+  // its read -> this test failed (her answered request on the Dune Logistics job was listed); re-checked 28 Dec 2026
+  // (AIV-P2-229): with the filter alone dropped it passes, the job scope policy on evidence.request hides the row.
   // SAFETY: mutation check: the `seen` filter dropped from refusedUploadCounts -> this test failed (the refused file of
   // the Dune Logistics request was counted)
   it('My desk: her answered requests and their refused uploads hold only the jobs she sees', async () => {
@@ -839,6 +857,51 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       );
     } finally {
       await look(null);
+    }
+  });
+
+  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests and `app.job_scope` set to 'all' around
+  // its read -> this test failed (the questions-only request she sent on the Dune Logistics job was listed). With the
+  // filter alone dropped it passes: the job scope policy on evidence.request is the second layer and hides it.
+  it('My desk: a request of only practical facts or only questions is narrowed to the jobs she sees too (AIV-P2-229)', async () => {
+    const mark = await apply(d1, 'Mark Reyes');
+    const [facts, questions] = await as(OMAR, async (ctx) => {
+      const onFalcon = await evidence.createDraftRequest(ctx, { candidateId: tarek, jobId: f1, questionsOnly: true });
+      await evidence.saveRequestFacts(ctx, onFalcon.id, ['notice']);
+      const onDune = await evidence.createDraftRequest(ctx, { candidateId: mark, jobId: d1, questionsOnly: true });
+      const question = {
+        id: crypto.randomUUID(),
+        type: 'short_text',
+        label: 'When could you start?',
+        help: '',
+        required: true,
+        options: [],
+        competencyId: '',
+        task: '',
+        minutes: '',
+        aiPolicy: '',
+      };
+      await evidence.saveRequestQuestions(ctx, onDune.id, [question]);
+      // His answer as the portal stores it.
+      await ctx.tx.execute(
+        sql`insert into evidence.request_question_answer (workspace_id, request_id, question_id, text, updated_at)
+            values (${gulf}, ${onDune.id}, ${question.id}, 'In January.', ${NOW.toISOString()})`,
+      );
+      return [onFalcon.id, onDune.id];
+    });
+    // Both sent by her, answered and processed; the Dune Logistics job has since left her reach.
+    await admin.execute(sql`update evidence.request set status = 'answered', sent_at = ${NOW.toISOString()},
+        requested_by = ${LAYLA}, ingested_at = ${NOW.toISOString()} where id in (${facts}, ${questions})`);
+    const hers = () => as(LAYLA, async (ctx) => (await evidence.listAnsweredRequests(ctx)).map((r) => r.requestId));
+    try {
+      expect(await hers()).toContain(facts);
+      expect(await hers()).not.toContain(questions);
+      await look('look');
+      expect(await hers()).toEqual(expect.arrayContaining([facts, questions]));
+    } finally {
+      await look(null);
+      // Tarek Mansour's next request on this job is another test's.
+      await admin.execute(sql`delete from evidence.request where id in (${facts}, ${questions})`);
     }
   });
 

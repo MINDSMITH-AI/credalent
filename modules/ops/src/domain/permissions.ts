@@ -39,6 +39,7 @@ export const OPERATOR_PERMISSIONS = {
   'subscription.change': { owner: Y },
   'places.give': { owner: Y, admin: TWO },
   'trial.extend': { owner: Y },
+  'company.people_view': { owner: Y, admin: Y, sales: Y, support: Y },
   'company.people': { owner: Y, admin: Y, support: Y },
   'company.owner': { owner: TWO },
   'business.view': { owner: Y, admin: Y, sales: Y, marketing: Y, view_only: Y },

@@ -46,7 +46,7 @@ export const submitInput = z.strictObject({
 });
 
 /** How a save ended: stored or not, or why this scorecard takes no more changes from this page. */
-export type SaveOutcome = boolean | 'submitted' | 'closed' | 'newInterviewer';
+export type SaveOutcome = boolean | 'submitted' | 'closed' | 'newInterviewer' | 'gone';
 
 /** How a submit ended, as the form says it. */
 export type SubmitOutcome =

@@ -182,7 +182,7 @@ describe('Feature: Recruiters see their workspaces and jobs from ChatGPT or Clau
         connectorEnabled,
       })),
     ).toEqual([
-      { id: meridian, name: 'Meridian Talent', role: 'admin', connectorEnabled: true },
+      { id: meridian, name: 'Meridian Talent', role: 'owner', connectorEnabled: true },
       { id: gulf, name: 'Gulf Talent Partners', role: 'recruiter', connectorEnabled: true },
     ]);
     await workspaces.switchWorkspace({ userId: AYESHA }, gulf);

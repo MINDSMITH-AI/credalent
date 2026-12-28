@@ -4,7 +4,13 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { AssessmentContract } from '@credalent/assessment';
-import { createAssessment, createAssessmentHandlers } from '@credalent/assessment/composition';
+import {
+  createAssessment,
+  createAssessmentHandlers,
+  createCappedRescoreJob,
+  createCvLineRescoreJob,
+  createVerifiedBackfillJob,
+} from '@credalent/assessment/composition';
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import type { CandidatesContract } from '@credalent/candidates';
@@ -289,6 +295,14 @@ const counts = async (jobId: string) =>
       (select count(*)::int from assessment.result where job_id = ${jobId}) as results`)
   )[0] as { runs: number; results: number };
 
+/** What a re-score never touches: stages, holds, decisions and emails. */
+const movedOrContacted = (w: string) =>
+  rows(sql`select (select jsonb_agg(jsonb_build_array(id, stage, held) order by id) from intake.application
+      where workspace_id = ${w}) as applications,
+    (select count(*) from notifications.message where workspace_id = ${w}) as emails,
+    (select count(*) from notifications.outbox where workspace_id = ${w}) as queued,
+    (select count(*) from decisions.outbox where workspace_id = ${w}) as decisions`);
+
 /** Sara on "Senior AI Engineer" and "Staff Backend Engineer", scored on both. */
 const scene = async (beforeClose: (w: string, sara: string) => Promise<unknown> = async () => {}) => {
   const w = (
@@ -492,7 +506,11 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
       beforeClose: uploadCv,
       act: async ({ w, staff, sara }) => {
         cvText += '\nhttps://sara.credalent.example/cost-dashboard\n';
-        await as(w, (ctx) => evidence.rereadCv(ctx, sara, staff));
+        // Parsed by an older reader: links today's reader has read already are not asked for again (AIV-P1-703).
+        await as(w, (ctx) =>
+          ctx.tx.execute(sql`update evidence.cv_parse set links_version = null where candidate_id = ${sara}`),
+        );
+        expect(await as(w, (ctx) => evidence.rereadCv(ctx, { candidateId: sara, jobId: staff }))).not.toBeNull();
       },
     },
     {
@@ -569,13 +587,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     await record(w, sara, 'cv', CV_FILE_LINE);
     await work();
     expect(await latest(w, sara, senior)).toMatchObject({ backedScore: 75 });
-    const state = () =>
-      rows(sql`select (select jsonb_agg(jsonb_build_array(id, stage, held) order by id) from intake.application
-          where workspace_id = ${w}) as applications,
-        (select count(*) from notifications.message where workspace_id = ${w}) as emails,
-        (select count(*) from notifications.outbox where workspace_id = ${w}) as queued,
-        (select count(*) from decisions.outbox where workspace_id = ${w}) as decisions`);
-    const before = await state();
+    const before = await movedOrContacted(w);
     const staffBefore = await counts(staff);
     const seniorBefore = await counts(senior);
     minutes += 10;
@@ -600,7 +612,7 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
       { action: 'job.reopened', actor: { type: 'user', id: ALEX }, note: 'One more place.', occurredAt: clock() },
       { action: 'score.changed', actor: { type: 'system' } },
     ]);
-    expect(await state()).toEqual(before);
+    expect(await movedOrContacted(w)).toEqual(before);
   });
 
   it('Scenario: A reopening that fails before it commits leaves the job closed and requests nothing', async () => {
@@ -760,4 +772,79 @@ describe('Feature: The worker leaves a closed job’s scores alone until the job
     await work();
     expect(await latest(w, sara, senior)).toMatchObject({ backedScore: 100 });
   });
+});
+
+/** As apps/backend/worker/src/reassess.ts wires it, with no model. */
+const rescore = (w: string, create: typeof createCappedRescoreJob) =>
+  create({
+    db: app,
+    workspaceIds: async () => [w],
+    audit,
+    ...createApprovedRubricReads(),
+    evidenceForJob: readEvidenceForJobAsSystem,
+    applications: createApplicationReads(),
+    jobOpen,
+    identifiersOf: async () => null,
+    now: clock,
+  })();
+/** Results as an earlier formula stored them: a score today's formula does not give, and no verified levels. */
+const storedEarlier = (w: string) =>
+  admin.execute(sql`update assessment.result set backed_score = backed_score - 1, competencies =
+    (select jsonb_agg(c - 'verifiedLevel') from jsonb_array_elements(competencies) c) where workspace_id = ${w}`);
+
+describe('Feature: A one-off re-score leaves closed jobs alone, and reopening one catches it up (AIV-P1-766)', () => {
+  // SAFETY: mutation check: removed `jobOpen` from reassessJob -> all three rows failed (the closed job was re-scored too)
+  it.each([
+    { job: 'backfill-verified', create: createVerifiedBackfillJob },
+    { job: 'rescore-capped', create: createCappedRescoreJob },
+    { job: 'rescore-cv-lines', create: createCvLineRescoreJob },
+  ])('Scenario: $job re-scores and audits the open job only', async ({ create }) => {
+    const { w, senior, staff, sara } = await scene();
+    await close(w, senior);
+    await storedEarlier(w);
+    const closed = await scoresOf(w, senior);
+    minutes += 10;
+
+    expect(await rescore(w, create)).toEqual({ workspaces: 1, jobsChecked: 1 });
+
+    expect(await scoresOf(w, senior)).toEqual(closed);
+    expect(await latest(w, sara, staff)).toMatchObject({ backedScore: 75, upperBound: 100 });
+    expect((await trail(w, staff)).at(-1)).toMatchObject({
+      action: 'score.changed',
+      actor: { type: 'system' },
+      occurredAt: clock(),
+      after: { cause: 'rubric', causeId: staff },
+    });
+  });
+
+  it.each([{ mapping: 'on' }, { mapping: 'off' }])(
+    'Scenario: A job rescore-capped skipped catches up when reopened, with evidence mapping $mapping',
+    async ({ mapping }) => {
+      const { w, senior, sara } = await scene();
+      mappingOn = mapping === 'on';
+      await close(w, senior);
+      await storedEarlier(w);
+      await rescore(w, createCappedRescoreJob);
+      expect(await latest(w, sara, senior)).toMatchObject({ backedScore: 74 });
+      const before = await movedOrContacted(w);
+      minutes += 10;
+
+      await reopen(w, senior);
+      await work();
+
+      const result = await latest(w, sara, senior);
+      // The Cost claim still counts zero: it only widens the range.
+      expect(result).toMatchObject({ backedScore: 75, upperBound: 100 });
+      const cited = result?.competencies.flatMap((c) => c.proven.itemIds) ?? [];
+      expect(
+        await rows(sql`select s.kind from evidence.item i join evidence.source s on s.id = i.source_id
+          where i.id = any(${sql`array[${sql.join(cited, sql`, `)}]::uuid[]`})`),
+      ).toEqual([{ kind: 'repository' }]);
+      expect((await trail(w, senior)).slice(-2)).toMatchObject([
+        { action: 'job.reopened' },
+        { action: 'score.changed', actor: { type: 'system' }, occurredAt: clock() },
+      ]);
+      expect(await movedOrContacted(w)).toEqual(before);
+    },
+  );
 });

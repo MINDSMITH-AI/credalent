@@ -158,14 +158,29 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy|markDeletionRequest|workspaceNameTaken)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy|markDeletionRequest|workspaceNameTaken|helpToSignIn|listPeople)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P2-202, AIV-P2-203: the operator team's contracts hold writes that check no caller (`add`, `change`, `remove`) and
 // the console's team changes, so an app builds them in two files only: server/operatorTeam.ts, which hands out the reads,
 // the sign-in write and an invitation's two uses, and server/operator.ts, behind platformOperator(). Seeds and tests
-// build them too; they are not apps.
-const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole)\b/;
+// build them too; they are not apps. AIV-P2-204: a company's people (createCompanyPeople) check no caller either.
+// `listPeople` is also a candidates contract method, which no app calls: an app that needs it renames one of the two.
+const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole|createCompanyPeople)\b/;
 const TEAM_BUILDER_FILES = /[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/;
+// AIV-P2-226, AIV-P2-227: the hand-written messages' console takes the second person's agreement as a hook it cannot
+// tell from an empty one, and the approvals contract takes whoever its caller names. So an app builds the first only in
+// server/operator.ts (behind `guarded`) and the second only in server/operatorTeam.ts, which hands it to operator.ts,
+// and in the worker, which reads what waits for the operator emails.
+const SECOND_PERSON_BUILDERS: [RegExp, RegExp][] = [
+  [/\bcreateMessageConsole\b/, /[/\\]apps[/\\]web[/\\]src[/\\]server[/\\]operator\.ts$/],
+  [
+    /\bcreateApprovals\b/,
+    /[/\\]apps[/\\](?:web[/\\]src[/\\]server[/\\]operatorTeam|backend[/\\]worker[/\\]src[/\\]main)\.ts$/,
+  ],
+  // The web app's handle on that contract: operatorTeam.ts makes it and only operator.ts, behind `platformOperator`
+  // and with the rights each request needs, uses it.
+  [/\bgetApprovals\b/, /[/\\]apps[/\\]web[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/],
+];
 const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
@@ -474,7 +489,19 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-team-built-in-server',
           file: rel,
           detail:
-            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
+            "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole, createCompanyPeople) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
+        });
+
+      if (
+        kind === 'apps' &&
+        !/\.test\.tsx?$/.test(file) &&
+        SECOND_PERSON_BUILDERS.some(([builder, files]) => builder.test(readFileSync(file, 'utf8')) && !files.test(file))
+      )
+        violations.push({
+          rule: 'second-person-built-in-server',
+          file: rel,
+          detail:
+            'an app builds the message console (createMessageConsole) only in server/operator.ts and the approvals contract (createApprovals) only in server/operatorTeam.ts and the worker, and only server/operator.ts uses the web handle on it (getApprovals): nothing else may hand a message its agreement, or decide a request (ADR-029 point 8)',
         });
 
       if (
@@ -487,7 +514,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-only-writes',
           file: rel,
           detail:
-            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
+            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) and a company’s people (listPeople, helpToSignIn and its resendInvitation) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
         });
 
       if (

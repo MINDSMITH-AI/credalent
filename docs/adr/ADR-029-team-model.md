@@ -17,46 +17,47 @@ Every operator can do everything and is added by editing a secret. A company has
 5. **Every operator needs two-step sign-in**, as `platformOperator()` enforces today (ADR-012 point 10). No grace period.
 6. **The operator role table.** "Yes" is allowed alone; "2" is allowed only when a second person agrees (point 8); "–" is refused on the server. One permission map in `modules/ops/src/domain` is the only copy in code; the roles page is generated from it.
 
-   | Action                                    | Owner | Admin | Sales | Marketing | Support | Quality | View only |
-   | ----------------------------------------- | ----- | ----- | ----- | --------- | ------- | ------- | --------- |
-   | Open the console home                     | Yes   | Yes   | Yes   | Yes       | Yes     | Yes     | Yes       |
-   | See workspaces and usage                  | Yes   | Yes   | Yes   | –         | Yes     | Yes     | Yes       |
-   | Set up a new workspace, start a trial     | Yes   | Yes   | Yes   | –         | –       | –       | –         |
-   | Approve a new workspace                   | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Change an AI limit                        | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Suspend a workspace                       | 2     | 2     | –     | –         | –       | –       | –         |
-   | Reactivate a workspace                    | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Switch approval mode                      | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Moderate job listings                     | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Answer job requests from the website      | Yes   | Yes   | Yes   | –         | –       | –       | –         |
-   | Handle deletion requests                  | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Send parked events again                  | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Write news for users                      | Yes   | Yes   | –     | Yes       | –       | –       | –         |
-   | Send news to more than 500 people         | 2     | 2     | –     | 2         | –       | –       | –         |
-   | Send "act now" messages                   | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Answer support requests                   | Yes   | Yes   | –     | –         | Yes     | –       | –         |
-   | Ask to look inside a workspace            | Yes   | –     | –     | –         | Yes     | –       | –         |
-   | Read master data                          | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Edit skills and competencies              | Yes   | –     | –     | –         | –       | Yes     | –         |
-   | Publish master data                       | 2     | –     | –     | –         | –       | 2       | –         |
-   | Read scoring quality and evaluations      | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Run the quality check                     | Yes   | Yes   | –     | –         | –       | Yes     | –         |
-   | See the team and add or remove people     | Yes   | Yes   | –     | –         | –       | –       | –         |
-   | Make or remove an owner                   | 2     | –     | –     | –         | –       | –       | –         |
-   | Read the audit log                        | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
-   | Plans and prices                          | Yes   | –     | –     | –         | –       | –       | –         |
-   | Change a subscription                     | Yes   | –     | –     | –         | –       | –       | –         |
-   | Give a company more places                | Yes   | 2     | –     | –         | –       | –       | –         |
-   | Extend a trial                            | Yes   | –     | –     | –         | –       | –       | –         |
-   | See a company's people, help them sign in | Yes   | Yes   | –     | –         | Yes     | –       | –         |
-   | Change a company's owner                  | 2     | –     | –     | –         | –       | –       | –         |
-   | See sales, customers and visits           | Yes   | Yes   | Yes   | Yes       | –       | –       | Yes       |
-   | See and enter profit, cash and costs      | Yes   | –     | –     | –         | –       | –       | –         |
+   | Action                                | Owner | Admin | Sales | Marketing | Support | Quality | View only |
+   | ------------------------------------- | ----- | ----- | ----- | --------- | ------- | ------- | --------- |
+   | Open the console home                 | Yes   | Yes   | Yes   | Yes       | Yes     | Yes     | Yes       |
+   | See workspaces and usage              | Yes   | Yes   | Yes   | –         | Yes     | Yes     | Yes       |
+   | Set up a new workspace, start a trial | Yes   | Yes   | Yes   | –         | –       | –       | –         |
+   | Approve a new workspace               | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Change an AI limit                    | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Suspend a workspace                   | 2     | 2     | –     | –         | –       | –       | –         |
+   | Reactivate a workspace                | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Switch approval mode                  | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Moderate job listings                 | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Answer job requests from the website  | Yes   | Yes   | Yes   | –         | –       | –       | –         |
+   | Handle deletion requests              | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Send parked events again              | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Write news for users                  | Yes   | Yes   | –     | Yes       | –       | –       | –         |
+   | Send news to more than 500 people     | 2     | 2     | –     | 2         | –       | –       | –         |
+   | Send "act now" messages               | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Answer support requests               | Yes   | Yes   | –     | –         | Yes     | –       | –         |
+   | Ask to look inside a workspace        | Yes   | –     | –     | –         | Yes     | –       | –         |
+   | Read master data                      | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Edit skills and competencies          | Yes   | –     | –     | –         | –       | Yes     | –         |
+   | Publish master data                   | 2     | –     | –     | –         | –       | 2       | –         |
+   | Read scoring quality and evaluations  | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Run the quality check                 | Yes   | Yes   | –     | –         | –       | Yes     | –         |
+   | See the team and add or remove people | Yes   | Yes   | –     | –         | –       | –       | –         |
+   | Make or remove an owner               | 2     | –     | –     | –         | –       | –       | –         |
+   | Read the audit log                    | Yes   | Yes   | –     | –         | –       | Yes     | Yes       |
+   | Plans and prices                      | Yes   | –     | –     | –         | –       | –       | –         |
+   | Change a subscription                 | Yes   | –     | –     | –         | –       | –       | –         |
+   | Give a company more places            | Yes   | 2     | –     | –         | –       | –       | –         |
+   | Extend a trial                        | Yes   | –     | –     | –         | –       | –       | –         |
+   | See a company's people                | Yes   | Yes   | Yes   | –         | Yes     | –       | –         |
+   | Help a company's people sign in       | Yes   | Yes   | –     | –         | Yes     | –       | –         |
+   | Change a company's owner              | 2     | –     | –     | –         | –       | –       | –         |
+   | See sales, customers and visits       | Yes   | Yes   | Yes   | Yes       | –       | –       | Yes       |
+   | See and enter profit, cash and costs  | Yes   | –     | –     | –         | –       | –       | –         |
 
    Rows the artboard does not draw, and their answers: the console home is for every role (each sees only the figures its role may read); reading master data and scoring quality is for the roles that work on them plus View only, which "reads numbers"; moderation, approval mode and reactivation are Owner and Admin; subscriptions, plans, prices and trials are the Owner's alone; more places for a company are the Owner's, or an Admin's when a second person agrees (assumption 4); an Admin never invites, changes, pauses, removes or signs out an Owner. Nobody changes their own role or removes themselves. While every master data save is live at once (AIV-P2-136), a save is a publish and needs the publish right; reading the audit log does not show prices to a role without "Plans and prices": those entries say who, what and when only.
 
 7. **What no operator role sees.** A CV, a score, a ranking, evidence, an interview note, a decision, rubric content or any other candidate data (ADR-012 point 7, unchanged). New for AIV-P2-204: an operator whose role allows it may read a company's member names, emails, workspace role and last visit, to help them sign in, each read audited; never a candidate.
-8. **A second person's OK.** An action marked "2" is never applied by the person who asked. It needs a request that a different operator, whose role may do the action, agreed to; the request names the exact action and input, is used once, and expires 24 hours after it was asked. Both people are named in the platform audit log. Settled in AIV-P2-200: agreeing applies the change at once, as the person who asked, in one transaction with the agreement; the person who asked must still hold a role that may do it when the other agrees; nobody decides their own request, so a request asked by mistake is refused by a second person or left to expire; the request keeps the asker's reason and, for master data, the saved text, which the audit entries of the request never repeat.
+8. **A second person's OK.** An action marked "2" is never applied by the person who asked. It needs a request that a different operator, whose role may do the action, agreed to; the request names the exact action and input, is used once, and expires 24 hours after it was asked. Both people are named in the platform audit log. Settled in AIV-P2-200: agreeing applies the change at once, as the person who asked, in one transaction with the agreement; the person who asked must still hold a role that may do it when the other agrees; nobody agrees to or refuses their own request; the person who asked, and nobody else, may only take it back (AIV-P2-227, 27 Dec 2026: stored as `withdrawn`, which the database accepts from the asker alone, while it still refuses the asker for `agreed` and `refused`), after which it can never be agreed and the same change can be asked again at once; the request keeps the asker's reason and, for master data, the saved text, which the audit entries of the request never repeat. Settled in AIV-P2-226 (28 Dec 2026): where what a request applies needs further rights of its own (a message that is "act now", or to workspaces chosen from a list), the person who agrees and the person who asked must both hold them when it is agreed; an agreement to a message covers its words and the audience as chosen, not the exact number of people, and any change to an agreed message that still reaches more than 500 people needs a new agreement.
 9. **The company role table.** A workspace gets an `owner` role next to `admin`, `recruiter`, `hiring_owner` and `interviewer`.
 
    | Action                           | Owner | Admin | Recruiter                        | Hiring owner | Interviewer |
@@ -109,7 +110,7 @@ Each follows from the points above; the owner can change any of them.
 4. **Who acts is read from the team, not from the caller.** Every team change reads the acting person's role from their own `ops.operator` row under a lock, in the change's transaction, and applies the team rules there (`modules/ops/src/domain/teamRules.ts`, the only copy). The web layer still checks `platformOperator('<action>')` first.
 5. **A request for a second person holds who it is about:** the invited addresses, or the person's team row id. They are employees' own, kept in `ops.approval_request.input` with the rest of the request, shown only to roles that may make an Owner, and never repeated in an audit entry (point 8).
 6. **Removing someone hands over their open support requests** to a person who answers support now, in the removal's transaction; with open requests and nobody chosen, the removal is refused. The shared saved answers belong to nobody and need no hand-over. A person moved off Support by a role change keeps the requests they hold until someone passes them on (A-TeamPerson's "Her open requests stay with her" is not promised on the page, because she can no longer answer them).
-7. **The role's "can" lists** on the add-people form and a person's page are generated from the permission map; an action that no page or server action checks yet (today: setting up a workspace for a customer, a message to more than 500 people, more places for a company, changing a company's owner) is left out until it is built.
+7. **The role's "can" lists** on the add-people form and a person's page are generated from the permission map; an action that no page or server action checks yet (today: more places for a company, changing a company's owner) is left out until it is built.
 8. **A last day** is set when a person is invited and can be set, changed or cleared from their page, by the roles that manage the team under the same rules as any other change. It is today (UTC) or later. Someone with a last day is not made an Owner until it is cleared.
 9. **One lock order.** Every team change, an acceptance included, locks the Owner rows first, then the operator rows it reads, then the invitation; the public accept page's read takes no lock.
 10. **"Sign out everywhere" commits before its audit entry.** The rules are asked under the team's locks; the sessions are then ended by identity on its own connection, with no team lock held, and the entry is written after. A failed audit write leaves the sessions ended and says exactly that ("signed out, but the record could not be written"), never that nothing changed.
@@ -217,6 +218,17 @@ Each follows from point 11; the owner can change any of them.
 6. **Editing sends what changed,** never the whole group, so a colleague's change to the rest stays; it is saved whole or not at all.
 7. **A choice for one job is stored only where it differs from the group.** Choosing on the person's page what their groups give anyway removes the row, so the group goes on deciding. The card shows only for a recruiter in a group, where the choice does something.
 8. **"Add many at once" applies a row's group,** found by its name when the row is sent; the email a list sends is prepared per role, so it does not name the group.
+
+## Settled while building a company's people page (AIV-P2-204, 27 Dec 2026)
+
+Each follows from points 6 and 7; the owner can change any of them.
+
+1. **Seeing and helping are two rows of the table.** The ticket opens the page for the roles that see workspaces, without Quality and View only (names and emails are personal data), and keeps the help for Owner, Admin and Support. So Sales sees a company's people (the people it brought in) and sends nothing: `company.people_view` is the page, `company.people` is "Help to sign in" and an invitation's "Send again".
+2. **What is read.** One named read of the `workspaces` contract (`listPeople`), inside `withWorkspace(<that workspace>)` as the app role: the user ids and workspace roles of the people on the team (active or paused), whether each uses a place (the workspaces module's own rule, point 12, so the page and the limit cannot disagree), and for each invitation nobody accepted its id, address, role, inviter, when it was sent and whether its link ended. Identity gives names, emails and last visits by user id. No job, grant, client, title or candidate. Each opening is recorded on the server before the page renders (`ops.workspace_people_viewed`, the workspace's id).
+3. **"Help to sign in"** emails an active member of an active workspace the address of the sign-in page and where to set a new password there, from the operator. The email's schema accepts only an address whose path is `/sign-in`, with no query, fragment or sign-in details in it, so it can carry no token and signs nobody in; the web app fills it with its own public origin. The email is kept with the company the person was helped in, with the person's user id, so the worker's rule holds: it is sent only while they are still an active member there, and someone removed between the press and the send gets nothing. One per person an hour in a company, read from the stored emails (one that was cancelled or that the provider refused does not count); two presses at once wait for each other on a lock, so one is sent. A paused person is offered no help: they are refused on sign-in until the company resumes them. Audited in the company's own log as the operator and in the platform log (`member.sign_in_help_sent`, the member's user id).
+4. **"Send again"** replaces the invitation's link with the company's own re-issue rule (the old link opens nothing, its days start again) and emails the new one to the invited address. An invitation that is still open holds its place already. One whose link has ended takes a place again when its role uses one (point 12): the company's own members limit is claimed under its lock in the same transaction, before anything is written, exactly as the company's own "Send again" claims it, and with no place free nothing is sent and the operator is told the company must free a place or get more (only the Owner, or an Admin with a second person, gives more: point 6). In the pilot nothing is limited, as elsewhere. The email is from the person who invited, with their words, only while they are still an active member; otherwise it is from the workspace, with no reply address and without their words. The operator is never given the link: the use case answers a word. An operator reads no job and no group, so a hiring owner's or interviewer's email says "the jobs you are given" and a recruiter invited into a group reads "the group you are given", where the first email named them. Audited in both logs (`invitation.link_reissued`, the invitation's id).
+5. **Where no email is sent** (`OUTBOUND` off), and for a workspace that is suspended, not approved or still waiting, neither is offered: the page says so once, above the list, and the server refuses both. Nobody signs in to such a workspace and its invitation links are refused, so an email would only mislead. Reading its list stays allowed.
+6. **A person or invitation of another company** is not found: the page's workspace id is part of every action, and the read and both writes run under that workspace's tenant policy.
 
 ## Consequences
 

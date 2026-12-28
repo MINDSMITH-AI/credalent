@@ -884,6 +884,7 @@ describe('AIV-P1-263: the verified-share backfill', () => {
         candidatesForJob: async () => [],
         submittedToClient: async () => false,
       },
+      jobOpen: async () => true,
       identifiersOf: async () => null,
       // After every stored result (an earlier scenario ticks past NOW), as a real backfill runs after them.
       now: () => new Date(NOW.getTime() + 60_000),
@@ -935,6 +936,7 @@ describe('AIV-P1-271: the one-off re-score after the cap at the level needed', (
         candidatesForJob: async () => [],
         submittedToClient: async () => false,
       },
+      jobOpen: async () => true,
       identifiersOf: async () => null,
       now: () => new Date(NOW.getTime() + 120_000),
     });
@@ -1010,6 +1012,7 @@ describe('AIV-P1-285: the one-off re-score after one CV line counts once', () =>
         candidatesForJob: async () => [],
         submittedToClient: async () => false,
       },
+      jobOpen: async () => true,
       identifiersOf: async () => null,
       now: () => new Date(NOW.getTime() + 180_000),
     });

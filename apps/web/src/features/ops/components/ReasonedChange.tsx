@@ -21,7 +21,7 @@ export type ReasonedChangeProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Omit for a change that needs no reason: the card then has no reason field. */
-  reason?: { value: string; onChange: (value: string) => void; hint: string };
+  reason?: { value: string; onChange: (value: string) => void; hint: string; error?: string | undefined };
   canConfirm: boolean;
   /** Resolves to `false` for a refusal the form already explained (the card then stays open); a rejection also counts as one. */
   onConfirm: () => Promise<void | boolean>;
@@ -93,7 +93,7 @@ export function ReasonedChange({
         <p>{labels.body}</p>
         {children}
         {reason && (
-          <Field className="mt-4" label={labels.reason} help={reason.hint}>
+          <Field className="mt-4" label={labels.reason} help={reason.hint} error={reason.error}>
             {(control) => (
               <Textarea
                 {...control}

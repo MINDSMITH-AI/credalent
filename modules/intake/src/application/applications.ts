@@ -40,6 +40,8 @@ export type IntakeStore = {
   /** Inserts the application, or returns the one this person already has for this job (unique per person and job). */
   insertOrGetApplication(application: Application): Promise<Application>;
   insertSource(source: ApplicationSource): Promise<void>;
+  /** Every file the person's applications came with, each with the job it came in on, oldest arrival first. */
+  filesOfPerson(workspaceId: string, personId: string): Promise<{ fileId: string; jobId: string }[]>;
   /** Of `fileIds`, those on any application's arrival in the workspace. */
   filesOnSources(workspaceId: string, fileIds: string[]): Promise<string[]>;
   /** False, writing nothing, when a batch with this id exists already (the save's idempotency key). */
@@ -1041,6 +1043,15 @@ export function applicationUseCases({
       return personIds.length
         ? storeFor(ctx.tx).listAnyJobForPeople(ctx.workspaceId, personIds, await reachJobIds(ctx))
         : [];
+    },
+
+    async filesOfPerson(ctx: WorkspaceContext, personId: string): Promise<{ fileId: string; jobId: string }[]> {
+      // SAFETY: a raw file's id is for those who may open it: no job named, so job-scoped roles are refused (AGENTS.md
+      // 1.9), and a recruiter in a group is told of no job outside it (ADR-029 point 11).
+      await authorize(ctx, 'file.download', JOBS_IN_REACH);
+      const files = await storeFor(ctx.tx).filesOfPerson(ctx.workspaceId, personId);
+      const seen = await reachJobIds(ctx);
+      return seen ? files.filter((f) => seen.includes(f.jobId)) : files;
     },
 
     async listNewApplications(ctx: WorkspaceContext, jobId: string): Promise<NewApplication[]> {

@@ -16,6 +16,7 @@ import {
   effectiveStatus,
   submittedEarly,
   InterviewError,
+  JobOutOfReachError,
   KEPT_CLASHES_MAX,
   ONGOING,
   PANEL_MAX,
@@ -194,6 +195,8 @@ export type Ports = {
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
+  /** The jobs contract's `holdOpen`: holds the job's row against a close and refuses a closed job (AIV-P1-766). */
+  holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**
    * The competencies a candidate's evidence leaves open on the job (the assessment's `interviewGaps`), for a round
    * whose plan names none. Undefined in an app that does not wire it: such a round then cannot be planned there.
@@ -350,15 +353,23 @@ export const holdsScorecard = (ctx: WorkspaceContext, interview: Interview) =>
  * `scorecard.submit`; throws for anyone else, reading nothing more. Saving a draft and previewing its ratings
  * (AIV-P2-005) share it. With `recruiters`, a recruiter on the job too: recruiters look after an interview's meeting
  * summary for its interviewer (owner decision, 30 Nov 2026, AIV-P2-106), never its scorecard.
+ * `shownTo`: whose scorecard the caller's page showed. Row-level security hides an interview whose job the member lost,
+ * so nothing stored says it was theirs; their own page does, and gets `JobOutOfReachError` (AIV-P1-710). It is the same
+ * for an id that names nothing, so claiming one tells nobody that it exists.
  */
 export async function scorecardHolder(
   ports: Pick<Ports, 'storeFor' | 'jobResource' | 'authorize'>,
   ctx: WorkspaceContext,
   interviewId: string,
   recruiters = false,
+  shownTo?: string,
 ): Promise<Interview> {
   const interview = await ports.storeFor(ctx.tx).find(ctx.workspaceId, interviewId);
-  if (!interview) throw missingJobRecord(ctx, new InterviewError('interview_not_found'));
+  if (!interview) {
+    const scoped = JOB_SCOPED_ROLES.includes(ctx.role) || ctx.reach !== undefined;
+    if (scoped && shownTo === ctx.userId) throw new JobOutOfReachError();
+    throw missingJobRecord(ctx, new InterviewError('interview_not_found'));
+  }
   if (!holdsScorecard(ctx, interview) && !(recruiters && ctx.role === 'recruiter')) throw new ForbiddenError();
   // SAFETY: the job comes from the stored interview. One the member cannot reach (a hiring owner or interviewer
   // with no grant on it, ADR-005 point 6) is refused, even for the interview's own interviewer.
@@ -374,9 +385,11 @@ export async function scorecardHolder(
  * SAFETY: `interviewerUserId` is whose scorecard the page showed. A page opened before the hand-over, an admin's too, still
  * holds the words of the person who left however long it stays open: refused (`interviewer_changed`), so they are never
  * stored or submitted as someone else's (AGENTS.md 1.6).
+ * SAFETY: a closed job takes no save, fill or submit (`JobClosedError`, AIV-P1-766). The job is held until commit, so a
+ * close waits for this write or this write sees it closed; after the round, the order a member's removal takes them in.
  */
 export async function heldForWriting<T extends { interview: Interview }>(
-  ports: Pick<Ports, 'storeFor'>,
+  ports: Pick<Ports, 'storeFor' | 'holdOpen'>,
   ctx: WorkspaceContext,
   interviewerUserId: string,
   read: () => Promise<T>,
@@ -385,6 +398,7 @@ export async function heldForWriting<T extends { interview: Interview }>(
   await ports.storeFor(ctx.tx).lockRound(ctx.workspaceId, seen.applicationId, seen.round);
   const found = await read();
   if (found.interview.interviewerUserId !== interviewerUserId) throw new InterviewError('interviewer_changed');
+  await ports.holdOpen(ctx, found.interview.jobId);
   return found;
 }
 
@@ -691,7 +705,7 @@ export function interviewUseCases(ports: Ports) {
     ): Promise<void> {
       const draft = scorecardDraftSchema.parse(raw);
       const { interview } = await heldForWriting(ports, ctx, interviewerUserId, async () => ({
-        interview: await scorecardHolder(ports, ctx, interviewId),
+        interview: await scorecardHolder(ports, ctx, interviewId, false, interviewerUserId),
       }));
       draftOpen(interview);
       const ids = draft.competencies.map((c) => c.competencyId);

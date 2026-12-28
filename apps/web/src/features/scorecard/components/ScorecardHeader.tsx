@@ -52,7 +52,7 @@ export function ScorecardHeader({
                 job: view.job,
                 candidate: name,
               }),
-              t('scorecard.crumb', { name, round }),
+              t('scorecard.crumb', { round }),
             ]}
           />
         }

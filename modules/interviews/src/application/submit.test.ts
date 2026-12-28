@@ -1,3 +1,4 @@
+import { JobClosedError } from '@credalent/jobs';
 import { ForbiddenError, type Role, type WorkspaceContext } from '@credalent/workspaces';
 import { describe, expect, it, vi } from 'vitest';
 import type { Interview } from '../domain/interview.ts';
@@ -70,6 +71,7 @@ function setup(over: Partial<SubmitPorts> = {}, row = interview(), draft: Scorec
     storeFor: () => store,
     authorize: vi.fn(async () => undefined),
     jobResource: async (_ctx: WorkspaceContext, jobId: string) => (jobId === JOB.jobId ? JOB : null),
+    holdOpen: async () => undefined,
     isSyntheticWorkspace: async () => true,
     now: () => NOW,
     rubric: async () => RUBRIC,
@@ -377,6 +379,14 @@ describe('refusals write nothing', () => {
     await expect(
       submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
     ).rejects.toMatchObject({ code });
+    expect(calls).toEqual([]);
+  });
+
+  it('on a closed job: refused before anything is written (AIV-P1-766)', async () => {
+    const { submit, calls } = setup({ holdOpen: async () => Promise.reject(new JobClosedError(JOB.jobId)) });
+    await expect(
+      submit(ctxAs('interviewer'), id(60), { previewId: 'p1', interviewerUserId: LINA }),
+    ).rejects.toBeInstanceOf(JobClosedError);
     expect(calls).toEqual([]);
   });
 

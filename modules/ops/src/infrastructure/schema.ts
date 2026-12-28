@@ -78,6 +78,28 @@ export const operatorBell = ops.table('operator_bell', {
   email: boolean().notNull().default(true),
 });
 
+// The scoring model change log (AIV-P5-073): a person's sentence per released version. Platform data with no workspace
+// and nobody's personal data (tenancy.test.ts GLOBAL_TABLES). Never deleted; only the sentence is ever corrected.
+export const modelChangeLog = ops.table(
+  'model_change_log',
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    // YYYY.MM, one entry each.
+    version: text().notNull().unique(),
+    releasedOn: date('released_on', { mode: 'string' }).notNull(),
+    sentence: text().notNull(),
+    // Prompt template versions from @credalent/ai's released list; checked on the way in.
+    templateVersions: jsonb('template_versions').$type<string[]>().notNull(),
+    // The operator's identity user id (opaque, ADR-009).
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check('model_change_log_version_check', sql`${t.version} ~ '^20[0-9]{2}\\.(0[1-9]|1[0-2])$'`),
+    check('model_change_log_sentence_check', sql`char_length(${t.sentence}) between 1 and 240`),
+  ],
+);
+
 const oneOf = (values: readonly string[]) => sql.raw(`(${values.map((v) => `'${v}'`).join(', ')})`);
 
 // The business dashboard (AIV-P2-222, ADR-031): platform data with no workspace and no personal data
@@ -180,15 +202,20 @@ export const approvalRequest = ops.table(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     decidedBy: uuid('decided_by'),
     // `expired`: closed by the next identical ask after its 24 hours, by nobody, so that ask can be stored.
-    decision: text({ enum: ['agreed', 'refused', 'expired'] }),
+    // `withdrawn`: taken back by the person who asked (AIV-P2-227).
+    decision: text({ enum: ['agreed', 'refused', 'expired', 'withdrawn'] }),
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     // Set with the agreement, in the transaction of the change it allowed: a request is used once.
     usedAt: timestamp('used_at', { withTimezone: true }),
   },
   (t) => [
-    // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does.
-    check('approval_request_two_people', sql`${t.decidedBy} is null or ${t.decidedBy} <> ${t.askedBy}`),
-    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired')`),
+    // Never the same person as asker and decider (ADR-029 point 8), whatever the code above does; except that the asker,
+    // and nobody else, takes their own request back (AIV-P2-227).
+    check(
+      'approval_request_two_people',
+      sql`${t.decidedBy} is null or (${t.decidedBy} = ${t.askedBy}) = (${t.decision} is not distinct from 'withdrawn')`,
+    ),
+    check('approval_request_decision_check', sql`${t.decision} in ('agreed', 'refused', 'expired', 'withdrawn')`),
     check(
       'approval_request_decided_whole',
       sql`(${t.decision} is null) = (${t.decidedAt} is null) and (${t.decidedBy} is not null) = (${t.decision} is not null and ${t.decision} <> 'expired')`,

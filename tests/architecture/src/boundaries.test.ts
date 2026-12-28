@@ -115,6 +115,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // SAFETY: mutation check: dropped editDraftPlan from OPERATOR_ONLY_CALL -> this test failed (features/plan-edit/services/e.ts missing)
   // SAFETY: mutation check: dropped listRequests|openCounts|todayFigures|workspaceFacts from OPERATOR_ONLY_CALL -> this test failed (support-a to support-d missing)
   // SAFETY: mutation check: dropped setPaused|takeBackInvitation, then handOver|heldBy, from OPERATOR_ONLY_CALL -> this test failed (team-a, then team-b missing)
+  // SAFETY: mutation check: dropped listPeople from OPERATOR_ONLY_CALL -> this test failed (team-c missing)
   it('a call to changeStatus, pausePublicListings, setApprovalRequired or a catalogue draft write outside server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
@@ -143,6 +144,7 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
       'apps/web/src/features/support-d/services/d.ts',
       'apps/web/src/features/team-a/services/a.ts',
       'apps/web/src/features/team-b/services/b.ts',
+      'apps/web/src/features/team-c/services/c.ts',
     ]);
   });
 
@@ -150,12 +152,31 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
   // server/operator.ts only; their unchecked writes and the console's team changes reach nothing else.
   // SAFETY: mutation check: removed the operator-team-built-in-server check -> this test failed
   // SAFETY: mutation check: allowed every server file (TEAM_BUILDER_FILES matched any) -> this test failed (teamElsewhere.ts missing)
-  it('createOperatorTeam or createTeamConsole outside server/operatorTeam.ts and server/operator.ts is reported', () => {
+  // SAFETY: mutation check: took createCompanyPeople out of TEAM_BUILDER -> this test failed (peopleElsewhere.ts missing)
+  it('createOperatorTeam, createTeamConsole or createCompanyPeople outside server/operatorTeam.ts and server/operator.ts is reported', () => {
     expect(
       findViolations(fixture('operator-writes'))
         .filter((v) => v.rule === 'operator-team-built-in-server')
         .map((v) => v.file),
-    ).toEqual(['apps/web/src/server/teamElsewhere.ts']);
+    ).toEqual(['apps/web/src/server/peopleElsewhere.ts', 'apps/web/src/server/teamElsewhere.ts']);
+  });
+
+  // AIV-P2-226, AIV-P2-227: the message console and the approvals contract are built where the guard is, nowhere else.
+  // SAFETY: mutation check: removed the second-person-built-in-server check -> this test failed
+  // SAFETY: mutation check: dropped createMessageConsole from SECOND_PERSON_BUILDERS -> this test failed (newsElsewhere.ts, features/news missing); dropped createApprovals -> failed (approvalsElsewhere.ts missing)
+  // SAFETY: mutation check: allowed every file to build both (the file patterns matched anything) -> this test failed (empty list)
+  // SAFETY: mutation check: dropped getApprovals from SECOND_PERSON_BUILDERS -> this test failed (approvalsUser.ts missing)
+  it('createMessageConsole outside server/operator.ts, createApprovals outside server/operatorTeam.ts and the worker, or getApprovals outside those two server files, is reported', () => {
+    expect(
+      findViolations(fixture('operator-writes'))
+        .filter((v) => v.rule === 'second-person-built-in-server')
+        .map((v) => v.file),
+    ).toEqual([
+      'apps/web/src/features/news/services/send.ts',
+      'apps/web/src/server/approvalsElsewhere.ts',
+      'apps/web/src/server/approvalsUser.ts',
+      'apps/web/src/server/newsElsewhere.ts',
+    ]);
   });
 
   // AIV-P3-008: the candidate site's recruiter-role context is used by candidate-site code only.

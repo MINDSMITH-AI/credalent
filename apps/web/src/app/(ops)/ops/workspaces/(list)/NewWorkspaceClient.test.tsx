@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewWorkspaceClient } from './NewWorkspaceClient.tsx';
@@ -54,10 +54,23 @@ describe('Feature: Create a workspace from the console', () => {
     expect(await screen.findByText(SUMMARY)).toBeTruthy();
     expect(actions.create).not.toHaveBeenCalled();
 
-    await user.dblClick(screen.getByRole('button', { name: 'Create workspace' }));
+    // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
+    const sendButton = screen.getByRole('button', { name: 'Create workspace' });
+    fireEvent.click(sendButton);
+    fireEvent.click(sendButton);
     expect(actions.create).toHaveBeenCalledTimes(1);
     expect(actions.create.mock.calls[0]?.[0]).toMatchObject({ type: 'agency', name: 'Trial Agency (example)' });
     expect((await screen.findByRole('status')).textContent).toContain('Trial Agency (example) is created.');
+  });
+
+  // AIV-P1-767: the name check answers at once here, before the second click.
+  // SAFETY: mutation check: the card took a double click's second press -> this test failed (created)
+  it('a double click on "Preview" shows the summary and creates nothing', async () => {
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.dblClick(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(SUMMARY)).toBeTruthy();
+    expect(actions.create).not.toHaveBeenCalled();
   });
 
   it('"Back to edit" keeps what was typed and creates nothing', async () => {

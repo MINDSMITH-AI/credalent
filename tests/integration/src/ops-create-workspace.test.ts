@@ -7,7 +7,7 @@ import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
 import type { WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaceDirectory, createWorkspaces } from '@credalent/workspaces/composition';
+import { createCompanyPeople, createWorkspaceDirectory, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -153,12 +153,46 @@ describe('Feature: Create a workspace from the console and start its trial', () 
     const fourth = '0190d4a2-0000-7000-8000-00000000c004';
     const created = await create(fourth, 'Fourth Agency (example)');
     await workspaces.acceptInvitation({ userId: OMAR, email: EMAIL }, created?.token ?? '');
-    expect(await workspaces.getMembership(OMAR, fourth)).toMatchObject({ role: 'admin' });
+    // AIV-P2-206 (ADR-029 point 10): the workspace had no owner and no admin, so the customer's first admin is its owner.
+    // The operator who created it is no member of it.
+    expect(await workspaces.getMembership(OMAR, fourth)).toMatchObject({ role: 'owner' });
+    expect(
+      [...(await admin.execute(sql`select user_id from workspaces.member where workspace_id = ${fourth}`))].map(
+        (m) => m['user_id'],
+      ),
+    ).toEqual([OMAR]);
     // A hiring owner is on the team and takes no place.
     await admin.execute(sql`
       insert into workspaces.member (workspace_id, user_id, role, status)
       values (${fourth}, ${PIA}, 'hiring_owner', 'active')`);
     const summary = await createWorkspaceDirectory(app, { now: () => now }).getSummary(fourth);
     expect(summary).toMatchObject({ activeMembers: 2, placeMembers: 1 });
+  });
+
+  // AIV-P2-204: the console made the invitation, so its inviter is no member; "Send again" still renews it.
+  it("an operator's invitation is sent again: a new link, not signed as the operator's, and the old one dead", async () => {
+    const fifth = '0190d4a2-0000-7000-8000-00000000c005';
+    const created = await create(fifth, 'Fifth Agency (example)');
+    const [invitation] = await admin.execute<{ id: string }>(
+      sql`select id from workspaces.invitation where workspace_id = ${fifth}`,
+    );
+    const sent: { token: string; inviterActive: boolean }[] = [];
+    await expect(
+      createCompanyPeople(app, audit, () => now).resendInvitation(
+        { operatorId: PIA, workspaceId: fifth, invitationId: invitation?.id ?? '' },
+        async (_tx, _invitation, token, inviterActive) => {
+          sent.push({ token, inviterActive });
+        },
+        async () => false,
+      ),
+    ).resolves.toBe('sent');
+    expect(sent).toMatchObject([{ inviterActive: false }]);
+    const person = { userId: OMAR, email: EMAIL };
+    await expect(workspaces.acceptInvitation(person, created?.token ?? '')).rejects.toMatchObject({
+      code: 'invitation_invalid',
+    });
+    await workspaces.acceptInvitation(person, sent[0]?.token ?? '');
+    // The first admin of a workspace with no owner joins as its owner (ADR-029 point 10).
+    expect(await workspaces.getMembership(OMAR, fifth)).toMatchObject({ role: 'owner' });
   });
 });
