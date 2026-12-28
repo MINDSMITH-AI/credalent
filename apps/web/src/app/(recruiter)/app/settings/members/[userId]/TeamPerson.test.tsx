@@ -18,12 +18,14 @@ const actions = vi.hoisted(() => ({
     link: null,
   })),
   signOut: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
+  pause: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
   choices: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
   remove: vi.fn(async (_input: unknown): Promise<unknown> => ({ ok: true })),
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('@/features/members/services/memberActions.ts', () => ({ manageMember: actions.manage }));
 vi.mock('@/features/members/services/personActions.ts', () => ({
+  pausePerson: actions.pause,
   signOutPerson: actions.signOut,
   removeFromTeam: actions.remove,
   setJobChoices: actions.choices,
@@ -61,6 +63,7 @@ const olivia = (over: Partial<PersonFacts> = {}): PersonFacts => ({
   clients: null,
   inGroups: null,
   work: [],
+  askedToOwn: false,
   lately: [],
   ...over,
 });
@@ -136,11 +139,13 @@ describe('the page', () => {
     expect((await axe.run(container, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
   });
 
-  it('a person with no entries reads "Nothing yet."; a paused one reads "Paused", and no button resumes them yet', () => {
+  it('a person with no entries reads "Nothing yet."; a paused one reads "Paused", and can only be resumed', () => {
     show(olivia({ status: 'paused' }));
     expect(screen.getByText('Nothing yet.')).toBeTruthy();
     expect(screen.getByText('Paused')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /pause|resume/i })).toBeNull();
+    expect(screen.getAllByRole('button', { name: /pause|resume/i }).map((b) => b.textContent)).toEqual([
+      'Resume access',
+    ]);
   });
 
   it.each([
@@ -230,6 +235,80 @@ describe('Scenario: Change jobs', () => {
     cleanup();
     show();
     expect(screen.queryByRole('heading', { name: 'Their jobs' })).toBeNull();
+  });
+});
+
+describe('Scenario: Pause and resume', () => {
+  const PAUSE = 'Pause access for Olivia Thompson?';
+
+  it('by keyboard: the preview says what stays, nothing is sent until she confirms, then the page says so', async () => {
+    show(olivia({ work: WORK }));
+    screen.getByRole('button', { name: 'Pause access' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const preview = dialog(PAUSE);
+    for (const says of [
+      'Their place stays used. Their other workspaces work as before. Their ChatGPT or Claude connection stops here too.',
+      'They still hold: 2 interviews. A pause hands nothing over.',
+      'They are refused here from the next page they open.',
+      'Resuming gives back what they could do, with the same jobs.',
+    ])
+      expect(preview.textContent).toContain(says);
+    expect(document.activeElement?.textContent).toBe('Cancel');
+    expect(misnamed(document.body)).toEqual([]);
+    expect((await axe.run(preview, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    expect(actions.pause).not.toHaveBeenCalled();
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement?.textContent).toBe('Pause access');
+    await userEvent.keyboard('{Enter}');
+    expect(actions.pause).toHaveBeenCalledExactlyOnceWith({ userId: 'olivia', intent: 'pause' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Olivia Thompson is paused.');
+  });
+
+  it('Escape and Cancel pause nobody; a hiring owner has no place and no connection, and their jobs are counted', async () => {
+    const job = { key: 'job:qa', kind: 'job', items: [{ id: 'qa', label: 'QA Automation Engineer' }], choices: [] };
+    show(olivia({ role: 'hiring_owner', work: [job as WorkGroup, ...WORK] }));
+    await press('Pause access');
+    expect(dialog(PAUSE).textContent).not.toMatch(/place|ChatGPT|Claude|take over/);
+    expect(dialog(PAUSE).textContent).toContain('They still hold: 1 job, 2 interviews.');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await press('Pause access');
+    await press('Cancel', dialog(PAUSE));
+    expect(actions.pause).not.toHaveBeenCalled();
+  });
+
+  it('an admin asked to take the workspace over: the preview says that request ends', async () => {
+    show(olivia({ role: 'admin', askedToOwn: true }));
+    await press('Pause access');
+    expect(dialog(PAUSE).textContent).toContain('The request for them to take over the workspace ends.');
+  });
+
+  it('someone paused is resumed after a preview of their own', async () => {
+    show(olivia({ status: 'paused', work: WORK }));
+    await press('Resume access');
+    const preview = dialog('Resume access for Olivia Thompson?');
+    expect(preview.textContent).toContain('They can work here again from the next page they open');
+    expect(preview.textContent).not.toContain('hold');
+    expect((await axe.run(preview, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await press('Resume access', preview);
+    expect(actions.pause).toHaveBeenCalledExactlyOnceWith({ userId: 'olivia', intent: 'resume' });
+    expect(screen.getByRole('status').textContent).toBe('Olivia Thompson can work here again.');
+  });
+
+  it.each([
+    ['changed', 'Their access was already changed. Nothing was changed now. Close this to see it.', 1],
+    ['undoOpen', /^This person handed the workspace over and can still undo it\./, 0],
+    ['failed', 'That did not go through. Nothing was changed. Try again.', 0],
+  ])('%s keeps the preview open and says why', async (error, says, refreshed) => {
+    actions.pause.mockResolvedValueOnce({ ok: false, error });
+    show();
+    await press('Pause access');
+    await press('Pause access', dialog(PAUSE));
+    const alert = within(dialog(PAUSE)).getByRole('alert').textContent;
+    if (typeof says === 'string') expect(alert).toBe(says);
+    else expect(alert).toMatch(says);
+    expect(router.refresh).toHaveBeenCalledTimes(refreshed);
   });
 });
 

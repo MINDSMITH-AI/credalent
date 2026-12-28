@@ -11,3 +11,6 @@ GRANT UPDATE (decided_by, decision, decided_at, used_at) ON ops.approval_request
 REVOKE DELETE, TRUNCATE ON ops.operator_invitation FROM aivera_app;
 -- An operator's own bell row (AIV-P2-230) is made and updated, never removed by the app.
 REVOKE DELETE, TRUNCATE ON ops.operator_bell FROM aivera_app;
+-- A website role request (AIV-P5-016): only its status is ever written after it is stored; the daily job deletes it.
+REVOKE UPDATE, TRUNCATE ON ops.role_request FROM aivera_app;
+GRANT UPDATE (status, decided_by, decided_at) ON ops.role_request TO aivera_app;

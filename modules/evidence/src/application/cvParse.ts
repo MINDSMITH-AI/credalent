@@ -111,6 +111,8 @@ export type CvParseStore = {
   ): Promise<void>;
   /** The words of every item stored for the source. */
   excerpts(workspaceId: string, sourceId: string): Promise<string[]>;
+  /** A pending parse waiting out a model outage was last asked for at `at` (AIV-P1-424). */
+  waitingForModel(workspaceId: string, sourceId: string, at: Date): Promise<void>;
   /**
    * Sets a `failed` parse, or one still `pending` from before `staleBefore`, back to pending as asked for `at`; null when
    * it is neither (or not this workspace's).

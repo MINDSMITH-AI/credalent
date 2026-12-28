@@ -127,6 +127,14 @@ export function cvParseStore(tx: Tx): CvParseStore {
         .returning({ sourceId: cvParse.sourceId });
       return rows.length > 0;
     },
+    async waitingForModel(workspaceId, sourceId, at) {
+      await tx
+        .update(cvParse)
+        .set({ requestedAt: at })
+        .where(
+          and(eq(cvParse.workspaceId, workspaceId), eq(cvParse.sourceId, sourceId), eq(cvParse.status, 'pending')),
+        );
+    },
     async setLinks(workspaceId, sourceId, links) {
       await tx
         .update(cvParse)

@@ -27,7 +27,7 @@ import { getIdentity, getSessionUserId } from '@/server/auth';
 import { isPlatformOperator } from '@/server/operator';
 import { getCatalogue } from '@/server/jobs';
 import { getSupportAccess } from '@/server/supportAccess';
-import { inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
+import { getWorkspaces, inActiveWorkspace, settingsLocked, workspaceTimeZone } from '@/server/workspace';
 import { enabledFlags } from '@/server/flags';
 import { AskToJoin } from './AskToJoin.tsx';
 import { CreateWorkspace } from './CreateWorkspace.tsx';
@@ -47,21 +47,48 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RecruiterLayout({ children }: { children: ReactNode }) {
   // The server-side session check behind the proxy's redirect (AIV-P0-009), then the workspace context (AIV-P0-010):
   // a removed member lands on their other workspace (AIV-P2-060), and a signed-in user with no workspace (yet, or any
-  // more) gets the message below (a platform operator goes to the console instead, AIV-P2-058).
+  // more) gets the message below, or that their access is paused (a platform operator goes to the console instead, AIV-P2-058).
   const userId = await getSessionUserId();
   if (!userId) unauthorized();
   const member = await currentMember();
   if (!member) {
     // A platform operator who belongs to no workspace runs Credalent, not a team: the console, not "create one".
     if (await isPlatformOperator(userId)) redirect('/ops');
-    const [t, catalogue, user] = await Promise.all([
+    const [t, user, paused] = await Promise.all([
       getTranslations(defaultLocale, defaultTimeZone),
-      getCatalogue().getPublishedCatalogue(),
       getIdentity().getUser(userId),
+      getWorkspaces().listMyPausedWorkspaces(userId),
     ]);
     // AIV-P2-218: the workspaces their own verified email's domain may ask to join; none for almost everyone, and the
     // page then says nothing about it.
     const offers = user ? await loadJoinOffers(user) : [];
+    const ask = offers.length > 0 && (
+      <AskToJoin
+        offers={offers}
+        labels={{
+          list: t('members.joinAsk.list'),
+          lead: t('members.joinAsk.lead'),
+          sending: t('members.joinAsk.sending'),
+          errors: {
+            tooMany: t('members.joinAsk.errors.tooMany'),
+            failed: t('members.joinAsk.errors.failed'),
+          },
+        }}
+      />
+    );
+    // AIV-P2-212: paused, not without a workspace: they are told so and never offered to create one.
+    if (paused.length > 0) {
+      const workspace = new Intl.ListFormat(defaultLocale, { type: 'conjunction' }).format(paused.map((w) => w.name));
+      return (
+        <AccessMessage title={t('access.memberPausedTitle')} body={t('access.memberPaused', { workspace })}>
+          {ask}
+          <form action={signOut} className="mt-2">
+            <Button type="submit">{t('access.signOut')}</Button>
+          </form>
+        </AccessMessage>
+      );
+    }
+    const catalogue = await getCatalogue().getPublishedCatalogue();
     // AIV-P1-001, AIV-P1-165: they create their own and become its admin (the primary action), or ask an admin to add them.
     return (
       <AuthPage
@@ -72,20 +99,7 @@ export default async function RecruiterLayout({ children }: { children: ReactNod
         title={t('access.noWorkspaceTitle')}
         lead={t('access.noWorkspaceLead')}
       >
-        {offers.length > 0 && (
-          <AskToJoin
-            offers={offers}
-            labels={{
-              list: t('members.joinAsk.list'),
-              lead: t('members.joinAsk.lead'),
-              sending: t('members.joinAsk.sending'),
-              errors: {
-                tooMany: t('members.joinAsk.errors.tooMany'),
-                failed: t('members.joinAsk.errors.failed'),
-              },
-            }}
-          />
-        )}
+        {ask}
         <CreateWorkspace
           company={user ? companyFromEmail(user.email) : ''}
           focusOptions={[

@@ -516,8 +516,29 @@
     {
       "idx": 73,
       "version": "7",
-      "when": 1798374865405,
-      "tag": "0073_low_oracle",
+      "when": 1798389205532,
+      "tag": "0073_public_randall_flagg",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798389217938,
+      "tag": "0074_outbox_retention_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798393729268,
+      "tag": "0075_lush_vivisector",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798437240121,
+      "tag": "0076_pale_dragon_man",
       "breakpoints": true
     }
   ]

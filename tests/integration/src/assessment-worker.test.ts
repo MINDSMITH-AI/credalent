@@ -1,10 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { createAiClient, fakeProvider, memoryTokenBudget } from '@credalent/ai';
-import type { AssessmentContract } from '@credalent/assessment';
+import type { MockLanguageModelV4 } from 'ai/test';
+import { FirstPassLineRequestedV1, type AssessmentContract } from '@credalent/assessment';
 import {
   createAssessment,
   createAssessmentHandlers,
@@ -61,6 +63,7 @@ const RESTS_ON = {
   citations: [{ sourceId: 'S1', quote: 'authored 412 of 460 commits' }],
 };
 
+let modelCalls = 0;
 let container: StartedPostgreSqlContainer;
 let admin: Db;
 let app: Db;
@@ -227,6 +230,21 @@ const ranks = async (jobId: string) => {
   };
 };
 
+/** The fake model, counting the calls made to it. */
+const counted = (provider: ReturnType<typeof fakeProvider>): ReturnType<typeof fakeProvider> => ({
+  ...provider,
+  languageModel: (deployment) => {
+    const model = provider.languageModel(deployment) as MockLanguageModelV4;
+    const generate = model.doGenerate.bind(model);
+    return Object.assign(model, {
+      doGenerate: (options: Parameters<typeof generate>[0]) => {
+        modelCalls += 1;
+        return generate(options);
+      },
+    });
+  },
+});
+
 beforeAll(async () => {
   container = await new PostgreSqlContainer('pgvector/pgvector:pg17').withDatabase('aivera').start();
   admin = createDb(container.getConnectionUri(), { max: 1 });
@@ -253,7 +271,7 @@ beforeAll(async () => {
     },
     // The first pass's line (AIV-P1-020): every applicant's repository excerpt is the `work` helper's.
     ai: createAiClient({
-      provider: fakeProvider({ completion: JSON.stringify({ restsOn: RESTS_ON }) }),
+      provider: counted(fakeProvider({ completion: JSON.stringify({ restsOn: RESTS_ON }) })),
       budget: memoryTokenBudget(),
     }),
     // No identifiers for Daniel: the client refuses to send his sources, as when the AI client fails.
@@ -391,6 +409,18 @@ describe('First pass on new applications (AIV-P1-020)', () => {
       claim: false,
       citations: [{ itemId: item?.id, quote: 'authored 412 of 460 commits', start: 0, end: 27 }],
     });
+  });
+
+  // SAFETY: mutation check: removed the "latest pass already has a line" return -> this test failed (a second model call)
+  it('a queued line request is dropped when the latest pass already has a line', async () => {
+    const calls = modelCalls;
+    const request = newEnvelope(FirstPassLineRequestedV1, {
+      workspaceId: w1,
+      payload: { candidateId: SARA, jobId: sae },
+      occurredAt: NOW,
+    });
+    expect(await deliver(request)).toEqual(['complete']);
+    expect(modelCalls).toBe(calls);
   });
 
   it('Scenario: AI failure: the backed count still shows and "What it rests on" is null ("Summary not available yet")', async () => {
@@ -1192,5 +1222,49 @@ describe('AIV-P5-045: the evidence-check meter never delays or changes an assess
     expect(ranked.status === 'ranked' && ranked.rows.map((r) => r.candidateId).toSorted()).toEqual(
       [first, second].toSorted(),
     );
+  });
+});
+
+describe('AIV-P1-424: the one-off re-assessment command keeps the "What it rests on" line', () => {
+  // SAFETY: mutation check: ran reassess.ts with `ai: undefined` -> this test failed (no line stored)
+  it('runs to its end with the model on, on two connections', async () => {
+    // A person of this scenario's own, whose one source is the repository the fake answer cites.
+    const candidate = uuidv7();
+    applications.set(candidate, [sae]);
+    const [latest] = await admin.execute<{ version: string }>(
+      sql`select rubric_version_id version from assessment.result where job_id = ${sae} order by assessed_at desc limit 1`,
+    );
+    const version = latest?.version as string;
+    await admin.execute(sql`insert into candidates.person (id, workspace_id, display_name, emails, phones, synthetic,
+      created_at) values (${candidate}, ${w1}, 'Sara Al Qahtani', '{}', '{}', true, now())`);
+    await work(w1, candidate, sae, (await competencyIds(version))[0] as string, 3);
+    expect(await deliver(mapped(w1, candidate, sae, version))).toEqual(['complete']);
+    // Stored before verified levels, so the backfill picks it up.
+    await admin.execute(
+      sql`update assessment.result set competencies =
+        (select coalesce(jsonb_agg(c - 'verifiedLevel'), '[]'::jsonb) from jsonb_array_elements(competencies) c)
+        where candidate_id = ${candidate}`,
+    );
+    const fixtures = join(tmpdir(), `reassess-fixtures-${process.pid}.json`);
+    writeFileSync(
+      fixtures,
+      JSON.stringify([{ when: 'authored 412', completion: JSON.stringify({ restsOn: RESTS_ON }) }]),
+    );
+    execFileSync(process.execPath, ['apps/backend/worker/src/reassess.ts', 'backfill-verified'], {
+      cwd: join(import.meta.dirname, '..', '..', '..'),
+      timeout: 120_000,
+      env: {
+        ...process.env,
+        DATABASE_URL: urlFor('aivera_app'),
+        AI_PROVIDER: 'fake',
+        APP_ENV: 'test',
+        AI_FAKE_FIXTURES: fixtures,
+      },
+    });
+    const lines = await admin.execute<{ rests_on: { source: string } | null }>(
+      sql`select f.rests_on from assessment.first_pass f join assessment.result r on r.id = f.result_id
+        where r.candidate_id = ${candidate} order by r.assessed_at`,
+    );
+    expect([...lines].map((l) => l.rests_on?.source)).toEqual(['ai', 'ai']);
   });
 });

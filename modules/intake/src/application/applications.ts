@@ -3,6 +3,7 @@ import { UNNAMED_APPLICANT, type FindOrCreatePersonInput, type Identifier } from
 import {
   ForbiddenError,
   JOBS_IN_REACH,
+  missingJobRecord,
   type Action,
   type JobResource,
   type WorkspaceContext,
@@ -567,7 +568,7 @@ export function applicationUseCases({
     // Id order, the order `personHeld` locks them in (AIV-P2-160).
     for (const id of [...new Set(ids)].toSorted()) {
       const application = await store.findApplication(ctx.workspaceId, id);
-      if (!application) throw new IntakeError('application_not_found');
+      if (!application) throw missingJobRecord(ctx, new IntakeError('application_not_found'));
       applications.push(application);
     }
     // SAFETY: every job is authorised before anything moves; one ungranted job refuses the whole command (403).
@@ -1104,7 +1105,7 @@ export function applicationUseCases({
     ): Promise<{ sourceId: string }> {
       const store = storeFor(ctx.tx);
       const application = await store.findApplication(ctx.workspaceId, applicationId);
-      if (!application) throw new IntakeError('application_not_found');
+      if (!application) throw missingJobRecord(ctx, new IntakeError('application_not_found'));
       // The job comes from the stored application, never the request: a job the context cannot see is refused.
       const job = await jobResource(ctx, application.jobId);
       if (!job) throw new ForbiddenError();
@@ -1143,7 +1144,7 @@ export function applicationUseCases({
     async listAddedLinks(ctx: WorkspaceContext, applicationId: string) {
       const store = storeFor(ctx.tx);
       const application = await store.findApplication(ctx.workspaceId, applicationId);
-      if (!application) throw new IntakeError('application_not_found');
+      if (!application) throw missingJobRecord(ctx, new IntakeError('application_not_found'));
       const job = await jobResource(ctx, application.jobId);
       if (!job) throw new ForbiddenError();
       await authorize(ctx, 'candidate.view', job);

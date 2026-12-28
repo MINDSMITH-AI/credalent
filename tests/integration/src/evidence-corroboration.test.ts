@@ -38,6 +38,7 @@ import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { failUnmocked } from './unmocked.ts';
+import { seedJobRow } from './jobRow.ts';
 
 // AIV-P1-029 and AIV-P1-078 acceptance scenarios against real PostgreSQL as aivera_app: the mapping job (`evidence.mapping`) with the
 // fake model linking what each test sets, then the corroboration rules and the numeric pre-check deciding provenance.
@@ -317,6 +318,7 @@ beforeAll(async () => {
     (await workspaces.createWorkspace({ name, company: name, hiringFocus: 'AI', synthetic: true, creatorUserId: ALEX }))
       .id;
   w1 = await newWorkspace('Demo hiring team');
+  await seedJobRow(admin, w1, JOB);
   w2 = await newWorkspace('Gulf Talent Partners');
   await withWorkspace(app, w1, (tx) =>
     tx.execute(

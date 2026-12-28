@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { createAudit } from '@credalent/audit/composition';
 import { createDb, migrateModules, MODULES, withWorkspace, type Db, type Tx } from '@credalent/db';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import type { IdentityContract } from '@credalent/identity';
-import { createIdentity } from '@credalent/identity/composition';
+import { createIdentity, createOAuth } from '@credalent/identity/composition';
 import { createJobs } from '@credalent/jobs/composition';
 import { createNotifications, createReminderQueue } from '@credalent/notifications/composition';
 import { ForbiddenError, WorkspaceError, type Role, type WorkspacesContract } from '@credalent/workspaces';
@@ -23,7 +23,7 @@ import {
 } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { deferred, untilLockWait } from './lockWait.ts';
+import { deferred, untilLockWait, whileHeld } from './lockWait.ts';
 
 // AIV-P2-212 and AIV-P2-213 on PostgreSQL, as the non-owner aivera_app role: one person's page and its changes, and
 // handing over their work before removing them, through the web app's own actions and loader over the real modules. Only
@@ -84,6 +84,10 @@ const signOut = async (as: string, userId: string): Promise<{ ok: boolean }> => 
   who.userId = as;
   return (await load('features/members/services/personActions.ts')).signOutPerson({ userId });
 };
+const access = async (as: string, userId: string, intent: 'pause' | 'resume'): Promise<Answer> => {
+  who.userId = as;
+  return (await load('features/members/services/personActions.ts')).pausePerson({ userId, intent });
+};
 const manage = async (as: string, fields: Record<string, string | string[]>) => {
   who.userId = as;
   const form = new FormData();
@@ -96,6 +100,7 @@ const manage = async (as: string, fields: Record<string, string | string[]>) => 
 type Person = {
   status: string;
   jobIds: string[];
+  askedToOwn: boolean;
   work: {
     kind: string;
     items: { id: string; label: string }[];
@@ -142,6 +147,9 @@ const audited = (workspaceId = ws) =>
 const state = async () => ({
   members: await rows(
     sql`select user_id, role, status from workspaces.member where workspace_id = ${ws} order by user_id`,
+  ),
+  groups: await rows(
+    sql`select group_id, user_id from workspaces.work_group_member where workspace_id = ${ws} order by group_id, user_id`,
   ),
   grants: await rows(
     sql`select user_id, job_id from workspaces.job_grant where workspace_id = ${ws} order by user_id, job_id`,
@@ -267,8 +275,168 @@ afterAll(async () => {
 
 const system = <T>(work: (tx: Tx) => Promise<T>, workspaceId = ws) => withWorkspace(app, workspaceId, work);
 
-describe('Scenario: Pause (AIV-P2-212): someone paused, which no screen does yet (ADR-029)', () => {
-  beforeEach(() => setStatus(id.olivia, 'paused'));
+/** Olivia's Claude connection, bound to `ws`: what the MCP endpoint answers `whoami` with. */
+const connect = async () => {
+  await workspaces.withWorkspace({ userId: id.ayesha, secondFactor: true }, ws, (ctx) =>
+    workspaces.setConnector(ctx, { enabled: true, reason: 'Pilot recruiters asked for it' }),
+  );
+  const oauth = createOAuth(app);
+  const verifier = 'v'.repeat(43);
+  const client = {
+    client_id: 'https://claude.ai/oauth/client-metadata.json',
+    redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+  };
+  const { code } = await oauth.issueCode(
+    id.olivia,
+    {
+      ...client,
+      response_type: 'code',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+      code_challenge_method: 'S256',
+      resource: 'http://localhost:3000/api/mcp',
+      clientName: 'Claude',
+    },
+    { workspaceId: ws, scope: 'read' },
+  );
+  const { accessToken } = await oauth.exchangeCode({
+    ...client,
+    grant_type: 'authorization_code',
+    code,
+    code_verifier: verifier,
+  });
+  const { POST } = await load('app/api/mcp/route.ts');
+  return async (): Promise<{ status: number; result: { isError?: boolean; content: { text: string }[] } }> => {
+    const answer: Response = await POST(
+      new Request('http://localhost:3000/api/mcp', {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'list_jobs', arguments: {} },
+        }),
+      }),
+    );
+    return { status: answer.status, result: ((await answer.json()) as { result: never }).result };
+  };
+};
+
+describe('Scenario: Pause and resume', () => {
+  // Through the app's own entry points. Olivia's connection is bound to this workspace and she works in another too, so
+  // only the pause stops her; Karim works here alone, so no other workspace answers his API request.
+  // SAFETY: mutation check: made withWorkspace refuse only someone removed or unknown -> this test failed (her web step
+  // ran). The assistant's call stops before it, at her active memberships: removed stopIfPaused from mcpTool -> this test
+  // failed (it still ran nothing, but told her to create a workspace)
+  it('the next web, API and connected-assistant requests are refused; once resumed, each works as before', async () => {
+    const mcp = await connect();
+    const { GET } = await load('app/api/notifications/route.ts');
+    const { workspaceSteps } = await load('server/workspace.ts');
+    const requests = async () => {
+      who.userId = id.olivia;
+      // An action already open on this workspace: its next step.
+      const step = await workspaceSteps(ws)(async (ctx: { role: string }) => ctx.role).catch((e: Error) => e.message);
+      const { status, result } = await mcp();
+      who.userId = id.karim;
+      return {
+        web: step,
+        mcp: [status, result.isError ? result.content[0]?.text : 'ran'],
+        api: ((await GET()) as Response).status,
+      };
+    };
+    const works = { web: 'recruiter', mcp: [200, 'ran'], api: 200 };
+    expect(await requests()).toEqual(works);
+    for (const target of [id.olivia, id.karim]) expect(await access(id.ayesha, target, 'pause')).toEqual({ ok: true });
+    expect(await requests()).toEqual({
+      web: expect.stringContaining('NEXT_403'),
+      mcp: [200, 'Your access to Meridian Talent is paused. Ask your workspace admin.'],
+      api: 403,
+    });
+    for (const target of [id.olivia, id.karim]) expect(await access(id.ayesha, target, 'resume')).toEqual({ ok: true });
+    expect(await requests()).toEqual(works);
+  });
+
+  it('a pause changes the status alone, and a resume gives back the same role, jobs and groups; both are audited', async () => {
+    await workspaces.withWorkspace({ userId: id.ayesha, secondFactor: true }, ws, async (ctx) => {
+      await workspaces.grantJobAccess(ctx, { userId: id.maya, jobId: qa });
+      await workspaces.createGroup(ctx, { name: 'Product', leaderUserId: id.karim, jobIds: [vp] });
+    });
+    const before = await state();
+    expect(before.groups).toHaveLength(1);
+    for (const target of [id.maya, id.karim]) {
+      expect(await access(id.ayesha, target, 'pause')).toEqual({ ok: true });
+      expect(await state()).toEqual({
+        ...before,
+        members: before.members.map((m) => (m['user_id'] === target ? { ...m, status: 'paused' } : m)),
+        audit: expect.any(Number),
+      });
+      expect(await access(id.ayesha, target, 'resume')).toEqual({ ok: true });
+      expect(await state()).toEqual({ ...before, audit: expect.any(Number) });
+    }
+    expect((await audited()).slice(before.audit).map((e) => [e.action, e.actor, e.subject])).toEqual(
+      [id.maya, id.karim].flatMap((target) => [
+        ['member.paused', id.ayesha, target],
+        ['member.resumed', id.ayesha, target],
+      ]),
+    );
+  });
+
+  // SAFETY: mutation check: removed the status check from pauseMember, then from resumeMember -> this test failed each time (it
+  // answered ok and wrote an audit entry)
+  it('pausing someone paused, or resuming someone active, changes nothing and says so', async () => {
+    const twice = async (intent: 'pause' | 'resume') => {
+      const before = await state();
+      expect(await access(id.ayesha, id.olivia, intent)).toEqual({ ok: false, error: 'changed' });
+      expect(await state()).toEqual(before);
+    };
+    await twice('resume');
+    await access(id.ayesha, id.olivia, 'pause');
+    await twice('pause');
+    // Nor does either bring back someone who was removed.
+    await setStatus(id.olivia, 'removed');
+    for (const intent of ['pause', 'resume'] as const)
+      await expect(access(id.ayesha, id.olivia, intent)).rejects.toThrow(NO_ACCESS);
+    expect((await memberOf(id.olivia))?.status).toBe('removed');
+  });
+
+  // This workspace has no owner: its last active admin cannot be paused, as the one who pauses is always another.
+  // SAFETY: mutation check: removed assertMayManage from pauseMember -> this test failed (no active admin was left), as did
+  // the owner, oneself and other-workspace refusals below; removed from resumeMember -> those three failed
+  it('with no owner, one admin pauses the other and then cannot pause themselves', async () => {
+    expect(await access(id.ayesha, id.yara, 'pause')).toEqual({ ok: true });
+    await expect(access(id.ayesha, id.ayesha, 'pause')).rejects.toThrow(NO_ACCESS);
+    expect((await memberOf(id.ayesha))?.status).toBe('active');
+  });
+
+  // SAFETY: mutation check: removed .for('update') from lockMembers -> this test failed (it waited for the row it
+  // writes, then paused Yara too: no active admin was left)
+  it('two admins pause each other at the same moment: the second waits, is paused by then, and changes nobody', async () => {
+    const late = await whileHeld(
+      { admin, db: app, workspaceId: ws },
+      async (tx) => {
+        // What Yara's pause of Ayesha does, not yet committed: lock every member, then pause her.
+        await tx.execute(
+          sql`select user_id from workspaces.member where workspace_id = ${ws} order by user_id for update`,
+        );
+        await tx.execute(
+          sql`update workspaces.member set status = 'paused' where workspace_id = ${ws} and user_id = ${id.ayesha}`,
+        );
+      },
+      () => access(id.ayesha, id.yara, 'pause'),
+    );
+    expect(late).toMatchObject({ message: expect.stringMatching(NO_ACCESS) });
+    expect((await memberOf(id.yara))?.status).toBe('active');
+  });
+});
+
+describe('Scenario: Pause: what someone paused still has, and is left out of', () => {
+  beforeEach(async () => {
+    expect(await access(id.ayesha, id.olivia, 'pause')).toEqual({ ok: true });
+  });
 
   // The one context behind the web app, the MCP endpoint and the connected assistant.
   // SAFETY: mutation check: made withWorkspace refuse only someone removed or unknown -> this test failed (her request ran)
@@ -280,8 +448,31 @@ describe('Scenario: Pause (AIV-P2-212): someone paused, which no screen does yet
     expect(await open(other)).toBe('recruiter');
     // Her app opens on the workspace that still takes her.
     expect(await workspaces.activeWorkspace(id.olivia)).toBe(other);
-    expect((await workspaces.listMyWorkspaces(id.olivia)).map((w) => w.id)).toEqual([other]);
+    const listed = (await workspaces.listMyWorkspaces(id.olivia)).map((w) => w.id);
+    expect(listed).toContain(other);
+    expect(listed).not.toContain(ws);
     expect(await workspaces.getMembership(id.olivia, ws)).toBeNull();
+  });
+
+  // SAFETY: mutation check: dropped the status from listOwnMemberships' filter -> this test failed (her active workspaces were
+  // listed as paused)
+  it('each person is told the names of the workspaces where they themselves are paused, and of no other', async () => {
+    expect(await workspaces.listMyPausedWorkspaces(id.olivia)).toContainEqual({ id: ws, name: 'Meridian Talent' });
+    expect((await workspaces.listMyPausedWorkspaces(id.olivia)).map((w) => w.id)).not.toContain(other);
+    expect((await workspaces.listMyPausedWorkspaces(id.dana)).map((w) => w.id)).not.toContain(ws);
+    await access(id.ayesha, id.olivia, 'resume');
+    expect((await workspaces.listMyPausedWorkspaces(id.olivia)).map((w) => w.id)).not.toContain(ws);
+  });
+
+  it('the page knows an open request to take the workspace over, which a pause ends', async () => {
+    await makeOwner(id.ayesha);
+    await workspaces.withWorkspace({ userId: id.ayesha, secondFactor: true }, ws, (ctx) =>
+      workspaces.askHandOver(ctx, id.yara),
+    );
+    expect(await page(id.ayesha, id.yara)).toMatchObject({ askedToOwn: true });
+    expect(await page(id.ayesha, id.karim)).toMatchObject({ askedToOwn: false });
+    await access(id.ayesha, id.yara, 'pause');
+    expect(await page(id.ayesha, id.yara)).toMatchObject({ askedToOwn: false });
   });
 
   it('gets no notification and no work: every read the worker makes of the team leaves her out', async () => {
@@ -327,13 +518,13 @@ describe('Scenario: Pause (AIV-P2-212): someone paused, which no screen does yet
     expect(await memberOf(id.olivia)).toEqual({ role: 'recruiter', status: 'paused' });
   });
 
-  it('her page says so, and once active again she has the role and the jobs she had', async () => {
+  it('a person’s page says so, and once resumed their next request reaches the jobs they had', async () => {
     await workspaces.withWorkspace({ userId: id.ayesha, secondFactor: true }, ws, (ctx) =>
       workspaces.grantJobAccess(ctx, { userId: id.maya, jobId: qa }),
     );
-    await setStatus(id.maya, 'paused');
+    await access(id.ayesha, id.maya, 'pause');
     expect(await page(id.ayesha, id.maya)).toMatchObject({ status: 'paused', jobIds: [qa] });
-    await setStatus(id.maya, 'active');
+    await access(id.ayesha, id.maya, 'resume');
     const reached = await workspaces.withWorkspace({ userId: id.maya }, ws, async (ctx) => {
       await workspaces.authorize(ctx, 'job.view', { jobId: qa });
       return ctx.role;
@@ -374,6 +565,8 @@ const changes = (target: string): [string, (as: string) => Promise<unknown>][] =
   ['change the jobs', (as) => manage(as, { intent: 'jobs', userId: target, jobIds: [] })],
   ['sign out', (as) => signOut(as, target)],
   ['remove', (as) => remove(as, target)],
+  ['pause', (as) => access(as, target, 'pause')],
+  ['resume', (as) => access(as, target, 'resume')],
 ];
 
 describe('Scenario Outline: Refused on the server', () => {

@@ -28,7 +28,7 @@ export type GuidePorts = {
   draftGuide(
     tx: Tx,
     workspaceId: string,
-    input: { candidateId: string; jobId: string; competencyIds: readonly string[] },
+    input: { candidateId: string; jobId: string; competencyIds: readonly string[]; retryOutage?: boolean },
   ): Promise<unknown>;
   /** Audits a stored guide as the system, the last statement of the job (AGENTS.md 3.6). */
   auditGuide(
@@ -53,6 +53,7 @@ export async function generateGuide(
   tx: Tx,
   workspaceId: string,
   interviewId: string,
+  retryOutage = false,
 ): Promise<void> {
   const interview = await ports.storeFor(tx).find(workspaceId, interviewId);
   if (!interview || interview.status === 'completed' || interview.status === 'cancelled') return;
@@ -61,7 +62,7 @@ export async function generateGuide(
   const { candidateId, jobId, competencyIds, round } = interview;
   // Validated at this module's boundary (AGENTS.md 3.7): a draft off its shape is stored as failed, never patched.
   const parsed = guideDraftSchema.safeParse(
-    await ports.draftGuide(tx, workspaceId, { candidateId, jobId, competencyIds }),
+    await ports.draftGuide(tx, workspaceId, { candidateId, jobId, competencyIds, retryOutage }),
   );
   const draft: GuideDraft = parsed.success ? parsed.data : { status: 'failed', reason: 'draft_shape' };
   const gaps = draft.status === 'ready' ? draft.gaps : [];

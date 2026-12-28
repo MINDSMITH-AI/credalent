@@ -29,7 +29,7 @@ import {
   type Identifiers,
 } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
-import { PermanentFailure, type Handler, type Scheduler, type Steps } from '@credalent/db/consumer';
+import { isModelOutage, PermanentFailure, type Handler, type Scheduler, type Steps } from '@credalent/db/consumer';
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, enqueueOnce, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -1413,6 +1413,8 @@ export function createEvidenceMappingHandlers(config: {
   scheduler: Scheduler;
   /** True once a match run has used its share of today's budget (AIV-P2-021), so applicants keep the rest. */
   matchBudgetSpent?: (workspaceId: string) => Promise<boolean>;
+  /** A match run's mapping is waiting out a model outage: assessment's `waitingForModel`. */
+  matchWaiting?: (tx: Tx, workspaceId: string, jobId: string, candidateId: string) => Promise<void>;
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
@@ -1699,6 +1701,9 @@ export function createEvidenceMappingHandlers(config: {
           // A run stops instead of trying again tomorrow (AIV-P2-021), and records nothing on someone not on the job.
           if (match) {
             if (error instanceof BudgetExceeded) return noMapping(steps.write, 'budget');
+            // The run must not read as stalled while this message waits for the model (AIV-P1-424).
+            if (isModelOutage(error) && !(delivery?.last ?? true))
+              await steps.read(async (own) => config.matchWaiting?.(own, envelope.workspaceId, jobId, candidateId));
             if (permanent(error) || (delivery?.last ?? true)) await noMapping(steps.read, 'failed');
             if (permanent(error)) throw new PermanentFailure(error.name);
             throw error;
@@ -1927,7 +1932,12 @@ export function createFileReadHandlers(config: {
       'evidence cv parse',
       sourceId,
       async () => {
-        const result = await parseCv(ports, steps, workspaceId, sourceId);
+        const result = await parseCv(ports, steps, workspaceId, sourceId).catch(async (error: unknown) => {
+          // Tried again in 15 minutes (AIV-P1-424): asked again as of now, so it never reads as failed meanwhile.
+          if (isModelOutage(error) && !last)
+            await steps.read((tx) => cvParseStore(tx).waitingForModel(workspaceId, sourceId, now()));
+          throw error;
+        });
         if (result?.status === 'waiting')
           await rescheduleForBudget(
             config.scheduler,

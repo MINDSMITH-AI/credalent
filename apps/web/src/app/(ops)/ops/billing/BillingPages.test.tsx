@@ -84,6 +84,17 @@ it('the list says how late an invoice is, offers its reminder, and filters throu
   await clean();
 });
 
+it('says in words which invoices were credited, in part and in full', () => {
+  show(
+    list([
+      rowFixture({ credited: 'part', creditedMinor: 25_200 }),
+      rowFixture({ id: 'whole', number: 'CR-INV-2026-0130', credited: 'whole', creditedMinor: 193_200 }),
+    ]),
+  );
+  expect(plain(screen.getByRole('row', { name: /CR-INV-2026-0142/ }))).toContain('Partly credited');
+  expect(within(screen.getByRole('row', { name: /CR-INV-2026-0130/ })).getByText('Credited')).toBeTruthy();
+});
+
 it('before the first invoice there is no row and no figure', () => {
   show(list([]));
   expect(screen.getByText('There are no invoices yet.')).toBeTruthy();

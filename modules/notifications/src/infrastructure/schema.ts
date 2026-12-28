@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { candidateAccountPolicy, tenantPolicy } from '@credalent/db/tenant-policy';
+import { candidateAccountPolicy, jobScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -126,6 +126,7 @@ export const message = notifications
         .on(t.workspaceId, t.senderHash, t.createdAt)
         .where(sql`${t.senderHash} is not null`),
       tenantPolicy('message_tenant_isolation', t.workspaceId),
+      jobScopePolicy('message_job_scope', t.jobId),
       pgPolicy('message_delivery_report_read', { for: 'select', to: 'aivera_app', using: namedProviderId }),
       pgPolicy('message_delivery_report_mark', {
         for: 'update',
@@ -185,6 +186,7 @@ export const notification = notifications
         .on(t.workspaceId, t.candidateId)
         .where(sql`${t.candidateId} is not null`),
       tenantPolicy('notification_tenant_isolation', t.workspaceId),
+      jobScopePolicy('notification_job_scope', t.jobId),
     ],
   )
   .enableRLS();

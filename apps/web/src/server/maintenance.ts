@@ -14,7 +14,11 @@ const WINDOW_MS = 5_000;
 let probe: { at: number; down: Promise<boolean> } | undefined;
 
 export async function siteUnavailable(now = Date.now()): Promise<boolean> {
-  if (env().MAINTENANCE === 'on') return true;
+  return env().MAINTENANCE === 'on' || databaseDown(now);
+}
+
+/** The cached probe alone, which /api/ready answers with: a flood of calls costs one query per window (AIV-P1-402). */
+export async function databaseDown(now = Date.now()): Promise<boolean> {
   if (!probe || now - probe.at >= WINDOW_MS)
     probe = { at: now, down: isReachable(getProbeDb(), 2000).then((ok) => !ok) };
   return probe.down;

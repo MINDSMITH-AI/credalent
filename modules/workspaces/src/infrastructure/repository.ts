@@ -484,12 +484,16 @@ export function activeWorkspaceStore(tx: Tx): {
 }
 
 /**
- * The user's active memberships, oldest first, read in `tx`, a transaction of its own (composition.ts opens it). This is
- * the named cross-workspace read (ADR-005 point 4) through member_own_read; only this function sets `app.user_id`, which
+ * The user's own memberships with one status, active unless `paused` is asked for (AIV-P2-212), oldest first, read in
+ * `tx`, a transaction of its own (composition.ts opens it). This is the named cross-workspace read (ADR-005 point 4) through member_own_read; only this function sets `app.user_id`, which
  * the database refuses while a workspace is open (throws), and clears after the read. The architecture rule
  * `own-membership-read` is a tripwire.
  */
-export async function listOwnMemberships(tx: Tx, userId: string): Promise<{ workspaceId: string; role: Role }[]> {
+export async function listOwnMemberships(
+  tx: Tx,
+  userId: string,
+  status: 'active' | 'paused' = 'active',
+): Promise<{ workspaceId: string; role: Role }[]> {
   // The database refuses the setting inside a workspace transaction, and it is cleared straight after the one read, so
   // it can never widen a workspace-scoped transaction's member reads.
   const opened = await tx.execute(
@@ -499,7 +503,7 @@ export async function listOwnMemberships(tx: Tx, userId: string): Promise<{ work
   const rows = await tx
     .select({ workspaceId: member.workspaceId, role: member.role })
     .from(member)
-    .where(and(eq(member.userId, userId), eq(member.status, 'active')))
+    .where(and(eq(member.userId, userId), eq(member.status, status)))
     .orderBy(asc(member.createdAt), asc(member.workspaceId));
   await tx.execute(sql`select set_config('app.user_id', '', true)`);
   return rows;
@@ -542,6 +546,7 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
       status: workspace.status,
       trialEndsOn: workspace.trialEndsOn,
       trialExtendedDays: workspace.trialExtendedDays,
+      trialSeats: workspace.trialSeats,
     })
     .from(workspace)
     .where(eq(workspace.id, workspaceId));
@@ -550,7 +555,19 @@ export async function readSummary(tx: Tx, workspaceId: string): Promise<Omit<Wor
     .select({ n: count() })
     .from(member)
     .where(and(inWorkspace(workspaceId), inArray(member.status, ['active', 'paused'])));
-  return { ...found, activeMembers: members?.n ?? 0 };
+  const summary = { ...found, activeMembers: members?.n ?? 0 };
+  if (!found.trialSeats) return summary;
+  const [places] = await tx
+    .select({ n: count() })
+    .from(member)
+    .where(
+      and(
+        inWorkspace(workspaceId),
+        inArray(member.status, ['active', 'paused']),
+        notInArray(member.role, [...JOB_SCOPED_ROLES]),
+      ),
+    );
+  return { ...summary, placeMembers: places?.n ?? 0 };
 }
 
 /**

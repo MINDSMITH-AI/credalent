@@ -4,7 +4,7 @@ import type { Actor, AuditContract } from '@credalent/audit';
 import type { Tx } from '@credalent/db';
 import { AlreadyHandled, PermanentFailure, type ErasureParticipant, type Handler } from '@credalent/db/consumer';
 import { enqueue } from '@credalent/db/outbox';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { PersonErasedV1, PersonErasureRequestedV1, type ErasureProgress } from '../contracts/index.ts';
 import {
   deletionConfirmation,
@@ -148,6 +148,17 @@ export const candidatesErasure: ErasureParticipant = {
     await tx
       .delete(deletionConfirmation)
       .where(and(eq(deletionConfirmation.workspaceId, workspaceId), eq(deletionConfirmation.candidateId, personId)));
+    // The request stays, but the operator's words on it can name the person; a handled one still needs a reason.
+    await tx
+      .update(deletionRequest)
+      .set({ reason: 'Removed on request' })
+      .where(
+        and(
+          eq(deletionRequest.workspaceId, workspaceId),
+          eq(deletionRequest.candidateId, personId),
+          isNotNull(deletionRequest.reason),
+        ),
+      );
     const persons = await count(
       tx
         .delete(person)

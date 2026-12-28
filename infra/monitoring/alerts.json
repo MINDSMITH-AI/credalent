@@ -46,5 +46,29 @@
     "measure": "stops",
     "operator": "GreaterThan",
     "threshold": 0
+  },
+  {
+    "key": "outbox-stuck",
+    "scope": "appInsights",
+    "description": "An event has waited more than 10 minutes in an outbox (AIV-P1-425): assessments, emails or stage moves are not going out",
+    "severity": 1,
+    "frequency": "PT5M",
+    "window": "PT5M",
+    "query": "customMetrics | where name == \"credalent.outbox.oldest_unsent_age\" | summarize age = max(value), samples = sum(itemCount)",
+    "measure": "age",
+    "operator": "GreaterThan",
+    "threshold": 600
+  },
+  {
+    "key": "outbox-parked",
+    "scope": "appInsights",
+    "description": "The relay stopped trying to send an event (AIV-P1-425): see Operator console, Parked events",
+    "severity": 2,
+    "frequency": "PT15M",
+    "window": "PT15M",
+    "query": "customMetrics | where name == \"credalent.outbox.parked\" | summarize parked = max(value), samples = sum(itemCount)",
+    "measure": "parked",
+    "operator": "GreaterThan",
+    "threshold": 0
   }
 ]

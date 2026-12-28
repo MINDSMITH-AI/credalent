@@ -162,12 +162,15 @@ export function createInvoices(
  * the next pass; `onFailed` gets the workspace's opaque id and the refusal's code, never a customer.
  */
 export function createInvoiceRun({
+  pilot,
   db,
   audit,
   workspaceIds,
   onFailed,
   now,
 }: {
+  /** The recruiter pilot has no invoices: on, the run makes none. */
+  pilot: boolean;
   db: Db;
   audit: Pick<AuditContract, 'record' | 'recordPlatform'>;
   workspaceIds: () => Promise<string[]>;
@@ -176,6 +179,7 @@ export function createInvoiceRun({
 }): () => Promise<{ drafted: number; failed: number }> {
   return async () => {
     const swept = { drafted: 0, failed: 0 };
+    if (pilot) return swept;
     for (const id of await workspaceIds())
       try {
         const made = await withWorkspace(db, id, (tx) =>

@@ -1,5 +1,5 @@
 {
-  "id": "d19af181-3fd3-49ea-867a-4b9d306aae25",
+  "id": "523f75a6-855c-4cca-b170-f211350cc1a5",
   "prevId": "20e79bea-e4d8-4c18-b6b9-9c810aff43eb",
   "version": "7",
   "dialect": "postgresql",
@@ -745,18 +745,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "links_version": {
-          "name": "links_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "links_queued": {
-          "name": "links_queued",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "read_key": {
           "name": "read_key",
@@ -2334,6 +2322,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "parked_reason": {
+          "name": "parked_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2385,6 +2379,25 @@
           ],
           "using": "true",
           "withCheck": "true"
+        },
+        "outbox_app_requeue": {
+          "name": "outbox_app_requeue",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"evidence\".\"outbox\".\"parked_reason\" is not null",
+          "withCheck": "true"
+        },
+        "outbox_app_retention": {
+          "name": "outbox_app_retention",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"evidence\".\"outbox\".\"sent_at\" < now() - interval '14 days' and \"evidence\".\"outbox\".\"dedupe_key\" not like 'mapping:method:%' and \"evidence\".\"outbox\".\"dedupe_key\" not like 'repository-reread:%'"
         },
         "outbox_tenant_isolation": {
           "name": "outbox_tenant_isolation",
