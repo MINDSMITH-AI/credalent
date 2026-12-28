@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { tap } from '@credalent/ui/testing';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
-import type { ComponentProps, ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   emptyForm,
@@ -316,6 +317,36 @@ describe('Create a plan', () => {
     );
     expect(document.querySelectorAll('[data-page-bar]')).toHaveLength(1);
     expect(names()).toEqual(['Back to edit', 'Save']);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-767: the preview opens at once and "Save" takes the place of the button pressed.
+  // SAFETY: mutation check: `onePress` taken off "Save" -> both cases failed
+  it.each([
+    [
+      'double click',
+      (preview: HTMLElement, save: () => HTMLElement) => {
+        fireEvent.click(preview, { detail: 1 });
+        fireEvent.click(save(), { detail: 2 });
+      },
+    ],
+    [
+      'double tap',
+      async (preview: HTMLElement, save: () => HTMLElement) => {
+        await tap(preview);
+        await tap(save());
+      },
+    ],
+  ])('a %s on "Preview pricing card" saves nothing', async (_, gesture) => {
+    const onSave = vi.fn(async () => {});
+    function Previewing() {
+      const [step, setStep] = useState<'edit' | 'preview'>('edit');
+      return <Form {...view({ step, preview: team, onPreview: () => setStep('preview'), onSave })} />;
+    }
+    show(<Previewing />);
+    await gesture(screen.getByRole('button', { name: 'Preview pricing card' }), () =>
+      screen.getByRole('button', { name: 'Save' }),
+    );
     expect(onSave).not.toHaveBeenCalled();
   });
 

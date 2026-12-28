@@ -14,6 +14,7 @@ import {
   SegmentedControl,
   Select,
   SuccessBanner,
+  onePress,
 } from '@credalent/ui';
 import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
@@ -416,7 +417,8 @@ export function PlanForm(view: PlanFormView) {
                 type="button"
                 variant="primary"
                 disabled={view.saving || view.changes?.length === 0}
-                onClick={() => void view.onSave()}
+                // The preview opens at once and this takes its button's place (AIV-P1-767).
+                {...onePress(() => void view.onSave())}
               >
                 {view.saving ? t('new.saving') : tForm('save')}
               </Button>
