@@ -46,3 +46,8 @@ REVOKE UPDATE, DELETE, TRUNCATE ON billing.subscription_change FROM aivera_app;
 -- Who pays for Plus (AIV-P2-222): added once, then only its end and the reason for it are written.
 REVOKE UPDATE, DELETE, TRUNCATE ON billing.plus_member FROM aivera_app;
 GRANT UPDATE (ended_on, leave_reason) ON billing.plus_member TO aivera_app;
+
+-- Invoices (AIV-P5-046 to 051, 069): never deleted. A draft's lines are replaced when it is saved; the triggers of the
+-- invoice guards migration refuse any change to an issued invoice or its lines.
+REVOKE DELETE, TRUNCATE ON billing.finance_settings, billing.billing_details, billing.invoice, billing.invoice_series FROM aivera_app;
+REVOKE UPDATE, TRUNCATE ON billing.invoice_line FROM aivera_app;

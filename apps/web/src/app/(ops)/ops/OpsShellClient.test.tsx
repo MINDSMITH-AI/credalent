@@ -83,7 +83,7 @@ describe('The console shell', () => {
   // Owner, 24 Dec 2026: the billing screens were built but nothing in the console led to them.
   it('with the pilot off, links the plans and the feature master after Customers, and marks the one in view', () => {
     show('/ops/billing/features', true);
-    expect(groups()[2]).toEqual(['Subscription', 'Plans', 'Feature master']);
+    expect(groups()[2]).toEqual(['Subscription', 'Billing', 'Invoices', 'Plans', 'Feature master']);
     expect(groups().map(([name]) => name)).toEqual([
       'Platform',
       'Customers',

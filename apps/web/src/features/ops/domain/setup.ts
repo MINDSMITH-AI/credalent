@@ -58,6 +58,7 @@ export type ValueCode =
   | 'listing-moderated'
   | 'needs-you'
   | 'support-access-request'
+  | 'invoice'
   | 'candidate-email';
 
 export type SettingKey = keyof SetupSettings;
