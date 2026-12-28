@@ -27,7 +27,7 @@
   "create-workspace.spec.ts": 3,
   "cv-status.spec.ts": 23,
   "cv-work-links.spec.ts": 4,
-  "dark-sweep.spec.ts": 141,
+  "dark-sweep.spec.ts": 89,
   "desk-demo-workspace.spec.ts": 2,
   "desk.spec.ts": 17,
   "duplicate-source-note.spec.ts": 7,
