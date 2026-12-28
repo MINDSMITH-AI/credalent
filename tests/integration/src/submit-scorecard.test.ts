@@ -16,13 +16,13 @@ import type { IntakeContract } from '@credalent/intake';
 import { createCandidateJobResolver, createIntake, findApplication } from '@credalent/intake/composition';
 import { InterviewError, type InterviewsContract, type ScorecardDraft } from '@credalent/interviews';
 import { createInterviews, createPageTasks } from '@credalent/interviews/composition';
-import type { Competency, JobsContract } from '@credalent/jobs';
+import { JobClosedError, type Competency, type JobsContract } from '@credalent/jobs';
 import { createApprovedRubricReads, createJobs, readJobAsSystem } from '@credalent/jobs/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { whileHeld } from './lockWait.ts';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { untilLockWait, whileHeld } from './lockWait.ts';
 
 // AIV-P2-006 against real PostgreSQL, connected as the non-owner aivera_app role (ADR-004, ADR-005): the real
 // interviews, assessment, evidence and audit modules wired as apps/web/src/server wires them. Synthetic cast only. The
@@ -715,6 +715,120 @@ describe('Scenario: Double submit', () => {
     const refused = results.find((r) => r.status === 'rejected');
     expect(refused?.status === 'rejected' && (refused.reason as Error).message).toBe('Already submitted');
     expect(await written(d.candidateId, d.interviewId)).toMatchObject({ changes: 1, sources: 3, completed: 1 });
+  });
+});
+
+const closeSae = () => as(AYESHA, w1, (ctx) => jobs.closeJob(ctx, sae, 'Position filled.'));
+const reopenSae = () => as(AYESHA, w1, (ctx) => jobs.reopenJob(ctx, sae, 'One more place.'));
+/** Everything a scorecard change may write, whole rows, with every audit entry and queued event of the workspace. */
+const stored = async (candidateId: string, interviewId: string) =>
+  [
+    ...(await admin.execute(sql`
+      select (select jsonb_agg(r order by r.id) from assessment.result r where candidate_id = ${candidateId}) as results,
+             (select jsonb_agg(i order by i.id) from evidence.item i join evidence.source s on s.id = i.source_id
+               where s.candidate_id = ${candidateId}) as evidence,
+             (select to_jsonb(i) from interviews.interview i where id = ${interviewId}) as interview,
+             (select to_jsonb(d) from interviews.scorecard_drafts d where interview_id = ${interviewId}) as draft,
+             (select count(*) from audit.entry where workspace_id = ${w1}) as audited,
+             (select count(*) from interviews.outbox where workspace_id = ${w1}) as interview_events,
+             (select count(*) from evidence.outbox where workspace_id = ${w1}) as evidence_events`)),
+  ][0];
+
+describe('Feature: Nothing changes a closed job’s scorecards until it is reopened (AIV-P1-766)', () => {
+  // The other tests share the job; reopening an open one writes nothing.
+  afterEach(reopenSae);
+  // SAFETY: mutation check: skipped `holdOpen` in submitScorecard -> both submit rows failed (updated: true)
+  // SAFETY: mutation check: skipped `holdOpen` in saveScorecardDraft -> the save row failed (the save resolved)
+  it.each<{ change: string; act: (interviewId: string, previewId: string | null) => Promise<unknown> }>([
+    { change: 'submit the scorecard', act: (i, p) => submit(i, p) },
+    { change: 'submit it as a workspace admin', act: (i, p) => submit(i, p, AYESHA) },
+    {
+      change: 'save the scorecard draft',
+      act: (i) =>
+        as(LINA, w1, (ctx) =>
+          interviews.saveScorecardDraft(ctx, i, { ...rated(), recommendation: 'more_evidence' }, LINA),
+        ),
+    },
+  ])('Scenario: A closed job refuses to $change, and it can be finished once reopened', async ({ act }) => {
+    const d = await daniel();
+    const previewId = await prepared(d.interviewId, rated());
+    await closeSae();
+    const before = await stored(d.candidateId, d.interviewId);
+
+    await expect(act(d.interviewId, previewId)).rejects.toThrow(
+      expect.objectContaining({ name: 'JobClosedError', message: 'This job is closed. Reopen it to make changes.' }),
+    );
+    // Who may not hold the scorecard is told only that, never that the job is closed.
+    // SAFETY: mutation check: held the job before scorecardHolder in submitScorecard -> all three rows failed (JobClosedError)
+    await expect(submit(d.interviewId, previewId, NOOR)).rejects.toMatchObject({ name: 'ForbiddenError' });
+    expect(await stored(d.candidateId, d.interviewId)).toEqual(before);
+    // The refusal sends her to the job's page: she can open it, and it reads as closed, which is its banner.
+    const page = await as(LINA, w1, async (ctx) => ({
+      header: await jobs.getJobHeader(ctx, sae),
+      guide: await jobs.listRubricVersions(ctx, sae),
+      ranking: (await assessment.listApplicantRankings(ctx, [sae]))[sae]?.status,
+      applications: (await intake.countApplicationsForJobs(ctx, [sae])).has(sae),
+    }));
+    expect(page).toMatchObject({ header: { job: { stage: 'closed' } }, ranking: 'ranked', applications: true });
+    expect(page.guide).toHaveLength(1);
+
+    await reopenSae();
+    const scorecard = await as(LINA, w1, (ctx) => interviews.getScorecard(ctx, d.interviewId));
+    expect(scorecard).toMatchObject({ canEdit: true, draft: rated() });
+    const again = await as(LINA, w1, (ctx) =>
+      interviews.previewScorecardRatings(ctx, d.interviewId, [{ competencyId: RETRIEVAL, rating: 'clearly_shown' }]),
+    );
+    expect(await submit(d.interviewId, again.previewId)).toEqual({ updated: true });
+    expect((await latest(d.candidateId))?.backedScore).toBe(75);
+    expect((await audit.listFor(w1, { type: 'candidate', id: d.candidateId })).at(-1)).toMatchObject({
+      action: 'score.changed',
+      actor: { type: 'user', id: LINA },
+      occurredAt: NOW,
+      note: NOTE,
+    });
+    const cited = (await latest(d.candidateId))?.competencies.find((c) => c.competencyId === RETRIEVAL)?.proven.itemIds;
+    const [note] = await admin.execute<{ id: string }>(sql`select i.id from evidence.item i
+      join evidence.source s on s.id = i.source_id where s.candidate_id = ${d.candidateId} and s.kind = 'interview_note'`);
+    expect(cited).toContain(note?.id);
+  });
+
+  // SAFETY: mutation check: the interviews `holdOpen` port read the job without holding it -> this test and the next failed
+  // (nothing waited: the submit saw the job still open)
+  it('Scenario: The close comes first: a submit at that moment waits, is refused and changes nothing', async () => {
+    const d = await daniel();
+    const previewId = await prepared(d.interviewId, rated());
+    const before = await written(d.candidateId, d.interviewId);
+    let submitting: Promise<unknown> | undefined;
+    await as(AYESHA, w1, async (ctx) => {
+      await jobs.closeJob(ctx, sae, 'Position filled.');
+      submitting = submit(d.interviewId, previewId).catch((error: unknown) => error);
+      await untilLockWait(admin);
+    });
+    expect(await submitting).toBeInstanceOf(JobClosedError);
+    expect(await written(d.candidateId, d.interviewId)).toEqual(before);
+  });
+
+  it('Scenario: The submit comes first: the close waits for it, and the scorecard stays readable afterwards', async () => {
+    const d = await daniel();
+    const previewId = await prepared(d.interviewId, rated());
+    let closing: Promise<unknown> | undefined;
+    await as(LINA, w1, async (ctx) => {
+      await interviews.submitScorecard(ctx, d.interviewId, { previewId, interviewerUserId: LINA });
+      closing = closeSae();
+      await untilLockWait(admin);
+    });
+    await closing;
+    expect((await as(AYESHA, w1, (ctx) => jobs.getJob(ctx, sae)))?.stage).toBe('closed');
+    expect((await latest(d.candidateId))?.backedScore).toBe(75);
+    for (const reader of [LINA, AYESHA])
+      expect(await as(reader, w1, (ctx) => interviews.getScorecard(ctx, d.interviewId))).toMatchObject({
+        interview: { status: 'completed' },
+        draft: {
+          competencies: expect.arrayContaining([
+            expect.objectContaining({ competencyId: RETRIEVAL, rating: 'clearly_shown', note: NOTE }),
+          ]),
+        },
+      });
   });
 });
 
