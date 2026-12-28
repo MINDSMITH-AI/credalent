@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   const [t, rows] = await Promise.all([getTranslations(defaultLocale, defaultTimeZone), deletionRequestQueue()]);
   return (
     <>
-      <PageHeader title={t('ops.privacy.title')} />
+      <PageHeader title={t('ops.privacy.title')} description={t('ops.privacy.lead')} />
       <PrivacyClient rows={rows} />
     </>
   );

@@ -1,0 +1,1 @@
+ALTER TABLE "candidates"."deletion_request" ADD COLUMN "account_request_id" uuid;

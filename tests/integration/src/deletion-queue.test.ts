@@ -94,14 +94,16 @@ const storedWords = async () => [
 
 describe('Feature: Deletion request queue', () => {
   // SAFETY: mutation check: added displayName to the listDeletionRequests result -> this test failed
+  // SAFETY: mutation check: selected the candidate's person id in listDeletionRequests -> this test failed (AIV-P5-018)
   it('Scenario: A request appears with opaque ids and times only (queue has no personal data)', async () => {
     expect(await only()).toEqual({
       requestId: expect.any(String),
-      personId: CARA,
+      accountRequestId: null,
       requestedAt: NOW,
       status: 'open',
       handledBy: null,
-      handledAt: null,
+      completedAt: null,
+      approved: false,
     });
   });
 
@@ -134,7 +136,7 @@ describe('Feature: Deletion request queue', () => {
     const { requestId } = await only();
     const reason = 'Workspace admin deleted the person';
     await queue.markDeletionRequest({ operatorId: PIA, workspaceId: northwind, requestId, status: 'done', reason });
-    expect(await only()).toMatchObject({ status: 'done', handledBy: PIA, handledAt: NOW });
+    expect(await only()).toMatchObject({ status: 'done', handledBy: PIA, completedAt: NOW, approved: false });
     expect(await entries(requestId)).toEqual({
       // The operator's words stay out of the append-only platform log (ADR-025).
       // SAFETY: mutation check: gave the platform entry the reason as note -> this test failed
@@ -161,7 +163,13 @@ describe('Feature: Deletion request queue', () => {
     await admin.execute(
       sql`update candidates.deletion_request set approved_at = now() where candidate_id = ${candidate}`,
     );
-    const request = (await queue.listDeletionRequests(northwind)).find((r) => r.personId === candidate);
+    // Approved is being erased: it reads In progress (AIV-P5-018). Found by its row id: the queue names no person.
+    const [{ id } = { id: '' }] = await admin.execute<{ id: string }>(
+      sql`select id from candidates.deletion_request where candidate_id = ${candidate}`,
+    );
+    const find = async () => (await queue.listDeletionRequests(northwind)).find((r) => r.requestId === id);
+    const request = await find();
+    expect(request?.status).toBe('in_progress');
     const mark = (status: 'done' | 'in_progress') =>
       queue.markDeletionRequest({
         operatorId: PIA,
@@ -171,7 +179,7 @@ describe('Feature: Deletion request queue', () => {
         reason: 'Checked',
       });
     expect(await mark('done')).toBe('erasing');
-    expect((await queue.listDeletionRequests(northwind)).find((r) => r.personId === candidate)).toEqual(request);
+    expect(await find()).toEqual(request);
     expect((await entries(request?.requestId ?? '')).platform).toEqual([]);
     // Nor in progress: a reason written now would outlive the erasure that already ran.
     expect(await mark('in_progress')).toBe('erasing');
