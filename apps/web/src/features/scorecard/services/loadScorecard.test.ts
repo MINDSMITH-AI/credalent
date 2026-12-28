@@ -36,7 +36,7 @@ vi.mock('next/navigation', () => ({
   forbidden: fake.forbidden,
   // As Next's: its own signals pass through, anything else is left to the caller.
   unstable_rethrow: (error: Error) => {
-    if (error.message === 'NOT_FOUND' || error.message === 'FORBIDDEN') throw error;
+    if (['NOT_FOUND', 'FORBIDDEN', 'NEXT_REDIRECT'].includes(error.message)) throw error;
   },
 }));
 vi.mock('@credalent/observability', () => ({ log: { warn: vi.fn() } }));
@@ -381,6 +381,17 @@ describe('saveScorecardDraft', () => {
     fake.submit.mockRejectedValue(new InterviewError('interviewer_changed'));
     expect(await saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).toBe('newInterviewer');
     expect(await submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).toBe('newInterviewer');
+  });
+
+  it('a closed job sends a save and a submit to its page, which says so, not "try again" (AIV-P1-766)', async () => {
+    // As inActiveWorkspace answers a JobClosedError (workspace.test.ts).
+    fake.workspace.mockRejectedValue(new Error('NEXT_REDIRECT'));
+    await expect(saveScorecardDraft({ interviewId: ID, draft, interviewerUserId: ID })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
+    await expect(submitScorecard({ interviewId: ID, previewId: null, interviewerUserId: ID })).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
   });
 
   it('refuses a malformed input before anything is read: an unknown field, a bad id', async () => {

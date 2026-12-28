@@ -61,6 +61,12 @@ describe('fillScorecard', () => {
     await expect(fillScorecard(input)).resolves.toEqual({ panel: filled, draft: null });
   });
 
+  it('a closed job goes on to its page, which says so, not "That did not go through" (AIV-P1-766)', async () => {
+    // As inActiveWorkspace answers a JobClosedError (workspace.test.ts).
+    fake.fill.mockRejectedValue(new Error('NEXT_REDIRECT;/app/jobs/x'));
+    await expect(fillScorecard(input)).rejects.toThrow('NEXT_REDIRECT;/app/jobs/x');
+  });
+
   it('any other refusal still says so', async () => {
     fake.fill.mockRejectedValue(new InterviewError('scorecard_submitted'));
     await expect(fillScorecard(input)).resolves.toEqual({ error: 'scorecard_submitted' });
