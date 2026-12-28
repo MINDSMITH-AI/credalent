@@ -1,7 +1,7 @@
 'use server';
 
 import { OAuthError, type AuthorizeRequest, type GrantChoice } from '@credalent/identity';
-import { ForbiddenError } from '@credalent/workspaces';
+import { ForbiddenError, WorkspacePausedError } from '@credalent/workspaces';
 import type { Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { clientOf } from '@/features/mcp/domain/tools.ts';
@@ -23,6 +23,8 @@ async function issue(userId: string, request: AuthorizeRequest, choice: GrantCho
   const { workspaceId, scope } = choice;
   if (!workspaceId) return (await getOAuth().issueCode(userId, request, choice)).code;
   return getWorkspaces().withWorkspace({ userId }, workspaceId, async (ctx) => {
+    // AIV-P2-037: no assistant is connected to a suspended workspace, or it would work once reactivated.
+    if (ctx.status === 'suspended') throw new WorkspacePausedError(ctx.status);
     const { grantId, code } = await getOAuth().issueCode(userId, request, choice, ctx);
     await getAudit().record(
       { tx: ctx.tx, workspaceId: ctx.workspaceId, actor: { type: 'user', id: userId } },

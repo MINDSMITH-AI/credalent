@@ -408,6 +408,10 @@ export { workspacesErasure as personErasure } from './infrastructure/erasure.ts'
 export const workspaceActiveAsSystem = async (tx: Tx, workspaceId: string) =>
   (await readStatus(tx, workspaceId))?.status === 'active';
 
+/** True while the workspace is suspended (AIV-P2-037): the candidate's own list says the job is paused. */
+export const workspaceSuspendedAsSystem = async (tx: Tx, workspaceId: string) =>
+  (await readStatus(tx, workspaceId))?.status === 'suspended';
+
 /**
  * The workspace's settings with their defaults, as the system reads them in a worker job's scoped transaction: the
  * overdue-scorecard reminders' `scorecardReminderMax` (AIV-P2-008).

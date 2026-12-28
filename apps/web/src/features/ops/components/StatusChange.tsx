@@ -10,6 +10,8 @@ const icons = { approve: Check, reject: X } as const;
 
 // Deviation from the artboard: the confirm step is the shared PreviewConfirmCard dialog, not an inline panel (one
 // preview-confirm pattern, AGENTS.md 4).
+// Deviation from the ticket and artboard: the suspend reason reads "shown to the workspace’s members", not "sent to the
+// workspace admin": nothing is sent, and every member reads it on the paused page (AIV-P2-037).
 /** Suspend, reactivate, approve or reject one workspace (AIV-P2-037, AIV-P2-039). */
 export function StatusChange(view: StatusChangeView) {
   const t = useTranslations('ops.workspaces.change');
@@ -22,12 +24,12 @@ export function StatusChange(view: StatusChangeView) {
         openLabel: t(`${view.change}.openLabel`, { name: view.name }),
         title: t(`${view.change}.title`, { name: view.name }),
         body: t(`${view.change}.body`),
-        confirm: view.asks ? ta('agree') : t('confirm'),
+        confirm: view.asks ? ta('agree') : view.change === 'suspend' ? t('suspend.confirm') : t('confirm'),
         pending: view.asks ? ta('asking') : t(`${view.change}.pending`),
         cancel: t('cancel'),
         close: t('close'),
         failed: t('failed'),
-        reason: t('reason'),
+        reason: view.change === 'suspend' ? t('suspend.reason') : t('reason'),
       }}
       open={view.open}
       onOpenChange={view.onOpenChange}

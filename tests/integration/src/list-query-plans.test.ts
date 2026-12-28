@@ -851,16 +851,12 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(await open()).toBe(0);
     });
 
-    it('Scenario Outline: a hiring owner has no Inbox, and a paused workspace lists its jobs with nothing to act on', async () => {
+    it('Scenario Outline: a hiring owner has no Inbox, and a paused workspace lists nothing', async () => {
       await signInAs(MEMBERS.hiring_owner);
       await expect(load(() => page('inbox'))).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
       await signInAs(MEMBERS.recruiter);
-      // In-house, because a paused agency's Jobs page is a 403 already: listing its clients is not a read. #293 will lock
-      // a paused workspace's members out completely, and replaces this scenario.
-      await half.admin.execute(sql`update workspaces.workspace set status = 'suspended', type = 'in_house'`);
-      const rows = (await load(jobsPage))['rows'] as { needsYou: number }[];
-      expect(rows.length).toBeGreaterThan(0);
-      expect(rows.filter((row) => row.needsYou > 0)).toEqual([]);
+      await half.admin.execute(sql`update workspaces.workspace set status = 'suspended'`);
+      await expect(load(jobsPage)).rejects.toThrow('forbidden()');
     });
   });
 });
