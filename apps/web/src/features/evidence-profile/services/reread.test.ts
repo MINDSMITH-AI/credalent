@@ -68,8 +68,10 @@ describe('rereadCv', () => {
   });
 
   it('says so when nothing was new, and refreshes nothing', async () => {
+    evidence.planReread.mockResolvedValue(async () => 'nothing_new');
     evidence.rereadCv.mockResolvedValue(null);
     expect(await rereadCv(target)).toEqual({ ok: true, askedAt: null });
+    expect(evidence.rereadCv).toHaveBeenCalledWith({}, target, null);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 

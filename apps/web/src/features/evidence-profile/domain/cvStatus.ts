@@ -114,9 +114,12 @@ export function cvView(
     mappingFailed,
     nothingFound,
     cvReceived,
+    arrivalStuck,
     held,
   }: CvStatusView & {
     cvReceived: boolean;
+    /** The CV arrived too long ago for a read that never started (AIV-P1-705). */
+    arrivalStuck?: boolean;
     held?: true | undefined;
   },
   job: { jobId: string; rubricApproved: boolean },
@@ -131,11 +134,13 @@ export function cvView(
           : 'couldNotAssess'
         : !cv
           ? // SAFETY: an applicant with no file never reads as "being read", and a CV that arrived never reads as missing.
-            // shortcut: if the worker never handles the arrival the row stays "received" until the live refresh stops
-            // (15 min); it never turns "failed", as there is no source to retry. Upgrade when pilot data shows arrivals
-            // with files and no CV source after PARSE_GIVE_UP_MS.
+            // shortcut: an arrival the worker never took says "CV not read yet" with no "Try again", as there is no
+            // source to retry (the ranking and the profile keep "received"); queue the arrival's CV again from intake
+            // when pilot data shows arrivals with files and no CV source.
             cvReceived
-            ? 'received'
+            ? arrivalStuck
+              ? 'stuck'
+              : 'received'
             : 'noCv'
           : cv.status === 'pending'
             ? 'reading'

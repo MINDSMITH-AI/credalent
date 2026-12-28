@@ -101,12 +101,13 @@ export type CvParseStore = {
   reread(workspaceId: string, sourceId: string, at: Date, staleBefore: Date): Promise<boolean>;
   /**
    * What the CV's links came to: how many work links were past the cap and not read (AIV-P1-470), how many links of any
-   * kind were new, and the reader version that found them (AIV-P1-703).
+   * kind were new, and the reader version that found them (AIV-P1-703); the last two null when the links behind the
+   * file's words could not be read.
    */
   setLinks(
     workspaceId: string,
     sourceId: string,
-    links: { linksNotRead: number; linksQueued: number; linksVersion: string | null },
+    links: { linksNotRead: number; linksQueued: number | null; linksVersion: string | null },
   ): Promise<void>;
   /** The words of every item stored for the source. */
   excerpts(workspaceId: string, sourceId: string): Promise<string[]>;
@@ -196,6 +197,7 @@ export type CandidateCv = {
 export type RereadTarget = { candidateId: string; jobId: string; sourceId?: string | undefined };
 /** The links a re-read would queue: those the CV lists that are not read, pending or kept already. */
 export type RereadLinks = { repositories: number; profiles: number; links: number };
+export type RereadPlan = RereadLinks | 'nothing_new' | null;
 
 export type RequestCvParseInput = {
   candidateId: string;
@@ -431,21 +433,24 @@ export function cvParseUseCases(
 
     /**
      * What "Re-read CV and links" would queue (AIV-P1-703), for its preview; writes nothing. Access as `rereadCv`. The
-     * answer reads the file, so it is a function the caller runs once its transaction has ended: null when only the
-     * worker can read this file (a scan), and nothing when the CV's links were read by today's reader already.
+     * answer reads the file, so it is a function the caller runs once its transaction has ended: null when it cannot be
+     * counted here (a scan, or a file whose links could not be read), and `nothing_new` when today's reader has read
+     * this CV's links already.
      */
-    async planReread(ctx: WorkspaceContext, target: RereadTarget): Promise<() => Promise<RereadLinks | null>> {
+    async planReread(ctx: WorkspaceContext, target: RereadTarget): Promise<() => Promise<RereadPlan>> {
       const { source, linksRead } = await cvToReread(ctx, target);
       const { workspaceId } = ctx;
       const known = await ports.knownLinks(ctx.tx, workspaceId, source.candidateId);
       const fresh = (addresses: string[]) => addresses.filter((address) => !known.has(address)).length;
       return async () => {
-        if (linksRead) return { repositories: 0, profiles: 0, links: 0 };
+        if (linksRead) return 'nothing_new';
         const file = source.blobFileId && (await ports.readFile?.(workspaceId, source.blobFileId));
         if (!file || typeof file === 'string') return null;
         const layout = await ports.readLocally(file.data);
         if (!layout) return null;
-        const found = linksInCv(layout, await ports.readLinks(file.data), detectUnusualContent);
+        const behind = await ports.readLinks(file.data);
+        if (!behind) return null;
+        const found = linksInCv(layout, behind, detectUnusualContent);
         return {
           repositories: fresh(found.repositories),
           profiles: fresh(found.profiles),
@@ -599,8 +604,8 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
     readLocally(data: Buffer): Promise<CvLayout | null>;
     /** The hex SHA-256 of a file's bytes. */
     sha256(data: Buffer): string;
-    /** The links behind the file's words (AIV-P1-704); none when the file's link table cannot be read. Never throws. */
-    readLinks(data: Buffer): Promise<CvLink[]>;
+    /** The links behind the file's words (AIV-P1-704); null when the file's link table could not be read. Never throws. */
+    readLinks(data: Buffer): Promise<CvLink[] | null>;
     /**
      * `parseCvRequest` of @credalent/ai on the CV text as the one `cv` source, checked by the citation contract, with
      * the applicant's identifiers (AIV-P1-080). Called with no transaction open.
@@ -716,14 +721,14 @@ export async function parseCv(
     throw error;
   }
   if (!layout.content.trim()) return end('unreadable');
-  // Before the paid extraction; never throws, an unreadable link table gives none.
+  // Before the paid extraction; never throws, and the text's own links are queued when the link table cannot be read.
   const behind = await readLinks(file.data);
 
   const instructions = detectUnusualContent(layout.content);
   // Every link the CV lists, by the same guarded queues as a first parse; each queue reads a link once per candidate, so
   // a re-read (AIV-P1-703) queues only what is new, and a held person's links are kept, not fetched (AIV-P2-160).
   const queueLinks = async (tx: Tx, linksVersion: string | null) => {
-    const listed = linksInCv(layout, behind, detectUnusualContent);
+    const listed = linksInCv(layout, behind ?? [], detectUnusualContent);
     const { candidateId, synthetic } = source;
     const queued: boolean[] = [];
     // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
@@ -738,8 +743,9 @@ export async function parseCv(
       queued.push(await queueProfile(tx, workspaceId, { candidateId, login, synthetic }));
     await cvStoreFor(tx).setLinks(workspaceId, sourceId, {
       linksNotRead: listed.notRead,
-      linksQueued: queued.filter(Boolean).length,
-      linksVersion,
+      // SAFETY: links that could not be read are never "read" or "none new", so a person can ask for them again.
+      linksQueued: queued.filter(Boolean).length || (behind ? 0 : null),
+      linksVersion: behind && linksVersion,
     });
   };
   // A parsed CV a person asked to read again is read for its links only (AIV-P1-703): no second model call, no second set

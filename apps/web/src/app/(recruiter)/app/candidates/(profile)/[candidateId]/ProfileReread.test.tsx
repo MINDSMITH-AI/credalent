@@ -81,10 +81,12 @@ describe('Re-read CV and links', () => {
   });
 
   it('Scenario: a second confirm, with nothing new, reads "No new links found."', async () => {
-    actions.previewReread.mockResolvedValue(plan({ repositories: 0, profiles: 0, links: 0 }));
+    actions.previewReread.mockResolvedValue(plan('nothing_new'));
     actions.rereadCv.mockResolvedValue({ ok: true, askedAt: null });
     const { user } = await open();
-    expect(await screen.findByText('The CV will be read again and no new links will be queued.')).toBeTruthy();
+    expect(
+      await screen.findByText('Credalent has already read this CV and its links. There is nothing new to read.'),
+    ).toBeTruthy();
     await user.click(await confirm());
     expect(await screen.findByText('No new links found.')).toBeTruthy();
   });
@@ -109,6 +111,14 @@ describe('Re-read CV and links', () => {
     expect(screen.getByText('CV read again. 1 link kept until you assess this person fully.')).toBeTruthy();
   });
 
+  it('says a first read is waiting for tomorrow’s AI allowance, never that the CV could not be read', async () => {
+    const { user, serverSays } = await open();
+    await screen.findByText(/2 links/);
+    await user.click(await confirm());
+    serverSays({ askedAt: asked, links: null, waiting: true });
+    expect(await screen.findByText('Today’s AI allowance is used up. Credalent reads this CV tomorrow.')).toBeTruthy();
+  });
+
   it('says the number shows later for a file only the worker can read, and can still be confirmed', async () => {
     actions.previewReread.mockResolvedValue(plan(null));
     const { user } = await open();
@@ -117,10 +127,15 @@ describe('Re-read CV and links', () => {
     expect(actions.rereadCv).toHaveBeenCalledOnce();
   });
 
-  it('cannot be confirmed when the preview was refused', async () => {
-    actions.previewReread.mockResolvedValue({ ok: false, error: 'refused' });
+  it.each([
+    ['refused', async () => ({ ok: false, error: 'refused' }), /This CV cannot be read again now\./],
+    ['failed', async () => ({ ok: false, error: 'failed' }), 'Credalent could not read this CV. Try again later.'],
+    // The 403 page of a server action reaches the browser as a throw.
+    ['thrown', async () => Promise.reject(new Error('403')), 'Credalent could not read this CV. Try again later.'],
+  ] as const)('cannot be confirmed when the preview was %s', async (_how, preview, words) => {
+    actions.previewReread.mockImplementation(preview);
     const { user } = await open();
-    expect(await screen.findByText(/This CV cannot be read again now\./)).toBeTruthy();
+    expect(await screen.findByText(words)).toBeTruthy();
     await user.click(await confirm());
     expect(actions.rereadCv).not.toHaveBeenCalled();
   });

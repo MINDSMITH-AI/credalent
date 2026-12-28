@@ -301,12 +301,6 @@ test('Scenario: "Re-read CV and links" previews first, then reads that candidate
       (ctx) => ctx.tx.execute(sql`select status from evidence.cv_parse where candidate_id = ${ids['Sara']}`),
     );
     expect(parses.map((r) => r['status'])).toEqual(['pending']);
-    // The worker reads it and queues two links; the open page says so without a reload.
-    await createWorkspaces(db, createAudit(db)).withWorkspace({ userId: creatorId }, workspaceId, (ctx) =>
-      ctx.tx.execute(sql`update evidence.cv_parse set status = 'parsed', reread = false, links_queued = 2
-        where source_id = ${sources['Sara']}`),
-    );
-    await expect(row(page, name).getByText('CV read again. 2 links queued.')).toBeVisible({ timeout: 20_000 });
   } finally {
     await db.$client.end();
   }

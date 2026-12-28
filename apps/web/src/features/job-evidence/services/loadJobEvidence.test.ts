@@ -35,6 +35,7 @@ vi.mock('@/server/evidence', () => ({
   }),
 }));
 const fileNames = vi.hoisted(() => vi.fn());
+vi.mock('@/server/env', () => ({ env: () => ({ CV_PARSE_STUCK_MINUTES: 10 }) }));
 vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames } }) }));
 vi.mock('@/server/intake', () => ({ getIntake: () => ({ listApplicationsForJob: fake.list }) }));
 
@@ -67,7 +68,7 @@ const ready = () => {
       { id: 'llm', name: 'LLM systems in production', weightPercent: 25, levelNeeded: 4 },
     ],
   });
-  fake.list.mockResolvedValue([{ personId: 'sara', displayName: 'Sara Al Qahtani' }]);
+  fake.list.mockResolvedValue([{ personId: 'sara', displayName: 'Sara Al Qahtani', receivedAt: new Date() }]);
   fake.requests.mockResolvedValue([
     {
       id: 'q1',
@@ -92,11 +93,12 @@ const status = (candidateId: string, read: object | null) => ({
 const waitingJob = () => {
   ready();
   fake.list.mockResolvedValue([
-    { personId: 'sara', displayName: 'Sara Al Qahtani', cvReceived: true },
-    ...['new', 'reading', 'stuck', 'failed', 'gone'].map((personId) => ({
+    { personId: 'sara', displayName: 'Sara Al Qahtani', cvReceived: true, receivedAt: new Date() },
+    ...['new', 'lost', 'reading', 'stuck', 'failed', 'gone'].map((personId) => ({
       personId,
       displayName: 'Unnamed applicant',
       cvReceived: true,
+      receivedAt: new Date(Date.now() - (personId === 'lost' ? 11 : 1) * 60_000),
       ...(personId === 'gone' && { stage: 'removed' }),
     })),
   ]);
@@ -104,6 +106,7 @@ const waitingJob = () => {
     // Assessed, and asked to be read again: on the matrix, not here.
     status('sara', { status: 'pending' }),
     status('new', null),
+    status('lost', null),
     status('reading', { status: 'pending' }),
     status('stuck', { status: 'failed', stuck: true }),
     status('failed', { status: 'failed' }),
@@ -118,6 +121,8 @@ const waitingJob = () => {
 const retryOf = (id: string) => ({ kind: 'cv', sourceId: `s-${id}`, jobId: JOB });
 const rows = (retry: (id: string) => object | null) => [
   { personId: 'new', name: 'Unnamed applicant', cv: { state: 'received', retry: null } },
+  // Past the setting with no source: not read yet, and no read to ask for again.
+  { personId: 'lost', name: 'Unnamed applicant', cv: { state: 'stuck', retry: null } },
   { personId: 'reading', name: 'Unnamed applicant', cv: { state: 'reading', retry: null } },
   { personId: 'failed', name: 'Unnamed applicant', cv: { state: 'failed', retry: retry('failed') } },
 ];
@@ -172,7 +177,9 @@ describe('loadJobEvidence', () => {
   it('Scenario: The job does not claim every CV was read: 3 of 4 read, 1 could not be read', async () => {
     ready();
     const people = ['sara', 'omar', 'arjun', 'hala'];
-    fake.list.mockResolvedValue(people.map((personId) => ({ personId, displayName: personId, cvReceived: true })));
+    fake.list.mockResolvedValue(
+      people.map((personId) => ({ personId, displayName: personId, cvReceived: true, receivedAt: new Date() })),
+    );
     fake.ranking.mockResolvedValue({
       status: 'ranked',
       rubricVersionId: VERSION,
@@ -196,7 +203,7 @@ describe('loadJobEvidence', () => {
       const data = await loadJobEvidence(JOB);
       expect(data).toMatchObject({ rows: [{ personId: 'sara' }] });
       const waiting = data && data !== 'notFound' ? data.waiting : [];
-      expect(waiting).toHaveLength(4);
+      expect(waiting).toHaveLength(5);
       expect(waiting).toEqual(expect.arrayContaining(rows(retryOf)));
       expect(waiting).toContainEqual({
         personId: 'stuck',
@@ -213,7 +220,7 @@ describe('loadJobEvidence', () => {
       const data = await loadJobEvidence(JOB);
       const waiting = data && data !== 'notFound' ? data.waiting : [];
       expect(waiting).toEqual(expect.arrayContaining(rows(() => null)));
-      expect(waiting.map((w) => w.cv.retry)).toEqual([null, null, null, null]);
+      expect(waiting.map((w) => w.cv.retry)).toEqual([null, null, null, null, null]);
       expect(fileNames).not.toHaveBeenCalled();
     });
 
@@ -222,7 +229,7 @@ describe('loadJobEvidence', () => {
       fake.matrix.mockResolvedValue({ status: 'awaiting_rubric' });
       const data = await loadJobEvidence(JOB);
       expect(data).toMatchObject({ status: 'awaitingRubric' });
-      expect(data && data !== 'notFound' ? data.waiting : []).toHaveLength(5);
+      expect(data && data !== 'notFound' ? data.waiting : []).toHaveLength(6);
     });
   });
 

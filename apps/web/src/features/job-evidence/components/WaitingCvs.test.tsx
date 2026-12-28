@@ -48,7 +48,8 @@ describe('WaitingCvs', () => {
     }
     expect(rowOf('c').getByText('CV not read yet')).toBeTruthy();
     expect(rowOf('d').getByText('We could not read this CV. Try again.')).toBeTruthy();
-    for (const id of ['a', 'b', 'c', 'd']) expect(rowOf(id).getByText('Not yet available')).toBeTruthy();
+    for (const id of ['a', 'b', 'c', 'd']) expect(rowOf(id).getByText('Score: not yet available')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader')).toHaveLength(2);
     expect(screen.getByRole('table').textContent).not.toMatch(/\d/);
     await userEvent.click(rowOf('c').getByRole('button', { name: 'Try again for Applicant c' }));
     expect(retry.onRetry).toHaveBeenCalledExactlyOnceWith(cvRetry('c'));

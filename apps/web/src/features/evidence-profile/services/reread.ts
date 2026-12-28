@@ -46,7 +46,9 @@ export async function rereadCv(input: unknown): Promise<RereadResult> {
     const inWorkspace = workspaceSteps();
     const count = await inWorkspace((ctx) => getEvidence().planReread(ctx, parsed.data));
     const links = await count();
-    asked = await inWorkspace((ctx) => getEvidence().rereadCv(ctx, parsed.data, links));
+    asked = await inWorkspace((ctx) =>
+      getEvidence().rereadCv(ctx, parsed.data, links === 'nothing_new' ? null : links),
+    );
   } catch (error) {
     return refusal(error);
   }

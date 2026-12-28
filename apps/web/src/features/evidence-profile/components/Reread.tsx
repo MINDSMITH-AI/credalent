@@ -25,20 +25,14 @@ export function Reread({ state, name, view }: { state: RereadState; name: string
         consequence={t('consequence')}
         confirmLabel={t('confirm')}
         pendingLabel={t('pending')}
-        confirmDisabled={plan === 'counting' || plan === 'refused'}
+        confirmDisabled={plan === 'counting' || plan === 'refused' || plan === 'failed'}
         cancelLabel={t('cancel')}
         errorMessage={t('failed')}
         onConfirm={() => view.onConfirm(target)}
         onCancel={view.onClose}
       >
         <p aria-live="polite" className="text-body text-text">
-          {plan === 'counting'
-            ? t('counting')
-            : plan === 'refused'
-              ? t('refused')
-              : counts
-                ? t('body', { count, held })
-                : t('unknown', { held })}
+          {typeof plan === 'string' ? t(plan) : counts ? t('body', { count, held }) : t('unknown', { held })}
         </p>
         {count > 0 && counts && <p className="text-meta text-text-2">{t('breakdown', counts)}</p>}
       </PreviewConfirmCard>

@@ -19,14 +19,12 @@ const columns = (
     id: 'cv',
     header: t('waiting.cv'),
     cell: (row) => (
-      <CvStatusLine cv={row.cv} name={row.name ?? t('unnamed')} retry={retry} readingLabel={t('waiting.reading')} />
+      // The basis stays on the row, beside its status: there is no score to give a column to (AGENTS.md 1.7, 4).
+      <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <CvStatusLine cv={row.cv} name={row.name ?? t('unnamed')} retry={retry} readingLabel={t('waiting.reading')} />
+        <ValueBasis basis="not-available" label={t('waiting.basis')} />
+      </span>
     ),
-  },
-  {
-    id: 'score',
-    header: t('waiting.score'),
-    nowrap: true,
-    cell: () => <ValueBasis basis="not-available" label={t('basis.notAvailable')} />,
   },
 ];
 

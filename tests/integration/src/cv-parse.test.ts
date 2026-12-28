@@ -1818,6 +1818,8 @@ const older = (sourceId: string) =>
     tx.execute(sql`update evidence.cv_parse set links_version = null, links_queued = null, read_key = null, read = null
       where source_id = ${sourceId}`),
   );
+/** A real PDF with too little text for the free reader: Document Intelligence reads it, and its link table can be read. */
+const SCAN = { pdf: pdf([{ lines: [[72, 770, 'Scan']] }]) };
 const linksQueued = async (candidateId: string) =>
   (await as(w1, (ctx) => evidence.listCvStatuses(ctx, JOB, [candidateId])))[0]?.cv?.linksQueued;
 
@@ -1833,6 +1835,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       'Fatima Al Zaabi',
       [['Fatima Al Zaabi', 'Built the e2e suite.']],
       answer({ statements: ['Built the e2e suite'] }),
+      SCAN,
     );
     expect(await linkReads(fatima.candidateId)).toEqual([]);
     expect((await queuedFor(fatima.candidateId)).reads).toEqual([]);
@@ -1898,6 +1901,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       'Ayesha Perera',
       [['Ayesha Perera', 'Built a bot.']],
       answer({ statements: ['Built a bot'] }),
+      SCAN,
     );
     const marker = [...layouts.keys()].at(-1) ?? '';
     layouts.set(marker, layoutOf([['Ayesha Perera', 'Built a bot.', 'Led two people.', PORTFOLIO]]));
@@ -1947,7 +1951,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
 
   it('Scenario: with the AI budget spent, a held person’s links are still kept, and their claims can be asked for again', async () => {
     const line = [['Rania Haddad', 'Built a bot.']];
-    const rania = await parse('Rania Haddad', line, answer({ statements: ['Built a bot'] }));
+    const rania = await parse('Rania Haddad', line, answer({ statements: ['Built a bot'] }), SCAN);
     await older(rania.sourceId);
     heldPeople.add(rania.candidateId);
     budgetSpent = true;
@@ -1994,6 +1998,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       const requests = (await parseRequests(noura.sourceId)).length;
       // SAFETY: mutation check: planReread counted links already known -> this test failed (the portfolio was counted)
       const links = await plan(noura.candidateId);
+      if (links === 'nothing_new') throw new Error('not counted');
       expect(links).toEqual({ repositories: 1, profiles: 1, links: 0 });
       expect(await parseRequests(noura.sourceId)).toHaveLength(requests);
       expect(await audits(noura.sourceId)).toEqual([]);
@@ -2004,7 +2009,7 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
       ]);
       await relayAndConsume(answer({}));
       expect(await linksQueued(noura.candidateId)).toBe(2);
-      expect(await plan(noura.candidateId)).toEqual({ repositories: 0, profiles: 0, links: 0 });
+      expect(await plan(noura.candidateId)).toBe('nothing_new');
     });
 
     it('a file only Document Intelligence can read gives no count', async () => {
@@ -2022,6 +2027,35 @@ describe('Feature: Re-read a CV and its links (AIV-P1-703)', () => {
         );
       await expect(as(w2, (ctx) => counting.planReread(ctx, target))).rejects.toMatchObject({ code: 'cv_not_found' });
     });
+  });
+
+  // SAFETY: mutation check: queueLinks stored READ_VERSION when the link reader failed -> this test failed (no re-read)
+  it('Scenario: links that could not be read are never taken for read: the CV can be read again, and then they are', async () => {
+    const lines = [['Hessa Al Mazrouei', 'Built a bot.', 'Portfolio']];
+    // The file's link table is damaged, so the first parse and the first re-read both fail to read it.
+    const hessa = await parse('Hessa Al Mazrouei', lines, answer({ statements: ['Built a bot'] }), {
+      pdf: new TextEncoder().encode('1 0 obj << /Annots [ broken'),
+    });
+    expect(hessa.view?.status).toBe('parsed');
+    for (let again = 0; again < 2; again++) {
+      expect(await reread(hessa.candidateId)).toEqual({ askedAt: NOW });
+      await relayAndConsume(answer({}));
+      // Not "0 new links": nobody knows.
+      expect(await linksQueued(hessa.candidateId)).toBeNull();
+    }
+    // The reader works again.
+    const at = [...stored.keys()].find((path) => path.endsWith(hessa.fileId) && !path.includes('quarantine')) ?? '';
+    const marker = [...layouts.keys()].at(-1) ?? '';
+    const readable = pdf([{ lines: [[72, 770, 'Portfolio']], links: [[...rowBox(2), PORTFOLIO]] }]);
+    stored.set(at, {
+      data: Buffer.concat([Buffer.from(`%PDF-1.7 ${marker} synthetic\n`), readable]),
+      contentType: 'application/pdf',
+    });
+    expect(await reread(hessa.candidateId)).toEqual({ askedAt: NOW });
+    await relayAndConsume(answer({}));
+    expect(await linksQueued(hessa.candidateId)).toBe(1);
+    expect((await linkReads(hessa.candidateId)).map((r) => r.url)).toEqual([PORTFOLIO]);
+    expect(await reread(hessa.candidateId)).toBeNull();
   });
 
   it('Scenario: a CV that could not be read gets its first full parse; one the AI declined to read is refused', async () => {

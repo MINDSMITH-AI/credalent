@@ -167,7 +167,8 @@ export async function loadProfile(
     const downloads = cvDownloads(
       storedCvs,
       cvFiles,
-      new Map(arrivals.map(({ fileId: id, jobId: from }) => [id, titles.get(from) ?? ''])),
+      // Oldest first, and the card says when it first came in: the first arrival's job is the one kept.
+      new Map(arrivals.toReversed().map(({ fileId: id, jobId: from }) => [id, titles.get(from) ?? ''])),
       // A closed job's candidates are not read again (AIV-P1-725); the server refuses it too.
       (cv) =>
         found.stage === 'closed'

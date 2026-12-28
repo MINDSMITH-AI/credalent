@@ -3,7 +3,7 @@ import { usePending } from '@/features/pending';
 import {
   rereadKey,
   rereadOutcome,
-  type RereadPlan,
+  type RereadPreview,
   type RereadResult,
   type RereadState,
   type RereadTarget,
@@ -20,7 +20,7 @@ const failed = () => ({ ok: false, error: 'failed' }) as const;
  */
 export function useRereadController(states: readonly RereadState[]): RereadView {
   const [pending, run] = usePending();
-  const [open, setOpen] = useState<{ key: string; plan: RereadPlan } | null>(null);
+  const [open, setOpen] = useState<{ key: string; plan: RereadPreview } | null>(null);
   const [asked, setAsked] = useState<{ key: string; result: RereadResult } | null>(null);
   const outcomeFor = (state: RereadState) =>
     asked?.key === rereadKey(state.target) ? rereadOutcome(asked.result, state) : null;

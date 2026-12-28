@@ -328,7 +328,11 @@ describe('loadProfile: the CV while it is read (AIV-P1-165 §7, §11)', () => {
     unscored();
     const at = new Date('2026-12-01T08:00:00Z');
     const stored = { sourceId: 's-cv', fileId: FILE, status: 'parsed', addedAt: at, askedAt: at, linksQueued: null };
-    fake.files.mockResolvedValue([{ fileId: FILE, jobId: JOB }]);
+    // The same file came in again for another job: the card keeps the first.
+    fake.files.mockResolvedValue([
+      { fileId: FILE, jobId: JOB },
+      { fileId: FILE, jobId: 'j-later' },
+    ]);
     fake.storedCvs.mockResolvedValue([stored]);
     fake.downloadStates.mockResolvedValue(new Map([[FILE, 'clean']]));
     expect(await loadProfile(SARA, JOB)).toMatchObject({

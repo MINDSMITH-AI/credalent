@@ -21,6 +21,7 @@ describe('rereadOutcome', () => {
     ['it queued two links', state(), 2],
     ['it found nothing new', state({ links: 0 }), 0],
     ['it ended without reading the file', state({ links: null }), 'failed'],
+    ['its first read waits for the AI allowance', state({ links: null, waiting: true }), 'waiting'],
   ] as const)('%s', (_when, now, outcome) => {
     expect(rereadOutcome(ok, now)).toBe(outcome);
   });
@@ -39,7 +40,10 @@ describe('rereadState', () => {
       held: true,
     });
     for (const status of ['parsed', 'unreadable', 'failed', 'waiting'] as const)
-      expect(rereadState(target, { ...cv, status })).toEqual(state({ links: null }));
+      expect(rereadState(target, { ...cv, status })).toEqual({
+        ...state({ links: null }),
+        ...(status === 'waiting' && { waiting: true }),
+      });
     expect(rereadState(target, { ...cv, status: 'refused' })).toBeNull();
     expect(rereadState(target, null)).toBeNull();
   });
