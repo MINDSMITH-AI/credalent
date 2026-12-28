@@ -42,6 +42,9 @@ export async function loadJobEvidence(jobId: string): Promise<JobEvidenceData | 
     const stuckBefore = Date.now() - env().CV_PARSE_STUCK_MINUTES * 60_000;
     const people = onJob.map(({ personId, displayName, cvReceived, receivedAt, held }) => {
       const status = statuses.get(personId);
+      // shortcut: `receivedAt` is the application's first arrival, while the Inbox takes the newest one that carried a CV,
+      // so someone whose first arrival had no file can read "CV not read yet" here at once while the Inbox says "Reading
+      // CV…", until the worker takes it; list the newest CV arrival's time in intake if recruiters see the two disagree.
       const arrivalStuck = receivedAt.getTime() < stuckBefore;
       return {
         personId,

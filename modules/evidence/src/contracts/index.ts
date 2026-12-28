@@ -618,8 +618,9 @@ export interface EvidenceContract {
   retryCvParse(ctx: WorkspaceContext, sourceId: string, jobId: string): Promise<void>;
   /**
    * What "Re-read CV and links" would queue (AIV-P1-703), for its preview: counts of the links the CV lists that are not
-   * read, pending or kept already. Run the answer after the transaction ends: it reads the file. Null when
-   * they cannot be counted here (a scan, a failed read), `nothing_new` when today's reader has read them already. Access and errors as `rereadCv`. Writes nothing.
+   * read, pending or kept already. Run the answer after the transaction ends: it reads the file. Null when they cannot be
+   * counted here (a scan, a failed read), `nothing_new` when today's reader has read them already. Access and errors as
+   * `rereadCv`. Writes nothing.
    */
   planReread(
     ctx: WorkspaceContext,

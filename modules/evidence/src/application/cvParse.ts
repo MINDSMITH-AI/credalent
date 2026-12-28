@@ -745,6 +745,9 @@ export async function parseCv(
       linksNotRead: listed.notRead,
       // SAFETY: links that could not be read are never "read" or "none new", so a person can ask for them again.
       linksQueued: queued.filter(Boolean).length || (behind ? 0 : null),
+      // shortcut: a file whose link table can never be read offers a re-read for ever, each confirm one audit entry and at
+      // most one Document Intelligence read; store a permanent failure apart from a timeout if the pilot shows repeated
+      // re-reads.
       linksVersion: behind && linksVersion,
     });
   };
