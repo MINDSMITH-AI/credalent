@@ -8,7 +8,7 @@ import type { PeopleInReach } from './application/reach.ts';
 import { enqueue } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { randomInt } from 'node:crypto';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { archiveUseCases, type LiveProcessReads } from './application/archive.ts';
@@ -373,6 +373,25 @@ export async function recordDeletionRequest(
 }
 
 /**
+ * Marks the person's deletion request as one of an account deletion's (AIV-P5-018), in the transaction that records it
+ * and before its audit entry, so the operator queue counts the workspaces together. A request already marked keeps its
+ * id, which is returned, so a retried deletion joins the same one.
+ */
+export async function groupDeletionRequest(
+  tx: Tx,
+  workspaceId: string,
+  candidateId: string,
+  accountRequestId: string = uuidv7(),
+): Promise<string> {
+  const [row] = await tx
+    .update(deletionRequest)
+    .set({ accountRequestId: sql`coalesce(${deletionRequest.accountRequestId}, ${accountRequestId}::uuid)` })
+    .where(and(eq(deletionRequest.workspaceId, workspaceId), eq(deletionRequest.candidateId, candidateId)))
+    .returning({ accountRequestId: deletionRequest.accountRequestId });
+  return row?.accountRequestId ?? accountRequestId;
+}
+
+/**
  * Opening a verified "Delete my data" link (AIV-P1-408), in a transaction scoped to the link's workspace: issues a
  * one-time code for the caller to email to `to`, the candidate's address on file, in the same transaction, so a code is
  * stored only with its email queued. `pending` while a code is live (mail scanners open links too), `locked` after five
@@ -418,12 +437,14 @@ export async function confirmDeletion(
 /** One deletion request for the operator queue (AIV-P1-404): opaque ids and times only, never a name or contact. */
 export type QueuedDeletion = {
   requestId: string;
-  /** The person's opaque id, by which the workspace's records are found (runbook). */
-  personId: string;
+  /** Shared by the requests one "Delete my account and data" recorded (AIV-P5-018); null when asked in one workspace. */
+  accountRequestId: string | null;
   requestedAt: Date;
   status: (typeof deletionRequest.status.enumValues)[number];
   handledBy: string | null;
-  handledAt: Date | null;
+  /** When the erasure finished, or an operator marked it done. */
+  completedAt: Date | null;
+  erased: boolean;
 };
 
 const markDeletionSchema = z.strictObject({
@@ -451,16 +472,26 @@ export function createDeletionQueue(
         const rows = await tx
           .select({
             requestId: deletionRequest.id,
-            personId: deletionRequest.candidateId,
+            accountRequestId: deletionRequest.accountRequestId,
             requestedAt: deletionRequest.requestedAt,
             status: deletionRequest.status,
             handledBy: deletionRequest.handledBy,
             handledAt: deletionRequest.handledAt,
+            approvedAt: deletionRequest.approvedAt,
             erasedAt: deletionRequest.erasedAt,
           })
           .from(deletionRequest)
           .where(eq(deletionRequest.workspaceId, workspaceId));
-        return rows.map(({ erasedAt, ...row }) => (erasedAt ? { ...row, status: 'done' as const } : row));
+        return rows.map(({ handledAt, approvedAt, erasedAt, ...row }) => {
+          // Approved means the erasure is running, whatever an operator said before.
+          const status = erasedAt ? 'done' : approvedAt ? 'in_progress' : row.status;
+          return {
+            ...row,
+            status,
+            completedAt: erasedAt ?? (status === 'done' ? handledAt : null),
+            erased: erasedAt !== null,
+          };
+        });
       }),
 
     /**

@@ -8,26 +8,96 @@ const DAY = 24 * 60 * 60_000;
 export const DELETION_STATUSES = ['open', 'in_progress', 'done'] as const;
 export type DeletionStatus = (typeof DELETION_STATUSES)[number];
 
-/** Opaque ids and times only, with the workspace's name: never the candidate's name or contact. */
-export type DeletionRow = {
+/** A request this old, and not done or overdue, reads "Due soon" (AIV-P5-018). */
+export const DELETION_DUE_SOON_DAYS = 25;
+
+/** One workspace's part of a request: opaque ids and times only. Never the candidate's person id, name or contact. */
+export type DeletionItem = {
   workspaceId: string;
   workspaceName: string;
   requestId: string;
-  personId: string;
+  /** Shared by the requests one "Delete my account and data" recorded; null when asked in one workspace. */
+  accountRequestId: string | null;
   requestedAt: Date;
+  status: DeletionStatus;
+  /** The operator who set the status; null while no one has. */
+  handledBy: string | null;
+  /** When the erasure finished, or an operator marked it done; null until then. */
+  completedAt: Date | null;
+  /** Its data is erased: nothing is left to say about it. */
+  erased: boolean;
+};
+
+export type DeletionRow = {
+  /** The one workspace's; `requestId` and it name what "Change status" changes. */
+  workspaceId: string;
+  /** Null when the request reaches several workspaces. */
+  workspaceName: string | null;
+  requestId: string;
+  requestedAt: Date;
+  ageDays: number;
+  /** Workspaces done, out of the workspaces the request reaches. */
+  done: number;
+  total: number;
   dueAt: Date;
   /** Whole days left until it is due, 0 on the day. */
   daysLeft: number;
   overdue: boolean;
+  dueSoon: boolean;
   status: DeletionStatus;
-  /** The operator who set the status; null while no one has. */
   handledBy: string | null;
+  completedAt: Date | null;
+  /** One workspace's request that is not erased: an operator records where it stands. */
+  changeable: boolean;
 };
 
 export function deletionDue(requestedAt: Date, status: DeletionStatus, now: Date) {
   const dueAt = new Date(requestedAt.getTime() + DELETION_SLA_DAYS * DAY);
   const left = dueAt.getTime() - now.getTime();
-  return { dueAt, daysLeft: Math.max(0, Math.ceil(left / DAY)), overdue: status !== 'done' && left < 0 };
+  const ageDays = Math.floor((now.getTime() - requestedAt.getTime()) / DAY);
+  const overdue = status !== 'done' && left < 0;
+  return {
+    dueAt,
+    daysLeft: Math.max(0, Math.ceil(left / DAY)),
+    overdue,
+    dueSoon: status !== 'done' && !overdue && ageDays >= DELETION_DUE_SOON_DAYS,
+    ageDays,
+  };
+}
+
+/** The queue's rows, oldest first: one per request, an account deletion's workspaces together. */
+export function deletionRows(items: readonly DeletionItem[], now: Date): DeletionRow[] {
+  const groups = Map.groupBy(items, (i) => i.accountRequestId ?? i.requestId);
+  return [...groups]
+    .flatMap(([groupId, parts]) => {
+      const [first] = parts.toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+      if (!first) return [];
+      const single = parts.length === 1;
+      const done = parts.filter((p) => p.status === 'done').length;
+      const status: DeletionStatus =
+        done === parts.length
+          ? 'done'
+          : done > 0 || parts.some((p) => p.status === 'in_progress')
+            ? 'in_progress'
+            : 'open';
+      return [
+        {
+          workspaceId: first.workspaceId,
+          workspaceName: single ? first.workspaceName : null,
+          requestId: single ? first.requestId : groupId,
+          requestedAt: first.requestedAt,
+          done,
+          total: parts.length,
+          status,
+          handledBy: single ? first.handledBy : null,
+          completedAt:
+            status === 'done' ? new Date(Math.max(...parts.map((p) => p.completedAt?.getTime() ?? 0))) : null,
+          changeable: single && !first.erased,
+          ...deletionDue(first.requestedAt, status, now),
+        },
+      ];
+    })
+    .toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
 }
 
 /** The console home's counts: every request not done, and those of them past their date. */

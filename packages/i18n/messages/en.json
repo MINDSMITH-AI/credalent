@@ -6454,7 +6454,7 @@
       "title": "Privacy requests",
       "loading": "Loading the requests…",
       "retry": "Try again",
-      "error": "We could not load the requests. Try again.",
+      "error": "We could not load deletion requests. Try again.",
       "empty": "No deletion requests. Requests appear here when a candidate asks.",
       "columns": {
         "request": "Request",
@@ -6462,11 +6462,13 @@
         "heldBy": "Data held by",
         "status": "Status",
         "due": "Due",
-        "action": "Change status"
+        "action": "Change status",
+        "age": "Age",
+        "completed": "Completed on",
+        "details": "Details"
       },
       "deleteData": "Delete my data",
       "requestId": "Request {id}",
-      "personId": "Person {id}",
       "asked": "Asked {date}",
       "from": "Candidate · …{ending}",
       "status": {
@@ -6491,7 +6493,24 @@
         "cancel": "Cancel",
         "close": "Close",
         "failed": "That did not go through."
-      }
+      },
+      "age": "{days, plural, one {# day} other {# days}}",
+      "progress": "{done} of {total, plural, one {# workspace} other {# workspaces}}",
+      "dueSoon": "Due soon",
+      "completed": "Completed",
+      "noneWaiting": "No requests are waiting.",
+      "pages": {
+        "label": "Pages of {list}",
+        "previous": "Previous",
+        "next": "Next",
+        "status": "Page {page} of {pages}",
+        "summary": "{from}–{to} of {total}"
+      },
+      "due": "Due {date}",
+      "show": "Show details",
+      "hide": "Hide details",
+      "showFor": "Show details of {request}",
+      "hideFor": "Hide details of {request}"
     },
     "events": {
       "title": "Parked events",

@@ -53,7 +53,9 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   const row = page.getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('Due in 30 days');
   await expect(row).toContainText('Open');
-  await expect(row).toContainText(`Person ${personId}`);
+  await row.getByRole('button', { name: /^Show details/ }).click();
+  await expect(page.getByRole('main')).toContainText('Asked ');
+  await expect(page.getByRole('main')).not.toContainText(personId);
   await expectAccessible(page);
 
   await row.getByRole('button', { name: /^Change status/ }).click();
@@ -62,6 +64,9 @@ test('Feature: an operator works the deletion request queue and sends a parked e
   await dialog.getByRole('button', { name: 'Confirm' }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Done');
+  await expect(
+    page.getByRole('region', { name: 'Completed' }).getByRole('row').filter({ hasText: name }),
+  ).toBeVisible();
   expect(await audited('candidate.deletion_request_marked')).toEqual([{ actor_type: 'operator' }]);
 
   await page.goto('/ops/events');

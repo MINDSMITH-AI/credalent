@@ -16,8 +16,9 @@ export type DeleteAccountPorts = Pick<MyApplicationsPorts, 'inWorkspace' | 'surv
    * Records the person's deletion request and approves it with the candidate as approver, in the workspace's `tx`
    * (candidates' `recordDeletionRequest` and `approveErasure`): `PersonErasureRequested.v1` is written there with opaque
    * ids only, and the erasure participants do the rest. A second call for the same person changes nothing.
+   * `accountRequestId` is what the first call returned: one opaque id for all this deletion's requests (AIV-P5-018).
    */
-  startErasure(tx: Tx, workspaceId: string, personId: string): Promise<void>;
+  startErasure(tx: Tx, workspaceId: string, personId: string, accountRequestId?: string): Promise<string>;
   /** Deletes what other modules hold for the account, in the account's own last `tx`: all of it goes with it or none. */
   eraseAccountData(tx: Tx, accountId: string): Promise<void>;
 };
@@ -46,12 +47,15 @@ export async function deleteMyAccount(
   const skipped: { linkId: string; workspaceId: string }[] = [];
   // One link per application, so a person can repeat: the request is one per person in a workspace, so a repeat
   // starts nothing more.
+  // shortcut: a retry after the first linked workspace has already erased the person skips it and starts a new id, so the
+  // operator queue shows two rows; store the id on the account if that is ever seen.
+  let accountRequestId: string | undefined;
   for (const { id, workspaceId, workspaceCandidateId, createdAt } of links)
     await ports.inWorkspace(workspaceId, async (tx) => {
       const person = await ports.survivingPerson(tx, workspaceId, workspaceCandidateId, createdAt);
       // SAFETY: after an undone merge the linked record may be another person's: erase it only if her email is on it.
       if (person || (await ports.emailOnFile(tx, workspaceId, workspaceCandidateId, verifiedEmail)))
-        await ports.startErasure(tx, workspaceId, person ?? workspaceCandidateId);
+        accountRequestId = await ports.startErasure(tx, workspaceId, person ?? workspaceCandidateId, accountRequestId);
       else skipped.push({ linkId: id, workspaceId });
     });
   await accounts.withAccount(accountId, async (ctx) => {

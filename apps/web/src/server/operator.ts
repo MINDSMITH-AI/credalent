@@ -177,7 +177,7 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
-import { deletionCounts, deletionDue, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import { deletionCounts, deletionRows, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
@@ -802,22 +802,12 @@ const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit
 
 /** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
 async function readDeletionRequests() {
-  const now = new Date();
   const lists = await Promise.all(
     (await allWorkspaces()).map(async ({ id, name }) =>
-      (await deletionQueue().listDeletionRequests(id)).map((r) => ({
-        workspaceId: id,
-        workspaceName: name,
-        requestId: r.requestId,
-        personId: r.personId,
-        requestedAt: r.requestedAt,
-        status: r.status,
-        handledBy: r.handledBy,
-        ...deletionDue(r.requestedAt, r.status, now),
-      })),
+      (await deletionQueue().listDeletionRequests(id)).map((r) => ({ ...r, workspaceId: id, workspaceName: name })),
     ),
   );
-  return lists.flat().toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+  return deletionRows(lists.flat(), new Date());
 }
 
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
