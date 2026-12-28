@@ -21,7 +21,7 @@ export const ownerChangeApplyAt = (agreedAt: Date) =>
 export const activeRole = (members: Member[], userId: string) =>
   members.find((m) => m.userId === userId && m.status === 'active')?.role;
 
-/** The workspace's owner, if it has one (a workspace from before the role may have none, ADR-029 point 10). */
+/** The workspace's owner, if it has one. */
 export const ownerOf = (members: Member[]) =>
   members.find((m) => m.status === 'active' && m.role === 'owner')?.userId ?? null;
 
@@ -32,6 +32,7 @@ export const ownerChangeHolds = (change: OwnerChange, members: Member[]) =>
 /** What the console reads before a change of owner: opaque ids only (ADR-029 point 7). */
 export type OwnerChangeFacts = {
   status: WorkspaceStatus;
+  /** Null for a workspace from before the role (ADR-029 point 10): it has no owner to replace. */
   ownerUserId: string | null;
   adminIds: string[];
   waiting: Pick<OwnerChange, 'toUserId' | 'applyAt'> | null;
@@ -45,12 +46,14 @@ export type OwnerChangeFacts = {
  */
 export function ownerChangeRefusal(facts: OwnerChangeFacts, toUserId: string, canTell: boolean) {
   if (facts.status !== 'active') return 'status_conflict';
+  // Nobody to tell and nobody who could stop it: such a workspace gets its owner from the release that gives each one.
+  if (!facts.ownerUserId) return 'no_owner';
   // SAFETY: the new owner is an active admin of this workspace; an id from anywhere else is not among them.
   if (!facts.adminIds.includes(toUserId)) return 'not_admin';
   // A hand-over accepted days ago can be undone by the owner before it: the company is not stuck.
   if (facts.undoOpen) return 'undo_open';
   if (facts.waiting) return 'owner_change_waiting';
   // SAFETY: the owner is told and gets the days to stop it, or nothing is stored.
-  if (facts.ownerUserId && !canTell) return 'owner_not_told';
+  if (!canTell) return 'owner_not_told';
   return null;
 }

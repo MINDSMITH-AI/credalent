@@ -193,6 +193,7 @@ const {
   canSeeJobAsSystem,
   channelContextAsSystem,
   createAiTokenBudget,
+  createOwnerChangeSweep,
   createSupportAccessSweep,
   createTeamImportPurge,
   createTeamInvitationHandler,
@@ -1145,6 +1146,18 @@ const sweepSupportAccess = systemConsumer(
   }),
 );
 
+// A change of a company's owner two operators agreed to (AIV-P2-205) is applied on the same pass once its 3 days have
+// passed, by the worker's clock; a suspended workspace's is cancelled there, so every workspace is swept.
+const applyOwnerChanges = systemConsumer(
+  "apply or cancel each workspace's change of owner whose 3 days have passed: every workspace in its own transaction, under its RLS and members lock",
+  createOwnerChangeSweep({
+    db: appDb,
+    audit: createAudit(appDb, now),
+    workspaceIds: async () => (await createWorkspaceDirectory(appDb).listStatuses()).map((w) => w.id),
+    now,
+  }),
+);
+
 // The month's invoice drafts (AIV-P5-047) on the same pass: a person sends each. None while the pilot runs, which bills
 // nobody (ADR-023 point 1).
 const draftInvoices = systemConsumer(
@@ -1401,6 +1414,21 @@ while (!stop.signal.aborted) {
       if (failed) log.warn({ 'credalent.support_access.failed': failed }, 'support access sweep failed in workspaces');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'support access sweep failed');
+    }
+    try {
+      // Counts only, never a workspace or a person.
+      const { applied, cancelled, failed } = await applyOwnerChanges();
+      if (applied || cancelled || failed)
+        log.info(
+          {
+            'credalent.owner_change.applied': applied,
+            'credalent.owner_change.cancelled': cancelled,
+            'credalent.owner_change.failed': failed,
+          },
+          'changes of owner swept',
+        );
+    } catch (error) {
+      log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'owner change sweep failed');
     }
     try {
       // Counts only, never a customer.

@@ -547,15 +547,10 @@ export const operatorRoleChangedData = z.strictObject({
 export type OperatorRoleChangedData = z.infer<typeof operatorRoleChangedData>;
 
 /**
- * An operator's change of a company's owner (AIV-P2-205): to the owner it would replace, with the moment until which
- * they can stop it (`waiting`), and once it was made to the new owner (`owner`) and the old one (`admin`). `person` is
- * the other of the two by name; null for a new owner of a workspace that had none.
+ * An operator's change of a company's owner (AIV-P2-205), to the owner it would replace: who would become the owner, by
+ * name, and the moment until which they can stop it.
  */
-export const ownerChangeData = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('waiting'), person: z.string().min(1), applyAt: z.date(), link: appLink }),
-  z.strictObject({ kind: z.literal('owner'), person: z.string().min(1).nullable(), link: appLink }),
-  z.strictObject({ kind: z.literal('admin'), person: z.string().min(1), link: appLink }),
-]);
+export const ownerChangeData = z.strictObject({ person: z.string().min(1), applyAt: z.date(), link: appLink });
 export type OwnerChangeData = z.infer<typeof ownerChangeData>;
 
 /** To an operator: the owner stopped the change of owner (AIV-P2-205). The link opens the workspace in the console. */

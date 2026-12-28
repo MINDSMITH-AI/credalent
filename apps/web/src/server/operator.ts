@@ -1721,8 +1721,8 @@ async function placesEmail(by: Asker, { workspaceId, members, requestKey }: Plac
   const owner = await personOf(facts?.ownerUserId ?? null);
   // A workspace with no owner yet (ADR-029 point 10) has nobody whose plan it is: nobody is written to.
   if (!owner || !summary || !subscription) return undefined;
-  return (tx: Tx) =>
-    email.notifications.queueEmail(
+  return async (tx: Tx) => {
+    await email.notifications.queueEmail(
       { tx, workspaceId },
       {
         template: 'places-given',
@@ -1732,6 +1732,7 @@ async function placesEmail(by: Asker, { workspaceId, members, requestKey }: Plac
         data: { from: subscription.members, to: members, link: teamPage(email.origin) },
       },
     );
+  };
 }
 
 async function givePlacesAs(by: Asker, input: PlacesInput, agreed?: Agreed): Promise<void> {
@@ -1756,27 +1757,24 @@ export async function giveMorePlaces(input: PlacesInput) {
   return guarded('places.give', 'places', input);
 }
 
-/** The emails of a change of owner, queued in its transaction: to the owner who can stop it, or the new owner. */
+/** The owner's email about a change of owner, with the day until which they can stop it, queued in its transaction. */
 async function ownerChangeEmail(by: Asker, workspaceId: string, toUserId: string, facts: OwnerChangeFacts | null) {
   const email = getNotifications();
   const summary = await opsReads().workspaces.getSummary(workspaceId);
   if (!email || !facts || !summary) return undefined;
   const [owner, next] = await Promise.all([personOf(facts.ownerUserId), personOf(toUserId)]);
-  return async (tx: Tx, replacement: OwnerReplacement) => {
-    const waiting = replacement.kind === 'waiting';
-    const to = waiting ? owner : next;
-    // The people were read before the lock: an owner who changed since then is not the one this email was written for.
-    if (!to || !next || (waiting && replacement.fromUserId !== owner?.id)) throw new WorkspaceError('status_conflict');
+  return async (tx: Tx, { fromUserId, applyAt }: OwnerReplacement) => {
+    // SAFETY: the people were read before the lock: an owner who changed since then is not the one this email was
+    // written for, and a change the owner is not told of is not stored.
+    if (!owner || !next || fromUserId !== owner.id) throw new WorkspaceError('status_conflict');
     await email.notifications.queueEmail(
       { tx, workspaceId },
       {
         template: 'owner-change',
-        to: to.email,
+        to: owner.email,
         causedBy: workspaceId,
         sender: operatorSender(by, summary.name),
-        data: waiting
-          ? { kind: 'waiting', person: next.name, applyAt: replacement.applyAt, link: teamPage(email.origin) }
-          : { kind: 'owner', person: null, link: teamPage(email.origin) },
+        data: { person: next.name, applyAt, link: teamPage(email.origin) },
       },
     );
   };
@@ -1824,7 +1822,8 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
       to: (await personOf(facts.waiting.toUserId))?.name ?? null,
       applyAt: facts.waiting.applyAt,
     },
-    unavailable: first ? ownerChangeRefusal(facts, first, getNotifications() !== null) : 'not_admin',
+    // Asked of any admin: what refuses every choice (no owner, a change waiting, no email) shows before one is made.
+    unavailable: ownerChangeRefusal(facts, first ?? '', getNotifications() !== null),
     waitDays: OWNER_CHANGE_WAIT_DAYS,
   };
 }

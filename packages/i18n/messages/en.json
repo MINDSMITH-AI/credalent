@@ -2732,6 +2732,8 @@
         "teamInvite": "Invite {subject} to the team as an owner",
         "teamRole": "{to, select, owner {Make {subject} an owner} other {{subject} stops being an owner}}",
         "teamRemove": "Remove the owner {subject} from the team",
+        "places": "Give the workspace {subject} {to} places",
+        "companyOwner": "Change the owner of the workspace {subject}",
         "pack": "Publish master data: industry kit {subject}",
         "competency": "Publish master data: kit competency {subject}",
         "jobType": "Publish master data: job type {subject}",
@@ -4412,6 +4414,12 @@
         },
         "outbox": {
           "event_requeued": "Parked event sent again"
+        },
+        "owner": {
+          "change_waiting": "Change of a company’s owner agreed, waiting 3 days",
+          "change_stopped": "Change of a company’s owner stopped by the owner",
+          "change_cancelled": "Change of a company’s owner cancelled",
+          "changed": "Company’s owner changed"
         }
       },
       "accountEnding": "Account ending {ending}",
@@ -4947,7 +4955,9 @@
         "already_ended": "This subscription already has an end day.",
         "seats_in_use": "Choose at least as many seats as are in use.",
         "unchanged": "This is already the plan and seats.",
-        "changed": "The subscription has changed. Preview again."
+        "changed": "The subscription has changed. Preview again.",
+        "places_not_more": "Choose more places than the workspace has now.",
+        "change_pending": "A change of plan is still to come. Change the subscription instead."
       },
       "extras": {
         "title": "What they get",
@@ -8016,30 +8026,13 @@
       "sentBy": "Sent by Credalent"
     },
     "ownerChange": {
-      "waiting": {
-        "subject": "The owner of your workspace is about to change",
-        "preheader": "If you are still here, you can stop this change.",
-        "heading": "Credalent will change the owner of {workspace}",
-        "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
-        "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
-        "stop": "<hl>Still here? Sign in and choose “Stop this change” before {applyAt, date, fullDate}.</hl> The change is then not made.",
-        "button": "Open your team page"
-      },
-      "owner": {
-        "subject": "You are now the owner of your workspace",
-        "preheader": "Credalent made you the owner.",
-        "heading": "You are now the owner of {workspace}",
-        "body": "Two people at Credalent agreed to make you the owner, because the workspace had no owner who could do it. You now look after the plan and payments, and only you can hand the workspace over.",
-        "previous": "{person} is now an admin.",
-        "button": "Open your team page"
-      },
-      "admin": {
-        "subject": "The owner of your workspace has changed",
-        "preheader": "The change we wrote to you about has been made.",
-        "heading": "{person} is now the owner of {workspace}",
-        "body": "Nobody stopped the change we wrote to you about, so it has been made. You are now an admin and keep your work.",
-        "button": "Open your team page"
-      }
+      "subject": "The owner of your workspace is about to change",
+      "preheader": "If you are still here, you can stop this change.",
+      "heading": "Credalent will change the owner of {workspace}",
+      "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
+      "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
+      "stop": "<hl>Still here? Sign in and choose “Stop this change” before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "button": "Open your team page"
     },
     "ownerChangeStopped": {
       "subject": "A change of owner was stopped",
@@ -8764,7 +8757,11 @@
           "hand_over_asked": "Asked an admin to become the owner",
           "hand_over_ended": "Ended a request to become the owner",
           "handed_over": "Became the owner",
-          "hand_over_undone": "Undid the hand-over"
+          "hand_over_undone": "Undid the hand-over",
+          "change_waiting": "Credalent agreed to change the owner",
+          "change_stopped": "Stopped Credalent’s change of owner",
+          "change_cancelled": "Credalent’s change of owner was cancelled",
+          "changed": "Credalent changed the owner"
         },
         "group": {
           "created": "Created a group",

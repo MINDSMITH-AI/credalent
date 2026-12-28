@@ -42,12 +42,18 @@ export type PlacesResult<T> = { ok: true; value: T } | { ok: false; error: Place
 /** Why "Change owner" cannot be asked for now, as the workspace's own rules say it. */
 export type OwnerRefusal = Extract<
   WorkspaceErrorCode,
-  'status_conflict' | 'not_admin' | 'undo_open' | 'owner_change_waiting' | 'owner_not_told' | 'reason_required'
+  | 'status_conflict'
+  | 'no_owner'
+  | 'not_admin'
+  | 'undo_open'
+  | 'owner_change_waiting'
+  | 'owner_not_told'
+  | 'reason_required'
 >;
 
 /** The "Change the owner" card: names only, of the owner and the admins who could become it. */
 export type CompanyOwnerCard = {
-  /** Null for a workspace that has no owner yet: the chosen admin then becomes it as soon as a second person agrees. */
+  /** Null for a workspace that has no owner yet: there is nobody to replace (`unavailable` is `no_owner`). */
   owner: string | null;
   admins: { id: string; name: string }[];
   /** A change two people agreed to, which the owner can still stop. */

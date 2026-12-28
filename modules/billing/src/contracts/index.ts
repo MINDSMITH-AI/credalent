@@ -1,5 +1,6 @@
 // The only public surface of @credalent/billing (ADR-002): whether a candidate is on Free or Plus. Recruiter-side
 // modules never import it, and assessment and ranking never read it (AGENTS.md 1.8).
+import type { Tx } from '@credalent/db/client';
 import type { AddFeatureInput, EditFeatureInput } from '../application/features.ts';
 import type { CreatePlanInput, EditDraftPlanInput, PutOnSaleInput, SetDefaultPlanInput } from '../application/plans.ts';
 import type {

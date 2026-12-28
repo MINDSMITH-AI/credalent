@@ -172,6 +172,7 @@ const MESSAGES = {
   last_admin: 'A workspace needs at least one admin',
   undo_open: 'This person can still undo the hand-over. They give that up first, or it ends after 7 days.',
   not_admin: 'The new owner must be an active admin of this workspace.',
+  no_owner: 'This workspace has no owner to replace.',
   owner_change_waiting: 'A change of owner is already waiting for this workspace.',
   owner_not_told: 'The owner cannot be told by email here, so the owner cannot be changed.',
   not_agency: 'Only agency workspaces have clients.',

@@ -52,7 +52,7 @@ export async function endRequestTo(store: WorkspaceStore, workspaceId: string, a
 }
 
 /** The two swap roles: the owner first becomes an admin, as the workspace never holds two owners (`member_one_owner`). */
-const swap = async (store: WorkspaceStore, workspaceId: string, owner: string, next: string) => {
+export const swap = async (store: WorkspaceStore, workspaceId: string, owner: string, next: string) => {
   await store.updateRole(workspaceId, owner, 'admin');
   await store.updateRole(workspaceId, next, 'owner');
 };

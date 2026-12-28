@@ -123,6 +123,9 @@ const DATA: { [T in TemplateName]: TemplateData[T] } = {
   'support-access-request': { reason: 'Ticket 4418: email not delivered', link },
   'operator-invitation': { role: 'sales', lastDay: null, expiresAt: at, link },
   'operator-role-changed': { from: 'support', to: 'quality', link },
+  'owner-change': { person: 'Yara Rahman', applyAt: at, link },
+  'owner-change-stopped': { link },
+  'places-given': { from: 10, to: 12, link },
   'role-family-request': {
     name: 'Nadia Rahman',
     email: 'nadia.rahman@example.com',
@@ -178,6 +181,9 @@ const CREDALENT_OWN: TemplateName[] = [
   'operator-invitation',
   'operator-role-changed',
   'invoice',
+  'owner-change',
+  'owner-change-stopped',
+  'places-given',
 ];
 const BRANDED = (Object.keys(DATA) as TemplateName[]).filter((t) => !CREDALENT_OWN.includes(t));
 // Credalent's own emails are sent as Credalent (the receipt names only a descriptor; an operator decides a workspace).

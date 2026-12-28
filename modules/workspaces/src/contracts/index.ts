@@ -345,9 +345,9 @@ export interface WorkspacesContract {
    * 6 and 10). Not a member action: callers check the platformOperator policy and the second person's agreement, and
    * pass both ids from the session and the request. Runs inside withWorkspace(<the workspace>) as the app role, under
    * the members lock. Nothing changes for `OWNER_CHANGE_WAIT_DAYS`, in which the owner can stop it: `alongside` queues
-   * the owner's email in the transaction, and where none can be sent the change is refused (`owner_not_told`). A
-   * workspace with no owner gets one at once. Audited last in the workspace's log and the platform log, ids and roles
-   * only. Throws `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`, `not_admin`, `undo_open`,
+   * the owner's email in the transaction, and where none can be sent the change is refused (`owner_not_told`). Audited
+   * last in the workspace's log and the platform log, ids and roles only; the reason is the entry's note. Throws
+   * `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`, `no_owner`, `not_admin`, `undo_open`,
    * `owner_change_waiting`, `owner_not_told`) and `ForbiddenError` when one person asked and agreed.
    */
   replaceOwner(
@@ -366,12 +366,9 @@ export interface WorkspacesContract {
   ): Promise<void>;
   /**
    * The worker's step, as the system: applies the change once its days have passed, re-checking both people and that
-   * the workspace is active, or cancels it; once either way. `applied` runs in the transaction before the audit entries.
+   * the workspace is active, or cancels it; once either way. Audited last in both logs.
    */
-  applyOwnerChange(
-    workspaceId: string,
-    applied?: (tx: Tx, change: OwnerChange) => Promise<void>,
-  ): Promise<'none' | 'applied' | 'cancelled'>;
+  applyOwnerChange(workspaceId: string): Promise<'none' | 'applied' | 'cancelled'>;
 
   /** Groups of people, clients and jobs (AIV-P2-214): all for the owner and admins, a leader's own (AIV-P2-216). */
   listGroups(ctx: WorkspaceContext): Promise<Group[]>;

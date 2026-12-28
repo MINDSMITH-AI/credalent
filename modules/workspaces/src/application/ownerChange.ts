@@ -1,4 +1,5 @@
 import { undoOpen } from '../domain/handOver.ts';
+import { swap } from './handOver.ts';
 import {
   activeRole,
   ownerChangeApplyAt,
@@ -27,19 +28,17 @@ export type ReplaceOwnerInput = {
   workspaceId: string;
   toUserId: string;
   reason: string;
-  /** The owner's email can be sent here (OUTBOUND): without it a workspace that has an owner is refused. */
+  /** The owner's email can be sent here (OUTBOUND): without it the change is refused. */
   ownerCanBeTold: boolean;
 };
 
-/** What `replaceOwner` did: the change waits for the owner's 3 days, or a workspace with no owner got one at once. */
-export type OwnerReplacement =
-  { kind: 'waiting'; fromUserId: string; toUserId: string; applyAt: Date } | { kind: 'given'; toUserId: string };
+/** What `replaceOwner` stored: the change waits until `applyAt`, and `fromUserId` can stop it. */
+export type OwnerReplacement = Pick<OwnerChange, 'fromUserId' | 'toUserId' | 'applyAt'>;
 
 const subject = (workspaceId: string) => ({ type: 'workspace', id: workspaceId }) as const;
 
 /**
- * An operator replaces a company's owner who has left, or gives a workspace with no owner one (ADR-029 points 6 and 10,
- * AIV-P2-205). Callers check the platformOperator policy and the second person's agreement; the rules about the
+ * An operator replaces a company's owner who has left (ADR-029 points 6 and 10, AIV-P2-205). Callers check the platformOperator policy and the second person's agreement; the rules about the
  * workspace's own people are checked here, under the members lock, and every step is audited last.
  */
 export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize }: OwnerChangePorts<Tx>) {
@@ -62,12 +61,11 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
       }),
 
     /**
-     * Two operators agreed to make `toUserId`, an active admin of this workspace, its owner. With an owner, nothing
-     * changes yet: the change waits `OWNER_CHANGE_WAIT_DAYS` and the owner can stop it; `alongside` queues the owner's
-     * email in this transaction, and where it cannot be sent (`ownerCanBeTold` false) the change is refused. With no
-     * owner there is nobody to wait for: the admin becomes the owner at once. `alongside` runs before the audit
-     * entries, which are last, in the workspace's log as the operator who asked and in the platform log. Throws
-     * `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`, `not_admin`, `undo_open`,
+     * Two operators agreed to make `toUserId`, an active admin of this workspace, its owner. Nothing changes yet: the
+     * change waits `OWNER_CHANGE_WAIT_DAYS` and the owner can stop it; `alongside` queues the owner's email in this
+     * transaction, and where it cannot be sent (`ownerCanBeTold` false) the change is refused. `alongside` runs before
+     * the audit entries, which are last, in the workspace's log as the operator who asked and in the platform log.
+     * Throws `WorkspaceError` (`reason_required`, `not_found`, `status_conflict`, `no_owner`, `not_admin`, `undo_open`,
      * `owner_change_waiting`, `owner_not_told`) and `ForbiddenError` when one person both asked and agreed.
      */
     async replaceOwner(
@@ -86,24 +84,11 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
         const refusal = ownerChangeRefusal(facts, toUserId, input.ownerCanBeTold);
         if (refusal) throw new WorkspaceError(refusal);
         const fromUserId = facts.ownerUserId;
-        if (!fromUserId) {
-          await store.updateRole(workspaceId, toUserId, 'owner');
-          // A request left from an owner who is gone names nobody who could answer it.
-          const handOver = await store.readHandOver(workspaceId);
-          await store.deleteHandOver(workspaceId);
-          const given = { kind: 'given', toUserId } as const;
-          await alongside?.(tx, given);
-          await store.operatorAudit(workspaceId, askedBy, {
-            action: 'owner.changed',
-            subject: subject(workspaceId),
-            note: reason,
-            after: { ownerUserId: toUserId, agreedBy, ...(handOver && { handOverEnded: true }) },
-          });
-          return given;
-        }
+        // `ownerChangeRefusal` refused a workspace with no owner.
+        if (!fromUserId) throw new WorkspaceError('no_owner');
         const applyAt = ownerChangeApplyAt(now());
         await store.writeOwnerChange(workspaceId, { fromUserId, toUserId, askedBy, agreedBy, applyAt });
-        const waiting = { kind: 'waiting', fromUserId, toUserId, applyAt } as const;
+        const waiting = { fromUserId, toUserId, applyAt };
         await alongside?.(tx, waiting);
         await store.operatorAudit(workspaceId, askedBy, {
           action: 'owner.change_waiting',
@@ -153,14 +138,11 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
      * The worker's step, as the system: applies the workspace's change once its days have passed, under the members
      * lock, re-checking both people and the workspace. The owner becomes an admin and the chosen admin the owner; a
      * hand-over request of the old owner ends with it. A change whose people or workspace are no longer as agreed is
-     * cancelled and nothing else changes. Either way the row goes, so a second run finds nothing. `applied` runs in the
-     * transaction before the audit entries, written as the operator who asked.
+     * cancelled and nothing else changes. Either way the row goes, so a second run finds nothing. The audit entries
+     * are written last, as the operator who asked.
      */
-    applyOwnerChange: (
-      workspaceId: string,
-      applied?: (tx: Tx, change: OwnerChange) => Promise<void>,
-    ): Promise<'none' | 'applied' | 'cancelled'> =>
-      inWorkspace(workspaceId, async (store, tx) => {
+    applyOwnerChange: (workspaceId: string): Promise<'none' | 'applied' | 'cancelled'> =>
+      inWorkspace(workspaceId, async (store) => {
         // Most workspaces have none: looked for first, so the pass takes no lock there.
         if (!(await store.readOwnerChange(workspaceId))) return 'none';
         const members = await store.lockMembers(workspaceId);
@@ -184,12 +166,9 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
           });
           return 'cancelled';
         }
-        // The owner first becomes an admin: the workspace never holds two owners (`member_one_owner`).
-        await store.updateRole(workspaceId, change.fromUserId, 'admin');
-        await store.updateRole(workspaceId, change.toUserId, 'owner');
+        await swap(store, workspaceId, change.fromUserId, change.toUserId);
         const handOver = await store.readHandOver(workspaceId);
         await store.deleteHandOver(workspaceId);
-        await applied?.(tx, change);
         await store.operatorAudit(workspaceId, change.askedBy, {
           action: 'owner.changed',
           subject: subject(workspaceId),

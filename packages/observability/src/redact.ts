@@ -140,6 +140,9 @@ const ALLOWED = [
   'credalent.evidence.remap_failed',
   'credalent.support_access.failed',
   'credalent.billing.drafts_failed',
+  'credalent.owner_change.applied',
+  'credalent.owner_change.cancelled',
+  'credalent.owner_change.failed',
   // Emails one notification sweep queued and failed to (AIV-P2-183, AIV-P2-231): counts, never an address.
   'credalent.notifications.queued',
   'credalent.notifications.failed',

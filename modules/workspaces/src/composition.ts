@@ -29,7 +29,6 @@ import {
   CANDIDATE_SITE_ACTOR,
   CHANNEL_ACTOR,
   TeamInvitationRequestedV1,
-  type OwnerChange,
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
@@ -239,23 +238,22 @@ export async function accessRequestWaitsAsSystem(
 
 /**
  * The worker's pass (AIV-P2-205): each workspace in its own transaction, so a change of owner whose 3 days have passed
- * is applied, or cancelled, once. `applied` queues the two people's emails in that transaction. Counts only.
+ * is applied, or cancelled, once. Counts only.
  */
 export function createOwnerChangeSweep(config: {
   db: Db;
   audit: AuditContract;
   workspaceIds(): Promise<string[]>;
-  applied?: (tx: Tx, workspaceId: string, change: OwnerChange) => Promise<void>;
   now?: () => Date;
 }) {
   const workspaces = createWorkspaces(config.db, config.audit, config.now);
   return async () => {
     const swept = { applied: 0, cancelled: 0, failed: 0 };
     for (const workspaceId of await config.workspaceIds())
-      await workspaces
-        .applyOwnerChange(workspaceId, config.applied && ((tx, change) => config.applied?.(tx, workspaceId, change)))
-        .then((outcome) => outcome !== 'none' && swept[outcome]++)
-        .catch(() => swept.failed++);
+      await workspaces.applyOwnerChange(workspaceId).then(
+        (outcome) => outcome !== 'none' && swept[outcome]++,
+        () => swept.failed++,
+      );
     return swept;
   };
 }
