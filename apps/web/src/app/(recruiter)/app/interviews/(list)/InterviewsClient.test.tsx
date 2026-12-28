@@ -45,9 +45,12 @@ describe('AIV-P1-710 Scenario G: The job was removed or access was revoked', () 
         </IntlProvider>,
       );
     show(true);
-    expect(screen.getByText('That job is no longer available to you.')).toBeTruthy();
+    // It takes the focus, so it is read out on arrival, and says that what was typed is not kept.
+    expect(document.activeElement?.textContent).toBe(
+      'That job is no longer available to you. Your last changes to the scorecard were not saved.',
+    );
     cleanup();
     show(false);
-    expect(screen.queryByText('That job is no longer available to you.')).toBeNull();
+    expect(screen.queryByText(/no longer available to you/)).toBeNull();
   });
 });

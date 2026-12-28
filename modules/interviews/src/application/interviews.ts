@@ -15,6 +15,7 @@ import {
   effectiveStatus,
   submittedEarly,
   InterviewError,
+  JobOutOfReachError,
   KEPT_CLASHES_MAX,
   ONGOING,
   PANEL_MAX,
@@ -352,7 +353,7 @@ export async function scorecardHolder(
   // SAFETY: the job comes from the stored interview. One the member cannot reach (a hiring owner or interviewer
   // with no grant on it, ADR-005 point 6) is refused, even for the interview's own interviewer.
   const job = await ports.jobResource(ctx, interview.jobId);
-  if (!job) throw new ForbiddenError();
+  if (!job) throw holdsScorecard(ctx, interview) ? new JobOutOfReachError() : new ForbiddenError();
   await ports.authorize(ctx, 'scorecard.submit', job);
   return interview;
 }

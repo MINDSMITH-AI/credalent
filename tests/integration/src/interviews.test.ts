@@ -10,6 +10,7 @@ import type { IntakeContract } from '@credalent/intake';
 import { createIntake, findApplication } from '@credalent/intake/composition';
 import {
   InterviewError,
+  JobOutOfReachError,
   scorecardDueDays,
   toInterviewNoteEvidence,
   type InterviewsContract,
@@ -659,7 +660,7 @@ describe('Who interviews and who sees interviews', () => {
   });
 
   // AIV-P1-710 scenario G: the scorecard's way back names a job only from what these reads answer. The web action
-  // answers 'gone' when getInterview is null (features/scorecard/services/saveDraft.ts).
+  // answers 'gone' for the JobOutOfReachError below (features/scorecard/services/saveDraft.ts).
   // SAFETY: mutation check: made the interviews jobResource port return every job ({ jobId, clientId: null }) -> this test failed (getScorecard found the interview and threw Forbidden instead of answering null)
   it('a revoked interviewer and an ungranted hiring owner get no scorecard, no interview and no job title', async () => {
     const [REVOKED, UNGRANTED] = ['0190d4a2-0000-7000-8000-0000000710a1', '0190d4a2-0000-7000-8000-0000000710a2'];
@@ -709,7 +710,13 @@ describe('Who interviews and who sees interviews', () => {
       as(REVOKED, w1, (ctx) =>
         interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
       ),
-    ).rejects.toThrow('Forbidden');
+    ).rejects.toThrow(JobOutOfReachError);
+    // Whose scorecard it is not learns only that they are refused.
+    await expect(
+      as(UNGRANTED, w1, (ctx) =>
+        interviews.saveScorecardDraft(ctx, interviewId, { competencies: [], recommendation: null }, REVOKED),
+      ),
+    ).rejects.not.toBeInstanceOf(JobOutOfReachError);
   });
 });
 

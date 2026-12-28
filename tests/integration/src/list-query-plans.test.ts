@@ -809,8 +809,8 @@ describe('AIV-P1-574: the pages read in batches', () => {
       expect(await triage()).toBe(before + 1);
     }, 120_000);
 
-    // AIV-P1-711: the cards and the sidebar count every due scorecard the viewer may see; My desk lists the ones the
-    // viewer fills in, which is the cards' `scorecardsToFill` (#1810).
+    // AIV-P1-711: the cards and the sidebar count every due scorecard the viewer may see; My desk lists the
+    // viewer's own, which for anyone but an admin is the cards' `scorecardsToFill` (#1810).
     // SAFETY: mutation check: counted only the viewer's own in interviewCounts' scorecardsDue -> this test failed (the
     // sidebar read 98, the cards 13)
     it("Scenario: the Jobs cards' scorecards due are the sidebar's and My desk's, and a hiring owner with no job granted has no card", async () => {

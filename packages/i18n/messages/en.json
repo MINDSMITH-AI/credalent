@@ -11258,6 +11258,7 @@
     "interviewer": "Interviewer: {name}",
     "interviewerYou": "Interviewer: You",
     "originGone": "That job is no longer available to you.",
+    "lastChangesLost": "Your last changes to the scorecard were not saved.",
     "saveAndClose": "Save and close",
     "rounds": "Interview rounds",
     "assessed": "Evidence assessed",

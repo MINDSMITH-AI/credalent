@@ -60,13 +60,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       interviewerUserId,
     }).catch(() => false);
     setSaving(
-      saved === true
-        ? 'saved'
-        : saved === false || saved === 'gone'
-          ? 'failed'
-          : saved === 'newInterviewer'
-            ? 'newInterviewer'
-            : 'idle',
+      saved === true ? 'saved' : saved === false ? 'failed' : saved === 'newInterviewer' ? 'newInterviewer' : 'idle',
     );
     // Submitted from another tab, or by a request that answered after it had committed, or cancelled: the form says
     // which, and the page reads the closed interview.
@@ -74,6 +68,9 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
       setOutcome(saved === 'submitted' ? 'already' : 'closed');
       router.refresh();
     }
+    // Access to the job was lost while the page was open: no retry can work, and Interviews says what was not saved
+    // (AIV-P1-710). The same for "Save and close", an autosave and a submit.
+    if (saved === 'gone') router.push(JOB_GONE as Route);
     return saved;
   };
 
@@ -167,10 +164,7 @@ export function useScorecardController(data: ScorecardData, back = '/app/intervi
     // save ran is saved too before leaving.
     for (;;) {
       const sent = latest.current;
-      const saved = await save();
-      // Access was revoked while the page was open: nothing here can be saved or shown any more (AIV-P1-710).
-      if (saved === 'gone') return router.push(JOB_GONE as Route);
-      if (saved !== true) return;
+      if ((await save()) !== true) return;
       if (latest.current === sent) return router.push(href as Route);
     }
   }

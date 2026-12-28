@@ -1,5 +1,6 @@
 // An interview tests specific evidence: one candidate's application on one job, one round, one interviewer, and the
 // competencies of the job's approved rubric it must investigate (AIV-P2-001).
+import { ForbiddenError } from '@credalent/workspaces';
 import type { MeetingTool } from './meetingLink.ts';
 import type { RoundFormat } from './roundPlan.ts';
 
@@ -229,3 +230,9 @@ export class InterviewError extends Error {
     this.interviewerUserId = interviewerUserId;
   }
 }
+
+/**
+ * Refused because the person who holds the scorecard no longer reaches its job (AIV-P1-710). Only its holder is told so;
+ * anyone else gets the plain `ForbiddenError`, which this also is for every caller that does not tell them apart.
+ */
+export class JobOutOfReachError extends ForbiddenError {}

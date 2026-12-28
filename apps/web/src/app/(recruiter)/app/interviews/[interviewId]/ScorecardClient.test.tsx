@@ -1363,6 +1363,31 @@ describe('Scenario D, E, G: the profile, a direct link and a job that is gone (A
     await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
     await waitFor(() => expect(fake.push.mock.calls).toEqual([['/app/interviews?gone=job']]));
   });
+
+  it('an autosave refused for the same reason goes there too, and never says "Try again"', async () => {
+    fake.save.mockResolvedValue('gone');
+    showFrom({ kind: 'job', jobId: data().jobId });
+    await userEvent.click(within(rating('Retrieval and evaluation')).getByRole('radio', { name: 'Partly shown' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith('/app/interviews?gone=job'), { timeout: 5000 });
+    expect(screen.queryByText(/We could not save your draft/)).toBeNull();
+  });
+
+  it('a submit refused for the same reason goes there and submits nothing', async () => {
+    fake.preview.mockResolvedValue(RATED['Clearly shown']);
+    const user = userEvent.setup();
+    showFrom({ kind: 'job', jobId: data().jobId });
+    for (const name of ['Retrieval and evaluation', 'Cost and reliability']) {
+      await user.click(within(rating(name)).getByRole('radio', { name: 'Clearly shown' }));
+      await user.type(within(card(name)).getByLabelText('What you saw or heard'), 'ok');
+    }
+    // The preview is ready: a submit waits for it.
+    await within(effectCard()).findByText('From 55 to 67 of 100 backed by evidence.');
+    await user.click(screen.getByRole('button', { name: 'Submit scorecard' }));
+    fake.save.mockResolvedValue('gone');
+    await user.click(screen.getByRole('button', { name: 'Confirm and submit' }));
+    await waitFor(() => expect(fake.push).toHaveBeenCalledWith('/app/interviews?gone=job'));
+    expect(fake.submit).not.toHaveBeenCalled();
+  });
 });
 
 // AIV-P1-714, AIV-P1-715, AIV-P1-716: the compact header, the tabs and the three zones.

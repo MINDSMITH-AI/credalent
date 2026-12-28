@@ -38,6 +38,9 @@ import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
 
+// The note is there when the page opens, so it takes the focus to be read out. Outside the component, so it runs once.
+const focusOnArrival = (note: HTMLElement | null) => note?.focus();
+
 /** `empty` stands in for the table while there is no interview at all (a job's Interviews tab, AIV-P1-165 §12). */
 export function InterviewsClient({
   empty,
@@ -127,7 +130,11 @@ export function InterviewsClient({
         />
       )}
       <div className="flex flex-col gap-6">
-        {jobGone && <Note as="output">{t('scorecard.originGone')}</Note>}
+        {jobGone && (
+          <Note tone="warn" lead={t('scorecard.originGone')} tabIndex={-1} ref={focusOnArrival}>
+            {t('scorecard.lastChangesLost')}
+          </Note>
+        )}
         {/* The assistant strip (R-Interviews.dc.html), for who may ask. */}
         {withCalendar && ask && (
           <Agent
