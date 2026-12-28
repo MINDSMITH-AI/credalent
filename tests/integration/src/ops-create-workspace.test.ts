@@ -6,10 +6,11 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db } from '@credalent/db';
+import { createNotifications, queueReplacementInvitation } from '@credalent/notifications/composition';
 import type { WorkspacesContract } from '@credalent/workspaces';
 import { createCompanyPeople, createWorkspaceDirectory, createWorkspaces } from '@credalent/workspaces/composition';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // AIV-P5-056 (ADR-012): an operator creates a customer's workspace on trial, against real PostgreSQL as the non-owner
 // aivera_app role under the unchanged tenant policies. Synthetic cast only (personas.md).
@@ -190,6 +191,19 @@ describe('Feature: Create a workspace from the console and start its trial', () 
 });
 
 const people = () => createCompanyPeople(app, audit, () => now);
+const invitationEmail = (invitation: { id: string; email: string; expiresAt: Date }) => ({
+  template: 'member-invitation' as const,
+  to: invitation.email,
+  causedBy: invitation.id,
+  sender: { name: 'Rania K', shortName: 'Rania', email: 'rania.k@example.com', workspace: 'Agency (example)' },
+  data: { role: 'admin' as const, scope: null, expiresAt: invitation.expiresAt, link: 'https://credalent.example' },
+});
+const statuses = async (id: string) =>
+  (
+    await admin.execute<{ caused_by: string; status: string }>(
+      sql`select caused_by, status from notifications.message where workspace_id = ${id}`,
+    )
+  ).map((row) => [row.caused_by, row.status]);
 const rows = async (id: string) => [
   ...(await admin.execute(
     sql`select id::text, email, token_hash, revoked_at from workspaces.invitation where workspace_id = ${id} order by id`,
@@ -278,6 +292,7 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
   });
 
   // SAFETY: mutation check: `resendFirstAdmin` without comparing `seen` -> this test failed
+  // SAFETY: mutation check: `lockWorkspace` replaced by a plain read -> this test failed (both "Send again" sent)
   it('two presses at once send one, for either action', async () => {
     const one = await made();
     const change = () => people().changeFirstAdmin({ ...one.input, email: EMAIL }, send);
@@ -326,8 +341,13 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
       await started.promise;
       const sends = tokens.length;
       const pressed = people()[action]({ ...input, seen: found.expiresAt, email: TYPO }, send);
-      // Long enough for the press to reach the invitation's row and wait there.
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      // The press has reached the invitation's row and waits for the join's lock on it.
+      await vi.waitFor(async () => {
+        const waiting = await admin.execute(
+          sql`select 1 from pg_stat_activity where usename = 'aivera_app' and wait_event_type = 'Lock'`,
+        );
+        expect(waiting).toHaveLength(1);
+      });
       held.resolve();
       await joining;
       await expect(pressed).resolves.toBe('joined');
@@ -336,6 +356,36 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
       expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'admin' });
     },
   );
+
+  // SAFETY: mutation check: `queueReplacementInvitation` without `cancelQueued` -> this test failed
+  it('the email still queued for the old address is cancelled, the new one goes, and no other is touched', async () => {
+    const mail = createNotifications({
+      encryptionKey: Buffer.alloc(32, 7).toString('base64'),
+      origin: 'https://credalent.example',
+      synthetic: true,
+      now: () => now,
+    });
+    const queued = async () => {
+      const one = await made();
+      await withWorkspace(app, one.id, (tx) =>
+        mail.queueEmail({ tx, workspaceId: one.id }, invitationEmail({ ...one.found, email: TYPO })),
+      );
+      return one;
+    };
+    const changed = await queued();
+    const other = await queued();
+    await people().changeFirstAdmin({ ...changed.input, email: EMAIL }, (tx, invitation) =>
+      queueReplacementInvitation(mail, { tx, workspaceId: changed.id }, changed.found.id, invitationEmail(invitation)),
+    );
+    const after = await people().firstAdminInvitation(changed.id);
+    expect((await statuses(changed.id)).toSorted()).toEqual(
+      [
+        [changed.found.id, 'cancelled'],
+        [after?.id, 'queued'],
+      ].toSorted(),
+    );
+    expect(await statuses(other.id)).toEqual([[other.found.id, 'queued']]);
+  });
 
   it('a workspace that is not active sends nothing', async () => {
     const { id, found, input } = await made();

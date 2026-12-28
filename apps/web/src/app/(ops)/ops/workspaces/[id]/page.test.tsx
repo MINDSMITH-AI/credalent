@@ -13,7 +13,8 @@ const getWorkspaceFacts = vi.fn(async (id: string) =>
 const recordPlatform = vi.fn(async (_entry: unknown) => undefined);
 const supportAccessPanel = vi.fn(async (id: string) => ({ workspaceId: id }));
 
-const getFirstAdminInvitation = vi.fn(async (_id: string) => null);
+const FIRST_ADMIN = { id: 'invitation-1', email: 'omar.agency@example.com', expiresAt: new Date(0), expired: true };
+const getFirstAdminInvitation = vi.fn(async (_id: string) => FIRST_ADMIN);
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   getWorkspaceFacts: (id: string) => getWorkspaceFacts(id),
@@ -55,17 +56,20 @@ describe('the workspace detail page (server)', () => {
     expect(recordPlatform).not.toHaveBeenCalled();
   });
 
-  // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
   // AIV-P5-084: offered to, and the address read for, only a role that sets up workspaces.
+  // SAFETY: mutation check: the page passed `invitation={null}`, then another workspace's id -> this test failed
   it.each([
-    ['sales', 1],
-    ['support', 0],
-  ] as const)('%s: the first admin’s invitation is read %d time(s)', async (role, reads) => {
+    ['sales', true],
+    ['support', false],
+  ] as const)('%s: given the first admin’s invitation of this workspace: %s', async (role, offered) => {
     operator.mockResolvedValue({ userId: PIA, role });
-    await open(GULF);
-    expect(getFirstAdminInvitation).toHaveBeenCalledTimes(reads);
+    type Props = { children: [unknown, { props: { children: [ReactElement | false] } }] };
+    const first = ((await open(GULF)) as ReactElement<Props>).props.children[1].props.children[0];
+    expect(first && first.props).toEqual(offered && { workspaceId: GULF, invitation: FIRST_ADMIN });
+    expect(getFirstAdminInvitation.mock.calls).toEqual(offered ? [[GULF]] : []);
   });
 
+  // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
   it.each([
     ['owner', true, true],
     ['admin', true, true],

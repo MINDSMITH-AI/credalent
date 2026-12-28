@@ -98,13 +98,18 @@ describe('the first admin’s invitation', () => {
 
   it('where sending is off, shows the link once: the next press clears it', async () => {
     resend.mockResolvedValue({ ok: true, link: 'https://app.credalent.example/invite?token=synthetic' });
+    // `setup` gives jsdom a clipboard.
+    const user = userEvent.setup();
     show();
     await userEvent.click(button('Send again'));
     await userEvent.click(inDialog().getByRole('button', { name: 'Send new link' }));
-    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('/invite?token=synthetic'));
+    const link = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Invitation link' });
+    expect(link.value).toBe('https://app.credalent.example/invite?token=synthetic');
+    await user.click(button('Copy link'));
+    expect(await navigator.clipboard.readText()).toBe(link.value);
     await userEvent.click(button('Send again'));
     await userEvent.click(inDialog().getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText(/token=synthetic/)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Invitation link' })).toBeNull();
   });
 
   it('Scenario: Someone has joined: says so, and offers neither action', async () => {

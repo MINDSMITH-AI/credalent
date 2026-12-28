@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { isAdminEmail, type FirstAdmin, type FirstAdminResult, type FirstAdminView } from '../domain/firstAdmin.ts';
+import { copyLink } from '../services/copyLink.ts';
 import { changeFirstAdminAction, resendFirstAdminAction } from '../services/firstAdmin.ts';
 
 /**
@@ -51,5 +52,6 @@ export function useFirstAdminController(workspaceId: string, invitation: FirstAd
       done(await changeFirstAdminAction({ workspaceId, invitationId: invitation.id, email }));
     },
     outcome,
+    onCopy: (link) => void copyLink(link),
   };
 }

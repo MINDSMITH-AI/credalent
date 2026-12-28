@@ -5,6 +5,7 @@ import { Button, Card, Input, PreviewConfirmCard, SuccessBanner } from '@credale
 import { useId } from 'react';
 import type { FirstAdminView } from '../domain/firstAdmin.ts';
 import { FieldRow } from './FieldRow.tsx';
+import { CopyLinkRow } from './TeamParts.tsx';
 
 /**
  * The way into a workspace nobody has joined (AIV-P5-084): its first admin's invitation, sent again or to another
@@ -30,7 +31,7 @@ export function FirstAdminInvitation(view: FirstAdminView) {
         {outcome?.ok && (
           <>
             {t(outcome.link ? 'doneLink' : 'done')}
-            {outcome.link && <span className="block wrap-anywhere">{outcome.link}</span>}
+            {outcome.link && <CopyLinkRow label={t('linkLabel')} link={outcome.link} onCopy={view.onCopy} />}
           </>
         )}
       </SuccessBanner>

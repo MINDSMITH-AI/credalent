@@ -3504,6 +3504,7 @@
           "confirm": "Change address"
         },
         "done": "A new invitation is on its way.",
+        "linkLabel": "Invitation link",
         "doneLink": "Email is off here: copy this invitation link and send it to the admin. It is shown only now.",
         "failed": "That did not go through. Try again.",
         "errors": {

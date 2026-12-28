@@ -1422,6 +1422,20 @@ export async function queueSignInHelp(
   return true;
 }
 
+/**
+ * Queues an invitation's new email (AIV-P5-084), in the change's transaction. What still waits for the invitation it
+ * replaces is taken back first: a mistyped address must not get it after all. One already being sent cannot be.
+ */
+export async function queueReplacementInvitation(
+  notifications: Pick<NotificationsContract, 'cancelQueued' | 'queueEmail'>,
+  ctx: { tx: Tx; workspaceId: string },
+  replacedInvitationId: string,
+  email: QueueEmailInput<'member-invitation'>,
+): Promise<void> {
+  await notifications.cancelQueued(ctx, replacedInvitationId, 'member-invitation');
+  await notifications.queueEmail(ctx, email);
+}
+
 /** Deletes the emails `queueAccountEmail` queued for an account. */
 export async function eraseAccountEmails(tx: Tx, accountId: string): Promise<void> {
   await inCredalentTenant(tx, () =>

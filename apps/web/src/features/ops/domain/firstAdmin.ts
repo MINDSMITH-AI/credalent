@@ -37,4 +37,5 @@ export type FirstAdminView = {
   /** Resolves to `false` while there is more to do (the card stays open). */
   onConfirmChange: () => Promise<boolean | void>;
   outcome: FirstAdminResult | null;
+  onCopy: (link: string) => void;
 };

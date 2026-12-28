@@ -166,6 +166,7 @@ import {
   supportDeliveriesAsSystem,
   type BroadcastReads,
   type ListFilter,
+  queueReplacementInvitation,
 } from '@credalent/notifications/composition';
 import { firstOfEach } from '@/features/ops/domain/bell.ts';
 import { ROLE_REQUEST_PAGE_SIZE, type RoleRequestList } from '@/features/ops/domain/roleRequests.ts';
@@ -407,22 +408,23 @@ async function queueFirstAdminInvitation(
   tx: Parameters<FirstAdminSend>[0],
   invitation: Parameters<FirstAdminSend>[1],
   token: string,
+  replaced?: string,
 ): Promise<void> {
-  await outbound.notifications.queueEmail(
-    { tx, workspaceId: workspace.id },
-    {
-      template: 'member-invitation',
-      to: invitation.email,
-      causedBy: invitation.id,
-      sender: { ...teamSender(by), workspace: workspace.name },
-      data: {
-        role: invitation.role,
-        scope: null,
-        expiresAt: invitation.expiresAt,
-        link: inviteUrl(outbound.origin, token),
-      },
+  const ctx = { tx, workspaceId: workspace.id };
+  const email = {
+    template: 'member-invitation' as const,
+    to: invitation.email,
+    causedBy: invitation.id,
+    sender: { ...teamSender(by), workspace: workspace.name },
+    data: {
+      role: invitation.role,
+      scope: null,
+      expiresAt: invitation.expiresAt,
+      link: inviteUrl(outbound.origin, token),
     },
-  );
+  };
+  if (replaced) await queueReplacementInvitation(outbound.notifications, ctx, replaced, email);
+  else await outbound.notifications.queueEmail(ctx, email);
 }
 
 /**
@@ -436,7 +438,7 @@ export async function getFirstAdminInvitation(workspaceId: string) {
 
 /** Sends a first admin's new link: emailed where email is on, else returned once, never stored or logged. */
 async function sendFirstAdmin(
-  workspaceId: string,
+  { workspaceId, invitationId }: { workspaceId: string; invitationId: string },
   change: (base: { operatorId: string; channel: 'email' | 'link' }, send: FirstAdminSend) => Promise<FirstAdminOutcome>,
 ): Promise<FirstAdminResult> {
   const by = await platformOperator('workspaces.set_up');
@@ -447,7 +449,7 @@ async function sendFirstAdmin(
   const result = await change(
     { operatorId: by.userId, channel: outbound ? 'email' : 'link' },
     async (tx, invitation, token) => {
-      if (outbound) await queueFirstAdminInvitation(outbound, by, summary, tx, invitation, token);
+      if (outbound) await queueFirstAdminInvitation(outbound, by, summary, tx, invitation, token, invitationId);
       else link = inviteUrl(env().AUTH_URL ?? '', token);
     },
   );
@@ -461,9 +463,7 @@ export async function resendFirstAdminInvitation(input: {
   invitationId: string;
   seen: Date;
 }): Promise<FirstAdminResult> {
-  return sendFirstAdmin(input.workspaceId, (base, send) =>
-    companyPeopleConsole().resendFirstAdmin({ ...input, ...base }, send),
-  );
+  return sendFirstAdmin(input, (base, send) => companyPeopleConsole().resendFirstAdmin({ ...input, ...base }, send));
 }
 
 /** "Change address" for a workspace nobody has joined (AIV-P5-084). */
@@ -472,9 +472,7 @@ export async function changeFirstAdminAddress(input: {
   invitationId: string;
   email: string;
 }): Promise<FirstAdminResult> {
-  return sendFirstAdmin(input.workspaceId, (base, send) =>
-    companyPeopleConsole().changeFirstAdmin({ ...input, ...base }, send),
-  );
+  return sendFirstAdmin(input, (base, send) => companyPeopleConsole().changeFirstAdmin({ ...input, ...base }, send));
 }
 
 /** One workspace's facts with its last 7 UTC days of AI tokens, or null when there is none. Checks the policy too. */

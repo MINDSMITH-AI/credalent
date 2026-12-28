@@ -233,12 +233,11 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, newId, now }: CompanyPe
         if (invitationState(before, now()) !== 'open' && recruits(before.role) && (await placesFull(tx)))
           return 'places_full';
         const token = newToken(workspaceId);
-        const days = withDefaults(await store.readSettings(workspaceId)).invitationDays;
         const invitation = await store.replaceInvitationToken(
           workspaceId,
           invitationId,
           hashToken(token),
-          invitationExpiry(now(), days),
+          await linkEnd(store, workspaceId),
           'email',
         );
         if (!invitation) throw new WorkspaceError('invitation_invalid');

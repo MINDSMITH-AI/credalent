@@ -264,6 +264,7 @@ const listStatuses = vi.hoisted(() => vi.fn());
 const listPending = vi.hoisted(() => vi.fn());
 // AIV-P2-039: the creator's decision email, queued in the change's transaction; null is "sending is off".
 const queueEmail = vi.hoisted(() => vi.fn(async (_ctx: unknown, _input: unknown) => ({ messageId: 'm' })));
+const cancelQueued = vi.hoisted(() => vi.fn(async (_ctx: unknown, _causedBy: string, _template: string) => true));
 const notifications = vi.hoisted(() => ({
   on: true as boolean,
 }));
@@ -271,7 +272,7 @@ const queueTestMessage = vi.hoisted(() => vi.fn(async (_db: unknown, _input: { t
 vi.mock('./notifications', () => ({
   getTestMessages: () => ({ inbox: { queueTestMessage }, origin: 'https://app.credalent.example' }),
   getNotifications: () =>
-    notifications.on ? { notifications: { queueEmail }, origin: 'https://app.credalent.example' } : null,
+    notifications.on ? { notifications: { queueEmail, cancelQueued }, origin: 'https://app.credalent.example' } : null,
 }));
 const listSummaries = vi.hoisted(() => vi.fn(async (_search: unknown) => ({ total: 1, summaries: [summary] })));
 // The dashboard's reads (AIV-P2-051) and the catalogue history's (AIV-P2-050).
@@ -2784,6 +2785,8 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
       return result;
     });
 
+  // SAFETY: mutation check: `sendFirstAdmin` asked for 'workspaces.view', and getFirstAdminInvitation likewise -> the role table above failed
+  // SAFETY: mutation check: the replaced invitation not passed on, so nothing cancelled -> the emailed case failed
   // SAFETY: mutation check: returned the link whatever the result -> the rolled-back case failed
   // SAFETY: mutation check: returned the link where email is on -> the emailed case failed
   it.each([
@@ -2798,6 +2801,7 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
   ])('AIV-P5-084: a first admin’s new link is %s', async (_, on, result, expected) => {
     session.mockResolvedValue(PIA);
     queueEmail.mockClear();
+    cancelQueued.mockClear();
     notifications.on = on;
     sends(result);
     try {
@@ -2810,6 +2814,11 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
       expect.any(Function),
     );
     expect(queueEmail.mock.calls.map(([, email]) => (email as { to: string }).to)).toEqual(on ? [moved.email] : []);
+    // What still waits for the replaced invitation is taken back first, in the change's transaction.
+    expect(cancelQueued.mock.calls).toEqual(
+      on ? [[{ tx: 'tx', workspaceId: DEMO }, moved.invitationId, 'member-invitation']] : [],
+    );
+    if (on) expect(cancelQueued.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
   });
 
   const running = trialOf(DEMO, 'active', '2099-01-01');
