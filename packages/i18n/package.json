@@ -13,14 +13,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "use-intl": "4.15.2"
+    "use-intl": "4.16.2"
   },
   "peerDependencies": {
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "oxlint": "1.97.0",

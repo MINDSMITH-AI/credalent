@@ -17,7 +17,7 @@
     "@credalent/i18n": "workspace:*",
     "@credalent/observability": "workspace:*",
     "@credalent/workspaces": "workspace:*",
-    "@react-email/render": "2.3.1",
+    "@react-email/render": "2.3.2",
     "drizzle-orm": "0.45.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -25,7 +25,7 @@
   },
   "devDependencies": {
     "@credalent/config": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "oxlint": "1.97.0",
