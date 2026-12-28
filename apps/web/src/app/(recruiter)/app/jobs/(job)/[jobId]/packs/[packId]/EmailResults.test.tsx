@@ -151,6 +151,18 @@ describe('Scenario Outline: Nothing is sent', () => {
     );
   });
 
+  // AIV-P1-767: the pack changed and the new preview loads before the second click: it is read before anything goes.
+  // SAFETY: mutation check: the card took a double click's second press -> this test failed (the changed pack was sent)
+  it('a double click on "Send email" for a changed pack shows the new preview and sends nothing more', async () => {
+    const dialog = await open();
+    fake.sendResults.mockResolvedValueOnce({ status: 'error', error: 'changed' });
+    fake.previewResults.mockResolvedValue(ready({ report: report(81), digest: 'b'.repeat(64), sendId: id(6) }));
+    fake.sendResults.mockResolvedValue({ status: 'sent' });
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Send email' }));
+    expect(dialog.textContent).toContain('81 of 100 backed by evidence');
+    expect(fake.sendResults).toHaveBeenCalledTimes(1);
+  });
+
   it('an address listed twice is named on its row, and a failed send keeps the dialog with what was typed', async () => {
     const dialog = await open();
     await press(dialog, 'Add another person');

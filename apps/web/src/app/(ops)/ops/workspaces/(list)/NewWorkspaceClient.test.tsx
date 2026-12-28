@@ -60,6 +60,16 @@ describe('Feature: Create a workspace from the console', () => {
     expect((await screen.findByRole('status')).textContent).toContain('Trial Agency (example) is created.');
   });
 
+  // AIV-P1-767: the name check answers at once here, before the second click.
+  // SAFETY: mutation check: the card took a double click's second press -> this test failed (created)
+  it('a double click on "Preview" shows the summary and creates nothing', async () => {
+    const user = await open();
+    await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
+    await user.dblClick(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(SUMMARY)).toBeTruthy();
+    expect(actions.create).not.toHaveBeenCalled();
+  });
+
   it('"Back to edit" keeps what was typed and creates nothing', async () => {
     const user = await open();
     await fill(user, 'Trial Agency (example)', 'omar.agency@example.com');
