@@ -4277,7 +4277,64 @@
         }
       },
       "reasonCount": "{reason}: {count}",
-      "noReasons": "None"
+      "noReasons": "None",
+      "modelLog": {
+        "title": "Model change log",
+        "empty": "No model changes recorded yet.",
+        "heading": "{version} · {date}",
+        "added": "{version} added to the log.",
+        "failed": "That did not go through. Nothing was changed.",
+        "add": {
+          "open": "Add a change",
+          "title": "Add a change",
+          "close": "Close",
+          "cancel": "Cancel",
+          "preview": "Preview",
+          "edit": "Edit",
+          "confirm": "Add to the log",
+          "pending": "Adding…"
+        },
+        "correct": {
+          "open": "Correct",
+          "openName": "Correct {version}",
+          "title": "Correct {version}",
+          "body": "The new sentence replaces the one shown. The earlier one stays in the audit log with your reason.",
+          "confirm": "Save correction",
+          "pending": "Saving…",
+          "reason": "Reason",
+          "reasonHelp": "At least 10 characters. Do not name a person. Kept in the audit log.",
+          "done": "Correction saved."
+        },
+        "fields": {
+          "version": "Version",
+          "versionHelp": "Year and month, such as {example}",
+          "date": "Release date",
+          "sentence": "What changed",
+          "sentenceHelp": "Write what changed for everyone, never about one candidate. Do not name a person.",
+          "templates": "Prompt versions it covers (optional)"
+        },
+        "refused": {
+          "version_form": "Use the form {example}",
+          "version_taken": "There is already an entry for this version",
+          "date_required": "Choose the release date",
+          "date_future": "The release date cannot be in the future",
+          "sentence_required": "Write what changed",
+          "sentence_long": "Use at most 240 characters",
+          "email": "Remove the email address. Write for everyone, never about one candidate.",
+          "phone": "Remove the phone number. Write for everyone, never about one candidate.",
+          "url": "Remove the web address. Write for everyone, never about one candidate.",
+          "prompt_unreleased": "This prompt version was never released",
+          "reason_required": "Give a reason of at least 10 characters",
+          "unchanged": "The sentence is the same as before",
+          "not_found": "This entry is no longer there"
+        },
+        "pager": {
+          "label": "Pages of the model change log",
+          "previous": "Previous",
+          "next": "Next",
+          "status": "Page {page} of {pages}"
+        }
+      }
     },
     "audit": {
       "title": "Audit log",
@@ -4374,7 +4431,9 @@
         "subscriptionEffectiveOn": "Change starts on",
         "trialEndsOn": "Trial ends on",
         "messageId": "Message",
-        "assigneeUserId": "Who has it"
+        "assigneeUserId": "Who has it",
+        "modelVersion": "Model version",
+        "modelSentence": "What changed"
       },
       "empty": "No operator actions yet.",
       "noMatch": "No entries match these filters.",
@@ -4501,6 +4560,10 @@
           "handled": "Job request marked handled",
           "declined": "Job request declined",
           "expired": "Old job request deleted"
+        },
+        "model_change": {
+          "added": "Model change added",
+          "corrected": "Model change corrected"
         },
         "invoice": {
           "drafted": "Invoice drafted",
@@ -6568,19 +6631,19 @@
       "title": "Privacy requests",
       "loading": "Loading the requests…",
       "retry": "Try again",
-      "error": "We could not load the requests. Try again.",
+      "error": "We could not load deletion requests. Try again.",
       "empty": "No deletion requests. Requests appear here when a candidate asks.",
       "columns": {
-        "request": "Request",
         "from": "From",
         "heldBy": "Data held by",
         "status": "Status",
         "due": "Due",
-        "action": "Change status"
+        "action": "Change status",
+        "age": "Age",
+        "completed": "Completed on",
+        "details": "Details"
       },
-      "deleteData": "Delete my data",
       "requestId": "Request {id}",
-      "personId": "Person {id}",
       "asked": "Asked {date}",
       "from": "Candidate · …{ending}",
       "status": {
@@ -6592,7 +6655,7 @@
       "dueIn": "{days, plural, =0 {Due today} one {Due in # day} other {Due in # days}}",
       "overdue": "Overdue",
       "change": {
-        "open": "Change status",
+        "open": "Change",
         "openLabel": "Change status of {request}",
         "title": "Change status of {request}",
         "body": "This records where the request stands. It does not delete anything.",
@@ -6605,7 +6668,26 @@
         "cancel": "Cancel",
         "close": "Close",
         "failed": "That did not go through."
-      }
+      },
+      "age": "{days, plural, one {# day} other {# days}}",
+      "progress": "{done} of {total, plural, one {# workspace} other {# workspaces}}",
+      "dueSoon": "Due soon",
+      "completed": "Completed",
+      "noneWaiting": "No requests are waiting.",
+      "pages": {
+        "label": "Pages of {list}",
+        "previous": "Previous",
+        "next": "Next",
+        "status": "Page {page} of {pages}",
+        "summary": "{from}–{to} of {total}"
+      },
+      "due": "Due {date}",
+      "show": "Show details",
+      "hide": "Hide details",
+      "showFor": "Show details of {request}",
+      "hideFor": "Hide details of {request}",
+      "lead": "Requests from candidates to delete their data. Each has a legal deadline.",
+      "heldByName": "Data held by {name}"
     },
     "events": {
       "title": "Parked events",
@@ -7754,7 +7836,7 @@
         "interviewer": "see the candidates you interview for {scope}, and submit your scorecards."
       },
       "cannot": {
-        "admin": "remove the last admin. A workspace always keeps at least one.",
+        "admin": "change or remove the workspace’s owner, or its plan and payments. Those belong to the owner. The first admin of a new workspace becomes its owner.",
         "recruiter": "invite members, change workspace settings or a job’s hiring owner. Those belong to an admin.",
         "hiring_owner": "see other jobs or their candidates. Hiring owners see only the jobs they are given.",
         "interviewer": "see rankings, other interviewers’ scores, or other jobs. Interviewers see only the jobs they are given."

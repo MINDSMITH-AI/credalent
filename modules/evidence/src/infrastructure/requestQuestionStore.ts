@@ -1,8 +1,17 @@
 import type { Tx } from '@credalent/db/client';
-import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, isNotNull, isNull, notExists, or, sql } from 'drizzle-orm';
 import type { QuestionAnswer, RequestQuestion } from '../domain/questions.ts';
 import type { RequestQuestionStore } from '../application/questions.ts';
-import { request, requestQuestion, requestQuestionAnswer } from './schema.ts';
+import {
+  documentRead,
+  linkRead,
+  portalSubmission,
+  request,
+  requestAnswer,
+  requestItem,
+  requestQuestion,
+  requestQuestionAnswer,
+} from './schema.ts';
 
 const ofQuestions = (workspaceId: string, requestId: string) =>
   and(eq(requestQuestion.workspaceId, workspaceId), eq(requestQuestion.requestId, requestId));
@@ -15,7 +24,88 @@ const ofAnswers = (workspaceId: string, requestId: string) =>
  * Never evidence: nothing that reads, maps or scores evidence imports this store (architecture rule facts-not-ranking).
  */
 export function requestQuestionStore(tx: Tx): RequestQuestionStore {
+  /** A read of one of the request's submitted files or links that has not run yet. */
+  const pendingRead = (table: typeof documentRead | typeof linkRead) =>
+    tx
+      .select({ one: sql`1` })
+      .from(portalSubmission)
+      .innerJoin(
+        table,
+        and(eq(table.workspaceId, portalSubmission.workspaceId), eq(table.sourceId, portalSubmission.sourceId)),
+      )
+      .where(
+        and(
+          eq(portalSubmission.workspaceId, request.workspaceId),
+          eq(portalSubmission.requestId, request.id),
+          eq(table.status, 'pending'),
+        ),
+      );
   return {
+    // Here, not in the submission store: the ingest and mapping files never name the question answers (architecture
+    // rule facts-not-ranking). It returns ids only, never an answer.
+    // shortcut: a request that asked only for the listed profile (AIV-P1-210) has no request_answer row, so once answered
+    // it is not listed here (unless it also holds a question answer or the facts block); list it when AIV-P1-042's
+    // follow-up (#106) reads the submitted repository.
+    async answered(workspaceId, requestedBy) {
+      const rows = await tx
+        .select({
+          requestId: request.id,
+          candidateId: request.candidateId,
+          jobId: request.jobId,
+          ingestedAt: request.ingestedAt,
+        })
+        .from(request)
+        .where(
+          and(
+            eq(request.workspaceId, workspaceId),
+            eq(request.requestedBy, requestedBy),
+            eq(request.status, 'answered'),
+            isNotNull(request.ingestedAt),
+            // Something she sent is left to look at: "Delete what I sent" empties the first two.
+            or(
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(requestAnswer)
+                  .where(
+                    and(eq(requestAnswer.workspaceId, request.workspaceId), eq(requestAnswer.requestId, request.id)),
+                  ),
+              ),
+              exists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(requestQuestionAnswer)
+                  .where(
+                    and(
+                      eq(requestQuestionAnswer.workspaceId, request.workspaceId),
+                      eq(requestQuestionAnswer.requestId, request.id),
+                    ),
+                  ),
+              ),
+              // A request with no item (AIV-P2-229) is listed for its "Practical facts": they are intake's and that
+              // deletion does not remove them. One with items keeps today's rule: no answer, no card.
+              // shortcut: so listed when she left the whole block empty, which this module cannot see, while a request
+              // of optional questions all left empty is not; ask intake from My desk's loader if recruiters open cards
+              // that hold nothing.
+              and(
+                sql`cardinality(${request.factsAsked}) > 0`,
+                notExists(
+                  tx
+                    .select({ one: sql`1` })
+                    .from(requestItem)
+                    .where(
+                      and(eq(requestItem.workspaceId, request.workspaceId), eq(requestItem.requestId, request.id)),
+                    ),
+                ),
+              ),
+            ),
+            notExists(pendingRead(documentRead)),
+            notExists(pendingRead(linkRead)),
+          ),
+        )
+        .orderBy(desc(request.ingestedAt));
+      return rows.flatMap((r) => (r.ingestedAt ? [{ ...r, ingestedAt: r.ingestedAt }] : []));
+    },
     async list(workspaceId, requestId) {
       const rows = await tx
         .select()

@@ -1,21 +1,7 @@
 import { ANSWER_KINDS, WORK_SAMPLE_LABEL } from '../domain/credentials.ts';
 import { removeOwnersInTx } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
-import {
-  and,
-  asc,
-  desc,
-  eq,
-  exists,
-  inArray,
-  notInArray,
-  isNotNull,
-  isNull,
-  ne,
-  notExists,
-  or,
-  sql,
-} from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, notInArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import type { PortalSubmissionStore } from '../application/portalSubmissions.ts';
 import { SEARCH_OWNER } from '../application/search.ts';
@@ -39,21 +25,6 @@ import {
 
 /** Portal submissions (AIV-P1-042) over a workspace-scoped transaction; filtered by `workspaceId`, RLS the second layer. */
 export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
-  const pendingRead = (table: typeof documentRead | typeof linkRead) =>
-    tx
-      .select({ one: sql`1` })
-      .from(portalSubmission)
-      .innerJoin(
-        table,
-        and(eq(table.workspaceId, portalSubmission.workspaceId), eq(table.sourceId, portalSubmission.sourceId)),
-      )
-      .where(
-        and(
-          eq(portalSubmission.workspaceId, request.workspaceId),
-          eq(portalSubmission.requestId, request.id),
-          eq(table.status, 'pending'),
-        ),
-      );
   /**
    * A reference that confirmed a deleted item backs only what it confirmed that is still there (AIV-P2-116). Returns
    * the jobs of those references.
@@ -324,38 +295,6 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
           ),
         );
       return { requested, deferred: new Set(deferred.map((r) => r.competencyId)) };
-    },
-    // shortcut: a request that asked only for the listed profile (AIV-P1-210) has no request_answer row, so once answered
-    // it is not listed here; list it when AIV-P1-042's follow-up (#106) reads the submitted repository.
-    async answered(workspaceId, requestedBy) {
-      const rows = await tx
-        .select({
-          requestId: request.id,
-          candidateId: request.candidateId,
-          jobId: request.jobId,
-          ingestedAt: request.ingestedAt,
-        })
-        .from(request)
-        .where(
-          and(
-            eq(request.workspaceId, workspaceId),
-            eq(request.requestedBy, requestedBy),
-            eq(request.status, 'answered'),
-            isNotNull(request.ingestedAt),
-            exists(
-              tx
-                .select({ one: sql`1` })
-                .from(requestAnswer)
-                .where(
-                  and(eq(requestAnswer.workspaceId, request.workspaceId), eq(requestAnswer.requestId, request.id)),
-                ),
-            ),
-            notExists(pendingRead(documentRead)),
-            notExists(pendingRead(linkRead)),
-          ),
-        )
-        .orderBy(desc(request.ingestedAt));
-      return rows.flatMap((r) => (r.ingestedAt ? [{ ...r, ingestedAt: r.ingestedAt }] : []));
     },
     async answersOf(workspaceId, candidateId, jobId) {
       const [sent] = await tx

@@ -10,7 +10,7 @@ export type DirectoryPorts = {
   listIds(): Promise<string[]>;
   /** The workspace's facts, read inside withWorkspace(<that workspace>); null when it no longer exists. */
   readSummary(workspaceId: string): Promise<WorkspaceSummary | null>;
-  /** The workspace's first admin (its creator), read inside withWorkspace(<that workspace>); null when there is none. */
+  /** The workspace's first owner or admin (its creator), read inside withWorkspace(<that workspace>); null when there is none. */
   readCreator(workspaceId: string): Promise<string | null>;
   /** The workspace's status and created date only, read inside withWorkspace(<that workspace>); null when gone. */
   readStatus(workspaceId: string): Promise<WorkspaceStatusFact | null>;

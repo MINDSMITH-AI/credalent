@@ -5,11 +5,13 @@ import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobHeaderView } from '@/features/job-header/domain/jobHeader.ts';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { JobHeaderNav } from './JobHeaderNav.tsx';
 
 // AIV-P1-725: the job header of a closed job, and the close day "Reopen job" asks for. Synthetic cast and ids only.
 const JOB = '0190d4a2-0000-7000-8000-000000000725';
 const closeJob = vi.hoisted(() => vi.fn());
+const query = vi.hoisted(() => ({ value: '' }));
 vi.mock('@/features/job-header/services/closeJob.ts', () => ({ closeJob }));
 vi.mock('@/features/job-header/services/changeHiringOwner.ts', () => ({ changeHiringOwner: vi.fn() }));
 vi.mock('@/features/job-header/services/editDetails.ts', () => ({ editJobDetails: vi.fn() }));
@@ -20,7 +22,7 @@ vi.mock('@/features/add-applicants', () => ({
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(query.value),
   useSelectedLayoutSegment: () => 'candidates',
   useSelectedLayoutSegments: () => ['candidates'],
   usePathname: () => `/app/jobs/${JOB}/candidates`,
@@ -30,7 +32,10 @@ let intl: Awaited<ReturnType<typeof intlConfig>>;
 beforeAll(async () => {
   intl = await intlConfig('en', 'Asia/Dubai');
 });
-beforeEach(() => closeJob.mockReset());
+beforeEach(() => {
+  closeJob.mockReset();
+  query.value = '';
+});
 afterEach(cleanup);
 
 const view = (more: Partial<JobHeaderView>): JobHeaderView => ({
@@ -75,6 +80,26 @@ describe('Scenario: A closed job does not offer the actions', () => {
     show({ closed: false });
     expect(screen.getByRole('button', { name: /hiring owner/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Edit job details' })).toBeTruthy();
+  });
+});
+
+describe('A scorecard change refused because the job is closed (AIV-P1-766)', () => {
+  const LOST = 'Your last changes to the scorecard were not saved.';
+  it('the page it lands on says so beside the closed banner, and the note takes the focus', () => {
+    query.value = SCORECARD_LOST.split('?')[1] ?? '';
+    show();
+    expect(screen.getByText('This job is closed. Reopen it to make changes.')).toBeTruthy();
+    expect(document.activeElement?.textContent).toContain(LOST);
+  });
+
+  it.each([
+    ['any other closed-job refusal', '', true],
+    ['another value', 'lost=1', true],
+    ['an open job', 'lost=scorecard', false],
+  ])('says nothing for %s', (_case, search, closed) => {
+    query.value = search;
+    show({ closed });
+    expect(screen.queryByText(LOST)).toBeNull();
   });
 });
 

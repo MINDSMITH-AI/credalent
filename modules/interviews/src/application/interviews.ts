@@ -195,6 +195,8 @@ export type Ports = {
   isSyntheticWorkspace(ctx: WorkspaceContext): Promise<boolean>;
   /** Throws `JobClosedError` when the job is closed (the jobs contract's `assertJobOpen`, AIV-P1-478). */
   jobOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
+  /** The jobs contract's `holdOpen`: holds the job's row against a close and refuses a closed job (AIV-P1-766). */
+  holdOpen(ctx: WorkspaceContext, jobId: string): Promise<void>;
   /**
    * The competencies a candidate's evidence leaves open on the job (the assessment's `interviewGaps`), for a round
    * whose plan names none. Undefined in an app that does not wire it: such a round then cannot be planned there.
@@ -383,9 +385,11 @@ export async function scorecardHolder(
  * SAFETY: `interviewerUserId` is whose scorecard the page showed. A page opened before the hand-over, an admin's too, still
  * holds the words of the person who left however long it stays open: refused (`interviewer_changed`), so they are never
  * stored or submitted as someone else's (AGENTS.md 1.6).
+ * SAFETY: a closed job takes no save, fill or submit (`JobClosedError`, AIV-P1-766). The job is held until commit, so a
+ * close waits for this write or this write sees it closed; after the round, the order a member's removal takes them in.
  */
 export async function heldForWriting<T extends { interview: Interview }>(
-  ports: Pick<Ports, 'storeFor'>,
+  ports: Pick<Ports, 'storeFor' | 'holdOpen'>,
   ctx: WorkspaceContext,
   interviewerUserId: string,
   read: () => Promise<T>,
@@ -394,6 +398,7 @@ export async function heldForWriting<T extends { interview: Interview }>(
   await ports.storeFor(ctx.tx).lockRound(ctx.workspaceId, seen.applicationId, seen.round);
   const found = await read();
   if (found.interview.interviewerUserId !== interviewerUserId) throw new InterviewError('interviewer_changed');
+  await ports.holdOpen(ctx, found.interview.jobId);
   return found;
 }
 

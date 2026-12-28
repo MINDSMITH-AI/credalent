@@ -359,3 +359,20 @@ describe('billing entries (AIV-P5-077)', () => {
     expect(text).not.toContain('Yearly price');
   });
 });
+
+describe('Scenario: A model change entry (AIV-P5-073)', () => {
+  it('labels its version and sentence, never their raw names', async () => {
+    const row: AuditRow = {
+      ...opened,
+      action: 'model_change.corrected',
+      before: { modelVersion: '2026.11', modelSentence: 'Old words.' },
+      after: { modelVersion: '2026.11', modelSentence: 'New words.' },
+    };
+    show({ table: ready([row]) });
+    await userEvent.click(screen.getByRole('button', { name: /details/i }));
+    const table = screen.getByRole('table', { name: 'Platform audit log' });
+    expect(table.textContent).toContain('What changed');
+    expect(table.textContent).not.toContain('modelSentence');
+    expect(table.textContent).not.toContain('modelVersion');
+  });
+});

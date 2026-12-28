@@ -15,11 +15,11 @@ import { parseCreateWorkspaceForm, workspaceName, type CreateWorkspaceState } fr
 
 /**
  * Session only: there is no workspace yet, so no role to check. The signed-in user (never an id from the form) becomes
- * the new workspace's admin and lands in it on My desk (or its waiting page while new workspaces need approval,
+ * the new workspace's owner and lands in it on My desk (or its waiting page while new workspaces need approval,
  * AIV-P2-039); the module audits it in the same transaction.
  */
 export const createWorkspace = sessionEntry(
-  'creates the first workspace of the signed-in user, who becomes its admin',
+  'creates the first workspace of the signed-in user, who becomes its owner',
   async (_previous: CreateWorkspaceState, form: FormData): Promise<CreateWorkspaceState> => {
     const userId = await getSessionUserId();
     if (!userId) redirect('/sign-in');

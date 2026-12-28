@@ -567,7 +567,8 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
     },
 
     /**
-     * The signed-in user accepts: in one transaction they become an active member with the invited role, get the
+     * The signed-in user accepts: in one transaction they become an active member with the invited role (an admin who
+     * is the first in a workspace with no owner and no active admin becomes its owner), get the
      * invitation's job grants, land in the workspace, and the acceptance is audited. `email` is the signed-in user's
      * verified email, from the identity module; it must be the invited one. Throws `invitation_invalid` (no such link,
      * expired, revoked or used), `invitation_email`, `already_member`, or `WorkspacePausedError` while the workspace
@@ -600,7 +601,16 @@ export function invitationsUseCases<Tx>(ports: InvitationPorts<Tx>) {
         const already = await store.findMember(workspaceId, user.userId);
         // SAFETY: a paused person is a member already: an invitation never brings them back (AIV-P2-212).
         if (already && onTeam(already)) throw new WorkspaceError('already_member');
-        const role: Role = invitation.role;
+        // A workspace with no owner and no active admin (one the owner data step found without one) gives the owner role
+        // to the first admin who joins (ADR-029 point 10), as the data step would: a paused admin is not counted by
+        // either, and comes back as an admin. One that has an active admin keeps them: a joiner never passes them. The
+        // workspace row is locked first, so two admins joining at once cannot both be first.
+        let role: Role = invitation.role;
+        if (role === 'admin') {
+          await store.lockWorkspace(workspaceId);
+          const members = await store.listMembers(workspaceId);
+          if (!members.some((m) => m.status === 'active' && isAdmin(m.role))) role = 'owner';
+        }
         // A client archived since the invitation was sent takes no new grants, as in grantJobAccess.
         const clientIds: string[] = [];
         for (const clientId of invitation.clientIds)

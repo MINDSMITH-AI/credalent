@@ -5,6 +5,7 @@ import { log } from '@credalent/observability';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
 import { getInterviews } from '@/server/interviews';
 import { getTeams } from '@/server/teams';
 import { inActiveWorkspace } from '@/server/workspace';
@@ -31,9 +32,10 @@ const NOT_FOUND = ['interview_not_found', 'summary_not_found'];
 async function run<T>(
   what: string,
   fn: (ctx: WorkspaceContext) => Promise<T>,
+  closedPage?: string,
 ): Promise<T | { error: SummaryErrorKey }> {
   try {
-    const result = await inActiveWorkspace(fn);
+    const result = await inActiveWorkspace(fn, closedPage);
     if (!result) forbidden();
     return result.value;
   } catch (error) {
@@ -152,18 +154,22 @@ export async function fillScorecard(
   const parsed = fillInput.safeParse(input);
   if (!parsed.success) notFound();
   const { interviewId, summaryId, competencyIds, interviewerUserId } = parsed.data;
-  return run('fill scorecard from meeting summary', async (ctx) => {
-    const draft = await getInterviews()
-      .fillScorecardFromSummary(ctx, summaryId, competencyIds, interviewerUserId)
-      .catch((error: unknown) => {
-        // Already decided (a fill in another tab, or a decline): show the panel as stored and leave the form alone.
-        // Thrown before anything is written, so the transaction is still good to read in.
-        if (!(error instanceof InterviewError && error.code === 'summary_decided')) throw error;
-        return null;
-      });
-    const after = await panelAfter(ctx, interviewId);
-    return 'panel' in after ? { ...after, draft } : after;
-  });
+  return run(
+    'fill scorecard from meeting summary',
+    async (ctx) => {
+      const draft = await getInterviews()
+        .fillScorecardFromSummary(ctx, summaryId, competencyIds, interviewerUserId)
+        .catch((error: unknown) => {
+          // Already decided (a fill in another tab, or a decline): show the panel as stored and leave the form alone.
+          // Thrown before anything is written, so the transaction is still good to read in.
+          if (!(error instanceof InterviewError && error.code === 'summary_decided')) throw error;
+          return null;
+        });
+      const after = await panelAfter(ctx, interviewId);
+      return 'panel' in after ? { ...after, draft } : after;
+    },
+    SCORECARD_LOST,
+  );
 }
 
 /** Declines every proposal: nothing is filled and the summary stays on the interview. */

@@ -227,7 +227,7 @@ async function report(
  * Register them in `participants` order: one that others wait for comes first.
  */
 // shortcut: a participant still failing after 10 deliveries (MAX_DELIVERIES) dead-letters the message and the request
-// stays `erasing`; until the operator queue (AIV-P1-404, #299) offers a re-drive, an operator re-sends the dead-lettered
+// stays `erasing`; until the operator queue (AIV-P1-404, #2071) offers a re-drive, an operator re-sends the dead-lettered
 // message from Service Bus Explorer once the cause is fixed (the participants that reported skip it).
 export function createErasureHandlers({
   participants,

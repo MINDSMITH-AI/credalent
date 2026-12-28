@@ -432,7 +432,8 @@ export interface JobsContract {
   ): Promise<boolean>;
   /**
    * Admins and recruiters (AIV-P1-067): moves the job to `stage`; the same stage does nothing. Any stage past "defining
-   * rubric" needs an approved rubric (`JobError('stage_needs_rubric')`). Audited as `job.stage_changed`.
+   * rubric" needs an approved rubric (`JobError('stage_needs_rubric')`). Audited as `job.stage_changed`. A closed job is
+   * refused (`JobClosedError`, AIV-P1-766): `reopenJob` is the only way back.
    */
   changeStage(ctx: WorkspaceContext, jobId: string, stage: JobStage): Promise<void>;
   /**
