@@ -3,6 +3,7 @@
 import { useTranslations } from '@credalent/i18n/react';
 import { usePathname } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { ConsoleSearch } from '@/features/ops/components/ConsoleSearch.tsx';
 import { OperatorBell } from '@/features/ops/components/OperatorBell.tsx';
 import { opsNavIcons } from '@/features/ops/components/opsNavIcons.tsx';
 import {
@@ -13,6 +14,7 @@ import {
   OPS_NAV_GROUPS,
   OPS_PAGES,
 } from '@/features/ops/domain/ops.ts';
+import { useConsoleSearchController } from '@/features/ops/hooks/useConsoleSearchController.ts';
 import { useOperatorBell } from '@/features/ops/hooks/useOperatorBell.ts';
 import { AppShell } from '@/features/shell/components/AppShell.tsx';
 import { initials } from '@credalent/ui/initials';
@@ -28,6 +30,7 @@ export function OpsShellClient({
   sections: allowed,
   theme,
   supportOpen,
+  canSearch,
   children,
 }: {
   operator: { name: string; email: string };
@@ -38,11 +41,14 @@ export function OpsShellClient({
   theme: ThemeChoice;
   /** Open support requests, beside "Support"; null when they could not be read, which shows no count. */
   supportOpen: number | null;
+  /** The role may find something with the top bar's search (AIV-P5-063); else there is no box. */
+  canSearch: boolean;
   children: ReactNode;
 }) {
   const t = useTranslations('ops');
   const controller = useShellController(theme);
   const bell = useOperatorBell();
+  const search = useConsoleSearchController();
   const activeId = activeOpsSection(usePathname());
   const item = (id: OpsSection | BillingSection | 'home') => ({
     id,
@@ -60,7 +66,7 @@ export function OpsShellClient({
       screens={[]}
       counts={{}}
       workspaces={null}
-      search={null}
+      search={canSearch ? <ConsoleSearch view={search} onChoose={controller.onCloseNav} /> : null}
       bell={<OperatorBell view={bell} />}
       signOutAction={signOut}
       operator={{

@@ -187,7 +187,12 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
-import { deletionCounts, deletionRows, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import {
+  deletionCounts,
+  deletionRows,
+  requestEnding,
+  type MarkDeletionRequest,
+} from '@/features/ops/domain/privacy.ts';
 import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
 import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
@@ -217,6 +222,12 @@ import type { CompanyPeopleView, CompanyPersonRow } from '@/features/ops/domain/
 import { uuidv7 } from '@credalent/db/uuidv7';
 import { defaultLocale, defaultTimeZone, getTranslations } from '@credalent/i18n';
 import { getRoleRequests } from './roleRequests';
+import {
+  classifyTerm,
+  CONSOLE_GROUP_MAX,
+  NO_RESULTS,
+  type ConsoleResults,
+} from '@/features/ops/domain/consoleSearch.ts';
 import { getModelChanges } from './modelChanges';
 import { ModelChangeError, type ModelChange, type NewModelChange } from '@credalent/ops';
 import type { ModelChangeResult } from '@/features/ops/domain/modelChanges.ts';
@@ -926,15 +937,18 @@ let deletions: DeletionQueue | undefined;
 // import into the console).
 const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
 
-/** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
-async function readDeletionRequests() {
+/** Every workspace's deletion requests, each read in its own withWorkspace(<it>): ids and times only. */
+async function readDeletionItems(workspaces?: readonly { id: string; name: string }[]) {
   const lists = await Promise.all(
-    (await allWorkspaces()).map(async ({ id, name }) =>
+    (workspaces ?? (await allWorkspaces())).map(async ({ id, name }) =>
       (await deletionQueue().listDeletionRequests(id)).map((r) => ({ ...r, workspaceId: id, workspaceName: name })),
     ),
   );
-  return deletionRows(lists.flat(), new Date());
+  return lists.flat();
 }
+
+/** The queue's rows, oldest first: one per request (AIV-P5-018). */
+const readDeletionRequests = async () => deletionRows(await readDeletionItems(), new Date());
 
 /** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
 export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
@@ -2917,4 +2931,69 @@ export async function resendCompanyInvitation(
     },
     async (tx) => (await membersLock({ tx, workspaceId })) !== null,
   );
+}
+
+/**
+ * The console's top-bar search (AIV-P5-063). Each source only for a role that may open its page: workspaces by name
+ * (`workspaces.view`), deletion requests by workspace name or the end of the request id (`privacy.handle`) and
+ * flagged listings by workspace name (`listings.moderate`). No candidate account is read, and an email address or a
+ * phone number reads nothing. At most CONSOLE_GROUP_MAX a group. Checks the policy itself too.
+ */
+export async function consoleSearch(input: string): Promise<ConsoleResults> {
+  const { role } = await platformOperator('console.open');
+  const term = classifyTerm(input);
+  if (term.kind !== 'search' || !operatorMay(role, 'workspaces.view')) return NO_RESULTS;
+  // shortcut: every source is read through each workspace in turn, per search; fine up to a few hundred (ADR-012
+  // point 6), upgrade with a platform index.
+  const all = await allWorkspaces();
+  // The match listSummaries makes, here so the workspaces are read once.
+  const needle = term.name.toLocaleLowerCase('en');
+  const named = all.filter((w) => w.name.toLocaleLowerCase('en').includes(needle));
+  const { idEnding } = term;
+  const [requests, listings] = await Promise.all([
+    operatorMay(role, 'privacy.handle')
+      ? // Every workspace's, whatever matched: an account deletion is one row across all it reaches.
+        readDeletionItems(all).then((items) => {
+          const matched = new Set(named.map((w) => w.id));
+          // A row carries its one record's id or the account request's: both, for each record in a named workspace.
+          const ids = new Set(
+            items.filter((i) => matched.has(i.workspaceId)).flatMap((i) => [i.requestId, i.accountRequestId]),
+          );
+          return deletionRows(items, new Date()).filter(
+            (r) => ids.has(r.requestId) || (idEnding && r.requestId.endsWith(idEnding)),
+          );
+        })
+      : [],
+    operatorMay(role, 'listings.moderate')
+      ? Promise.all(
+          named.map(async ({ id, name }) =>
+            (await listingModeration().listFlagged(id)).map((listing) => ({ ...listing, workspaceName: name })),
+          ),
+        ).then((lists) => lists.flat())
+      : [],
+  ]);
+  const privacy = (r: (typeof requests)[number]) => ({
+    kind: 'privacy' as const,
+    id: r.requestId,
+    workspaceName: r.workspaceName,
+    ending: requestEnding(r.requestId),
+  });
+  // Requests still waiting come first but leave a flagged listing its place; finished ones only fill what is left.
+  const open = requests.filter((r) => r.status !== 'done').map(privacy);
+  const shownOpen = open.slice(0, CONSOLE_GROUP_MAX - Math.min(listings.length, 1));
+  const shown = [
+    ...shownOpen,
+    ...listings.map((l) => ({
+      kind: 'listing' as const,
+      id: l.jobId,
+      workspaceName: l.workspaceName,
+      title: l.title,
+    })),
+    ...requests.filter((r) => r.status === 'done').map(privacy),
+  ].slice(0, CONSOLE_GROUP_MAX);
+  return {
+    workspaces: named.slice(0, CONSOLE_GROUP_MAX).map(({ id, name, type }) => ({ id, name, type })),
+    requests: shown,
+    more: named.length > CONSOLE_GROUP_MAX || requests.length + listings.length > shown.length,
+  };
 }
