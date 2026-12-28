@@ -1679,19 +1679,22 @@ const operatorSender = (by: Asker, workspace: string) => ({
 const teamPage = (origin: string) => `${origin}/app/settings/members/roles`;
 
 /**
- * The Places card of a company's people page (AIV-P2-205): places used and places it has. Null where the caller's role
- * gives no places, while the pilot runs (it shows no plan or limit, ADR-023 point 1), and for a workspace with no
- * running subscription or with a change of plan still to come: the card then reads "Not available for this workspace."
+ * The Places card of a company's people page (AIV-P2-205): places used and places it has, for a role that may give
+ * places; 403 for any other, so the page asks only for those. Null while the pilot runs (it shows no plan or limit,
+ * ADR-023 point 1), and for a workspace with no running subscription or with a change of plan still to come: the card
+ * then reads "Not available for this workspace."
  */
 export async function companyPlaces(workspaceId: string): Promise<CompanyPlaces | null> {
-  const { role } = await platformOperator('company.people');
-  if (pilotMode() || !operatorMay(role, 'places.give')) return null;
+  const { role } = await platformOperator('places.give');
+  if (pilotMode()) return null;
   const subscription = await subscriptionConsole().subscriptionOf(workspaceId);
   if (!subscription || subscription.endsOn || subscription.pending) return null;
   return {
     used: await seatsUsed(workspaceId),
     places: subscription.members,
     alone: !needsSecondPerson(role, 'places.give'),
+    // As `placesEmail`: the owner is written to where email leaves and the workspace has an owner.
+    tells: getNotifications() !== null && !!(await getWorkspaces().ownerChangeFacts(workspaceId))?.ownerUserId,
   };
 }
 
@@ -1815,12 +1818,11 @@ export const changeCompanyOwner = (input: OwnerInput) => guarded('company.owner'
 
 /**
  * The "Change the owner" card of a company's people page: the owner, the admins who could become it, a change that
- * waits, and why none can be asked for now. Names and emails of the owner and admins only (ADR-029 point 7). Null for a
- * role that may not change an owner.
+ * waits, and why none can be asked for now. Names of the owner and admins only (ADR-029 point 7). For a role that may
+ * change a company's owner; 403 for any other, so the page asks only for those. Null for no such workspace.
  */
 export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwnerCard | null> {
-  const { role } = await platformOperator('company.people');
-  if (!operatorMay(role, 'company.owner')) return null;
+  await platformOperator('company.owner');
   const facts = await getWorkspaces().ownerChangeFacts(workspaceId);
   if (!facts) return null;
   const admins = (await Promise.all(facts.adminIds.map(personOf))).flatMap((p) =>
@@ -1828,7 +1830,6 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
   );
   const first = facts.adminIds[0];
   return {
-    owner: (await personOf(facts.ownerUserId))?.name ?? null,
     admins,
     waiting: facts.waiting && {
       to: (await personOf(facts.waiting.toUserId))?.name ?? null,

@@ -19,12 +19,19 @@ const workspaces = {
   listGroups: vi.fn(async () => (read('groups'), [])),
   ledGroups: vi.fn(async () => (read('own groups'), [])),
   getHandOver: vi.fn(async () => (read('hand-over'), {})),
+  // AIV-P2-205: as the module, which gives the waiting change only to the owner it names.
+  getOwnerChange: vi.fn(async (): Promise<object | null> => (read('owner change'), null)),
 };
 vi.mock('@/server/workspace', () => ({
   getWorkspaces: () => workspaces,
   workspaceTimeZone: async () => (read('zone'), 'Asia/Dubai'),
 }));
-vi.mock('@/server/auth', () => ({ getIdentity: () => ({ getUsers: async () => (read('people'), new Map()) }) }));
+vi.mock('@/server/auth', () => ({
+  getIdentity: () => ({
+    getUsers: async () => (read('people'), new Map()),
+    getUser: async (id: string) => (id === 'yara' ? { id, email: 'yara.r@example.com', displayName: 'Yara R' } : null),
+  }),
+}));
 vi.mock('@/server/jobs', () => ({ getJobs: () => ({ listJobs: async () => (read('jobs'), []) }) }));
 
 const ctx = { userId: 'ayesha', workspaceId: 'w1', role: 'admin', tx: {} } as unknown as WorkspaceContext;
@@ -70,5 +77,30 @@ describe('the roles page’s loader', () => {
       usesPlace: true,
     });
     expect(read.mock.calls.map(([what]) => what)).toEqual(['members', 'own groups']);
+  });
+});
+
+// AIV-P2-205: "Stop this change" is shown only to the owner a change of owner names.
+describe('Scenario: The owner stops it (what the roles page loads)', () => {
+  const owner = { ...ctx, role: 'owner' } as WorkspaceContext;
+  beforeEach(() => {
+    allowed.add('team.roles').add('member.invite');
+    workspaces.listMembers.mockResolvedValue([{ userId: 'ayesha', role: 'owner', status: 'active' }]);
+  });
+
+  it('the owner a change names gets who would replace them and the moment it can be stopped until', async () => {
+    workspaces.getOwnerChange.mockResolvedValueOnce({ toUserId: 'yara', applyAt: new Date('2026-12-31T09:00:00Z') });
+    expect((await loadRoles(owner)).ownerChange).toEqual({ to: 'Yara R', applyAt: '2026-12-31T09:00:00.000Z' });
+  });
+
+  it('an owner with no change waiting gets null, so the confirmation of a stop can still be shown', async () => {
+    expect((await loadRoles(owner)).ownerChange).toBeNull();
+  });
+
+  // SAFETY: mutation check: read the change for every role that manages the team (dropped `ctx.role === 'owner'`) ->
+  // this test failed (the change was read for an admin)
+  it('an admin or a recruiter is told nothing of it: it is not even read', async () => {
+    expect('ownerChange' in (await loadRoles(ctx))).toBe(false);
+    expect(workspaces.getOwnerChange).not.toHaveBeenCalled();
   });
 });

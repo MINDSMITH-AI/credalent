@@ -4,6 +4,7 @@ import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import {
   Avatar,
   Button,
+  buttonClassName,
   Card,
   Chip,
   DataTable,
@@ -13,6 +14,7 @@ import {
   type DataTableColumn,
 } from '@credalent/ui';
 import { Check, CirclePause, Clock, X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import {
   PEOPLE_FILTERS,
   PEOPLE_PAGE_SIZE,
@@ -24,9 +26,11 @@ import { dayWord } from '../domain/team.ts';
 /*
  * The people in a customer company, from docs/01-design/artboards/A-WorkspacePeople.dc.html (2.3, AIV-P2-204).
  * Deviations:
- * - No "Places" card ("4 of 10 used", one place less or more, "Save 10 places"), no "Change the owner" card, no "Change
- *   owner" on the Owner's row and no "Give more places" in "You can": more places and changing the owner are
- *   AIV-P2-205 (#1955).
+ * - The "Places" and "Change the owner" cards (AIV-P2-205, CompanyPlacesCard.tsx and CompanyOwnerCard.tsx, each with
+ *   its own deviations) are given only to a role that may do them, and "Give more places" in "You can" with the first:
+ *   the artboard draws the page as an operator Owner sees it. "Change owner" on the Owner's row is a link to that card
+ *   and sits beside "Help to sign in", which the artboard leaves out there: an owner who is only locked out is helped
+ *   to sign in like anyone else.
  * - The email is a column of its own, not a second line under the name, and an invited row says "Invited by Ayesha
  *   Perera" where a name would be, with the address in the Email column: every row is one line (AGENTS.md 4). The
  *   inviter's whole name is shown, as the operator team's list does.
@@ -48,7 +52,7 @@ import { dayWord } from '../domain/team.ts';
  *   not cut off in their panel (AGENTS.md 4). The artboard draws it beside the list at 1440 px, with five columns.
  */
 
-type Row = CompanyPersonRow & { view: CompanyPeopleView };
+type Row = CompanyPersonRow & { view: CompanyPeopleView; changeOwner: boolean };
 type ColumnId = 'person' | 'email' | 'role' | 'lastActive' | 'place' | 'help';
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
@@ -68,14 +72,20 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: ColumnId })[] = [
 export function CompanyPeople({
   view,
   state,
+  cards,
+  can,
 }: {
   view?: CompanyPeopleView;
   state?: { loading: true } | { onRetry: () => void };
+  /** The "Places" and "Change the owner" cards (AIV-P2-205), for a role that may do them. */
+  cards?: ReactNode;
+  /** Which of the two the viewer's role may do: "Give more places" in "You can", "Change owner" on the owner's row. */
+  can?: { places: boolean; owner: boolean };
 }) {
   const t = useTranslations('ops.companyPeople');
   const tp = useTranslations('pager');
   const columns = cells
-    .filter((column) => column.id !== 'help' || view?.help === 'on')
+    .filter((column) => column.id !== 'help' || view?.help === 'on' || can?.owner)
     .map((column) => ({ ...column, header: t(`columns.${column.id}`) }));
   return (
     <div className="grid items-start gap-4 2xl:grid-cols-[minmax(0,1fr)_20rem]">
@@ -98,7 +108,7 @@ export function CompanyPeople({
         <DataTable
           caption={t('caption')}
           columns={columns}
-          rows={view ? view.rows.map((row) => ({ ...row, view })) : []}
+          rows={view ? view.rows.map((row) => ({ ...row, view, changeOwner: !!can?.owner })) : []}
           getRowId={(row) => row.key}
           emptyMessage={view?.filter === 'invited' ? t('emptyInvited') : t('empty')}
           {...(state && 'loading' in state && { loading: true, loadingLabel: t('loading') })}
@@ -139,25 +149,30 @@ export function CompanyPeople({
           />
         )}
       </div>
-      <Card title={t('limits.can')} level={2} contentClassName="flex flex-col gap-2">
-        <ul className="flex flex-col gap-2 text-body text-text">
-          {(view?.help === 'on' ? (['see', 'helpSignIn'] as const) : (['see'] as const)).map((line) => (
-            <li key={line} className="flex items-start gap-2">
-              <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
-              {t(`limits.${line}`)}
-            </li>
-          ))}
-        </ul>
-        <h3 className="mt-2 text-label font-bold text-text">{t('limits.cannot')}</h3>
-        <ul className="flex flex-col gap-2 text-body text-text-2">
-          {(['candidates', 'access'] as const).map((line) => (
-            <li key={line} className="flex items-start gap-2">
-              <X aria-hidden="true" className="mt-1 size-4 shrink-0" />
-              {t(`limits.${line}`)}
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <div className="flex flex-col gap-4">
+        {cards}
+        <Card title={t('limits.can')} level={2} contentClassName="flex flex-col gap-2">
+          <ul className="flex flex-col gap-2 text-body text-text">
+            {(['see', 'helpSignIn', 'givePlaces'] as const)
+              .filter((line) => line === 'see' || (line === 'helpSignIn' ? view?.help === 'on' : can?.places))
+              .map((line) => (
+                <li key={line} className="flex items-start gap-2">
+                  <Check aria-hidden="true" className="mt-1 size-4 shrink-0 text-ok-text" />
+                  {t(`limits.${line}`)}
+                </li>
+              ))}
+          </ul>
+          <h3 className="mt-2 text-label font-bold text-text">{t('limits.cannot')}</h3>
+          <ul className="flex flex-col gap-2 text-body text-text-2">
+            {(['candidates', 'access'] as const).map((line) => (
+              <li key={line} className="flex items-start gap-2">
+                <X aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                {t(`limits.${line}`)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </div>
     </div>
   );
 }
@@ -228,6 +243,25 @@ function PlaceCell({ place }: { place: CompanyPersonRow['place'] }) {
 
 /** "Help to sign in" on a member, "Send again" on an invitation; "Email sent" once it went in this visit. */
 function HelpCell({ row }: { row: Row }) {
+  const t = useTranslations('ops.companyPeople');
+  const who = name(row);
+  const help = row.view.help === 'on' ? <HelpButton row={row} /> : null;
+  if (!(row.changeOwner && row.role === 'owner')) return help;
+  return (
+    <span className="flex justify-end gap-2">
+      <a
+        href="#owner"
+        className={buttonClassName('secondary', 'compact')}
+        aria-label={t('changeOwnerOf', { name: who })}
+      >
+        {t('changeOwner')}
+      </a>
+      {help}
+    </span>
+  );
+}
+
+function HelpButton({ row }: { row: Row }) {
   const t = useTranslations('ops.companyPeople');
   const { view } = row;
   const who = name(row);

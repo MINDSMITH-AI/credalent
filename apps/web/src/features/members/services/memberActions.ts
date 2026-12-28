@@ -319,7 +319,7 @@ const stopChange = workspaceAction(
             to: operator.email,
             causedBy: ctx.workspaceId,
             sender: credalentSender(workspace.name),
-            data: { link: `${outbound.origin}/ops/workspaces/${ctx.workspaceId}` },
+            data: { link: `${outbound.origin}/ops/workspaces/${ctx.workspaceId}/people` },
           });
       }
     });

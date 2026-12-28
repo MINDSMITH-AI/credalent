@@ -167,3 +167,83 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(3);
   });
 });
+
+// AIV-P2-205: a company's places and its owner. The second person reads what will happen before Agree can be pressed.
+describe('Scenario: An Admin needs a second person, and Change the owner (the second person’s preview)', () => {
+  const places = request({ what: 'places', subject: 'Meridian Talent', to: '12', askedByName: 'Lina H' });
+  const owner = request({
+    what: 'companyOwner',
+    subject: 'Meridian Talent',
+    reason: 'The owner left in November; nobody can hand over.',
+  });
+  const amounts = {
+    currentNext: { amountMinor: 145_000, currency: 'AED' as const },
+    next: { amountMinor: 169_000, currency: 'AED' as const },
+    renewsOn: '2027-01-01',
+  };
+
+  it('more places: the places before and after and the next invoice, then Agree', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn(async () => true);
+    const preview = { changes: null, refused: false, places: { used: 4, from: 10, to: 12, basedOn: 0, amounts } };
+    const { container } = render(<List requests={[places]} onConfirm={onConfirm} preview={preview} />);
+    expect(screen.getByRole('cell', { name: 'Give the workspace Meridian Talent 12 places' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Agree: Give the workspace Meridian Talent 12 places' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('10 now, 12 after')).toBeTruthy();
+    expect(within(dialog).getByText('AED 1,690 instead of AED 1,450')).toBeTruthy();
+    expect(within(dialog).getByText('Lina H')).toBeTruthy();
+    expect((await axe.run(container.ownerDocument.body, { rules: { region: { enabled: false } } })).violations).toEqual(
+      [],
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Agree' }));
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it('a change of owner: who the owner is, when they were last active, who would replace them and the 3 days', async () => {
+    const user = userEvent.setup();
+    const preview = {
+      changes: null,
+      refused: false,
+      owner: {
+        current: { name: 'Ayesha Perera', lastActiveAt: new Date('2026-10-02T06:00:00Z') },
+        next: 'Yara R',
+        waitDays: 3,
+      },
+    };
+    render(<List requests={[owner]} preview={preview} />);
+    await user.click(screen.getByRole('button', { name: 'Agree: Change the owner of the workspace Meridian Talent' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Ayesha Perera')).toBeTruthy();
+    expect(within(dialog).getByText('2 Oct, 10:00 Gulf time')).toBeTruthy();
+    expect(within(dialog).getByText('Yara R')).toBeTruthy();
+    expect(within(dialog).getByText('The owner left in November; nobody can hand over.')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'The owner gets an email and can stop it for 3 days. After that the new owner takes over and the old one becomes an admin.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Agree' })).toHaveProperty('disabled', false);
+  });
+
+  // SAFETY: mutation check: made `mayAgree` skip the company requests (domain/secondPerson.ts) -> this test failed
+  // (Agree could be pressed while the preview was loading, and for a request that would no longer go through)
+  it('Agree cannot be pressed while the preview loads, when it failed, or when the change would no longer go through', async () => {
+    const user = userEvent.setup();
+    for (const [each, preview] of [
+      [owner, 'loading'],
+      [places, 'failed'],
+      [owner, { changes: null, refused: true }],
+    ] as const) {
+      const { unmount } = render(<List requests={[each]} preview={preview} />);
+      await user.click(screen.getByRole('button', { name: /^Agree:/ }));
+      const dialog = screen.getByRole('dialog');
+      expect(within(dialog).getByRole('button', { name: 'Agree' })).toHaveProperty('disabled', true);
+      if (typeof preview === 'object')
+        expect(within(dialog).getByRole('alert').textContent).toBe(
+          'This can no longer be applied as it was asked: what it changes has moved on since. Refuse it, and the person can ask again.',
+        );
+      unmount();
+    }
+  });
+});

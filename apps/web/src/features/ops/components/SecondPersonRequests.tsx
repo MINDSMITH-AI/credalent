@@ -1,5 +1,6 @@
 'use client';
 
+import { defaultLocale, formatMoney } from '@credalent/i18n';
 import { useTimeZone, useTranslations, zoneLabel } from '@credalent/i18n/react';
 import { Button, Chip, DataTable, Pager, PreviewConfirmCard, type DataTableColumn } from '@credalent/ui';
 import { Hourglass } from 'lucide-react';
@@ -23,7 +24,9 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'what' | 'askedBy' | 
  * The requests waiting for a second person, on the console home (AIV-P2-200, ADR-029 point 8). No artboard draws this
  * list (A-Roles names the rule, A-TeamInvite the button "Ask Sami to agree"), so it follows the shared rules: a table of
  * one-line rows, 10 a page, and the shared preview-confirm card for "Agree" and "Refuse", each showing what will happen.
- * The person who asked sees "Waiting for a second person" in place of the buttons. Platform data only.
+ * The person who asked sees "Waiting for a second person" in place of the buttons. Platform data only, and for a
+ * company's places or owner (AIV-P2-205) what the second person must read before agreeing: the places before and after,
+ * or who the owner is, when they were last active and who would replace them.
  */
 export function SecondPersonRequests(view: SecondPersonView) {
   const t = useTranslations('ops.secondPerson');
@@ -145,6 +148,46 @@ export function SecondPersonRequests(view: SecondPersonView) {
             <p className="font-bold text-text">{t('preview.counts', importCounts(view.preview.changes))}</p>
             <CatalogueDiff changes={view.preview.changes} />
           </section>
+        )}
+        {open && typeof view.preview === 'object' && !view.preview.refused && view.preview.places && (
+          <dl aria-label={t('preview.title')} className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dt className="text-text-2">{t('preview.places.places')}</dt>
+            <dd>{t('preview.places.fromTo', { from: view.preview.places.from, to: view.preview.places.to })}</dd>
+            <dt className="text-text-2">{t('preview.places.used')}</dt>
+            <dd>{view.preview.places.used}</dd>
+            {view.preview.places.amounts && (
+              <>
+                <dt className="text-text-2">
+                  {t('preview.places.nextInvoice', {
+                    date: new Date(`${view.preview.places.amounts.renewsOn}T00:00:00Z`),
+                  })}
+                </dt>
+                <dd>
+                  {t('preview.places.amounts', {
+                    current: formatMoney(view.preview.places.amounts.currentNext, defaultLocale),
+                    next: formatMoney(view.preview.places.amounts.next, defaultLocale),
+                  })}
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+        {open && typeof view.preview === 'object' && !view.preview.refused && view.preview.owner && (
+          <>
+            <dl aria-label={t('preview.title')} className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+              <dt className="text-text-2">{t('preview.owner.current')}</dt>
+              <dd>{view.preview.owner.current?.name ?? t('unknownPerson')}</dd>
+              <dt className="text-text-2">{t('preview.owner.lastActive')}</dt>
+              <dd>
+                {view.preview.owner.current?.lastActiveAt
+                  ? at(view.preview.owner.current.lastActiveAt)
+                  : t('preview.owner.never')}
+              </dd>
+              <dt className="text-text-2">{t('preview.owner.next')}</dt>
+              <dd>{view.preview.owner.next ?? t('unknownPerson')}</dd>
+            </dl>
+            <p className="mt-3 text-text">{t('preview.owner.then', { days: view.preview.owner.waitDays })}</p>
+          </>
         )}
         {view.error && (
           <p role="alert" className="mt-3 text-err-text">

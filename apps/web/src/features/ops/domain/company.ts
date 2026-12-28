@@ -7,9 +7,14 @@ import { z } from 'zod';
 /** `MIN_REASON_LENGTH` of `@credalent/workspaces`, which the server applies; `company.test.ts` holds them equal. */
 export const MIN_REASON = 10;
 const reason = z.string().trim().min(MIN_REASON).max(500);
+/** Whether a reason is long enough to send; here, not from `workspaces.ts`, which brings the module into the browser. */
+export const reasonReady = (text: string) => text.trim().length >= MIN_REASON;
 
-/** The Places card: places used and places the company has; `alone` when the caller's role needs no second person. */
-export type CompanyPlaces = { used: number; places: number; alone: boolean };
+/**
+ * The Places card: places used and places the company has; `alone` when the caller's role needs no second person, and
+ * `tells` when the company's owner gets an email about more places.
+ */
+export type CompanyPlaces = { used: number; places: number; alone: boolean; tells: boolean };
 
 /** What more places would do, computed on the server. `amounts` only for a role that sees plans and prices. */
 export type PlacesPreview = {
@@ -29,12 +34,8 @@ export const givePlacesSchema = previewPlacesSchema.extend({
   reason,
 });
 export type GivePlacesRequest = z.input<typeof givePlacesSchema>;
-
-/** More places than today, and what was typed is a whole number. */
-export const morePlaces = (typed: string, places: number): number | null => {
-  const members = /^\d{1,5}$/.test(typed.trim()) ? Number(typed) : Number.NaN;
-  return members > places && members <= 10_000 ? members : null;
-};
+/** The most places the card's "one place more" goes to; the schema's own limit. */
+export const MAX_PLACES = 10_000;
 
 export type PlacesRefusal = SubscriptionErrorCode | 'failed';
 export type PlacesResult<T> = { ok: true; value: T } | { ok: false; error: PlacesRefusal; seats?: number | undefined };
@@ -51,10 +52,8 @@ export type OwnerRefusal = Extract<
   | 'reason_required'
 >;
 
-/** The "Change the owner" card: names only, of the owner and the admins who could become it. */
+/** The "Change the owner" card: names only, of the admins who could become the owner. */
 export type CompanyOwnerCard = {
-  /** Null for a workspace that has no owner yet: there is nobody to replace (`unavailable` is `no_owner`). */
-  owner: string | null;
   admins: { id: string; name: string }[];
   /** A change two people agreed to, which the owner can still stop. */
   waiting: { to: string | null; applyAt: Date } | null;
@@ -72,4 +71,43 @@ export type OwnerPreview = {
   current: { name: string; lastActiveAt: Date | null } | null;
   next: string | null;
   waitDays: number;
+};
+
+/** What "Save 12 places" did: given at once, or asked of a second person (an operator Admin). */
+export type PlacesGiven = 'given' | 'waiting';
+
+/** The Places card as its controller holds it. `places` null: "Not available for this workspace." */
+export type PlacesCardView = {
+  places: CompanyPlaces | null;
+  /** The places chosen with "one place less" and "one place more": never below what the company has. */
+  members: number;
+  onLess: () => void;
+  onMore: () => void;
+  reason: string;
+  onReason: (reason: string) => void;
+  /** The preview is being read. */
+  pending: boolean;
+  /** Reads the preview and opens it. */
+  onSave: () => void;
+  preview: PlacesPreview | null;
+  onClosePreview: () => void;
+  /** Resolves false when nothing was given, with `error` set. */
+  onConfirm: () => Promise<boolean>;
+  error: PlacesRefusal | null;
+  done: PlacesGiven | null;
+};
+
+/** The "Change the owner" card as its controller holds it. */
+export type OwnerCardView = {
+  card: CompanyOwnerCard;
+  /** The admin chosen in the list: the first until another is picked. */
+  toUserId: string;
+  onChoose: (userId: string) => void;
+  reason: string;
+  onReason: (reason: string) => void;
+  pending: boolean;
+  onAsk: () => void;
+  error: Extract<OwnerResult, { ok: false }>['error'] | null;
+  /** A second person was asked in this visit. */
+  asked: boolean;
 };

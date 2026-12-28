@@ -490,7 +490,7 @@ describe('Scenario: The owner stops it', () => {
           to: `${id}.platform@example.com`,
           causedBy: 'w1',
           sender: { name: 'Credalent', shortName: 'Credalent', email: null, workspace: 'Meridian Talent' },
-          data: { link: 'https://app.credalent.example/ops/workspaces/w1' },
+          data: { link: 'https://app.credalent.example/ops/workspaces/w1/people' },
         },
       })),
     );

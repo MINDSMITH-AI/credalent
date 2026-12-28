@@ -244,6 +244,10 @@ Each follows from points 6, 8 and 10; the owner can change any of them.
 8. **Nobody is emailed when it is applied or cancelled.** The worker renders no email; the old Owner was told the day, the new Owner meets it on their next page, and both logs hold the outcome. An email at that moment is a follow-up if a company asks for one.
 9. **The platform log's actor for a stop is the company's Owner**, by opaque user id: it is their act. Every other entry of a change of owner names the operator who asked.
 10. **The role's "can" lists** now name "Give a company more places" and "Change a company's owner" (item 7 of the operator team's section left them out until a server action checked them).
+11. **Each card's figures are for a role that may use the card.** The page reads "Places" only for a role with `places.give` and "Change the owner" only for one with `company.owner`, and each read checks that action again on the server (403 for any other): Support and Sales open the page and are given neither the places count nor the admins who could become the owner.
+12. **More places are previewed and need a reason,** as every operator change does: the stepper never goes below the places the company has, "Save" reads the preview from the server, and only Confirm gives or asks. A confirm that failed closes the preview; saving again reads it again, so if the first had gone through after all, its preview is refused as out of date and the places are given once.
+13. **The Owner's row keeps "Help to sign in"** beside "Change owner": an owner who is only locked out is helped like anyone else, and changing the owner stays the last resort the card says it is.
+14. **"Stop this change" sits above "Hand over the workspace" on the owner's Roles page,** where the owner's email links, and is loaded for nobody but the owner the change names: admins are told nothing of it. It asks for no preview: it is the owner's own click, it changes nothing in the workspace, and two operators can ask again. After the stop the page keeps "You stopped the change." on screen.
 
 ## Consequences
 

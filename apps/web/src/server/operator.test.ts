@@ -748,11 +748,11 @@ describe('each operator role reaches only its own part of the console', () => {
     ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
     ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
-    // AIV-P2-205: the cards are read with the people page; each change asks for its own action.
-    ['companyPlaces', 'company.people', () => m.companyPlaces(DEMO)],
+    // AIV-P2-205: each card's figures are for a role that may do what the card does, and for no other.
+    ['companyPlaces', 'places.give', () => m.companyPlaces(DEMO)],
     ['previewMorePlaces', 'places.give', () => m.previewMorePlaces(DEMO, 12)],
     ['giveMorePlaces', 'places.give', () => m.giveMorePlaces(any)],
-    ['companyOwnerCard', 'company.people', () => m.companyOwnerCard(DEMO)],
+    ['companyOwnerCard', 'company.owner', () => m.companyOwnerCard(DEMO)],
     ['changeCompanyOwner', 'company.owner', () => m.changeCompanyOwner(any)],
     ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
     ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
@@ -2885,7 +2885,7 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
 
     it('the card reads "4 of 10 used", and the preview gives the new amounts to a role that sees prices only', async () => {
       session.mockResolvedValue(PIA);
-      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: true });
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: true, tells: true });
       expect(await m.previewMorePlaces(DEMO, 12)).toEqual({
         used: 4,
         from: 10,
@@ -2898,7 +2898,13 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
         },
       });
       session.mockResolvedValue(LINA);
-      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: false });
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: false, tells: true });
+      // Where no email leaves, or the workspace has no owner yet, the card does not say the owner is told.
+      notifications.on = false;
+      expect(await m.companyPlaces(DEMO)).toMatchObject({ tells: false });
+      notifications.on = true;
+      ownerFacts.mockResolvedValueOnce({ ...facts, ownerUserId: null });
+      expect(await m.companyPlaces(DEMO)).toMatchObject({ tells: false });
       expect(await m.previewMorePlaces(DEMO, 12)).toMatchObject({ from: 10, to: 12, amounts: null });
     });
 
@@ -3050,7 +3056,9 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
       session.mockResolvedValue(LINA);
       await expect(agreeRequest(request.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
       await expect(m.changeCompanyOwner(owner)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
-      expect(await m.companyOwnerCard(DEMO)).toBeNull();
+      // Nor is she given the card's names.
+      await expect(m.companyOwnerCard(DEMO)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      expect(ownerFacts).not.toHaveBeenCalled();
       expect(replaceOwner).not.toHaveBeenCalled();
       expect(approvals.ask).not.toHaveBeenCalled();
     });
@@ -3088,7 +3096,6 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
     it('the card names the owner and the admins who could replace them, and a change that waits', async () => {
       session.mockResolvedValue(PIA);
       expect(await m.companyOwnerCard(DEMO)).toEqual({
-        owner: 'Ayesha Perera',
         admins: [{ id: YARA, name: 'Yara Rahman' }],
         waiting: null,
         unavailable: null,
