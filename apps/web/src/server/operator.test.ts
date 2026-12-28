@@ -7,6 +7,7 @@ import type {
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { CatalogueError } from '@credalent/jobs';
+import { SubscriptionError } from '@credalent/billing';
 import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -396,6 +397,17 @@ const subscriptionContract = vi.hoisted(() => ({
   createWorkspaceSubscription: vi.fn(async (_input: unknown) => ({ id: 'sub-1' })),
   grantComplimentaryPlus: vi.fn(async (_input: unknown) => {}),
   workspacesPerFeature: vi.fn(async () => ({ 'packs.client': 2 })),
+  // AIV-P2-205: more places. As the module: what runs alongside runs in the change's transaction.
+  subscriptionOf: vi.fn(async (_workspaceId: string): Promise<object | null> => ({ members: 10 })),
+  previewPlaces: vi.fn(async (_workspaceId: string, members: number) => ({
+    from: { planName: 'Team', members: 10 },
+    to: { planName: 'Team', members },
+    basedOn: 0,
+    currentNext: { amountMinor: 145_000, currency: 'AED' },
+    next: { amountMinor: 169_000, currency: 'AED' },
+    renewsOn: '2027-01-01',
+  })),
+  givePlaces: vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx')),
 }));
 const existence = vi.hoisted(() => ({
   ports: undefined as
@@ -440,9 +452,24 @@ type Sent = (step: { tx: string; invitation: object; token: string }) => Promise
 const createForCustomer = vi.fn(async (_input: unknown, _alongside?: unknown): Promise<object | null> => null);
 const changeStatus = vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx'));
 const pausePublicListings = vi.fn(async () => {});
+// AIV-P2-205: a company's owner, behind the workspaces contract. As the module: the email and the agreement run
+// alongside, in its transaction, with what it stored.
+const ownerFacts = vi.fn(async (_workspaceId: string): Promise<object | null> => null);
+const replaceOwner = vi.fn(
+  async (input: { toUserId: string }, alongside?: (tx: string, replacement: object) => Promise<void>) => {
+    const facts = (await ownerFacts('')) as { ownerUserId: string };
+    await alongside?.('tx', {
+      fromUserId: facts.ownerUserId,
+      toUserId: input.toUserId,
+      applyAt: new Date('2026-12-31T09:00:00Z'),
+    });
+  },
+);
 vi.mock('./workspace', () => ({
   getWorkspaces: () => ({
     changeStatus,
+    ownerChangeFacts: (workspaceId: string) => ownerFacts(workspaceId),
+    replaceOwner,
     seatsUsed,
     workspaceNameTaken: async () => false,
     createForCustomer: (input: unknown, alongside: unknown) => createForCustomer(input, alongside),
@@ -691,6 +718,12 @@ describe('each operator role reaches only its own part of the console', () => {
     ['vatRateToday', 'subscription.change', () => m.vatRateToday()],
     ['workspaceSubscriptions', 'subscription.change', () => m.workspaceSubscriptions()],
     ['extendWorkspaceTrial', 'trial.extend', () => m.extendWorkspaceTrial(any)],
+    // AIV-P2-205: the cards are read with the people page; each change asks for its own action.
+    ['companyPlaces', 'company.people', () => m.companyPlaces(DEMO)],
+    ['previewMorePlaces', 'places.give', () => m.previewMorePlaces(DEMO, 12)],
+    ['giveMorePlaces', 'places.give', () => m.giveMorePlaces(any)],
+    ['companyOwnerCard', 'company.people', () => m.companyOwnerCard(DEMO)],
+    ['changeCompanyOwner', 'company.owner', () => m.changeCompanyOwner(any)],
     ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
     ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
     ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
@@ -2518,5 +2551,330 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
     pilot.on = true;
     await expect(countOnTrial()).resolves.toBeNull();
     expect(await shownTrials()).toEqual([null, null, null]);
+  });
+});
+
+// AIV-P2-205 (ADR-029 points 6, 8 and 10): more places for a company and a change of its owner, from the console. The
+// database side is tests/integration/src/company-places.test.ts and company-owner-change.test.ts. Synthetic cast: Lina H
+// is an operator Admin; Ayesha Perera owns "Demo Hiring Co" here and Yara Rahman is one of its admins.
+const waitingRequest = (action: string, kind: string, input: object, askedBy: string) => ({
+  id: '0190d4a2-0000-7000-8000-0000000000e5',
+  action,
+  input: { kind, input },
+  askedBy,
+  askedAt: new Date('2026-12-28T09:00:00Z'),
+  expiresAt: new Date('2026-12-29T09:00:00Z'),
+});
+
+describe("a company's places and its owner (AIV-P2-205)", () => {
+  const m = operatorModule;
+  const LINA = '0190d4a2-0000-7000-8000-00000000a007';
+  const AYESHA = '0190d4a2-0000-7000-8000-00000000b001';
+  const YARA = '0190d4a2-0000-7000-8000-00000000b002';
+  const KEY = '0190d4a2-0000-7000-8000-0000000000f1';
+  const places = {
+    workspaceId: DEMO,
+    members: 12,
+    requestKey: KEY,
+    basedOn: 0,
+    reason: 'Two recruiters join in January',
+  };
+  const owner = { workspaceId: DEMO, toUserId: YARA, reason: 'The owner left in November; nobody can hand over.' };
+  const facts = { status: 'active', ownerUserId: AYESHA, adminIds: [YARA], waiting: null, undoOpen: false };
+  const waiting = waitingRequest;
+
+  beforeEach(() => {
+    for (const [id, email, displayName] of [
+      [LINA, 'lina.h@example.com', 'Lina H'],
+      [AYESHA, 'ayesha.perera@example.com', 'Ayesha Perera'],
+      [YARA, 'yara.rahman@example.com', 'Yara Rahman'],
+    ] as const)
+      users[id] = { id, email, displayName, createdAt: new Date(0) };
+    roles.set('lina.h@example.com', 'admin');
+    notifications.on = true;
+    ownerFacts.mockResolvedValue(facts);
+    seatsUsed.mockResolvedValue(4);
+  });
+
+  describe('Scenario: An operator Owner adds places', () => {
+    it('Pia gives 12 places alone, once per key, and Ayesha is told in the same transaction', async () => {
+      session.mockResolvedValue(PIA);
+      expect(await m.giveMorePlaces(places)).toBeUndefined();
+      expect(subscriptionContract.givePlaces).toHaveBeenCalledExactlyOnceWith(
+        { ...places, operatorId: PIA },
+        expect.any(Function),
+      );
+      expect(approvals.ask).not.toHaveBeenCalled();
+      // Counts and a link to her team page: no price, and nobody's name in the data.
+      expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+        { tx: 'tx', workspaceId: DEMO },
+        {
+          template: 'places-given',
+          to: 'ayesha.perera@example.com',
+          causedBy: KEY,
+          sender: expect.objectContaining({ name: 'Pia Platform', workspace: 'Demo Hiring Co' }),
+          data: { from: 10, to: 12, link: 'https://app.credalent.example/app/settings/members/roles' },
+        },
+      );
+    });
+
+    it('the card reads "4 of 10 used", and the preview gives the new amounts to a role that sees prices only', async () => {
+      session.mockResolvedValue(PIA);
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: true });
+      expect(await m.previewMorePlaces(DEMO, 12)).toEqual({
+        used: 4,
+        from: 10,
+        to: 12,
+        basedOn: 0,
+        amounts: {
+          currentNext: { amountMinor: 145_000, currency: 'AED' },
+          next: { amountMinor: 169_000, currency: 'AED' },
+          renewsOn: '2027-01-01',
+        },
+      });
+      session.mockResolvedValue(LINA);
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: false });
+      expect(await m.previewMorePlaces(DEMO, 12)).toMatchObject({ from: 10, to: 12, amounts: null });
+    });
+
+    // SAFETY: mutation check: removed `if (pilotMode()) notFound()` from givePlacesAs -> this test failed (a request
+    // asked before the pilot began was agreed, and the places given, while it ran)
+    it('"Not available for this workspace": no subscription, one that ends or changes, and the pilot', async () => {
+      session.mockResolvedValue(PIA);
+      for (const subscription of [null, { members: 10, endsOn: '2027-01-01' }, { members: 10, pending: {} }]) {
+        subscriptionContract.subscriptionOf.mockResolvedValueOnce(subscription);
+        expect(await m.companyPlaces(DEMO)).toBeNull();
+      }
+      pilot.on = true;
+      expect(await m.companyPlaces(DEMO)).toBeNull();
+      await expect(m.giveMorePlaces(places)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+      await expect(m.previewMorePlaces(DEMO, 12)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+      // Nor by agreeing to a request an Admin asked before the pilot began.
+      const request = waiting('places.give', 'places', places, LINA);
+      approvals.waiting.mockResolvedValue([request]);
+      await expect(agreeRequest(request.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;404');
+      expect(approvals.agree).not.toHaveBeenCalled();
+      expect(subscriptionContract.givePlaces).not.toHaveBeenCalled();
+      expect(approvals.ask).not.toHaveBeenCalled();
+    });
+
+    it('where no email leaves, the places are still given and nobody is written to', async () => {
+      notifications.on = false;
+      session.mockResolvedValue(PIA);
+      await m.giveMorePlaces(places);
+      expect(subscriptionContract.givePlaces).toHaveBeenCalledExactlyOnceWith(
+        { ...places, operatorId: PIA },
+        undefined,
+      );
+      expect(queueEmail).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Scenario: An Admin needs a second person', () => {
+    // SAFETY: mutation check: made `guarded` apply for every role (`if (!needsSecondPerson(...))` always true) -> this
+    // test failed (Lina's 12 places were given at once)
+    it('Lina saves 12 places: she only asks, and nothing is given until an operator Owner agrees', async () => {
+      session.mockResolvedValue(LINA);
+      expect(await m.giveMorePlaces(places)).toBe('waiting');
+      expect(approvals.ask).toHaveBeenCalledExactlyOnceWith({
+        actorId: LINA,
+        action: 'places.give',
+        input: { kind: 'places', input: places },
+      });
+      expect(subscriptionContract.givePlaces).not.toHaveBeenCalled();
+      expect(queueEmail).not.toHaveBeenCalled();
+
+      const request = waiting('places.give', 'places', places, LINA);
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(PIA);
+      await agreeRequest(request.id);
+      // As Lina, who asked; the agreement is marked used in the change's transaction, before the owner's email.
+      expect(subscriptionContract.givePlaces).toHaveBeenCalledExactlyOnceWith(
+        { ...places, operatorId: LINA },
+        expect.any(Function),
+      );
+      expect(approvals.agree).toHaveBeenCalledWith('tx', {
+        actorId: PIA,
+        requestId: request.id,
+        action: 'places.give',
+        input: request.input,
+      });
+      expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('a change the subscription would refuse is refused to her form and never waits', async () => {
+      session.mockResolvedValue(LINA);
+      // The preview she confirmed is from before another change.
+      await expect(m.giveMorePlaces({ ...places, basedOn: 3 })).rejects.toMatchObject({ code: 'changed' });
+      subscriptionContract.previewPlaces.mockRejectedValueOnce(new SubscriptionError('places_not_more'));
+      await expect(m.giveMorePlaces({ ...places, members: 3 })).rejects.toMatchObject({ code: 'places_not_more' });
+      expect(approvals.ask).not.toHaveBeenCalled();
+    });
+
+    it('the second person reads the places before and after, read now; a stale request says it would not go through', async () => {
+      const request = waiting('places.give', 'places', places, LINA);
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(PIA);
+      expect(await previewRequest(request.id)).toMatchObject({
+        refused: false,
+        places: { used: 4, from: 10, to: 12, amounts: { next: { amountMinor: 169_000 } } },
+      });
+      subscriptionContract.previewPlaces.mockResolvedValueOnce({
+        ...(await subscriptionContract.previewPlaces(DEMO, 12)),
+        basedOn: 1,
+      });
+      expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
+      subscriptionContract.previewPlaces.mockRejectedValueOnce(new SubscriptionError('change_pending'));
+      expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
+    });
+  });
+
+  describe('Scenario: Change the owner', () => {
+    const request = waiting('company.owner', 'companyOwner', owner, PIA);
+
+    // SAFETY: mutation check: made `guarded` apply for every role (`if (!needsSecondPerson(...))` always true) -> this
+    // test failed (403 where 'waiting' was expected: replaceOwnerAs refuses to run with no agreement, and the module
+    // refuses one person twice, company-owner-change.test.ts)
+    it('an operator Owner only ever asks: nothing is stored and nobody is written to', async () => {
+      session.mockResolvedValue(PIA);
+      expect(await m.changeCompanyOwner(owner)).toBe('waiting');
+      expect(approvals.ask).toHaveBeenCalledExactlyOnceWith({
+        actorId: PIA,
+        action: 'company.owner',
+        input: { kind: 'companyOwner', input: owner },
+      });
+      expect(replaceOwner).not.toHaveBeenCalled();
+      expect(queueEmail).not.toHaveBeenCalled();
+    });
+
+    it('Theo agrees: the change is stored as asked by Pia and agreed by Theo, and Ayesha gets the date she can stop it by', async () => {
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(THEO);
+      await agreeRequest(request.id);
+      expect(replaceOwner).toHaveBeenCalledExactlyOnceWith(
+        { ...owner, askedBy: PIA, agreedBy: THEO, ownerCanBeTold: true },
+        expect.any(Function),
+      );
+      expect(approvals.agree).toHaveBeenCalledWith('tx', {
+        actorId: THEO,
+        requestId: request.id,
+        action: 'company.owner',
+        input: request.input,
+      });
+      expect(queueEmail).toHaveBeenCalledExactlyOnceWith(
+        { tx: 'tx', workspaceId: DEMO },
+        {
+          template: 'owner-change',
+          to: 'ayesha.perera@example.com',
+          causedBy: DEMO,
+          sender: expect.objectContaining({ name: 'Pia Platform', workspace: 'Demo Hiring Co' }),
+          data: {
+            person: 'Yara Rahman',
+            applyAt: new Date('2026-12-31T09:00:00Z'),
+            link: 'https://app.credalent.example/app/settings/members/roles',
+          },
+        },
+      );
+      expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
+    });
+
+    it('Pia cannot agree to her own request, and Lina H, an Admin, can neither ask nor agree', async () => {
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(PIA);
+      await expect(agreeRequest(request.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      session.mockResolvedValue(LINA);
+      await expect(agreeRequest(request.id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      await expect(m.changeCompanyOwner(owner)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+      expect(await m.companyOwnerCard(DEMO)).toBeNull();
+      expect(replaceOwner).not.toHaveBeenCalled();
+      expect(approvals.ask).not.toHaveBeenCalled();
+    });
+
+    // SAFETY: mutation check: removed the `fromUserId !== owner.id` refusal from ownerChangeEmail -> this test failed
+    // (the change was stored and the email went to Ayesha, who was no longer the owner it would replace)
+    it('an owner who changed between the read and the lock gets no email and the change is not stored', async () => {
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(THEO);
+      replaceOwner.mockImplementationOnce(async (_input, alongside) =>
+        alongside?.('tx', { fromUserId: YARA, toUserId: YARA, applyAt: new Date('2026-12-31T09:00:00Z') }),
+      );
+      await expect(agreeRequest(request.id)).rejects.toMatchObject({ code: 'status_conflict' });
+      expect(queueEmail).not.toHaveBeenCalled();
+    });
+
+    it('the second person reads who the owner is, when they were last active and who would replace them', async () => {
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(THEO);
+      lastActive.mockResolvedValueOnce(new Map([[AYESHA, new Date('2026-10-02T08:00:00Z')]]));
+      expect(await previewRequest(request.id)).toEqual({
+        changes: null,
+        refused: false,
+        owner: {
+          current: { name: 'Ayesha Perera', lastActiveAt: new Date('2026-10-02T08:00:00Z') },
+          next: 'Yara Rahman',
+          waitDays: 3,
+        },
+      });
+      // Yara stopped being an admin since it was asked: agreeing would no longer go through.
+      ownerFacts.mockResolvedValueOnce({ ...facts, adminIds: [] });
+      expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
+    });
+
+    it('the card names the owner and the admins who could replace them, and a change that waits', async () => {
+      session.mockResolvedValue(PIA);
+      expect(await m.companyOwnerCard(DEMO)).toEqual({
+        owner: 'Ayesha Perera',
+        admins: [{ id: YARA, name: 'Yara Rahman' }],
+        waiting: null,
+        unavailable: null,
+        waitDays: 3,
+      });
+      const applyAt = new Date('2026-12-31T09:00:00Z');
+      ownerFacts.mockResolvedValue({ ...facts, waiting: { toUserId: YARA, applyAt } });
+      expect(await m.companyOwnerCard(DEMO)).toMatchObject({
+        waiting: { to: 'Yara Rahman', applyAt },
+        unavailable: 'owner_change_waiting',
+      });
+    });
+  });
+
+  describe('Scenario Outline: Refused', () => {
+    // SAFETY: mutation check: removed the `ownerChangeRefusal` check from COMPANY_CHECKS.companyOwner -> this test
+    // failed (a change to a recruiter was stored as a request for a second person)
+    it('a chosen person who is not an active admin, a short reason, a suspended or unknown workspace: never a request', async () => {
+      session.mockResolvedValue(PIA);
+      const refusedWith = (code: string, input = owner) =>
+        expect(m.changeCompanyOwner(input)).rejects.toMatchObject({ code });
+      await refusedWith('not_admin', { ...owner, toUserId: AYESHA });
+      await refusedWith('reason_required', { ...owner, reason: 'left' });
+      ownerFacts.mockResolvedValueOnce({ ...facts, status: 'suspended' });
+      await refusedWith('status_conflict');
+      ownerFacts.mockResolvedValueOnce({ ...facts, ownerUserId: null });
+      await refusedWith('no_owner');
+      ownerFacts.mockResolvedValueOnce(null);
+      await refusedWith('not_found');
+      expect(approvals.ask).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Scenario: No email, no change of owner', () => {
+    // SAFETY: mutation check: passed `true` for `canTell` in COMPANY_CHECKS.companyOwner -> this test failed (the change
+    // was asked for where the owner could not be told)
+    it('with outbound email off "Change owner" is unavailable, says why, and is refused on the server', async () => {
+      notifications.on = false;
+      session.mockResolvedValue(PIA);
+      expect(await m.companyOwnerCard(DEMO)).toMatchObject({ unavailable: 'owner_not_told' });
+      await expect(m.changeCompanyOwner(owner)).rejects.toMatchObject({ code: 'owner_not_told' });
+      expect(approvals.ask).not.toHaveBeenCalled();
+      // Asked while email was on, agreed after it was turned off: the module is told the owner cannot be told.
+      approvals.waiting.mockResolvedValue([waiting('company.owner', 'companyOwner', owner, PIA)]);
+      session.mockResolvedValue(THEO);
+      await agreeRequest('0190d4a2-0000-7000-8000-0000000000e5');
+      expect(replaceOwner).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ ownerCanBeTold: false }),
+        expect.any(Function),
+      );
+      expect(queueEmail).not.toHaveBeenCalled();
+    });
   });
 });

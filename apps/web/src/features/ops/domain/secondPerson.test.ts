@@ -95,6 +95,37 @@ describe('requestSummary', () => {
     });
   });
 
+  // AIV-P2-205: a company's places and its owner.
+  it('more places and a change of owner name the workspace to look up, the places asked for and the reason', () => {
+    const reason = 'Two recruiters join in January';
+    expect(
+      requestSummary({ kind: 'places', input: { workspaceId: WORKSPACE, members: 12, requestKey: 'k', reason } }),
+    ).toEqual({ what: 'places', subject: null, reason, to: '12', workspaceId: WORKSPACE });
+    // The chosen person's id is not shown: the preview names them.
+    expect(requestSummary({ kind: 'companyOwner', input: { workspaceId: WORKSPACE, toUserId: 'u1', reason } })).toEqual(
+      { what: 'companyOwner', subject: null, reason, workspaceId: WORKSPACE },
+    );
+  });
+
+  // SAFETY: mutation check: made `mayAgree` skip the COMPANY_REQUESTS branch -> this test failed (Agree could be
+  // pressed for a change of owner while its preview was still loading)
+  it('Agree waits until the second person can read what more places or a change of owner would do', () => {
+    const places = { used: 4, from: 10, to: 12, basedOn: 0, amounts: null };
+    const owner = { current: null, next: 'Yara Rahman', waitDays: 3 };
+    const read = { changes: null, refused: false };
+    for (const what of ['places', 'companyOwner'] as const) {
+      expect(mayAgree({ what }, 'loading')).toBe(false);
+      expect(mayAgree({ what }, 'failed')).toBe(false);
+      expect(mayAgree({ what }, read)).toBe(false);
+      expect(mayAgree({ what }, { ...read, refused: true, places, owner })).toBe(false);
+    }
+    expect(mayAgree({ what: 'places' }, { ...read, places })).toBe(true);
+    expect(mayAgree({ what: 'companyOwner' }, { ...read, owner })).toBe(true);
+    expect(MASTER_DATA_REQUESTS).not.toContain('places');
+    expect(MASTER_DATA_REQUESTS).not.toContain('companyOwner');
+    expect(MASTER_DATA_REQUESTS[0]).toBe('pack');
+  });
+
   it('a team change is not master data: Agree needs no preview of changes', () => {
     expect(MASTER_DATA_REQUESTS).not.toContain('teamInvite');
     expect(MASTER_DATA_REQUESTS).toContain('pack');
