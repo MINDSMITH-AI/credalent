@@ -10,6 +10,8 @@ import { RoundPlanClient } from './RoundPlanClient.tsx';
 
 // AIV-P1-765: the workspace rounds' bar says when changes are not saved, and why a save did not happen.
 const save = vi.hoisted(() => vi.fn());
+// The leave guard's router (AIV-P1-712).
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/features/round-plan/services/saveRoundPlan.ts', () => ({ saveRoundPlan: save }));
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
