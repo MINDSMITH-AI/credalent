@@ -32,9 +32,9 @@ export async function listedOptions(user: Typist, select: HTMLElement): Promise<
 
 /** A tap as WebKit reports it: a touch press, then a click that counts itself as the first. */
 export async function tap(target: Element, pointerType = 'touch'): Promise<void> {
-  // jsdom has no PointerEvent, so it would drop `pointerType` from an init.
+  // jsdom would drop `pointerType` from an init, and reads `isPrimary` as false.
   const down = createEvent.pointerDown(target);
-  Object.defineProperty(down, 'pointerType', { value: pointerType });
+  Object.defineProperties(down, { pointerType: { value: pointerType }, isPrimary: { value: true } });
   fireEvent(target, down);
   fireEvent.click(target, { detail: 1 });
   // What the click started has answered before the next tap.

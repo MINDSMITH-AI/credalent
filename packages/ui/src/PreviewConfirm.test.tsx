@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -631,6 +631,12 @@ function PreviewThenApply({ apply, banner }: { apply: () => unknown; banner?: bo
   );
 }
 
+const pointer = (type: 'pointerDown' | 'pointerCancel', target: Element, isPrimary = true) => {
+  const event = createEvent[type](target);
+  Object.defineProperties(event, { pointerType: { value: 'touch' }, isPrimary: { value: isPrimary } });
+  fireEvent(target, event);
+};
+
 describe('One gesture previews and applies nothing', () => {
   // The last tap is remembered for the whole page: each case starts long after the one before.
   let at = 0;
@@ -671,6 +677,9 @@ describe('One gesture previews and applies nothing', () => {
   // SAFETY: mutation check: a repeated keydown no longer prevented -> the held Enter case failed
   // SAFETY: mutation check: the touch window removed -> the WebKit double tap case failed
   // SAFETY: mutation check: mouse and keyboard presses timed like taps -> the deliberate later click and the failure retry cases failed
+  // SAFETY: mutation check: `pointercancel` not undone -> the scroll case failed
+  // SAFETY: mutation check: a second finger recorded -> the second finger case failed
+  // SAFETY: mutation check: the click's own tap not checked -> the click that no tap led to failed
   // SAFETY: mutation check: a pen counted as a mouse -> the pen case failed
   // SAFETY: mutation check: the tap memory kept in each card (as first written) -> both "replaces it" cases failed
   describe.each([
@@ -734,6 +743,41 @@ describe('One gesture previews and applies nothing', () => {
     await tap(screen.getByRole('button', { name: 'Confirm move' }));
     await tap(screen.getByRole('button', { name: 'Confirm move' }));
     expect(apply).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a scroll',
+      (page: Element) => {
+        pointer('pointerDown', page);
+        pointer('pointerCancel', page);
+      },
+    ],
+    ['a second finger', (page: Element) => pointer('pointerDown', page, false)],
+  ])('%s is no tap: the press just after it applies', async (_, touch) => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 1000;
+    touch(document.body);
+    now += 100;
+    await tap(screen.getByRole('button', { name: 'Confirm move' }));
+    expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it('a click that no tap led to is never held back', async () => {
+    const apply = vi.fn();
+    let now = at;
+    clock?.mockImplementation(() => now);
+    render(<PreviewThenApply apply={apply} />);
+    await tap(screen.getByRole('button', { name: 'Preview' }));
+    now += 100;
+    pointer('pointerDown', document.body);
+    now += 1000;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm move' }), { detail: 1 });
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
   it('the keyboard stays on the button through the preview', async () => {

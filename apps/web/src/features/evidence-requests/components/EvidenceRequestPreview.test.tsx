@@ -347,9 +347,8 @@ describe('Feature: Send evidence requests after the preview', () => {
     show(v);
     const send = screen.getByRole('button', { name: 'Send request' });
     // Two presses of their own, before the answer: a double click's second never gets this far (AIV-P1-767).
-    const sendButton = send;
-    fireEvent.click(sendButton);
-    fireEvent.click(sendButton);
+    fireEvent.click(send);
+    fireEvent.click(send);
     expect(v.onSend).toHaveBeenCalledOnce();
     pending.resolve();
   });

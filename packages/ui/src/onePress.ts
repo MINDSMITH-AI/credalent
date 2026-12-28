@@ -9,15 +9,22 @@ const DOUBLE_TAP_MS = 500;
 let touched = false;
 let tappedAt = -Infinity;
 let tappedBefore = -Infinity;
+let undo = () => {};
 globalThis.window?.addEventListener(
   'pointerdown',
   (e) => {
+    // A second finger is no tap.
+    if (!e.isPrimary) return;
+    const before = [touched, tappedAt, tappedBefore] as const;
+    undo = () => ([touched, tappedAt, tappedBefore] = before);
     // A finger or a pen.
     touched = e.pointerType === 'touch' || e.pointerType === 'pen';
     if (touched) [tappedBefore, tappedAt] = [tappedAt, e.timeStamp];
   },
   true,
 );
+// A scroll or a pinch takes the pointer away: it was no tap.
+globalThis.window?.addEventListener('pointercancel', (e) => e.isPrimary && undo(), true);
 
 /**
  * One gesture, one step (AIV-P1-767). For a button that applies and can take the place of the one that showed its
@@ -31,7 +38,9 @@ export function onePress(press?: () => void) {
       if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
     },
     onClick: (e: MouseEvent) => {
-      const again = e.detail > 1 || (e.detail === 1 && touched && tappedAt - tappedBefore < DOUBLE_TAP_MS);
+      // The recorded tap is this click's own only if it is just behind it: a click without one is never held back.
+      const tappedTwice = touched && e.timeStamp - tappedAt < DOUBLE_TAP_MS && tappedAt - tappedBefore < DOUBLE_TAP_MS;
+      const again = e.detail > 1 || (e.detail === 1 && tappedTwice);
       // A submit button held back must not submit either.
       if (again) e.preventDefault();
       else press?.();
