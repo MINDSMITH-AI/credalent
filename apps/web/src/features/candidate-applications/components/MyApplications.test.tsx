@@ -103,7 +103,7 @@ describe('MyApplications (AIV-P3-012)', () => {
     [1, 'The recruiter asked for one piece of evidence'],
     [3, 'The recruiter asked for three pieces of evidence'],
   ])('Scenario Outline: a request holding only questions or practical facts: %i reads "%s"', (count, heading) => {
-    show([{ ...sae, request: { ...sae.request, state: 'waiting', count, names: [] } }]);
+    show([{ ...sae, request: { id: sae.id, state: 'waiting', count, names: [] } }]);
     const card = within(screen.getByRole('region', { name: heading }));
     expect(card.getByText('Senior AI Engineer.')).toBeDefined();
     expect(card.getByRole('link', { name: 'Add evidence: Senior AI Engineer' })).toBeDefined();

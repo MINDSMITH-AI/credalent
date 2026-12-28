@@ -6,7 +6,7 @@ import { queueDocumentRead, type DocumentPorts } from './documentRead.ts';
 import type { Ports } from './evidence.ts';
 import { queueLinkRead, type LinkPorts } from './linkRead.ts';
 import type { AnswerStore } from './portal.ts';
-import type { RequestPorts, RequestStore } from './requests.ts';
+import type { RequestStore } from './requests.ts';
 
 /** How a citation names what the candidate sent: never their words or the file's name, which could name them. */
 export const PORTAL_SOURCE_LABEL = 'Sent for the evidence request';
@@ -82,12 +82,6 @@ export type PortalSubmissionStore = {
     candidateId: string,
     jobId: string,
   ): Promise<{ requested: Map<string, Set<string>>; deferred: Set<string> }>;
-  /**
-   * Answered requests `requestedBy` sent, processed, with no read of theirs still to run and something she sent left to
-   * look at: an answer to an item or a question (none after a deletion), or, for a request with no item, the
-   * "Practical facts" it asked for, which intake holds (AIV-P2-229); newest first.
-   */
-  answered(workspaceId: string, requestedBy: string): Promise<AnsweredRequest[]>;
   /** The candidate's newest sent request for the job with its answers (any status but draft); null when none. */
   answersOf(workspaceId: string, candidateId: string, jobId: string): Promise<RequestAnswers | null>;
 };
@@ -219,8 +213,7 @@ export async function ingestAnswered(
 }
 
 export function portalSubmissionUseCases(
-  p: Pick<Ports, 'authorize' | 'candidateJob'> &
-    Pick<RequestPorts, 'jobsInReach'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
+  p: Pick<Ports, 'authorize' | 'candidateJob'> & { submissionStoreFor(tx: Tx): PortalSubmissionStore },
 ) {
   return {
     /**
@@ -243,20 +236,6 @@ export function portalSubmissionUseCases(
         },
       );
       return opens ? found : { ...found, rows: found.rows.map((r) => ({ ...r, fileId: null, link: null })) };
-    },
-    /**
-     * My desk's "answered your evidence request" items (AIV-P1-042): the member's own answered requests whose answers
-     * have been read. Admins and recruiters, as every request is.
-     */
-    async listAnsweredRequests(ctx: WorkspaceContext): Promise<AnsweredRequest[]> {
-      // A recruiter in a group reads those on the jobs they see (ADR-029 point 11), not a refusal: My desk asks this
-      // for everyone, as `listUndeliveredRequests` is asked.
-      const mine = await p.jobsInReach(ctx);
-      if (!mine) await p.authorize(ctx, 'candidate.create');
-      // A read, so also on a job they only look at.
-      for (const job of mine ?? []) await p.authorize(ctx, 'evidence_request.view', job);
-      const rows = await p.submissionStoreFor(ctx.tx).answered(ctx.workspaceId, ctx.userId);
-      return mine ? rows.filter((r) => mine.some((j) => j.jobId === r.jobId)) : rows;
     },
   };
 }
