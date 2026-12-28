@@ -43,6 +43,7 @@ describe('feature master rules', () => {
 
   it.each([
     ['label_required', { ...fields, label: '  ' }],
+    ['label_unprintable', { ...fields, label: 'Team فريق' }],
     ['type_invalid', { ...fields, type: '' as never }],
     ['group_invalid', { ...fields, group: 'billing' as never }],
     ['routes_required', { ...fields, routes: [' '] }],

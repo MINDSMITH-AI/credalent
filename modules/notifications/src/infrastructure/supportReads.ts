@@ -17,6 +17,7 @@ const SHOWN = new Set([
   'listing-moderated',
   'needs-you',
   'support-access-request',
+  'invoice',
 ] as const satisfies readonly TemplateName[]);
 export type SupportTemplate = (typeof SHOWN extends Set<infer T> ? T : never) | 'candidate-email';
 const shownAs = (template: string) =>

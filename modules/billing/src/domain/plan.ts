@@ -1,5 +1,6 @@
 // Plans (AIV-P5-027): what workspaces and candidates can buy. Platform data an operator drafts and puts on sale; assessment
 // and ranking never read it (AGENTS.md 1.8). Money is integer minor units plus the ISO currency (AGENTS.md 3.8).
+import { PRINTABLE, printed } from './billingDetails.ts';
 import type { Feature } from './feature.ts';
 
 export const PLAN_AUDIENCES = ['workspace', 'candidate'] as const;
@@ -69,6 +70,7 @@ type PlanFeatureErrorCode =
   | 'feature_overage_price';
 export type PlanErrorCode =
   | 'name_required'
+  | 'name_unprintable'
   | 'description_required'
   | 'description_contact'
   | `${PlanField}_invalid`
@@ -214,8 +216,10 @@ function checkFeatures(features: PlanFeatures, master: readonly Feature[]): Plan
  * does not have must be null, and a candidate plan has no features.
  */
 export function checkPlan(f: PlanFields, master: readonly Feature[]): PlanFields {
-  const name = f.name.trim();
+  const name = printed(f.name);
   if (!name) throw new PlanError('name_required');
+  // An invoice prints a workspace plan's name (ADR-032).
+  if (f.audience === 'workspace' && !PRINTABLE.test(name)) throw new PlanError('name_unprintable');
   const description = f.description.trim();
   if (!description) throw new PlanError('description_required');
   if (holdsContact(description)) throw new PlanError('description_contact');
