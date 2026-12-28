@@ -5357,6 +5357,7 @@
         "needs-you": "Something needs you",
         "support-access-request": "Support access request",
         "invoice": "Invoice from Credalent",
+        "sign-in-help": "Help to sign in, sent by Credalent",
         "candidate-email": "Candidate email",
         "paused": "Paused"
       },
