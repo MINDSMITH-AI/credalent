@@ -17,6 +17,7 @@ import type {
 import type { PlusPlan } from '../application/entitlements.ts';
 import type { plusPaymentUseCases } from '../application/plusPayments.ts';
 import type { MonthUsage } from '../application/usage.ts';
+import type { invoiceUseCases } from '../application/invoices.ts';
 import type { AddCountryInput, AddRateInput, RetireCountryInput } from '../application/vat.ts';
 import type { MeteredFeature } from '../domain/meter.ts';
 import type { EntitlementAnswer, FeatureKey, WorkspaceEntitlements } from '../domain/entitlements.ts';
@@ -134,7 +135,7 @@ export interface FeatureMasterContract {
   list(): Promise<Feature[]>;
   /**
    * Adds a feature with the operator's reason, audited last in the platform log (`feature.added`) in the same
-   * transaction. Throws `FeatureError` (`key_invalid`, `key_taken`, `label_required`, `group_invalid`, `type_invalid`,
+   * transaction. Throws `FeatureError` (`key_invalid`, `key_taken`, `label_required`, `label_unprintable`, `group_invalid`, `type_invalid`,
    * `routes_required`, `reason_required`).
    */
   addFeature(input: AddFeatureInput): Promise<void>;
@@ -307,3 +308,45 @@ export interface SalesReads {
   companies(): Promise<CompanySales[]>;
   plusMembers(): Promise<PlusSales[]>;
 }
+
+export {
+  billingDetailsSchema,
+  financeSettingsSchema,
+  type BillingDetails,
+  type FinanceSettings,
+  PRINTABLE,
+  printed,
+} from '../domain/billingDetails.ts';
+export {
+  INVOICE_STATUSES,
+  INVOICE_TERMS,
+  InvoiceError,
+  MAX_LINE_NAME,
+  MAX_LINES,
+  MAX_QUANTITY,
+  MAX_UNIT_MINOR,
+  dueOn,
+  totalsOf,
+  UNDO_SECONDS,
+} from '../domain/invoice.ts';
+export type {
+  CreditChoice,
+  InvoiceErrorCode,
+  InvoiceKind,
+  InvoiceLine,
+  InvoiceStatus,
+  InvoiceTerms,
+  LineKind,
+  ManualLine,
+  StoredLine,
+  Totals,
+} from '../domain/invoice.ts';
+export type { InvoiceDocument, InvoiceEmail, InvoiceRow } from '../application/invoices.ts';
+
+/**
+ * Invoices and credit notes to workspaces (AIV-P5-046 to 051, 069, ADR-032), for the operator console: callers check the
+ * platformOperator policy first and pass a workspace id they looked up. Rows are workspace-owned (row-level security).
+ * Refusals throw `InvoiceError` or `SubscriptionError`. An unpaid invoice changes nothing else (ADR-023 point 6), and
+ * assessment and ranking never read one (AGENTS.md 1.8).
+ */
+export type Invoices = ReturnType<typeof invoiceUseCases>;

@@ -1,4 +1,5 @@
 import 'server-only';
+import type { InvoiceListRow } from '@/features/ops/domain/invoices.ts';
 import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
@@ -22,6 +23,12 @@ import type {
   SubscriptionConsole,
   SubscriptionOverview,
   WorkspaceSubscriptionFields,
+  BillingDetails,
+  CreditChoice,
+  FinanceSettings,
+  InvoiceDocument,
+  InvoiceTerms,
+  ManualLine,
 } from '@credalent/billing';
 import type { Tx } from '@credalent/db';
 import type {
@@ -185,6 +192,7 @@ import { supportAnswerEmail } from './supportAnswerEmail';
 import { getSupportAccess } from './supportAccess';
 import { getFeatureMaster } from './featureMaster';
 import { getPlans } from './plans';
+import { getInvoices, getVatMaster } from './invoices';
 import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
@@ -704,6 +712,24 @@ export async function dashboardReads(): Promise<DashboardReads> {
 // point 6), upgrade with aivera_ops.
 const allWorkspaces = async () =>
   (await opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
+
+/** Every customer's workspace by id and name, for the invoices (server/invoices.ts). Checks the policy itself too. */
+export async function invoiceCustomers(): Promise<{ id: string; name: string }[]> {
+  await billingConsole('subscription.change');
+  return (await allWorkspaces()).map(({ id, name }) => ({ id, name }));
+}
+
+/** Each customer's subscription as it stands, for the Billing page (AIV-P5-053). Metadata only (ADR-012 point 7). */
+export async function workspaceSubscriptions(): Promise<{ workspaceId: string; subscription: SubscriptionOverview }[]> {
+  await billingConsole('subscription.change');
+  const all = await Promise.all(
+    (await allWorkspaces()).map(async ({ id }) => ({
+      workspaceId: id,
+      subscription: await subscriptionConsole().subscriptionOf(id),
+    })),
+  );
+  return all.flatMap(({ workspaceId, subscription }) => (subscription ? [{ workspaceId, subscription }] : []));
+}
 
 let moderation: ListingModeration | undefined;
 // Moderation of job listings (AIV-P5-026, #530): only this file calls its decision (operator-only-writes).
@@ -2241,4 +2267,140 @@ export async function saveBusinessMonth(input: Omit<SaveMonthInput, 'operatorId'
 export async function setBusinessDecisionDay(input: Omit<SetDecisionInput, 'operatorId'>): Promise<void> {
   const { userId } = await platformOperator('business.money');
   await getBusinessRecords().setDecisionOn({ ...input, operatorId: userId });
+}
+
+// Invoices (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069): each function checks the policy and is not found while the
+// pilot runs. The workspace id scopes every read and write (row-level security), so an id under another one is not found.
+const invoiceConsole = () => billingConsole('subscription.change');
+
+/** Whether an invoice's email leaves here (OUTBOUND); off, the page says so and the PDF is sent by hand. */
+export async function invoiceEmailsOn(): Promise<boolean> {
+  await invoiceConsole();
+  return outboundOn();
+}
+/** The day an invoice sent now would carry: Credalent's own, in the Gulf. */
+export async function billingToday(): Promise<string> {
+  await invoiceConsole();
+  return gulfDay(clock());
+}
+
+export async function getFinanceSettings(): Promise<FinanceSettings | null> {
+  await invoiceConsole();
+  return getInvoices().settings();
+}
+export async function saveFinanceSettings(input: { settings: FinanceSettings; reason: string }): Promise<void> {
+  const { userId } = await invoiceConsole();
+  await getInvoices().saveSettings({ ...input, operatorId: userId });
+}
+
+/** The UAE rate in force today, in basis points, for the line that says how a customer is billed; null with no rule. */
+export async function vatRateToday(): Promise<number | null> {
+  await invoiceConsole();
+  return (await getVatMaster().vatTreatmentFor('ae', await billingToday()))?.rateBp ?? null;
+}
+
+/** Null when there is no such workspace. */
+export async function getBillingDetails(
+  workspaceId: string,
+): Promise<{ customer: string; details: BillingDetails | null } | null> {
+  await invoiceConsole();
+  const customer = (await invoiceCustomers()).find((c) => c.id === workspaceId)?.name;
+  return customer ? { customer, details: await getInvoices().detailsOf(workspaceId) } : null;
+}
+/** Every write names a workspace that exists: an id that is none has no customer to bill. */
+async function customerOnly(workspaceId: string): Promise<{ userId: string }> {
+  const operator = await invoiceConsole();
+  if (!(await invoiceCustomers()).some((c) => c.id === workspaceId)) throw new Error('workspace not found');
+  return operator;
+}
+export async function saveBillingDetails(input: {
+  workspaceId: string;
+  details: BillingDetails;
+  reason: string;
+}): Promise<void> {
+  const { userId } = await customerOnly(input.workspaceId);
+  await getInvoices().saveDetails({ ...input, operatorId: userId });
+}
+
+/**
+ * Every invoice and credit note with its customer's name, newest first.
+ * shortcut: one transaction per workspace, as every console read across workspaces (ADR-012 point 6); fine up to a few
+ * hundred, upgrade with aivera_ops.
+ */
+export async function listInvoices(): Promise<InvoiceListRow[]> {
+  await invoiceConsole();
+  const customers = await invoiceCustomers();
+  const lists = await Promise.all(
+    customers.map(async ({ id, name }) => (await getInvoices().listOf(id)).map((row) => ({ ...row, customer: name }))),
+  );
+  // Drafts first, as they are finance's work, then by number, the newest first.
+  return lists
+    .flat()
+    .toSorted((a, b) =>
+      a.issuedOn === b.issuedOn
+        ? (b.number ?? '').localeCompare(a.number ?? '') || b.periodFrom.localeCompare(a.periodFrom)
+        : (b.issuedOn ?? '9').localeCompare(a.issuedOn ?? '9'),
+    );
+}
+
+type InvoiceRefIds = { workspaceId: string; id: string };
+export async function getInvoice(ref: InvoiceRefIds): Promise<InvoiceDocument | null> {
+  await invoiceConsole();
+  return getInvoices().get(ref);
+}
+/** The stored PDF of an issued one, or a draft drawn now: from what is stored only, never from the request. */
+export async function getInvoicePdf(ref: InvoiceRefIds) {
+  await invoiceConsole();
+  return getInvoices().pdf(ref);
+}
+
+export async function startInvoice(workspaceId: string): Promise<string> {
+  const { userId } = await customerOnly(workspaceId);
+  return getInvoices().start({ operatorId: userId, workspaceId });
+}
+export async function saveInvoice(
+  input: InvoiceRefIds & {
+    version: string;
+    lines: ManualLine[];
+    periodFrom: string;
+    periodTo: string;
+    termsDays: InvoiceTerms;
+  },
+): Promise<void> {
+  const { userId } = await invoiceConsole();
+  await getInvoices().save({ ...input, operatorId: userId });
+}
+export async function sendInvoice(input: InvoiceRefIds & { requestKey: string; version: string }) {
+  const { userId } = await invoiceConsole();
+  return getInvoices().send({ ...input, operatorId: userId });
+}
+export async function undoInvoiceSend(ref: InvoiceRefIds): Promise<void> {
+  const { userId } = await invoiceConsole();
+  await getInvoices().undoSend({ ...ref, operatorId: userId });
+}
+export async function remindInvoice(input: InvoiceRefIds & { requestKey: string; version: string }): Promise<void> {
+  const { userId } = await invoiceConsole();
+  await getInvoices().remind({ ...input, operatorId: userId });
+}
+export async function markInvoicePaid(
+  input: InvoiceRefIds & { requestKey: string; paidOn: string; reference: string },
+): Promise<void> {
+  const { userId } = await invoiceConsole();
+  await getInvoices().markPaid({ ...input, operatorId: userId });
+}
+export async function previewCreditNote(input: InvoiceRefIds & { choice: CreditChoice[] | 'all' }) {
+  await invoiceConsole();
+  return getInvoices().previewCredit(input);
+}
+export async function issueCreditNote(
+  input: InvoiceRefIds & {
+    choice: CreditChoice[] | 'all';
+    requestKey: string;
+    version: string;
+    reason: string;
+    totalMinor: number;
+  },
+): Promise<string> {
+  const { userId } = await invoiceConsole();
+  return getInvoices().credit({ ...input, operatorId: userId });
 }

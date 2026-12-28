@@ -60,10 +60,18 @@ describe('createAcsSender with an attachment', () => {
       fetch,
     });
     const ics = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n';
-    await send(ID, { ...email, attachments: [{ name: 'interview.ics', contentType: 'text/calendar', content: ics }] });
+    await send(ID, {
+      ...email,
+      attachments: [
+        { name: 'interview.ics', contentType: 'text/calendar', content: ics },
+        // Sealed as base64 already (AIV-P5-051): encoding it again would send a file no reader opens.
+        { name: 'CR-INV-2026-0142.pdf', contentType: 'application/pdf', content: 'JVBERi0=' },
+      ],
+    });
     const body = JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)) as { attachments: unknown };
     expect(body.attachments).toEqual([
       { name: 'interview.ics', contentType: 'text/calendar', contentInBase64: Buffer.from(ics).toString('base64') },
+      { name: 'CR-INV-2026-0142.pdf', contentType: 'application/pdf', contentInBase64: 'JVBERi0=' },
     ]);
   });
 });
