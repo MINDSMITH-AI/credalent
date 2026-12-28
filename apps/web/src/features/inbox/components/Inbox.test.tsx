@@ -228,6 +228,17 @@ describe('Inbox', () => {
     expect(within(rowOf('Lukas Schmidt')).queryByRole('link', { name: 'Request evidence' })).toBeNull();
   });
 
+  // AIV-P2-229: status never by colour alone (DESIGN.md): the chip is its icon and the word.
+  it('Scenario Outline: An answered request shows its chip on the candidate\'s row: "Answered" with its icon', () => {
+    const cvOnly = { source: 'cv_only' } as const;
+    const sara = { ...row('p-sara', 'Sara Al Qahtani', done(0, cvOnly)), answered: true, request: 'answered' as const };
+    show(<Inbox view={ready({ rows: [sara, row('p-paolo', 'Paolo Garcia', done(0, cvOnly))] })} />);
+    const chip = within(rowOf('Sara Al Qahtani')).getByText('Answered');
+    // The icon is decorative: the word carries the meaning.
+    expect(chip.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    expect(within(rowOf('Paolo Garcia')).queryByText('Answered')).toBeNull();
+  });
+
   it('AIV-P1-692: a page of rows with its range, and a pager in place of Show more', async () => {
     const onPageChange = vi.fn();
     show(<Inbox view={ready({ rows: rows.slice(0, 2), pages: 3, onPageChange })} />);
