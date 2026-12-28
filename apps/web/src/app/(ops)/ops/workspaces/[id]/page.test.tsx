@@ -13,6 +13,7 @@ const getWorkspaceFacts = vi.fn(async (id: string) =>
 const recordPlatform = vi.fn(async (_entry: unknown) => undefined);
 const supportAccessPanel = vi.fn(async (id: string) => ({ workspaceId: id }));
 
+const getFirstAdminInvitation = vi.fn(async (_id: string) => null);
 vi.mock('@/server/operator', () => ({
   platformOperator: () => operator(),
   getWorkspaceFacts: (id: string) => getWorkspaceFacts(id),
@@ -20,6 +21,7 @@ vi.mock('@/server/operator', () => ({
   listOperatorActions: async () => [],
   getWorkspaceSubscription: async () => null,
   supportAccessPanel: (id: string) => supportAccessPanel(id),
+  getFirstAdminInvitation: (id: string) => getFirstAdminInvitation(id),
 }));
 vi.mock('next/navigation', () => ({
   notFound: () => {
@@ -54,6 +56,16 @@ describe('the workspace detail page (server)', () => {
   });
 
   // AIV-P2-199: the page offers only what the role may do; the server refuses the rest whatever the page shows.
+  // AIV-P5-084: offered to, and the address read for, only a role that sets up workspaces.
+  it.each([
+    ['sales', 1],
+    ['support', 0],
+  ] as const)('%s: the first admin’s invitation is read %d time(s)', async (role, reads) => {
+    operator.mockResolvedValue({ userId: PIA, role });
+    await open(GULF);
+    expect(getFirstAdminInvitation).toHaveBeenCalledTimes(reads);
+  });
+
   it.each([
     ['owner', true, true],
     ['admin', true, true],
@@ -61,10 +73,13 @@ describe('the workspace detail page (server)', () => {
     ['view_only', false, false],
   ] as const)('%s: "Suspend" offered %s, the AI limit form %s', async (role, suspend, limit) => {
     operator.mockResolvedValue({ userId: PIA, role });
-    type Node = ReactElement<{ actions?: unknown; children?: [ReactElement<{ canChange: boolean }>, unknown] }>;
+    type Node = ReactElement<{
+      actions?: unknown;
+      children?: [unknown, ReactElement<{ canChange: boolean }>, unknown];
+    }>;
     const [header, detail] = ((await open(GULF)) as ReactElement<{ children: [Node, Node] }>).props.children;
     expect(Boolean(header.props.actions)).toBe(suspend);
-    expect(detail.props.children?.[0].props.canChange).toBe(limit);
+    expect(detail.props.children?.[1].props.canChange).toBe(limit);
     // Support access is offered to, and read for, only a role that may look inside (AIV-P5-060).
     expect(supportAccessPanel.mock.calls.length).toBe(operatorMay(role, 'workspace.look_inside') ? 1 : 0);
   });

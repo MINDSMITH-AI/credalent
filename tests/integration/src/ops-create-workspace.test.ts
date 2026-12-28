@@ -49,7 +49,7 @@ beforeAll(async () => {
   execFileSync(process.execPath, [dbCli, 'migrate'], {
     env: { ...process.env, DATABASE_MIGRATOR_URL: urlFor('aivera_migrator') },
   });
-  app = createDb(urlFor('aivera_app'), { max: 2 });
+  app = createDb(urlFor('aivera_app'), { max: 3 });
   audit = createAudit(app, () => now);
   workspaces = createWorkspaces(app, audit, () => now);
 });
@@ -186,5 +186,162 @@ describe('Feature: Create a workspace from the console and start its trial', () 
     });
     await workspaces.acceptInvitation(person, sent[0]?.token ?? '');
     expect(await workspaces.getMembership(OMAR, fifth)).toMatchObject({ role: 'admin' });
+  });
+});
+
+const people = () => createCompanyPeople(app, audit, () => now);
+const rows = async (id: string) => [
+  ...(await admin.execute(
+    sql`select id::text, email, token_hash, revoked_at from workspaces.invitation where workspace_id = ${id} order by id`,
+  )),
+];
+
+// AIV-P5-084: the first admin's invitation, sent again or moved to another address while nobody has joined.
+describe('Feature: Correct or resend a new workspace’s first admin invitation', () => {
+  const TYPO = 'omar.agnecy@example.com';
+  const week = 7 * 86_400_000;
+  const tokens: string[] = [];
+  const send = async (_tx: unknown, _invitation: unknown, token: string) => void tokens.push(token);
+  let madeSoFar = 0;
+
+  /** A workspace made from the console, its admin's invitation and that invitation's link. */
+  async function made(adminEmail = TYPO) {
+    const id = `0190d4a2-0000-7000-8000-00000000d0${String((madeSoFar += 1)).padStart(2, '0')}`;
+    const created = await workspaces.createForCustomer({
+      operatorId: PIA,
+      requestKey: id,
+      name: `Agency ${madeSoFar} (example)`,
+      type: 'agency',
+      adminEmail,
+    });
+    const found = await people().firstAdminInvitation(id);
+    if (!created || !found) throw new Error('setup failed');
+    const input = { operatorId: PIA, workspaceId: id, invitationId: found.id, channel: 'email' as const };
+    return { id, token: created.token, found, input };
+  }
+  const omar = { userId: OMAR, email: EMAIL };
+  const joinAs = (email: string, token: string) => workspaces.acceptInvitation({ userId: OMAR, email }, token);
+  const refused = { code: 'invitation_invalid' };
+
+  // SAFETY: mutation check: `changeFirstAdmin` without closing the old invitation -> this test failed
+  // SAFETY: mutation check: the new address added to the audit entry's `after` -> this test failed
+  it('Scenario: Change a mistyped address: the old link opens nothing, the new one works, and the logs hold ids', async () => {
+    const { id, token, found, input } = await made();
+    await expect(people().changeFirstAdmin({ ...input, email: ' Omar.Agency@example.com ' }, send)).resolves.toBe(
+      'sent',
+    );
+    await expect(joinAs(TYPO, token)).rejects.toMatchObject(refused);
+    const after = await people().firstAdminInvitation(id);
+    expect(after).toMatchObject({ email: EMAIL, expired: false });
+    const platform = await admin.execute<Record<string, unknown>>(
+      sql`select * from audit.platform_entry where action = 'invitation.address_changed'`,
+    );
+    expect([...platform]).toMatchObject([
+      { actor_id: PIA, subject_id: after?.id, after: { workspaceId: id, replacedInvitationId: found.id } },
+    ]);
+    const theirs = await admin.execute<{ action: string }>(
+      sql`select action from audit.entry where workspace_id = ${id} and actor_type = 'operator'`,
+    );
+    expect(theirs.map((e) => e.action).toSorted()).toEqual([
+      'invitation.address_changed',
+      'workspace.created_by_operator',
+    ]);
+    const everything = await admin.execute(
+      sql`select row_to_json(e)::text from audit.entry e union all select row_to_json(p)::text from audit.platform_entry p
+          union all select row_to_json(n)::text from audit.note n`,
+    );
+    expect(JSON.stringify([...everything]).toLowerCase()).not.toMatch(/omar\.(agnecy|agency)/);
+    await joinAs(EMAIL, tokens.at(-1) ?? '');
+    expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'admin' });
+  });
+
+  it.each([
+    ['still open', 60_000],
+    ['expired', week + 60_000],
+  ])('Scenario: Send again, the link %s: a new one for 7 days, and the old one opens nothing', async (_, later) => {
+    const { id, token, found, input } = await made(EMAIL);
+    now = new Date(NOW.getTime() + later);
+    try {
+      await expect(people().resendFirstAdmin({ ...input, seen: found.expiresAt }, send)).resolves.toBe('sent');
+      expect(await people().firstAdminInvitation(id)).toMatchObject({
+        id: found.id,
+        email: EMAIL,
+        expiresAt: new Date(now.getTime() + week),
+        expired: false,
+      });
+      await expect(joinAs(EMAIL, token)).rejects.toMatchObject(refused);
+      await joinAs(EMAIL, tokens.at(-1) ?? '');
+      expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'admin' });
+    } finally {
+      now = NOW;
+    }
+  });
+
+  // SAFETY: mutation check: `resendFirstAdmin` without comparing `seen` -> this test failed
+  it('two presses at once send one, for either action', async () => {
+    const one = await made();
+    const change = () => people().changeFirstAdmin({ ...one.input, email: EMAIL }, send);
+    expect((await Promise.all([change(), change()])).toSorted()).toEqual(['changed', 'sent']);
+    const two = await made();
+    now = new Date(NOW.getTime() + 60_000);
+    try {
+      const again = () => people().resendFirstAdmin({ ...two.input, seen: two.found.expiresAt }, send);
+      expect((await Promise.all([again(), again()])).toSorted()).toEqual(['changed', 'sent']);
+    } finally {
+      now = NOW;
+    }
+  });
+
+  // SAFETY: mutation check: both "has anyone joined" checks removed -> this test failed
+  it('Scenario: Someone has joined: neither does anything, even for a later admin invitation', async () => {
+    const { id, token, found } = await made(EMAIL);
+    await joinAs(EMAIL, token);
+    expect(await people().firstAdminInvitation(id)).toBeNull();
+    // The company's own admin has since invited another: that one is theirs to manage.
+    const theirs = '0190d4a2-0000-7000-8000-00000000e001';
+    await admin.execute(sql`
+      insert into workspaces.invitation (id, workspace_id, email, role, token_hash, channel, invited_by, expires_at)
+      values (${theirs}, ${id}, 'layla@example.com', 'admin', 'synthetic-hash', 'email', ${OMAR}, ${found.expiresAt.toISOString()})`);
+    const before = await rows(id);
+    const sends = tokens.length;
+    const input = { operatorId: PIA, workspaceId: id, invitationId: theirs, channel: 'email' as const };
+    await expect(people().resendFirstAdmin({ ...input, seen: found.expiresAt }, send)).resolves.toBe('joined');
+    await expect(people().changeFirstAdmin({ ...input, email: TYPO }, send)).resolves.toBe('joined');
+    expect(await rows(id)).toEqual(before);
+    expect(tokens).toHaveLength(sends);
+    expect(await people().firstAdminInvitation(id)).toBeNull();
+  });
+
+  // SAFETY: mutation check: membership not asked again after the invitation's row is written -> both cases failed
+  it.each(['resendFirstAdmin', 'changeFirstAdmin'] as const)(
+    '%s while the admin is joining waits for the join, and changes nothing',
+    async (action) => {
+      const { id, token, found, input } = await made(EMAIL);
+      const held = Promise.withResolvers<void>();
+      const started = Promise.withResolvers<void>();
+      const joining = workspaces.acceptInvitation(omar, token, async () => {
+        started.resolve();
+        await held.promise;
+      });
+      await started.promise;
+      const sends = tokens.length;
+      const pressed = people()[action]({ ...input, seen: found.expiresAt, email: TYPO }, send);
+      // Long enough for the press to reach the invitation's row and wait there.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      held.resolve();
+      await joining;
+      await expect(pressed).resolves.toBe('joined');
+      expect(tokens).toHaveLength(sends);
+      expect(await rows(id)).toHaveLength(1);
+      expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'admin' });
+    },
+  );
+
+  it('a workspace that is not active sends nothing', async () => {
+    const { id, found, input } = await made();
+    await admin.execute(sql`update workspaces.workspace set status = 'suspended' where id = ${id}`);
+    expect(await people().firstAdminInvitation(id)).toBeNull();
+    await expect(people().resendFirstAdmin({ ...input, seen: found.expiresAt }, send)).resolves.toBe('not_active');
+    await expect(people().changeFirstAdmin({ ...input, email: EMAIL }, send)).resolves.toBe('not_active');
   });
 });

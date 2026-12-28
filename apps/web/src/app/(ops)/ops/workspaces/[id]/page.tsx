@@ -13,6 +13,7 @@ import { Breadcrumb, PageHeader } from '@credalent/ui';
 import {
   getAudit,
   getBillingDetails,
+  getFirstAdminInvitation,
   getWorkspaceFacts,
   getWorkspaceSubscription,
   listOperatorActions,
@@ -22,6 +23,7 @@ import {
 } from '@/server/operator';
 import { AccountActionsClient } from './AccountActionsClient.tsx';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
+import { FirstAdminClient } from './FirstAdminClient.tsx';
 import { SupportAccessClient } from './SupportAccessClient.tsx';
 import { StatusChangeClient } from '../../StatusChangeClient.tsx';
 
@@ -48,12 +50,14 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
   // Only what the role may do is offered (AIV-P2-199); the server refuses the rest whatever the page shows.
   const next = nextChange(workspace.status);
   const change = next && operatorMay(role, statusChangeAction(next)) ? next : null;
-  const [access, t, history, account] = await Promise.all([
+  const setsUp = operatorMay(role, 'workspaces.set_up');
+  const [access, t, history, account, firstAdmin] = await Promise.all([
     // Only an operator whose role may ask sees it (ADR-029 point 6).
     operatorMay(role, 'workspace.look_inside') ? supportAccessPanel(workspace.id) : null,
     getTranslations(defaultLocale, defaultTimeZone),
     listOperatorActions(workspace.id),
     getWorkspaceSubscription(workspace.id),
+    setsUp ? getFirstAdminInvitation(workspace.id) : null,
   ]);
   // Who is billed and how (AIV-P5-046): for the roles that see the account actions, never in the pilot.
   const [billing, vatRateBp] = account
@@ -118,6 +122,7 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
           )
         }
       >
+        {setsUp && <FirstAdminClient workspaceId={workspace.id} invitation={firstAdmin} />}
         <AiBudgetClient workspaceId={workspace.id} ai={workspace.ai} canChange={operatorMay(role, 'ai_limit.change')} />
         {access && <SupportAccessClient panel={access} primary={!change} />}
       </WorkspaceDetail>

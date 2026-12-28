@@ -166,6 +166,9 @@ const revokeSessions = vi.fn(async (_userId: string) => {});
 const calls = vi.hoisted(() => [] as string[]);
 const queueSignInHelp = vi.hoisted(() => vi.fn(async (_notifications: unknown, _tx: unknown, _input: unknown) => true));
 const companyPeopleConsole = vi.hoisted(() => ({
+  firstAdminInvitation: vi.fn(async (_workspaceId: string): Promise<unknown> => null),
+  resendFirstAdmin: vi.fn(async (_input: unknown, _send?: unknown): Promise<string> => 'sent'),
+  changeFirstAdmin: vi.fn(async (_input: unknown, _send?: unknown): Promise<string> => 'sent'),
   listPeople: vi.fn(async (_workspaceId: string): Promise<unknown> => {
     calls.push('listPeople');
     return { members: [], invitations: [] };
@@ -724,6 +727,9 @@ describe('each operator role reaches only its own part of the console', () => {
     ['countOnTrial', 'workspaces.view', () => m.countOnTrial()],
     ['newWorkspaceNameTaken', 'workspaces.set_up', () => m.newWorkspaceNameTaken(any)],
     ['createWorkspaceForCustomer', 'workspaces.set_up', () => m.createWorkspaceForCustomer(any)],
+    ['getFirstAdminInvitation', 'workspaces.set_up', () => m.getFirstAdminInvitation(DEMO)],
+    ['resendFirstAdminInvitation', 'workspaces.set_up', () => m.resendFirstAdminInvitation(any)],
+    ['changeFirstAdminAddress', 'workspaces.set_up', () => m.changeFirstAdminAddress(any)],
     // AIV-P2-200: each then checks the request's own action too (the tests of agreeRequest below).
     ['teamList', 'team.manage', () => m.teamList()],
     // AIV-P2-202, AIV-P2-203: each then asks for `team.owner` when the change makes or removes an Owner (tests below).
@@ -2764,6 +2770,46 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
         },
       },
     );
+  });
+
+  type FirstSend = (tx: string, invitation: object, token: string) => Promise<void>;
+  const moved = { workspaceId: DEMO, invitationId: 'invitation-1', email: 'omar.agency@example.com' };
+  const sends = (result: string) =>
+    companyPeopleConsole.changeFirstAdmin.mockImplementationOnce(async (_input, send) => {
+      await (send as FirstSend)(
+        'tx',
+        { id: 'invitation-2', email: moved.email, role: 'admin', expiresAt: new Date(0) },
+        'the-token',
+      );
+      return result;
+    });
+
+  // SAFETY: mutation check: returned the link whatever the result -> the rolled-back case failed
+  // SAFETY: mutation check: returned the link where email is on -> the emailed case failed
+  it.each([
+    ['emailed, and the console is given no link', true, 'sent', { ok: true, link: null }],
+    [
+      'where sending is off, given once and not emailed',
+      false,
+      'sent',
+      { ok: true, link: 'https://app.credalent.example/invite?token=the-token' },
+    ],
+    ['rolled back because someone joined: no link', false, 'joined', { ok: false, error: 'joined' }],
+  ])('AIV-P5-084: a first admin’s new link is %s', async (_, on, result, expected) => {
+    session.mockResolvedValue(PIA);
+    queueEmail.mockClear();
+    notifications.on = on;
+    sends(result);
+    try {
+      await expect(operatorModule.changeFirstAdminAddress(moved)).resolves.toEqual(expected);
+    } finally {
+      notifications.on = true;
+    }
+    expect(companyPeopleConsole.changeFirstAdmin).toHaveBeenLastCalledWith(
+      { ...moved, operatorId: PIA, channel: on ? 'email' : 'link' },
+      expect.any(Function),
+    );
+    expect(queueEmail.mock.calls.map(([, email]) => (email as { to: string }).to)).toEqual(on ? [moved.email] : []);
   });
 
   const running = trialOf(DEMO, 'active', '2099-01-01');

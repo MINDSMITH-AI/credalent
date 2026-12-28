@@ -623,6 +623,8 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'section',
   // AIV-P5-056: the first admin's invitation, by id.
   'invitationId',
+  // AIV-P5-084: the invitation an address change took back.
+  'replacedInvitationId',
   // AIV-P5-047 to AIV-P5-051, AIV-P5-069: an invoice's number, status and total in minor units, and its credit note's id.
   'invoiceNumber',
   'invoiceStatus',
