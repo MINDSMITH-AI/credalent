@@ -1,6 +1,7 @@
 import type { NewEntry, PlatformAction } from '@credalent/audit';
 import { canExtend, extendedTrialEnd, type TrialExtension } from '../domain/trial.ts';
 import { MIN_REASON_LENGTH, STATUS_CHANGES, WorkspaceError, type StatusChange } from '../domain/workspace.ts';
+import { endOwnerChange } from './handOver.ts';
 import type { WorkspaceStore } from './workspaces.ts';
 
 export type StatusPorts<Tx> = {
@@ -42,6 +43,8 @@ export function statusUseCases<Tx>({ inWorkspace, now = () => new Date() }: Stat
         // A second operator, or a stale page, may have changed it already: refuse rather than record a false "before".
         if (workspace.status !== from) throw new WorkspaceError('status_conflict');
         await store.updateStatus(workspaceId, to);
+        // SAFETY: the owner cannot stop a change of owner in a workspace that is not active (AIV-P2-205).
+        if (to !== 'active') await endOwnerChange(store, workspaceId, 'workspace_not_active');
         await alongside?.(tx);
         const entry: NewEntry & { action: PlatformAction } = {
           action,

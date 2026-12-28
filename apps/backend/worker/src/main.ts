@@ -1417,16 +1417,15 @@ while (!stop.signal.aborted) {
     }
     try {
       // Counts only, never a workspace or a person.
-      const { applied, cancelled, failed } = await applyOwnerChanges();
-      if (applied || cancelled || failed)
-        log.info(
-          {
-            'credalent.owner_change.applied': applied,
-            'credalent.owner_change.cancelled': cancelled,
-            'credalent.owner_change.failed': failed,
-          },
-          'changes of owner swept',
-        );
+      const { applied, cancelled, failed, errorType: kind } = await applyOwnerChanges();
+      const counts = {
+        'credalent.owner_change.applied': applied,
+        'credalent.owner_change.cancelled': cancelled,
+        'credalent.owner_change.failed': failed,
+      };
+      // A change that could not be applied stays for the next pass: said as a warning, with the kind of error only.
+      if (failed) log.warn({ ...counts, 'error.type': kind }, 'changes of owner failed in workspaces');
+      else if (applied || cancelled) log.info(counts, 'changes of owner swept');
     } catch (error) {
       log.error({ 'error.type': error instanceof Error ? error.name : 'unknown' }, 'owner change sweep failed');
     }

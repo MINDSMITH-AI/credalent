@@ -248,7 +248,7 @@ function HelpCell({ row }: { row: Row }) {
   const help = row.view.help === 'on' ? <HelpButton row={row} /> : null;
   if (!(row.changeOwner && row.role === 'owner')) return help;
   return (
-    <span className="flex justify-end gap-2">
+    <span className="flex flex-nowrap justify-end gap-2 whitespace-nowrap">
       <a
         href="#owner"
         className={buttonClassName('secondary', 'compact')}

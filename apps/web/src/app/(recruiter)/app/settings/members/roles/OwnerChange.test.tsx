@@ -55,6 +55,14 @@ describe('Scenario: The owner stops it', () => {
     expect(screen.getByRole('status').textContent).toContain('You stopped the change.');
     expect(screen.getByText('You stay the owner. Nothing changes.')).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
+    // A second change that names her is shown at once, not hidden behind the first one's confirmation.
+    rerender(
+      <IntlProvider {...intl}>
+        <Held change={{ to: 'Omar Agency', applyAt: '2027-01-09T09:00:00Z' }} stop={stop} />
+      </IntlProvider>,
+    );
+    expect(screen.getByText(/agreed to make Omar Agency the owner\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop this change' })).toBeTruthy();
   });
 
   it('a stop that did not go through says the change still waits, and can be pressed again', async () => {

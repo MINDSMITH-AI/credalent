@@ -432,6 +432,8 @@ const subscriptionContract = vi.hoisted(() => ({
     renewsOn: '2027-01-01',
   })),
   givePlaces: vi.fn(async (_input: unknown, alongside?: (tx: string) => Promise<void>) => alongside?.('tx')),
+  // As the module: every refusal `givePlaces` has, with nothing written.
+  checkPlaces: vi.fn(async (_input: unknown) => {}),
 }));
 const existence = vi.hoisted(() => ({
   ports: undefined as
@@ -2859,6 +2861,8 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
     notifications.on = true;
     ownerFacts.mockResolvedValue(facts);
     seatsUsed.mockResolvedValue(4);
+    approvals.waiting.mockResolvedValue([]);
+    subscriptionContract.checkPlaces.mockReset();
   });
 
   describe('Scenario: An operator Owner adds places', () => {
@@ -2885,7 +2889,7 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
 
     it('the card reads "4 of 10 used", and the preview gives the new amounts to a role that sees prices only', async () => {
       session.mockResolvedValue(PIA);
-      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: true, tells: true });
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: true, tells: true, waiting: null });
       expect(await m.previewMorePlaces(DEMO, 12)).toEqual({
         used: 4,
         from: 10,
@@ -2898,7 +2902,7 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
         },
       });
       session.mockResolvedValue(LINA);
-      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: false, tells: true });
+      expect(await m.companyPlaces(DEMO)).toEqual({ used: 4, places: 10, alone: false, tells: true, waiting: null });
       // Where no email leaves, or the workspace has no owner yet, the card does not say the owner is told.
       notifications.on = false;
       expect(await m.companyPlaces(DEMO)).toMatchObject({ tells: false });
@@ -2973,13 +2977,35 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
       expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
     });
 
-    it('a change the subscription would refuse is refused to her form and never waits', async () => {
+    // SAFETY: mutation check: removed `await subscriptionConsole().checkPlaces(input)` from COMPANY_CHECKS.places ->
+    // this test failed (a request whose reason holds an email address was stored for a second person)
+    it('a change the subscription would refuse is refused to her form and never waits: a reason with an address too', async () => {
       session.mockResolvedValue(LINA);
-      // The preview she confirmed is from before another change.
-      await expect(m.giveMorePlaces({ ...places, basedOn: 3 })).rejects.toMatchObject({ code: 'changed' });
-      subscriptionContract.previewPlaces.mockRejectedValueOnce(new SubscriptionError('places_not_more'));
-      await expect(m.giveMorePlaces({ ...places, members: 3 })).rejects.toMatchObject({ code: 'places_not_more' });
+      for (const refusal of ['reason_has_contact', 'vat_missing', 'changed', 'places_not_more'] as const) {
+        subscriptionContract.checkPlaces.mockRejectedValueOnce(new SubscriptionError(refusal));
+        await expect(m.giveMorePlaces(places)).rejects.toMatchObject({ code: refusal });
+      }
+      // The check is given what the change would be given, without the key: the reason, the places, the preview's base.
+      const { requestKey: _key, ...checked } = places;
+      expect(subscriptionContract.checkPlaces).toHaveBeenLastCalledWith(checked);
       expect(approvals.ask).not.toHaveBeenCalled();
+    });
+
+    // SAFETY: mutation check: removed the `companyRequest` check from `guarded` -> this test failed (a second request
+    // for the same company was stored, under a new key)
+    it('while her request waits, saving again asks nobody again, and the card shows the request in place of the form', async () => {
+      session.mockResolvedValue(LINA);
+      approvals.waiting.mockResolvedValue([waiting('places.give', 'places', places, LINA)]);
+      expect(await m.giveMorePlaces({ ...places, requestKey: '0190d4a2-0000-7000-8000-0000000000f2' })).toBe('waiting');
+      expect(await m.giveMorePlaces({ ...places, members: 14 })).toBe('waiting');
+      expect(approvals.ask).not.toHaveBeenCalled();
+      expect(subscriptionContract.checkPlaces).not.toHaveBeenCalled();
+      expect(await m.companyPlaces(DEMO)).toMatchObject({ alone: false, waiting: 12 });
+      // Another company's request is not this one's.
+      approvals.waiting.mockResolvedValue([waiting('places.give', 'places', { ...places, workspaceId: GULF }, LINA)]);
+      expect(await m.companyPlaces(DEMO)).toMatchObject({ waiting: null });
+      expect(await m.giveMorePlaces(places)).toBe('waiting');
+      expect(approvals.ask).toHaveBeenCalledOnce();
     });
 
     it('the second person reads the places before and after, read now; a stale request says it would not go through', async () => {
@@ -2996,6 +3022,9 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
       });
       expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
       subscriptionContract.previewPlaces.mockRejectedValueOnce(new SubscriptionError('change_pending'));
+      expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
+      // In the pilot no places are given: the request reads as one that would no longer go through, not as a missing page.
+      pilot.on = true;
       expect(await previewRequest(request.id)).toEqual({ changes: null, refused: true });
     });
   });
@@ -3049,6 +3078,14 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
       expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(queueEmail.mock.invocationCallOrder[0] ?? 0);
     });
 
+    it('a chosen admin with no name is named to the owner by a masked address, never the whole one', async () => {
+      users[YARA] = { id: YARA, email: 'yara.rahman@example.com', displayName: null, createdAt: new Date(0) };
+      approvals.waiting.mockResolvedValue([request]);
+      session.mockResolvedValue(THEO);
+      await agreeRequest(request.id);
+      expect(queueEmail.mock.calls[0]?.[1]).toMatchObject({ data: { person: 'y***@example.com' } });
+    });
+
     it('Pia cannot agree to her own request, and Lina H, an Admin, can neither ask nor agree', async () => {
       approvals.waiting.mockResolvedValue([request]);
       session.mockResolvedValue(PIA);
@@ -3100,7 +3137,11 @@ describe("a company's places and its owner (AIV-P2-205)", () => {
         waiting: null,
         unavailable: null,
         waitDays: 3,
+        asked: false,
       });
+      // A request that waits for a second person is shown on the card, also after the page is opened again.
+      approvals.waiting.mockResolvedValueOnce([request]);
+      expect(await m.companyOwnerCard(DEMO)).toMatchObject({ asked: true });
       const applyAt = new Date('2026-12-31T09:00:00Z');
       ownerFacts.mockResolvedValue({ ...facts, waiting: { toUserId: YARA, applyAt } });
       expect(await m.companyOwnerCard(DEMO)).toMatchObject({

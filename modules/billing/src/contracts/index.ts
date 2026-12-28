@@ -276,6 +276,11 @@ export interface SubscriptionConsole {
    * transaction. Nothing runs later: the change takes effect by being read against the clock. No member is removed.
    */
   changePlan(input: ChangePlanInput): Promise<void>;
+  /**
+   * Whether `givePlaces` would go through now, throwing its refusal if not (the reason's too, and `vat_missing`), so
+   * that only a change that would succeed is asked of a second person (AIV-P2-205). Writes nothing.
+   */
+  checkPlaces(input: Omit<GivePlacesInput, 'operatorId' | 'requestKey'>): Promise<void>;
   /** What giving the workspace this many places would do (AIV-P2-205): today's plan, from today. Writes nothing. */
   previewPlaces(workspaceId: string, members: number): Promise<PlanChangePreview>;
   /**

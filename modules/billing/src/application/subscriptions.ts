@@ -336,6 +336,20 @@ export function subscriptionUseCases({
     return { workspaceId, planId: current.planId, members, when: 'now' } as const;
   }
 
+  /** A change that can be recorded now: not out of date against the preview's `basedOn`, with a VAT rule in force. */
+  async function recordable(
+    store: WorkspaceSubscriptionStore,
+    fields: PlanChangeFields,
+    seats: number,
+    basedOn: number,
+  ) {
+    const change = await changeOf(store, fields, seats);
+    // A change since the preview would apply something other than what was shown.
+    if (change.preview.basedOn !== basedOn) throw new SubscriptionError('changed');
+    if (change.vat.rateBp === null) throw new SubscriptionError('vat_missing');
+    return { ...change, vat: { ...change.vat, rateBp: change.vat.rateBp } };
+  }
+
   /**
    * Records a change inside the subscription's lock, once per `requestKey`: `fieldsOf` reads what to record there,
    * `alongside` runs in the same transaction after the change and before its audit entries, which are last.
@@ -356,11 +370,8 @@ export function subscriptionUseCases({
       if (!subscription) throw new SubscriptionError('no_subscription');
       await store.lockChanges(subscription.id);
       if (await store.changeByRequestKey(requestKey)) return;
-      const { onDay, target, preview, vat, after } = await changeOf(store, await fieldsOf(store), seats);
-      // A change since the preview, or a preview from before a renewal, would apply something other than what was shown.
-      if (preview.basedOn !== basedOn || (effectiveOn !== undefined && preview.effectiveOn !== effectiveOn))
-        throw new SubscriptionError('changed');
-      if (vat.rateBp === null) throw new SubscriptionError('vat_missing');
+      const { onDay, target, preview, vat, after } = await recordable(store, await fieldsOf(store), seats, basedOn);
+      if (effectiveOn !== undefined && preview.effectiveOn !== effectiveOn) throw new SubscriptionError('changed');
       await store.insertChange({
         id: newId(),
         requestKey,
@@ -514,6 +525,18 @@ export function subscriptionUseCases({
         workspaceId,
         async (store) => (await changeOf(store, await morePlaces(store, workspaceId, members), seats)).preview,
       );
+    },
+
+    /**
+     * Whether `givePlaces` would go through now (AIV-P2-205), with every refusal it has: the reason's own, a stale
+     * preview, no VAT rule. For asking a second person: only a change that would succeed becomes a request. Writes nothing.
+     */
+    async checkPlaces({ workspaceId, members, basedOn, reason }: Omit<GivePlacesInput, 'operatorId' | 'requestKey'>) {
+      checkReason(reason);
+      const seats = await seatsInUse(workspaceId);
+      await inTransaction(workspaceId, async (store) => {
+        await recordable(store, await morePlaces(store, workspaceId, members), seats, basedOn);
+      });
     },
 
     /**

@@ -78,7 +78,8 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
       // SAFETY: nobody changes an owner alone (ADR-029 point 6), whatever the caller checked.
       if (askedBy === agreedBy) throw new ForbiddenError();
       return inWorkspace(workspaceId, async (store, tx) => {
-        const workspace = await store.findWorkspace(workspaceId);
+        // The row is held (KEY SHARE) before the members, as every request context does: a suspension waits for this.
+        const workspace = await store.shareWorkspace(workspaceId);
         if (!workspace) throw new WorkspaceError('not_found');
         const facts = await factsOf(store, workspace, await store.lockMembers(workspaceId));
         const refusal = ownerChangeRefusal(facts, toUserId, input.ownerCanBeTold);
@@ -138,19 +139,21 @@ export function ownerChangeUseCases<Tx>({ inWorkspace, storeFor, now, authorize 
      * The worker's step, as the system: applies the workspace's change once its days have passed, under the members
      * lock, re-checking both people and the workspace. The owner becomes an admin and the chosen admin the owner; a
      * hand-over request of the old owner ends with it. A change whose people or workspace are no longer as agreed is
-     * cancelled and nothing else changes. Either way the row goes, so a second run finds nothing. The audit entries
+     * cancelled and nothing else changes: `endOwnerChange` already ends it when either happens, and this asks again.
+     * Either way the row goes, so a second run finds nothing. The audit entries
      * are written last, as the operator who asked.
      */
     applyOwnerChange: (workspaceId: string): Promise<'none' | 'applied' | 'cancelled'> =>
       inWorkspace(workspaceId, async (store) => {
         // Most workspaces have none: looked for first, so the pass takes no lock there.
         if (!(await store.readOwnerChange(workspaceId))) return 'none';
+        // The workspace row, then the members, as every request context takes them: a suspension waits for this.
+        const workspace = await store.shareWorkspace(workspaceId);
         const members = await store.lockMembers(workspaceId);
         // Read again under the lock: the owner's stop may have committed first.
         const change = await store.readOwnerChange(workspaceId);
         // SAFETY: never before the owner's days to stop it have passed.
         if (!change || now() < change.applyAt) return 'none';
-        const workspace = await store.findWorkspace(workspaceId);
         await store.deleteOwnerChange(workspaceId);
         const ended =
           workspace?.status !== 'active'

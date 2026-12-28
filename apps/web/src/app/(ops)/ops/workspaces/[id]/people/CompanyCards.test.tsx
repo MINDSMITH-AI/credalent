@@ -36,7 +36,7 @@ const WORKSPACE = '0190d4a2-0000-7000-8000-00000000c001';
 const YARA = '0190d4a2-0000-7000-8000-00000000c002';
 const OMAR = '0190d4a2-0000-7000-8000-00000000c003';
 const reason = 'Two recruiters join in January';
-const has: CompanyPlaces = { used: 4, places: 10, alone: true, tells: true };
+const has: CompanyPlaces = { used: 4, places: 10, alone: true, tells: true, waiting: null };
 const preview: PlacesPreview = {
   used: 4,
   from: 10,
@@ -205,6 +205,30 @@ describe('Scenario: An Admin needs a second person', () => {
   });
 });
 
+describe('one request per company at a time', () => {
+  it('while an Admin’s request waits, the Places card shows it in place of the number to choose', async () => {
+    const { container } = show(<Places places={{ ...has, alone: false, waiting: 12 }} />);
+    expect(screen.getByText(/of 10 used/).textContent).toBe('4 of 10 used');
+    expect(screen.getByRole('status').textContent).toContain(
+      'A request for 12 places is on the console home. The places stay as they are until then.',
+    );
+    expect(screen.queryByRole('button')).toBeNull();
+    await clean(container);
+  });
+
+  it('an operator Owner, who needs nobody, still gives places while an Admin’s request waits', () => {
+    show(<Places places={{ ...has, waiting: 12 }} />);
+    expect(screen.getByRole('button', { name: 'One place more' })).toBeTruthy();
+  });
+
+  it('a request to change the owner that waits is shown when the page is opened again, with nothing to press', () => {
+    show(<Owner card={card({ asked: true })} />);
+    expect(screen.getByText('A second person must agree.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+});
+
 const card = (over: Partial<OwnerData> = {}): OwnerData => ({
   admins: [
     { id: YARA, name: 'Yara R' },
@@ -213,6 +237,7 @@ const card = (over: Partial<OwnerData> = {}): OwnerData => ({
   waiting: null,
   unavailable: null,
   waitDays: 3,
+  asked: false,
   ...over,
 });
 const ownerReason = 'The owner left in November; nobody can hand over.';
@@ -223,6 +248,11 @@ describe('Scenario: Change the owner', () => {
     const { container } = show(<Owner card={card()} />);
     expect(screen.getByRole('heading', { name: 'Change the owner' })).toBeTruthy();
     expect(screen.getByText('Only when the owner has left and nobody can hand over.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'At least 10 characters. The second person reads it, and it is kept in the audit log. Leave contact details out.',
+      ),
+    ).toBeTruthy();
     await chooseOption(user, screen.getByRole('combobox', { name: 'New owner' }), 'Omar Agency, admin');
     await clean(container);
     await user.click(screen.getByRole('button', { name: 'Ask a second person' }));

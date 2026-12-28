@@ -21,7 +21,8 @@ export type OwnerChangeCardProps = {
  */
 export function OwnerChangeCard({ change, stopped, pending, failed, onStop }: OwnerChangeCardProps) {
   const t = useTranslations('members.ownerChange');
-  if (stopped)
+  // A later change that names them is shown again, also in the visit in which they stopped the first.
+  if (stopped && !change)
     return (
       <Note as="output" tone="ok" lead={t('stoppedLead')}>
         {t('stopped')}

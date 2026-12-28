@@ -11,6 +11,7 @@ function setup(status: WorkspaceStatus | null) {
   const writes: string[] = [];
   const store = {
     lockWorkspaceStatus: async () => status && ({ id: W1, status } as Workspace),
+    readOwnerChange: async () => null,
     updateStatus: async (_w: string, to: WorkspaceStatus) => void writes.push(`status ${to}`),
     operatorAudit: async (_w: string, operatorId: string, entry: { action: string; note?: string }) =>
       void writes.push(`audit ${entry.action} by ${operatorId}: ${entry.note}`),

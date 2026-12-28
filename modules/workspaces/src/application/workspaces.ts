@@ -20,7 +20,7 @@ import {
 import type { WorkspaceContext } from './context.ts';
 import type { GroupStore } from './groups.ts';
 import type { JoinStore } from './join.ts';
-import { assertUndoKept, endRequestTo } from './handOver.ts';
+import { assertUndoKept, endOwnerChange, endRequestTo } from './handOver.ts';
 
 /** The store a use case sees inside one workspace-scoped transaction. Every method filters by `workspaceId`. */
 export type WorkspaceStore = {
@@ -266,7 +266,10 @@ export function workspacesUseCases<Tx>({ inWorkspace, newId, now }: Ports<Tx>) {
             await takesPlace({ userId: actorUserId, workspaceId, role: actor, status: workspace.status, tx });
         }
         await store.updateRole(workspaceId, targetUserId, role);
-        if (role !== 'admin') await endRequestTo(store, workspaceId, actorUserId, targetUserId);
+        if (role !== 'admin') {
+          await endRequestTo(store, workspaceId, actorUserId, targetUserId);
+          await endOwnerChange(store, workspaceId, 'people_changed', targetUserId);
+        }
         // Admins and recruiters see every job, so their grants go; a job-scoped role starts with none.
         const revoked = JOB_SCOPED_ROLES.includes(role) ? [] : await store.deleteGrantsOf(workspaceId, targetUserId);
         for (const grant of revoked)

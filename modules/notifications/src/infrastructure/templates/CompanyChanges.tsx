@@ -24,10 +24,17 @@ const k = {
   places: 'emails.placesGiven',
 } as const;
 
-type Letter = { heading: string; paragraphs: string[]; applyAt?: Date; button: string; link: string };
+type Letter = {
+  heading: string;
+  paragraphs: string[];
+  /** The owner's "stop it before": the day and the workspace to open. */
+  stop?: { applyAt: Date; workspace: string };
+  button: string;
+  link: string;
+};
 
 function letter({ t, layout }: TemplateContext, key: (typeof k)[keyof typeof k], content: Letter) {
-  const { heading, paragraphs, applyAt, button, link } = content;
+  const { heading, paragraphs, stop, button, link } = content;
   const { dir } = layout;
   const copy: LayoutCopy = {
     ...layout,
@@ -43,9 +50,9 @@ function letter({ t, layout }: TemplateContext, key: (typeof k)[keyof typeof k],
           {paragraph}
         </Text>
       ))}
-      {applyAt && (
+      {stop && (
         <Callout dir={dir}>
-          {t.rich(`${k.owner}.stop`, { applyAt, hl: (chunks: ReactNode) => <Required>{chunks}</Required> })}
+          {t.rich(`${k.owner}.stop`, { ...stop, hl: (chunks: ReactNode) => <Required>{chunks}</Required> })}
         </Callout>
       )}
       <Button dir={dir} accent={layout.accent} brandColor={layout.brandColor} href={link}>
@@ -60,7 +67,7 @@ function letter({ t, layout }: TemplateContext, key: (typeof k)[keyof typeof k],
     '',
     heading.toUpperCase(),
     ...paragraphs.flatMap((paragraph) => ['', paragraph]),
-    ...(applyAt ? ['', `${layout.noteLabel} ${t.markup(`${k.owner}.stop`, { applyAt, hl: requiredText })}`] : []),
+    ...(stop ? ['', `${layout.noteLabel} ${t.markup(`${k.owner}.stop`, { ...stop, hl: requiredText })}`] : []),
     '',
     `${button}:`,
     link,
@@ -73,8 +80,13 @@ export function ownerChange({ person, applyAt, link }: OwnerChangeData, context:
   const { t, sender } = context;
   return letter(context, k.owner, {
     heading: t(`${k.owner}.heading`, { workspace: sender.workspace }),
-    paragraphs: [t(`${k.owner}.body`, { workspace: sender.workspace, person, applyAt }), t(`${k.owner}.keeps`)],
-    applyAt,
+    // The link opens the reader's active workspace, which may be another one: said in words, as no link names one.
+    paragraphs: [
+      t(`${k.owner}.body`, { workspace: sender.workspace, person, applyAt }),
+      t(`${k.owner}.keeps`),
+      t(`${k.owner}.otherWorkspace`, { workspace: sender.workspace }),
+    ],
+    stop: { applyAt, workspace: sender.workspace },
     button: t(`${k.owner}.button`),
     link,
   });

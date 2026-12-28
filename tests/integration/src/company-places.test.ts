@@ -298,6 +298,34 @@ const placesInput = () => ({ workspaceId: meridian, members: 12, requestKey: key
 const ownerChanges = async () =>
   [...(await admin.execute(sql`select 1 from workspaces.owner_change where workspace_id = ${meridian}`))].length;
 
+const check = (over: { members?: number; basedOn?: number; reason?: string } = {}) =>
+  code(subscriptions.checkPlaces({ workspaceId: meridian, members: 12, basedOn: 0, reason: REASON, ...over }));
+
+describe('Before a second person is asked: only a change that would succeed becomes a request', () => {
+  // SAFETY: mutation check: removed `checkReason(reason)` from checkPlaces (application/subscriptions.ts) -> this test
+  // failed (a reason with an email address passed the check, so it would have been stored in a request)
+  it('refuses a reason with a contact detail, as the change itself would at agreement', async () => {
+    const before = await changes();
+    expect(await check({ reason: 'Agreed with ayesha.perera@example.com on a call' })).toBe('reason_has_contact');
+    expect(await check({ reason: 'More' })).toBe('reason_required');
+    // The same answer the change gives, so a request that passes the check can be agreed to.
+    expect(await code(give(12, { reason: 'Agreed with ayesha.perera@example.com on a call' }))).toBe(
+      'reason_has_contact',
+    );
+    expect(await changes()).toBe(before);
+  });
+
+  it('refuses fewer places and a stale preview; passes what would go through, writing nothing', async () => {
+    const before = await changes();
+    expect(await check({ members: 9 })).toBe('places_not_more');
+    expect(await check({ basedOn: 4 })).toBe('changed');
+    expect(await check()).toBeNull();
+    expect(await changes()).toBe(before);
+    expect(await places()).toBe(10);
+    expect(await logs()).toEqual({ company: [], platform: [] });
+  });
+});
+
 describe('Scenario: An Admin needs a second person', () => {
   const input = placesInput;
   /** As the console's agree action does it: the change as the asker, the agreement in its transaction. */

@@ -240,7 +240,7 @@ export async function accessRequestWaitsAsSystem(
 
 /**
  * The worker's pass (AIV-P2-205): each workspace in its own transaction, so a change of owner whose 3 days have passed
- * is applied, or cancelled, once. Counts only.
+ * is applied, or cancelled, once. Counts only, and for a failure the kind of error (its name), never its text.
  */
 export function createOwnerChangeSweep(config: {
   db: Db;
@@ -250,11 +250,18 @@ export function createOwnerChangeSweep(config: {
 }) {
   const workspaces = createWorkspaces(config.db, config.audit, config.now);
   return async () => {
-    const swept = { applied: 0, cancelled: 0, failed: 0 };
+    const swept: { applied: number; cancelled: number; failed: number; errorType?: string } = {
+      applied: 0,
+      cancelled: 0,
+      failed: 0,
+    };
     for (const workspaceId of await config.workspaceIds())
       await workspaces.applyOwnerChange(workspaceId).then(
         (outcome) => outcome !== 'none' && swept[outcome]++,
-        () => swept.failed++,
+        (error: unknown) => {
+          swept.failed++;
+          swept.errorType = error instanceof Error ? error.name : 'unknown';
+        },
       );
     return swept;
   };

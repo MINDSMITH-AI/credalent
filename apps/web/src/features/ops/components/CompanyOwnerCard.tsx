@@ -19,7 +19,13 @@ import type { OwnerCardView } from '../domain/company.ts';
 export function CompanyOwnerCard(view: OwnerCardView) {
   const t = useTranslations('ops.companyPeople.owner');
   const { card, error } = view;
-  const state = card.waiting ? 'waiting' : card.unavailable ? 'unavailable' : view.asked ? 'asked' : 'form';
+  const state = card.waiting
+    ? 'waiting'
+    : card.unavailable
+      ? 'unavailable'
+      : card.asked || view.asked
+        ? 'asked'
+        : 'form';
   return (
     <Card id="owner" title={t('title')} level={2} contentClassName="flex flex-col gap-3.5">
       <p className="text-body text-text">{t('lead')}</p>

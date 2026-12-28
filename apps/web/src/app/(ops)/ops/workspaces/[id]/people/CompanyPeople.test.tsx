@@ -340,8 +340,14 @@ describe('Scenario: States', () => {
 
 // AIV-P2-205: the cards beside the list, for the roles that may use them.
 describe('the "Places" and "Change the owner" cards beside the list', () => {
-  const places = { used: 4, places: 10, alone: true, tells: true };
-  const owner = { admins: [{ id: 'yara', name: 'Yara R' }], waiting: null, unavailable: null, waitDays: 3 };
+  const places = { used: 4, places: 10, alone: true, tells: true, waiting: null };
+  const owner = {
+    admins: [{ id: 'yara', name: 'Yara R' }],
+    waiting: null,
+    unavailable: null,
+    waitDays: 3,
+    asked: false,
+  };
   const Page = (cards: {
     places?: typeof places | null;
     owner?: typeof owner | null;

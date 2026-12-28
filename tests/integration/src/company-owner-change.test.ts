@@ -237,6 +237,17 @@ describe('Scenario: Change the owner', () => {
     expect(await roles(due)).toEqual(CHANGED);
     expect(await roles(early)).toEqual(START);
     expect(await sweep()).toEqual({ applied: 0, cancelled: 0, failed: 0 });
+    // A workspace whose change cannot be written is counted with the kind of error, and stays for the next pass.
+    now = new Date(T0.getTime() + 4 * DAY);
+    const failing = createOwnerChangeSweep({
+      db: app,
+      audit: { ...createAudit(app, () => now), record: () => Promise.reject(new TypeError('ayesha@example.com')) },
+      workspaceIds: async () => [early],
+      now: () => now,
+    });
+    expect(await failing()).toEqual({ applied: 0, cancelled: 0, failed: 1, errorType: 'TypeError' });
+    expect(await roles(early)).toEqual(START);
+    expect(await sweep()).toEqual({ applied: 1, cancelled: 0, failed: 0 });
   });
 
   it("the old owner's open hand-over request ends with the change", async () => {
@@ -272,6 +283,27 @@ describe('A second person (ADR-029 point 8)', () => {
     expect(await waiting(id)).toBeNull();
   });
 });
+
+/** The change ended there and then, in both logs, and no later run brings it back. */
+const expectEnded = async (id: string, ended: 'people_changed' | 'workspace_not_active', after: object) => {
+  expect(await waiting(id)).toBeNull();
+  const cancelled = {
+    action: 'owner.change_cancelled',
+    actor: PIA,
+    note: null,
+    before: null,
+    after: { ownerChangeEnded: ended },
+  };
+  const { company: own, platform } = await logs(id);
+  expect(own.at(-1)).toEqual({ ...cancelled, actor_type: 'operator' });
+  expect(platform.at(-1)).toEqual(cancelled);
+  for (const days of [3, 30]) {
+    now = new Date(T0.getTime() + days * DAY);
+    expect(await job(id)).toBe('none');
+  }
+  expect(await roles(id)).toEqual(after);
+  expect((await logs(id)).platform.map((e) => e.action)).toEqual(['owner.change_waiting', 'owner.change_cancelled']);
+};
 
 describe('Scenario Outline: Refused or cancelled', () => {
   // SAFETY: mutation check: removed the `adminIds.includes(toUserId)` rule from ownerChangeRefusal -> this test failed
@@ -354,14 +386,81 @@ describe('Scenario Outline: Refused or cancelled', () => {
     }
   });
 
-  it('the owner handed over by themselves meanwhile: cancelled, the company’s own choice stands', async () => {
-    const id = await company('Handed over meanwhile');
+  // SAFETY: mutation check: removed `endOwnerChange(…, 'people_changed', userId)` from changeRole, from pauseMember
+  // and from removeMember, one at a time -> this test failed for each
+  // (the change still waited after the demotion, the pause or the removal)
+  it('the chosen person stops being an admin and is one again before the 3 days: ended when it happened, nothing changes', async () => {
+    const demoted = await company('Demoted then restored');
+    await replace(demoted);
+    const role = (to: 'recruiter' | 'admin') =>
+      workspaces.changeRole({ workspaceId: demoted, actorUserId: AYESHA, targetUserId: YARA, role: to });
+    await role('recruiter');
+    expect(await waiting(demoted)).toBeNull();
+    await role('admin');
+    await expectEnded(demoted, 'people_changed', START);
+
+    now = T0;
+    const paused = await company('Paused then resumed');
+    await replace(paused);
+    await as(AYESHA, paused, (ctx) => workspaces.pauseMember(ctx, YARA));
+    expect(await waiting(paused)).toBeNull();
+    await as(AYESHA, paused, (ctx) => workspaces.resumeMember(ctx, YARA));
+    await expectEnded(paused, 'people_changed', START);
+
+    now = T0;
+    const removed = await company('Removed');
+    await replace(removed);
+    await as(AYESHA, removed, (ctx) => workspaces.removeMember(ctx, YARA));
+    const { [YARA]: _gone, ...rest } = START;
+    await expectEnded(removed, 'people_changed', rest);
+
+    // Another admin's demotion ends nothing: the change does not name them.
+    now = T0;
+    const other = await company('Another admin demoted');
+    await replace(other);
+    await workspaces.changeRole({ workspaceId: other, actorUserId: AYESHA, targetUserId: OMAR, role: 'recruiter' });
+    expect(await waiting(other)).toMatchObject({ to_user_id: YARA });
+  });
+
+  // SAFETY: mutation check: removed `endOwnerChange` from acceptHandOver -> this test failed (the change still
+  // waited after the hand-over)
+  it('the owner hands over by themselves and undoes it within the 3 days: ended at the hand-over, nothing changes', async () => {
+    const id = await company('Handed over then undone');
     await replace(id);
     await as(AYESHA, id, (ctx) => workspaces.askHandOver(ctx, OMAR));
     await as(OMAR, id, (ctx) => workspaces.acceptHandOver(ctx));
-    now = new Date(T0.getTime() + 3 * DAY);
-    expect(await job(id)).toBe('cancelled');
+    expect(await waiting(id)).toBeNull();
     expect(await roles(id)).toEqual({ ...START, [AYESHA]: 'admin', [OMAR]: 'owner' });
+    await as(AYESHA, id, (ctx) => workspaces.undoHandOver(ctx));
+    await expectEnded(id, 'people_changed', START);
+  });
+
+  // SAFETY: mutation check: removed `endOwnerChange(store, workspaceId, 'workspace_not_active')` from changeStatus ->
+  // this test failed (the change still waited in the suspended workspace, where the owner cannot stop it)
+  it('a suspension ends the change: the owner could not stop it there, so reactivating brings nothing back, ever', async () => {
+    const id = await company('Suspended meanwhile');
+    await replace(id);
+    now = new Date(T0.getTime() + 3_600_000);
+    const status = (change: 'suspend' | 'reactivate') =>
+      workspaces.changeStatus({ operatorId: THEO, workspaceId: id, change, reason: 'Unpaid invoices for 60 days' });
+    await status('suspend');
+    expect(await waiting(id)).toBeNull();
+    // The owner is refused in a suspended workspace: that is why the change must not wait there.
+    await expect(stop(id)).rejects.toThrow();
+    now = new Date(T0.getTime() + 3 * DAY - 60_000);
+    await status('reactivate');
+    const { company: own } = await logs(id);
+    expect(own.at(-1)).toMatchObject({
+      action: 'owner.change_cancelled',
+      actor: PIA,
+      after: { ownerChangeEnded: 'workspace_not_active' },
+    });
+    for (const days of [3, 30, 365]) {
+      now = new Date(T0.getTime() + days * DAY);
+      expect(await job(id)).toBe('none');
+    }
+    expect(await roles(id)).toEqual(START);
+    expect(await waiting(id)).toBeNull();
   });
 
   // SAFETY: mutation check: removed the `workspace?.status !== 'active'` branch from applyOwnerChange -> this test failed
@@ -393,9 +492,9 @@ describe('Scenario: The owner stops it', () => {
       await expect(stop(id, other)).rejects.toThrow(/forbidden|not a member|ForbiddenError/i);
     expect(await waiting(id)).toMatchObject({ to_user_id: YARA });
     expect((await logs(id)).company.map((e) => e.action)).toEqual(['owner.change_waiting']);
-    // Nor an owner the change does not name: Ayesha handed over to Omar herself, and the job will cancel it.
-    await as(AYESHA, id, (ctx) => workspaces.askHandOver(ctx, OMAR));
-    await as(OMAR, id, (ctx) => workspaces.acceptHandOver(ctx));
+    // Nor an owner the change does not name (set in the database: a hand-over would have ended the change).
+    await setMember(id, AYESHA, { role: 'admin' });
+    await setMember(id, OMAR, { role: 'owner' });
     await expect(stop(id, OMAR)).rejects.toThrow(ForbiddenError);
     await expect(stop(id, AYESHA)).rejects.toThrow(/forbidden|ForbiddenError/i);
     expect(await waiting(id)).toMatchObject({ to_user_id: YARA });

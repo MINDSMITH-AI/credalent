@@ -2881,6 +2881,7 @@
         "ownerNotTold": "Nobody is told by email here.",
         "waitingLead": "A second person must agree.",
         "waiting": "The places stay as they are until then. The request is on the console home.",
+        "waitingFor": "A request for {count, number} places is on the console home. The places stay as they are until then.",
         "preview": {
           "places": "Places",
           "fromTo": "{from, number} now, {to, number} after",
@@ -2909,7 +2910,7 @@
         "option": "{name}, admin",
         "someone": "an admin",
         "reason": "Reason",
-        "reasonHelp": "At least 10 characters. The second person reads it, and it is kept in the audit log.",
+        "reasonHelp": "At least 10 characters. The second person reads it, and it is kept in the audit log. Leave contact details out.",
         "ask": "Ask a second person",
         "asking": "Asking…",
         "askedLead": "A second person must agree.",
@@ -8222,7 +8223,8 @@
       "heading": "Credalent will change the owner of {workspace}",
       "body": "We were told that you have left {workspace} and that nobody can hand it over. Two people at Credalent agreed to make {person} the owner on {applyAt, date, fullDate}. You will then be an admin.",
       "keeps": "Nothing changes before that day, and nothing in the workspace is removed.",
-      "stop": "<hl>Still here? Sign in and choose “Stop this change” before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "stop": "<hl>Still here? Sign in, open the workspace {workspace} and choose “Stop this change” on its Roles page before {applyAt, date, fullDate}.</hl> The change is then not made.",
+      "otherWorkspace": "The button below opens the workspace you used last. If that is another one, switch to {workspace} first: “Stop this change” shows only there.",
       "button": "Open your team page"
     },
     "ownerChangeStopped": {

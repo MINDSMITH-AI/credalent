@@ -16,7 +16,8 @@ import type { PlacesCardView, PlacesPreview } from '../domain/company.ts';
  * - A reason is asked for once the number changed, and "Save 12 places" opens the shared preview card with the places
  *   before and after (and the next invoice's amounts for a role that sees prices) before anything is given: the ticket
  *   asks for a preview and a reason, the artboard saves at once.
- * - An operator Admin's save reads "A second person must agree." in place of "Saved." (ADR-029 point 8).
+ * - An operator Admin's save reads "A second person must agree." in place of "Saved." (ADR-029 point 8), and while
+ *   their request waits the card shows it in place of the number to choose: one request per company at a time.
  * - "Saved." names no person ("Its owner is told by email."), and says the owner is told only where an email is sent.
  * - "Not available for this workspace." (the ticket) where there is no running subscription or the pilot runs, and the
  *   refusal lines; the artboard draws neither.
@@ -34,6 +35,16 @@ export function CompanyPlacesCard(view: PlacesCardView) {
     return (
       <Card title={t('title')} level={2}>
         <p className="text-body text-text-2">{t('unavailable')}</p>
+      </Card>
+    );
+  // An Admin's request already waits: one at a time per company, so it is shown in place of the number to choose.
+  if (!places.alone && places.waiting !== null)
+    return (
+      <Card title={t('title')} level={2} contentClassName="flex flex-col gap-3.5">
+        <p className="text-body text-text">{t.rich('used', { used: places.used, places: places.places, b: bold })}</p>
+        <Note as="output" lead={t('waitingLead')}>
+          {t('waitingFor', { count: places.waiting })}
+        </Note>
       </Card>
     );
   const changed = members !== places.places;

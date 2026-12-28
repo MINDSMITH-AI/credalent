@@ -126,21 +126,20 @@ import {
   membersByRoleAsSystem,
 } from '@credalent/workspaces/composition';
 import {
-  SupportAccessError,
-  WorkspaceError,
-  trialDaysLeft,
-  type SupportSection,
-  type WorkspaceType,
-} from '@credalent/workspaces';
-import {
   MIN_REASON_LENGTH,
   OWNER_CHANGE_WAIT_DAYS,
   ownerChangeRefusal,
+  SupportAccessError,
+  WorkspaceError,
+  trialDaysLeft,
   type OwnerChangeFacts,
   type OwnerReplacement,
+  type SupportSection,
+  type WorkspaceType,
 } from '@credalent/workspaces';
 import type { CompanyOwnerCard, CompanyPlaces, OwnerInput, PlacesPreview } from '@/features/ops/domain/company.ts';
 import { SubscriptionError } from '@credalent/billing';
+import { personLabel } from '@credalent/identity';
 import { supportApiKeysAsSystem } from '@credalent/identity/composition';
 import { supportRoundsAsSystem, supportTeamsAsSystem } from '@credalent/interviews/composition';
 import { supportGuidesAsSystem, supportJobsAsSystem } from '@credalent/jobs/composition';
@@ -588,10 +587,11 @@ const isTeamKind = (kind: Kind): kind is keyof typeof TEAM_CHECKS => kind in TEA
  * an owner who could not be told) is refused to the form and never waits. Nothing is written.
  */
 const COMPANY_CHECKS: { [K in 'places' | 'companyOwner']: (input: InputOf<K>) => Promise<void> } = {
-  places: async ({ workspaceId, members, basedOn }) => {
+  // Every refusal the change itself has, the reason's and a missing VAT rule too: a request nobody could agree to,
+  // or one that keeps an address in its reason, is never stored.
+  places: async ({ requestKey: _key, ...input }) => {
     if (pilotMode()) notFound();
-    const preview = await subscriptionConsole().previewPlaces(workspaceId, members);
-    if (preview.basedOn !== basedOn) throw new SubscriptionError('changed');
+    await subscriptionConsole().checkPlaces(input);
   },
   companyOwner: async ({ workspaceId, toUserId, reason }) => {
     if (reason.trim().length < MIN_REASON_LENGTH) throw new WorkspaceError('reason_required');
@@ -626,13 +626,27 @@ async function guarded<K extends Kind>(
   if (!needsSecondPerson(operator.role, action)) return apply(kind, operator, input);
   // Only a change that would succeed becomes a request: its rules refuse it here, to the form, as they always did.
   if (isTeamKind(kind)) await (TEAM_CHECKS[kind] as (by: Asker, input: unknown) => Promise<unknown>)(operator, input);
-  else if (isCompanyKind(kind)) await (COMPANY_CHECKS[kind] as (input: unknown) => Promise<void>)(input);
-  else await wouldChange(kind, operator.userId, input);
+  else if (isCompanyKind(kind)) {
+    // One request of a kind per company: a places request carries its own key, so two saves would not be the same
+    // request to the approvals' hash; a second one stores nothing more and answers as the first did.
+    if (await companyRequest(kind, (input as { workspaceId: string }).workspaceId)) return 'waiting';
+    await (COMPANY_CHECKS[kind] as (input: unknown) => Promise<void>)(input);
+  } else await wouldChange(kind, operator.userId, input);
   await getApprovals().ask({ actorId: operator.userId, action, input: { kind, input } });
   return 'waiting';
 }
 
 const KINDS = Object.keys(CHANGES) as Kind[];
+
+/** The input of the company's request of this kind that waits for a second person (AIV-P2-205), if one does. */
+async function companyRequest<K extends 'places' | 'companyOwner'>(kind: K, workspaceId: string) {
+  for (const request of await getApprovals().waiting()) {
+    const change = storedChange(request.input);
+    const input = change?.kind === kind ? (change.input as InputOf<K>) : null;
+    if (input?.workspaceId === workspaceId) return input;
+  }
+  return null;
+}
 /** What a request stores: the kind of change and its input, as it was validated when asked. */
 const storedChange = (stored: unknown): { kind: Kind; input: unknown } | null => {
   const { kind, input } = (stored ?? {}) as { kind?: unknown; input?: unknown };
@@ -1662,19 +1676,21 @@ type PlacesInput = Omit<GivePlacesInput, 'operatorId'>;
 const seatsUsed = (workspaceId: string) =>
   withWorkspace(getDb(), workspaceId, (tx) => getWorkspaces().seatsUsed({ tx, workspaceId }));
 
-/** A member as the console names them: the name they gave, else their sign-in email (ADR-029 point 7). */
+/**
+ * A member as the console names them: the name they gave, else their sign-in email (ADR-029 point 7). `label` is for
+ * an email to someone else: the name, or the address masked, never a colleague's whole address.
+ */
 const personOf = async (userId: string | null) => {
   const user = userId ? await getIdentity().getUser(userId) : null;
-  return user && { id: user.id, name: user.displayName?.trim() || user.email, email: user.email };
+  return (
+    user && {
+      id: user.id,
+      name: user.displayName?.trim() || user.email,
+      label: personLabel(user),
+      email: user.email,
+    }
+  );
 };
-
-/** An operator as the sender of an email about a workspace: they are no member of it, so not `senderFor`. */
-const operatorSender = (by: Asker, workspace: string) => ({
-  name: by.name,
-  shortName: by.name.split(' ')[0] ?? by.name,
-  email: by.email,
-  workspace,
-});
 
 const teamPage = (origin: string) => `${origin}/app/settings/members/roles`;
 
@@ -1695,14 +1711,16 @@ export async function companyPlaces(workspaceId: string): Promise<CompanyPlaces 
     alone: !needsSecondPerson(role, 'places.give'),
     // As `placesEmail`: the owner is written to where email leaves and the workspace has an owner.
     tells: getNotifications() !== null && !!(await getWorkspaces().ownerChangeFacts(workspaceId))?.ownerUserId,
+    waiting: (await companyRequest('places', workspaceId))?.members ?? null,
   };
 }
 
 /**
  * What giving a company this many places would do, computed on the server. The next invoice's amounts are for the roles
- * that see plans and prices (ADR-029 point 6); an Admin reads the places only.
+ * that see plans and prices (ADR-029 point 6); an Admin reads the places only. Writes nothing. Not found in the pilot.
+ * Throws `SubscriptionError`.
  */
-async function placesPreview(workspaceId: string, members: number): Promise<PlacesPreview> {
+export async function previewMorePlaces(workspaceId: string, members: number): Promise<PlacesPreview> {
   const { role } = await platformOperator('places.give');
   if (pilotMode()) notFound();
   const [preview, used] = await Promise.all([
@@ -1719,10 +1737,6 @@ async function placesPreview(workspaceId: string, members: number): Promise<Plac
       : null,
   };
 }
-
-/** The preview of "Give more places". Writes nothing. Not found in the pilot. Throws `SubscriptionError`. */
-export const previewMorePlaces = (workspaceId: string, members: number): Promise<PlacesPreview> =>
-  placesPreview(workspaceId, members);
 
 /** The owner's "your workspace has more places", queued in the change's transaction; undefined where sending is off. */
 async function placesEmail(by: Asker, { workspaceId, members, requestKey }: PlacesInput) {
@@ -1743,7 +1757,7 @@ async function placesEmail(by: Asker, { workspaceId, members, requestKey }: Plac
         template: 'places-given',
         to: owner.email,
         causedBy: requestKey,
-        sender: operatorSender(by, summary.name),
+        sender: { ...teamSender(by), workspace: summary.name },
         data: { from: subscription.members, to: members, link: teamPage(email.origin) },
       },
     );
@@ -1788,8 +1802,8 @@ async function ownerChangeEmail(by: Asker, workspaceId: string, toUserId: string
         template: 'owner-change',
         to: owner.email,
         causedBy: workspaceId,
-        sender: operatorSender(by, summary.name),
-        data: { person: next.name, applyAt, link: teamPage(email.origin) },
+        sender: { ...teamSender(by), workspace: summary.name },
+        data: { person: next.label, applyAt, link: teamPage(email.origin) },
       },
     );
   };
@@ -1838,6 +1852,7 @@ export async function companyOwnerCard(workspaceId: string): Promise<CompanyOwne
     // Asked of any admin: what refuses every choice (no owner, a change waiting, no email) shows before one is made.
     unavailable: ownerChangeRefusal(facts, first ?? '', getNotifications() !== null),
     waitDays: OWNER_CHANGE_WAIT_DAYS,
+    asked: (await companyRequest('companyOwner', workspaceId)) !== null,
   };
 }
 
@@ -1854,7 +1869,9 @@ async function companyPreview<K extends 'places' | 'companyOwner'>(
   try {
     if (kind === 'places') {
       const { workspaceId, members, basedOn } = input as PlacesInput;
-      const places = await placesPreview(workspaceId, members);
+      // The pilot gives no places (ADR-023 point 1): a request from before it began would no longer go through.
+      if (pilotMode()) return { ...none, refused: true };
+      const places = await previewMorePlaces(workspaceId, members);
       return places.basedOn === basedOn ? { ...none, places } : { ...none, refused: true };
     }
     const { workspaceId, toUserId } = input as OwnerInput;

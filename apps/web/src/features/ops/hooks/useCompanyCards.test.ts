@@ -16,7 +16,7 @@ const WORKSPACE = '0190d4a2-0000-7000-8000-00000000c001';
 const YARA = '0190d4a2-0000-7000-8000-00000000c002';
 const OMAR = '0190d4a2-0000-7000-8000-00000000c003';
 const reason = 'Two recruiters join in January';
-const has: CompanyPlaces = { used: 4, places: 10, alone: true, tells: true };
+const has: CompanyPlaces = { used: 4, places: 10, alone: true, tells: true, waiting: null };
 const preview: PlacesPreview = { used: 4, from: 10, to: 12, basedOn: 3, amounts: null };
 
 const placesOf = (places: CompanyPlaces | null = has) => {
@@ -127,6 +127,7 @@ describe('useCompanyOwnerController', () => {
     waiting: null,
     unavailable: null,
     waitDays: 3,
+    asked: false,
   };
   const ownerOf = () => {
     const ask = vi.fn(async (_input: unknown): Promise<never> => ({ ok: true }) as never);

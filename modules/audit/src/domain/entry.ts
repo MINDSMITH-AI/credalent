@@ -297,7 +297,7 @@ export const ACTIONS = [
   'owner.handed_over',
   'owner.hand_over_undone',
   // AIV-P2-205: an operator replaces an owner who has left (ADR-029 points 6 and 10). User ids and roles only; the
-  // operators' reason is the note of `owner.change_waiting` and, for a workspace that had no owner, of `owner.changed`.
+  // operators' reason is the note of `owner.change_waiting`.
   'owner.change_waiting',
   'owner.change_stopped',
   'owner.change_cancelled',

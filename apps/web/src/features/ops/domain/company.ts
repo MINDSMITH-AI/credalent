@@ -12,9 +12,10 @@ export const reasonReady = (text: string) => text.trim().length >= MIN_REASON;
 
 /**
  * The Places card: places used and places the company has; `alone` when the caller's role needs no second person, and
- * `tells` when the company's owner gets an email about more places.
+ * `tells` when the company's owner gets an email about more places. `waiting`: the places a request that waits for a
+ * second person asks for, or null.
  */
-export type CompanyPlaces = { used: number; places: number; alone: boolean; tells: boolean };
+export type CompanyPlaces = { used: number; places: number; alone: boolean; tells: boolean; waiting: number | null };
 
 /** What more places would do, computed on the server. `amounts` only for a role that sees plans and prices. */
 export type PlacesPreview = {
@@ -59,6 +60,8 @@ export type CompanyOwnerCard = {
   waiting: { to: string | null; applyAt: Date } | null;
   unavailable: OwnerRefusal | null;
   waitDays: number;
+  /** A request to change the owner waits for a second person. */
+  asked: boolean;
 };
 
 export const changeOwnerSchema = z.object({ workspaceId: z.uuid(), toUserId: z.uuid(), reason });
