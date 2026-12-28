@@ -47,9 +47,12 @@ function DetailsArrow({
 
 // The widths leave the job and the email the rest; both are cut in the row and shown in full behind the arrow, as the
 // name is. Without the fixed layout the table is wider than its panel at 1024 and 1280 px and the buttons are cut off.
+// Under 45rem the box scrolls, so the job and email keep a readable width. The outer 24px edges stay the table's own, on
+// header and rows alike.
 const FIXED =
-  '[&_table]:table-fixed [&_th]:overflow-hidden [&_th]:px-2 [&_td:not([colspan])]:overflow-hidden ' +
-  '[&_td:not([colspan])]:px-2';
+  '[&_table]:table-fixed [&_table]:min-w-180 [&_th]:overflow-hidden [&_td:not([colspan])]:overflow-hidden ' +
+  '[&_th:not(:first-child)]:ps-2 [&_th:not(:last-child)]:pe-2 ' +
+  '[&_td:not([colspan],:first-child)]:ps-2 [&_td:not([colspan],:last-child)]:pe-2';
 
 // Module-level cell renderers (stable across renders); the component adds the translated headers.
 const cells: Record<'role' | 'email' | 'received' | 'arrow' | 'actions', Omit<DataTableColumn<Row>, 'header'>> = {
@@ -57,7 +60,7 @@ const cells: Record<'role' | 'email' | 'received' | 'arrow' | 'actions', Omit<Da
   email: { id: 'email', cell: (row) => <span className="block truncate">{row.email}</span> },
   received: { id: 'received', width: '12rem', nowrap: true, cell: (row) => row.received },
   arrow: { id: 'details', width: '3.5rem', actions: true, cell: (row) => row.arrow },
-  actions: { id: 'actions', width: '14rem', nowrap: true, cell: (row) => row.actions },
+  actions: { id: 'actions', width: '14.5rem', nowrap: true, cell: (row) => row.actions },
 };
 
 export function RoleRequestsList({ list, openId, onOpen, done, onFilterChange, renderActions }: Props) {
