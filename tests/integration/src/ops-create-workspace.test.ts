@@ -335,7 +335,7 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
     expect(await people().firstAdminInvitation(id)).toBeNull();
   });
 
-  // SAFETY: mutation check: membership not asked again after the invitation's row is written -> both cases failed
+  // SAFETY: mutation check: `onFirstAdmin`'s `lockWorkspace` replaced by a plain read -> both cases failed
   it.each(['resendFirstAdmin', 'changeFirstAdmin'] as const)(
     '%s while the admin is joining waits for the join, and changes nothing',
     async (action) => {
@@ -349,7 +349,7 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
       await started.promise;
       const sends = tokens.length;
       const pressed = people()[action]({ ...input, seen: found.expiresAt, email: TYPO }, send);
-      // The press has reached the invitation's row and waits for the join's lock on it.
+      // The press waits for the join's lock on the workspace row.
       await vi.waitFor(async () => {
         const waiting = await admin.execute(
           sql`select 1 from pg_stat_activity where usename = 'aivera_app' and wait_event_type = 'Lock'`,
@@ -364,6 +364,26 @@ describe('Feature: Correct or resend a new workspace’s first admin invitation'
       expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'owner' });
     },
   );
+
+  // SAFETY: mutation check: `acceptInvitation` without its lock before the invitation's -> this test failed
+  it('an admin joining takes the workspace before the invitation, so a press at once cannot deadlock it', async () => {
+    const { id, token, found } = await made(EMAIL);
+    let joining: Promise<unknown> = Promise.resolve();
+    await admin.transaction(async (tx) => {
+      await tx.execute(sql`select 1 from workspaces.workspace where id = ${id} for no key update`);
+      joining = workspaces.acceptInvitation(omar, token);
+      await vi.waitFor(async () => {
+        // Not `admin`: its one connection is held by this transaction.
+        const waiting = await app.execute(
+          sql`select 1 from pg_stat_activity where usename = 'aivera_app' and wait_event_type = 'Lock'`,
+        );
+        expect(waiting).toHaveLength(1);
+      });
+      await tx.execute(sql`select 1 from workspaces.invitation where id = ${found.id} for update nowait`);
+    });
+    await joining;
+    expect(await workspaces.getMembership(OMAR, id)).toMatchObject({ role: 'owner' });
+  });
 
   // SAFETY: mutation check: `queueReplacementInvitation` without `cancelQueued` -> this test failed
   it('the email still queued for the old address is cancelled, the new one goes, and no other is touched', async () => {

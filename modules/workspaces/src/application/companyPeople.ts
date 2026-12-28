@@ -54,8 +54,7 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, newId, now }: CompanyPe
 
   /**
    * One change to the first admin's invitation. The workspace row is held, so two operators' presses run one after the
-   * other (an accept takes only a key share). `replace` writes the invitation's row, which waits for an accept in flight
-   * and then finds it accepted; membership is asked again after it, so a join at the same moment rolls everything back.
+   * other, and an admin's accept, which takes it before its invitation, runs wholly before or after.
    * `replace` answers null when the invitation is not the one the operator saw; audited last in both logs.
    */
   function onFirstAdmin(
@@ -67,8 +66,6 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, newId, now }: CompanyPe
       if ((await store.lockWorkspace(workspaceId))?.status !== 'active') return 'not_active';
       if (await joined(store, workspaceId)) return 'joined';
       const done = await replace(store, tx);
-      // SAFETY: asked again once the invitation's row is written, so an accept that committed meanwhile wins.
-      if (await joined(store, workspaceId)) throw new WorkspaceError('already_member');
       if (!done) return 'changed';
       await store.operatorAudit(workspaceId, operatorId, {
         action,
@@ -76,9 +73,6 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, newId, now }: CompanyPe
         after: { workspaceId, ...(done.replaced && { replacedInvitationId: done.replaced }) },
       });
       return 'sent';
-    }).catch((error: unknown) => {
-      if (error instanceof WorkspaceError && error.code === 'already_member') return 'joined' as const;
-      throw error;
     });
   }
 
