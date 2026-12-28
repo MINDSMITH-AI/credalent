@@ -1,3 +1,4 @@
+import { isModelOutage } from '@credalent/db/consumer';
 import {
   CANDIDATE_PLACEHOLDER,
   GENERATE_GUIDE_VERSION,
@@ -162,7 +163,12 @@ export async function draftGuide(
   ports: GuidePorts,
   tx: Tx,
   workspaceId: string,
-  { candidateId, jobId, competencyIds }: { candidateId: string; jobId: string; competencyIds: readonly string[] },
+  {
+    candidateId,
+    jobId,
+    competencyIds,
+    retryOutage,
+  }: { candidateId: string; jobId: string; competencyIds: readonly string[]; retryOutage?: boolean | undefined },
 ): Promise<GuideDraft> {
   const snapshot = await ports.latest(tx, workspaceId, candidateId, jobId);
   const rubric = await ports.approvedRubric(tx, workspaceId, jobId);
@@ -222,7 +228,8 @@ export async function draftGuide(
     });
     return { status: 'ready', promptVersion: GENERATE_GUIDE_VERSION, gaps: guide };
   } catch (error) {
-    if (!unusable(error)) throw error;
+    // A model outage is thrown while the message will be tried again (AIV-P1-424), so nothing is stored as failed.
+    if (!unusable(error) || (retryOutage && isModelOutage(error))) throw error;
     const reason = reasonOf(error);
     // The rule's name only: no output, quote or candidate value reaches the log (AGENTS.md 1.2).
     log.warn(

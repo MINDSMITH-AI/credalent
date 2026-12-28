@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SealedEmail } from '../application/emails.ts';
 import { createAcsSender } from './acs.ts';
 
@@ -73,5 +73,27 @@ describe('createAcsSender with an attachment', () => {
       { name: 'interview.ics', contentType: 'text/calendar', contentInBase64: Buffer.from(ics).toString('base64') },
       { name: 'CR-INV-2026-0142.pdf', contentType: 'application/pdf', contentInBase64: 'JVBERi0=' },
     ]);
+  });
+});
+
+// AIV-P1-423: a call that never answers ends by itself.
+// SAFETY: mutation check: `signal` removed from the ACS request -> the never-answers test failed (timed out).
+describe('createAcsSender against a server that never answers', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('aborts after 30 seconds with a timeout error that names no one', async () => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(20));
+    const send = createAcsSender({
+      endpoint: 'https://acs-aivera-dev.communication.azure.com',
+      senderAddress: 'DoNotReply@credalent.example',
+      token: async () => 'test-token',
+      fetch: (_url, init) =>
+        new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+    });
+    const error = await send(ID, email).catch((e: unknown) => e);
+    expect(timeout).toHaveBeenCalledWith(30_000);
+    expect((error as Error).name).toBe('TimeoutError');
+    expect((error as Error).message).not.toContain(email.to);
   });
 });

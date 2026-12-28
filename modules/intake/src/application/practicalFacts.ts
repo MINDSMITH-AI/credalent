@@ -2,7 +2,13 @@
 // and in the request form (`recordCandidateFacts`, which only the candidate's own paths reach), read beside the evidence. Nothing here scores, ranks, triggers an
 // assessment or publishes an event (AGENTS.md 1.5, 1.6).
 import type { Tx } from '@credalent/db';
-import { ForbiddenError, type Action, type JobResource, type WorkspaceContext } from '@credalent/workspaces';
+import {
+  ForbiddenError,
+  missingJobRecord,
+  type Action,
+  type JobResource,
+  type WorkspaceContext,
+} from '@credalent/workspaces';
 import { IntakeError } from '../domain/application.ts';
 import {
   changedFactFields,
@@ -51,7 +57,7 @@ export function practicalFactsUseCases({
   /** The application's job, authorised for `action`; the job comes from the stored application, never the request. */
   async function applicationJob(ctx: WorkspaceContext, applicationId: string, action: Action) {
     const application = await findApplication(ctx.tx, ctx.workspaceId, applicationId);
-    if (!application) throw new IntakeError('application_not_found');
+    if (!application) throw missingJobRecord(ctx, new IntakeError('application_not_found'));
     const job = await jobResource(ctx, application.jobId);
     if (!job) throw new ForbiddenError();
     await authorize(ctx, action, job);

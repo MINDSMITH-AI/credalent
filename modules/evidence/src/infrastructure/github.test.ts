@@ -58,3 +58,25 @@ describe('Feature: A GitHub reader app that cannot get a token is a typed failur
     expect(await github().repository('lina-credalent-example', 'ledger-sync')).toBeNull();
   });
 });
+
+// AIV-P1-423: a call that never answers ends by itself.
+// SAFETY: mutation check: `signal` removed from the GitHub request -> the never-answers test failed (timed out).
+describe('Feature: A GitHub that never answers', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('the call aborts after 30 seconds with a timeout error', async () => {
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => real(20));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise((_resolve, reject) => init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))),
+      ),
+    );
+    await expect(github().repository('lina-credalent-example', 'ledger-sync')).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(timeout).toHaveBeenCalledWith(30_000);
+  });
+});

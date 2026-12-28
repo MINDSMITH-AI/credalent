@@ -1,0 +1,6 @@
+ALTER TABLE "candidates"."deletion_request" ADD COLUMN "status" text DEFAULT 'open' NOT NULL;--> statement-breakpoint
+ALTER TABLE "candidates"."deletion_request" ADD COLUMN "handled_by" uuid;--> statement-breakpoint
+ALTER TABLE "candidates"."deletion_request" ADD COLUMN "handled_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "candidates"."deletion_request" ADD COLUMN "reason" text;--> statement-breakpoint
+ALTER TABLE "candidates"."deletion_request" ADD CONSTRAINT "deletion_request_status_check" CHECK ("candidates"."deletion_request"."status" in ('open', 'in_progress', 'done'));--> statement-breakpoint
+ALTER TABLE "candidates"."deletion_request" ADD CONSTRAINT "deletion_request_handled_check" CHECK (("candidates"."deletion_request"."handled_by" is null and "candidates"."deletion_request"."handled_at" is null and "candidates"."deletion_request"."reason" is null and "candidates"."deletion_request"."status" = 'open') or ("candidates"."deletion_request"."handled_by" is not null and "candidates"."deletion_request"."handled_at" is not null and char_length(btrim("candidates"."deletion_request"."reason")) between 1 and 1000));

@@ -1,4 +1,5 @@
 import { IdentityError } from '@credalent/identity';
+import { customFetch } from 'next-auth';
 import { decode, encode } from 'next-auth/jwt';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -213,6 +214,20 @@ describe('auth logging and refusals never print personal data', () => {
     expect(result).toBe('/sign-in?error=unverified_email');
     expect(user.id).toBeUndefined();
     expect(raw().join('\n')).not.toMatch(PERSONAL);
+  });
+});
+
+describe('calls to the tenant are time limited', () => {
+  // SAFETY: mutation check: spread the caller's init over the signal -> this test failed
+  it('keeps the 10 s limit when the caller passes `signal: undefined`, as oauth4webapi does', async () => {
+    const fetched = vi.fn(async (_url: unknown, _init?: RequestInit) => new Response());
+    vi.stubGlobal('fetch', fetched);
+    const provider = config.providers[0] as unknown as {
+      [customFetch]: (input: string, init: RequestInit) => Promise<Response>;
+    };
+    await provider[customFetch](`${settings.issuer}/token`, { method: 'POST', signal: undefined } as never);
+    expect(fetched.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+    vi.unstubAllGlobals();
   });
 });
 
