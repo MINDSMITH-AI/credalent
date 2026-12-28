@@ -50,7 +50,10 @@ describe('What each role is told of', () => {
   });
 });
 
-const asked = (askedBy: string, action: 'workspaces.suspend' | 'master_data.publish' = 'workspaces.suspend') => ({
+const asked = (
+  askedBy: string,
+  action: 'workspaces.suspend' | 'master_data.publish' | 'news.send_many' = 'workspaces.suspend',
+) => ({
   id: `${askedBy}-${action}`,
   action,
   askedBy,
@@ -65,6 +68,17 @@ describe('A second person’s OK', () => {
     expect(ids('owner')).toEqual(['theo-workspaces.suspend', 'theo-master_data.publish']);
     expect(ids('admin')).toEqual(['theo-workspaces.suspend']);
     expect(ids('quality')).toEqual(['theo-master_data.publish']);
+  });
+
+  // AIV-P2-226. SAFETY: mutation check: removed the `alsoNeeds` test from secondOkItems -> this test failed
+  it('is not asked of a role without the rights the change itself needs: Marketing and an "act now" message', () => {
+    const news = [
+      { ...asked('theo', 'news.send_many'), id: 'plain' },
+      { ...asked('theo', 'news.send_many'), id: 'act-now', alsoNeeds: ['news.act_now' as const] },
+    ];
+    const ids = (role: OperatorRole) => secondOkItems(news, { userId: ME, role }).map((i) => i.id);
+    expect(ids('marketing')).toEqual(['plain']);
+    expect(ids('admin')).toEqual(['plain', 'act-now']);
   });
 });
 

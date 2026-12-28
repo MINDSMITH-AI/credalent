@@ -1,17 +1,22 @@
 // A second person's OK on the console home (AIV-P2-200, ADR-029 point 8). Pure: no React, no I/O (ADR-003).
 import type { CatalogueChange } from '@credalent/jobs';
+import type { ComposeInput } from '@credalent/notifications';
 import { z } from 'zod';
 
 /** The operator team's changes that need a second person (AIV-P2-202, AIV-P2-203): each makes or removes an Owner. */
 export const TEAM_REQUESTS = ['teamInvite', 'teamRole', 'teamRemove'] as const;
 
-/** What agreeing would do: a workspace status change by its name, a team change, or a master data save by its kind. */
+/** A message to more than 500 people (AIV-P2-226): a new one, or a planned one changed. */
+export const MESSAGE_REQUESTS = ['message', 'messageChange'] as const;
+
+/** What agreeing would do: a workspace status change by its name, a team change, a message, or a master data save by its kind. */
 export const REQUEST_KINDS = [
   'suspend',
   'reactivate',
   'approve',
   'reject',
   ...TEAM_REQUESTS,
+  ...MESSAGE_REQUESTS,
   'pack',
   'competency',
   'jobType',
@@ -26,7 +31,7 @@ export const REQUEST_KINDS = [
 ] as const;
 export type RequestKind = (typeof REQUEST_KINDS)[number];
 /** The kinds that are a master data save. */
-export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length, -1);
+export const MASTER_DATA_REQUESTS = REQUEST_KINDS.slice(4 + TEAM_REQUESTS.length + MESSAGE_REQUESTS.length, -1);
 
 /** A request waiting for a second person, as the console home lists it. Platform data only, never a candidate. */
 export type WaitingRequest = {
@@ -43,7 +48,7 @@ export type WaitingRequest = {
   askedByName: string | null;
   askedAt: Date;
   expiresAt: Date;
-  /** The caller asked for it: they wait, and cannot agree or refuse (ADR-029 point 8). */
+  /** The caller asked for it: they wait, cannot agree or refuse, and alone may take it back (ADR-029 point 8). */
   mine: boolean;
 };
 
@@ -77,6 +82,14 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
     const workspaceId = text(input['workspaceId']);
     return { what, subject: null, reason, ...(workspaceId && { workspaceId }) };
   }
+  // A message is named by its title: the operator's own words, shown only to roles that may send to many.
+  if (change?.kind === 'message') {
+    const message = (input['message'] && typeof input['message'] === 'object' ? input['message'] : {}) as Record<
+      string,
+      unknown
+    >;
+    return { what: input['id'] ? 'messageChange' : 'message', subject: text(message['title']), reason: null };
+  }
   const what = REQUEST_KINDS.find((kind) => kind === change?.kind) ?? 'unknown';
   // A team change names people: the invited addresses (employees' own), or a person by their team row's id, whom the
   // caller names. Only the roles that may make an Owner are shown these.
@@ -101,22 +114,49 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
   };
 }
 
+/** A message as the second person reads it before agreeing: who it is for, how many that is now, and all its words. */
+export type MessagePreview = Omit<ComposeInput, 'problemId' | 'workspaceIds'> & {
+  /** The workspaces chosen from the list (scope `chosen`), by name; the id only keys the row. Empty for another scope. */
+  workspaces: { id: string; name: string }[];
+  /** The known problem (scope `problem`), fixed or not; null when it no longer exists, or for any other scope. */
+  problem: { title: string; fixed: boolean } | null;
+  /** For a change: the planned message it replaces, as it is stored now. `held`: its time has passed and it waits. */
+  replaces: { title: string; sendAt: Date; held: boolean } | null;
+  /** The people it reaches, counted on the server when the preview opened (observed). */
+  count: number;
+};
+
 /**
  * What agreeing would change, read from the server when the preview opens: a master data save's changes against the
- * live version (null for a change that is not master data), or `refused` when it would no longer go through.
+ * live version (null for a change that is not master data), a message in full, or `refused` when it would no longer go
+ * through.
  */
-export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean };
+export type RequestPreview = { changes: CatalogueChange[] | null; refused: boolean; message?: MessagePreview };
 
-/** Whether Agree may be pressed: never before the second person can see what a master data save would change. */
-export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') =>
-  !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) ||
-  (typeof preview === 'object' && !preview.refused && preview.changes !== null);
+/** The audience cannot be named: the known problem it was chosen by no longer exists. It can only be refused. */
+export const audienceUnnamed = (message: Pick<MessagePreview, 'scope' | 'problem'>) =>
+  message.scope === 'problem' && message.problem === null;
 
-/** What "Agree" and "Refuse" send: the request's opaque id. */
+/**
+ * Whether Agree may be pressed: never before the second person can see what a master data save would change, or all of
+ * a message and who it is for, by name.
+ */
+export const mayAgree = (request: Pick<WaitingRequest, 'what'>, preview: RequestPreview | 'loading' | 'failed') => {
+  const shown = typeof preview === 'object' && !preview.refused ? preview : null;
+  // A message to the workspaces a problem hit, whose problem no longer exists, has no audience anyone can name.
+  if (MESSAGE_REQUESTS.some((kind) => kind === request.what))
+    return shown?.message !== undefined && !audienceUnnamed(shown.message);
+  return !MASTER_DATA_REQUESTS.some((kind) => kind === request.what) || (shown !== null && shown.changes !== null);
+};
+
+/** What "Agree", "Refuse" and "Take back" send: the request's opaque id. */
 export const decideRequestSchema = z.object({ requestId: z.uuid() });
 
 /** What a decision answers: done, or why nothing changed. */
 export type DecideResult = { ok: true } | { ok: false; error: 'not_usable' | 'asker_gone' | 'failed' };
+
+/** What a preview on the list confirms: a second person's agree or refuse, or the asker's own take back. */
+export type RequestDecision = 'agree' | 'refuse' | 'withdraw';
 
 /** The list's view model: the rows, the open preview and its decision. */
 export type SecondPersonView = {
@@ -124,10 +164,10 @@ export type SecondPersonView = {
   requests: WaitingRequest[] | null;
   onRetry: () => void;
   /** The request whose preview is open, with what would be sent. */
-  open: { request: WaitingRequest; decision: 'agree' | 'refuse' } | null;
+  open: { request: WaitingRequest; decision: RequestDecision } | null;
   /** What the open request would change: being read, read, or not readable. */
   preview: RequestPreview | 'loading' | 'failed';
-  onOpen: (request: WaitingRequest, decision: 'agree' | 'refuse') => void;
+  onOpen: (request: WaitingRequest, decision: RequestDecision) => void;
   onClose: () => void;
   /** Resolves to `false` when the server refused: the card then says why and stays open. */
   onConfirm: () => Promise<boolean>;

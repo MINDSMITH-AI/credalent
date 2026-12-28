@@ -883,6 +883,13 @@
       "when": 1798437512395,
       "tag": "0125_company_people_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1798441275942,
+      "tag": "0126_approval_withdrawn",
+      "breakpoints": true
     }
   ]
 }
