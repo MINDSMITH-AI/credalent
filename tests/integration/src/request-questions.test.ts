@@ -23,7 +23,7 @@ import {
   personFileIds,
 } from '@credalent/evidence/composition';
 import { ForbiddenError, type WorkspaceContext, type WorkspacesContract } from '@credalent/workspaces';
-import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
+import { createWorkspaces, takesAnswersAsSystem } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { seedJobRow } from './jobRow.ts';
@@ -202,7 +202,7 @@ beforeAll(async () => {
     readJobTitle: async () => 'Senior AI Engineer',
     readCompetencies: async () => competencies,
     cleanPortalFile: async (_tx, _workspaceId, _requestId, fileId) => clean.has(fileId),
-    workspaceActive: workspaceActiveAsSystem,
+    takesAnswers: takesAnswersAsSystem,
     deletePortalFiles: async () => 0,
     audit,
     now: () => NOW,

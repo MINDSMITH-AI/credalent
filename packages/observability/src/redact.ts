@@ -196,6 +196,8 @@ export const LISTED = {
     'content_filtered',
     'source_too_long',
   ],
+  // A message the worker did not run (AIV-P2-037).
+  'credalent.worker.outcome': ['workspace_suspended'],
   // How one CV parse or document read ended (AIV-P1-125): a fixed word, never the file or its text.
   'credalent.evidence.parse_outcome': ['ok', 'failed', 'unreadable', 'too_long'],
   // Who read a CV's text (AIV-P1-753): the free reader, Document Intelligence, or an earlier read of the same file.

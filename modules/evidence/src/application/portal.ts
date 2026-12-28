@@ -134,8 +134,8 @@ export type PortalPorts = OutcomePorts & {
   requestQuestionStoreFor(tx: Tx): RequestQuestionStore;
   /** True only for a clean `portal` file uploaded through this request's link. */
   cleanPortalFile(tx: Tx, workspaceId: string, requestId: string, fileId: string): Promise<boolean>;
-  /** False for a workspace that takes no new work (suspended, pending, rejected), read as the system in `tx`. */
-  workspaceActive(tx: Tx, workspaceId: string): Promise<boolean>;
+  /** Whether the workspace's requests may be answered: also while it is suspended (AIV-P2-037). */
+  takesAnswers(tx: Tx, workspaceId: string): Promise<boolean>;
   /** The job's title, the candidate's name and the job's competency names, read as the system in `tx`. */
   describe(
     tx: Tx,
@@ -182,8 +182,8 @@ export function portalUseCases(p: PortalPorts) {
       typeof key === 'string' ? await p.findToken(p.hash(key)) : key;
     if (!found) return null;
     return p.inWorkspace(found.workspaceId, async (tx) => {
-      // A suspended workspace takes no new work (AIV-P2-037): its links open nothing until it is reactivated.
-      if (!(await p.workspaceActive(tx, found.workspaceId))) return null;
+      // A pending or rejected workspace's links open nothing.
+      if (!(await p.takesAnswers(tx, found.workspaceId))) return null;
       const store = p.requestStoreFor(tx);
       // The account's way in keeps the link's own days: a request whose link has expired opens for neither.
       const expiresAt = found.expiresAt ?? (await store.linkExpiry(found.workspaceId, found.requestId));
@@ -464,13 +464,13 @@ export function portalUseCases(p: PortalPorts) {
 
     /**
      * The candidate's request on this job for their own list (AIV-P3-013), in the workspace's scoped transaction `tx`:
-     * waiting for them, or sent. Null for none, a draft, a closed one, one whose link has expired, or a workspace that
-     * takes no new work. Not authorised itself: the caller reached the candidate through the account's own link.
+     * waiting for them, or sent. Null for none, a draft, a closed one, one whose link has expired, or a workspace whose
+     * requests may not be answered (pending or rejected). Not authorised itself: the caller reached the candidate through the account's own link.
      */
     async requestFor(tx: Tx, workspaceId: string, candidateId: string, jobId: string): Promise<MyRequest | null> {
       const store = p.requestStoreFor(tx);
       const request = await store.getOpen(workspaceId, candidateId, jobId);
-      if (!request || !(await p.workspaceActive(tx, workspaceId))) return null;
+      if (!request || !(await p.takesAnswers(tx, workspaceId))) return null;
       if (request.status === 'answered') return { id: request.id, state: 'sent', count: 0, names: [] };
       const expiresAt = await store.linkExpiry(workspaceId, request.id);
       if (!expiresAt || !portalOpen(request.status, expiresAt, p.now())) return null;

@@ -688,6 +688,28 @@ export const teamImportRow = workspaces
   )
   .enableRLS();
 
+/**
+ * The worker's messages for a suspended workspace (AIV-P2-037), kept until reactivation: here and not on the queue,
+ * which drops a message after 14 days. Opaque ids only, as every envelope.
+ */
+export const heldMessage = workspaces
+  .table(
+    'held_message',
+    {
+      queue: text().notNull(),
+      messageId: uuid('message_id').notNull(),
+      workspaceId: uuid('workspace_id').notNull(),
+      envelope: jsonb().notNull(),
+      heldAt: timestamp('held_at', { withTimezone: true }).notNull(),
+    },
+    (t) => [
+      primaryKey({ columns: [t.queue, t.messageId] }),
+      index('held_message_workspace_idx').on(t.workspaceId, t.messageId),
+      tenantPolicy('held_message_tenant_isolation', t.workspaceId),
+    ],
+  )
+  .enableRLS();
+
 // The module's events (TeamInvitationRequested.v1) and its handled messages (packages/db outboxTable, inboxTable).
 export const outbox = outboxTable(workspaces);
 export const inbox = inboxTable(workspaces);

@@ -1,5 +1,5 @@
 {
-  "id": "388df5f0-b57f-43bd-a77f-4402a0aa13ac",
+  "id": "4909cc1f-d577-4402-b854-bb7e42259706",
   "prevId": "d5885953-292f-4e21-b385-517eb278a9e2",
   "version": "7",
   "dialect": "postgresql",
@@ -515,6 +515,90 @@
           "value": "(\"workspaces\".\"hand_over\".\"status\" = 'accepted') = (\"workspaces\".\"hand_over\".\"accepted_at\" is not null)"
         }
       },
+      "isRLSEnabled": true
+    },
+    "workspaces.held_message": {
+      "name": "held_message",
+      "schema": "workspaces",
+      "columns": {
+        "queue": {
+          "name": "queue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "message_id": {
+          "name": "message_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "envelope": {
+          "name": "envelope",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "held_at": {
+          "name": "held_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "held_message_workspace_idx": {
+          "name": "held_message_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "message_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "held_message_queue_message_id_pk": {
+          "name": "held_message_queue_message_id_pk",
+          "columns": [
+            "queue",
+            "message_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "held_message_tenant_isolation": {
+          "name": "held_message_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"workspaces\".\"held_message\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"workspaces\".\"held_message\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {},
       "isRLSEnabled": true
     },
     "workspaces.inbox": {
@@ -1431,86 +1515,6 @@
         }
       },
       "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "workspaces.owner_change": {
-      "name": "owner_change",
-      "schema": "workspaces",
-      "columns": {
-        "workspace_id": {
-          "name": "workspace_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "from_user_id": {
-          "name": "from_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_user_id": {
-          "name": "to_user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asked_by": {
-          "name": "asked_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "agreed_by": {
-          "name": "agreed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "apply_at": {
-          "name": "apply_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "owner_change_workspace_id_workspace_id_fk": {
-          "name": "owner_change_workspace_id_workspace_id_fk",
-          "tableFrom": "owner_change",
-          "tableTo": "workspace",
-          "schemaTo": "workspaces",
-          "columnsFrom": [
-            "workspace_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {
-        "owner_change_tenant_isolation": {
-          "name": "owner_change_tenant_isolation",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "public"
-          ],
-          "using": "\"workspaces\".\"owner_change\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
-          "withCheck": "\"workspaces\".\"owner_change\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
-        }
-      },
-      "checkConstraints": {
-        "owner_change_two_people_check": {
-          "name": "owner_change_two_people_check",
-          "value": "\"workspaces\".\"owner_change\".\"asked_by\" <> \"workspaces\".\"owner_change\".\"agreed_by\""
-        }
-      },
       "isRLSEnabled": true
     },
     "workspaces.recruiter_job": {
