@@ -812,8 +812,9 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await linkFor(RANA, theirs)).toBe('issued');
   });
 
-  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests -> this test failed (her answered
-  // request on the Dune Logistics job was listed)
+  // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests and `app.job_scope` set to 'all' around
+  // its read -> this test failed (her answered request on the Dune Logistics job was listed); re-checked 28 Dec 2026
+  // (AIV-P2-229): with the filter alone dropped it passes, the job scope policy on evidence.request hides the row.
   // SAFETY: mutation check: the `seen` filter dropped from refusedUploadCounts -> this test failed (the refused file of
   // the Dune Logistics request was counted)
   it('My desk: her answered requests and their refused uploads hold only the jobs she sees', async () => {

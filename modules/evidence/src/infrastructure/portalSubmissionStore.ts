@@ -343,7 +343,7 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
             eq(request.requestedBy, requestedBy),
             eq(request.status, 'answered'),
             isNotNull(request.ingestedAt),
-            // Something she sent is left to look at: "Delete what I sent" empties the first two, so the card then goes.
+            // Something she sent is left to look at: "Delete what I sent" empties the first two.
             or(
               exists(
                 tx
@@ -364,11 +364,22 @@ export function portalSubmissionStore(tx: Tx): PortalSubmissionStore {
                     ),
                   ),
               ),
-              // The "Practical facts" she sent are intake's (AIV-P2-229): that deletion does not remove them, so a
-              // request that asked for them stays listed.
-              // shortcut: listed too when she left the whole block empty, which this module cannot see; ask intake
-              // from My desk's loader if recruiters open cards that hold nothing.
-              sql`cardinality(${request.factsAsked}) > 0`,
+              // A request asking nothing about the work (AIV-P2-229) is listed for its "Practical facts": they are
+              // intake's and that deletion does not remove them. One with items keeps today's rule: no answer, no card.
+              // shortcut: so listed when she left the whole block empty, which this module cannot see, while a request
+              // of optional questions all left empty is not; ask intake from My desk's loader if recruiters open cards
+              // that hold nothing.
+              and(
+                sql`cardinality(${request.factsAsked}) > 0`,
+                notExists(
+                  tx
+                    .select({ one: sql`1` })
+                    .from(requestItem)
+                    .where(
+                      and(eq(requestItem.workspaceId, request.workspaceId), eq(requestItem.requestId, request.id)),
+                    ),
+                ),
+              ),
             ),
             notExists(pendingRead(documentRead)),
             notExists(pendingRead(linkRead)),

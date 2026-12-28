@@ -83,8 +83,9 @@ export type PortalSubmissionStore = {
     jobId: string,
   ): Promise<{ requested: Map<string, Set<string>>; deferred: Set<string> }>;
   /**
-   * Answered requests `requestedBy` sent, turned into evidence, with answers left (none after a deletion) and no read of
-   * theirs still to run; newest first.
+   * Answered requests `requestedBy` sent, processed, with no read of theirs still to run and something she sent left to
+   * look at: an answer to an item or a question (none after a deletion), or, for a request with no item, the
+   * "Practical facts" it asked for, which intake holds (AIV-P2-229); newest first.
    */
   answered(workspaceId: string, requestedBy: string): Promise<AnsweredRequest[]>;
   /** The candidate's newest sent request for the job with its answers (any status but draft); null when none. */

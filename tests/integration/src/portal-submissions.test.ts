@@ -17,7 +17,7 @@ import {
 import { createDb, withWorkspace, type Db, type Envelope } from '@credalent/db';
 import { createConsumer, handleIn, type Delivery, type Handler, limiter } from '@credalent/db/consumer';
 import { createRelay } from '@credalent/db/relay';
-import type { EvidenceContract, EvidencePortal, RecordEvidenceInput } from '@credalent/evidence';
+import type { EvidenceContract, EvidencePortal, FactAsk, RecordEvidenceInput } from '@credalent/evidence';
 import {
   createEvidence,
   createEvidenceMappingHandlers,
@@ -310,8 +310,9 @@ const claims = (candidateId: string): RecordEvidenceInput => ({
 });
 
 /** A request sent to the candidate for Senior AI Engineer, and its link's token. */
-async function sent(candidateId: string) {
+async function sent(candidateId: string, facts: FactAsk[] = []) {
   const draft = await as(w1, (ctx) => evidence.createDraftRequest(ctx, { candidateId, jobId: JOB }));
+  if (facts.length) await as(w1, (ctx) => evidence.saveRequestFacts(ctx, draft.id, facts));
   const { portalToken } = await as(w1, (ctx) =>
     evidence.sendRequest(
       ctx,
@@ -2305,6 +2306,8 @@ describe('Feature: A request that asks only questions or practical facts is coun
       });
       return created.personId;
     });
+    // His CV's claims, unless an earlier scenario recorded them: a score to compare.
+    if (!(await results(karim)).length) await as(w1, (ctx) => evidence.recordEvidence(ctx, claims(karim)));
     await pump();
   });
 
@@ -2352,4 +2355,23 @@ describe('Feature: A request that asks only questions or practical facts is coun
       expect(await results(karim)).toEqual(before);
     },
   );
+
+  it('a request with items and the block keeps the rule: once he deletes what he sent, it leaves My desk', async () => {
+    const open = await as(w1, (ctx) => evidence.getOpenRequest(ctx, karim, JOB));
+    if (open) await as(w1, (ctx) => evidence.closeRequest(ctx, open.id));
+    const request = await sent(karim, ['notice']);
+    const items = (await portal.openPortal(request.token))?.items ?? [];
+    expect(items.length).toBeGreaterThan(0);
+    expect(
+      await portal.saveAnswers(
+        request.token,
+        items.map((i) => ({ competencyId: i.competencyId, link: null, fileId: null, interview: true })),
+        true,
+      ),
+    ).toBe('sent');
+    await pump();
+    expect((await desk()).map((r) => r.requestId)).toContain(request.requestId);
+    expect(await portal.deleteSubmission(request.token)).toBe('deleted');
+    expect((await desk()).map((r) => r.requestId)).not.toContain(request.requestId);
+  });
 });
