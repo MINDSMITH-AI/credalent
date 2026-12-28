@@ -51,9 +51,11 @@ const urlFor = (role: string) =>
   `postgres://${role}:local_dev_only@${container.getHost()}:${container.getPort()}/${container.getDatabase()}`;
 // The platform log is append-only for every role, so each test reads it from where it started (`mark`).
 let mark = 0;
+// In the order it was written: an entry's id is a UUIDv7 that counts up within this process. Not `ctid`: a rolled-back
+// write leaves a dead row whose place a later entry takes once the page is pruned, which put it before `mark`.
 const wholeLog = () =>
   admin.execute<{ action: string; actor_id: string; subject_id: string | null; note: string | null; row: string }>(
-    sql`select action, actor_id, subject_id, note, e::text as row from audit.platform_entry e order by e.ctid`,
+    sql`select action, actor_id, subject_id, note, e::text as row from audit.platform_entry e order by e.id`,
   );
 const platformLog = async () => (await wholeLog()).slice(mark);
 const markLog = async () => void (mark = (await wholeLog()).length);
@@ -468,10 +470,21 @@ const storedInput = (id: string | null, m: ComposeInput) => ({ kind: 'message', 
 const askNews = async (m: ComposeInput, id: string | null = null, actorId = PIA) =>
   (await approvals.ask({ actorId, action: 'news.send_many', input: storedInput(id, m) })).id;
 /** As the console's agree action does it: the send as the asker, with the agreement first in its transaction. */
-const agreeNews = (requestId: string, m: ComposeInput, id: string | null = null, decider = THEO) => {
+/** The rights a message itself needs, as the console reads them from the stored request (`messageRights`). */
+const rightsOf = (m: ComposeInput): OperatorAction[] => [
+  ...(m.kind === 'act_now' ? (['news.act_now'] as const) : []),
+  ...(m.scope === 'chosen' ? (['workspaces.view'] as const) : []),
+];
+const agreeNews = (requestId: string, m: ComposeInput, id: string | null = null, decider = THEO, asker = PIA) => {
   const agreed = (tx: Parameters<Parameters<typeof app.transaction>[0]>[0]) =>
-    approvals.agree(tx, { actorId: decider, requestId, action: 'news.send_many', input: storedInput(id, m) });
-  return id === null ? newsConsole().create(PIA, m, agreed) : newsConsole().change(PIA, id, m, agreed);
+    approvals.agree(tx, {
+      actorId: decider,
+      requestId,
+      action: 'news.send_many',
+      input: storedInput(id, m),
+      alsoNeeds: rightsOf(m),
+    });
+  return id === null ? newsConsole().create(asker, m, agreed) : newsConsole().change(asker, id, m, agreed);
 };
 const storedNews = () =>
   admin.execute<{ id: string; title: string; created_by: string; expected_count: number; agreed: boolean }>(
@@ -551,6 +564,41 @@ describe('News to more than 500 people needs a second person (AIV-P2-226)', () =
       await stillUnused();
     },
   );
+
+  // SAFETY: mutation check: `may` in decidable checked `request.action` alone (ignored `alsoNeeds`) -> all three cases and the asker test below failed (the message was sent, or the request was refused by Mina)
+  it.each([
+    ['an "Act now" message', { kind: 'act_now' as const }],
+    ['a message to workspaces chosen from a list', { scope: 'chosen' as const }],
+    ['an "Act now" message to chosen workspaces', { kind: 'act_now' as const, scope: 'chosen' as const }],
+  ])(
+    'Scenario Outline: Nobody gets around the second person: %s: Marketing may neither agree nor refuse, an Admin agrees',
+    async (_what, over) => {
+      const m = newsMessage({ ...over, ...('scope' in over && { workspaceIds: [gulf] }) });
+      const id = await askNews(m);
+      await expect(agreeNews(id, m, null, MINA)).rejects.toSatisfy(refusal('role_refused'));
+      await expect(approvals.refuse({ actorId: MINA, requestId: id, alsoNeeds: rightsOf(m) })).rejects.toSatisfy(
+        refusal('role_refused'),
+      );
+      expect(await storedNews()).toEqual([]);
+      expect((await platformLog()).map((e) => e.action)).toEqual(['approval.asked']);
+      await stillUnused();
+      // Without the message's own rights named, Marketing's role would do: they are what refuses her.
+      await agreeNews(id, m, null, TOM);
+      expect((await storedNews()).map((b) => [b.created_by, b.agreed])).toEqual([[PIA, true]]);
+    },
+  );
+
+  it('an asker who has since lost "act now" (an Admin moved to Marketing) no longer sends one; a plain message of theirs still goes', async () => {
+    const urgent = newsMessage({ kind: 'act_now' });
+    const plain = newsMessage({ title: 'A plain one' });
+    const [first, second] = [await askNews(urgent, null, TOM), await askNews(plain, null, TOM)];
+    const [tom] = await admin.execute<{ id: string }>(sql`select id from ops.operator where user_id = ${TOM}`);
+    await team.change({ actorId: PIA, operatorId: tom?.id ?? '', role: 'marketing' });
+    await expect(agreeNews(first, urgent, null, THEO, TOM)).rejects.toSatisfy(refusal('asker_gone'));
+    expect(await storedNews()).toEqual([]);
+    await agreeNews(second, plain, null, THEO, TOM);
+    expect((await storedNews()).map((b) => [b.title, b.created_by])).toEqual([['A plain one', TOM]]);
+  });
 
   // SAFETY: mutation check: removed `eq(approvalRequest.inputHash, inputHash)` from the guarded update -> this test failed (other words were sent on Pia's request)
   it('the agreement is for exactly the words and audience that were asked: any other message is refused', async () => {

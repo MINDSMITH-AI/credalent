@@ -116,8 +116,12 @@ export function requestSummary(change: { kind: string; input: unknown } | null):
 
 /** A message as the second person reads it before agreeing: who it is for, how many that is now, and all its words. */
 export type MessagePreview = Omit<ComposeInput, 'problemId' | 'workspaceIds'> & {
-  /** How many workspaces were chosen from the list (scope `chosen`). */
-  workspaces: number;
+  /** The names of the workspaces chosen from the list (scope `chosen`), in order; empty for any other scope. */
+  workspaces: string[];
+  /** The known problem's title (scope `problem`); null when it is no longer listed, or for any other scope. */
+  problem: string | null;
+  /** For a change: the planned message it replaces, as it is stored now. `held`: its time has passed and it waits. */
+  replaces: { title: string; sendAt: Date; held: boolean } | null;
   /** The people it reaches, counted on the server when the preview opened (observed). */
   count: number;
 };

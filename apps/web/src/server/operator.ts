@@ -187,7 +187,7 @@ import { getDb } from './db';
 import { env } from './env';
 import { getCatalogue, getJobs } from './jobs';
 import { getNotifications, getTestMessages, outboundOn } from './notifications';
-import { getApprovals, getOperatorTeam, operatorRoleOn } from './operatorTeam';
+import { getApprovals, getOperatorTeam } from './operatorTeam';
 import { getBusinessRecords, getSalesReads } from './business';
 import { supportAnswerEmail } from './supportAnswerEmail';
 import { getSupportAccess } from './supportAccess';
@@ -560,18 +560,9 @@ export async function agreeRequest(requestId: string): Promise<void> {
         requestId,
         action: request.action,
         input: request.input,
+        // The rights the change itself needs, of both people, checked with the action under the agreement's locks.
+        alsoNeeds: alsoNeeds(change),
       });
-      // Read after the agreement, which holds both people's team rows locked until this transaction ends: neither
-      // role can change under the check.
-      // SAFETY: mutation check: removed this loop -> "a Marketing operator cannot agree to an act now message" and "an asker who lost act now" failed (operator.test.ts)
-      for (const right of alsoNeeds(change)) {
-        const may = async (email: string) => {
-          const role = await operatorRoleOn(tx, email);
-          return role !== null && operatorMay(role, right);
-        };
-        if (!(await may(decider.email))) throw new ApprovalError('role_refused');
-        if (!(await may(asker.email))) throw new ApprovalError('asker_gone');
-      }
     },
   );
 }
@@ -580,9 +571,10 @@ export async function agreeRequest(requestId: string): Promise<void> {
  * What agreeing to a waiting request would do, for its preview (AIV-P2-200): a master data save's changes against the
  * live version, field by field, computed now from the stored input by running the save and rolling it back; `refused`
  * when the save would no longer go through (the version moved on, the name was taken since). 403 for a role that may
- * not do the request's action. For a message to more than 500 people (AIV-P2-226): who it is for, how many people that
- * is now, how important, when, and all of its words; `refused` when it could no longer be sent (its time has passed,
- * nobody is left to tell, the planned message it changes has gone). Platform data only.
+ * not do the request's action. For a message to more than 500 people (AIV-P2-226): who it is for (the chosen
+ * workspaces by name, the known problem by its title), how many people that is now, how important, when, all of its
+ * words and, for a change, the planned message it replaces; `refused` when it could no longer be sent (its time has
+ * passed, nobody is left to tell, the planned message it changes has gone). Platform data only: never a member.
  */
 export async function previewRequest(requestId: string): Promise<RequestPreview> {
   await platformOperator('console.open');
@@ -595,8 +587,30 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
     const { id, message } = change.input as InputOf<'message'>;
     try {
       const count = await messageConsole().messages.expected(message, id);
-      const { problemId: _, workspaceIds, ...shown } = message;
-      return { changes: null, refused: false, message: { ...shown, workspaces: workspaceIds.length, count } };
+      const { problemId, workspaceIds, ...shown } = message;
+      // The audience as it was chosen, by name, read now: the second person agrees to these workspaces or this problem,
+      // not to a number. `alsoNeeds` above has asked `workspaces.view` of them for a chosen list.
+      const [names, problems, replaced] = await Promise.all([
+        message.scope === 'chosen'
+          ? opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })
+          : null,
+        message.scope === 'problem' ? supportConsole().listProblems() : null,
+        id === null ? null : messageConsole().messages.get(id),
+      ]);
+      const chosen = new Set(workspaceIds);
+      return {
+        changes: null,
+        refused: false,
+        message: {
+          ...shown,
+          count,
+          workspaces: names?.summaries.flatMap((w) => (chosen.has(w.id) ? [w.name] : [])).toSorted() ?? [],
+          problem: problems?.find((p) => p.id === problemId)?.title ?? null,
+          replaces: replaced
+            ? { title: replaced.title, sendAt: replaced.sendAt, held: replaced.heldAt !== null }
+            : null,
+        },
+      };
     } catch (error) {
       if (!(error instanceof BroadcastError)) throw error;
       log.warn({ area: 'ops', 'error.type': error.name }, 'request preview refused');
@@ -618,7 +632,13 @@ export async function previewRequest(requestId: string): Promise<RequestPreview>
 /** "Refuse" on a waiting request: nothing changes, and the request can no longer be agreed. 403 as `agreeRequest`. */
 export async function refuseRequest(requestId: string): Promise<void> {
   const { userId } = await platformOperator('console.open');
-  await getApprovals().refuse({ actorId: userId, requestId });
+  // The same further rights as agreeing: a role that could not agree to the request cannot close it either.
+  const request = (await getApprovals().waiting()).find((r) => r.id === requestId);
+  await getApprovals().refuse({
+    actorId: userId,
+    requestId,
+    alsoNeeds: alsoNeeds(request ? storedChange(request.input) : null),
+  });
 }
 
 /**
@@ -639,10 +659,11 @@ export async function waitingRequests(): Promise<WaitingRequest[] | null> {
   const { userId, role } = await platformOperator('console.open');
   const read = async () => {
     const waiting = (await getApprovals().waiting()).filter(
-      // The person who asked always sees their own, to take it back; anyone else only what their role could agree to.
+      // The person who asked always sees their own, whatever their role is now: they may only take it back, which the
+      // contract allows the asker alone. Anyone else sees only what their role could agree to.
       (r) =>
-        operatorMay(role, r.action) &&
-        (r.askedBy === userId || alsoNeeds(storedChange(r.input)).every((right) => operatorMay(role, right))),
+        r.askedBy === userId ||
+        [r.action, ...alsoNeeds(storedChange(r.input))].every((right) => operatorMay(role, right)),
     );
     return Promise.all(
       waiting.map(async ({ id, input, askedBy, askedAt, expiresAt }) => {

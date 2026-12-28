@@ -228,6 +228,8 @@ describe('Take back my own request', () => {
   });
 });
 
+const where = () => screen.getByRole('region', { name: 'The message' }).textContent;
+const first = () => within(screen.getByRole('region', { name: 'The message' })).getAllByRole('term')[0];
 const agree = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Agree' }) as HTMLButtonElement;
 
 // AIV-P2-226: the second person reads the whole message, and who it is for, before "Agree" can be pressed.
@@ -237,7 +239,9 @@ describe('Scenario: The second person reads all of it first (a message to more t
   const message = {
     roles: ['admin' as const, 'recruiter' as const],
     scope: 'all' as const,
-    workspaces: 0,
+    workspaces: [] as string[],
+    problem: null,
+    replaces: null,
     service: false,
     kind: 'good_to_know' as const,
     title: 'Planned maintenance on Friday',
@@ -294,13 +298,53 @@ describe('Scenario: The second person reads all of it first (a message to more t
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
-  it('a message that goes at once says so, and one to chosen workspaces says how many', async () => {
-    const now = { ...message, at: null, scope: 'chosen' as const, workspaces: 3, kind: 'act_now' as const };
-    render(<List requests={[asked]} preview={{ changes: null, refused: false, message: now }} />);
+  it('a message that goes at once says so; chosen workspaces are listed by name, 10 a page', async () => {
+    const workspaces = Array.from({ length: 12 }, (_, i) => `Workspace ${String(i + 1).padStart(2, '0')}`);
+    const now = { ...message, at: null, scope: 'chosen' as const, workspaces, kind: 'act_now' as const };
+    const { baseElement } = render(
+      <List requests={[asked]} preview={{ changes: null, refused: false, message: now }} />,
+    );
     await userEvent.click(screen.getByRole('button', { name: NAME }));
     const text = screen.getByRole('region', { name: 'The message' }).textContent;
     expect(text).toContain('As soon as you agree');
-    expect(text).toContain('3 workspaces chosen from a list');
+    expect(text).toContain('12 workspaces chosen from a list');
     expect(text).toContain('Act now · Bell, banner, email');
+    const table = within(screen.getByRole('dialog')).getByRole('table', { name: 'The chosen workspaces' });
+    const names = () =>
+      within(table)
+        .getAllByRole('cell')
+        .map((cell) => cell.textContent);
+    expect(names()).toEqual(workspaces.slice(0, 10));
+    expect((await axe.run(baseElement, { rules: { 'color-contrast': { enabled: false } } })).violations).toEqual([]);
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next page' }));
+    expect(names()).toEqual(['Workspace 11', 'Workspace 12']);
+  });
+
+  it('a message to the workspaces a problem hit names the problem, or says that it is no longer listed', async () => {
+    const hit = { ...message, scope: 'problem' as const, problem: 'CV uploads fail' };
+    const { rerender } = render(<List requests={[asked]} preview={{ changes: null, refused: false, message: hit }} />);
+    await userEvent.click(screen.getByRole('button', { name: NAME }));
+    expect(where()).toContain('Only workspaces hit by the problem “CV uploads fail”');
+    expect(screen.queryByRole('table', { name: 'The chosen workspaces' })).toBeNull();
+    rerender(
+      <List requests={[asked]} preview={{ changes: null, refused: false, message: { ...hit, problem: null } }} />,
+    );
+    expect(where()).toContain('Only workspaces hit by the problem “a problem no longer listed”');
+  });
+
+  it('a change names the planned message it replaces and its time, before its new words', async () => {
+    const change = request({ what: 'messageChange', subject: 'Maintenance moves to Saturday', reason: null });
+    const replaces = { title: 'Planned maintenance on Friday', sendAt: new Date('2026-12-28T05:00:00Z'), held: false };
+    const { rerender } = render(
+      <List requests={[change]} preview={{ changes: null, refused: false, message: { ...message, replaces } }} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Agree: Change the planned message/ }));
+    expect([first()?.textContent, first()?.nextElementSibling?.textContent]).toEqual([
+      'Replaces',
+      '“Planned maintenance on Friday”, planned for 28 December 2026, 09:00 Gulf time',
+    ]);
+    const held = { ...message, replaces: { ...replaces, held: true } };
+    rerender(<List requests={[change]} preview={{ changes: null, refused: false, message: held }} />);
+    expect(first()?.nextElementSibling?.textContent).toBe('“Planned maintenance on Friday”, held: its time has passed');
   });
 });

@@ -27,11 +27,34 @@ const cells: (Omit<DataTableColumn<Row>, 'header'> & { id: 'what' | 'askedBy' | 
 function MessageInFull({ message }: { message: MessagePreview }) {
   const t = useTranslations('ops.secondPerson.message');
   const tm = useTranslations('ops.messages');
+  const tp = useTranslations('pager');
+  const zone = zoneLabel('Asia/Dubai');
+  const [page, setPage] = useState(0);
+  const names = message.workspaces;
+  const pages = Math.max(1, Math.ceil(names.length / PAGE_SIZE));
+  const shown = Math.min(page, pages - 1);
+  const listed = names.slice(shown * PAGE_SIZE, (shown + 1) * PAGE_SIZE);
+  const { replaces } = message;
   const rows: [string, ReactNode][] = [
+    // A change: the planned message whose words and audience these replace, as it is stored now.
+    ...(replaces
+      ? [
+          [
+            t('replaces'),
+            replaces.held
+              ? t('replacesHeld', { title: replaces.title })
+              : t('replacesPlanned', { title: replaces.title, at: replaces.sendAt, zone }),
+          ] as [string, ReactNode],
+        ]
+      : []),
     [t('to'), message.roles.map((role) => tm(`role.${role}`)).join(', ')],
     [
       t('where'),
-      message.scope === 'chosen' ? t('chosen', { count: message.workspaces }) : tm(`scope.${message.scope}`),
+      message.scope === 'chosen'
+        ? t('chosen', { count: names.length })
+        : message.scope === 'problem'
+          ? t('problem', { title: message.problem ?? t('problemGone') })
+          : tm(`scope.${message.scope}`),
     ],
     [
       t('people'),
@@ -44,7 +67,7 @@ function MessageInFull({ message }: { message: MessagePreview }) {
     [
       t('when'),
       // The form's day and time are Gulf time, as the write page shows them.
-      message.at ? t('at', { at: sendTime(message.at, new Date(0)), zone: zoneLabel('Asia/Dubai') }) : t('onAgree'),
+      message.at ? t('at', { at: sendTime(message.at, new Date(0)), zone }) : t('onAgree'),
     ],
     [tm('compose.titleLabel'), message.title],
     [t('text'), message.body],
@@ -61,6 +84,34 @@ function MessageInFull({ message }: { message: MessagePreview }) {
           </div>
         ))}
       </dl>
+      {message.scope === 'chosen' && (
+        // Every chosen workspace by name: the second person agrees to this list, not to a number.
+        <div className="mt-3">
+          <DataTable
+            caption={t('workspaces')}
+            columns={[{ id: 'name', header: t('workspace'), cell: (row: { name: string }) => row.name }]}
+            rows={listed.map((name) => ({ name }))}
+            getRowId={(row) => row.name}
+            emptyMessage={t('noWorkspaces')}
+            footer={
+              <Pager
+                page={shown}
+                pages={pages}
+                onPage={setPage}
+                summary={tp('summary', {
+                  from: shown * PAGE_SIZE + 1,
+                  to: shown * PAGE_SIZE + listed.length,
+                  total: names.length,
+                })}
+                label={tp('label')}
+                previousLabel={tp('previous')}
+                nextLabel={tp('next')}
+                status={tp('status', { page: shown + 1, pages })}
+              />
+            }
+          />
+        </div>
+      )}
     </section>
   );
 }

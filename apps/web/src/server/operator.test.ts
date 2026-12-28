@@ -188,6 +188,7 @@ vi.mock('@credalent/interviews/composition', async (actual) => ({
 // AIV-P2-226: the hand-written messages, behind their console: the count, and the two writes.
 const news = vi.hoisted(() => ({
   expected: vi.fn(async (_message: unknown, _id?: string | null) => 0),
+  get: vi.fn(async (_id: string): Promise<unknown> => null),
   create: vi.fn(async (_by: string, _message: unknown, agreed?: (tx: unknown) => Promise<void>) => {
     await agreed?.('tx');
     return 'b1';
@@ -329,8 +330,6 @@ vi.mock('./operatorTeam', async () => {
       list: () => teamMembers(),
     }),
     getApprovals: () => approvals,
-    operatorRoleOn: async (_tx: unknown, email: string) =>
-      parseOperatorEmails(config.list).has(email) ? 'owner' : (roles.get(email) ?? null),
   };
 });
 type Proof = { operator: boolean; mfaAt: number | null; google: boolean };
@@ -1016,6 +1015,7 @@ describe('agreeRequest', () => {
       requestId: suspension.id,
       action: 'workspaces.suspend',
       input: suspension.input,
+      alsoNeeds: [],
     });
     expect(pausePublicListings).toHaveBeenCalledWith('tx', GULF, true);
     expect(approvals.agree.mock.invocationCallOrder[0]).toBeLessThan(
@@ -1130,7 +1130,7 @@ describe('agreeRequest', () => {
   it('refusing sends the decider and the request to the contract, which checks both people', async () => {
     session.mockResolvedValue(THEO);
     await refuseRequest(suspension.id);
-    expect(approvals.refuse).toHaveBeenCalledWith({ actorId: THEO, requestId: suspension.id });
+    expect(approvals.refuse).toHaveBeenCalledWith({ actorId: THEO, requestId: suspension.id, alsoNeeds: [] });
     expect(changeStatus).not.toHaveBeenCalled();
   });
 
@@ -1198,6 +1198,7 @@ const saveNews = (m: object, id: string | null = null) =>
 describe('a message to more than 500 people', () => {
   const TOM = '0190d4a2-0000-7000-8000-00000000a006';
   const PLANNED = '0190d4a2-0000-7000-8000-0000000019b1';
+  const RANIA_SUPPORT = '0190d4a2-0000-7000-8000-00000000a005';
 
   beforeEach(() => {
     users[TOM] = { id: TOM, email: 'tom.b@example.com', displayName: 'Tom B', createdAt: new Date(0) };
@@ -1258,6 +1259,7 @@ describe('a message to more than 500 people', () => {
       requestId: newsRequest(news620()).id,
       action: 'news.send_many',
       input: newsRequest(news620()).input,
+      alsoNeeds: [],
     });
     // A change goes to the planned message it names.
     approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED)]);
@@ -1274,38 +1276,70 @@ describe('a message to more than 500 people', () => {
     expect(news.create).not.toHaveBeenCalled();
   });
 
-  // SAFETY: mutation check: removed the `for (const right of alsoNeeds(change))` loop from agreeRequest's agreement -> the three refused cases failed (the message was sent)
+  // The refusal itself is the approvals contract's, on real PostgreSQL (ops-second-person.test.ts): here, that the
+  // console hands it the rights the stored message needs, for agreeing and for refusing.
+  // SAFETY: mutation check: passed `alsoNeeds: []` from agreeRequest and refuseRequest -> all three cases failed
   it.each([
-    ['an "Act now" message', { kind: 'act_now' }],
-    ['a message to workspaces chosen from a list', { scope: 'chosen', workspaceIds: [GULF] }],
-  ])('Scenario Outline: a Marketing operator cannot agree to %s; an Admin can', async (_what, over) => {
+    ['an "Act now" message', { kind: 'act_now' }, ['news.act_now']],
+    ['a message to workspaces chosen from a list', { scope: 'chosen', workspaceIds: [GULF] }, ['workspaces.view']],
+    [
+      'an "Act now" message to chosen workspaces',
+      { kind: 'act_now', scope: 'chosen' },
+      ['news.act_now', 'workspaces.view'],
+    ],
+  ])('Scenario Outline: agreeing to or refusing %s asks its own rights of both people', async (_what, over, rights) => {
     approvals.waiting.mockResolvedValue([newsRequest(news620(over))]);
+    session.mockResolvedValue(THEO);
+    await agreeRequest(newsRequest(news620()).id);
+    expect(approvals.agree).toHaveBeenCalledWith('tx', expect.objectContaining({ actorId: THEO, alsoNeeds: rights }));
+    await refuseRequest(newsRequest(news620()).id);
+    expect(approvals.refuse).toHaveBeenCalledWith({
+      actorId: THEO,
+      requestId: newsRequest(news620()).id,
+      alsoNeeds: rights,
+    });
+  });
+
+  it("the contract's refusal of a role without those rights reaches the caller, and nothing is sent after it", async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }))]);
+    approvals.agree.mockRejectedValueOnce(new ApprovalError('role_refused'));
     session.mockResolvedValue(TOM);
     await expect(agreeRequest(newsRequest(news620()).id)).rejects.toMatchObject({ code: 'role_refused' });
-    roles.set('tom.b@example.com', 'admin');
-    await agreeRequest(newsRequest(news620()).id);
-    expect(news.create).toHaveBeenCalledTimes(2);
   });
 
-  it('an asker who has since lost "act now" (moved to Marketing) no longer sends one: asker_gone', async () => {
-    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }), null, TOM)]);
+  it('refusing a request that is no longer waiting is left to the contract, with no further rights', async () => {
+    approvals.waiting.mockResolvedValue([]);
     session.mockResolvedValue(THEO);
-    await expect(agreeRequest(newsRequest(news620()).id)).rejects.toMatchObject({ code: 'asker_gone' });
-    // A plain message of theirs still goes.
-    approvals.waiting.mockResolvedValue([newsRequest(news620(), null, TOM)]);
-    await agreeRequest(newsRequest(news620()).id);
+    await refuseRequest('0190d4a2-0000-7000-8000-0000000000e9');
+    expect(approvals.refuse).toHaveBeenCalledWith(expect.objectContaining({ alsoNeeds: [] }));
   });
 
-  it('Scenario: The second person reads all of it first: the preview has the audience, the count read now and every word', async () => {
-    const m = news620({ scope: 'chosen', workspaceIds: [GULF], at: { day: '2026-12-28', time: '09:00' } });
+  // SAFETY: mutation check: returned `workspaces: []`, `problem: null` and `replaces: null` from previewRequest -> the three audience tests below failed
+  it('Scenario: The second person reads all of it first: chosen workspaces are shown by name, with the count read now and every word', async () => {
+    const OTHER = '0190d4a2-0000-7000-8000-0000000000b9';
+    const m = news620({ scope: 'chosen', workspaceIds: [GULF, DEMO], at: { day: '2026-12-28', time: '09:00' } });
     approvals.waiting.mockResolvedValue([newsRequest(m)]);
     news.expected.mockResolvedValue(620);
+    listSummaries.mockResolvedValue({
+      total: 3,
+      summaries: [
+        { ...summary, id: OTHER, name: 'Not Chosen Co' },
+        { ...summary, id: GULF, name: 'Gulf Talent Partners' },
+        { ...summary, id: DEMO, name: 'Demo Hiring Co' },
+      ],
+    });
     session.mockResolvedValue(THEO);
     const { problemId: _, workspaceIds: __, ...words } = m as Record<string, unknown>;
     expect(await previewRequest(newsRequest(m).id)).toEqual({
       changes: null,
       refused: false,
-      message: { ...words, workspaces: 1, count: 620 },
+      message: {
+        ...words,
+        count: 620,
+        workspaces: ['Demo Hiring Co', 'Gulf Talent Partners'],
+        problem: null,
+        replaces: null,
+      },
     });
     // What can no longer be sent reads as refused, so Agree stays off.
     news.expected.mockRejectedValue(new BroadcastError('past_time'));
@@ -1313,6 +1347,45 @@ describe('a message to more than 500 people', () => {
     // Marketing may not name workspaces, so may not read or agree to this one.
     session.mockResolvedValue(TOM);
     await expect(previewRequest(newsRequest(m).id)).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+  });
+
+  it('a message to the workspaces a known problem hit names the problem, read now; no workspace list is read for it', async () => {
+    const PROBLEM = '0190d4a2-0000-7000-8000-0000000019c1';
+    const m = news620({ scope: 'problem', problemId: PROBLEM });
+    approvals.waiting.mockResolvedValue([newsRequest(m)]);
+    news.expected.mockResolvedValue(620);
+    supportConsole.listProblems.mockResolvedValue([
+      { id: '0190d4a2-0000-7000-8000-0000000019c2', title: 'Sign-in is slow' },
+      { id: PROBLEM, title: 'CV uploads fail' },
+    ]);
+    listSummaries.mockClear();
+    session.mockResolvedValue(TOM);
+    expect((await previewRequest(newsRequest(m).id)).message).toMatchObject({
+      scope: 'problem',
+      problem: 'CV uploads fail',
+      workspaces: [],
+    });
+    expect(listSummaries).not.toHaveBeenCalled();
+    // A problem that is no longer listed has no title to show.
+    supportConsole.listProblems.mockResolvedValue([]);
+    expect((await previewRequest(newsRequest(m).id)).message?.problem).toBeNull();
+  });
+
+  it('a change shows the planned message it replaces, as it is stored now: its title and its time', async () => {
+    const m = news620({ title: 'Maintenance moves to Saturday' });
+    approvals.waiting.mockResolvedValue([newsRequest(m, PLANNED)]);
+    news.expected.mockResolvedValue(620);
+    const sendAt = new Date('2026-12-28T05:00:00Z');
+    news.get.mockResolvedValue({ title: 'Planned maintenance on Friday', body: 'Old words.', sendAt, heldAt: null });
+    session.mockResolvedValue(THEO);
+    const shown = await previewRequest(newsRequest(m).id);
+    expect(news.get).toHaveBeenCalledWith(PLANNED);
+    expect(shown.message).toMatchObject({
+      title: 'Maintenance moves to Saturday',
+      replaces: { title: 'Planned maintenance on Friday', sendAt, held: false },
+    });
+    news.get.mockResolvedValue({ title: 'Planned maintenance on Friday', sendAt, heldAt: new Date() });
+    expect((await previewRequest(newsRequest(m).id)).message?.replaces?.held).toBe(true);
   });
 
   it('the home lists a message by its title; Marketing sees no "act now" request of someone else\'s, and does see its own', async () => {
@@ -1325,6 +1398,24 @@ describe('a message to more than 500 people', () => {
     expect(await waitingRequests()).toEqual([]);
     approvals.waiting.mockResolvedValue([newsRequest(news620(), PLANNED, TOM)]);
     expect(await waitingRequests()).toEqual([expect.objectContaining({ what: 'messageChange', mine: true })]);
+  });
+
+  // AIV-P2-227. SAFETY: mutation check: required `operatorMay(role, r.action)` of the asker too -> this test failed
+  it('a person who asked still sees their own request after moving to a role that may not do it, to take it back', async () => {
+    approvals.waiting.mockResolvedValue([newsRequest(news620({ kind: 'act_now' }), null, TOM)]);
+    roles.set('tom.b@example.com', 'support');
+    session.mockResolvedValue(TOM);
+    expect(await waitingRequests()).toEqual([expect.objectContaining({ what: 'message', mine: true })]);
+    // Someone else in that role sees nothing of it.
+    users[RANIA_SUPPORT] = {
+      id: RANIA_SUPPORT,
+      email: 'rania.k@example.com',
+      displayName: 'Rania K',
+      createdAt: new Date(0),
+    };
+    roles.set('rania.k@example.com', 'support');
+    session.mockResolvedValue(RANIA_SUPPORT);
+    expect(await waitingRequests()).toEqual([]);
   });
 });
 
@@ -1510,6 +1601,7 @@ describe('the operator team: invitations, roles and removals', () => {
       requestId: 'r-owner',
       action: 'team.owner',
       input: request.input,
+      alsoNeeds: [],
     });
     // The email is from the person who asked.
     await options.withLink('tx', invitation, 't');

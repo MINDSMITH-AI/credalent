@@ -156,6 +156,22 @@ describe('architecture boundaries (ADR-002, AGENTS.md 1.8 and 9)', () => {
     ).toEqual(['apps/web/src/server/teamElsewhere.ts']);
   });
 
+  // AIV-P2-226, AIV-P2-227: the message console and the approvals contract are built where the guard is, nowhere else.
+  // SAFETY: mutation check: removed the second-person-built-in-server check -> this test failed
+  // SAFETY: mutation check: dropped createMessageConsole from SECOND_PERSON_BUILDERS -> this test failed (newsElsewhere.ts, features/news missing); dropped createApprovals -> failed (approvalsElsewhere.ts missing)
+  // SAFETY: mutation check: allowed every file to build both (the file patterns matched anything) -> this test failed (empty list)
+  it('createMessageConsole outside server/operator.ts, or createApprovals outside server/operatorTeam.ts and the worker, is reported', () => {
+    expect(
+      findViolations(fixture('operator-writes'))
+        .filter((v) => v.rule === 'second-person-built-in-server')
+        .map((v) => v.file),
+    ).toEqual([
+      'apps/web/src/features/news/services/send.ts',
+      'apps/web/src/server/approvalsElsewhere.ts',
+      'apps/web/src/server/newsElsewhere.ts',
+    ]);
+  });
+
   // AIV-P3-008: the candidate site's recruiter-role context is used by candidate-site code only.
   // SAFETY: mutation check: removed the candidate-site-context-only check -> this test failed
   // SAFETY: mutation check: allowed every apps file (dropped the CANDIDATE_SITE_CONTEXT_USERS test) -> this test failed (features/jobs missing)

@@ -162,6 +162,17 @@ const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // build them too; they are not apps.
 const TEAM_BUILDER = /\b(?:createOperatorTeam|createTeamConsole)\b/;
 const TEAM_BUILDER_FILES = /[/\\]src[/\\]server[/\\](?:operator|operatorTeam)\.ts$/;
+// AIV-P2-226, AIV-P2-227: the hand-written messages' console takes the second person's agreement as a hook it cannot
+// tell from an empty one, and the approvals contract takes whoever its caller names. So an app builds the first only in
+// server/operator.ts (behind `guarded`) and the second only in server/operatorTeam.ts, which hands it to operator.ts,
+// and in the worker, which reads what waits for the operator emails.
+const SECOND_PERSON_BUILDERS: [RegExp, RegExp][] = [
+  [/\bcreateMessageConsole\b/, /[/\\]apps[/\\]web[/\\]src[/\\]server[/\\]operator\.ts$/],
+  [
+    /\bcreateApprovals\b/,
+    /[/\\]apps[/\\](?:web[/\\]src[/\\]server[/\\]operatorTeam|backend[/\\]worker[/\\]src[/\\]main)\.ts$/,
+  ],
+];
 const WORKER_MAIN = /[/\\]worker[/\\]src[/\\]main\.ts$/;
 // AIV-P3-008: the candidate site's workspace context runs as a fixed recruiter-role actor with no member, so only the
 // candidate site (its server wiring, features and pages) may get or build it.
@@ -471,6 +482,18 @@ export function findViolations(root: string): Violation[] {
           file: rel,
           detail:
             "an app builds the operator team's contracts (createOperatorTeam, createTeamConsole) only in server/operatorTeam.ts and server/operator.ts: their writes check no caller (ADR-029)",
+        });
+
+      if (
+        kind === 'apps' &&
+        !/\.test\.tsx?$/.test(file) &&
+        SECOND_PERSON_BUILDERS.some(([builder, files]) => builder.test(readFileSync(file, 'utf8')) && !files.test(file))
+      )
+        violations.push({
+          rule: 'second-person-built-in-server',
+          file: rel,
+          detail:
+            'an app builds the message console (createMessageConsole) only in server/operator.ts, and the approvals contract (createApprovals) only in server/operatorTeam.ts and the worker: nothing else may hand a message its agreement, or decide a request (ADR-029 point 8)',
         });
 
       if (

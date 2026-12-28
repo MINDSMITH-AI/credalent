@@ -141,9 +141,10 @@ export function broadcastConsole(ports: {
       workspaceIds: input.scope === 'chosen' ? [...new Set(workspaceIds)] : [],
       sendAt,
       expectedCount,
-      // Written by every save from its own agreement, so new words or a new audience never keep an old one. The worker
-      // sends in full only a row that has it.
-      secondPersonAgreed: expectedCount > SECOND_PERSON_OVER,
+      // Whether a second person agreed to this save, written by every save, so new words or a new audience never keep
+      // an old agreement. Not "is it over 500 now": agreed at 498 people, it still goes in full when it has grown to
+      // 503 by its time. The worker sends in full only a row that has it.
+      secondPersonAgreed: agreed,
     };
   }
 

@@ -1994,6 +1994,23 @@ describe('operator messages', () => {
       expect(await told2()).toBe(510);
     });
 
+    // SAFETY: mutation check: stored `secondPersonAgreed: expectedCount > SECOND_PERSON_OVER` in `checked` -> this test failed (not marked agreed at 498, then held at 503 with nobody told)
+    it('an agreed message that was under 500 when it was agreed still goes in full: 505 asked, 498 agreed, 503 at its time', async () => {
+      // The request was asked at 505 people (the console's count); by the agreement three have left.
+      const id = await consoleOf(498).messages.create(PIA, message({ at }), agreedBySecond);
+      expect(await limitRow(id)).toMatchObject({ expected: 498, agreed: true });
+      clock = new Date('2026-11-16T08:00:00.000Z');
+      expect(await fanOut(readsOf(503))).toEqual({ sent: 1, failed: 0 });
+      expect([await told2(), (await limitRow(id))?.held]).toEqual([503, false]);
+      // One person sending 498 alone is not marked, and is held when it has grown to 503.
+      clock = new Date('2026-11-16T06:00:00.000Z');
+      const alone = await consoleOf(498).messages.create(PIA, message({ at, title: 'Sent alone' }));
+      expect(await limitRow(alone)).toMatchObject({ expected: 498, agreed: false });
+      clock = new Date('2026-11-16T08:00:00.000Z');
+      expect(await fanOut(readsOf(503))).toEqual({ sent: 0, failed: 0 });
+      expect((await limitRow(alone))?.held).toBe(true);
+    });
+
     // SAFETY: mutation check: `change` kept the stored `secondPersonAgreed` (left it out of the update) -> this test failed (still marked agreed after the smaller change, and sent in full past 500)
     it('Scenario: Changing an agreed message needs a new agreement, and a change never keeps an old one', async () => {
       const id = await consoleOf(620).messages.create(PIA, message({ at }), agreedBySecond);
