@@ -59,6 +59,8 @@ describe('every AI handler goes through the shared reschedule helper', () => {
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.filter((call) => !/\bpause: held\b/.test(call))).toEqual([]);
     expect(main).toMatch(/const held = createHeldMessages\(sideDb, now\);/);
+    // Each release under a message id of its own.
+    expect(main).toMatch(/held\.releaseAll\([^;]*releaseSender\(scheduler, now\),/);
     // The release is the first thing the minute's pass does, with nothing between that could skip it.
     expect(main).toMatch(
       /if \(now\(\)\.getTime\(\) - notifiedAt >= NOTIFY_EVERY_MS\) \{\s*notifiedAt = now\(\)\.getTime\(\);\s*try \{\s*const released = await releaseHeld\(\);/,

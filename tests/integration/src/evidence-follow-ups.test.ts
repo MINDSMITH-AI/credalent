@@ -736,6 +736,45 @@ describe('Feature: Suspend a workspace, the worker (AIV-P2-037)', () => {
     expect(ai).toHaveBeenCalledTimes(1);
   });
 
+  // Duplicate detection (a later tier) would drop a second send under the same message id.
+  // SAFETY: mutation check: `releaseSender` scheduled without the retry, so under the event's id -> this test failed
+  it('gives each release of one held message its own message id, and the work still runs once', async () => {
+    // By computed path: the integration typecheck does not follow into the worker app.
+    const { createScheduler, releaseSender } = (await import(
+      join(import.meta.dirname, '../../../apps/backend/worker/src/serviceBus.ts')
+    )) as {
+      createScheduler: (senderFor: (queue: string) => unknown) => unknown;
+      releaseSender: (scheduler: unknown, now: () => Date) => Parameters<typeof held.release>[1];
+    };
+    const onBus: { messageId: string; body: Envelope }[] = [];
+    const onto = releaseSender(
+      createScheduler(() => ({
+        scheduleMessages: async (message: (typeof onBus)[number]) => (onBus.push(message), [onBus.length]),
+      })),
+      now,
+    );
+    const asked = newEnvelope(AiAsked, {
+      workspaceId: w1,
+      payload: { requestId: crypto.randomUUID() },
+      occurredAt: clock,
+    });
+    await status('suspended');
+    await to('assessment', asked);
+    await status('active');
+    ai.mockClear();
+    const stops: typeof onto = async (queue, envelope) => {
+      await onto(queue, envelope);
+      throw new Error('the worker stopped');
+    };
+    await expect(held.release(w1, stops, 100)).rejects.toThrow('the worker stopped');
+    clock = new Date(clock.getTime() + 60_000);
+    await held.release(w1, onto, 100);
+    expect(onBus.map((m) => m.body.id)).toEqual([asked.id, asked.id]);
+    expect(new Set(onBus.map((m) => m.messageId)).size).toBe(2);
+    for (const { body } of onBus) await to('assessment', body);
+    expect(ai).toHaveBeenCalledTimes(1);
+  });
+
   // SAFETY: mutation check: stillDue no longer asked `requestAsks` for a reminder -> both cases failed
   it.each(['answered', 'closed'])('a reminder held in the queue is not sent once its request is %s', async (after) => {
     clock = SENT_ON;

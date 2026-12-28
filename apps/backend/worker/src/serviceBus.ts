@@ -53,6 +53,13 @@ export function createScheduler(senderFor: (queue: string) => ServiceBusSender):
   };
 }
 
+/**
+ * How held work goes back on its queue (AIV-P2-037): as a retry does, so each release has a message id of its own.
+ * Attempt 0: it has used no delivery.
+ */
+export const releaseSender = (scheduler: Scheduler, now: () => Date) => (queue: string, envelope: Envelope) =>
+  scheduler.schedule(queue, envelope, now(), { attempt: 0 });
+
 /** A received message as the consumer's Delivery, settled on `receiver`. */
 export const toDelivery = (receiver: ServiceBusReceiver, message: ServiceBusReceivedMessage): Delivery => ({
   body: message.body,
