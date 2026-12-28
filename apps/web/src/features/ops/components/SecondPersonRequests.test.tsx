@@ -107,7 +107,7 @@ describe('Scenario: Ask, then agree (the list and the preview)', () => {
   });
 
   it('a suspension whose reason members will see says so in its preview, and an older request does not', async () => {
-    const seen = "The workspace's members will see this reason.";
+    const seen = 'The workspace’s members will see this reason.';
     await openAgree({ membersSeeReason: true });
     expect(screen.getByRole('dialog').textContent).toContain(seen);
     cleanup();

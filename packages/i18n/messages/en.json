@@ -2714,7 +2714,7 @@
       "at": "{value, date, dayMonth}, {value, time, clock} {timeZone}",
       "asked": "Asked",
       "reason": "Reason",
-      "membersSeeReason": "The workspace's members will see this reason.",
+      "membersSeeReason": "The workspace’s members will see this reason.",
       "waiting": "Waiting for a second person",
       "unknownPerson": "Someone no longer listed",
       "unnamed": "one entry",
@@ -3267,7 +3267,7 @@
           "done": "Workspace suspended.",
           "hint": "At least 10 characters. Recorded in the audit logs and shown to the workspace’s members.",
           "confirm": "Suspend",
-          "reason": "Reason (required, shown to the workspace's members)"
+          "reason": "Reason (required, shown to the workspace’s members)"
         },
         "reactivate": {
           "open": "Reactivate",
