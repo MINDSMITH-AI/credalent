@@ -16,15 +16,13 @@ import { JOB_SCOPED_ROLES, type WorkspaceContext } from '@credalent/workspaces';
 import {
   CV_LABEL,
   cvClaims,
-  cvWorkLinks,
   hiddenText,
   looksLike,
   nameFromCv,
   namesFromCv,
   mergeNotes,
+  newClaims,
   pageSpan,
-  profileLogins,
-  repositoryLinks,
   type CvExtraction,
   type CvLayout,
   type CvParseStatus,
@@ -32,12 +30,13 @@ import {
   PARSE_GIVE_UP_MS,
   type SourceNote,
 } from '../domain/cv.ts';
-import { linksBehindText, type CvLink } from '../domain/cvLinks.ts';
+import { linksInCv, type CvLink } from '../domain/cvLinks.ts';
 import { EvidenceError, type EvidenceItem, type EvidenceSource } from '../domain/evidence.ts';
 import { LINK_LABEL, type LinkVia } from '../domain/link.ts';
 import type { MappingFailureReason } from '../domain/mapping.ts';
 import type { Ports } from './evidence.ts';
 import { candidateAccess } from './reach.ts';
+import type { HoldPorts } from './keptReads.ts';
 import type { MappingStore } from './mapping.ts';
 import type { queueProfileExpansion } from './profileExpansion.ts';
 import type { RequestLinkReadInput } from './linkRead.ts';
@@ -69,7 +68,7 @@ export type DocumentIntelligencePort = {
   analyze(data: Buffer, contentType: string, photoOfPage?: boolean): Promise<CvLayout>;
 };
 
-/** Raise the number when a reader or `CvLayout` changes: a file read before then is read again. */
+/** Raise the number when a reader, `CvLayout` or a link rule changes: a file read before then is read again. */
 const READ_VERSION = `${PARSE_CV_VERSION}/1`;
 
 export type CvParse = {
@@ -78,6 +77,10 @@ export type CvParse = {
   candidateId: string;
   status: CvParseStatus;
   reread: boolean;
+  /** Which read is kept on the row (AIV-P1-754), and the reader version that queued the CV's links (AIV-P1-703). */
+  readKey: string | null;
+  linksVersion: string | null;
+  linksNotRead: number;
 };
 
 /** Over one workspace-scoped transaction; every method filters by `workspaceId`. */
@@ -92,10 +95,25 @@ export type CvParseStore = {
   pendingForFile(workspaceId: string, fileId: string): Promise<string[]>;
   /** Sets the status only while pending, waiting or failed; false when another delivery finished it first. */
   finish(workspaceId: string, sourceId: string, status: Exclude<CvParseStatus, 'pending'>): Promise<boolean>;
-  /** Sets a `parsed` parse back to pending as asked for `at`; false when it is not parsed (or not this workspace's). */
-  reread(workspaceId: string, sourceId: string, at: Date): Promise<boolean>;
-  /** Records how many of the CV's work links were past the cap and not read (AIV-P1-470). */
-  setLinksNotRead(workspaceId: string, sourceId: string, count: number): Promise<void>;
+  /**
+   * Sets a parse that ended, or one still `pending` from before `staleBefore`, back to pending as asked for `at`, a
+   * `parsed` one for its links only; false while it is being read, for a `refused` one, and in another workspace.
+   */
+  reread(workspaceId: string, sourceId: string, at: Date, staleBefore: Date): Promise<boolean>;
+  /**
+   * What the CV's links came to: how many work links were past the cap and not read (AIV-P1-470), how many links of any
+   * kind were new, and the reader version that found them (AIV-P1-703); the last two null when the links behind the
+   * file's words could not be read.
+   */
+  setLinks(
+    workspaceId: string,
+    sourceId: string,
+    links: { linksNotRead: number; linksQueued: number | null; linksVersion: string | null },
+  ): Promise<void>;
+  /** The words of every item stored for the source. */
+  excerpts(workspaceId: string, sourceId: string): Promise<string[]>;
+  /** A pending parse waiting out a model outage counts as asked for at `at`, its next try (AIV-P1-424). */
+  waitingForModel(workspaceId: string, sourceId: string, at: Date): Promise<void>;
   /**
    * Sets a `failed` parse, or one still `pending` from before `staleBefore`, back to pending as asked for `at`; null when
    * it is neither (or not this workspace's).
@@ -113,10 +131,14 @@ export type CvParseStore = {
       status: CvParseStatus;
       requestedAt: Date;
       linksNotRead: number;
+      linksQueued: number | null;
     }[]
   >;
   /** Every CV source of the candidate, newest first, with its file id and parse status (AIV-P1-707). */
-  listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
+  listForCandidate(
+    workspaceId: string,
+    candidateId: string,
+  ): Promise<(Omit<CandidateCv, 'stuck' | 'askedAt'> & { requestedAt: Date })[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   /** `exceptSourceIds`: reads left out of the count. */
   pendingReads(workspaceId: string, candidateIds: string[], exceptSourceIds?: readonly string[]): Promise<number>;
@@ -148,14 +170,37 @@ export type CvPorts = Pick<Ports, 'authorize' | 'newId' | 'now'> & {
 export type CvStatusView = {
   candidateId: string;
   /** `linksNotRead`: the CV's work links past the cap of 5, not read (AIV-P1-470). */
-  cv: { sourceId: string; fileId: string | null; status: CvParseStatus; linksNotRead?: number } | null;
+  cv:
+    | ({ sourceId: string; fileId: string | null; status: CvParseStatus; linksNotRead?: number } & Partial<CvReadState>)
+    | null;
   mappingFailed: MappingFailureReason | null;
   /** Mapped, and nothing links to the job's competencies (AIV-P1-468): read, but found nothing that speaks to them. */
   nothingFound: boolean;
 };
 
+/** How a CV's latest read stands, beside its status. */
+export type CvReadState = {
+  /** A `failed` status that is only a read with no result for too long (AIV-P1-705): not read yet, not unreadable. */
+  stuck?: true;
+  /** When the read was last asked for: a person's re-read is over once this is theirs and it is no longer pending. */
+  askedAt: Date;
+  /** How many new links the last finished read queued; null until one ends, and for a re-read that failed (AIV-P1-703). */
+  linksQueued: number | null;
+};
+
 /** One stored CV of a candidate (AIV-P1-707): opaque ids, its read status and when it came in. */
-export type CandidateCv = { sourceId: string; fileId: string | null; status: CvParseStatus; addedAt: Date };
+export type CandidateCv = {
+  sourceId: string;
+  fileId: string | null;
+  status: CvParseStatus;
+  addedAt: Date;
+} & CvReadState;
+
+/** Which CV "Re-read CV and links" is for (AIV-P1-703): `sourceId`, or the candidate's newest without one. */
+export type RereadTarget = { candidateId: string; jobId: string; sourceId?: string | undefined };
+/** The links a re-read would queue: those the CV lists that are not read, pending or kept already. */
+export type RereadLinks = { repositories: number; profiles: number; links: number };
+export type RereadPlan = RereadLinks | 'nothing_new' | null;
 
 export type RequestCvParseInput = {
   candidateId: string;
@@ -212,10 +257,18 @@ const forJob = (r: { jobId: string; candidateId: string }) => `${r.jobId} ${r.ca
 
 export function cvParseUseCases(
   ports: CvPorts &
-    Pick<Ports, 'audit' | 'candidateJob' | 'peopleInReach' | 'publishMappingRequested' | 'storeFor'> & {
+    Pick<Ports, 'audit' | 'candidateJob' | 'peopleInReach' | 'publishMappingRequested' | 'storeFor'> &
+    Pick<ParsePorts, 'readLocally' | 'readLinks'> & {
       mappingStoreFor(tx: Tx): MappingStore;
+      /** The addresses of every link of the candidate that is read, pending or kept: URLs, and profiles' logins. */
+      knownLinks(tx: Tx, workspaceId: string, candidateId: string): Promise<ReadonlySet<string>>;
+      /** A clean file, read in a transaction of its own; absent where the app has no storage. */
+      readFile?: ((workspaceId: string, fileId: string) => ReturnType<ParsePorts['readCleanFile']>) | undefined;
+      /** How long a read may wait for a result before it is stuck. */
+      stuckMs?: number | undefined;
     },
 ) {
+  const { stuckMs = PARSE_GIVE_UP_MS } = ports;
   const { cvStoreFor, authorize, audit, candidateJob, mappingStoreFor, publishMappingRequested, newId, now } = ports;
   const access = candidateAccess(ports);
   /**
@@ -227,6 +280,25 @@ export function cvParseUseCases(
     for (const id of candidateIds)
       await authorize(ctx, 'candidate.view', (await candidateJob(ctx, id, jobId)) ?? undefined);
   };
+  /** A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed. */
+  const readState = <C extends { status: CvParseStatus; requestedAt: Date }>({ requestedAt: askedAt, ...cv }: C) =>
+    cv.status === 'pending' && askedAt.getTime() < now().getTime() - stuckMs
+      ? { ...cv, askedAt, status: 'failed' as const, stuck: true as const }
+      : { ...cv, askedAt };
+  /** The CV a re-read is for, once its job is authorised, open and the candidate's. */
+  const cvToReread = async (ctx: WorkspaceContext, { candidateId, jobId, sourceId }: RereadTarget) => {
+    const job = await candidateJob(ctx, candidateId, jobId);
+    // SAFETY: a recruiter in a group is refused a candidate she does not see and an unknown one alike (ADR-029 point 11).
+    if (job || ctx.reach) await authorize(ctx, 'candidate.create', job ?? undefined);
+    if (!job) throw new EvidenceError('not_found');
+    assertJobOpen(job);
+    const store = cvStoreFor(ctx.tx);
+    const id = sourceId ?? (await store.newestPerCandidate(ctx.workspaceId, [candidateId]))[0]?.sourceId;
+    const found = id ? await store.find(ctx.workspaceId, id) : null;
+    // SAFETY: a CV named by id must be this candidate's, whose job was authorised above (AGENTS.md 1.3).
+    if (found?.parse.candidateId !== candidateId.toLowerCase()) throw new EvidenceError('cv_not_found');
+    return { ...found, linksRead: found.parse.status === 'parsed' && found.parse.linksVersion === READ_VERSION };
+  };
   /** Each job's candidates' CV statuses for it, in the order given. The caller has authorised them. */
   async function statusesOf(ctx: WorkspaceContext, candidatesOf: ReadonlyMap<string, readonly string[]>) {
     const jobIds = [...candidatesOf.keys()];
@@ -235,15 +307,8 @@ export function cvParseUseCases(
     const failed = new Map(
       (await mappings.failed(ctx.workspaceId, jobIds, candidateIds)).map((f) => [forJob(f), f.reason]),
     );
-    const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
-    // A parse whose last delivery never reached the handler stays pending for good: past the limit it reads as failed.
     const newest = await cvStoreFor(ctx.tx).newestPerCandidate(ctx.workspaceId, candidateIds);
-    const cvs = new Map(
-      newest.map(({ candidateId, requestedAt, ...cv }) => [
-        candidateId,
-        cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
-      ]),
-    );
+    const cvs = new Map(newest.map(({ candidateId, ...cv }) => [candidateId, readState(cv)]));
     const empty = new Map(
       (await mappings.withoutLinks(ctx.workspaceId, jobIds, candidateIds)).map((r) => [forJob(r), r.createdAt]),
     );
@@ -335,7 +400,7 @@ export function cvParseUseCases(
 
     /**
      * A person asks for a CV that could not be read to be read again (AIV-P1-134): only a `failed` parse, or one pending
-     * past PARSE_GIVE_UP_MS (shown as failed), set back to pending, with `CvParseRequested.v1` for the same source; never
+     * past `stuckMs` (shown as not read yet), set back to pending, with `CvParseRequested.v1` for the same source; never
      * a new source. `jobId` is the job it is asked from: one the candidate applied to, and not closed (AIV-P1-725).
      * Audited as the last statement.
      */
@@ -354,7 +419,7 @@ export function cvParseUseCases(
       if (!job) throw new EvidenceError('not_found');
       assertJobOpen(job);
       const at = now();
-      const retried = await store.retry(ctx.workspaceId, sourceId, at, new Date(at.getTime() - PARSE_GIVE_UP_MS));
+      const retried = await store.retry(ctx.workspaceId, sourceId, at, new Date(at.getTime() - stuckMs));
       if (!retried) throw new EvidenceError('not_retryable');
       await ports.publishParseRequested(
         ctx.tx,
@@ -370,34 +435,66 @@ export function cvParseUseCases(
     },
 
     /**
-     * "Re-read CV and links" (AIV-P1-703): sets the candidate's newest parsed CV back to pending and writes
-     * `CvParseRequested.v1` for the same source. The worker then reads the file again and queues its links through the
-     * guarded queues, once each; claims and score stay. Admins and recruiters, on the candidate's job. Audited
-     * (`cv.reread`) as the last statement. `EvidenceError('not_found')` for a job they never applied to,
-     * `cv_not_found` with no CV, `not_retryable` unless the CV is parsed (a second request while it runs writes nothing).
+     * What "Re-read CV and links" would queue (AIV-P1-703), for its preview; writes nothing. Access as `rereadCv`. The
+     * answer reads the file, so it is a function the caller runs once its transaction has ended: null when it cannot be
+     * counted here (a scan, or a file whose links could not be read), and `nothing_new` when today's reader has read
+     * this CV's links already.
      */
-    async rereadCv(ctx: WorkspaceContext, candidateId: string, jobId: string): Promise<void> {
-      const job = await candidateJob(ctx, candidateId, jobId);
-      if (!job) throw new EvidenceError('not_found');
-      await authorize(ctx, 'candidate.create', job);
-      assertJobOpen(job);
-      const store = cvStoreFor(ctx.tx);
-      const [cv] = await store.newestPerCandidate(ctx.workspaceId, [candidateId]);
-      if (!cv) throw new EvidenceError('cv_not_found');
-      const at = now();
-      if (!(await store.reread(ctx.workspaceId, cv.sourceId, at))) throw new EvidenceError('not_retryable');
+    async planReread(ctx: WorkspaceContext, target: RereadTarget): Promise<() => Promise<RereadPlan>> {
+      const { source, linksRead } = await cvToReread(ctx, target);
+      const { workspaceId } = ctx;
+      const known = await ports.knownLinks(ctx.tx, workspaceId, source.candidateId);
+      const fresh = (addresses: string[]) => addresses.filter((address) => !known.has(address)).length;
+      return async () => {
+        if (linksRead) return 'nothing_new';
+        const file = source.blobFileId && (await ports.readFile?.(workspaceId, source.blobFileId));
+        if (!file || typeof file === 'string') return null;
+        const layout = await ports.readLocally(file.data);
+        if (!layout) return null;
+        const behind = await ports.readLinks(file.data);
+        if (!behind) return null;
+        const found = linksInCv(layout, behind, detectUnusualContent);
+        return {
+          repositories: fresh(found.repositories),
+          profiles: fresh(found.profiles),
+          links: fresh(found.links),
+        };
+      };
+    },
+
+    /**
+     * "Re-read CV and links" (AIV-P1-703): sets the CV back to pending and writes `CvParseRequested.v1` for the same
+     * source. The worker reads the file again and queues its links through the guarded queues, once each; a parsed CV's
+     * claims and score stay, and one not read yet gets its first full parse. Admins and recruiters, on the candidate's
+     * job. Audited (`cv.reread`, with the planned counts) as the last statement. Null, with nothing written, when
+     * today's reader has read this CV's links already. `EvidenceError('not_found')` for a job they never applied to,
+     * `cv_not_found` for no such CV of theirs, `not_retryable` while it is being read or once the content filter
+     * refused its text (it would be refused, and charged, again).
+     */
+    async rereadCv(
+      ctx: WorkspaceContext,
+      target: RereadTarget,
+      planned: RereadLinks | null = null,
+    ): Promise<{ askedAt: Date } | null> {
+      const { parse, source, linksRead } = await cvToReread(ctx, target);
+      if (linksRead) return null;
+      const askedAt = now();
+      const staleBefore = new Date(askedAt.getTime() - stuckMs);
+      if (!(await cvStoreFor(ctx.tx).reread(ctx.workspaceId, source.id, askedAt, staleBefore)))
+        throw new EvidenceError('not_retryable');
       await ports.publishParseRequested(
         ctx.tx,
-        { id: cv.sourceId, workspaceId: ctx.workspaceId, candidateId, createdAt: at },
-        `cv-parse:${cv.sourceId}:reread:${newId()}`,
+        { ...source, createdAt: askedAt },
+        `cv-parse:${source.id}:reread:${newId()}`,
       );
       await audit(ctx, {
         action: 'cv.reread',
         note: 'Re-read CV and links',
-        subject: { type: 'source', id: cv.sourceId },
-        before: { status: 'parsed' },
-        after: { status: 'pending', jobId },
+        subject: { type: 'source', id: source.id },
+        before: { status: parse.status },
+        after: { status: 'pending', jobId: target.jobId, ...planned },
       });
+      return { askedAt };
     },
 
     /**
@@ -467,10 +564,7 @@ export function cvParseUseCases(
      */
     async listCandidateCvs(ctx: WorkspaceContext, candidateId: string): Promise<CandidateCv[]> {
       await access.onCandidate(ctx, 'file.download', candidateId);
-      const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
-      return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map((cv) =>
-        cv.status === 'pending' && cv.addedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
-      );
+      return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map(readState);
     },
 
     async getCvParse(ctx: WorkspaceContext, sourceId: string): Promise<CvParseView | null> {
@@ -491,6 +585,7 @@ export function cvParseUseCases(
 export type CvApplicant = { displayName: string; unnamed: boolean; emails: string[]; phones: string[] };
 
 export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
+  Pick<HoldPorts, 'personHeld'> &
   Pick<Ports, 'publishRecorded'> & {
     /**
      * A clean file's purpose, type and bytes (the files module, in `tx`); `pending` while it waits for its scan,
@@ -512,8 +607,8 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
     readLocally(data: Buffer): Promise<CvLayout | null>;
     /** The hex SHA-256 of a file's bytes. */
     sha256(data: Buffer): string;
-    /** The links behind the file's words (AIV-P1-704); none when the file's link table cannot be read. Never throws. */
-    readLinks(data: Buffer): Promise<CvLink[]>;
+    /** The links behind the file's words (AIV-P1-704); null when the file's link table could not be read. Never throws. */
+    readLinks(data: Buffer): Promise<CvLink[] | null>;
     /**
      * `parseCvRequest` of @credalent/ai on the CV text as the one `cv` source, checked by the citation contract, with
      * the applicant's identifiers (AIV-P1-080). Called with no transaction open.
@@ -531,12 +626,12 @@ export type ParsePorts = Pick<CvPorts, 'cvStoreFor' | 'newId' | 'now'> &
     readPerson(tx: Tx, workspaceId: string, candidateId: string): Promise<CvApplicant | null>;
     /** Names an unnamed applicant from the CV and audits it, as the system, in `tx`; never overwrites a name. */
     nameApplicant(tx: Tx, workspaceId: string, candidateId: string, name: string): Promise<void>;
-    /** `queueRepositoryRead` (AIV-P1-076): one pending read per candidate and link, as the system, in `tx`. */
-    queueRead(tx: Tx, workspaceId: string, input: RequestRepositoryReadInput): Promise<unknown>;
+    /** `queueRepositoryRead` (AIV-P1-076): one pending read per candidate and link, as the system, in `tx`. This and the two below: false when it was asked for before. */
+    queueRead(tx: Tx, workspaceId: string, input: RequestRepositoryReadInput): Promise<boolean>;
     /** `queueLinkRead` (AIV-P1-470): one pending read per candidate and link, by the guarded link reader, in `tx`. */
-    queueLink(tx: Tx, workspaceId: string, input: RequestLinkReadInput & { via: LinkVia }): Promise<unknown>;
+    queueLink(tx: Tx, workspaceId: string, input: RequestLinkReadInput & { via: LinkVia }): Promise<boolean>;
     /** `queueProfileExpansion` (AIV-P1-112): one pending expansion per candidate and profile, in `tx`. */
-    queueProfile(tx: Tx, workspaceId: string, input: Parameters<typeof queueProfileExpansion>[3]): Promise<unknown>;
+    queueProfile(tx: Tx, workspaceId: string, input: Parameters<typeof queueProfileExpansion>[3]): Promise<boolean>;
     /** Adds the CV's emails and phones to the candidate record (the candidates module, in `tx`). */
     recordContact(
       tx: Tx,
@@ -588,6 +683,7 @@ export async function parseCv(
     queueRead,
     queueLink,
     queueProfile,
+    personHeld,
     newId,
     now,
   } = ports;
@@ -628,56 +724,54 @@ export async function parseCv(
     throw error;
   }
   if (!layout.content.trim()) return end('unreadable');
-  // Before the paid extraction; never throws, an unreadable link table gives none.
+  // Before the paid extraction; never throws, and the text's own links are queued when the link table cannot be read.
   const behind = await readLinks(file.data);
 
   const instructions = detectUnusualContent(layout.content);
   // Every link the CV lists, by the same guarded queues as a first parse; each queue reads a link once per candidate, so
   // a re-read (AIV-P1-703) queues only what is new, and a held person's links are kept, not fetched (AIV-P2-160).
-  const queueLinks = async (tx: Tx, hidden: ReturnType<typeof hiddenText>) => {
+  const queueLinks = async (tx: Tx, linksVersion: string | null) => {
+    const listed = linksInCv(layout, behind ?? [], detectUnusualContent);
+    const { candidateId, synthetic } = source;
+    const queued: boolean[] = [];
     // A repository the CV links is read like an application's link. No login and no emails: CV contact is unverified, so
     // it never makes commits count as the candidate's (the read then says authorship is unclear).
-    // A link a reader cannot see queues nothing (AIV-P1-119): a hidden line never makes the system fetch anything.
-    // Links behind words (a PDF annotation, a DOCX hyperlink) are appended to the text and read by the same functions
-    // (AIV-P1-704): the same caps, de-duplication, https rule and exclusions.
-    const excluded = [...instructions, ...hidden];
-    const linkText = [
-      layout.content,
-      ...linksBehindText(behind, layout, excluded, (w) => detectUnusualContent(w).length > 0),
-    ].join('\n');
-    for (const url of repositoryLinks(linkText, excluded))
-      await queueRead(tx, workspaceId, {
-        candidateId: source.candidateId,
-        url,
-        githubLogin: null,
-        emails: [],
-        synthetic: source.synthetic,
-      });
-    // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470), at most 5, CV
-    // order; social profiles and mail links are not work. Hidden or AI-aimed text queues nothing, as above.
-    const work = cvWorkLinks(linkText, excluded);
-    for (const url of work.links)
-      await queueLink(tx, workspaceId, {
-        candidateId: source.candidateId,
-        url,
-        label: LINK_LABEL,
-        synthetic: source.synthetic,
-        via: 'cv',
-      });
-    if (work.notRead > 0) await cvStoreFor(tx).setLinksNotRead(workspaceId, sourceId, work.notRead);
+    for (const url of listed.repositories)
+      queued.push(await queueRead(tx, workspaceId, { candidateId, url, githubLogin: null, emails: [], synthetic }));
+    // Any other work link (a portfolio, a case study, GitLab) goes to the guarded link reader (AIV-P1-470).
+    for (const url of listed.links)
+      queued.push(await queueLink(tx, workspaceId, { candidateId, url, label: LINK_LABEL, synthetic, via: 'cv' }));
     // A profile the CV links is expanded on the worker, never fetched here; its repositories stay "Authorship unclear".
-    for (const login of profileLogins(linkText, excluded))
-      await queueProfile(tx, workspaceId, { candidateId: source.candidateId, login, synthetic: source.synthetic });
+    for (const login of listed.profiles)
+      queued.push(await queueProfile(tx, workspaceId, { candidateId, login, synthetic }));
+    await cvStoreFor(tx).setLinks(workspaceId, sourceId, {
+      // Without the link table this count is of the text's links only, so it never lowers an earlier read's.
+      linksNotRead: behind ? listed.notRead : Math.max(listed.notRead, found.parse.linksNotRead),
+      // SAFETY: links that could not be read are never "read" or "none new", so a person can ask for them again.
+      linksQueued: queued.filter(Boolean).length || (behind ? 0 : null),
+      // shortcut: a file whose link table can never be read offers a re-read for ever, each confirm one audit entry and at
+      // most one Document Intelligence read; store a permanent failure apart from a timeout if the pilot shows repeated
+      // re-reads.
+      linksVersion: behind && linksVersion,
+    });
   };
-  // A CV a person asked to read again is read for its links only (AIV-P1-703): no second model call, no second set of
-  // claims, no new mapping, so the score cannot move.
-  if (found.parse.reread)
-    return steps.write(async (tx) => {
+  // A parsed CV a person asked to read again is read for its links only (AIV-P1-703): no second model call, no second set
+  // of claims, no new mapping, so the score cannot move.
+  const { reread, readKey: keptKey } = found.parse;
+  const rereadLinks = (linksVersion: string | null) =>
+    steps.write(async (tx) => {
       if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
       parseOutcome('ok');
-      await queueLinks(tx, hiddenText(layout, true));
+      await queueLinks(tx, linksVersion);
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     });
+  // Someone held has no score to move, so their claims are refreshed too, unless this reader made them: then the model
+  // would be paid for the same answer.
+  const refresh =
+    reread &&
+    !keptKey?.startsWith(`${READ_VERSION}:`) &&
+    (await steps.read((tx) => personHeld(tx, workspaceId, source.candidateId)));
+  if (reread && !refresh) return rereadLinks(READ_VERSION);
   const applicant = await steps.read((tx) => readPerson(tx, workspaceId, source.candidateId));
   if (!applicant) throw new Error('applicant not found for the CV parse');
   // The placeholder redacts nothing, so an unnamed applicant's CV goes to the model only once its name is known (AIV-P1-090).
@@ -700,9 +794,12 @@ export async function parseCv(
         applicant,
       ));
   } catch (error) {
+    const permanent = PERMANENT_AI_FAILURES.some((kind) => error instanceof kind);
+    // The links are read even when the model does not answer; no version, so a person can ask for the claims again.
+    if (reread && (permanent || error instanceof BudgetExceeded)) return rereadLinks(null);
     // The daily budget is spent: the handler schedules the parse for the next UTC day (AIV-P1-089).
     if (error instanceof BudgetExceeded) return end('waiting', null);
-    if (PERMANENT_AI_FAILURES.some((kind) => error instanceof kind))
+    if (permanent)
       return end(
         error instanceof ContentFiltered ? 'refused' : 'unreadable',
         error instanceof SourceTooLong ? 'too_long' : 'failed',
@@ -732,12 +829,25 @@ export async function parseCv(
     if (!(await cvStoreFor(tx).finish(workspaceId, sourceId, 'parsed'))) return null;
     parseOutcome('ok');
     await cvStoreFor(tx).keepRead(workspaceId, sourceId, readKey, { layout, extraction });
+    await queueLinks(tx, READ_VERSION);
+    if (refresh) {
+      // SAFETY: someone picked for assessment while the model ran keeps the claims their score rests on.
+      const added = (await personHeld(tx, workspaceId, source.candidateId))
+        ? newClaims(items, await cvStoreFor(tx).excerpts(workspaceId, sourceId))
+        : [];
+      if (added.length > 0) {
+        await cvStoreFor(tx).insertItems(added, []);
+        const ids = added.map((i) => i.id);
+        // Keyed by the first new item: the source's own key was used by its first parse.
+        await publishRecorded(tx, source, ids, `source:${sourceId}:${ids[0]}`);
+      }
+      return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
+    }
     // SAFETY: a source with claims never gets a second set, whatever asked for this parse (AIV-P1-703).
     if (await cvStoreFor(tx).hasItems(workspaceId, sourceId))
       return { status: 'parsed' as const, notes: 0, candidateId: source.candidateId };
     await cvStoreFor(tx).insertItems(items, notes);
     await recordContact(tx, workspaceId, source.candidateId, contact);
-    await queueLinks(tx, hidden);
     // A parsed CV is always mapped (AIV-P1-468): the mapping reads its text, so one that yields no claim statement is
     // still read against each job's competencies, and is never left "Not yet scored" with no result at all.
     await publishRecorded(

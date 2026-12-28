@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   usedThisMonth: vi.fn(async () => 500),
   claimLimit: vi.fn(),
   seatsUsed: vi.fn(async () => 10),
+  trialSeatLimit: vi.fn(async (): Promise<number | null> => null),
+  pilot: false,
   listJobs: vi.fn(async () => [{ stage: 'closed' }, { stage: 'round_1' }]),
 }));
 vi.mock('./entitlements', () => ({
@@ -20,7 +22,8 @@ vi.mock('./entitlements', () => ({
 }));
 vi.mock('@credalent/billing/composition', () => ({ claimLimit: h.claimLimit }));
 vi.mock('./jobs', () => ({ getJobs: () => ({ listJobs: h.listJobs }) }));
-vi.mock('./workspace', () => ({ getWorkspaces: () => ({ seatsUsed: h.seatsUsed }) }));
+vi.mock('./workspace', () => ({ getWorkspaces: () => ({ seatsUsed: h.seatsUsed, trialSeatLimit: h.trialSeatLimit }) }));
+vi.mock('./flags', () => ({ pilotMode: () => h.pilot }));
 
 const WORKSPACE = '0190d4a2-0000-7000-8000-0000000000a1';
 // A new transaction per request: the guard keeps one read for each.
@@ -64,6 +67,21 @@ describe('the web guard', () => {
     expect(await featureLock(ctx(), 'core.members')).toBeNull();
     expect(h.seatsUsed).not.toHaveBeenCalled();
     expect(h.claimLimit).not.toHaveBeenCalled();
+  });
+
+  // AIV-P5-056: the running trial's places are the members limit, whatever the plan read says.
+  it('a running trial limits the members to its places, and the pilot never does', async () => {
+    holds({ 'core.members': { kind: 'limit', value: 25, source: 'default-plan' } });
+    h.trialSeatLimit.mockResolvedValue(3);
+    expect(await featureState(ctx(), 'core.members')).toMatchObject({
+      lock: { error: 'quota_reached', feature: 'core.members' },
+      limit: 3,
+    });
+    h.pilot = true;
+    holds({ 'core.members': { kind: 'on', source: 'pilot' } });
+    expect(await featureLock(ctx(), 'core.members')).toBeNull();
+    h.pilot = false;
+    h.trialSeatLimit.mockResolvedValue(null);
   });
 
   it('reads once for one transaction', async () => {

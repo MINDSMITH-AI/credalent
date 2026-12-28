@@ -1,4 +1,5 @@
 import { anyOf } from '@credalent/db/any-of';
+import { inWholeWorkspace } from '@credalent/db/tenant-policy';
 import { removeModuleVectors } from '@credalent/ai/search';
 import type { Tx } from '@credalent/db/client';
 import { and, asc, desc, eq, getTableColumns, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
@@ -146,35 +147,40 @@ export function evidenceStore(tx: Tx): EvidenceStore {
           )
           .orderBy(desc(mapping.createdAt), desc(mapping.id))
           .limit(1);
-      const rows = await tx
-        .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
-        .from(item)
-        .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
-        // At most one read per source (its primary key); a source with none was not read from a repository link.
-        .leftJoin(
-          repositoryRead,
-          and(eq(repositoryRead.workspaceId, source.workspaceId), eq(repositoryRead.sourceId, source.id)),
-        )
-        // A link in the CV (AIV-P1-470) says so on its chip, as a repository the CV's profile led to does.
-        .leftJoin(linkRead, and(eq(linkRead.workspaceId, source.workspaceId), eq(linkRead.sourceId, source.id)))
-        .where(
-          and(
-            eq(item.workspaceId, workspaceId),
-            candidateId === undefined ? undefined : eq(item.candidateId, candidateId),
-            candidateIds === undefined ? undefined : inArray(item.candidateId, [...candidateIds]),
-            itemId === undefined ? undefined : eq(item.id, itemId),
-            itemIds === undefined ? undefined : inArray(item.id, [...itemIds]),
-            unmapped ? isNull(item.mappingId) : undefined,
-            // A structured reference belongs only to its job and never needs a model to identify its claims.
-            unmapped || jobId !== null
-              ? sql`not exists (select 1 from ${referenceDetail} ref
+      // The whole workspace (AIV-P1-410): under a narrowed job scope another job's structured reference would be hidden
+      // from the `not exists` below, and its items listed here.
+      // SAFETY: mutation check: these rows read without inWholeWorkspace -> job-scope.test.ts "another job's reference" failed
+      const rows = await inWholeWorkspace(tx, () =>
+        tx
+          .select({ item, source, via: repositoryRead.via, linkVia: linkRead.via })
+          .from(item)
+          .innerJoin(source, and(eq(source.workspaceId, item.workspaceId), eq(source.id, item.sourceId)))
+          // At most one read per source (its primary key); a source with none was not read from a repository link.
+          .leftJoin(
+            repositoryRead,
+            and(eq(repositoryRead.workspaceId, source.workspaceId), eq(repositoryRead.sourceId, source.id)),
+          )
+          // A link in the CV (AIV-P1-470) says so on its chip, as a repository the CV's profile led to does.
+          .leftJoin(linkRead, and(eq(linkRead.workspaceId, source.workspaceId), eq(linkRead.sourceId, source.id)))
+          .where(
+            and(
+              eq(item.workspaceId, workspaceId),
+              candidateId === undefined ? undefined : eq(item.candidateId, candidateId),
+              candidateIds === undefined ? undefined : inArray(item.candidateId, [...candidateIds]),
+              itemId === undefined ? undefined : eq(item.id, itemId),
+              itemIds === undefined ? undefined : inArray(item.id, [...itemIds]),
+              unmapped ? isNull(item.mappingId) : undefined,
+              // A structured reference belongs only to its job and never needs a model to identify its claims.
+              unmapped || jobId !== null
+                ? sql`not exists (select 1 from ${referenceDetail} ref
               where ref.workspace_id = ${workspaceId} and ref.source_id = ${source.id}
               ${unmapped ? sql`` : sql`and ref.job_id <> ${jobId}`})`
-              : undefined,
-            jobId === null ? undefined : or(isNull(item.mappingId), sql`${item.mappingId} = (${newestRun(jobId)})`),
-          ),
-        )
-        .orderBy(asc(item.createdAt), asc(item.id));
+                : undefined,
+              jobId === null ? undefined : or(isNull(item.mappingId), sql`${item.mappingId} = (${newestRun(jobId)})`),
+            ),
+          )
+          .orderBy(asc(item.createdAt), asc(item.id)),
+      );
       if (rows.length === 0) return [];
       const links = await tx
         .select()
@@ -197,23 +203,26 @@ export function evidenceStore(tx: Tx): EvidenceStore {
       // An open contradiction shows its items as "Contradictory"; a resolved one, its limit (AIV-P1-029). One with the
       // candidate's answer to an evidence request withholds nothing (AIV-P1-275). The outer columns are qualified by hand:
       // Drizzle renders a one-table select's columns bare, which this subquery would read as its own.
-      const comparisons = await tx
-        .select({
-          ...getTableColumns(comparison),
-          withSubmission: sql<boolean>`exists (select 1 from ${item} answered join ${source} answered_source
+      // Every job's (AIV-P1-410): a contradiction found while mapping another job still stands against the item.
+      const comparisons = await inWholeWorkspace(tx, () =>
+        tx
+          .select({
+            ...getTableColumns(comparison),
+            withSubmission: sql<boolean>`exists (select 1 from ${item} answered join ${source} answered_source
             on answered_source.workspace_id = answered.workspace_id and answered_source.id = answered.source_id
             where answered.workspace_id = comparison.workspace_id
               and answered.id in (comparison.item_id, comparison.other_item_id)
               and answered_source.kind in ('portal_submission', 'assessment', 'portfolio', 'certification'))`,
-        })
-        .from(comparison)
-        .where(
-          and(
-            eq(comparison.workspaceId, workspaceId),
-            eq(comparison.outcome, 'contradiction'),
-            or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
+          })
+          .from(comparison)
+          .where(
+            and(
+              eq(comparison.workspaceId, workspaceId),
+              eq(comparison.outcome, 'contradiction'),
+              or(inArray(comparison.itemId, ids), inArray(comparison.otherItemId, ids)),
+            ),
           ),
-        );
+      );
       return current.map(({ item: { mappingId: _run, ...own }, source: src, via: repositoryVia, linkVia }) => ({
         ...own,
         ...shownAs(own, comparisons),
@@ -394,6 +403,13 @@ export async function jobBoundSources(
   candidateIds: readonly string[],
 ): Promise<{ sourceId: string; jobId: string }[]> {
   if (candidateIds.length === 0) return [];
+  // Over every job (AIV-P1-410): what to hide from a narrowed member is learnt from the jobs they cannot see. Ids only.
+  // SAFETY: mutation check: read without inWholeWorkspace -> group-evidence.test.ts "what entered through the other
+  // job's request or interview" failed
+  return inWholeWorkspace(tx, () => boundSources(tx, workspaceId, candidateIds));
+}
+
+async function boundSources(tx: Tx, workspaceId: string, candidateIds: readonly string[]) {
   const answers = await tx
     .selectDistinct({ sourceId: portalSubmission.sourceId, jobId: request.jobId })
     .from(portalSubmission)
@@ -463,7 +479,11 @@ export async function jobBoundSources(
  * with, the request's candidate and its job, since an answer is that job's alone. A file nothing here holds is left
  * out. Unauthorised: the caller decides who may open it.
  */
-export const readFileOwnersAsSystem = async (
+export const readFileOwnersAsSystem = (tx: Tx, workspaceId: string, fileIds: readonly string[]) =>
+  // Over every job, as `jobBoundSources` is: an answer on a hidden job must still say whose job it is.
+  inWholeWorkspace(tx, () => fileOwners(tx, workspaceId, fileIds));
+
+const fileOwners = async (
   tx: Tx,
   workspaceId: string,
   fileIds: readonly string[],
@@ -501,23 +521,26 @@ export const readFileOwnersAsSystem = async (
  */
 export async function evidenceSignatures(tx: Tx, workspaceId: string, candidateIds: readonly string[]) {
   if (candidateIds.length === 0) return new Map<string, string>();
-  const rows = await tx
-    .select({
-      candidateId: item.candidateId,
-      count: sql<string>`count(*)`,
-      latest: sql<string>`max(${item.createdAt})`,
-    })
-    .from(item)
-    .where(
-      and(
-        eq(item.workspaceId, workspaceId),
-        inArray(item.candidateId, [...candidateIds]),
-        isNull(item.mappingId),
-        sql`not exists (select 1 from ${referenceDetail} ref
+  // Whole workspace (AIV-P1-410): a hidden reference would count its items.
+  const rows = await inWholeWorkspace(tx, () =>
+    tx
+      .select({
+        candidateId: item.candidateId,
+        count: sql<string>`count(*)`,
+        latest: sql<string>`max(${item.createdAt})`,
+      })
+      .from(item)
+      .where(
+        and(
+          eq(item.workspaceId, workspaceId),
+          inArray(item.candidateId, [...candidateIds]),
+          isNull(item.mappingId),
+          sql`not exists (select 1 from ${referenceDetail} ref
           where ref.workspace_id = ${workspaceId} and ref.source_id = ${item.sourceId})`,
-      ),
-    )
-    .groupBy(item.candidateId);
+        ),
+      )
+      .groupBy(item.candidateId),
+  );
   return new Map(rows.map((r) => [r.candidateId, `${r.count}:${r.latest}`]));
 }
 

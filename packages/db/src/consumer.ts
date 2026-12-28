@@ -1,4 +1,3 @@
-import { setTimeout as sleep } from 'node:timers/promises';
 import { dbFields, log, meter } from '@credalent/observability';
 import { propagation, ROOT_CONTEXT, SpanStatusCode, trace } from '@opentelemetry/api';
 import { and, eq } from 'drizzle-orm';
@@ -14,6 +13,8 @@ export type Delivery = {
   deliveryCount: number;
   /** When the message was first enqueued, for the queue lag on telemetry (AIV-P1-125); unknown when absent. */
   enqueuedAt?: Date | undefined;
+  /** Set on a copy the consumer scheduled itself: the deliveries already used and when a model outage began. */
+  retry?: Retry | undefined;
   complete(): Promise<void>;
   abandon(): Promise<void>;
   deadLetter(reason: string): Promise<void>;
@@ -115,9 +116,12 @@ export type ErasureParticipant = {
   erase(tx: Tx, workspaceId: string, personId: string): Promise<Record<string, number>>;
 };
 
+/** What a rescheduled copy carries beside its envelope, so an older worker reading it sees only the envelope. */
+export type Retry = { attempt: number; outageSince?: string | undefined };
+
 /** Service Bus scheduled enqueue (AIV-P0-015); the caller stores the sequence number to cancel it. */
 export type Scheduler = {
-  schedule(queue: string, envelope: Envelope, at: Date): Promise<string>;
+  schedule(queue: string, envelope: Envelope, at: Date, retry?: Retry): Promise<string>;
   cancel(queue: string, sequenceNumber: string): Promise<void>;
 };
 
@@ -159,12 +163,20 @@ export function limiter(max: number, signal?: AbortSignal) {
   };
 }
 
-type Outcome = 'handled' | 'failed' | { invalid: string };
+/** How long a model outage waits before the message is tried again, and for how long it is (AIV-P1-424). */
+export const MODEL_RETRY_MS = 15 * 60_000;
+export const MODEL_RETRY_WINDOW_MS = 6 * 60 * 60_000;
+
+/** `AiUnavailable` that a later call may answer (a timeout, an open circuit), read by shape: db does not know `@credalent/ai`. */
+export const isModelOutage = (error: unknown): boolean =>
+  error instanceof Error && error.name === 'AiUnavailable' && 'transient' in error && error.transient === true;
+
+type Outcome = 'handled' | 'failed' | 'outage' | { invalid: string };
 type Settlement =
   { action: 'complete' } | { action: 'abandon'; delayMs: number } | { action: 'deadLetter'; reason: string };
 
-/** The retry and dead-letter decision table (AIV-P0-015). The back-off stays under the queue's 1-minute lock. */
-export function decide(outcome: Outcome, deliveryCount: number): Settlement {
+/** The retry and dead-letter decision table (AIV-P0-015). */
+export function decide(outcome: Exclude<Outcome, 'outage'>, deliveryCount: number): Settlement {
   if (outcome === 'handled') return { action: 'complete' };
   if (outcome !== 'failed') return { action: 'deadLetter', reason: outcome.invalid };
   if (deliveryCount >= MAX_DELIVERIES) return { action: 'deadLetter', reason: 'max deliveries' };
@@ -175,23 +187,28 @@ const deadLettered = meter.createCounter('credalent.worker.dead_lettered', {
   description: 'Messages the worker dead-lettered, per queue',
 });
 
+/** Deliveries used by the message and by every copy of it before. */
+const used = (delivery: Delivery) => delivery.deliveryCount + (delivery.retry?.attempt ?? 0);
+
 /**
  * The worker's consumer for one queue: parses the envelope, runs each handler for its type once per message id (the
  * inbox row is written in the handler's workspace transaction (a `run` handler's first `write`), so a duplicate delivery is completed without work),
  * and settles by `decide`. Each message is handled in a trace of its own, linked to the span named by the envelope's
- * `correlationId`. Once `signal` aborts, a
- * message waiting out its back-off is abandoned at once; `drain` resolves when every message in flight is settled.
+ * `correlationId`. A failure never waits in its slot: with a `scheduler` a copy is scheduled and this one completed
+ * (a model outage every 15 minutes for 6 hours, using no delivery); without one it is abandoned at once.
+ * `drain` resolves when every message in flight is settled.
  */
 export function createConsumer(opts: {
   db: Db;
   queue: string;
   handlers: Handler<unknown>[];
   now(): Date;
-  signal?: AbortSignal | undefined;
+  /** Redelivers a failed message later (AIV-P1-424). */
+  scheduler?: Scheduler | undefined;
   /** Shared by every consumer on `db`; required when a handler is marked `holdsWhileCalling`. */
   slots?: ReturnType<typeof limiter>;
 }) {
-  const { db, queue, now, signal, slots } = opts;
+  const { db, queue, now, scheduler, slots } = opts;
   const unlimited = opts.handlers.find((h) => h.holdsWhileCalling && !slots);
   if (unlimited) throw new Error(`${unlimited.consumer} holds a connection while it calls outside: pass \`slots\``);
   // Every handler of a type runs, each once per message id (AIV-P2-024: intake's stage job and the insights read model
@@ -281,7 +298,7 @@ export function createConsumer(opts: {
           let failure: unknown;
           let starved = false;
           for (const each of forType) {
-            const work = () => handleOne(each, payload.data, message, delivery.deliveryCount >= MAX_DELIVERIES);
+            const work = () => handleOne(each, payload.data, message, isLast(delivery));
             await (each.holdsWhileCalling && slots ? slots(work) : work()).catch((error: unknown) => {
               if (error instanceof AlreadyHandled)
                 return log.info({ 'outbox.event_id': message.id }, 'duplicate delivery skipped');
@@ -301,7 +318,7 @@ export function createConsumer(opts: {
             return { invalid: error.reason };
           }
           log.warn({ err: error, ...dbFields(error), 'outbox.event_id': message.id }, 'message handler failed');
-          return 'failed';
+          return isModelOutage(error) ? 'outage' : 'failed';
         } finally {
           span.end();
         }
@@ -309,15 +326,39 @@ export function createConsumer(opts: {
     );
   }
 
+  const elapsed = (since: string | undefined) => (since ? now().getTime() - Date.parse(since) : 0);
+  const isLast = (delivery: Delivery) =>
+    used(delivery) >= MAX_DELIVERIES || elapsed(delivery.retry?.outageSince) >= MODEL_RETRY_WINDOW_MS;
+
+  /** A copy of the message at `at`, then this one completed; false when it could not be scheduled. */
+  async function later(delivery: Delivery, delayMs: number, retry: Retry): Promise<boolean> {
+    const envelope = envelopeSchema.safeParse(delivery.body);
+    if (!scheduler || !envelope.success) return false;
+    try {
+      await scheduler.schedule(queue, envelope.data, new Date(now().getTime() + delayMs), retry);
+    } catch (error) {
+      log.warn({ err: error, 'outbox.event_id': envelope.data.id }, 'message not rescheduled');
+      return false;
+    }
+    await delivery.complete();
+    return true;
+  }
+
   async function settle(delivery: Delivery): Promise<void> {
-    const settlement = decide(await run(delivery), delivery.deliveryCount);
+    const outcome = await run(delivery);
+    const outageSince = delivery.retry?.outageSince ?? (outcome === 'outage' ? now().toISOString() : undefined);
+    // An outage is not the message's fault: it uses no delivery until the window is over.
+    if (outcome === 'outage' && elapsed(outageSince) < MODEL_RETRY_WINDOW_MS) {
+      if (await later(delivery, MODEL_RETRY_MS, { attempt: delivery.retry?.attempt ?? 0, outageSince })) return;
+    }
+    const settlement = decide(outcome === 'outage' ? 'failed' : outcome, used(delivery));
     if (settlement.action === 'complete') return delivery.complete();
     if (settlement.action === 'deadLetter') {
       await delivery.deadLetter(settlement.reason);
       deadLettered.add(1, { queue });
       return;
     }
-    await sleep(settlement.delayMs, undefined, { signal }).catch(() => undefined);
+    if (await later(delivery, settlement.delayMs, { attempt: used(delivery), outageSince })) return;
     await delivery.abandon();
   }
 

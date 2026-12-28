@@ -197,6 +197,51 @@ test("Scenario: Changing a member's jobs, on their page after a preview", async 
   await expect(row(page, 'rami@example.com').getByRole('cell').nth(2)).toHaveText('Senior Product Manager, Payments');
 });
 
+/** Whether Rami's access here works, as stored, and the last entry about him. */
+const ramiStored = () =>
+  inHarbour(async (db, workspaceId) =>
+    withWorkspace(db, workspaceId, async (tx) => {
+      const [stored] = await tx.execute<{ status: string; action: string }>(
+        sql`select m.status, (select e.action from audit.entry e where e.subject_id = m.user_id order by e.seq desc limit 1) as action
+          from workspaces.member m where m.user_id = (select id from identity."user" where email = 'rami@example.com')`,
+      );
+      return stored && { ...stored };
+    }),
+  );
+
+/** Rami as the other specs and a retry know him, whatever the test reached. */
+const resumeRami = () =>
+  inHarbour(async (db, workspaceId) => {
+    const [rami, tariq] = await Promise.all(
+      ['rami@example.com', 'tariq.agency@example.com'].map(
+        async (email) => (await createIdentity(db, { trustedIssuer: '' }).findUsersByEmails([email]))[0]?.id ?? '',
+      ),
+    );
+    const workspaces = createWorkspaces(db, createAudit(db));
+    await workspaces.withWorkspace({ userId: tariq ?? '' }, workspaceId, async (ctx) => {
+      if ((await workspaces.getTeamMember(ctx, rami ?? ''))?.status === 'paused')
+        await workspaces.resumeMember(ctx, rami ?? '');
+    });
+  });
+
+// AIV-P2-212 "Pause and resume". What a paused person meets, and the resume, are tests/integration/src/team-person.test.ts.
+test('pause a member, on their page after a preview', async ({ page }) => {
+  await openMembers(page);
+  await openPerson(page, 'rami@example.com');
+  try {
+    await page.getByRole('button', { name: 'Pause access' }).click();
+    await page
+      .getByRole('dialog', { name: /^Pause access for / })
+      .getByRole('button', { name: 'Pause access' })
+      .click();
+    await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resume access' })).toBeVisible();
+    expect(await ramiStored()).toEqual({ status: 'paused', action: 'member.paused' });
+  } finally {
+    await resumeRami();
+  }
+});
+
 // AIV-P2-060 Scenario: The active-workspace pointer follows membership. Lina's active workspace was Gulf Talent Partners
 // until she was removed from it (seed.ts), so she lands on her other workspace, Harbour Talent; removed from that too,
 // she has none and gets the no-workspace page, never the 403 page. The mutation-checked proof is workspaces.test.ts.

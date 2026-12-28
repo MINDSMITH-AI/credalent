@@ -1,5 +1,5 @@
 {
-  "id": "7c669e62-2dac-433e-8aa8-5047c1493e61",
+  "id": "54904dda-3f3b-40e0-81bb-0d78ea034cd1",
   "prevId": "c413a1a7-47c8-4b66-8d24-a52cfea003b2",
   "version": "7",
   "dialect": "postgresql",
@@ -107,11 +107,11 @@
       "checkConstraints": {
         "approval_request_two_people": {
           "name": "approval_request_two_people",
-          "value": "\"ops\".\"approval_request\".\"decided_by\" is null or (\"ops\".\"approval_request\".\"decided_by\" = \"ops\".\"approval_request\".\"asked_by\") = (\"ops\".\"approval_request\".\"decision\" is not distinct from 'withdrawn')"
+          "value": "\"ops\".\"approval_request\".\"decided_by\" is null or \"ops\".\"approval_request\".\"decided_by\" <> \"ops\".\"approval_request\".\"asked_by\""
         },
         "approval_request_decision_check": {
           "name": "approval_request_decision_check",
-          "value": "\"ops\".\"approval_request\".\"decision\" in ('agreed', 'refused', 'expired', 'withdrawn')"
+          "value": "\"ops\".\"approval_request\".\"decision\" in ('agreed', 'refused', 'expired')"
         },
         "approval_request_decided_whole": {
           "name": "approval_request_decided_whole",
@@ -515,6 +515,122 @@
         "platform_setting_single_row": {
           "name": "platform_setting_single_row",
           "value": "\"ops\".\"platform_setting\".\"id\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "ops.role_request": {
+      "name": "role_request",
+      "schema": "ops",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "decided_by": {
+          "name": "decided_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "role_request_open_idx": {
+          "name": "role_request_open_idx",
+          "columns": [
+            {
+              "expression": "md5(\"email\" || chr(10) || \"role\" || chr(10) || coalesce(\"note\", ''))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"ops\".\"role_request\".\"status\" = 'open'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "role_request_status_received_idx": {
+          "name": "role_request_status_received_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "role_request_status_check": {
+          "name": "role_request_status_check",
+          "value": "\"ops\".\"role_request\".\"status\" in ('open', 'handled', 'declined')"
+        },
+        "role_request_decided_whole": {
+          "name": "role_request_decided_whole",
+          "value": "(\"ops\".\"role_request\".\"status\" = 'open') = (\"ops\".\"role_request\".\"decided_by\" is null) and (\"ops\".\"role_request\".\"decided_by\" is null) = (\"ops\".\"role_request\".\"decided_at\" is null)"
         }
       },
       "isRLSEnabled": false

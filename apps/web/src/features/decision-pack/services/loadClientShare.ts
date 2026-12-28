@@ -19,6 +19,7 @@ import { getWorkspaces, inActiveWorkspace } from '@/server/workspace';
 import { clientBrand, type ClientBrand } from '../domain/client.ts';
 import type { SentResult } from '../domain/resultsReport.ts';
 import { clientViewFrom, type ClientLinks, type ClientView, type ShareDates } from '../domain/pack.ts';
+import { addressOf } from '@/server/client';
 
 const isId = (id: string) => z.uuid().safeParse(id).success;
 
@@ -120,9 +121,7 @@ export type ClientShareLoad =
 export const loadClientShare = publicEntry(
   "the link's token is the only credential: it opens only its own share's view, in its own workspace",
   async (token: string): Promise<ClientShareLoad> => {
-    // Behind Azure Container Apps' ingress the last X-Forwarded-For entry is the address the ingress saw.
-    const forwarded = (await headers()).get('x-forwarded-for');
-    if (!allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now())) return { status: 'limited' };
+    if (!allow(addressOf(await headers()), Date.now())) return { status: 'limited' };
     // peekShare names the link's workspace and records nothing, so the feature is asked before openShare marks and
     // audits the open: a locked page was never seen (AIV-P5-043). The workspace is the link's own, never the request's.
     const live = await getClientShares().peekShare(token);

@@ -7,8 +7,10 @@ import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/works
 import type { PreparedConfirmation } from '../application/confirmations.ts';
 import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
+import type { companyPeopleUseCases } from '../application/companyPeople.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
+import type { OperatorCreated, OperatorCreateInput } from '../application/operatorCreate.ts';
 import type { HandOverView } from '../application/handOver.ts';
 import type { CreateGroupInput, GroupTarget } from '../application/groups.ts';
 import type { Group, JobChoice, WorkKind } from '../domain/groups.ts';
@@ -56,8 +58,11 @@ export {
   onTeam,
   STATUS_CHANGES,
   WORKSPACE_STATUSES,
+  WORKSPACE_TYPES,
   WorkspaceError,
 } from '../domain/workspace.ts';
+export type { OperatorCreated, OperatorCreateInput };
+export { TRIAL_LENGTH_DAYS, TRIAL_SEATS, trialDaysLeft } from '../domain/trial.ts';
 export type {
   AiTokenUse,
   AssignableRole,
@@ -181,6 +186,7 @@ export {
   // The map itself, read on the server to draw "What each role can do" from what is checked (AIV-P2-208).
   PERMISSIONS,
   JOBS_IN_REACH,
+  missingJobRecord,
   recruits,
   SecondFactorRequiredError,
   WorkspacePausedError,
@@ -609,6 +615,13 @@ export interface WorkspacesContract {
    * members page does), since this module does not know jobs.
    */
   removeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /**
+   * The owner and admins (AIV-P2-212): refuses this person here from their next request; their role, grants, groups and
+   * place stay. Refused as `holdPerson`, `undo_open` as for a removal, and `access_changed` unless they are active.
+   */
+  pauseMember(ctx: WorkspaceContext, userId: string): Promise<void>;
+  /** The owner and admins: ends a pause, with what they had. As `pauseMember`; `access_changed` unless they are paused. */
+  resumeMember(ctx: WorkspaceContext, userId: string): Promise<void>;
 
   /**
    * The user's active workspace id, re-checked against their active memberships: a pointer to one they left moves to
@@ -621,6 +634,8 @@ export interface WorkspacesContract {
    * callers pass the user id from the session only.
    */
   listMyWorkspaces(userId: string): Promise<MyWorkspace[]>;
+  /** The workspaces the user's access is paused in (AIV-P2-212), id and name only, by the same named read. */
+  listMyPausedWorkspaces(userId: string): Promise<{ id: string; name: string }[]>;
   /**
    * Re-checks membership; throws `ForbiddenError` and keeps the current active workspace when refused. The pointer is the
    * user's, not a device's (ADR-009): the browser and ChatGPT or Claude move together. Audited `workspace.switched` with
@@ -652,4 +667,27 @@ export interface WorkspacesContract {
    * Throws `WorkspaceError` (`reason_required`, `not_found`, `no_trial`, `status_conflict`, `trial_cap`).
    */
   extendTrial(input: ExtendTrialInput): Promise<void>;
+  /**
+   * A workspace created for a customer from the console (AIV-P5-056): on trial, with no member and an invitation for its
+   * first admin; `requestKey` is its id, so a second send does nothing (null). Callers check the operator policy.
+   * Audited last in both logs (`workspace.created_by_operator`). Throws `WorkspaceError` (`name_taken`).
+   */
+  createForCustomer(
+    input: OperatorCreateInput,
+    alongside?: (created: OperatorCreated<Tx>) => Promise<void>,
+  ): Promise<{ token: string; expiresAt: Date } | null>;
+  /** Whether any workspace on the platform has this name, ignoring case. Callers check the operator policy. */
+  workspaceNameTaken(name: string): Promise<boolean>;
+  /** The places of the workspace's running trial (AIV-P5-056); null with no trial running or none set. */
+  trialSeatLimit(ctx: Pick<Context<Tx>, 'tx' | 'workspaceId'>): Promise<number | null>;
 }
+
+export type { CompanyPeople, ResendInvitationInput, SignInHelpInput } from '../application/companyPeople.ts';
+/**
+ * A company's people for the operator console (AIV-P2-204, ADR-029 point 7), for `/ops` only: active members' opaque
+ * user ids and workspace roles and the open invitations, "Help to sign in" and an invitation's "Send again". Each call
+ * runs inside withWorkspace(<that workspace>) as the app role, under the unchanged tenant policies; no job, grant,
+ * client or candidate is read. Callers check the platformOperator policy first and pass the operator's id from the
+ * session; both writes are audited last in the workspace's log (as `operator`) and the platform log.
+ */
+export type CompanyPeopleConsole = ReturnType<typeof companyPeopleUseCases<Tx>>;

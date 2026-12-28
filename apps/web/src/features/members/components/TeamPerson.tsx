@@ -11,16 +11,19 @@ import { RoleCards, RoleLists } from './AddPeopleParts.tsx';
 import { JobPicker } from './JobPicker.tsx';
 import { ChoiceLines, RecruiterJobs } from './RecruiterJobs.tsx';
 
+/** Whose page offers no change, and which line says why; the server refuses them too. */
+const lockedAs = ({ self, role }: PersonFacts) => (self ? 'you' : role === 'owner' ? 'owner' : null);
+
 /*
  * One person in your team, from docs/01-design/artboards/R-TeamPerson.dc.html (11.4, AIV-P2-212, AIV-P2-213). Deviations:
- * - No "Pause access" yet: this release only reads the status (ADR-029, "Settled while building one person's page",
- *   point 1). Someone paused reads "Paused".
+ * - Someone paused, whom the artboard does not draw, reads "Paused", and "Resume access" takes the place of "Pause
+ *   access".
  * - "Signed in on" lists no device and no city: the app stores neither (ADR-029 Consequences). The card keeps "Sign out
  *   everywhere" and says that it ends their sessions in every workspace.
  * - "Her jobs" is, for a hiring owner or interviewer, the shared job picker with its own Save; for a recruiter in a
  *   group, the drawn table with "Not on it, Can look, Works on it" and one Save for all of it (AIV-P2-216), 10 jobs a
  *   page, as wide as the page so a row stays one line. A recruiter in no group sees every job, so has no such card: the choice would do nothing (ADR-029 point 11).
- * - "Save the change", "Save jobs", "Sign out everywhere" and "Remove from team" each open the shared preview card first;
+ * - "Save the change", "Save jobs", "Pause access", "Sign out everywhere" and "Remove from team" each open the shared preview card first;
  *   the artboard saves from the note and opens the hand-over in place.
  * - The hand-over has one choice for each kind of work, as drawn, or one for each item where nobody may hold them all. It
  *   also lists open support requests, which the artboard does not draw. "2 interviews", not "2 interviews next week":
@@ -34,7 +37,7 @@ export function TeamPerson({ view }: { view: PersonView }) {
   const t = useTranslations('members');
   const tp = useTranslations('members.person');
   const { person, role } = view;
-  const locked = person.self ? 'you' : person.role === 'owner' ? 'owner' : null;
+  const locked = lockedAs(person);
   const change = role && role !== person.role ? rolePreview(person.role, role) : null;
   const saveJobs = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -129,6 +132,28 @@ export function TeamPerson({ view }: { view: PersonView }) {
 
 const noop = () => {};
 
+/** What a pause leaves as it is and what it stops: a place and a connection only where their role may have one. */
+function PauseKeeps({ person }: Pick<PersonView, 'person'>) {
+  const tp = useTranslations('members.person');
+  const held = (['job', 'interview'] as const).flatMap((kind) => {
+    const count = person.work.filter((group) => group.kind === kind).flatMap(({ items }) => items).length;
+    return count > 0 ? [tp(`work.${kind}`, { count })] : [];
+  });
+  return (
+    <p className="text-text">
+      {[
+        !JOB_SCOPED.includes(person.role) && tp('placeKept'),
+        tp('otherWorkspaces'),
+        !JOB_SCOPED.includes(person.role) && tp('assistantStops'),
+        person.askedToOwn && tp('handOverEnds'),
+        held.length > 0 && tp('pauseHolds', { work: held.join(', ') }),
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    </p>
+  );
+}
+
 /** "They will only see their interviews. Their place becomes free." */
 function RoleChange({ change }: { change: ReturnType<typeof rolePreview> }) {
   const tp = useTranslations('members.person');
@@ -176,6 +201,7 @@ function PersonPreview({ view }: { view: PersonView }) {
           {dialog.names.length > 0 ? tp('onlyJobs', { jobs: dialog.names.join(', ') }) : tp('noJobs')}
         </p>
       )}
+      {kind === 'pause' && <PauseKeeps person={person} />}
       {kind === 'choices' && <ChoiceLines view={view} />}
       {kind === 'remove' && (
         <div className="flex flex-col gap-4">
@@ -252,6 +278,13 @@ function GiveTo({ group: { key, kind, items, choices }, view }: { group: WorkGro
 /** The line under the name: the work email and since when they are in the team. */
 export function PersonLine({ person }: { person: Pick<PersonFacts, 'email' | 'since'> }) {
   return useTranslations('members.person')('line', { email: person.email, since: person.since });
+}
+
+/** "Pause access", or "Resume access" for someone paused: one button, so the keyboard stays on it when it changes. */
+export function PauseAccess({ view: { person, onOpen } }: { view: PersonView }) {
+  const tp = useTranslations('members.person');
+  const kind = person.status === 'paused' ? 'resume' : 'pause';
+  return lockedAs(person) ? null : <Button onClick={() => onOpen({ kind })}>{tp(`confirm.${kind}.button`)}</Button>;
 }
 
 /** Whether their access works now, with its icon and word. */

@@ -67,6 +67,9 @@ afterAll(async () => {
 
 describe('Migration 0039 (AIV-P1-182)', () => {
   it('applies forward on a database holding an earlier read, which reads as classifier version 1', async () => {
+    // A later migration's job-scope policy reads jobs.job (AIV-P1-410), which migrates before this module.
+    await migrator.execute(sql`create schema if not exists jobs`);
+    await migrator.execute(sql`create table jobs.job (id uuid)`);
     await run(before);
     await scoped(async (tx) => {
       await tx.execute(sql`insert into evidence.source (workspace_id, id, candidate_id, kind, label, url, captured_at,

@@ -932,7 +932,7 @@ describe('links behind words (AIV-P1-704)', () => {
 
   it('reads a DOCX hyperlink through the reader into the same repository logic as a text link', async () => {
     const body = '<w:p><w:hyperlink r:id="rId1"><w:r><w:t>GitHub</w:t></w:r></w:hyperlink></w:p>';
-    const links = await readDocumentLinks(docx(body, undefined, [['rId1', REPO]]));
+    const links = (await readDocumentLinks(docx(body, undefined, [['rId1', REPO]]))) ?? [];
     const appended = [layout.content, ...read(links)].join('\n');
     expect(repositoryLinks(appended, [])).toEqual([REPO]);
   });

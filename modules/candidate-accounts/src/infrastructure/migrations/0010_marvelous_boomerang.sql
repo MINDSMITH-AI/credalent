@@ -1,0 +1,1 @@
+ALTER TABLE "candidate_accounts"."outbox" ADD COLUMN "parked_reason" text;

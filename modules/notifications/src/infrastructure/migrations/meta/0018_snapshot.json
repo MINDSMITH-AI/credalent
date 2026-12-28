@@ -1,5 +1,5 @@
 {
-  "id": "09669529-ab45-4227-9102-772472b0db10",
+  "id": "efa0d087-9988-49a8-8395-487e2897c9fc",
   "prevId": "e98e7114-54e6-4ceb-97fc-7272b326ca0a",
   "version": "7",
   "dialect": "postgresql",
@@ -122,13 +122,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "second_person_agreed": {
-          "name": "second_person_agreed",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "delivered_workspace_ids": {
           "name": "delivered_workspace_ids",
           "type": "uuid[]",
@@ -195,10 +188,6 @@
         "broadcast_kind_check": {
           "name": "broadcast_kind_check",
           "value": "\"notifications\".\"broadcast\".\"kind\" in ('good_to_know', 'needs_you', 'act_now')"
-        },
-        "broadcast_over_limit_agreed": {
-          "name": "broadcast_over_limit_agreed",
-          "value": "\"notifications\".\"broadcast\".\"expected_count\" <= 500 or \"notifications\".\"broadcast\".\"second_person_agreed\""
         }
       },
       "isRLSEnabled": false
@@ -1332,6 +1321,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "parked_reason": {
+          "name": "parked_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -1383,6 +1378,25 @@
           ],
           "using": "true",
           "withCheck": "true"
+        },
+        "outbox_app_requeue": {
+          "name": "outbox_app_requeue",
+          "as": "RESTRICTIVE",
+          "for": "UPDATE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"notifications\".\"outbox\".\"parked_reason\" is not null",
+          "withCheck": "true"
+        },
+        "outbox_app_retention": {
+          "name": "outbox_app_retention",
+          "as": "RESTRICTIVE",
+          "for": "DELETE",
+          "to": [
+            "aivera_app"
+          ],
+          "using": "\"notifications\".\"outbox\".\"sent_at\" < now() - interval '14 days' and \"notifications\".\"outbox\".\"dedupe_key\" not like 'mapping:method:%' and \"notifications\".\"outbox\".\"dedupe_key\" not like 'repository-reread:%'"
         },
         "outbox_tenant_isolation": {
           "name": "outbox_tenant_isolation",

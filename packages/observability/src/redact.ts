@@ -39,9 +39,12 @@ const ALLOWED = [
   'msg',
   'area',
   'code',
+  // An Event Grid delivery's own opaque event id (AIV-P1-416).
+  'event.id',
   'outbox.failures',
   // How long a relay failure streak lasted, logged once when it ends (AIV-P1-261): a duration, never a value.
   'outbox.failing_ms',
+  'outbox.schema',
   'err.type',
   'err.stack',
   // The sign-in token's authentication method names (pwd, otp, mfa) and policy value, logged when no second factor shows (AIV-P1-396).
@@ -212,7 +215,15 @@ export const LISTED = {
   ],
   // The queue a worker message came from (AIV-P1-125): the namespace's queue names (infra/modules/messaging.bicep,
   // storage.bicep), never a payload value.
-  'credalent.worker.queue': ['assessment', 'candidates', 'evidence', 'jobs', 'notifications', 'malware-scan-results'],
+  'credalent.worker.queue': [
+    'assessment',
+    'candidates',
+    'decisions',
+    'evidence',
+    'jobs',
+    'notifications',
+    'malware-scan-results',
+  ],
   // Which of the operator bell's reads failed (AIV-P2-230): the ops module's kinds, never an item.
   'credalent.ops.bell_source': [
     'approval',
@@ -267,6 +278,7 @@ export const LISTED = {
     'operator-invitation',
     'operator-role-changed',
     'invoice',
+    'sign-in-help',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.

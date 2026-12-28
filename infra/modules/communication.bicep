@@ -9,8 +9,10 @@ param appIdentityPrincipalId string
 @description('The web app FQDN that receives delivery reports (POST /api/webhooks/acs-email).')
 param webFqdn string
 @secure()
-@description('Key Vault secret acs-webhook-key: the webhook URL key Event Grid sends (apps/web/src/app/api/webhooks/acs-email).')
+@description('Key Vault secret acs-webhook-key, `current` or `current,previous`: Event Grid sends the current one as a header (apps/web/src/server/webhookAuth.ts).')
 param webhookKey string
+@description('The app ID URI of the webhook\'s app registration (docs/runbooks/delivery-reports.md). Set, Event Grid also sends a Microsoft Entra token for it; empty, only the header secret.')
+param webhookAudience string = ''
 
 // Email data stays in the UAE, as the pilot's will (AGENTS.md 1.10); ACS resources are global with a data location.
 var dataLocation = 'UAE'
@@ -70,10 +72,25 @@ resource deliveryReports 'Microsoft.EventGrid/systemTopics/eventSubscriptions@20
   properties: {
     destination: {
       endpointType: 'WebHook'
-      // The only secret part is webhookKey (@secure); the host is the web app's public name. Event Grid stores the URL
-      // write-only.
-      #disable-next-line use-secure-value-for-secure-inputs
-      properties: { endpointUrl: 'https://${webFqdn}/api/webhooks/acs-email?key=${webhookKey}' }
+      properties: union(
+        {
+          endpointUrl: 'https://${webFqdn}/api/webhooks/acs-email'
+          // Never in the URL, which ingress and proxy logs keep (AIV-P1-416). Event Grid stores it write-only.
+          deliveryAttributeMappings: [
+            {
+              name: 'x-webhook-secret'
+              type: 'Static'
+              properties: { value: split(webhookKey, ',')[0], isSecret: true }
+            }
+          ]
+        },
+        empty(webhookAudience)
+          ? {}
+          : {
+              azureActiveDirectoryTenantId: tenant().tenantId
+              azureActiveDirectoryApplicationIdOrUri: webhookAudience
+            }
+      )
     }
     filter: { includedEventTypes: ['Microsoft.Communication.EmailDeliveryReportReceived'] }
     eventDeliverySchema: 'EventGridSchema'

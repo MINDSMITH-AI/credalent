@@ -455,7 +455,10 @@ describe('Scenario Outline: A link that is no longer open reveals nothing', () =
 });
 
 describe('Scenario Outline: Only the assigned interviewer reveals and reads', () => {
-  // SAFETY: mutation check: removed the job-grant check from scorecardHolder (`if (!job) throw` and its authorize) -> this test failed (the attempt was stored)
+  // SAFETY: mutation check: dropped policies interview_job_scope and live_task_attempt_job_scope and removed the job-grant
+  // check from scorecardHolder (`if (!job) throw` and its authorize) -> this test failed (the attempt was stored). With both
+  // policies in place it still passed; with only the attempt's, the database refused the insert. No unit test reveals a
+  // task; the shared check alone is proven on a draft save in modules/interviews/src/application/interviews.test.ts.
   it('an interviewer whose grant on the job was revoked is refused, and no attempt is stored', async () => {
     const interviewId = await newInterview(OMAR);
     await as(AYESHA, w1, async (ctx) => {

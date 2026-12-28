@@ -73,8 +73,16 @@ const webEnvSchema = z
     AUTH_GOOGLE_ISSUER: z.url({ protocol: /^https?$/ }).optional(),
     // Never refuses to start: a bad list means no operators (parseOperatorEmails).
     PLATFORM_OPERATOR_EMAILS: z.string().optional(),
-    // The ACS delivery-report webhook's key (AIV-P0-017, Key Vault acs-webhook-key). Unset, the webhook answers 404.
-    ACS_WEBHOOK_KEY: z.string().min(32).optional(),
+    // The ACS delivery-report webhook's credentials (AIV-P0-017, AIV-P1-416, server/webhookAuth.ts): the header secret
+    // (Key Vault acs-webhook-key, `current` or `current,previous`), and for Event Grid's Microsoft Entra token its
+    // tenant, audience and calling application. None set, the webhook answers 404.
+    ACS_WEBHOOK_KEY: z
+      .string()
+      .refine((value) => value.split(',').every((secret) => secret.length >= 32))
+      .optional(),
+    ACS_WEBHOOK_TENANT_ID: z.string().optional(),
+    ACS_WEBHOOK_AUDIENCE: z.string().optional(),
+    ACS_WEBHOOK_CALLER_ID: z.string().optional(),
     // Email (AIV-P0-017, AIV-P1-003): the send log's column key (Key Vault notifications-encryption-key) and the public
     // origin for links in emails (also read by Auth.js; set on Azure in infra/modules/web.bicep). Unset, no email can be
     // queued, so nothing that sends one (an invitation) can be done.
@@ -127,12 +135,18 @@ const webEnvSchema = z
     // AIV-P1-347: on takes every page down behind the branded 503 (proxy.ts); only the probes keep answering. STATUS_URL is
     // the status page the 503 links to; unset, no link shows.
     MAINTENANCE: z.enum(['on', 'off']).default('off'),
+    // AIV-P1-402 (server/client.ts): the proxies in front of the ingress whose X-Forwarded-For entries are trusted (1
+    // behind Front Door), and that profile's id, without which a request is refused.
+    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(3).default(0),
+    FRONT_DOOR_ID: z.string().optional(),
     STATUS_URL: z.url({ protocol: /^https$/ }).optional(),
     // Uploads (AIV-P0-016): the storage account's blob endpoint (infra/modules/storage.bicep); unset, no upload or
     // download is offered. MALWARE_SCANNING defaults on and the pilot and production refuse to start without it.
     // shortcut: malware scanning off in dev (synthetic data, owner decision 20 Nov 2026); the pilot sets MALWARE_SCANNING=on
     AZURE_STORAGE_BLOB_URL: z.url({ protocol: /^https?$/ }).optional(),
     MALWARE_SCANNING: z.enum(['on', 'off']).default('on'),
+    // AIV-P1-705 (`cvParseStuckMinutes`): how long a CV waits for its read before it says "CV not read yet" with "Try again".
+    CV_PARSE_STUCK_MINUTES: z.coerce.number().int().min(1).max(1440).default(10),
     // AIV-P1-396: `off` lifts the second-factor requirement for a workspace admin's Settings and admin-only actions (owner,
     // 18 Dec 2026: dev and test have no tenant MFA for recruiters); the operator console keeps its own. Pilot and prod refuse it.
     ADMIN_SECOND_FACTOR: z.enum(['on', 'off']).default('on'),

@@ -19,7 +19,7 @@ export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
 /**
  * `paused` (AIV-P2-212): still on the team, with their role, grants and place, and refused like someone removed until
- * they are resumed. Nothing writes it yet: ADR-029, "Settled while building one person's page", point 1.
+ * an admin resumes them (`pauseMember`, `resumeMember`).
  */
 export const MEMBER_STATUSES = ['invited', 'active', 'paused', 'removed'] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
@@ -65,6 +65,8 @@ export type Workspace = {
   createdAt: Date;
   /** The trial's last day (UTC, `YYYY-MM-DD`); null for a workspace not on trial, or one that has subscribed. */
   trialEndsOn: string | null;
+  /** The places of a trial an operator started (AIV-P5-056); null or absent otherwise. Read only while the trial runs. */
+  trialSeats?: number | null;
 };
 
 /**
@@ -81,6 +83,9 @@ export type WorkspaceSummary = {
   /** Members on the team, paused ones too (they keep their place); invited and removed members are not counted. */
   activeMembers: number;
   trialEndsOn: string | null;
+  trialSeats?: number | null;
+  /** With `trialSeats`: the members who use a place (ADR-029 point 12). */
+  placeMembers?: number;
   /** Days an operator has added to the trial so far, of `MAX_TRIAL_EXTENSION_DAYS`. */
   trialExtendedDays: number;
   /** Shown on the console only (AIV-P5-057): nothing is refused because of it. Always false while the pilot runs. */
@@ -183,6 +188,7 @@ const MESSAGES = {
   jobs_not_allowed: 'Admins and recruiters see every job; they are not given jobs.',
   invitation_invalid: 'This invitation is no longer valid. Ask your workspace admin for a new one.',
   invitation_email: 'This invitation was sent to another email address.',
+  access_changed: 'This person’s access has already changed. Reload and try again.',
   already_member: 'This person is already a member of the workspace.',
   invitations_invalid: 'Add 1 to 20 whole email addresses, each once, and at most 500 characters of your own words.',
   group_exists: 'A group with this name already exists.',
@@ -197,6 +203,7 @@ const MESSAGES = {
   join_already_asked: 'Your request is already waiting for an answer.',
   join_request_invalid: 'This request is no longer waiting for an answer.',
   choice_role: 'Only a recruiter is given a choice for one job.',
+  name_taken: 'A workspace with this name already exists.',
 } as const;
 
 export type WorkspaceErrorCode = keyof typeof MESSAGES;

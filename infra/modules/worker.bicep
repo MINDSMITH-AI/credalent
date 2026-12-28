@@ -151,6 +151,8 @@ resource worker 'Microsoft.App/containerApps@2024-03-01' = {
             }
             // The catalogue draft eval (AIV-P2-048): on with the `jobs` queue this same apply creates (modules/messaging.bicep).
             { name: 'CATALOGUE_EVAL', value: 'on' }
+            // Recorded decisions get the `decisions` queue this same apply creates (AIV-P1-424).
+            { name: 'DECISIONS_QUEUE', value: 'on' }
             { name: 'PILOT_MODE', value: pilotMode ? 'on' : 'off' }
             // Who is on the operator team besides the database (AIV-P2-231): the web app's own secret.
             { name: 'PLATFORM_OPERATOR_EMAILS', secretRef: 'platform-operator-emails' }

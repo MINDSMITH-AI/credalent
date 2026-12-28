@@ -14,10 +14,15 @@ const badges: Record<ListedStatus, StatusBadgeStatus> = {
 };
 
 /** The workspace's status with its icon and word, never colour alone (AGENTS.md 4); "Trial ended" among them. */
-export function WorkspaceStatus({ workspace }: { workspace: Pick<WorkspaceRow, 'status' | 'trialEnded'> }) {
-  const t = useTranslations('ops.workspaces.status');
+export function WorkspaceStatus({ workspace }: { workspace: Pick<WorkspaceRow, 'status' | 'trialEnded' | 'trial'> }) {
+  const t = useTranslations('ops.workspaces');
   const status = listedStatus(workspace);
-  return <StatusBadge status={badges[status]} label={t(status)} />;
+  // A running trial says how long is left (AIV-P5-056).
+  return workspace.trial ? (
+    <StatusBadge status="informational" label={t('trialLeft', { days: workspace.trial.daysLeft })} />
+  ) : (
+    <StatusBadge status={badges[status]} label={t(`status.${status}`)} />
+  );
 }
 
 /** Marks a demo or test workspace that holds only synthetic people (AGENTS.md 1.1). */

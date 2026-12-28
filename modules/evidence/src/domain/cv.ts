@@ -16,13 +16,13 @@ import { isGitHubLogin, parseRepositoryUrl } from './repository.ts';
 export const CV_PARSE_STATUSES = ['pending', 'waiting', 'parsed', 'unreadable', 'refused', 'failed'] as const;
 export type CvParseStatus = (typeof CV_PARSE_STATUSES)[number];
 /**
- * A parse still `pending` this long after it was asked for is shown as failed and may be retried (AIV-P1-165, 10 minutes
- * since AIV-P1-172): usually its last delivery was lost, since only the last one writes `failed`.
+ * A parse still `pending` this long after it was asked for is shown as failed and may be retried (AIV-P1-165, 20 minutes
+ * since AIV-P1-424, so a model outage's first retry 15 minutes later does not read as failed): usually its last delivery was lost, since only the last one writes `failed`.
  * shortcut: ten slow deliveries (each up to the 2.5-minute analysis limit, plus back-off) or a long scan can outlast it,
  * so "Try again" may be offered while a delivery is still in flight; the status guards make the second read a no-op
  * (cv-parse.test.ts). Store each delivery's start and time out from the last one if pilot recruiters see it.
  */
-export const PARSE_GIVE_UP_MS = 10 * 60_000;
+export const PARSE_GIVE_UP_MS = 20 * 60_000;
 
 // Heading and title words that are never part of a name. Words that are also real name parts ("Key", "Work", "Abu")
 // stay out: a two-word heading is caught by its other word ("Key Achievements", "Work History", "Abu Dhabi").
@@ -465,6 +465,16 @@ export type CvExtraction = {
   workHistory: { role: string; dates: { text: string; citations: Cite[] } | null; citations: Cite[] }[];
   skills: { skill: string; citations: Cite[] }[];
   statements: { text: string; citations: Cite[] }[];
+};
+
+/**
+ * The claims a newer read of a CV adds to those stored (AIV-P1-703): one stored with the same words is not added again.
+ * shortcut: compared by exact words, so a statement the model quotes a little longer or shorter is added beside the old
+ * one; compare their places in the CV when held people's profiles show near-repeats.
+ */
+export const newClaims = <T extends { excerpt: string }>(found: readonly T[], stored: readonly string[]): T[] => {
+  const held = new Set(stored.map((s) => s.toLowerCase()));
+  return found.filter((claim) => !held.has(claim.excerpt.toLowerCase()));
 };
 
 /** A finished read of a CV file (AIV-P1-754): its layout, and the checked extraction whose offsets index it. */

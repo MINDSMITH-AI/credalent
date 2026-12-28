@@ -29,7 +29,14 @@ import {
   type Identifiers,
 } from '@credalent/ai';
 import type { AuditContract } from '@credalent/audit';
-import { PermanentFailure, type Handler, type Scheduler, type Steps } from '@credalent/db/consumer';
+import {
+  isModelOutage,
+  MODEL_RETRY_MS,
+  PermanentFailure,
+  type Handler,
+  type Scheduler,
+  type Steps,
+} from '@credalent/db/consumer';
 import type { Db, Tx } from '@credalent/db';
 import { enqueue, enqueueOnce, newEnvelope, type Envelope, type EventDefinition } from '@credalent/db/outbox';
 import { uuidv7 } from '@credalent/db/uuidv7';
@@ -309,6 +316,8 @@ export function createEvidence(
    * such a recruiter reaches no candidate where a call names no job.
    */
   peopleInReach?: Ports['peopleInReach'],
+  /** Counting a CV's new links before a re-read (AIV-P1-703), and how long a read waits before it is stuck (AIV-P1-705). */
+  cvs: Pick<Parameters<typeof cvParseUseCases>[0], 'readFile' | 'stuckMs'> = {},
 ): EvidenceContract {
   const jobsInReach: RequestPorts['jobsInReach'] = (ctx) => workspaces.jobsInReach(ctx);
   const ports: Ports = {
@@ -373,6 +382,16 @@ export function createEvidence(
     }),
     ...cvParseUseCases({
       ...ports,
+      ...cvs,
+      readLocally,
+      readLinks: readDocumentLinks,
+      knownLinks: async (tx, workspaceId, candidateId) =>
+        new Set([
+          ...(await repositoryReadStore(tx).listForCandidate(workspaceId, candidateId)).map((r) => r.url),
+          ...(await linkReadStore(tx).listForCandidate(workspaceId, candidateId)).map((r) => r.url),
+          ...(await profileExpansionStore(tx).listForCandidate(workspaceId, candidateId)).map((p) => p.login),
+          ...(await keptReadStore(tx).addresses(workspaceId, candidateId)),
+        ]),
       cvStoreFor: cvParseStore,
       mappingStoreFor: mappingStore,
       publishParseRequested,
@@ -1401,6 +1420,8 @@ export function createEvidenceMappingHandlers(config: {
   scheduler: Scheduler;
   /** True once a match run has used its share of today's budget (AIV-P2-021), so applicants keep the rest. */
   matchBudgetSpent?: (workspaceId: string) => Promise<boolean>;
+  /** A match run's mapping is waiting out a model outage: assessment's `waitingForModel`. */
+  matchWaiting?: (tx: Tx, workspaceId: string, jobId: string, candidateId: string) => Promise<void>;
   now?: () => Date;
 }): Handler<unknown>[] {
   const now = config.now ?? (() => new Date());
@@ -1687,6 +1708,9 @@ export function createEvidenceMappingHandlers(config: {
           // A run stops instead of trying again tomorrow (AIV-P2-021), and records nothing on someone not on the job.
           if (match) {
             if (error instanceof BudgetExceeded) return noMapping(steps.write, 'budget');
+            // The run must not read as stalled while this message waits for the model (AIV-P1-424).
+            if (isModelOutage(error) && !(delivery?.last ?? true))
+              await steps.read(async (own) => config.matchWaiting?.(own, envelope.workspaceId, jobId, candidateId));
             if (permanent(error) || (delivery?.last ?? true)) await noMapping(steps.read, 'failed');
             if (permanent(error)) throw new PermanentFailure(error.name);
             throw error;
@@ -1872,6 +1896,7 @@ export function createFileReadHandlers(config: {
     publishRecorded,
     readCleanFile: config.readCleanFile,
     fetchCleanFile: config.fetchCleanFile,
+    personHeld: config.personHeld,
     recordContact: config.recordContact,
     queueRead: (tx, workspaceId, input) =>
       readOrKeep(hold, tx, workspaceId, { kind: 'repository', input }, () =>
@@ -1914,7 +1939,15 @@ export function createFileReadHandlers(config: {
       'evidence cv parse',
       sourceId,
       async () => {
-        const result = await parseCv(ports, steps, workspaceId, sourceId);
+        const result = await parseCv(ports, steps, workspaceId, sourceId).catch(async (error: unknown) => {
+          // Tried again in 15 minutes (AIV-P1-424): asked again as of then, so it never reads as stuck or failed meanwhile,
+          // whatever the limit, and "Try again" queues no second parse (AIV-P1-705).
+          if (isModelOutage(error) && !last)
+            await steps.read((tx) =>
+              cvParseStore(tx).waitingForModel(workspaceId, sourceId, new Date(now().getTime() + MODEL_RETRY_MS)),
+            );
+          throw error;
+        });
         if (result?.status === 'waiting')
           await rescheduleForBudget(
             config.scheduler,

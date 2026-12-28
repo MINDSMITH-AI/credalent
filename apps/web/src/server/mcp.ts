@@ -114,6 +114,7 @@ const toolError = (sentence: string): CallToolResult => ({
 const refusal = async (
   key:
     | 'access.forbidden'
+    | 'access.memberPaused'
     | 'mcp.rateLimited'
     | 'mcp.failed'
     | 'mcp.connectorOff'
@@ -150,7 +151,28 @@ export class FirstRunStop extends Error {
 
 // ADR-021 point 2: while a workspace admin has not turned ChatGPT and Claude on, every workspace tool refuses. The
 // session tools (`whoami`, `list_workspaces`, `switch_workspace`) open no workspace, so they never meet the check: they
-// answer only about the member's own memberships, so the member can see where it is on and move there.
+// answer only about the member's own memberships, so the member can see where it is on and move there. A member who is
+// paused where the call would run is told so first (`stopIfPaused`).
+
+/** The member's own access to the workspace is paused (AIV-P2-212); carries its name only. */
+class AccessPaused extends Error {
+  readonly workspace: string;
+  constructor(workspace: string) {
+    super('access paused');
+    this.workspace = workspace;
+  }
+}
+
+/**
+ * Stops a call whose member is paused where it would run: in the grant's own workspace (`bound`), or in the only ones
+ * they have. Otherwise they would be told that they have no workspace. `mine`: their active memberships.
+ */
+export async function stopIfPaused(userId: string, bound: string | null, mine: readonly MyWorkspace[]): Promise<void> {
+  if (bound ? mine.some((w) => w.id === bound) : mine.length > 0) return;
+  const paused = await getWorkspaces().listMyPausedWorkspaces(userId);
+  const held = paused.find((w) => w.id === bound) ?? (mine.length === 0 ? paused[0] : undefined);
+  if (held) throw new AccessPaused(held.name);
+}
 
 /** Thrown inside the workspace's transaction when the connector is off there; carries the workspace's name only. */
 class ConnectorOff extends Error {
@@ -229,6 +251,10 @@ function toolCall<I extends z.ZodObject>(
           outcome = error.why;
           const t = await getTranslations(defaultLocale, defaultTimeZone);
           return toolError(firstRunText(t, mcpOrigin(), error.why, error.activeId, error.mine));
+        }
+        if (error instanceof AccessPaused) {
+          outcome = 'forbidden';
+          return await refusal('access.memberPaused', { workspace: error.workspace });
         }
         // A suspended workspace keeps its reads; `authorize` refuses its writes (AIV-P2-037).
         if (error instanceof WorkspacePausedError) {
@@ -315,6 +341,7 @@ export function mcpTool<I extends z.ZodObject, O extends z.ZodObject>(
       // shortcut: lists every membership on every call (one short transaction each), for the count and the active one's
       // status; read the status from `ctx.status` and list only while not chosen if members come to hold many workspaces.
       const mine = await getWorkspaces().listMyWorkspaces(userId);
+      await stopIfPaused(userId, bound, mine);
       // SAFETY: see "Scenario: A user with no workspace is sent to create one" and "Several workspaces are asked about
       // once per grant" in mcp.test.ts (AIV-P1-245).
       const why = firstRun(workspaceId, mine, bound !== null || workspaceChosen);
