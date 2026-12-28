@@ -62,6 +62,17 @@ Use your own sign-in email locally, or a synthetic one with the mocked provider.
 
 The console shows platform facts and counts only, never a member, a candidate or a job's content. Each workspace is read inside its own scope under the normal tenant policies (ADR-012 point 6). The list comes from `workspaces.directory`. On Azure dev, workspaces created before AIV-P2-036 are listed only if they were someone's active workspace when it deployed (the migration backfills from that table); a dev workspace missing from the list was nobody's active workspace (it may still hold real data on dev, AIV-P1-460). The list reads every workspace on each search, so it slows down past a few hundred workspaces; the upgrade is the `aivera_ops` role in ADR-012.
 
+## A company's people (AIV-P2-204)
+
+"See everyone" on a workspace's page opens `/ops/workspaces/<id>/people`: who is in that company, with name, email, workspace role, last active and whether they use a place, and the invitations nobody accepted yet. Owner, Admin, Sales and Support may open it; Quality, View only and Marketing get 403. Every opening is written to the platform audit log (`ops.workspace_people_viewed`, the workspace's id). It shows no job, candidate, CV or score, and gives no access to the workspace.
+
+Owner, Admin and Support can also send two emails from it, where email is sent (`OUTBOUND=on`); elsewhere the page says they are not available:
+
+- **Help to sign in:** after a preview, the member gets one email with the address of the sign-in page and where to set a new password. It holds no password and no link that signs anyone in. One per person an hour: a second press inside the hour sends nothing and the page says so.
+- **Send again** on an invitation: a new link replaces the old one, which stops working, and is emailed to the invited address from the person who invited. You are never shown the link. A hiring owner's or interviewer's email says "the jobs you are given" in place of the job names, because the console reads no job.
+
+Both are written to the platform audit log and to the company's own log, with you as `operator` (`member.sign_in_help_sent`, `invitation.link_reissued`), by ids only. More places and changing a company's owner are not built yet (AIV-P2-205).
+
 ## The team and its roles
 
 "Team" in the menu (`/ops/team`, AIV-P2-201) is for Owners and Admins; every other role gets the 403 page and no name or email. "People" lists everyone on the operator team: name (your own row reads "(you)"), email, role (with "Paused" when paused), when a second factor was last used on a console sign-in ("Not used yet" until then; the app cannot see whether one is set up, only that a sign-in used one), and when the person was last active. Last active is `identity.user.last_active_at`, written at most once every 5 minutes per person on a signed-in request, so it can lag by up to 5 minutes. The filters show Owners, Admins, Sales and marketing, Support and quality, and "Invited": the invitations nobody has accepted yet, each as "Invited by <name>", the role and "Not joined yet" (or "Not joined, link ended"), with "Send again" and "Take back". An Owner named in `PLATFORM_OPERATOR_EMAILS` is listed even before their first sign-in, without a name.

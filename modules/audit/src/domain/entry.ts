@@ -322,6 +322,8 @@ export const ACTIONS = [
   'join_request.accepted',
   'join_request.declined',
   'join_request.ended',
+  // AIV-P2-204: an operator emailed a member the way to sign in; the member's user id only, never the address.
+  'member.sign_in_help_sent',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -474,6 +476,11 @@ export const PLATFORM_ACTIONS = [
   // AIV-P5-046: Credalent's own invoice details, or a workspace's (its id), changed: never what they say.
   'finance.settings_changed',
   'billing_details.changed',
+  // AIV-P2-204: an operator opened a company's people (by the workspace's id), emailed a member the way to sign in (by
+  // the member's user id) or sent an invitation's new link (by the invitation's id); the workspace's id is in `after`.
+  'ops.workspace_people_viewed',
+  'member.sign_in_help_sent',
+  'invitation.link_reissued',
 ] as const;
 export type PlatformAction = (typeof PLATFORM_ACTIONS)[number];
 

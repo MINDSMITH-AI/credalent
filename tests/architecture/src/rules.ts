@@ -154,7 +154,7 @@ const SOURCE = /\.(?:ts|tsx|mts|js|mjs)$/;
 // workspace, a platform setting, the feature master, a plan or the catalogue draft for an operator take no member context and check no role, so only
 // server/operator.ts, behind platformOperator(), may call them.
 const OPERATOR_ONLY_CALL =
-  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy)\(/;
+  /\.(?:changeStatus|pausePublicListings|setApprovalRequired|openDraft|publishDraft|discardDraft|saveDraftPack|saveDraftCompetency|saveDraftJobType|saveDraftHint|saveDraftRegion|saveDraftSkill|addSkillAlias|importCatalogue|previewCatalogueImport|rejectProposal|retireDraftEntry|requestEval|decideListing|addFeature|editFeature|createPlan|editDraftPlan|putOnSale|setDefaultPlan|createWorkspaceSubscription|changePlan|endSubscription|extendTrial|grantComplimentaryPlus|takeRequest|assignRequest|getRequestAsTeam|listRequests|openCounts|todayFigures|workspaceFacts|createForCustomer|replyAsTeam|noteAsTeam|solveAsTeam|removeAnswer|listSavedAnswers|listProblems|getProblem|openProblem|groupRequest|answerProblem|fixProblem|requestsSince|saveMonth|setDecisionOn|askAccess|takeBackAccess|currentAccess|resendInvitation|takeBackInvitation|setPaused|setLastDay|handOver|heldBy|helpToSignIn)\(/;
 const OPERATOR_SERVER = /[/\\]src[/\\]server[/\\]operator\.ts$/;
 // AIV-P2-202, AIV-P2-203: the operator team's contracts hold writes that check no caller (`add`, `change`, `remove`) and
 // the console's team changes, so an app builds them in two files only: server/operatorTeam.ts, which hands out the reads,
@@ -483,7 +483,7 @@ export function findViolations(root: string): Violation[] {
           rule: 'operator-only-writes',
           file: rel,
           detail:
-            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
+            'changeStatus, pausePublicListings, setApprovalRequired, the catalogue draft writes, requestEval, publishDraft, discardDraft, decideListing, the subscription writes (changePlan and endSubscription among them), extendTrial, the support console writes and the changes to the operator team (resendInvitation, takeBackInvitation, setPaused, setLastDay, handOver, heldBy) and a company’s people (helpToSignIn, and its resendInvitation) are called only from server/operator.ts (ADR-012, ADR-013, ADR-029)',
         });
 
       if (

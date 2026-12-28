@@ -855,6 +855,13 @@
       "when": 1798405410092,
       "tag": "0121_invoice_actions",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1798417278660,
+      "tag": "0122_company_people_actions",
+      "breakpoints": true
     }
   ]
 }

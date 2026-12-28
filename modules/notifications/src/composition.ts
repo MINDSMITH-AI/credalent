@@ -1384,6 +1384,44 @@ export function createOperatorBellMail({
   };
 }
 
+/**
+ * "How to sign in" from an operator to a workspace member (AIV-P2-204), in the caller's transaction and the reserved
+ * Credalent tenant, with the person's opaque user id on the row. At most one an hour per person, whichever workspace
+ * they were helped in: false, queuing nothing, when one was queued in the hour before `now`. Two sends at once wait for
+ * each other on the person's lock, so one is queued (AGENTS.md 3.5).
+ */
+export async function queueSignInHelp(
+  notifications: Pick<NotificationsContract, 'queueEmail'>,
+  tx: Tx,
+  input: Pick<QueueEmailInput<'sign-in-help'>, 'to' | 'causedBy' | 'sender' | 'data'> & { userId: string; now: Date },
+): Promise<boolean> {
+  const { userId, now, ...email } = input;
+  let queued = false;
+  await inCredalentTenant(tx, async () => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`notifications.sign-in-help:${userId}`}, 0))`);
+    // SAFETY: the limit is read from the stored emails, under the lock: never from memory, which a second server lacks.
+    const [recent] = await tx
+      .select({ id: message.id })
+      .from(message)
+      .where(
+        and(
+          eq(message.workspaceId, CREDALENT_TENANT),
+          eq(message.template, 'sign-in-help'),
+          eq(message.memberId, userId),
+          gt(message.createdAt, new Date(now.getTime() - HOUR_MS)),
+        ),
+      )
+      .limit(1);
+    if (recent) return;
+    await notifications.queueEmail(
+      { tx, workspaceId: CREDALENT_TENANT },
+      { ...email, template: 'sign-in-help', memberId: userId },
+    );
+    queued = true;
+  });
+  return queued;
+}
+
 /** Deletes the emails `queueAccountEmail` queued for an account. */
 export async function eraseAccountEmails(tx: Tx, accountId: string): Promise<void> {
   await inCredalentTenant(tx, () =>

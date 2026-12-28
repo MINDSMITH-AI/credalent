@@ -7,6 +7,7 @@ import type { ChangeRoleInput, CreateWorkspaceInput } from '../application/works
 import type { PreparedConfirmation } from '../application/confirmations.ts';
 import type { Action, JobResource } from '../domain/permissions.ts';
 import type { GrantJobAccessInput, SetJobOwnerInput } from '../application/clients.ts';
+import type { companyPeopleUseCases } from '../application/companyPeople.ts';
 import type { DirectorySearch, PendingApproval } from '../application/directory.ts';
 import type { ChangeStatusInput, ExtendTrialInput } from '../application/status.ts';
 import type { HandOverView } from '../application/handOver.ts';
@@ -653,3 +654,13 @@ export interface WorkspacesContract {
    */
   extendTrial(input: ExtendTrialInput): Promise<void>;
 }
+
+export type { CompanyPeople, ResendInvitationInput, SignInHelpInput } from '../application/companyPeople.ts';
+/**
+ * A company's people for the operator console (AIV-P2-204, ADR-029 point 7), for `/ops` only: active members' opaque
+ * user ids and workspace roles and the open invitations, "Help to sign in" and an invitation's "Send again". Each call
+ * runs inside withWorkspace(<that workspace>) as the app role, under the unchanged tenant policies; no job, grant,
+ * client or candidate is read. Callers check the platformOperator policy first and pass the operator's id from the
+ * session; both writes are audited last in the workspace's log (as `operator`) and the platform log.
+ */
+export type CompanyPeopleConsole = ReturnType<typeof companyPeopleUseCases<Tx>>;
