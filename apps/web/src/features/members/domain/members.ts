@@ -30,7 +30,10 @@ export type MemberRow = {
   role: Role;
   jobIds: string[];
   clientIds: string[];
-  /** The job titles and client names the row reaches; empty for admins and recruiters, who see every job. */
+  /**
+   * The job titles and client names the row reaches, or a recruiter's groups (AIV-P2-216); empty for the owner, admins
+   * and a recruiter in no group, who see every job.
+   */
   access: string[];
   /** `paused`: a member who is refused until they are resumed (AIV-P2-212). `expired`: an invitation whose link ended. */
   status: 'active' | 'paused' | 'invited' | 'expired';
@@ -48,11 +51,11 @@ export type When = { at: Date; day: 'today' | 'yesterday' | 'earlier' };
 export type Option = { value: string; label: string };
 
 /**
- * The "Sees" cell (AIV-P2-208): every job for the owner, admins and recruiters; otherwise the first job or client name
+ * The "Sees" cell (AIV-P2-208): every job for the owner, admins and recruiters in no group; otherwise the first job, client or group name
  * and how many more, so the cell stays one line ("QA Automation Engineer +2").
  */
 export const sees = (row: Pick<MemberRow, 'role' | 'access'>) =>
-  JOB_SCOPED.includes(row.role)
+  JOB_SCOPED.includes(row.role) || row.access.length > 0
     ? ({ all: false, first: row.access[0] ?? null, more: Math.max(0, row.access.length - 1) } as const)
     : ({ all: true } as const);
 

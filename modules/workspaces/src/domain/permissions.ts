@@ -144,6 +144,9 @@ export const PERMISSIONS = {
   // Groups (AIV-P2-214, ADR-029 point 11) and a recruiter's choice for one job (AIV-P2-215): the owner and admins.
   'group.view': { reads: true, scope: 'workspace', roles: ['owner', 'admin'] },
   'group.manage': { scope: 'workspace', roles: ['owner', 'admin'] },
+  // Seeing the group one leads and adding people to it (AIV-P2-216). The role alone gives nothing: the use cases ask
+  // whether this recruiter leads the group, so one who leads none is refused.
+  'group.lead': { scope: 'workspace', roles: ['owner', 'admin', 'recruiter'] },
   'member.self': {
     reads: true,
     scope: 'workspace',

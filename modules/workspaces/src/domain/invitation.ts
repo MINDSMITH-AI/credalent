@@ -19,6 +19,8 @@ export type Invitation = {
   title: string | null;
   jobIds: string[];
   clientIds: string[];
+  /** The group the invitee joins as they accept (AIV-P2-216); null for none. */
+  groupId: string | null;
   channel: InvitationChannel;
   /** The inviter's own words to the invitee (AIV-P2-209), plain text; null when none. Never in a log or an audit value. */
   words: string | null;

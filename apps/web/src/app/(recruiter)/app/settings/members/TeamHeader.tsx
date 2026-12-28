@@ -8,16 +8,17 @@ type Props = {
   current: 'people' | 'roles';
   /** The workspace's name, for "Everyone who works in Meridian Talent"; the loading and failed states have none. */
   workspace?: string;
-  /** The owner and admins (`member.invite`): the two tabs and, on People, "Add people". A recruiter has neither. */
+  /** The owner and admins (`member.invite`): the tabs and, on People, "Add people". */
   manages?: boolean;
+  /** A group's leader (AIV-P2-216): the tabs without "People". Any other recruiter has none. */
+  leads?: boolean;
 };
 
 /**
  * The header of Team and Roles, and of the list's loading state (AIV-P2-208, R-Team and R-Roles artboards): the
- * way back to Settings, the title and its line, "Add many at once", "Add people" and the tabs. Deviation:
- * no "Groups" tab (AIV-P2-216).
+ * way back to Settings, the title and its line, "Add many at once", "Add people" and the tabs.
  */
-export async function TeamHeader({ current, workspace, manages = false }: Props) {
+export async function TeamHeader({ current, workspace, manages = false, leads = false }: Props) {
   const t = await getTranslations(defaultLocale, defaultTimeZone);
   return (
     <>
@@ -54,7 +55,7 @@ export async function TeamHeader({ current, workspace, manages = false }: Props)
           )
         }
       />
-      {manages && <TeamTabs current={current} />}
+      {(manages || leads) && <TeamTabs current={current} manages={manages} />}
     </>
   );
 }
