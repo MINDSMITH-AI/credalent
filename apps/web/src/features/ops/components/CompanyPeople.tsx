@@ -12,7 +12,7 @@ import {
   PreviewConfirmCard,
   type DataTableColumn,
 } from '@credalent/ui';
-import { Check, CirclePause, Clock, Minus } from 'lucide-react';
+import { Check, CirclePause, Clock, X } from 'lucide-react';
 import {
   PEOPLE_FILTERS,
   PEOPLE_PAGE_SIZE,
@@ -152,7 +152,7 @@ export function CompanyPeople({
         <ul className="flex flex-col gap-2 text-body text-text-2">
           {(['candidates', 'access'] as const).map((line) => (
             <li key={line} className="flex items-start gap-2">
-              <Minus aria-hidden="true" className="mt-1 size-4 shrink-0" />
+              <X aria-hidden="true" className="mt-1 size-4 shrink-0" />
               {t(`limits.${line}`)}
             </li>
           ))}

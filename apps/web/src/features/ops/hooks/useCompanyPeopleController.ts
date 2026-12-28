@@ -39,6 +39,8 @@ export function useCompanyPeopleController(
       const result = await action().catch((): PeopleSendResult => ({ ok: false, error: 'failed' }));
       setSending(null);
       // The person already has the email from within the hour: the button says so too.
+      // shortcut: the rows are those the page came with, so after "Send again" an ended invitation still reads "Link
+      // ended" beside "Email sent" until a reload; refresh the route here if operators trip on it.
       if (result.ok || result.error === 'limited') setSent((before) => new Set(before).add(row.key));
       if (!result.ok) setFailed({ row, error: result.error });
       return true;

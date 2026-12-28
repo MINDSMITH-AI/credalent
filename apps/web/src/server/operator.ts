@@ -408,8 +408,8 @@ export async function createWorkspaceForCustomer(input: {
             .then(() => undefined)
       : undefined,
   );
-  // shortcut: the link is given once and the console cannot send or copy it again (the workspace has no member who
-  // could); add an operator "send again" before real customers are set up this way.
+  // shortcut: where no email is sent the link is given once and nothing gives it again ("Send again" on the company's
+  // people page only emails, AIV-P2-204); add an operator copy of a new link before real customers are set up there.
   return { link: !outbound && created ? inviteUrl(env().AUTH_URL ?? '', created.token) : null, emailed: !!outbound };
 }
 
