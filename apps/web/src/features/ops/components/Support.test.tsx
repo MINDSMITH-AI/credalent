@@ -122,6 +122,15 @@ describe('the one list', () => {
     expect(await violations()).toEqual([]);
   });
 
+  // AIV-P1-765: the Add is in the bottom bar; the secondary actions stay in the header.
+  it('has "New request for a customer" in the bottom bar', () => {
+    show(<SupportClient queue={queue()} answers={[]} />);
+    const bar = document.querySelector<HTMLElement>('[data-page-bar]') as HTMLElement;
+    expect(within(bar).getByRole('button', { name: 'New request for a customer' })).toBeTruthy();
+    expect(within(bar).queryByRole('button', { name: 'Saved answers' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'New request for a customer' })).toHaveLength(1);
+  });
+
   it('names a candidate only by how their account id ends', () => {
     show(
       <SupportClient

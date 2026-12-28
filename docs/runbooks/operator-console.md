@@ -195,8 +195,20 @@ Every operator action is written to the platform audit log `audit.platform_entry
 
 ### Deleting a real person's data by hand on dev (owner)
 
-Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A request is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. Find the person by the Person id, never by name in a ticket or chat. Clear them in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log. shortcut: the hand erasure itself is not audited, only the queue's status change; upgrade when an admin action approves the erasure.
+Dev may hold real candidates (AIV-P1-460), so AGENTS.md 1.9 applies there. A deletion request reaches dev through the candidate's signed delete-data link and emailed code, and is recorded in `candidates.deletion_request` under the candidate's workspace with the audit entry `candidate.deletion_requested`. Find the person by the opaque candidate id on that row, never by name in a ticket or chat. Carrying the erasure out is the operator queue (AIV-P5-018, not built yet): until it ships, the owner deletes the candidate's rows and Blob files in dev by hand and notes the date on the AIV-P5-018 ticket by opaque id only (the request row has no field for it, and the hand erasure is not audited until AIV-P5-018 ships; shortcut: upgrade then). Clear the candidate in every module that holds their data (candidates, intake, evidence, assessment, files) and their Blob files. Nothing about the person is written to an issue, PR or log.
 
 ## Parked events
 
 **Parked events** (`/ops/events`, Owners and Admins, AIV-P1-425) lists events the relay stopped trying to send: workspace, event type, reason and time, never a payload. Fix the cause first ("no queue for event type" needs the queue; "send refused" needs the Service Bus permission or message fixed), then **Send again**. Who sent it again is written to both audit logs with the parked reason.
+
+## Invoices
+
+Tax invoices to workspaces (AIV-P5-046 to AIV-P5-051, AIV-P5-053, AIV-P5-069, [ADR-032](../adr/ADR-032-workspace-tax-invoices.md)). Not found while `PILOT_MODE` is on.
+
+1. **Once:** fill in **Finance settings** (`/ops/billing/settings`): legal name, address, TRN, bank account and the email customers ask at. Nothing can be sent before. Real values are typed there only, never in the repository.
+2. **Per customer:** open the workspace and add its **Billing details**: who is billed, their TRN and who gets the email.
+3. **Each month** the worker makes a draft when a month of the subscription starts. A month that was missed is not caught up: use **Create an invoice** and type its lines.
+4. **Check the draft and send it.** It gets its number then. **Undo** works for 30 seconds. After that, correct it with a **credit note**.
+5. **When the money arrives,** use **Mark as paid** with the day and the bank's reference. It cannot be undone.
+
+Where `OUTBOUND` is off, no email leaves: download the PDF and send it yourself. When a draft fails, the worker logs `credalent.billing.drafts_failed` with a count and tries again on its next pass; look first for a plan with no price or a missing VAT rate.

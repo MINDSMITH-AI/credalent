@@ -52,9 +52,14 @@ const OPS_SECTION_PAGES: Record<
  * The billing screens (AIV-P5-039 onward), in the artboards' "Subscription" group. Linked only while the pilot
  * is off: with it on they are not found (ADR-023 point 1), so the sidebar offers no way to them.
  */
-export const BILLING_SECTIONS = ['plans', 'features'] as const;
+export const BILLING_SECTIONS = ['billing', 'invoices', 'plans', 'features'] as const;
 export type BillingSection = (typeof BILLING_SECTIONS)[number];
-const BILLING_SECTION_PAGES: Record<BillingSection, '/ops/billing/plans' | '/ops/billing/features'> = {
+const BILLING_SECTION_PAGES: Record<
+  BillingSection,
+  '/ops/billing' | '/ops/billing/invoices' | '/ops/billing/plans' | '/ops/billing/features'
+> = {
+  billing: '/ops/billing',
+  invoices: '/ops/billing/invoices',
   plans: '/ops/billing/plans',
   features: '/ops/billing/features',
 };
@@ -71,7 +76,7 @@ export const OPS_PAGES = { home: '/ops', ...OPS_SECTION_PAGES, ...BILLING_SECTIO
 export const OPS_NAV_GROUPS = [
   { id: 'platform', items: ['home', 'business'] },
   { id: 'customers', items: ['workspaces', 'approvals'] },
-  { id: 'subscription', items: ['plans', 'features'] },
+  { id: 'subscription', items: ['billing', 'invoices', 'plans', 'features'] },
   { id: 'messages', items: ['support', 'notifications'] },
   { id: 'trust', items: ['moderation', 'privacy'] },
   { id: 'quality', items: ['master-data', 'quality'] },
@@ -92,6 +97,8 @@ const SECTION_ACTIONS: Record<OpsSection | BillingSection, OperatorAction> = {
   audit: 'audit.read',
   quality: 'quality.view',
   team: 'team.manage',
+  billing: 'subscription.change',
+  invoices: 'subscription.change',
   plans: 'plans.manage',
   features: 'plans.manage',
 };
@@ -103,9 +110,14 @@ export const sectionsFor = (role: OperatorRole): (OpsSection | BillingSection)[]
 /** The section a console path belongs to, for the sidebar's current item: `home` for /ops itself. */
 export function activeOpsSection(pathname: string): OpsSection | BillingSection | 'home' | undefined {
   if (pathname === '/ops') return 'home';
-  // Creating a subscription is reached from the plans, so every other billing page marks Plans.
-  if (pathname.startsWith('/ops/billing/'))
-    return pathname.startsWith(BILLING_SECTION_PAGES.features) ? 'features' : 'plans';
+  // Finance settings and a customer's billing details are what an invoice prints; creating a subscription is reached
+  // from Billing and from the plans.
+  if (pathname.startsWith('/ops/billing')) {
+    if (/^\/ops\/billing\/(settings|details)(\/|$)/.test(pathname)) return 'invoices';
+    return (
+      BILLING_SECTIONS.find((id) => id !== 'billing' && pathname.startsWith(BILLING_SECTION_PAGES[id])) ?? 'billing'
+    );
+  }
   return OPS_SECTIONS.find((id) => pathname === `/ops/${id}` || pathname.startsWith(`/ops/${id}/`));
 }
 

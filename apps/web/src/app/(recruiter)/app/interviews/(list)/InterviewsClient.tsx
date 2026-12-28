@@ -33,7 +33,7 @@ import { useStartController } from '@/features/interviews/hooks/useStartControll
 import { useTimeOfferController } from '@/features/interviews/hooks/useTimeOfferController.ts';
 import { SELECTED_ID } from '@/features/interviews/services/calendarPage.ts';
 import { useTimeZone, useTranslations } from '@credalent/i18n/react';
-import { Agent, Button, LockedButton, PageHeader } from '@credalent/ui';
+import { Agent, Button, FormFooter, LockedButton, PageHeader } from '@credalent/ui';
 import type { ReactNode } from 'react';
 import { useAskAssistant } from '@/features/assistant';
 import { InviteOwnerDialog, useInviteOwnerController } from '@/features/members';
@@ -121,17 +121,6 @@ export function InterviewsClient({
         <PageHeader
           title={t('shell.nav.interviews')}
           description={t(`interviews.calendar.${canSchedule ? 'summaryPeople' : 'summary'}`, counts)}
-          actions={
-            canSchedule && (
-              <Button
-                variant="primary"
-                onClick={() => schedule.onPick(all.ongoing.filter((row) => row.status === 'to_schedule'))}
-              >
-                <PlusIcon />
-                {t('interviews.calendar.schedule')}
-              </Button>
-            )
-          }
         />
       )}
       <div className="flex flex-col gap-6">
@@ -214,6 +203,18 @@ export function InterviewsClient({
           }
         />
       </div>
+      {/* "Schedule" in the page's bottom bar (AIV-P1-765): the all-jobs page only. */}
+      {withCalendar && canSchedule && (
+        <FormFooter>
+          <Button
+            variant="primary"
+            onClick={() => schedule.onPick(all.ongoing.filter((row) => row.status === 'to_schedule'))}
+          >
+            <PlusIcon />
+            {t('interviews.calendar.schedule')}
+          </Button>
+        </FormFooter>
+      )}
       <TimeOfferDialog view={offer} />
     </TimeOfferActions>
   );

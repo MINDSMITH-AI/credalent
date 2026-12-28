@@ -1,9 +1,80 @@
 {
-  "id": "f5310be5-2459-4563-ba5e-0191dce02ba4",
+  "id": "4540fcc6-68e0-4d17-aa21-5f7e838fe4eb",
   "prevId": "8ef3a376-1d05-469c-8f59-2ef66b6b4947",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
+    "billing.billing_details": {
+      "name": "billing_details",
+      "schema": "billing",
+      "columns": {
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trn": {
+          "name": "trn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_name": {
+          "name": "contact_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contact_email": {
+          "name": "contact_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "billing_details_tenant_isolation": {
+          "name": "billing_details_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"billing\".\"billing_details\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"billing\".\"billing_details\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "billing_details_trn_check": {
+          "name": "billing_details_trn_check",
+          "value": "\"billing\".\"billing_details\".\"trn\" ~ '^[0-9]{15}$'"
+        }
+      },
+      "isRLSEnabled": true
+    },
     "billing.feature": {
       "name": "feature",
       "schema": "billing",
@@ -86,6 +157,77 @@
       },
       "isRLSEnabled": false
     },
+    "billing.finance_settings": {
+      "name": "finance_settings",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "legal_name": {
+          "name": "legal_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "address": {
+          "name": "address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trn": {
+          "name": "trn",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_name": {
+          "name": "account_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "iban": {
+          "name": "iban",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "billing_email": {
+          "name": "billing_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "finance_settings_one_row_check": {
+          "name": "finance_settings_one_row_check",
+          "value": "\"billing\".\"finance_settings\".\"id\" = 1"
+        },
+        "finance_settings_trn_check": {
+          "name": "finance_settings_trn_check",
+          "value": "\"billing\".\"finance_settings\".\"trn\" ~ '^[0-9]{15}$'"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "billing.inbox": {
       "name": "inbox",
       "schema": "billing",
@@ -141,6 +283,503 @@
       },
       "checkConstraints": {},
       "isRLSEnabled": true
+    },
+    "billing.invoice": {
+      "name": "invoice",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'draft'"
+        },
+        "number": {
+          "name": "number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subscription_id": {
+          "name": "subscription_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subscription_month": {
+          "name": "subscription_month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "period_from": {
+          "name": "period_from",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "period_to": {
+          "name": "period_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "terms_days": {
+          "name": "terms_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issued_on": {
+          "name": "issued_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_on": {
+          "name": "due_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vat_version_id": {
+          "name": "vat_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_rate_bp": {
+          "name": "vat_rate_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'AED'"
+        },
+        "subtotal_minor": {
+          "name": "subtotal_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vat_minor": {
+          "name": "vat_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issued_as": {
+          "name": "issued_as",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "pdf": {
+          "name": "pdf",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_on": {
+          "name": "paid_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "paid_reference": {
+          "name": "paid_reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reminded_at": {
+          "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "request_key": {
+          "name": "request_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "credits_invoice_id": {
+          "name": "credits_invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "invoice_workspace_idx": {
+          "name": "invoice_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invoice_credits_idx": {
+          "name": "invoice_credits_idx",
+          "columns": [
+            {
+              "expression": "credits_invoice_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invoice_subscription_id_workspace_subscription_id_fk": {
+          "name": "invoice_subscription_id_workspace_subscription_id_fk",
+          "tableFrom": "invoice",
+          "tableTo": "workspace_subscription",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "subscription_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_vat_version_id_vat_version_id_fk": {
+          "name": "invoice_vat_version_id_vat_version_id_fk",
+          "tableFrom": "invoice",
+          "tableTo": "vat_version",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "vat_version_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_credits_invoice_id_invoice_id_fk": {
+          "name": "invoice_credits_invoice_id_invoice_id_fk",
+          "tableFrom": "invoice",
+          "tableTo": "invoice",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "credits_invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invoice_number_key": {
+          "name": "invoice_number_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "number"
+          ]
+        },
+        "invoice_request_key_key": {
+          "name": "invoice_request_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "request_key"
+          ]
+        },
+        "invoice_subscription_month_key": {
+          "name": "invoice_subscription_month_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "subscription_id",
+            "subscription_month"
+          ]
+        }
+      },
+      "policies": {
+        "invoice_tenant_isolation": {
+          "name": "invoice_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"billing\".\"invoice\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"billing\".\"invoice\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "invoice_kind_check": {
+          "name": "invoice_kind_check",
+          "value": "\"billing\".\"invoice\".\"kind\" in ('invoice', 'credit_note')"
+        },
+        "invoice_status_check": {
+          "name": "invoice_status_check",
+          "value": "\"billing\".\"invoice\".\"status\" in ('draft', 'sent', 'paid')"
+        },
+        "invoice_terms_check": {
+          "name": "invoice_terms_check",
+          "value": "\"billing\".\"invoice\".\"terms_days\" in (0, 14, 30)"
+        },
+        "invoice_period_check": {
+          "name": "invoice_period_check",
+          "value": "\"billing\".\"invoice\".\"period_to\" >= \"billing\".\"invoice\".\"period_from\""
+        },
+        "invoice_currency_check": {
+          "name": "invoice_currency_check",
+          "value": "\"billing\".\"invoice\".\"currency\" = 'AED'"
+        },
+        "invoice_amounts_check": {
+          "name": "invoice_amounts_check",
+          "value": "\"billing\".\"invoice\".\"subtotal_minor\" >= 0 and \"billing\".\"invoice\".\"vat_minor\" >= 0"
+        },
+        "invoice_vat_check": {
+          "name": "invoice_vat_check",
+          "value": "\"billing\".\"invoice\".\"vat_rate_bp\" between 0 and 10000"
+        },
+        "invoice_issued_check": {
+          "name": "invoice_issued_check",
+          "value": "\"billing\".\"invoice\".\"status\" = 'draft' or (\"billing\".\"invoice\".\"number\" is not null and \"billing\".\"invoice\".\"issued_on\" is not null and \"billing\".\"invoice\".\"due_on\" is not null and \"billing\".\"invoice\".\"sent_at\" is not null and \"billing\".\"invoice\".\"issued_as\" is not null and \"billing\".\"invoice\".\"pdf\" is not null)"
+        },
+        "invoice_paid_check": {
+          "name": "invoice_paid_check",
+          "value": "(\"billing\".\"invoice\".\"status\" = 'paid') = (\"billing\".\"invoice\".\"paid_on\" is not null)"
+        },
+        "invoice_subscription_check": {
+          "name": "invoice_subscription_check",
+          "value": "(\"billing\".\"invoice\".\"subscription_id\" is null) = (\"billing\".\"invoice\".\"subscription_month\" is null)"
+        },
+        "invoice_credits_check": {
+          "name": "invoice_credits_check",
+          "value": "(\"billing\".\"invoice\".\"kind\" = 'credit_note') = (\"billing\".\"invoice\".\"credits_invoice_id\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "billing.invoice_line": {
+      "name": "invoice_line",
+      "schema": "billing",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invoice_id": {
+          "name": "invoice_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "included": {
+          "name": "included",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unit_minor": {
+          "name": "unit_minor",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credits_line_id": {
+          "name": "credits_line_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "invoice_line_invoice_id_invoice_id_fk": {
+          "name": "invoice_line_invoice_id_invoice_id_fk",
+          "tableFrom": "invoice_line",
+          "tableTo": "invoice",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "invoice_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invoice_line_credits_line_id_invoice_line_id_fk": {
+          "name": "invoice_line_credits_line_id_invoice_line_id_fk",
+          "tableFrom": "invoice_line",
+          "tableTo": "invoice_line",
+          "schemaTo": "billing",
+          "columnsFrom": [
+            "credits_line_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invoice_line_position_key": {
+          "name": "invoice_line_position_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "invoice_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {
+        "invoice_line_tenant_isolation": {
+          "name": "invoice_line_tenant_isolation",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "public"
+          ],
+          "using": "\"billing\".\"invoice_line\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid",
+          "withCheck": "\"billing\".\"invoice_line\".\"workspace_id\" = nullif(current_setting('app.workspace_id', true), '')::uuid"
+        }
+      },
+      "checkConstraints": {
+        "invoice_line_kind_check": {
+          "name": "invoice_line_kind_check",
+          "value": "\"billing\".\"invoice_line\".\"kind\" in ('plan_monthly', 'plan_yearly', 'extra_members', 'addon', 'overage', 'manual')"
+        },
+        "invoice_line_amount_check": {
+          "name": "invoice_line_amount_check",
+          "value": "\"billing\".\"invoice_line\".\"quantity\" >= 1 and \"billing\".\"invoice_line\".\"unit_minor\" >= 0"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "billing.invoice_series": {
+      "name": "invoice_series",
+      "schema": "billing",
+      "columns": {
+        "series": {
+          "name": "series",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "last": {
+          "name": "last",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "invoice_series_last_check": {
+          "name": "invoice_series_last_check",
+          "value": "\"billing\".\"invoice_series\".\"last\" >= 1"
+        }
+      },
+      "isRLSEnabled": false
     },
     "billing.outbox": {
       "name": "outbox",
@@ -204,12 +843,6 @@
         "sent_at": {
           "name": "sent_at",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "parked_reason": {
-          "name": "parked_reason",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -24,6 +24,7 @@ import { deletionCode } from './DeletionCode.tsx';
 import { packResults } from './PackResults.tsx';
 import { packReminder, packShared } from './PackShared.tsx';
 import { jobInvitation } from './JobInvitation.tsx';
+import { invoice } from './Invoice.tsx';
 import { plusPaymentFailed } from './PlusPaymentFailed.tsx';
 import { questionAnswered } from './QuestionAnswered.tsx';
 import { recruiterMessage } from './RecruiterMessage.tsx';
@@ -117,6 +118,7 @@ const TEMPLATES: {
   'support-access-request': supportAccessRequest,
   'operator-invitation': operatorInvitation,
   'operator-role-changed': operatorRoleChanged,
+  invoice,
 };
 
 /** Why the recipient gets the email: a member was invited, a member's job needs them, a candidate applied, the
@@ -155,6 +157,7 @@ const REASONS = {
   'support-access-request': 'emails.layout.reasonMember',
   'operator-invitation': 'emails.layout.reasonOperatorInvited',
   'operator-role-changed': 'emails.layout.reasonOperator',
+  invoice: 'emails.layout.reasonInvoice',
 } as const satisfies Record<Exclude<TemplateName, PlainTemplate>, string>;
 
 export async function renderEmail<T extends TemplateName>(

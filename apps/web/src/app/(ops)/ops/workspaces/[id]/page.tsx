@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
+import { BillingDetailsCard } from '@/features/ops/components/BillingDetailsCard.tsx';
 import { WorkspaceTags } from '@/features/ops/components/WorkspaceBadges.tsx';
 import { WorkspaceDetail } from '@/features/ops/components/WorkspaceDetail.tsx';
 import { sellablePlans } from '@/features/ops/domain/subscriptions.ts';
@@ -11,11 +12,13 @@ import { needsSecondPerson, operatorMay } from '@credalent/ops';
 import { Breadcrumb, PageHeader } from '@credalent/ui';
 import {
   getAudit,
+  getBillingDetails,
   getWorkspaceFacts,
   getWorkspaceSubscription,
   listOperatorActions,
   platformOperator,
   supportAccessPanel,
+  vatRateToday,
 } from '@/server/operator';
 import { AccountActionsClient } from './AccountActionsClient.tsx';
 import { AiBudgetClient } from './AiBudgetClient.tsx';
@@ -52,6 +55,10 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
     listOperatorActions(workspace.id),
     getWorkspaceSubscription(workspace.id),
   ]);
+  // Who is billed and how (AIV-P5-046): for the roles that see the account actions, never in the pilot.
+  const [billing, vatRateBp] = account
+    ? await Promise.all([getBillingDetails(workspace.id), vatRateToday()])
+    : [null, null];
   return (
     <>
       <PageHeader
@@ -83,23 +90,28 @@ export default async function WorkspacePage({ params }: PageProps<'/ops/workspac
         history={history}
         accountActions={
           account && (
-            <AccountActionsClient
-              workspaceId={workspace.id}
-              subscription={account.subscription}
-              today={account.today}
-              plans={sellablePlans(account.plans).map((plan) => ({ id: plan.id, name: plan.name }))}
-              trial={
-                workspace.trialEndsOn
-                  ? {
-                      workspaceId: workspace.id,
-                      name: workspace.name,
-                      endsOn: workspace.trialEndsOn,
-                      extendedDays: workspace.trialExtendedDays,
-                      today: account.today,
-                    }
-                  : null
-              }
-            />
+            <>
+              <AccountActionsClient
+                workspaceId={workspace.id}
+                subscription={account.subscription}
+                today={account.today}
+                plans={sellablePlans(account.plans).map((plan) => ({ id: plan.id, name: plan.name }))}
+                trial={
+                  workspace.trialEndsOn
+                    ? {
+                        workspaceId: workspace.id,
+                        name: workspace.name,
+                        endsOn: workspace.trialEndsOn,
+                        extendedDays: workspace.trialExtendedDays,
+                        today: account.today,
+                      }
+                    : null
+                }
+              />
+              {billing && (
+                <BillingDetailsCard workspaceId={workspace.id} details={billing.details} vatRateBp={vatRateBp} />
+              )}
+            </>
           )
         }
       >

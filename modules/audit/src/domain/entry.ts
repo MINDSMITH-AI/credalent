@@ -467,6 +467,17 @@ export const PLATFORM_ACTIONS = [
   'operator.invitation_accepted',
   // AIV-P2-203: every session of an operator ended by another, by the operator row's id.
   'operator.signed_out',
+  // AIV-P5-047 to AIV-P5-051, AIV-P5-069: what was done to an invoice, by its id. A credit note is on its invoice's id.
+  'invoice.drafted',
+  'invoice.saved',
+  'invoice.sent',
+  'invoice.send_undone',
+  'invoice.reminded',
+  'invoice.paid',
+  'invoice.credited',
+  // AIV-P5-046: Credalent's own invoice details, or a workspace's (its id), changed: never what they say.
+  'finance.settings_changed',
+  'billing_details.changed',
   // AIV-P1-404: an operator set where a candidate's deletion request stands (no note: the reason is in the workspace's
   // log only, where erasure removes it), or sent a parked event again (the parked reason code as note).
   'candidate.deletion_request_marked',
@@ -594,6 +605,11 @@ export const PLATFORM_VALUE_KEYS: readonly string[] = [
   'problemId',
   // AIV-P5-083: which part of a workspace's setup support opened.
   'section',
+  // AIV-P5-047 to AIV-P5-051, AIV-P5-069: an invoice's number, status and total in minor units, and its credit note's id.
+  'invoiceNumber',
+  'invoiceStatus',
+  'invoiceTotalMinor',
+  'creditNoteId',
 ];
 
 /** Actions where a person changes an outcome, so the reason must be written down. */

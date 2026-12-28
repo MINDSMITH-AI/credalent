@@ -66,6 +66,10 @@ const GLOBAL_TABLES: Record<string, string> = {
     'The add-ons a workspace subscription takes (AIV-P5-041): the subscription id and feature keys only; no tenant data, no personal data (ADR-012 point 6).',
   'billing.subscription_change':
     'platform data: a change of a workspace subscription (opaque ids, plan and seats), added and read only, no personal data',
+  'billing.finance_settings':
+    "Credalent's own invoice details (AIV-P5-046): its legal name, TRN and bank account, one row an operator types; no tenant data.",
+  'billing.invoice_series':
+    'The last number of each yearly invoice series (AIV-P5-047), which runs across workspaces: a series name and a count.',
   'billing.subscription_override':
     'The values agreed for one workspace subscription (AIV-P5-041): the subscription id, a feature key, a value and its last day; no tenant data, no personal data (ADR-012 point 6).',
   'notifications.broadcast':
@@ -1055,6 +1059,17 @@ async function seed(
       overage_amount_minor, updated_at) values (${ctx.workspaceId}, 'evidence.checks', '2026-11', 1, 0, 0, now())`);
     await ctx.tx.execute(sql`insert into billing.inbox (consumer, message_id, workspace_id, handled_at)
       values ('billing.meter.evidence-checks', ${crypto.randomUUID()}, ${ctx.workspaceId}, now())`);
+    // A customer's billing details and an invoice with a line (billing, AIV-P5-046, AIV-P5-047).
+    await ctx.tx.execute(sql`insert into billing.billing_details (workspace_id, legal_name, address, contact_name,
+      contact_email, updated_at) values (${ctx.workspaceId}, 'Sample Logistics LLC', '3 Example Street, Dubai',
+      'Accounts payable', 'accounts@example.com', now())`);
+    const invoiceId = crypto.randomUUID();
+    await ctx.tx.execute(sql`insert into billing.invoice (id, workspace_id, kind, period_from, period_to, terms_days,
+      vat_version_id, vat_rate_bp, subtotal_minor, vat_minor, created_at, updated_at)
+      values (${invoiceId}, ${ctx.workspaceId}, 'invoice', '2026-11-01', '2026-11-30', 30,
+        (select id from billing.vat_version order by version limit 1), 500, 100, 5, now(), now())`);
+    await ctx.tx.execute(sql`insert into billing.invoice_line (id, workspace_id, invoice_id, position, kind, name,
+      quantity, unit_minor) values (${crypto.randomUUID()}, ${ctx.workspaceId}, ${invoiceId}, 1, 'manual', 'Workshop', 1, 100)`);
     // A handled assessment message (assessment.inbox, AIV-P1-031).
     await ctx.tx.execute(sql`insert into assessment.inbox (consumer, message_id, workspace_id, handled_at)
       values ('assessment.evidence-mapped', ${crypto.randomUUID()}, ${workspaceId}, now())`);
@@ -1363,6 +1378,8 @@ describe("Scenario: The app role cannot read or write another workspace's rows, 
         name === 'audit.note' ||
         // What a usage meter counted, and a meter's workspace and month, never change (AIV-P5-045).
         name.startsWith('billing.usage_') ||
+        // An invoice's lines are added or removed while it is a draft, never changed (AIV-P5-047).
+        name === 'billing.invoice_line' ||
         name === 'billing.inbox' ||
         // A proof of account control is insert-only (AIV-P2-111).
         name === 'evidence.github_proof' ||

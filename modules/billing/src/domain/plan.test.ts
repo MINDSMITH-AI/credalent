@@ -96,6 +96,7 @@ describe('plan rules', () => {
 
   it.each([
     ['a name', { name: '  ' }, 'name_required'],
+    ['a name an invoice can print', { name: 'Team فريق' }, 'name_unprintable'],
     ['a description', { description: '' }, 'description_required'],
     ['a price in fractions of a fils', { price: aed(10.5) }, 'price_invalid'],
     ['a negative price', { price: aed(-1) }, 'price_invalid'],

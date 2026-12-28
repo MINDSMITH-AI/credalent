@@ -37,7 +37,8 @@ const config: NextConfig = {
     '@credalent/observability',
   ],
   // The distro patches Node modules at runtime and reads files next to itself; bundled, it never starts (AIV-P0-018).
-  serverExternalPackages: ['@azure/monitor-opentelemetry'],
+  // pdfkit reads its own font data from beside its files (AIV-P5-050).
+  serverExternalPackages: ['@azure/monitor-opentelemetry', 'pdfkit'],
   // `forbidden()` and app/forbidden.tsx: a refused request context renders a 403 page (AIV-P0-010).
   // `serverActions.bodySizeLimit`: a job description file (5 MB, AIV-P1-670) is posted to a server action, whose default is 1 MB.
   // shortcut: the 6 MB limit applies to every server action in the app, not only Add a job; move the upload to a route handler with its own limit when another action must keep the 1 MB cap.
@@ -45,6 +46,8 @@ const config: NextConfig = {
   // The container image runs the standalone server; trace from the repo root so workspace packages are included.
   output: 'standalone',
   outputFileTracingRoot: join(import.meta.dirname, '..', '..'),
+  // An invoice's PDF embeds these; they are read at run time, so tracing cannot see them (server/invoicePdf.ts).
+  outputFileTracingIncludes: { '/ops/billing/**': ['./src/app/fonts/inter-*.ttf'] },
 };
 
 type Header = { key: string; value: string };

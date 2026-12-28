@@ -139,6 +139,7 @@ const ALLOWED = [
   'credalent.evidence.remap_requested',
   'credalent.evidence.remap_failed',
   'credalent.support_access.failed',
+  'credalent.billing.drafts_failed',
   // Emails one notification sweep queued and failed to (AIV-P2-183, AIV-P2-231): counts, never an address.
   'credalent.notifications.queued',
   'credalent.notifications.failed',
@@ -276,6 +277,7 @@ export const LISTED = {
     'job-invitation',
     'operator-invitation',
     'operator-role-changed',
+    'invoice',
   ],
   // One MCP tool call from ChatGPT or Claude (AIV-P1-226, apps/web server/mcp.ts): the tool, its client and how it
   // ended, fixed words only; never its arguments or its result.

@@ -209,8 +209,8 @@ async function loadTerms(store: WorkspaceSubscriptionStore, workspaceId: string)
 }
 
 /** One renewal's invoice for `terms`: the plan's price, its extra members and the add-ons it still offers. */
-async function renewalInvoice(
-  store: WorkspaceSubscriptionStore,
+export async function renewalInvoice(
+  store: Pick<WorkspaceSubscriptionStore, 'master' | 'vatRules'>,
   plan: Plan,
   { members }: Terms,
   period: SubscriptionPeriod,

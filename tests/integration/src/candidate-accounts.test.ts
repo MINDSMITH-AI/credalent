@@ -302,6 +302,8 @@ describe('Scenario: Nothing else reaches the workspace', () => {
       where table_schema not in ('candidate_accounts', 'migrations', 'information_schema', 'pg_catalog')
         and (column_name like '%account%' or column_name in ('headline', 'identity_user_id'))`);
     expect(columns.map((c) => ({ name: c.name })).toSorted((a, b) => a.name.localeCompare(b.name))).toEqual([
+      // The name on Credalent's own bank account, printed on its invoices: no candidate's (AIV-P5-046).
+      { name: 'billing.finance_settings.account_name' },
       // AIV-P4-005: the Stripe events applied to the account's own subscription, and their outbox, under its own policy.
       { name: 'billing.outbox.candidate_account_id' },
       { name: 'billing.stripe_events.candidate_account_id' },
