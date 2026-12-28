@@ -2631,6 +2631,8 @@ export async function companyPeople(workspaceId: string): Promise<{
   const { members, invitations } = found;
   const ids = [...new Set([...members.map((m) => m.userId), ...invitations.map((i) => i.invitedBy)])];
   const [users, active] = await Promise.all([
+    // shortcut: one read per person, as elsewhere in this file (`getUsers` needs an open request context, and this
+    // page has none); read them in one query when a company's team passes a few hundred.
     Promise.all(ids.map(async (id) => [id, await getIdentity().getUser(id)] as const)),
     getIdentity().lastActive(members.map((m) => m.userId)),
   ]);

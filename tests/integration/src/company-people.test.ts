@@ -183,7 +183,7 @@ describe('Scenario: The people of one company', () => {
           email: 'hana@example.com',
           role: 'recruiter',
           invitedBy: OMAR,
-          sentAt: hana.createdAt,
+          sentAt: now,
           expired: false,
         },
         // Sent 8 days ago with the 7 days of the workspace's setting: "Link ended".
@@ -192,7 +192,7 @@ describe('Scenario: The people of one company', () => {
           email: SOFIA,
           role: 'recruiter',
           invitedBy: OMAR,
-          sentAt: invitation.createdAt,
+          sentAt: START,
           expired: true,
         },
       ],
@@ -496,6 +496,11 @@ describe('Scenario: Send an invitation again', () => {
 
     // A word, never the link.
     expect(result).toBe('sent');
+    // The list says when it was last sent, not when it was first made.
+    expect((await people.listPeople(gulf))?.invitations.find((i) => i.id === invitation.id)).toMatchObject({
+      sentAt: now,
+      expired: false,
+    });
     expect(sent).toHaveLength(1);
     expect(sent[0]?.to).toBe(SOFIA);
     expect(await workspaces.findInvitation(old)).toBeNull();
