@@ -7,7 +7,14 @@ import type {
 } from '@credalent/billing';
 import type { User } from '@credalent/identity';
 import { CatalogueError } from '@credalent/jobs';
-import { ApprovalError, OPERATOR_ROLES, operatorMay, type OperatorAction, type OperatorRole } from '@credalent/ops';
+import {
+  ApprovalError,
+  OPERATOR_ROLES,
+  operatorMay,
+  type OperatorAction,
+  type OperatorRole,
+  ModelChangeError,
+} from '@credalent/ops';
 import { SupportError } from '@credalent/support';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -2806,5 +2813,23 @@ describe('the scoring model change log (AIV-P5-073)', () => {
     const words = { sentence: 'New words.', reason: 'Plainer words here' };
     await operatorModule.correctModelChange(DEMO, words);
     expect(modelChanges.correct).toHaveBeenCalledWith(DEMO, words, PIA);
+  });
+
+  // SAFETY: mutation check: made previewModelChange call the contract's add -> this test failed
+  it('a preview asks the contract for a preview alone', async () => {
+    session.mockResolvedValue(PIA);
+    await expect(operatorModule.previewModelChange(MODEL_CHANGE)).resolves.toEqual({ change: MODEL_CHANGE });
+    expect(modelChanges.preview).toHaveBeenCalledWith(MODEL_CHANGE);
+    expect(modelChanges.add).not.toHaveBeenCalled();
+  });
+
+  // SAFETY: mutation check: dropped `about` in refusedAs -> this test failed
+  it('a refusal says when it is about the reason', async () => {
+    session.mockResolvedValue(PIA);
+    modelChanges.correct.mockRejectedValueOnce(new ModelChangeError('email', 'reason'));
+    await expect(operatorModule.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })).resolves.toEqual({
+      refused: 'email',
+      about: 'reason',
+    });
   });
 });
