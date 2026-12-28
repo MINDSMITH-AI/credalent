@@ -172,6 +172,10 @@ With the pilot off, the web app enforces plans at once, but the worker reads `PI
 - at the evidence quota, rows read "Not inspected yet" while the worker is in fact running them;
 - checks the worker counts carry no overage.
 
+## The search box
+
+The box in the top bar finds workspaces by name, and, for a role that opens their pages, privacy requests (by workspace name or the last 3 to 6 characters of a candidate record id) and flagged listings (by workspace name). Five of each at most. It does not list candidate accounts: each is readable only as itself (row-level security), and the console never bypasses that. An email address or a phone number is looked up nowhere, and what you type is never put in an address or a log. Marketing has no box (AIV-P5-063).
+
 ## The bell and its emails
 
 The bell in the top bar counts what needs you, by your role: workspaces to approve, requests for a second person (never your own), support requests, flagged listings and proposed skills. "Good to know" lists the last 30 days. It only opens pages. An item goes for everyone once one person handles it. "Email me what waits" at its foot is on until you turn it off (AIV-P2-230, AIV-P2-231, ADR-028 points 11 and 12).

@@ -222,6 +222,7 @@ const getUsers = vi.fn(async (..._args: unknown[]) => new Map());
 const warn = vi.hoisted(() => vi.fn());
 // The real module under the fake log: the db package's consumer, which assessment imports, needs `meter`.
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
+const listFlagged = vi.hoisted(() => vi.fn(async (_workspaceId: string): Promise<unknown[]> => []));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
 const summary = {
@@ -294,7 +295,10 @@ vi.mock('@credalent/workspaces/composition', () => ({
 vi.mock('@credalent/jobs/composition', () => ({
   createJobCounts: () => ({ countJobs: async () => 2 }),
   createCatalogueEditor: () => catalogue,
-  createListingModeration: () => ({ flaggedEverywhere: () => bellRead.listings() }),
+  createListingModeration: () => ({
+    flaggedEverywhere: () => bellRead.listings(),
+    listFlagged: (workspaceId: string) => listFlagged(workspaceId),
+  }),
   createSkillReview: () => ({ listPending: () => bellRead.skills() }),
   supportGuidesAsSystem: reads.supportGuidesAsSystem,
   supportJobsAsSystem: reads.supportJobsAsSystem,
@@ -575,6 +579,7 @@ describe('each operator role reaches only its own part of the console', () => {
     ['listNotificationRules', 'news.write', () => m.listNotificationRules()],
     ['changeNotificationRule', 'news.act_now', () => m.changeNotificationRule(any)],
     ['listWorkspaceFacts', 'workspaces.view', () => m.listWorkspaceFacts(any)],
+    ['consoleSearch', 'console.open', () => m.consoleSearch('demo')],
     ['getWorkspaceFacts', 'workspaces.view', () => m.getWorkspaceFacts(DEMO)],
     ['listOperatorActions', 'workspaces.view', () => m.listOperatorActions(DEMO)],
     ['getWorkspaceSubscription', 'workspaces.view', () => m.getWorkspaceSubscription(DEMO)],
@@ -2518,5 +2523,93 @@ describe('Feature: Create a workspace from the console and start its trial (AIV-
     pilot.on = true;
     await expect(countOnTrial()).resolves.toBeNull();
     expect(await shownTrials()).toEqual([null, null, null]);
+  });
+});
+
+const asRole = (role: OperatorRole) => roles.set('rania.k@example.com', role);
+
+describe('Feature: Search from the console top bar (AIV-P5-063)', () => {
+  const RANIA = '0190d4a2-0000-7000-8000-00000000a005';
+  const gulf = { ...summary, id: 'w-gulf', name: 'Gulf Talent Partners', type: 'agency' };
+  const person = '0190d4a2-0000-7000-8000-000000000204';
+  const all = [summary, gulf];
+  beforeEach(() => {
+    users[RANIA] = { id: RANIA, email: 'rania.k@example.com', displayName: 'Rania K', createdAt: new Date(0) };
+    session.mockResolvedValue(RANIA);
+    listSummaries.mockImplementation(async (search) => {
+      const { query } = search as { query: string };
+      const found = all.filter((w) => w.name.toLowerCase().includes(query.toLowerCase()));
+      return { total: found.length, summaries: found };
+    });
+    deletions.listDeletionRequests.mockImplementation(async (...args: unknown[]) =>
+      args[0] === DEMO ? [{ requestId: 'r1', personId: person, requestedAt: new Date(0), status: 'open' }] : [],
+    );
+    listFlagged.mockImplementation(async (workspaceId) =>
+      workspaceId === 'w-gulf' ? [{ jobId: 'j1', title: 'Accountant', postedAt: new Date(0), flags: [] }] : [],
+    );
+  });
+  afterEach(() => {
+    listSummaries.mockImplementation(async () => ({ total: 1, summaries: [summary] }));
+    deletions.listDeletionRequests.mockImplementation(async () => []);
+    listFlagged.mockImplementation(async () => []);
+  });
+
+  it('finds a workspace by name, with its flagged listing for a role that moderates', async () => {
+    asRole('admin');
+    expect(await operatorModule.consoleSearch('gulf')).toEqual({
+      workspaces: [{ id: 'w-gulf', name: 'Gulf Talent Partners', type: 'agency' }],
+      requests: [{ kind: 'listing', id: 'j1', workspaceName: 'Gulf Talent Partners', title: 'Accountant' }],
+    });
+  });
+
+  it('finds a deletion request by the end of a candidate record id, showing that end and no more', async () => {
+    asRole('admin');
+    const results = await operatorModule.consoleSearch('…204');
+    expect(results).toEqual({
+      workspaces: [],
+      requests: [{ kind: 'privacy', id: 'r1', workspaceName: 'Demo Hiring Co', ending: '204' }],
+    });
+    expect(JSON.stringify(results)).not.toContain(person);
+  });
+
+  // SAFETY: mutation check: removed the operatorMay guard on each source -> this test failed
+  it.each(['sales', 'support', 'quality', 'view_only'] as const)(
+    '%s is shown workspaces only: no privacy request or listing is read',
+    async (role) => {
+      asRole(role);
+      expect((await operatorModule.consoleSearch('gulf')).requests).toEqual([]);
+      expect((await operatorModule.consoleSearch('204')).requests).toEqual([]);
+      expect(deletions.listDeletionRequests).not.toHaveBeenCalled();
+      expect(listFlagged).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a role that opens none of the pages reads nothing', async () => {
+    asRole('marketing');
+    expect(await operatorModule.consoleSearch('gulf')).toEqual({ workspaces: [], requests: [] });
+    expect(listSummaries).not.toHaveBeenCalled();
+  });
+
+  it('looks an email address or a phone number up nowhere', async () => {
+    asRole('owner');
+    for (const term of ['candidate.one@example.com', '+971 50 000 0000'])
+      expect(await operatorModule.consoleSearch(term)).toEqual({ workspaces: [], requests: [] });
+    expect(listSummaries).not.toHaveBeenCalled();
+    expect(deletions.listDeletionRequests).not.toHaveBeenCalled();
+  });
+
+  it('gives at most five of a kind', async () => {
+    asRole('owner');
+    const many = Array.from({ length: 7 }, (_, n) => ({ ...summary, id: `w${n}`, name: `Gulf ${n}` }));
+    listSummaries.mockImplementation(async () => ({ total: many.length, summaries: many }));
+    listFlagged.mockImplementation(async (id) => [{ jobId: id, title: 'Accountant', postedAt: new Date(0) }]);
+    const results = await operatorModule.consoleSearch('gulf');
+    expect([results.workspaces.length, results.requests.length]).toEqual([5, 5]);
+  });
+
+  it('a signed-in non-operator gets 403 and nothing is read', async () => {
+    session.mockResolvedValue(ALEX);
+    await expect(operatorModule.consoleSearch('gulf')).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
+    expect(listSummaries).not.toHaveBeenCalled();
   });
 });

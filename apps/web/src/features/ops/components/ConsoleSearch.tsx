@@ -125,8 +125,9 @@ export function ConsoleSearch({ view }: { view: ConsoleSearchView }) {
           {view.open ? message : ''}
         </output>
         {view.open && found > 0 && (
+          // A press keeps the focus where it is: Safari gives a clicked link none, and the panel would close first.
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <select> cannot hold grouped links
-          <div role="listbox" aria-label={t('results')}>
+          <div role="listbox" tabIndex={-1} aria-label={t('results')} onMouseDown={(event) => event.preventDefault()}>
             {group(
               'workspaces',
               workspaces.map((w) =>

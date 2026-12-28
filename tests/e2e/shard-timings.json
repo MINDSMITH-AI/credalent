@@ -79,6 +79,7 @@
   "ops-audit.spec.ts": 7,
   "ops-business.spec.ts": 8,
   "ops-catalogue-publish.spec.ts": 90,
+  "ops-console-search.spec.ts": 5,
   "ops-create-workspace.spec.ts": 6,
   "ops-features.spec.ts": 3,
   "ops-invoices.spec.ts": 13,
