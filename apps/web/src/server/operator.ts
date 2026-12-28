@@ -4,6 +4,8 @@ import type { QualitySignals } from '@credalent/assessment';
 import { createQualitySignals } from '@credalent/assessment/composition';
 import type { AuditContract, PlatformEntry, PlatformEntryQuery } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
+import { createDeletionQueue, type DeletionQueue } from '@credalent/candidates/composition';
+import { listParked, requeueParked, WORKSPACE_OUTBOXES } from '@credalent/db/retention';
 import type {
   ChangePlanInput,
   EndSubscriptionFields,
@@ -173,6 +175,9 @@ import { cache } from 'react';
 import type { Book, Company } from '@/features/ops-business/domain/book.ts';
 import { addMonths, monthOf } from '@/features/ops-business/domain/months.ts';
 import type { DashboardReads } from '@/features/ops/domain/dashboard.ts';
+import { deletionCounts, deletionDue, type MarkDeletionRequest } from '@/features/ops/domain/privacy.ts';
+import type { PrivacyRow } from '@/features/ops/components/PrivacyQueue.tsx';
+import type { ParkedRow } from '@/features/ops/components/ParkedEvents.tsx';
 import { qualitySince, type WorkspaceQuality } from '@/features/ops/domain/quality.ts';
 import { requestSummary, type RequestPreview, type WaitingRequest } from '@/features/ops/domain/secondPerson.ts';
 import type { InvitationResult, TeamRow } from '@/features/ops/domain/team.ts';
@@ -694,7 +699,7 @@ export async function dashboardReads(): Promise<DashboardReads> {
   // A figure the role may not see is not read (AIV-P2-199): undefined, and its tile is not drawn.
   const statuses = operatorMay(role, 'workspaces.view') ? opsReads().workspaces.listStatuses() : undefined;
   const today = utcToday();
-  const [workspaces, ai, catalogue] = await Promise.all([
+  const [workspaces, ai, catalogue, privacy] = await Promise.all([
     statuses?.catch(failed('workspaces')),
     statuses?.then((all) => Promise.all(all.map(({ id }) => opsReads().ai.usage(id, today, 1)))).catch(failed('ai')),
     operatorMay(role, 'master_data.view')
@@ -703,8 +708,11 @@ export async function dashboardReads(): Promise<DashboardReads> {
           .then(({ published }) => ({ version: published.version }))
           .catch(failed('catalogue'))
       : undefined,
+    operatorMay(role, 'privacy.handle')
+      ? readDeletionRequests().then(deletionCounts).catch(failed('privacy'))
+      : undefined,
   ]);
-  return { workspaces, ai, catalogue };
+  return { workspaces, ai, catalogue, privacy };
 }
 
 /** Every workspace's summary, for the console reads that go through each workspace in turn. */
@@ -712,6 +720,87 @@ export async function dashboardReads(): Promise<DashboardReads> {
 // point 6), upgrade with aivera_ops.
 const allWorkspaces = async () =>
   (await opsReads().workspaces.listSummaries({ query: '', offset: 0, limit: Number.MAX_SAFE_INTEGER })).summaries;
+
+let deletions: DeletionQueue | undefined;
+// The deletion request queue (AIV-P1-404): only this file builds it (the architecture rule lets no other candidates
+// import into the console).
+const deletionQueue = () => (deletions ??= createDeletionQueue(getDb(), getAudit()));
+
+/** Every workspace's deletion requests, oldest first, each read in its own withWorkspace(<it>): ids and times only. */
+async function readDeletionRequests() {
+  const now = new Date();
+  const lists = await Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) =>
+      (await deletionQueue().listDeletionRequests(id)).map((r) => ({
+        workspaceId: id,
+        workspaceName: name,
+        requestId: r.requestId,
+        personId: r.personId,
+        requestedAt: r.requestedAt,
+        status: r.status,
+        handledBy: r.handledBy,
+        ...deletionDue(r.requestedAt, r.status, now),
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.requestedAt.getTime() - b.requestedAt.getTime());
+}
+
+/** The queue for /ops/privacy (AIV-P1-404), with the handling operator's own display name. Checks the policy too. */
+export async function deletionRequestQueue(): Promise<PrivacyRow[]> {
+  await platformOperator('privacy.handle');
+  const rows = await readDeletionRequests();
+  const operators = [...new Set(rows.flatMap((r) => r.handledBy ?? []))];
+  const names = new Map(
+    await Promise.all(
+      operators.map(async (id) => [id, (await getIdentity().getUser(id))?.displayName?.trim() || null] as const),
+    ),
+  );
+  return rows.map((r) => ({ ...r, handledByName: r.handledBy && (names.get(r.handledBy) ?? r.handledBy) }));
+}
+
+/** An operator sets where a deletion request stands, with a reason, audited in both logs (AIV-P1-404). */
+export async function markDeletionRequest(input: MarkDeletionRequest): Promise<'marked' | 'erasing'> {
+  const { userId } = await platformOperator('privacy.handle');
+  return deletionQueue().markDeletionRequest({ operatorId: userId, ...input });
+}
+
+/** Every workspace's parked events (AIV-P1-425), oldest first: ids, type and reason only. Checks the policy too. */
+export async function parkedEvents(): Promise<ParkedRow[]> {
+  await platformOperator('events.requeue');
+  const lists = await Promise.all(
+    (await allWorkspaces()).map(async ({ id, name }) =>
+      (await withWorkspace(getDb(), id, (tx) => listParked(tx, WORKSPACE_OUTBOXES))).map((event) => ({
+        ...event,
+        workspaceId: id,
+        workspaceName: name,
+      })),
+    ),
+  );
+  return lists.flat().toSorted((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime());
+}
+
+/**
+ * Sends a parked event again (AIV-P1-425), audited in both logs in the same transaction, the workspace's entry last,
+ * with the reason it was parked as the note. Nothing happens when it is no longer parked. Checks the policy too.
+ */
+export async function requeueParkedEvent(input: { workspaceId: string; schema: string; id: string }): Promise<void> {
+  const { userId } = await platformOperator('events.requeue');
+  const { workspaceId } = input;
+  await withWorkspace(getDb(), workspaceId, async (tx) => {
+    const event = (await listParked(tx, WORKSPACE_OUTBOXES)).find(
+      (e) => e.schema === input.schema && e.id === input.id,
+    );
+    if (!event || !(await requeueParked(tx, event.schema, event.id, clock()))) return;
+    const entry = {
+      action: 'outbox.event_requeued',
+      subject: { type: 'outbox_event', id: event.id },
+      note: event.reason,
+    } as const;
+    await getAudit().recordPlatform({ actorId: userId, ...entry, after: { workspaceId } }, tx);
+    await getAudit().record({ tx, workspaceId, actor: { type: 'operator', id: userId } }, entry);
+  });
+}
 
 /** Every customer's workspace by id and name, for the invoices (server/invoices.ts). Checks the policy itself too. */
 export async function invoiceCustomers(): Promise<{ id: string; name: string }[]> {

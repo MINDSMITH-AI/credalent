@@ -1,6 +1,7 @@
 import 'server-only';
 import { headers } from 'next/headers';
 import { windowLimiter } from '@/server/rateLimit';
+import { addressOf } from '@/server/client';
 
 // The portal is public, so each address gets a budget: 60 page views, saves and upload steps a minute (AIV-P1-041).
 const allow = windowLimiter(60, 60_000);
@@ -10,6 +11,5 @@ const allow = windowLimiter(60, 60_000);
  * is the address the ingress saw; the earlier ones are the client's to write.
  */
 export async function portalAllowed(): Promise<boolean> {
-  const forwarded = (await headers()).get('x-forwarded-for');
-  return allow(forwarded?.split(',').at(-1)?.trim() || 'unknown', Date.now());
+  return allow(addressOf(await headers()), Date.now());
 }

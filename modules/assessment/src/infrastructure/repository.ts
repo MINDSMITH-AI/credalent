@@ -254,6 +254,9 @@ export function firstPassStore(tx: Tx): FirstPassStore {
       // The worker holds the candidate-and-job lock, so a second writer for one result is a redelivery: the first stands.
       await tx.insert(firstPass).values(row).onConflictDoNothing();
     },
+    async remove(workspaceId, resultId) {
+      await tx.delete(firstPass).where(and(eq(firstPass.workspaceId, workspaceId), eq(firstPass.resultId, resultId)));
+    },
     // The newest result with a first pass: one stored since by an interview change or `assessCandidate` has none, so the
     // older pass shows (on the same evidence) until the worker next runs.
     async latest(workspaceId, candidateId, jobId, rubricVersionId) {

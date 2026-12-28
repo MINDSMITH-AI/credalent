@@ -110,6 +110,7 @@ const routes: Entry[] = [
   at('/ops', 'operator', '/ops'),
   at('/ops/health', 'operator', '/ops/health'),
   at('/ops/audit', 'operator', '/ops/audit'),
+  at('/ops/events', 'operator', '/ops/events'),
   at('/ops/notifications', 'operator', '/ops/notifications'),
   at('/ops/notifications/new', 'operator', '/ops/notifications/new'),
   at('/ops/notifications/automatic', 'operator', '/ops/notifications/automatic'),

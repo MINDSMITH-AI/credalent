@@ -185,6 +185,14 @@ export const CANDIDATE_DATA_ACTIONS: readonly Action[] = [
 /** Roles that see only the jobs they are granted; the owner, admins and recruiters see the whole workspace. */
 export const JOB_SCOPED_ROLES: readonly Role[] = ['hiring_owner', 'interviewer'];
 
+/**
+ * What to throw when a job's record is not found: row-level security hides another job's records from a hiring owner
+ * and an interviewer (AIV-P1-410), so for them it stays the refusal (403) it was before, which says nothing about
+ * whether the record exists. Anyone else gets `notFound`, a recruiter in a group too (AIV-P2-219).
+ */
+export const missingJobRecord = (ctx: { role: Role }, notFound: Error): Error =>
+  JOB_SCOPED_ROLES.includes(ctx.role) ? new ForbiddenError() : notFound;
+
 /** The owner holds every admin right (ADR-029 point 9): ask this wherever an admin may do something. */
 export const isAdmin = (role: Role): boolean => role === 'owner' || role === 'admin';
 

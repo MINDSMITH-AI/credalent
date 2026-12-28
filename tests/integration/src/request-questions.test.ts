@@ -26,6 +26,7 @@ import type { WorkspaceContext, WorkspacesContract } from '@credalent/workspaces
 import { createWorkspaces, workspaceActiveAsSystem } from '@credalent/workspaces/composition';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { seedJobRow } from './jobRow.ts';
 
 // AIV-P2-163 layer (b), against real PostgreSQL as aivera_app: the recruiter's own questions, a work sample and item
 // wording on an evidence request draft; the candidate answering them on the upload portal; and the answers never
@@ -217,6 +218,7 @@ beforeAll(async () => {
       })
     ).id;
   w1 = await create('Meridian Talent');
+  await seedJobRow(admin, w1, JOB);
   w2 = await create('Gulf Talent Partners');
   for (const w of [w1, w2])
     await as(w, (ctx) => evidence.recordEvidence(ctx, claim('I cut cost per request by 40%.', COST)));

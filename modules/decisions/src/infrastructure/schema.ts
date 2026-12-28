@@ -1,5 +1,5 @@
 import { inboxTable, outboxTable } from '@credalent/db/outbox';
-import { tenantPolicy } from '@credalent/db/tenant-policy';
+import { jobScopePolicy, parentScopePolicy, tenantPolicy } from '@credalent/db/tenant-policy';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -51,6 +51,7 @@ export const pack = decisions
       // NAME_MAX (domain/pack.ts).
       check('pack_name_check', sql`btrim(${t.name}) <> '' and char_length(${t.name}) <= 120`),
       tenantPolicy('pack_tenant_isolation', t.workspaceId),
+      jobScopePolicy('pack_job_scope', t.jobId),
     ],
   )
   .enableRLS();
@@ -91,6 +92,7 @@ export const packMember = decisions
         sql`${t.backedScore} >= 0 and ${t.backedScore} <= ${t.upperBound} and ${t.upperBound} <= 100`,
       ),
       tenantPolicy('pack_member_tenant_isolation', t.workspaceId),
+      parentScopePolicy('pack_member_job_scope', t.packId, pack),
     ],
   )
   .enableRLS();
@@ -124,6 +126,7 @@ export const decision = decisions
       // NOTE_MAX (domain/pack.ts).
       check('decision_note_check', sql`btrim(${t.note}) <> '' and char_length(${t.note}) <= 1000`),
       tenantPolicy('decision_tenant_isolation', t.workspaceId),
+      parentScopePolicy('decision_job_scope', t.packId, pack),
       // SAFETY: restrictive, so it narrows the tenant policy: a recorded advance or do_not_advance never changes.
       pgPolicy('decision_hold_only', {
         as: 'restrictive',
@@ -168,6 +171,7 @@ export const memberSummary = decisions
         sql`(${t.status} = 'ready') = (${t.summary} is not null) and (${t.status} = 'ready') = (${t.promptVersion} is not null)`,
       ),
       tenantPolicy('member_summary_tenant_isolation', t.workspaceId),
+      parentScopePolicy('member_summary_job_scope', t.packId, pack),
     ],
   )
   .enableRLS();
@@ -201,6 +205,7 @@ export const packNote = decisions
         sql`${t.note} is null or (${t.note} = btrim(${t.note}) and ${t.note} <> '' and char_length(${t.note}) <= 1000)`,
       ),
       tenantPolicy('pack_note_tenant_isolation', t.workspaceId),
+      parentScopePolicy('pack_note_job_scope', t.packId, pack),
     ],
   )
   .enableRLS();
@@ -257,6 +262,7 @@ export const memberFacts = decisions
         sql`${t.availability} = btrim(${t.availability}) and ${t.availability} <> '' and char_length(${t.availability}) <= 120`,
       ),
       tenantPolicy('member_facts_tenant_isolation', t.workspaceId),
+      parentScopePolicy('member_facts_job_scope', t.packId, pack),
     ],
   )
   .enableRLS();
@@ -309,6 +315,7 @@ export const packShare = decisions
       // A reminder needs a day to remind after.
       check('pack_share_remind_check', sql`not ${t.remind} or ${t.answerBy} is not null`),
       tenantPolicy('pack_share_tenant_isolation', t.workspaceId),
+      parentScopePolicy('pack_share_job_scope', t.packId, pack),
       // Slow-list indexes (owner, 17 Dec 2026): a pack's links, and the links a member shared.
       index('pack_share_pack_idx').on(t.workspaceId, t.packId),
       index('pack_share_shared_by_idx').on(t.workspaceId, t.sharedBy, t.sharedAt),
@@ -366,6 +373,7 @@ export const clientResponse = decisions
         sql`(${t.choice} = 'interview' or (not ${t.willJoin} and ${t.times} = '[]'::jsonb)) and jsonb_array_length(${t.times}) <= 3`,
       ),
       tenantPolicy('client_response_tenant_isolation', t.workspaceId),
+      parentScopePolicy('client_response_job_scope', t.shareId, packShare),
     ],
   )
   .enableRLS();
@@ -399,6 +407,7 @@ export const hire = decisions
       // NOTE_MAX (domain/pack.ts).
       check('hire_note_check', sql`btrim(${t.note}) <> '' and char_length(${t.note}) <= 1000`),
       tenantPolicy('hire_tenant_isolation', t.workspaceId),
+      jobScopePolicy('hire_job_scope', t.jobId),
     ],
   )
   .enableRLS();

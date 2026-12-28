@@ -96,6 +96,8 @@ export type CvParseStore = {
   reread(workspaceId: string, sourceId: string, at: Date): Promise<boolean>;
   /** Records how many of the CV's work links were past the cap and not read (AIV-P1-470). */
   setLinksNotRead(workspaceId: string, sourceId: string, count: number): Promise<void>;
+  /** A pending parse waiting out a model outage was last asked for at `at` (AIV-P1-424). */
+  waitingForModel(workspaceId: string, sourceId: string, at: Date): Promise<void>;
   /**
    * Sets a `failed` parse, or one still `pending` from before `staleBefore`, back to pending as asked for `at`; null when
    * it is neither (or not this workspace's).
@@ -116,7 +118,7 @@ export type CvParseStore = {
     }[]
   >;
   /** Every CV source of the candidate, newest first, with its file id and parse status (AIV-P1-707). */
-  listForCandidate(workspaceId: string, candidateId: string): Promise<CandidateCv[]>;
+  listForCandidate(workspaceId: string, candidateId: string): Promise<(CandidateCv & { requestedAt: Date })[]>;
   /** How many of the candidates' repository, document and link reads are still pending (AIV-P1-246). */
   /** `exceptSourceIds`: reads left out of the count. */
   pendingReads(workspaceId: string, candidateIds: string[], exceptSourceIds?: readonly string[]): Promise<number>;
@@ -468,8 +470,8 @@ export function cvParseUseCases(
     async listCandidateCvs(ctx: WorkspaceContext, candidateId: string): Promise<CandidateCv[]> {
       await access.onCandidate(ctx, 'file.download', candidateId);
       const staleBefore = now().getTime() - PARSE_GIVE_UP_MS;
-      return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map((cv) =>
-        cv.status === 'pending' && cv.addedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
+      return (await cvStoreFor(ctx.tx).listForCandidate(ctx.workspaceId, candidateId)).map(({ requestedAt, ...cv }) =>
+        cv.status === 'pending' && requestedAt.getTime() < staleBefore ? { ...cv, status: 'failed' as const } : cv,
       );
     },
 

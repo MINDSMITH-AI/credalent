@@ -23,8 +23,9 @@ export const MODULES: MigratableModule[] = [
   'audit',
   'workspaces',
   'identity',
-  'candidates',
+  // Before every module whose job-scope policy reads jobs.job (AIV-P1-410).
   'jobs',
+  'candidates',
   'intake',
   'evidence',
   'assessment',

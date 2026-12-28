@@ -104,6 +104,7 @@ const shared = [
   'ops-invoices',
   'ops-messages',
   'ops-plans',
+  'ops-privacy',
   'ops-subscriptions',
   'ops-support',
   'ops-suspend',
