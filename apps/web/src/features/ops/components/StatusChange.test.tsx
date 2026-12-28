@@ -60,7 +60,7 @@ describe('Scenario: Suspending needs a reason and a confirmation', () => {
     const dialog = screen.getByRole('dialog', { name: 'Suspend Gulf Talent Partners?' });
     expect(dialog.textContent).toContain(PREVIEW_BODY);
     const confirm = within(dialog).getByRole('button', { name: 'Suspend' }) as HTMLButtonElement;
-    const reason = within(dialog).getByRole('textbox', { name: "Reason (required, shown to the workspace's members)" });
+    const reason = within(dialog).getByRole('textbox', { name: 'Reason (required, shown to the workspace’s members)' });
     await userEvent.type(reason, '  123456789 ');
     expect(confirm.disabled).toBe(true);
     await userEvent.type(reason, '0');
