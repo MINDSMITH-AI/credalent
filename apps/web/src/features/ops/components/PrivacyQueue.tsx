@@ -10,13 +10,13 @@
 //   only records where a one-workspace request stands, as the runbook says.
 // - "Data held by" names the workspace of a one-workspace request; a request in several reads "1 of 2 workspaces".
 // - The request id, the date asked, the due date and who set the status are behind the row's arrow (one-line rows).
-// - The sidebar item carries no count: only Support's does. No search box, "Synthetic demo data" chip or assistant
-//   panel: the console frame has none (AIV-P1-335).
+// - The sidebar item carries no count: only Support's does. No "Synthetic demo data" chip or assistant panel: the
+//   console frame has none (AIV-P1-335); its top bar's search box is the frame's (AIV-P5-063).
 import { useFormatter, useTranslations } from '@credalent/i18n/react';
 import { Card, Chip, DataTable, Empty, IconButton, Pager, type DataTableColumn } from '@credalent/ui';
 import { AlertTriangle, Check, ChevronDown, ChevronRight, CircleDot, Clock } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import type { DeletionRow } from '../domain/privacy.ts';
+import { requestEnding, type DeletionRow } from '../domain/privacy.ts';
 
 export type PrivacyRow = DeletionRow & { handledByName: string | null };
 
@@ -26,7 +26,7 @@ const STATUS_LOOK = {
   done: { tone: 'ok', Icon: Check },
 } as const;
 
-const ending = (row: PrivacyRow) => row.requestId.slice(-3);
+const ending = (row: PrivacyRow) => requestEnding(row.requestId);
 
 function Details({ row }: { row: PrivacyRow }) {
   const t = useTranslations('ops.privacy');

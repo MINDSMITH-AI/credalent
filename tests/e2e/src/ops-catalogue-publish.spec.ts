@@ -36,7 +36,7 @@ const row = (page: Page, name: string) =>
   page.locator('main tbody tr').filter({ has: page.locator('td:first-child').getByText(name, { exact: true }) });
 /** A list shows ten rows a page (AIV-P1-683): search for the row first. */
 const find = async (page: Page, text: string) => {
-  await page.getByRole('searchbox', { name: 'Search' }).fill(text);
+  await page.getByRole('main').getByRole('searchbox', { name: 'Search' }).fill(text);
   return row(page, text);
 };
 /** Theo agrees to the master data save Pia just asked for; her page then shows it live. */
@@ -236,7 +236,7 @@ test('Scenario: An operator approves a proposed skill and sees it in the library
   await expect(page.getByText(name)).toHaveCount(0);
   await page.goto('/ops/master-data/skills');
   // The search finds it by its alias too.
-  await page.getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
+  await page.getByRole('main').getByRole('searchbox', { name: 'Search' }).fill(`Reranker tuning ${id}`);
   await expect(row(page, name)).toContainText('Live');
 });
 
