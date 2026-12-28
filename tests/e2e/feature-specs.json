@@ -60,7 +60,7 @@
   "message-candidates": ["message-candidates"],
   "notifications": ["recruiter-journey", "ops-support", "ops-messages"],
   "oauth-consent": ["oauth"],
-  "ops": ["ops", "ops-role-requests", "ops-model-changes"],
+  "ops": ["ops", "ops-role-requests"],
   "ops-business": ["ops-business"],
   "pending": [],
   "people": ["people", "archive", "add-from-candidates"],

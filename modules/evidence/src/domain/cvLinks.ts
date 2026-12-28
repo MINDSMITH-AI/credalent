@@ -1,7 +1,8 @@
 // Links behind a CV's words (AIV-P1-704): pure rules over the reader's links and Document Intelligence's layout. Apart from
 // cv.ts because it needs node:net, and the module's contracts, which client components import values from, reach cv.ts.
+import type { UnusualContent } from '@credalent/ai';
 import { isIP } from 'node:net';
-import { end, overlaps, type CvLayout } from './cv.ts';
+import { cvWorkLinks, end, hiddenText, overlaps, profileLogins, repositoryLinks, type CvLayout } from './cv.ts';
 import { checkLinkUrl } from './link.ts';
 import { isRefusedAddress } from './linkAddress.ts';
 
@@ -80,4 +81,25 @@ export function linksBehindText(
     .filter(isReadable)
     .flatMap((link) => readableUrl(link.url) ?? [])
     .slice(0, MAX_BEHIND_TEXT_LINKS);
+}
+
+/**
+ * Every link one CV lists that may be read, by the one set of rules for a first parse, a re-read and its preview
+ * (AIV-P1-703). A repository, profile or work link a reader cannot see, or inside text aimed at the AI, is left out
+ * (AIV-P1-119). Links behind words are appended to the text, so the same caps, de-duplication, https rule and exclusions
+ * apply (AIV-P1-704). `notRead`: work links past the cap.
+ */
+export function linksInCv(layout: CvLayout, behind: readonly CvLink[], unusual: (text: string) => UnusualContent[]) {
+  const excluded = [...unusual(layout.content), ...hiddenText(layout, true)];
+  const text = [
+    layout.content,
+    ...linksBehindText(behind, layout, excluded, (words) => unusual(words).length > 0),
+  ].join('\n');
+  const work = cvWorkLinks(text, excluded);
+  return {
+    repositories: repositoryLinks(text, excluded),
+    profiles: profileLogins(text, excluded),
+    links: work.links,
+    notRead: work.notRead,
+  };
 }

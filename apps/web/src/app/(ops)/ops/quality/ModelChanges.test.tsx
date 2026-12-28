@@ -3,6 +3,7 @@ import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -36,6 +37,9 @@ const entry = (n: number) => ({
   templateVersions: [],
 });
 
+/** The card is one part of the page: the page's landmarks are not this test's. */
+const violations = async () => (await axe.run(document.body, { rules: { region: { enabled: false } } })).violations;
+
 describe('the model change log (AIV-P5-073)', () => {
   it('says so when there is no entry', () => {
     show(<ModelChangeClient entries={[]} released={released} canWrite={false} />);
@@ -52,6 +56,20 @@ describe('the model change log (AIV-P5-073)', () => {
     expect(screen.queryByRole('button', { name: /Add a change|Correct/ })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('2026.01');
+  });
+
+  it('has no axe violation: the list, the form and the preview', async () => {
+    const user = userEvent.setup();
+    vi.mocked(previewModelChangeEntry).mockResolvedValue({
+      change: { version: '2026.12', releasedOn: '2026-12-09', sentence: 'New words.', templateVersions: [] },
+    });
+    show(<ModelChangeClient entries={[entry(11)]} released={released} canWrite />);
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Add a change' }));
+    expect(await violations()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByRole('region', { name: '2026.12 · 9 Dec' });
+    expect(await violations()).toEqual([]);
   });
 
   it('adds a change after a preview, by keyboard', async () => {
@@ -74,11 +92,13 @@ describe('the model change log (AIV-P5-073)', () => {
       .getByRole('checkbox', { name: released[0] ?? '' })
       .focus();
     await user.keyboard(' ');
-    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    within(dialog).getByRole('button', { name: 'Preview' }).focus();
+    await user.keyboard('{Enter}');
     expect(previewModelChangeEntry).toHaveBeenCalledWith(change);
     expect(await within(dialog).findByRole('region', { name: '2026.12 · 9 Dec' })).toBeTruthy();
     expect(addModelChangeEntry).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Add to the log' }));
+    within(dialog).getByRole('button', { name: 'Add to the log' }).focus();
+    await user.keyboard('{Enter}');
     expect(addModelChangeEntry).toHaveBeenCalledWith(change);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText('2026.12 added to the log.')).toBeTruthy();

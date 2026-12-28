@@ -1,6 +1,6 @@
 'use server';
 
-import { InterviewError } from '@credalent/interviews';
+import { InterviewError, JobOutOfReachError } from '@credalent/interviews';
 import { log } from '@credalent/observability';
 import { forbidden, notFound, unstable_rethrow } from 'next/navigation';
 import { getInterviews } from '@/server/interviews';
@@ -12,6 +12,8 @@ import { saveDraftInput, type SaveOutcome } from '../domain/scorecard.ts';
  * assessment changes only when a scorecard is submitted (AIV-P2-006). The interviews module authorises on the stored
  * interview's job: only its interviewer, holding a grant on that job, or a workspace admin; anyone else gets the 403
  * page and nothing is stored. A malformed input, or an interview the workspace does not have, is not found.
+ * 'gone' when the page showed the member's own scorecard and they no longer reach its job (AIV-P1-710); one that is not
+ * theirs stays the plain 403, which does not say whether its job is out of reach.
  * 'submitted' when the interview is completed, 'closed' when it is cancelled, 'newInterviewer' when it went to someone
  * else since the page was opened (AIV-P2-213); false when the save failed otherwise:
  * the form says so and keeps the text.
@@ -21,11 +23,18 @@ export async function saveScorecardDraft(input: unknown): Promise<SaveOutcome> {
   if (!parsed.success) notFound();
   const { interviewId, draft, interviewerUserId } = parsed.data;
   try {
-    const result = await inActiveWorkspace((ctx) =>
-      getInterviews().saveScorecardDraft(ctx, interviewId, draft, interviewerUserId),
-    );
+    const result = await inActiveWorkspace(async (ctx): Promise<SaveOutcome> => {
+      try {
+        await getInterviews().saveScorecardDraft(ctx, interviewId, draft, interviewerUserId);
+        return true;
+      } catch (error) {
+        // Told apart here: outside, every refusal is the same 403.
+        if (error instanceof JobOutOfReachError) return 'gone';
+        throw error;
+      }
+    });
     if (!result) forbidden();
-    return true;
+    return result.value;
   } catch (error) {
     unstable_rethrow(error);
     if (error instanceof InterviewError && error.code === 'interview_not_found') notFound();

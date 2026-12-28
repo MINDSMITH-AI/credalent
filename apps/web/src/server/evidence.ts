@@ -2,12 +2,16 @@ import 'server-only';
 import { createSearchIndex } from '@credalent/ai/search';
 import { createAudit } from '@credalent/audit/composition';
 import { readPersonAsSystem, workspaceNamesAsSystem } from '@credalent/candidates/composition';
+import { withWorkspace } from '@credalent/db/with-workspace';
 import type { EvidenceContract } from '@credalent/evidence';
 import { createEvidence, readInspectedItemIdsAsSystem } from '@credalent/evidence/composition';
+import { createStepsCleanFileReader } from '@credalent/files/composition';
 import { createCandidateJobResolver, createPeopleInReach } from '@credalent/intake/composition';
 import type { WorkspaceContext } from '@credalent/workspaces';
 import { aiOrUnavailable } from './ai';
 import { getDb } from './db';
+import { env } from './env';
+import { blobStore } from './files';
 import { getApprovedRubricReads, getJobs } from './jobs';
 import { getWorkspaces } from './workspace';
 
@@ -31,6 +35,16 @@ export const getEvidence = (): EvidenceContract =>
     getApprovedRubricReads().approvedRubric,
     // A recruiter in a group reaches a candidate's evidence only through the jobs they see (ADR-029 point 11).
     createPeopleInReach(getWorkspaces()),
+    {
+      // A CV's links are counted before a re-read (AIV-P1-703): the file's row in its own transaction, then the Blob read.
+      readFile: async (workspaceId, fileId) => {
+        const blobs = blobStore();
+        return blobs
+          ? createStepsCleanFileReader(blobs)((work) => withWorkspace(getDb(), workspaceId, work), workspaceId, fileId)
+          : 'rejected';
+      },
+      stuckMs: env().CV_PARSE_STUCK_MINUTES * 60_000,
+    },
   ));
 
 /**

@@ -17,6 +17,7 @@ import { getIntake } from '@/server/intake';
 import { getApprovedRubricReads, getJobs } from '@/server/jobs';
 import { inActiveWorkspace } from '@/server/workspace';
 import { citation } from '@/features/evidence-profile/domain/evidenceCards.ts';
+import { rereadState, type RereadState } from '@/features/evidence-profile/domain/reread.ts';
 import { cvView, waitingAtQuota, IN_PROGRESS, type CvView } from '@/features/evidence-profile/domain/cvStatus.ts';
 import type { MergeSide, RowDuplicates } from '../domain/duplicates.ts';
 import { offJob, toCandidateRows, withInterview, type RankingData } from '../domain/ranking.ts';
@@ -113,7 +114,7 @@ export async function cvsOf(
   ctx: WorkspaceContext,
   job: { jobId: string; rubricApproved: boolean; open: boolean },
   applicants: { personId: string; displayName: string | null; cvReceived: boolean; held?: true }[],
-): Promise<Map<string, { cv: CvView; fileName?: string }>> {
+): Promise<Map<string, { cv: CvView; fileName?: string; reread: RereadState | null }>> {
   const personIds = [...new Set(applicants.map((a) => a.personId))];
   const statuses = await getEvidence().listCvStatuses(ctx, job.jobId, personIds);
   const mayRetry = mayAct(ctx);
@@ -141,6 +142,11 @@ export async function cvsOf(
             mayRetry && job.open,
           ),
           ...(fileName && { fileName }),
+          reread: rereadState(
+            { candidateId: status.candidateId, jobId: job.jobId },
+            status.cv,
+            held.has(status.candidateId),
+          ),
         },
       ] as const;
     }),
@@ -284,7 +290,8 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
       rows: toCandidateRows(applicants, ranked, (id) => names.get(id), duplicates, quotes).map((row) => {
         // A row with no evidence is assessed: its CV state says why only when the CV gave nothing (AIV-P1-468), never
         // that it is still being read or assessed.
-        const found = row.score ? undefined : cvs.get(row.personId);
+        const { reread, ...read } = cvs.get(row.personId) ?? { reread: null, cv: undefined };
+        const found = row.score || !read.cv ? undefined : read;
         const cv = row.noEvidence && found && IN_PROGRESS.includes(found.cv.state) ? undefined : found;
         const reassess =
           row.score && mayReassess && open
@@ -311,9 +318,7 @@ export async function loadRanking(jobId: string): Promise<RankingData | 'notFoun
             ...(request && { request }),
             ...cv,
             ...reassess,
-            ...((row.score || row.held) &&
-              mayReassess &&
-              open && { reread: { kind: 'reread' as const, candidateId: row.personId, jobId } }),
+            ...(reread && (row.score || row.held) && mayReassess && open && { reread }),
             ...assess,
             ...(mentioned && { mentions: mentioned }),
             ...removal,

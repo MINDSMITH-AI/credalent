@@ -53,6 +53,9 @@ vi.mock('@/server/evidence', () => ({
       forJobs((each, id) => fake.mentions(each, id, of.get(id)), c, [...of.keys()]),
   }),
 }));
+const fileNames = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => new Map<string, string>()));
+vi.mock('@/server/env', () => ({ env: () => ({ CV_PARSE_STUCK_MINUTES: 10 }) }));
+vi.mock('@/server/files', () => ({ getFiles: () => ({ files: { fileNames } }) }));
 vi.mock('@credalent/observability', () => ({ log: { error: vi.fn() } }));
 
 const fatima = {
@@ -82,6 +85,13 @@ const names = (data: Awaited<ReturnType<typeof loadInbox>>) =>
   data?.rows[0]?.firstPass.status === 'done' ? data.rows[0].firstPass.mustHaves.map((m) => m.name) : [];
 
 const person = (personId: string) => ({ ...fatima, applicationId: `a-${personId}`, personId });
+
+const added = (personId: string, minutesAgo: number) => ({
+  ...person(personId),
+  displayName: 'Unnamed applicant',
+  arrivals: [{ source: 'linkedin', receivedAt: new Date(Date.now() - minutesAgo * 60_000), cvHash: 'h' }],
+});
+const cv = (id: string, over: object) => ({ sourceId: `src-${id}`, fileId: `file-${id}`, ...over });
 
 describe('loadInbox', () => {
   // AIV-P2-219, "Same email, new CV": archived by another group on 1 Nov, added by her on 14 Nov.
@@ -220,6 +230,56 @@ describe('loadInbox', () => {
     fake.mentions.mockClear();
     await loadInbox();
     expect(fake.mentions).not.toHaveBeenCalled();
+  });
+
+  // AIV-P1-705: who was just added is there at once, and a read with no result for too long is named.
+  it('shows each CV just added while it waits, titled without a word of its file name about the person', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([{ id: 'j-qa', title: 'QA Automation Engineer', stage: 'collecting_evidence' }]);
+    fake.list.mockResolvedValue([added('p-new', 1), added('p-lost', 11), added('p-read', 2), added('p-stuck', 30)]);
+    fake.firstPasses.mockResolvedValue({ status: 'ready', firstPasses: [] });
+    fake.cvs.mockResolvedValueOnce([
+      { candidateId: 'p-new', cv: null, mappingFailed: null },
+      { candidateId: 'p-lost', cv: null, mappingFailed: null },
+      { candidateId: 'p-read', cv: cv('p-read', { status: 'pending' }), mappingFailed: null },
+      { candidateId: 'p-stuck', cv: cv('p-stuck', { status: 'failed', stuck: true }), mappingFailed: null },
+    ]);
+    fileNames.mockResolvedValueOnce(
+      new Map([
+        ['file-p-read', 'Fatima_Al_Hammadi_+971501234567_fatima@example.com.pdf'],
+        ['file-p-stuck', 'Fatima_QA_Engineer_CV.pdf'],
+      ]),
+    );
+    const data = await loadInbox({ needsLook: true });
+    expect(Object.fromEntries(data?.rows.map((r) => [r.personId, r.cv]) ?? [])).toEqual({
+      'p-new': { status: 'reading' },
+      // Nothing took this arrival: there is no read to ask for again.
+      'p-lost': { status: 'not_read' },
+      'p-read': { status: 'reading' },
+      'p-stuck': { status: 'not_read', retrySourceId: 'src-p-stuck', title: 'QA Engineer CV' },
+    });
+    // SAFETY: mutation check: used the raw file name as the title -> this test failed (the name reached the page)
+    expect(JSON.stringify(data)).not.toMatch(/Fatima|Hammadi|971|example\.com|\.pdf/);
+  });
+
+  it('titles an unnamed person on two jobs by each job’s own words', async () => {
+    fake.workspace.mockImplementation(async (fn: (c: typeof ctx) => Promise<unknown>) => ({ value: await fn(ctx) }));
+    fake.jobs.mockResolvedValue([
+      { id: 'j-qa', title: 'QA Engineer', stage: 'collecting_evidence' },
+      { id: 'j-ai', title: 'AI Analyst', stage: 'collecting_evidence' },
+    ]);
+    fake.firstPasses.mockResolvedValue({ status: 'ready', firstPasses: [] });
+    fake.list.mockImplementation(async (_ctx: unknown, jobId: string) => [
+      { ...added('p-two', jobId === 'j-qa' ? 1 : 2), applicationId: jobId },
+    ]);
+    fake.cvs.mockImplementation(async () => [
+      { candidateId: 'p-two', cv: cv('p-two', { status: 'pending' }), mappingFailed: null },
+    ]);
+    fileNames.mockResolvedValueOnce(new Map([['file-p-two', 'Fatima_QA_Engineer_AI_Analyst.pdf']]));
+    const data = await loadInbox({ needsLook: true });
+    // The row shows the job they arrived on last.
+    expect(data?.rows.map((r) => [r.jobId, r.cv])).toEqual([['j-qa', { status: 'reading', title: 'QA Engineer' }]]);
+    fake.cvs.mockImplementation(async () => []);
   });
 
   it('is null with no workspace', async () => {

@@ -8,6 +8,7 @@ import { uuidv7 } from '@credalent/db/uuidv7';
 import { withWorkspace } from '@credalent/db/with-workspace';
 import { brandingUseCases } from './application/branding.ts';
 import { clientsUseCases } from './application/clients.ts';
+import { companyPeopleUseCases } from './application/companyPeople.ts';
 import { confirmationsUseCases } from './application/confirmations.ts';
 import { directoryUseCases } from './application/directory.ts';
 import { groupsUseCases } from './application/groups.ts';
@@ -31,6 +32,7 @@ import {
   type AiBudgetConsole,
   type AiTokenBudget,
   type CandidateSite,
+  type CompanyPeopleConsole,
   type WorkspaceContext,
   type WorkspaceDirectory,
   type WorkspacesContract,
@@ -496,3 +498,14 @@ export {
   supportMembersAsSystem,
   supportSettingsAsSystem,
 } from './infrastructure/supportReads.ts';
+
+/** A company's people for the operator console (AIV-P2-204): each call in that workspace's own scoped transaction. */
+export const createCompanyPeople = (
+  db: Db,
+  audit: AuditContract,
+  now: () => Date = () => new Date(),
+): CompanyPeopleConsole =>
+  companyPeopleUseCases({
+    inWorkspace: (workspaceId, work) => withWorkspace(db, workspaceId, (tx) => work(workspaceStore(tx, audit), tx)),
+    now,
+  });
