@@ -347,6 +347,7 @@ describe('the "Places" and "Change the owner" cards beside the list', () => {
     unavailable: null,
     waitDays: 3,
     asked: false,
+    askedFor: null,
   };
   const Page = (cards: {
     places?: typeof places | null;
