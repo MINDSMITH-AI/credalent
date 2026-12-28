@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -132,6 +132,7 @@ describe('the model change log (AIV-P5-073)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  // SAFETY: mutation check: removed the `asked !== opening.current` guard -> this test failed
   it('drops a preview that answers after the dialog closed', async () => {
     const user = userEvent.setup();
     let answer!: (result: object) => void;
@@ -141,8 +142,10 @@ describe('the model change log (AIV-P5-073)', () => {
     await user.click(screen.getByRole('button', { name: 'Preview' }));
     await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Add a change' }));
-    answer({ change: { version: '2026.12', releasedOn: '2026-12-09', sentence: 'Old.', templateVersions: [] } });
-    await waitFor(() => expect(screen.getByLabelText('What changed')).toBeTruthy());
+    // Inside act, so the late answer is handled and drawn before the assertion.
+    await act(async () =>
+      answer({ change: { version: '2026.12', releasedOn: '2026-12-09', sentence: 'Old.', templateVersions: [] } }),
+    );
     expect(screen.queryByRole('region', { name: /2026\.12/ })).toBeNull();
   });
 
