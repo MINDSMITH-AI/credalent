@@ -288,6 +288,8 @@ const byId = (of: Held, candidateId: string, jobId: string): Record<string, Try>
   resolveContradiction: (ctx) => evidence.resolveContradiction(ctx, of.comparisonId, resolution),
   requestCvParse: (ctx) => evidence.requestCvParse(ctx, { candidateId, fileId: of.cvFileId, synthetic: true }),
   retryCvParse: (ctx) => evidence.retryCvParse(ctx, of.cvSourceId, jobId),
+  planReread: (ctx) => evidence.planReread(ctx, { candidateId, jobId }),
+  rereadCv: (ctx) => evidence.rereadCv(ctx, { candidateId, jobId }),
   requestDocumentRead: (ctx) =>
     evidence.requestDocumentRead(ctx, { candidateId, fileId: of.fileId, label: 'Document', synthetic: true }),
   requestLinkRead: (ctx) =>
@@ -580,6 +582,8 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
       resolveContradiction: 'done',
       requestCvParse: 'done',
       retryCvParse: 'evidence:not_retryable',
+      planReread: 'done',
+      rereadCv: 'evidence:not_retryable',
       requestRepositoryRefresh: 'done',
       createDraftRequests: 'done',
       listCandidateCvs: 'done',
@@ -810,6 +814,19 @@ describe("Feature: A recruiter in a group reaches only that group's evidence and
     expect(await linkFor(LAYLA, hers)).toBe('issued');
     expect(await linkFor(LAYLA, theirs)).toBeNull();
     expect(await linkFor(RANA, theirs)).toBe('issued');
+  });
+
+  // AIV-P1-707: the profile's CV card names the job each CV came in on.
+  // SAFETY: mutation check: `reachJobIds` not asked in filesOfPerson and the policy application_job_scope set to true ->
+  // this test failed (Layla was told of the Dune job); with either one of the two in place it passes
+  it('the files a person on both groups’ jobs applied with are hers only for the job she sees', async () => {
+    const [hers, theirs] = [await arrived(tarek, f1), await arrived(tarek, d1)];
+    const of = async (userId: string) =>
+      (await as(userId, (ctx) => intake.filesOfPerson(ctx, tarek))).filter(
+        (f) => f.fileId === hers || f.fileId === theirs,
+      );
+    expect(await of(LAYLA)).toEqual([{ fileId: hers, jobId: f1 }]);
+    expect((await of(RANA)).map((f) => f.jobId).toSorted()).toEqual([f1, d1].toSorted());
   });
 
   // SAFETY: mutation check: the `mine` filter dropped from listAnsweredRequests and `app.job_scope` set to 'all' around

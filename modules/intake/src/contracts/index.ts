@@ -292,6 +292,13 @@ export interface IntakeContract {
    */
   listApplicationsOfPeople(ctx: WorkspaceContext, personIds: string[]): Promise<PersonApplication[]>;
   /**
+   * Every file the person's applications came with and the job each came in on, oldest arrival first: the profile's CV
+   * card names the job beside each CV (AIV-P1-707). `file.download`: admins and recruiters; hiring owners and
+   * interviewers get `ForbiddenError`; a recruiter in a group sees only the files that came in on their jobs. Writes
+   * nothing.
+   */
+  filesOfPerson(ctx: WorkspaceContext, personId: string): Promise<{ fileId: string; jobId: string }[]>;
+  /**
    * The people with an application saved for later, or who applied themselves (AIV-P2-154). Admins and recruiters only.
    */
   listPersonIds(ctx: WorkspaceContext, which: PeopleFilter): Promise<string[]>;
