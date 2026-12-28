@@ -6,10 +6,10 @@ import { signInOperator } from './auth.ts';
 import { expectAccessible, hydrated } from './gallery.ts';
 import { PIA } from './workspaces.ts';
 
-// AIV-P5-073: an operator adds a model change on Scoring quality after a preview, and it is stored and audited. The
+// AIV-P5-073: an operator adds a model change on Scoring quality after a preview, and it is stored. The
 // list, the refusals, the empty state and the correction are component tests (ModelChanges.test.tsx) and
-// modules/ops; the role, the audit and the grants are tests/integration/src/ops-model-changes.test.ts and
-// operator.test.ts. Synthetic.
+// modules/ops; the correction's write, the audit entries, the grants and the role are tests/integration/src/ops-model-changes.test.ts and
+// operator.test.ts, the entry's words on /ops/audit AuditLog.test.tsx. Synthetic.
 
 test('Feature: Model change log: add a change after a preview', async ({ page }) => {
   const db = createDb(databaseUrl, { max: 1 });
@@ -23,7 +23,6 @@ test('Feature: Model change log: add a change after a preview', async ({ page })
   const [year = 2030, month = 0] = newest?.version?.split('.').map(Number) ?? [];
   const version = month === 12 ? `${year + 1}.01` : `${year}.${String(month + 1).padStart(2, '0')}`;
   const sentence = `Interview scorecards now cite the question they answer (${version}).`;
-  const corrected = `Interview scorecards cite their question (${version}).`;
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
 
   await signInOperator(page, PIA);
@@ -45,19 +44,9 @@ test('Feature: Model change log: add a change after a preview', async ({ page })
   await expect(first).toContainText(version);
   await expectAccessible(page);
 
-  await first.getByRole('button', { name: `Correct ${version}` }).click();
-  const card = page.getByRole('dialog', { name: `Correct ${version}` });
-  await card.getByLabel('What changed').fill(corrected);
-  await card.getByLabel('Reason').fill('Fewer words');
-  await card.getByRole('button', { name: 'Save correction' }).click();
-  await expect(card).toBeHidden();
-  await expect(first).toContainText(corrected);
-
   try {
-    expect([...(await stored(version))]).toEqual([{ sentence: corrected }]);
+    expect([...(await stored(version))]).toEqual([{ sentence }]);
   } finally {
     await db.$client.end();
   }
-  await page.goto('/ops/audit');
-  await expect(page.getByRole('table').getByText('Model change added').first()).toBeVisible();
 });
