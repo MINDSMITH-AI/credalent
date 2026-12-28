@@ -93,9 +93,9 @@ const applied = async () =>
 
 describe('Scenario: Migrations are forward-only and per schema', () => {
   it('the workspaces schema has its own migrations table and a second pnpm db:migrate applies nothing', async () => {
-    expect(await applied()).toBe(39);
+    expect(await applied()).toBe(40);
     dbMigrate();
-    expect(await applied()).toBe(39);
+    expect(await applied()).toBe(40);
   });
 
   it('the tables are owned by aivera_migrator; the workspace-owned ones have row-level security enabled and forced', async () => {
@@ -114,6 +114,8 @@ describe('Scenario: Migrations are forward-only and per schema', () => {
       { name: 'directory', owner: 'aivera_migrator', rls: false, forced: false },
       // The workspace's one hand-over request (AIV-P2-206).
       { name: 'hand_over', owner: 'aivera_migrator', rls: true, forced: true },
+      // The worker's messages for a suspended workspace (AIV-P2-037).
+      { name: 'held_message', owner: 'aivera_migrator', rls: true, forced: true },
       // The module's handled messages (AIV-P2-211).
       { name: 'inbox', owner: 'aivera_migrator', rls: true, forced: true },
       { name: 'invitation', owner: 'aivera_migrator', rls: true, forced: true },
