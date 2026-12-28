@@ -180,7 +180,11 @@ describe('a sent invoice', () => {
   });
 
   it('taken back in full, it asks for no payment and offers no further credit', () => {
-    render(page(documentFixture({ creditedMinor: 193_200, credited: 'whole' })));
+    const { rerender } = render(page(documentFixture({ creditedMinor: 25_200, credited: 'part' })));
+    expect(screen.getByText('Partly credited')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Issue a credit note' })).toBeTruthy();
+    rerender(page(documentFixture({ creditedMinor: 193_200, credited: 'whole' })));
+    expect(screen.getByText('Credited')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Mark as paid' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Issue a credit note' })).toBeNull();
   });
