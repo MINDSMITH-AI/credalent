@@ -13,6 +13,33 @@ import { useThemeChoice } from './useThemeChoice.ts';
 const scrolled = new Map<string, number>();
 const here = () => window.location.pathname;
 
+// What says the person is moving the page themselves.
+const MOVES = ['wheel', 'touchstart', 'pointerdown', 'mousedown', 'keydown'] as const;
+
+/**
+ * Puts the area back where the page was. A page still showing its (shorter) loading skeleton scrolls only that far, so
+ * it is tried again as the page draws, until it is there or the person moves. Returns what gives up.
+ */
+// shortcut: a scroll with no input event (assistive technology's own) is not taken as the person moving while the page
+// stays too short; watch `scroll` positions too if one is reported.
+function restore(area: Element, top: number, done: () => void) {
+  const observer = new MutationObserver(() => go());
+  const stop = () => {
+    observer.disconnect();
+    for (const move of MOVES) window.removeEventListener(move, stop, true);
+    done();
+  };
+  const go = () => {
+    area.scrollTo?.(0, top);
+    // A zoomed window scrolls in fractions of a pixel.
+    if (area.scrollTop >= top - 1) stop();
+  };
+  observer.observe(area, { childList: true, subtree: true });
+  for (const move of MOVES) window.addEventListener(move, stop, { capture: true, passive: true });
+  go();
+  return stop;
+}
+
 export function useShellController(initialTheme: ThemeChoice) {
   const [navOpen, setNavOpen] = useState(false);
   const { theme, onChoose } = useThemeChoice(initialTheme);
@@ -23,6 +50,8 @@ export function useShellController(initialTheme: ThemeChoice) {
   // browser's own scroll to it.
   const popped = useRef<number | null>(null);
   const shown = useRef<string | null>(null);
+  // While a place is being put back, what a shorter skeleton can scroll to does not replace the remembered one.
+  const restoring = useRef(false);
   // Read by the effect below without making it run when the menu opens or closes.
   const menuOpen = useRef(navOpen);
   useEffect(() => {
@@ -31,7 +60,9 @@ export function useShellController(initialTheme: ThemeChoice) {
   useEffect(() => {
     const area = document.querySelector('[data-page-scroll]');
     if (!area) return;
-    const remember = () => scrolled.set(here(), area.scrollTop);
+    const remember = () => {
+      if (!restoring.current) scrolled.set(here(), area.scrollTop);
+    };
     // Read at once: the page behind is still drawn, and its own scroll events must not replace the remembered place.
     // Only when Back leads to another path: one that stays on this page (a # link, ?page=2 to ?page=1) draws no new
     // page, so nothing would use the place up and the next page would open at it. The same for a Forward back to this
@@ -63,13 +94,17 @@ export function useShellController(initialTheme: ThemeChoice) {
       return;
     }
     const area = document.querySelector('[data-page-scroll]');
-    if (back !== null) area?.scrollTo?.(0, back);
-    else if (!window.location.hash) area?.scrollTo?.(0, 0);
+    let giveUp: (() => void) | undefined;
+    if (area && back !== null) {
+      restoring.current = true;
+      giveUp = restore(area, back, () => (restoring.current = false));
+    } else if (!window.location.hash) area?.scrollTo?.(0, 0);
     // The keyboard scrolls what holds the focus: on a new page the page takes it. Not from anything that took the
     // focus on purpose outside the page: a dialog, a menu or list that is open, the assistant, or the shell's own
     // opened menu. The page draws no ring (globals.css `main#content:focus-visible`).
     const held = active?.closest('[role="dialog"], [role="menu"], [role="listbox"], [data-assistant-drawer]');
     if (page && !page.contains(active) && !held && !menuOpen.current) page.focus({ preventScroll: true });
+    return giveUp;
   }, [pathname]);
   return {
     activeId: activeScreen(pathname),

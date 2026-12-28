@@ -4,7 +4,7 @@ import { IntlProvider } from '@credalent/i18n/react';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { WorkspaceRow, WorkspacesListView } from '../domain/workspaces.ts';
+import { shortId, type WorkspaceRow, type WorkspacesListView } from '../domain/workspaces.ts';
 import { WorkspaceDetail } from './WorkspaceDetail.tsx';
 import { WorkspaceStatus } from './WorkspaceBadges.tsx';
 import { WorkspacesList } from './WorkspacesList.tsx';
@@ -157,16 +157,14 @@ describe('Scenario Outline: States', () => {
 
 describe('Scenario: Opening a workspace', () => {
   it('shows type "Agency", 4 members, 2 jobs and "No operator actions yet."', () => {
-    show(
-      <WorkspaceDetail
-        workspace={row('Gulf Talent Partners', { type: 'agency', activeMembers: 4, jobs: 2 })}
-        history={[]}
-      />,
-    );
+    const workspace = row('Gulf Talent Partners', { type: 'agency', activeMembers: 4, jobs: 2 });
+    show(<WorkspaceDetail workspace={workspace} history={[]} />);
     const facts = Object.fromEntries(
       screen.getAllByRole('term').map((term) => [term.textContent, term.nextElementSibling?.textContent]),
     );
     expect(facts).toEqual({
+      // AIV-P1-765: the list's short id.
+      ID: shortId(workspace.id),
       Type: 'Agency',
       'Created (Gulf time)': '19 November 2026',
       Members: '4',

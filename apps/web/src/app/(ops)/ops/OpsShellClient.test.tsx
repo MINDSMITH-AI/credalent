@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { intlConfig } from '@credalent/i18n';
 import { IntlProvider } from '@credalent/i18n/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BILLING_SECTIONS, OPS_NAV_GROUPS, OPS_SECTIONS, sectionsFor } from '@/features/ops/domain/ops.ts';
@@ -192,6 +192,33 @@ const again = (rerender: ReturnType<typeof show>['rerender'], path: string) => {
   );
 };
 
+/** Scrolled 400 px on /ops/audit, away, and Back while its skeleton is shorter than the page (AIV-P1-765). */
+const backToSkeleton = () => {
+  window.history.replaceState(null, '', '/ops/audit');
+  const { rerender } = show('/ops/audit');
+  const area = document.querySelector('[data-page-scroll]') as HTMLElement;
+  // jsdom does not limit scrollTop to the content's height: the limit is set here, as the browser would.
+  let height = 1000;
+  area.scrollTo = ((_x: number, top: number) => {
+    area.scrollTop = Math.min(top, height);
+    area.dispatchEvent(new Event('scroll'));
+  }) as Element['scrollTo'];
+  area.scrollTo(0, 400);
+  window.history.pushState(null, '', '/ops/workspaces');
+  again(rerender, '/ops/workspaces');
+  height = 100;
+  window.history.replaceState(null, '', '/ops/audit');
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  again(rerender, '/ops/audit');
+  expect(area.scrollTop).toBe(100);
+  const draw = async () => {
+    height = 1000;
+    screen.getByRole('main').append(document.createElement('table'));
+    await new Promise((done) => setTimeout(done));
+  };
+  return { area, rerender, draw };
+};
+
 // AIV-P1-760: from 1024 px the window never scrolls; the page scrolls in its own area (styles.css `data-page-scroll`).
 describe('the page frame', () => {
   it('puts the page in the one scrolling area, beside the top bar and the menu, never inside them', () => {
@@ -263,6 +290,35 @@ describe('the page frame', () => {
     again(rerender, '/ops/workspaces');
     expect(scrollTo).toHaveBeenLastCalledWith(0, 0);
     // Back: the address is the first page's again before it is drawn.
+    window.history.replaceState(null, '', '/ops/audit');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+    again(rerender, '/ops/audit');
+    expect(scrollTo).toHaveBeenLastCalledWith(0, 400);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('Back keeps the place when the loading skeleton shows first (AIV-P1-765)', async () => {
+    const { area, draw } = backToSkeleton();
+    await draw();
+    expect(area.scrollTop).toBe(400);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('a person who scrolls while the skeleton shows keeps their own place', async () => {
+    const { area, draw } = backToSkeleton();
+    fireEvent.wheel(area);
+    area.scrollTo(0, 40);
+    await draw();
+    expect(area.scrollTop).toBe(40);
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('leaving before the content is drawn keeps the place for the next Back', async () => {
+    const { area, rerender } = backToSkeleton();
+    window.history.pushState(null, '', '/ops/approvals');
+    again(rerender, '/ops/approvals');
+    const scrollTo = vi.fn();
+    area.scrollTo = scrollTo;
     window.history.replaceState(null, '', '/ops/audit');
     window.dispatchEvent(new PopStateEvent('popstate'));
     again(rerender, '/ops/audit');

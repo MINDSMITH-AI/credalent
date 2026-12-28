@@ -2833,6 +2833,7 @@
         "breadcrumb": "Breadcrumb",
         "facts": "Platform facts",
         "actions": "Operator actions",
+        "id": "ID",
         "noActions": "No operator actions yet.",
         "error": "We could not load this workspace. Try again.",
         "history": "{action} on {date, date, fullDate} at {date, time, clock} ({timeZone}): {reason}",

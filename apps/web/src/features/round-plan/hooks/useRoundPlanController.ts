@@ -7,8 +7,8 @@ import {
   roundControlId,
   type RoundPlanData,
   type RoundPlanView,
-  type SaveOutcome,
 } from '../domain/roundPlan.ts';
+import { saveFailure } from '@/features/shell/domain/saveFailure.ts';
 import { saveRoundPlan } from '../services/saveRoundPlan.ts';
 
 /**
@@ -22,7 +22,8 @@ const added = (round: PlanRound) => ({ key: crypto.randomUUID(), round });
 
 export function useRoundPlanController(data: RoundPlanData): RoundPlanView {
   const [items, setItems] = useState(() => data.rounds.map(loaded));
-  const [outcome, setOutcome] = useState<SaveOutcome | null>(null);
+  const [outcome, setOutcome] = useState<RoundPlanView['outcome']>(null);
+  const [stored, setStored] = useState(() => JSON.stringify(data.rounds));
   // The control to focus once the list has changed under the keyboard: a moved round's, or "Add a round". Read after
   // every render, so it lands once the moved round is in its new place.
   const focus = useRef<string | null>(null);
@@ -51,6 +52,7 @@ export function useRoundPlanController(data: RoundPlanData): RoundPlanView {
     canAdd: data.canEdit && canAdd(rounds),
     saving,
     outcome,
+    dirty: JSON.stringify(rounds) !== stored,
     onAdd: () => change([...items, added(blankRound())]),
     onRemove: (index) => {
       focus.current = roundControlId('add');
@@ -72,7 +74,14 @@ export function useRoundPlanController(data: RoundPlanData): RoundPlanView {
     },
     onSave: () =>
       start(async () => {
-        setOutcome(await saveRoundPlan(data.jobId, rounds));
+        try {
+          const result = await saveRoundPlan(data.jobId, rounds);
+          if (result === 'saved') setStored(JSON.stringify(rounds));
+          setOutcome(result);
+        } catch (error) {
+          // A throw would reach the error page and take what was typed with it; keep it and say so.
+          setOutcome(saveFailure(error));
+        }
       }),
   };
 }
