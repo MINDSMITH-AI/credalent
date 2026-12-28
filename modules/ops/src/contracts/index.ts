@@ -10,11 +10,14 @@ import type {
 } from '../application/operators.ts';
 import type { bellUseCases } from '../application/bell.ts';
 import type { businessUseCases } from '../application/business.ts';
+import type { modelChangeUseCases } from '../application/modelChanges.ts';
 import type { roleRequestUseCases } from '../application/roleRequests.ts';
 import type { SetApprovalRequiredInput } from '../application/settings.ts';
 import type { teamUseCases } from '../application/team.ts';
 import type { OperatorAction, OperatorRole } from '../domain/permissions.ts';
 
+export { MODEL_REASON_MIN, MODEL_SENTENCE_MAX, MODEL_VERSION_FORM, ModelChangeError } from '../domain/modelChanges.ts';
+export type { ModelChange, ModelChangeRefusal, NewModelChange } from '../domain/modelChanges.ts';
 export {
   DECLINE_NOTE_MIN,
   ROLE_REQUEST_RETENTION_DAYS,
@@ -101,6 +104,13 @@ export type BellSettingsContract = ReturnType<typeof bellUseCases>;
  * older than the retention, each audited `role_request.expired` by its id only.
  */
 export type RoleRequestsContract = ReturnType<typeof roleRequestUseCases>;
+
+/**
+ * The scoring model change log (AIV-P5-073). Callers check the platformOperator policy first: `list` for 'quality.view',
+ * the rest for 'quality.run'. `add` and `correct` are audited last (`model_change.added`, `model_change.corrected` with
+ * the reason as note and the earlier and new sentence); `preview` writes nothing. They throw `ModelChangeError`.
+ */
+export type ModelChangesContract = ReturnType<typeof modelChangeUseCases>;
 
 /** Platform settings (AIV-P2-039). Changes are for operators only: callers check the platformOperator policy first. */
 export interface OpsSettingsContract {

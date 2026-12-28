@@ -224,6 +224,7 @@ const warn = vi.hoisted(() => vi.fn());
 vi.mock('@credalent/observability', async (actual) => ({ ...(await actual()), log: { warn } }));
 // AIV-P2-038: the console's reads and the budget change, behind their contracts.
 const DEMO = '0190d4a2-0000-7000-8000-000000000001';
+const MODEL_CHANGE = { version: '2026.12', releasedOn: '2026-12-09', sentence: 'x', templateVersions: [] };
 const summary = {
   id: DEMO,
   name: 'Demo Hiring Co',
@@ -591,6 +592,10 @@ describe('each operator role reaches only its own part of the console', () => {
     ['moderationEmailsOn', 'listings.moderate', () => m.moderationEmailsOn()],
     ['moderationQueue', 'listings.moderate', () => m.moderationQueue()],
     ['decideListing', 'listings.moderate', () => m.decideListing(any)],
+    ['listModelChanges', 'quality.view', () => m.listModelChanges()],
+    ['previewModelChange', 'quality.run', () => m.previewModelChange(MODEL_CHANGE)],
+    ['addModelChange', 'quality.run', () => m.addModelChange(MODEL_CHANGE)],
+    ['correctModelChange', 'quality.run', () => m.correctModelChange(DEMO, { sentence: 'x', reason: 'y' })],
     ['listRoleRequests', 'role_requests.answer', () => m.listRoleRequests('open', 1)],
     ['handleRoleRequest', 'role_requests.answer', () => m.handleRoleRequest(DEMO)],
     ['refuseRoleRequest', 'role_requests.answer', () => m.refuseRoleRequest(DEMO, 'Not a family we judge')],

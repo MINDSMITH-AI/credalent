@@ -86,6 +86,7 @@
   "ops-moderation.spec.ts": 11,
   "ops-plans.spec.ts": 13,
   "ops-role-requests.spec.ts": 10,
+  "ops-model-changes.spec.ts": 8,
   "ops-privacy.spec.ts": 7,
   "ops-subscriptions.spec.ts": 9,
   "ops-support.spec.ts": 20,

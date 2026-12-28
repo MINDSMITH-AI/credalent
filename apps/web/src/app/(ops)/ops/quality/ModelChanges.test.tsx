@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+import { intlConfig } from '@credalent/i18n';
+import { IntlProvider } from '@credalent/i18n/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  addModelChangeEntry,
+  correctModelChangeEntry,
+  previewModelChangeEntry,
+} from '@/features/ops/services/modelChanges.ts';
+import { ModelChangeClient } from './ModelChangeClient.tsx';
+
+// AIV-P5-073: the model change log on Scoring quality, with its actions mocked. Synthetic.
+vi.mock('@/features/ops/services/modelChanges.ts', () => ({
+  previewModelChangeEntry: vi.fn(),
+  addModelChangeEntry: vi.fn(),
+  correctModelChangeEntry: vi.fn(),
+}));
+beforeEach(() => vi.clearAllMocks());
+afterEach(cleanup);
+
+let intl: Awaited<ReturnType<typeof intlConfig>>;
+beforeAll(async () => {
+  intl = await intlConfig('en', 'Asia/Dubai');
+});
+const show = (node: ReactNode) => render(<IntlProvider {...intl}>{node}</IntlProvider>);
+
+const released = ['jobs.detectDomain@3+citations@2+untrusted@1+retry@2'];
+const entry = (n: number) => ({
+  id: `e${n}`,
+  version: `2026.${String(n).padStart(2, '0')}`,
+  releasedOn: `2026-${String(n).padStart(2, '0')}-04`,
+  sentence: `Change ${n}.`,
+  templateVersions: [],
+});
+
+describe('the model change log (AIV-P5-073)', () => {
+  it('says so when there is no entry', () => {
+    show(<ModelChangeClient entries={[]} released={released} canWrite={false} />);
+    expect(screen.getByText('No model changes recorded yet.')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('lists version and day over the sentence, ten a page, with no buttons for a reader', async () => {
+    const entries = Array.from({ length: 11 }, (_, i) => entry(11 - i));
+    show(<ModelChangeClient entries={entries} released={released} canWrite={false} />);
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(10);
+    expect(items[0]?.textContent).toBe('2026.11 · 4 NovChange 11.');
+    expect(screen.queryByRole('button', { name: /Add a change|Correct/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getAllByRole('listitem')[0]?.textContent).toContain('2026.01');
+  });
+
+  it('adds a change after a preview, by keyboard', async () => {
+    const user = userEvent.setup();
+    const change = {
+      version: '2026.12',
+      releasedOn: '2026-12-09',
+      sentence: 'Scorecards cite the question.',
+      templateVersions: released,
+    };
+    vi.mocked(previewModelChangeEntry).mockResolvedValue({ change });
+    vi.mocked(addModelChangeEntry).mockResolvedValue({});
+    show(<ModelChangeClient entries={[]} released={released} canWrite />);
+    await user.click(screen.getByRole('button', { name: 'Add a change' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add a change' });
+    await user.type(within(dialog).getByLabelText('Version'), change.version);
+    await user.type(within(dialog).getByLabelText('Release date'), change.releasedOn);
+    await user.type(within(dialog).getByLabelText('What changed'), change.sentence);
+    within(dialog)
+      .getByRole('checkbox', { name: released[0] ?? '' })
+      .focus();
+    await user.keyboard(' ');
+    await user.click(within(dialog).getByRole('button', { name: 'Preview' }));
+    expect(previewModelChangeEntry).toHaveBeenCalledWith(change);
+    expect(await within(dialog).findByRole('region', { name: '2026.12 · 9 Dec' })).toBeTruthy();
+    expect(addModelChangeEntry).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Add to the log' }));
+    expect(addModelChangeEntry).toHaveBeenCalledWith(change);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('2026.12 added to the log.')).toBeTruthy();
+  });
+
+  it.each([
+    ['email', 'What changed', 'Remove the email address. Write for everyone, never about one candidate.'],
+    ['version_form', 'Version', 'Use the form 2026.11'],
+    ['sentence_required', 'What changed', 'Write what changed'],
+  ] as const)('shows a refused %s under its field', async (refused, field, message) => {
+    vi.mocked(previewModelChangeEntry).mockResolvedValue({ refused });
+    show(<ModelChangeClient entries={[]} released={released} canWrite />);
+    await userEvent.click(screen.getByRole('button', { name: 'Add a change' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    const control = screen.getByLabelText(field);
+    await waitFor(() => expect(control.getAttribute('aria-invalid')).toBe('true'));
+    expect(document.getElementById(control.getAttribute('aria-describedby') ?? '')?.textContent).toBe(message);
+  });
+
+  it('corrects a sentence with a reason', async () => {
+    const user = userEvent.setup();
+    vi.mocked(correctModelChangeEntry).mockResolvedValue({});
+    show(<ModelChangeClient entries={[entry(11)]} released={released} canWrite />);
+    await user.click(screen.getByRole('button', { name: 'Correct 2026.11' }));
+    const dialog = screen.getByRole('dialog', { name: 'Correct 2026.11' });
+    const confirm = within(dialog).getByRole('button', { name: 'Save correction' });
+    await user.clear(within(dialog).getByLabelText('What changed'));
+    await user.type(within(dialog).getByLabelText('What changed'), 'New words.');
+    expect(confirm.hasAttribute('disabled')).toBe(true);
+    await user.type(within(dialog).getByLabelText('Reason'), 'Wrong number of assessments');
+    await user.click(confirm);
+    expect(correctModelChangeEntry).toHaveBeenCalledWith({
+      id: 'e11',
+      sentence: 'New words.',
+      reason: 'Wrong number of assessments',
+    });
+    await waitFor(() => expect(screen.getByText('Correction saved.')).toBeTruthy());
+  });
+});

@@ -6,6 +6,7 @@ import type { BellStore } from '../application/bell.ts';
 import type { BusinessStore } from '../application/business.ts';
 import type { OperatorAction } from '../domain/permissions.ts';
 import type { OperatorStore } from '../application/operators.ts';
+import type { ModelChangeStore } from '../application/modelChanges.ts';
 import type { RoleRequestStore } from '../application/roleRequests.ts';
 import { ROLE_REQUEST_STATUSES } from '../domain/roleRequests.ts';
 import type { SettingsStore } from '../application/settings.ts';
@@ -13,6 +14,7 @@ import {
   approvalRequest,
   businessMonth,
   companySource,
+  modelChangeLog,
   operator,
   operatorBell,
   operatorInvitation,
@@ -338,6 +340,36 @@ export function roleRequestStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatf
         .where(lt(roleRequest.receivedAt, cutoff))
         .returning({ id: roleRequest.id });
       return gone.map((row) => row.id);
+    },
+    recordPlatform: (entry) => audit.recordPlatform(entry, tx),
+  };
+}
+
+export function modelChangeStore(tx: Tx, audit: Pick<AuditContract, 'recordPlatform'>): ModelChangeStore {
+  const { createdBy: _by, createdAt: _at, ...columns } = getTableColumns(modelChangeLog);
+  const one = (id: string) => tx.select(columns).from(modelChangeLog).where(eq(modelChangeLog.id, id));
+  return {
+    list: () =>
+      tx.select(columns).from(modelChangeLog).orderBy(desc(modelChangeLog.releasedOn), desc(modelChangeLog.version)),
+    async add(change) {
+      const [row] = await tx
+        .insert(modelChangeLog)
+        .values(change)
+        .onConflictDoNothing()
+        .returning({ id: modelChangeLog.id });
+      return row?.id ?? null;
+    },
+    // The app may update the sentence only, and FOR NO KEY UPDATE needs no more than that.
+    lock: async (id) => (await one(id).for('no key update'))[0] ?? null,
+    async versionExists(version) {
+      const rows = await tx
+        .select({ id: modelChangeLog.id })
+        .from(modelChangeLog)
+        .where(eq(modelChangeLog.version, version));
+      return rows.length > 0;
+    },
+    async setSentence(id, sentence) {
+      await tx.update(modelChangeLog).set({ sentence }).where(eq(modelChangeLog.id, id));
     },
     recordPlatform: (entry) => audit.recordPlatform(entry, tx),
   };

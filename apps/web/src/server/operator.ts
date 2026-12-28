@@ -204,6 +204,9 @@ import { createConsoleSubscriptions } from './subscriptions';
 import { pilotMode } from './flags';
 import { getPlatformSettings } from './platformSettings';
 import { getRoleRequests } from './roleRequests';
+import { getModelChanges } from './modelChanges';
+import { ModelChangeError, type ModelChange, type NewModelChange } from '@credalent/ops';
+import type { ModelChangeResult } from '@/features/ops/domain/modelChanges.ts';
 import { getWorkspaces } from './workspace';
 
 // The platformOperator policy (AIV-P2-035, ADR-012; AIV-P2-198 and 199, ADR-029): the operator console at /ops is for
@@ -2588,4 +2591,41 @@ export async function issueCreditNote(
 ): Promise<string> {
   const { userId } = await invoiceConsole();
   return getInvoices().credit({ ...input, operatorId: userId });
+}
+
+// The scoring model change log (AIV-P5-073). The contract checks no role, so every function here checks the policy first.
+
+export async function listModelChanges(): Promise<ModelChange[]> {
+  await platformOperator('quality.view');
+  return getModelChanges().list();
+}
+
+/** A refusal is answered as its code; anything else is thrown. */
+const refusedAs = (error: unknown): ModelChangeResult => {
+  if (error instanceof ModelChangeError) return { refused: error.code };
+  throw error;
+};
+
+export async function previewModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  await platformOperator('quality.run');
+  return getModelChanges()
+    .preview(input)
+    .then((change) => ({ change }), refusedAs);
+}
+
+export async function addModelChange(input: NewModelChange): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .add(input, userId)
+    .then(() => ({}), refusedAs);
+}
+
+export async function correctModelChange(
+  id: string,
+  input: { sentence: string; reason: string },
+): Promise<ModelChangeResult> {
+  const { userId } = await platformOperator('quality.run');
+  return getModelChanges()
+    .correct(id, input, userId)
+    .then(() => ({}), refusedAs);
 }

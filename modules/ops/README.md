@@ -53,3 +53,12 @@ Apps build it with `createRoleRequests(db, audit, now)`.
 - **Table `ops.role_request`** (platform data, no tenant policy, `GLOBAL_TABLES`): a website visitor's name, lower-case work email, job and note, `received_at`, `status` (`open`, `handled`, `declined`), `decided_by`, `decided_at`. One open request per email, job and note (`role_request_open_idx`), so a retried send stores nothing more. The app role can write only the decision columns.
 - **Contract `RoleRequestsContract`:** `store` (the public form only, after the email it queues has passed the hourly limit), `list(status, page, pageSize)`, `markHandled` and `decline` (a note of 10 characters or more, kept in the platform audit entry only), each audited last; `purge` deletes requests received more than 180 days ago (the retention is the owner's to confirm), each audited `role_request.expired` by its id with the nil UUID as actor. The worker runs it on its daily pass.
 - **Tests:** `tests/integration/src/ops-role-requests.test.ts`, `RoleRequests.test.tsx` and `roleRequests.test.ts` (web), `tests/e2e/src/ops-role-requests.spec.ts`.
+
+## Model change log (AIV-P5-073)
+
+Apps build it with `createModelChanges(db, audit, now)`.
+
+- **Table `ops.model_change_log`** (platform data, no tenant policy, `GLOBAL_TABLES`): `version` (`YYYY.MM`, one entry each), `released_on`, `sentence` (240 characters at most), `template_versions`, `created_by`, `created_at`. The app role may insert and update the sentence only; nothing is deleted.
+- **Contract `ModelChangesContract`:** `list` (newest release first), `preview` (every check, writes nothing), `add` and `correct` (a reason of 10 characters or more), each audited last with the earlier and new sentence. A sentence or reason with an email address, phone number or web address is refused; a prompt version must be in `@credalent/ai`'s `RELEASED_TEMPLATE_VERSIONS`, which holds the versions the code sends today. Nothing here changes a score.
+- **Who:** `quality.view` reads, `quality.run` writes.
+- **Tests:** `src/application/modelChanges.test.ts`, `tests/integration/src/ops-model-changes.test.ts`, `ModelChanges.test.tsx` (web), `tests/e2e/src/ops-model-changes.spec.ts`.
