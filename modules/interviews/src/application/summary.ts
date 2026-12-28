@@ -71,7 +71,7 @@ type ScoreChange = { assessmentId: string; interviewId: string; changes: { compe
 
 export type SummaryPorts = Pick<
   Ports,
-  'storeFor' | 'authorize' | 'jobResource' | 'isSyntheticWorkspace' | 'newId' | 'now'
+  'storeFor' | 'authorize' | 'jobResource' | 'holdOpen' | 'isSyntheticWorkspace' | 'newId' | 'now'
 > & {
   summariesFor(tx: Tx): SummaryStore;
   transcriptsFor(tx: Tx): TranscriptStore;

@@ -10,7 +10,8 @@ import {
 import { JobClosedError } from '@credalent/jobs';
 import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { z } from 'zod';
-import { clientName, currentMembership, freshSecondFactor, workspaceAction } from './workspace.ts';
+import { SCORECARD_LOST } from '@/features/job-header/domain/scorecardLost.ts';
+import { clientName, currentMembership, freshSecondFactor, inActiveWorkspace, workspaceAction } from './workspace.ts';
 
 const W1 = '0190d4a2-0000-7000-8000-000000000001';
 const session = vi.fn<() => Promise<string | null>>();
@@ -154,6 +155,9 @@ describe('the second factor in the workspace context', () => {
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow(`NEXT_REDIRECT;/app/jobs/${JOB}`);
     // Its pages are read again, so they say it is closed and offer nothing.
     expect(revalidated).toHaveBeenCalledWith(`/app/jobs/${JOB}`, 'layout');
+    // A scorecard names the page that also says its changes were not saved (AIV-P1-766).
+    const refused = inActiveWorkspace(async () => Promise.reject(new JobClosedError(JOB)), SCORECARD_LOST);
+    await expect(refused).rejects.toThrow(`NEXT_REDIRECT;/app/jobs/${JOB}/rubric?lost=scorecard`);
     fake.authorize.mockRejectedValueOnce(new JobClosedError());
     await expect(viewCandidate({ candidateId: 'C1' })).rejects.toThrow('NEXT_HTTP_ERROR_FALLBACK;403');
     fake.authorize.mockRejectedValueOnce(new ForbiddenError());

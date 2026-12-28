@@ -6,7 +6,7 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import type { AuditContract } from '@credalent/audit';
 import { createAudit } from '@credalent/audit/composition';
 import { createDb, withWorkspace, type Db, type Tx } from '@credalent/db';
-import { JobError, type Competency, type CreateJobInput, type JobsContract } from '@credalent/jobs';
+import { JobClosedError, JobError, type Competency, type CreateJobInput, type JobsContract } from '@credalent/jobs';
 import { createJobs } from '@credalent/jobs/composition';
 import {
   ForbiddenError,
@@ -1369,6 +1369,26 @@ describe('Close and reopen a job with a reason', () => {
     const before = await entries();
     await as(RANA, demo, (ctx) => jobs.closeJob(ctx, closing, 'Again'));
     expect(await entries()).toEqual(before);
+  });
+
+  // SAFETY: mutation check: removed assertJobOpen from changeStage -> this test failed (the job moved to defining_rubric)
+  it('Scenario: Changing the stage cannot reopen a job; reopening it is the one way back (AIV-P1-766)', async () => {
+    const before = { state: await state(), entries: await entries(), events: await listingEvents(closing) };
+    expect(before.state).toMatchObject({ stage: 'closed', stage_before_close: 'round_1' });
+    for (const stage of ['defining_rubric', 'collecting_evidence', 'round_1', 'decision'] as const) {
+      await expect(as(RANA, demo, (ctx) => jobs.changeStage(ctx, closing, stage))).rejects.toThrow(JobClosedError);
+      expect({ state: await state(), entries: await entries(), events: await listingEvents(closing) }).toEqual(before);
+    }
+    await as(RANA, demo, (ctx) => jobs.reopenJob(ctx, closing, 'One more place.'));
+    expect(await state()).toMatchObject({ stage: 'round_1' });
+    expect(await listingEvents(closing)).toEqual([...before.events, 'JobReopened.v1']);
+    expect((await audit.listFor(demo, { type: 'job', id: closing })).at(-1)).toMatchObject({
+      action: 'job.reopened',
+      actor: { type: 'user', id: RANA },
+      occurredAt: NOW,
+      note: 'One more place.',
+    });
+    await as(RANA, demo, (ctx) => jobs.closeJob(ctx, closing, 'Filled'));
   });
 
   it('Scenario: Reopening returns the job to the stage it was closed from', async () => {

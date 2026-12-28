@@ -854,10 +854,14 @@ export function jobsUseCases({
       return true;
     },
 
-    /** Moves the job to `stage` (AIV-P1-067); past "defining rubric" only with an approved rubric. Audited. */
+    /**
+     * Moves the job to `stage` (AIV-P1-067); past "defining rubric" only with an approved rubric. Audited. A closed job
+     * is refused (AIV-P1-766): `reopenJob` is the only way back, so no reopening skips `JobReopened.v1`.
+     */
     async changeStage(ctx: WorkspaceContext, jobId: string, stage: JobStage): Promise<void> {
       const job = await visibleJob(ctx, jobId, 'job.change_stage', true);
       if (job.stage === stage) return;
+      assertJobOpen(job);
       const store = storeFor(ctx.tx);
       if (stage !== 'defining_rubric' && !(await store.approvedVersion(ctx.workspaceId, job.id)))
         throw new JobError('stage_needs_rubric');
