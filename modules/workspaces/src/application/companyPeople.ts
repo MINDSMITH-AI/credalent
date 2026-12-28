@@ -41,8 +41,9 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
         const at = now();
         const members = (await store.listMembers(workspaceId)).filter(onTeam);
         const invitations = await store.listInvitations(workspaceId);
-        // shortcut: the last send is worked out from the link's end under today's `invitationDays`, so it is off by the
-        // difference when the setting changed since that send; store the time of a send if operators need it exact.
+        // shortcut: the last send is worked out from the link's end under today's `invitationDays`, so when the setting
+        // changed since that send it is off by the difference (never after now, but possibly before the invitation was
+        // made); store the time of a send if operators need it exact.
         const linkMs = withDefaults(await store.readSettings(workspaceId)).invitationDays * 86_400_000;
         return {
           members: members.map(({ userId, role, status }) => ({
@@ -56,7 +57,7 @@ export function companyPeopleUseCases<Tx>({ inWorkspace, now }: CompanyPeoplePor
             email: i.email,
             role: i.role,
             invitedBy: i.invitedBy,
-            sentAt: new Date(i.expiresAt.getTime() - linkMs),
+            sentAt: new Date(Math.min(at.getTime(), i.expiresAt.getTime() - linkMs)),
             expired: invitationState(i, at) === 'expired',
           })),
         };
