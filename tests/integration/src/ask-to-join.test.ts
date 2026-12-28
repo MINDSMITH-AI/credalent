@@ -497,6 +497,33 @@ describe('A request and another way in', () => {
     expect(await refusal(workspaces.acceptInvitation(hana, mine.token))).toBe('invitation_invalid');
   });
 
+  // SAFETY: mutation check: skipped the addGroupMember loop in acceptJoinRequest -> this test failed (in no group)
+  it('a yes keeps the group they were invited into, so they never join seeing every job (AIV-P2-216)', async () => {
+    const { id, boss, domain } = await company('Invited into a group');
+    const hana = await person(domain);
+    const requestId = await askedOf(id, hana);
+    const group = await as(boss.userId, id, (ctx) =>
+      workspaces.createGroup(ctx, { name: 'Banking', leaderUserId: boss.userId }),
+    );
+    await as(boss.userId, id, (ctx) =>
+      workspaces.inviteMember(ctx, {
+        email: hana.email,
+        role: 'recruiter',
+        title: null,
+        jobIds: [],
+        clientIds: [],
+        groupId: group.id,
+      }),
+    );
+    await as(boss.userId, id, (ctx) => accept(ctx, requestId, recruiter()));
+    expect((await as(boss.userId, id, (ctx) => workspaces.listGroups(ctx)))[0]?.memberUserIds).toContain(hana.userId);
+    expect((await actions(id)).slice(-3)).toEqual([
+      'group.member_added',
+      'invitation.revoked',
+      'join_request.accepted',
+    ]);
+  });
+
   // SAFETY: mutation check: removed lockPerson from acceptJoinRequest -> both rows of this test failed (the yes did not
   // wait, so it and the acceptance both ran on "not a member")
   it.each<['yes' | 'invitation']>([['yes'], ['invitation']])(

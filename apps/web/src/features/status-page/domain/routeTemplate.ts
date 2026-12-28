@@ -121,6 +121,7 @@ export const ROUTE_SEGMENTS: ReadonlySet<string> = new Set([
   'rubric',
   'run',
   'settings',
+  'groups',
   'share',
   'sheet',
   'sign-in',

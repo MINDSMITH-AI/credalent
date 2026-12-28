@@ -23,14 +23,14 @@ import { InviteLinkPanel, type InviteLinkPanelProps } from './InviteLinkPanel.ts
 /*
  * The team list, from docs/01-design/artboards/R-Team.dc.html (11.1, AIV-P2-208). Deviations:
  * - Someone paused (AIV-P2-212), whom the artboard does not draw, reads "Paused" where their last visit was.
- * - No "Groups" tab (AIV-P2-216).
  * - No "Find a person" search: the list is 10 rows a page with its filters.
  * - Every row is one line (AGENTS.md 4): the email follows the name on the same line, and "Invited by you" follows an
  *   invited address, not a second line under it.
  * - The role is words, not a coloured chip: the artboard's violet chip for an interviewer is the assistant's colour
  *   (DESIGN.md), and a role is not a status.
  * - An interviewer's "Sees" says the jobs they are given, not "2 interviews": the interviews module has no count per
- *   person to read in the page's transaction. A recruiter's says "All jobs", not "3 jobs": groups are AIV-P2-216.
+ *   person to read in the page's transaction. A recruiter's says "All jobs", or their group's
+ *   name (AIV-P2-216), not "3 jobs".
  * - Last active is a time with its zone ("Today 09:05 Gulf time"), not "3 days ago": a page that is not re-read would
  *   go stale, and a time is always shown with its zone (AGENTS.md 3.9). An invitation says when it was sent.
  * - "Take back" is confirmed in the shared preview card first: it ends a link a person may be about to use. Where no

@@ -1,8 +1,8 @@
 import { DbQueryError, type Tx } from '@credalent/db/client';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import type { GroupStore, GroupTarget } from '../application/groups.ts';
 import { WorkspaceError } from '../domain/workspace.ts';
-import { recruiterJob, workGroup, workGroupClient, workGroupJob, workGroupMember } from './schema.ts';
+import { invitation, recruiterJob, workGroup, workGroupClient, workGroupJob, workGroupMember } from './schema.ts';
 
 /** Maps the unique indexes to the refusals the use cases promise; anything else is rethrown. */
 const refused = (error: unknown): never => {
@@ -69,6 +69,27 @@ export function groupStore(tx: Tx): GroupStore {
         .set({ name })
         .where(and(eq(workGroup.workspaceId, workspaceId), eq(workGroup.id, groupId)))
         .catch(refused);
+    },
+    async endGroupInvitations(workspaceId, groupId, at) {
+      // An invitation being stored holds the group's row through its foreign key: this waits for it, and then sees it.
+      await tx
+        .select({ id: workGroup.id })
+        .from(workGroup)
+        .where(and(eq(workGroup.workspaceId, workspaceId), eq(workGroup.id, groupId)))
+        .for('update');
+      const rows = await tx
+        .update(invitation)
+        .set({ revokedAt: at })
+        .where(
+          and(
+            eq(invitation.workspaceId, workspaceId),
+            eq(invitation.groupId, groupId),
+            isNull(invitation.acceptedAt),
+            isNull(invitation.revokedAt),
+          ),
+        )
+        .returning({ id: invitation.id });
+      return rows.map((r) => r.id);
     },
     async deleteGroup(workspaceId, groupId) {
       await tx.delete(workGroup).where(and(eq(workGroup.workspaceId, workspaceId), eq(workGroup.id, groupId)));
