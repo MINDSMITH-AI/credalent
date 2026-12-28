@@ -1624,7 +1624,10 @@ describe('Feature: A free account to apply', () => {
 
   // SAFETY: mutation check: `paused` in server/candidateApplications.ts made to answer false -> this test failed
   it('AIV-P2-037: while their workspace is suspended their applications read as paused, as apps/web wires the list', async () => {
-    const { getMyApplications } = await import('../../../apps/web/src/server/candidateApplications.ts');
+    // Loaded by path, so this package's typecheck does not follow apps/web's "@/" imports.
+    const { getMyApplications } = (await import(
+      join(import.meta.dirname, '../../../apps/web/src/server/candidateApplications.ts')
+    )) as { getMyApplications: (userId: string) => Promise<{ paused?: boolean }[]> };
     const paused = async () => [
       ...new Set((await getMyApplications('0190d4a2-0000-7000-8000-00000000c601')).map((a) => a.paused)),
     ];
