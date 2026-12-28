@@ -754,6 +754,7 @@ describe('scorecard draft (AIV-P2-004)', () => {
     expect(store.saveDraft).toHaveBeenCalledTimes(1);
   });
 
+  // SAFETY: mutation check: removed the !job refusal from scorecardHolder -> this test failed (the draft was stored)
   it('the interviewer with no grant on the job (the job hidden from them) is refused and nothing is stored', async () => {
     const { useCases, store } = setup({ jobResource: async () => null }, [started]);
     await expect(
@@ -806,7 +807,7 @@ describe('scorecard draft (AIV-P2-004)', () => {
   // SAFETY: mutation check: removed `shownTo === ctx.userId` from scorecardHolder, and then `scoped`, one at a time ->
   // this test failed each time
   it('a hidden interview is out of reach only for whom the page showed as its interviewer, on a role or a group with a job scope (AIV-P1-710)', async () => {
-    const { useCases } = setup({}, []);
+    const { useCases, store } = setup({}, []);
     const save = (ctx: WorkspaceContext, shownTo: string) =>
       useCases.saveScorecardDraft(ctx, started.id, DRAFT, shownTo).catch((error: unknown) => error);
     const inGroup = { ...ctxAs('recruiter'), reach: {} } as WorkspaceContext;
@@ -815,6 +816,7 @@ describe('scorecard draft (AIV-P2-004)', () => {
     expect(await save(ctxAs('interviewer', LINA), AYESHA)).not.toBeInstanceOf(JobOutOfReachError);
     // Nothing is hidden from a recruiter outside any group: the interview is simply not there.
     expect(await save(ctxAs('recruiter'), AYESHA)).toMatchObject({ code: 'interview_not_found' });
+    expect(store.saveDraft).not.toHaveBeenCalled();
   });
 
   it('the draft is read by its interviewer and admins only; a recruiter sees the interview with no draft', async () => {
